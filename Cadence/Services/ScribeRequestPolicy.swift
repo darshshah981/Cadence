@@ -1136,8 +1136,19 @@ struct ScribeSpokenCorrections {
         (?<![\p{L}\p{N}_./+−-])
         (?:
             (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)
-          | ([$€£¥])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?
-          | ([0-9]+(?:\.[0-9]+)?%)
+          | (?<currency>[$€£¥])\h*
+            (?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)
+            (?:\h*(?<scale>thousand|million|billion|trillion|bn|[kmb])\b)?
+            (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
+                (?<basis>user|seat|person|license|item|unit|project)\b)?
+            (?:
+                (?:\h*/\h*|\h+(?:per|an?)\h+)
+                (?<unit>minute|hour|day|week|month|quarter|year)\b
+              | \h+(?<frequency>hourly|daily|weekly|monthly|quarterly|yearly|annually)\b
+            )?
+            (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
+                (?<after>user|seat|person|license|item|unit|project)\b)?
+          | (?<percent>[0-9]+(?:\.[0-9]+)?%)
           | (?<![0-9]:)
             (?:
                 (?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\h*[ap]\.?m\.?
@@ -1156,6 +1167,44 @@ struct ScribeSpokenCorrections {
         pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
         options: .caseInsensitive
     )
+    // Compare exact decimal digits and a power of ten. Converting a large
+    // budget through floating point can silently erase a small correction.
+    private static func priceKey(_ match: NSTextCheckingResult, in source: NSString) -> String {
+        func field(_ name: String) -> String {
+            let range = match.range(withName: name)
+            return range.location == NSNotFound ? "" : source.substring(with: range).lowercased()
+        }
+        let scale: Int
+        switch field("scale") {
+        case "thousand", "k": scale = 3
+        case "million", "m": scale = 6
+        case "billion", "bn", "b": scale = 9
+        case "trillion": scale = 12
+        default: scale = 0
+        }
+        let unit: String
+        switch field("frequency") {
+        case "hourly": unit = "hour"
+        case "daily": unit = "day"
+        case "weekly": unit = "week"
+        case "monthly": unit = "month"
+        case "quarterly": unit = "quarter"
+        case "yearly", "annually": unit = "year"
+        default: unit = field("unit")
+        }
+        let amount = field("amount").replacingOccurrences(of: ",", with: "")
+        let fractionCount = amount.split(separator: ".").dropFirst().first?.count ?? 0
+        var digits = amount.filter { $0 != "." }.drop(while: { $0 == "0" })
+        var exponent = scale - fractionCount
+        while digits.last == "0" {
+            digits = digits.dropLast()
+            exponent += 1
+        }
+        let normalized = digits.isEmpty ? "0" : "\(digits)e\(exponent)"
+        let basis = [field("basis"), field("after")].filter { !$0.isEmpty }.joined(separator: "/")
+        return field("currency") + normalized + "/" + basis + "/" + unit
+    }
+
     private static func clockKey(_ raw: String) -> String {
         let compact = raw.lowercased().filter { !$0.isWhitespace && $0 != "." }
         let explicitPeriod = compact.hasSuffix("am") || compact.hasSuffix("pm")
@@ -1181,9 +1230,10 @@ struct ScribeSpokenCorrections {
             var key = raw.lowercased().replacingOccurrences(of: ",", with: "")
             if match.range(at: 1).location != NSNotFound {
                 family = "weekday"
-            } else if match.range(at: 2).location != NSNotFound {
-                family = source.substring(with: match.range(at: 2))
-            } else if match.range(at: 3).location != NSNotFound {
+            } else if match.range(withName: "currency").location != NSNotFound {
+                family = source.substring(with: match.range(withName: "currency"))
+                key = priceKey(match, in: source)
+            } else if match.range(withName: "percent").location != NSNotFound {
                 family = "percent"
             } else {
                 family = "clock"

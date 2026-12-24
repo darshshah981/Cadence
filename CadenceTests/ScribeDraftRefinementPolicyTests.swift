@@ -59,6 +59,32 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func correctedPricesProtectMagnitudeAndRate() throws {
+        for (speech, good, bad) in [
+            ("Budget $1 million, actually $2 million.", "$2,000,000.", "$2."),
+            ("Tuesday, actually Friday. Cap $2 million.", "Friday. Cap $2M.", "Friday. Cap $2."),
+            ("Budget £900K, actually £1.25M.", "£1,250,000.", "£1.25 billion."),
+            ("€2.40 per seat, sorry, €2.45 per seat.", "€2.45/seat.", "€2.45 per user."),
+            ("At $12 per seat per month, actually $15 per seat per month.",
+             "$15/month/seat.", "$15 per seat per year."),
+            ("At $12 per seat, actually $15 per seat per year.", "$15/seat annually.", "$15/year."),
+            ("$1.2bn, actually $1.25bn.", "$1,250 million.", "$1,250 thousand."),
+            ("$1, actually $0.00 monthly.", "$0/month.", "$0.01/month."),
+            ("At $5, actually $7 per month.", "$7/month.", "$7 per year."),
+            ("¥500 per day, actually ¥600 per day.", "¥600 a day.", "¥600."),
+            ("$8 an hour, make that $12 an hour.", "$12/hour.", "$12 a week."),
+            ("$1.0000000000000000001 billion, actually $1.0000000000000000002 billion.",
+             "$1000000000.0000000002.", "$1000000000.0000000001."),
+            ("$9, actually $10.", "$10.00.", "$10 million."),
+            ("$9, actually $10.", "$10.00.", "$10 per month.")
+        ] {
+            let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try check.validate(good)
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(bad) }
+        }
+    }
+
+    @Test
     func inlineRepairPreservesOtherSpokenTerms() throws {
         let speech = "Workshop Tuesday, actually Friday at 3 PM. Fee £80, deposit $25 and tax 5%."
         let guardrail = try #require(ScribeSpokenCorrections(speech, protectedValues: []))

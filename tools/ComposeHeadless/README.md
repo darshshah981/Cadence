@@ -163,6 +163,22 @@ changed tax, a changed hour, swapped prices or an extra price. Run
 to check rejection, recovery from the same transcript, and the reverse
 case where a price correction must keep the appointment intact.
 
+At `d813eee`, “$1 million, actually $2 million per year” allowed a draft
+saying “$2 per year” into review. Replay with
+`--filter 'correctedBudgetCannotLoseItsMagnitudeOrBillingInterval|correctedPricesProtectMagnitudeAndRate'`.
+The simulated provider first drops the scale and then changes the billing
+period. Only the third answer, “$2,000,000/year”, should reach review.
+All three attempts share one recording.
+
+The price check compares exact decimal digits with a power of ten, currency,
+billing interval and unit. For example, $1.25M per seat per month and
+$1,250,000/month/seat compare equally. A changed seat count elsewhere in
+the sentence is outside this check. The grammar assumes English grouping
+and decimal separators, recognizes thousand through trillion and common
+K, M, B and bn suffixes, and requires a currency symbol on each price.
+It does not infer exchange rates, unstated units, or equivalence between
+different billing periods.
+
 The three clock cases can be replayed with
 `--filter 'correctedClockTimesKeepMinutesAndDayPeriod|clockRepairsRejectMalformedOrEmbeddedTimes|correctedAfternoonAppointmentCanRetryWithoutRecording'`.
 At `85ed860`, a correction from 14:00 to 15:30 let 3:30 AM through to

@@ -167,6 +167,31 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func correctedBudgetCannotLoseItsMagnitudeOrBillingInterval() async throws {
+        let speech = "Tell Mira the budget is $1 million, actually $2 million per year."
+        let answer = "Mira, the budget is $2,000,000/year."
+        let provider = RefinementSequenceProvider(outputs: [
+            "Mira, the budget is $2 per year.", "Mira, the budget is $2 million per month.", answer
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let input = try #require(await provider.requests.first?.input)
+        #expect(input.userMessage.contains("Final corrected values: $2 million per year."))
+        for _ in 0..<2 {
+            #expect(coordinator.failure == .spokenCorrectionMismatch)
+            #expect(coordinator.reviewedResult == nil)
+            #expect(coordinator.literalRecoveryTranscript == speech)
+            await coordinator.retryGeneration()
+        }
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func correctedAfternoonAppointmentCanRetryWithoutRecording() async throws {
         let speech = "Tell Mira the call is at 14:00, actually 15:30."
         let answer = "Mira, the call is at 3:30 PM."
