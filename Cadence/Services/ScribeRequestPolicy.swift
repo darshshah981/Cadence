@@ -88,36 +88,37 @@ enum ScribeRequestPolicy {
         memoryFacts: [String] = [],
         retryCorrection: Bool = false
     ) throws -> ProviderSafeScribeInput {
-        if retryCorrection, let corrections = ScribeSpokenCorrections(
-            request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
-        ) {
-            // Change only this attempt's writing input. Scope, validation,
-            // literal recovery and future actions stay bound to the original.
-            try validateEgress(request, destination: destination)
-            let retry = ScribeRequest(
-                id: request.id, intent: request.intent, spokenTranscript: try corrections.resolvedSpeech(),
+        let original = try compileDirectInput(for: request, destination: destination, memoryFacts: memoryFacts)
+        guard retryCorrection || original.preparedDraft == nil,
+              let corrections = ScribeSpokenCorrections(
+                request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+              ) else { return original }
+
+        // Keep the established compiler for prepared messages, document
+        // context, configured writing styles, and the short-update contract.
+        // Only the temporary writing input changes. All validation and
+        // literal recovery still use the original request.
+        let resolveFirst = destination == .legacyLocal && request.intent == .compose
+            && memoryFacts.isEmpty && permitsPreparedDraft(request)
+            && original.preparedDraft == nil && correctedUpdate(request.spokenTranscript) == nil
+        var input = original
+        if retryCorrection || resolveFirst {
+            let speech = try corrections.resolvedSpeech()
+            let resolved = ScribeRequest(
+                id: request.id, intent: request.intent, spokenTranscript: speech,
                 context: request.context, style: request.style, resolvedEnvironment: request.resolvedEnvironment,
                 resolvedGuidance: request.resolvedGuidance, exactLiterals: request.exactLiterals,
                 writingDefaults: request.writingDefaults
             )
-            let input = try compileDirectInput(for: retry, destination: destination, memoryFacts: memoryFacts)
-            guard input.preparedDraft == nil else { return input }
-            var message = input.userMessage
-            if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
-                message += "\n\n" + reminder
-            }
-            return ProviderSafeScribeInput(systemMessage: input.systemMessage,
-                userMessage: message + "\n\n" + corrections.reminder)
+            input = try compileDirectInput(for: resolved, destination: destination, memoryFacts: memoryFacts)
         }
-        let input = try compileDirectInput(for: request, destination: destination, memoryFacts: memoryFacts)
-        guard input.preparedDraft == nil,
-              let corrections = ScribeSpokenCorrections(
-                request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
-              ) else { return input }
-        return ProviderSafeScribeInput(
-            systemMessage: input.systemMessage,
-            userMessage: input.userMessage + "\n\n" + corrections.reminder
-        )
+        guard input.preparedDraft == nil else { return input }
+        var message = input.userMessage
+        if retryCorrection, destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
+            message += "\n\n" + reminder
+        }
+        let instruction = retryCorrection && resolveFirst ? corrections.retryReminder : corrections.reminder
+        return ProviderSafeScribeInput(systemMessage: input.systemMessage, userMessage: message + "\n\n" + instruction)
     }
 
     private static func compileDirectInput(
@@ -1375,6 +1376,14 @@ struct ScribeSpokenCorrections {
     var reminder: String {
         "Final corrected values: " + revised.map(\.reminderText).joined(separator: ", ") +
             ". Use these in place of the superseded values. Preserve unrelated facts and uncertainty."
+    }
+
+    var retryReminder: String {
+        // Use only recognized values from the current speech. A rejected
+        // provider response is never sent back as part of the next prompt.
+        let terms = required.map(\.reminderText).joined(separator: ", ")
+        return "Keep these values with their original subjects: " + terms +
+            ". Check every value and preserve uncertainty. Return only the message."
     }
 
     func validate(_ output: String) throws {

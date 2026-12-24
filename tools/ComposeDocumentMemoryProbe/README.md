@@ -136,3 +136,38 @@ we can spend at most $850 per month. Could you send a quote?” and
 All four passed validation without model generation. The first provider
 call took 13 ms and the other three took under 1 ms each, excluding request
 compilation. The probe does not capture audio or perform insertion.
+
+## First-attempt replay with resolved corrections
+
+After the paired observation above, the direct local compiler began resolving
+recognized corrections before the first model call for ordinary Compose
+requests. Existing prepared drafts, configured writing preferences, the
+short-update contract, cloud requests and requests with memory keep their
+original first-attempt paths. The input transcript, fact lookup and output
+checks always retain the original speech. An explicit retry on the new path
+includes a checklist of all recognized surviving values from the speech.
+
+Run the same eight development examples once each with
+
+```sh
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --first-only --show-synthetic
+```
+
+This mode fails on an empty run, a provider error or any rejected draft.
+On macOS 26.6.2 build 25G83, all eight first attempts passed the direct
+draft checks. Six used model generation and two used prepared text. The
+three earlier correction failures now produced the following first drafts.
+
+| Case | Observed first draft | Provider time |
+| --- | --- | ---: |
+| Days | Kim, the rehearsal is Thursday. The show stays Saturday. | 679 ms |
+| Pending approval | Max, the pilot might start Friday. We still need approval. | 744 ms |
+| Tour | Ana, followed by a paragraph break and “The tour is Saturday at 10 AM. Tickets are £20.” | 10,551 ms |
+
+The other model calls took 9,801 ms for the pilot, 6,890 ms for the fee
+and 728 ms for the seat price. The prepared questions took 1 ms and under
+1 ms. Timing excludes compilation, recording, recognition and insertion.
+These single observations include variable model warmup. They cannot
+establish a speedup. All eight examples were exposed during development.
+The previous counterfactual refusal remains unresolved and this run did
+not test the changed retry instruction against the live model.

@@ -96,6 +96,7 @@ struct ComposeDocumentMemoryProbe {
         var accepted = [0, 0], generated = [0, 0], errors = 0
         let show = CommandLine.arguments.contains("--show-synthetic")
         let preparedOnly = CommandLine.arguments.contains("--prepared-only")
+        let firstOnly = CommandLine.arguments.contains("--first-only")
         var attempted = [0, 0]
         // Catch unsupported cases before spending time on generation.
         for (id, speech, facts) in cases {
@@ -103,7 +104,7 @@ struct ComposeDocumentMemoryProbe {
                 print("Unrecognized synthetic correction case=\(id)")
                 throw ScribeProviderError.invalidResult
             }
-            for retry in [false, true] {
+            for retry in firstOnly ? [false] : [false, true] {
                 let input = try ScribeRequestPolicy.providerSafeInput(
                     for: .directDictation(processedDictation: speech), destination: .legacyLocal,
                     memoryFacts: facts, retryCorrection: retry
@@ -120,7 +121,7 @@ struct ComposeDocumentMemoryProbe {
             guard let corrections = ScribeSpokenCorrections(speech, protectedValues: []) else {
                 throw ScribeProviderError.invalidResult
             }
-            for arm in [index % 2, 1 - index % 2] {
+            for arm in firstOnly ? [0] : [index % 2, 1 - index % 2] {
                 let input = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: arm == 1
                 )
@@ -160,7 +161,8 @@ struct ComposeDocumentMemoryProbe {
             }
         }
         print("attempted=\(attempted) modelResponses=\(generated) accepted=\(accepted) errors=\(errors)")
-        guard attempted[0] > 0, attempted[1] > 0, errors == 0,
+        guard attempted[0] > 0, firstOnly || attempted[1] > 0, errors == 0,
+              !firstOnly || attempted == accepted,
               !preparedOnly || (attempted == accepted && generated == [0, 0])
         else { throw ScribeProviderError.invalidResult }
     }

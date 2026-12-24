@@ -4,6 +4,44 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func firstLocalDraftUsesResolvedSpeechWithoutChangingOtherSources() throws {
+        for (speech, obsolete, surviving) in [
+            ("Tell Kim the rehearsal is Monday, actually Wednesday, sorry Thursday. The show stays Saturday.",
+             ["Monday", "Wednesday"], ["Thursday", "Saturday"]),
+            ("Tell Max the pilot might start Tuesday, actually Friday. We still need approval.",
+             ["Tuesday"], ["might", "Friday", "approval"]),
+            ("Write a short note to Ana. The tour is Thursday, actually Saturday at 10 AM. Tickets are £25, sorry £20.",
+             ["Thursday", "£25"], ["Ana", "Saturday", "10 AM", "£20"])
+        ] {
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal)
+            let delivered = input.preparedDraft ?? input.userMessage
+            for term in obsolete { #expect(!delivered.contains(term)) }
+            for term in surviving { #expect(delivered.contains(term)) }
+            #expect(request.spokenTranscript == speech)
+        }
+        let speech = "Tell Max the pilot might start Tuesday, actually Friday. We still need approval."
+        let request = ScribeRequest.directDictation(processedDictation: speech)
+        let cloud = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .openAIDirect)
+        #expect(cloud.userMessage.contains("Tuesday"))
+        let saved = try ScribeRequestPolicy.providerSafeInput(
+            for: request, destination: .legacyLocal, memoryFacts: ["The pilot is tentative."]
+        )
+        #expect(saved.userMessage.contains(speech))
+        #expect(saved.userMessage.contains("The pilot is tentative."))
+        let configured = try ScribeRequestPolicy.providerSafeInput(
+            for: ScribeRequest(intent: .compose, spokenTranscript: speech, writingDefaults: [.concise]),
+            destination: .legacyLocal
+        )
+        #expect(configured.userMessage.contains("Tuesday"))
+        let update = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
+        let short = try ScribeRequestPolicy.providerSafeInput(
+            for: .directDictation(processedDictation: update), destination: .legacyLocal
+        )
+        #expect(short.userMessage.contains("Final day to include: Friday"))
+    }
+
+    @Test
     func appointmentChecksAddressTheRecipientAndKeepTheQuestion() throws {
         for (speech, expected) in [
             ("Tell Joel our call is at 14:00, actually 15:30. Ask whether that still works.",
