@@ -167,6 +167,27 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func correctedAfternoonAppointmentCanRetryWithoutRecording() async throws {
+        let speech = "Tell Mira the call is at 14:00, actually 15:30."
+        let answer = "Mira, the call is at 3:30 PM."
+        let provider = RefinementSequenceProvider(outputs: ["Mira, the call is at 3:30 AM.", answer])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let input = try #require(await provider.requests.first?.input)
+        #expect(input.userMessage.contains("Final corrected values: 15:30."))
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.literalRecoveryTranscript == speech)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func weekdayRepairCannotChangeTheUncorrectedFee() async throws {
         let speech = "Tell Mira the workshop is Wednesday, actually Thursday, and costs $55."
         let answer = "Mira, the workshop is Thursday and costs $55."

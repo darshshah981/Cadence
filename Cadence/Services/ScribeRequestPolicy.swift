@@ -1131,8 +1131,22 @@ struct ScribeSpokenCorrections {
     }
 
     private static let value = try! NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{N}_./+−-])(?:(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)|([$€£¥])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|([0-9]+(?:\.[0-9]+)?%)|((?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\h*[ap]\.?m\.?))(?![\p{L}\p{N}_/%-]|[.,][0-9])"#,
-        options: .caseInsensitive
+        pattern: #"""
+        (?ix)
+        (?<![\p{L}\p{N}_./+−-])
+        (?:
+            (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)
+          | ([$€£¥])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?
+          | ([0-9]+(?:\.[0-9]+)?%)
+          | (?<![0-9]:)
+            (?:
+                (?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\h*[ap]\.?m\.?
+              | (?:[01][0-9]|2[0-3]):[0-5][0-9](?!\h*[ap]\.?m\b)
+            )
+            (?!:[0-9]|[+−-][0-9])
+        )
+        (?![\p{L}\p{N}_/%-]|[.,][0-9])
+        """#
     )
     private static let repair = try! NSRegularExpression(
         pattern: #"^\s*[,.;!—–-]?\s*(?:actually|sorry|i\s+mean|make\s+that|correction)\s*[,.:—–-]?\s*(?:(?:on|at)\s+)?$"#,
@@ -1142,6 +1156,23 @@ struct ScribeSpokenCorrections {
         pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
         options: .caseInsensitive
     )
+    private static func clockKey(_ raw: String) -> String {
+        let compact = raw.lowercased().filter { !$0.isWhitespace && $0 != "." }
+        let explicitPeriod = compact.hasSuffix("am") || compact.hasSuffix("pm")
+        let digits = explicitPeriod ? compact.dropLast(2) : compact[...]
+        let parts = digits.split(separator: ":")
+        guard let first = parts.first, let hour = Int(first) else { return compact }
+        let minutes = parts.count == 2 ? String(parts[1]) : "00"
+        if explicitPeriod {
+            let hour24 = hour % 12 + (compact.hasSuffix("pm") ? 12 : 0)
+            return "\(hour24):\(minutes)"
+        }
+        // Bare 10:30 through 12:59 can be casual twelve-hour speech. Keep
+        // the spelling without granting an inferred morning or afternoon.
+        if (10...12).contains(hour) { return "unspecified-" + compact }
+        return "\(hour):\(minutes)"
+    }
+
     private static func values(in text: String) -> [Value] {
         let source = text as NSString
         return value.matches(in: text, range: NSRange(location: 0, length: source.length)).map { match in
@@ -1156,8 +1187,7 @@ struct ScribeSpokenCorrections {
                 family = "percent"
             } else {
                 family = "clock"
-                key = key.filter { !$0.isWhitespace && $0 != "." }.replacingOccurrences(of: ":00", with: "")
-                if key.first == "0" { key.removeFirst() }
+                key = clockKey(raw)
             }
             return Value(text: raw, range: match.range, family: family, key: key)
         }
@@ -1175,8 +1205,15 @@ struct ScribeSpokenCorrections {
         let tokens = Self.values(in: speech)
         guard (2...32).contains(tokens.count) else { return nil }
         let source = speech as NSString
+        let nonClockContext = speech.range(
+            of: #"\b(?:ratios?|scores?|timestamps?|timecodes?|aspect ratio|chapter|verse)\b"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
         var removed = Set<Int>()
         for i in 1..<tokens.count where tokens[i - 1].family == tokens[i].family {
+            if nonClockContext, tokens[i].family == "clock",
+               !tokens[i - 1].text.contains(where: \.isLetter),
+               !tokens[i].text.contains(where: \.isLetter) { continue }
             let start = NSMaxRange(tokens[i - 1].range)
             let gap = NSRange(location: start, length: tokens[i].range.location - start)
             guard gap.length <= 48,

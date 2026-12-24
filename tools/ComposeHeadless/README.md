@@ -163,8 +163,21 @@ changed tax, a changed hour, swapped prices or an extra price. Run
 to check rejection, recovery from the same transcript, and the reverse
 case where a price correction must keep the appointment intact.
 
-This English check recognizes weekday names, explicit AM/PM times, numeric
-percentages and amounts marked with $, €, £ or ¥. It skips protected literals
+The three clock cases can be replayed with
+`--filter 'correctedClockTimesKeepMinutesAndDayPeriod|clockRepairsRejectMalformedOrEmbeddedTimes|correctedAfternoonAppointmentCanRetryWithoutRecording'`.
+At `85ed860`, a correction from 14:00 to 15:30 let 3:30 AM through to
+review. The same validator also read the tail of the malformed time
+“15:05 PM” as “5 PM”. The retry case requires the revised provider request
+to keep 15:30, accepts 3:30 PM and verifies one simulated microphone start.
+
+This English check recognizes weekday names, explicit AM/PM times, two-digit
+HH:mm times, numeric percentages and amounts marked with $, €, £ or ¥.
+It treats a leading zero as an explicit 24-hour format. For 10:00 through
+12:59 without an AM/PM marker, it requires the original time spelling.
+It skips bare single-digit times and avoids treating pairs of unsuffixed
+times as clock corrections in requests mentioning scores, ratios, timestamps,
+timecodes, chapters or verses. It cannot establish timezone equivalence.
+It skips protected literals
 and several quotation and contrast forms. Equivalent paraphrases, reordered
 facts and values added from document memory can cause conservative refusals.
 Matching the values cannot prove their roles, polarity, or factual accuracy.

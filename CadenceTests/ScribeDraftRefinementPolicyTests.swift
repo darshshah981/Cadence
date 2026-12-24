@@ -25,6 +25,40 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func correctedClockTimesKeepMinutesAndDayPeriod() throws {
+        for (speech, good, bad) in [
+            ("Meet at 14:00, actually 15:30.", "Meet at 3:30 p.m.", "Meet at 3:30 AM."),
+            ("Start at 23:55, make that 00:05.", "Start at 12:05 AM.", "Start at 12:05 PM."),
+            ("At 7 PM, sorry 08:15.", "At 8:15 am.", "At 8:15 pm."),
+            ("At 9 AM, actually 5:45 PM.", "At 17:45.", "At 17:54."),
+            ("Call at 09:00, actually 11:30.", "Call at 11:30.", "Call at 23:30."),
+            ("Call at 09:00, actually 11:30.", "Call at 11:30.", "Call at 11:30 AM."),
+            ("Send the score at 2 PM, actually 3 PM.", "Score at 15:00.", "Score at 03:00."),
+            ("Tuesday, actually Friday at 18:20.", "Friday at 6:20 PM.", "Friday at 6:20 AM.")
+        ] {
+            let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try check.validate(good)
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(bad) }
+        }
+    }
+
+    @Test
+    func clockRepairsRejectMalformedOrEmbeddedTimes() throws {
+        for speech in [
+            "Meet at 24:10, actually 25:10.", "Meet at 16:66, actually 17:70.",
+            "Meet at 15:12 PM, actually 16:10 PM.", "At 01:15:30, actually 02:16:45.",
+            "Use /logs/14:00, actually 15:00.", "The ratio is 14:30, actually 15:30.",
+            "The timestamp is 14:30, actually 15:30.", "Meet at 3:30, actually 4:30."
+        ] {
+            #expect(ScribeSpokenCorrections(speech, protectedValues: []) == nil)
+        }
+        let check = try #require(ScribeSpokenCorrections("At 4 PM, actually 5 PM.", protectedValues: []))
+        for bad in ["At 15:05 PM.", "At 17:00 AM.", "At 17:00:23.", "At 05:00."] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(bad) }
+        }
+    }
+
+    @Test
     func inlineRepairPreservesOtherSpokenTerms() throws {
         let speech = "Workshop Tuesday, actually Friday at 3 PM. Fee £80, deposit $25 and tax 5%."
         let guardrail = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
