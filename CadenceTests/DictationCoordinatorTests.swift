@@ -256,7 +256,7 @@ struct DictationCoordinatorTests {
         fixture.audio.firstAudioUptime = gate.firstAudioUptime
         fixture.audio.firstSignalUptime = gate.firstSignalUptime
         let deadline = ContinuousClock.now + .seconds(2)
-        while fixture.engine.samples.count < 7, ContinuousClock.now < deadline {
+        while levels.isEmpty, ContinuousClock.now < deadline {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(levels == [0.65])
@@ -1308,6 +1308,40 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func meterReachesLatestLevelWhileRecognizerIsSuspended() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        let paused = AsyncStream.makeStream(of: Void.self)
+        let release = AsyncStream.makeStream(of: Void.self)
+        fixture.engine.beforeAppend = {
+            paused.continuation.yield(())
+            for await _ in release.stream { break }
+        }
+        await fixture.coordinator.startDictation()
+        let receive = try #require(fixture.audio.handler)
+        var levels = [Double]()
+        fixture.coordinator.onHUDChange = { state in
+            if case .recording = state.visualState { levels.append(state.level) }
+        }
+        fixture.audio.emit(0)
+        for await _ in paused.stream { break }
+        paused.continuation.finish()
+        for index in 1...32 {
+            receive(.init(samples: [Float(index)], frameCount: 1, sampleRate: 16_000), Double(index) / 32)
+        }
+        let deadline = ContinuousClock.now + .seconds(1)
+        while levels.last != 1, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(levels.last == 1)
+        #expect(levels.count <= 3)
+        #expect(fixture.engine.samples.isEmpty)
+        release.continuation.finish()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == (0...32).map(Float.init))
+        #expect(fixture.insertion.values.count == 1)
+    }
+
+    @Test
     func releaseDrainsEveryAudioChunkInOrderAndRejectsStaleCallbacks() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
         await fixture.coordinator.startDictation()
@@ -2115,7 +2149,9 @@ private final class DictationEngineFake: TranscriptionEngine {
         samples = []
         if suspendStart { await withCheckedContinuation { startContinuation = $0 } }
     }
+    var beforeAppend: (@Sendable () async -> Void)?
     func appendAudio(_ chunk: AudioChunk) async {
+        await beforeAppend?()
         await Task.yield()
         samples.append(contentsOf: chunk.samples)
     }

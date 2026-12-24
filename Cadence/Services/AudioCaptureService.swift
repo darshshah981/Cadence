@@ -217,8 +217,9 @@ private final class SpeechInterruption: @unchecked Sendable {
     }
 }
 
-/// One bounded FIFO per recording. Only the continuation crosses into the
-/// microphone callback. A late callback cannot write into a successor session.
+/// Each recording owns an ordered audio queue and one replaceable meter
+/// frame. A slow recognizer cannot hold up the display, and skipping a
+/// stale level can never discard a word from the recognition queue.
 @MainActor
 final class SpeechAudioStream {
     private struct Frame: Sendable {
@@ -234,21 +235,35 @@ final class SpeechAudioStream {
 
     private let continuation: AsyncThrowingStream<Frame, Error>.Continuation
     private let consumer: Task<Bool, Never>
+    private let meter: AsyncStream<Frame>.Continuation
+    private let meterConsumer: Task<Void, Never>
 
     init(
         engine: any TranscriptionEngine,
+        onIngestedLevel: (@MainActor (Double) -> Void)? = nil,
         onFrame: @escaping @MainActor (AudioChunk, Double) -> Void
     ) {
         let (stream, continuation) = AsyncThrowingStream.makeStream(
             of: Frame.self, bufferingPolicy: .bufferingOldest(256)
         )
         self.continuation = continuation
+        let levels = AsyncStream.makeStream(of: Frame.self, bufferingPolicy: .bufferingNewest(1))
+        meter = levels.continuation
+        let levelStream = levels.stream
+        meterConsumer = Task {
+            for await frame in levelStream {
+                guard !Task.isCancelled else { return }
+                onFrame(frame.chunk, frame.level)
+            }
+        }
         consumer = Task {
             do {
                 for try await frame in stream {
                     guard !Task.isCancelled else { return false }
-                    if !frame.chunk.isPreroll { onFrame(frame.chunk, frame.level) }
                     await engine.appendAudio(frame.chunk)
+                    // Pause detection must see even a short syllable that
+                    // was replaced by a quieter frame in the meter queue.
+                    if !Task.isCancelled, !frame.chunk.isPreroll { onIngestedLevel?(frame.level) }
                 }
                 return !Task.isCancelled
             } catch {
@@ -264,11 +279,20 @@ final class SpeechAudioStream {
         _ capture: any AudioCaptureServing,
         onInterruption: @escaping @MainActor (SpeechAudioStream) async -> Void
     ) throws {
-        try capture.startCapture { [continuation] chunk, level in
-            if case .dropped = continuation.yield(Frame(chunk: chunk, level: level)) {
+        try capture.startCapture { [continuation, meter] chunk, level in
+            let frame = Frame(chunk: chunk, level: level)
+            switch continuation.yield(frame) {
+            case .enqueued:
+                if !chunk.isPreroll { meter.yield(frame) }
+            case .dropped:
                 // Never finalize incomplete speech. A missing word may invert
                 // meaning or turn the end of a sentence into a voice command.
                 continuation.finish(throwing: Failure.overflow)
+                meter.finish()
+            case .terminated: break
+            @unknown default:
+                continuation.finish(throwing: Failure.overflow)
+                meter.finish()
             }
         }
         (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [weak self, interruption] in
@@ -282,12 +306,16 @@ final class SpeechAudioStream {
 
     func close(cancel: Bool) -> Task<Bool, Never> {
         wasInterrupted = interruption.close()
+        meterConsumer.cancel()
+        meter.finish()
         continuation.finish()
         if cancel { consumer.cancel() }
         return consumer
     }
 
     deinit {
+        meterConsumer.cancel()
+        meter.finish()
         continuation.finish()
     }
 }

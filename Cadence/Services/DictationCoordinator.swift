@@ -494,7 +494,11 @@ final class DictationCoordinator {
             }
             let recordingMode = startingMode ?? triggerMode
             activeTriggerMode = recordingMode
-            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] chunk, level in
+            let audio = SpeechAudioStream(engine: transcriptionEngine, onIngestedLevel: { [weak self] level in
+                guard let self, self.state == .listening, self.activeSessionID == sessionID,
+                      level >= PreviewTuning.activeSpeechThreshold else { return }
+                self.lastSpeechTimestamp = Date()
+            }) { [weak self] chunk, level in
                 guard let self, self.state == .listening, self.activeSessionID == sessionID else { return }
                 self.latestAudioLevel = level
                 self.latestWaveformLevels = Self.updatedWaveformLevels(

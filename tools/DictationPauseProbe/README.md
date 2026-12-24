@@ -258,3 +258,37 @@ requested seven updates at that level. This verifies event counts, without
 measuring AVAudioEngine startup, a hardware route or display timing.
 The [local timing report](../../docs/privacy.md#dictation-speed-on-this-mac)
 records separate capture, first audio and waveform request intervals.
+
+### Keeping the meter current when speech recognition stalls
+
+The original consumer handed a level to the waveform, awaited the engine
+and then requested the next buffer. A suspended first append prevented the
+second level from reaching the waveform. Moving that await to a lower
+priority would leave the dependency intact. Spawning an independent task
+for each level would allow old levels to pile up.
+
+Dictation and Compose now share two bounded streams per recording. Audio
+keeps its ordered 256-buffer queue and overflow failure. The meter holds
+only the newest pending live frame and shares its sample storage with the
+audio queue. At Stop, the meter is cancelled immediately while audio drains.
+Dictation tracks speech activity on the ordered path too, so a quiet update
+replacing a short syllable in the meter cannot hide it from pause detection.
+This adds a second stream yield per live frame. It does not add an audio
+tap, a persistent worker or a storage migration.
+
+The headless check suspended the first engine append, then submitted a
+32-buffer burst without yielding the main actor. The latest level reached
+the simulated HUD before the engine accepted any samples. At most three
+meter updates were delivered across the initial sample and burst. On
+release, the recognizer received all 33 samples in order and the editor
+received one insertion. The companion overflow check withheld delivery
+and allowed a fresh recording. No physical display latency was measured.
+
+```sh
+nice -n 15 bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel \
+  --filter 'meterReachesLatestLevelWhileRecognizerIsSuspended|overloadedCaptureCannotInsertATruncatedTranscript'
+```
+
+For rollback, restore the single stream consumer and its coordinator
+callback from `264185f`. This keeps the quiet lead-in fix and startup
+measurements while restoring the dependency on engine progress.
