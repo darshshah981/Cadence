@@ -1410,8 +1410,9 @@ struct SettingsView: View {
     }
 }
 
-private struct DictionarySpellingForm: View {
+struct DictionarySpellingForm: View {
     @ObservedObject var appModel: AppModel
+    var historySpelling: String? = nil
     @State private var expanded = false
     @State private var choosingApp = false
     @State private var destination: InstalledApplicationDescriptor?
@@ -1423,12 +1424,17 @@ private struct DictionarySpellingForm: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             if expanded {
-                Text("Add a spelling").font(.headline)
+                Text(historySpelling == nil ? "Add a spelling" : "Teach Cadence a spelling").font(.headline)
+                if historySpelling != nil {
+                    Text("This saves a dictionary rule for future recordings. The history entry stays unchanged. Deleting it won’t remove the rule.")
+                        .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 TextField("Write as, e.g. CShell", text: $spelling)
                     .accessibilityLabel("Preferred spelling")
                     .accessibilityIdentifier("dictionary-preferred-spelling")
-                TextField("What you say, e.g. sea shell (optional)", text: $spoken)
-                    .accessibilityLabel("Spoken form, optional")
+                TextField(historySpelling == nil ? "What you say, e.g. sea shell (optional)" : "What Cadence wrote", text: $spoken)
+                    .accessibilityLabel(historySpelling == nil ? "Spoken form, optional" : "What Cadence wrote")
                     .accessibilityIdentifier("dictionary-spoken-form")
                 HStack {
                     Button { choosingApp = true } label: {
@@ -1455,11 +1461,16 @@ private struct DictionarySpellingForm: View {
                     Button("Save spelling", action: save)
                         .buttonStyle(CadenceActionButtonStyle(role: .primary))
                         .disabled(spelling.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(historySpelling != nil && spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         .accessibilityIdentifier("dictionary-save-spelling")
                 }
             } else {
-                Button { confirmation = nil; expanded = true } label: {
-                    Label("Add a spelling", systemImage: "plus")
+                Button {
+                    confirmation = nil
+                    spoken = historySpelling ?? ""
+                    expanded = true
+                } label: {
+                    Label(historySpelling == nil ? "Add a spelling" : "Teach Cadence a spelling", systemImage: "plus")
                 }
                 .accessibilityIdentifier("dictionary-add-spelling")
                 if let confirmation {
@@ -1488,6 +1499,8 @@ private struct DictionarySpellingForm: View {
             appModel.setVocabularyText(updated)
             confirmation = destination.map { "Saved for dictation in \($0.displayName)." } ?? "Saved for all apps."
             reset()
+        } catch VocabularyEntry.AdditionError.conflict(let name) where historySpelling != nil {
+            error = "That wording already maps to “\(name)”. Edit it in Settings → Dictation → Dictionary."
         } catch { self.error = error.localizedDescription }
     }
 

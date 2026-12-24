@@ -358,6 +358,27 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func historySpellingKeepsTheActualSearchHitAndRespectsAppScope() throws {
+        let item = TranscriptHistoryItem(text: "Please ask Níla to review this with Nina.")
+        func candidate(_ query: String, in entry: TranscriptHistoryItem) -> String? {
+            TranscriptHistorySearch(text: query, scope: .all, revision: UUID()).spellingCandidate(in: entry)
+        }
+        let heard = try #require(candidate("nila", in: item))
+        #expect(heard == "Níla")
+        #expect(candidate("nil", in: item) == nil)
+        #expect(candidate("nila", in: .init(text: item.text, composeOriginalText: "Ask for a review.")) == nil)
+        var settings = TranscriptionConfiguration()
+        settings.vocabularyText = try VocabularyEntry.adding(
+            spelling: "Neela", spoken: heard, applicationID: "synthetic.editor", to: ""
+        )
+        #expect(VocabularyPostProcessor.apply(to: item.text, configuration: settings,
+                                              bundleIdentifier: "synthetic.editor") ==
+                "Please ask Neela to review this with Nina.")
+        #expect(VocabularyPostProcessor.apply(to: item.text, configuration: settings,
+                                              bundleIdentifier: "synthetic.other") == item.text)
+    }
+
+    @Test
     func appVocabularyRejectsNearMatchesAndIncompleteScopes() {
         let config = TranscriptionConfiguration(vocabularyText: """
         [app=com.example.Editor] Orion: ory on

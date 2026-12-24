@@ -662,3 +662,17 @@ cannot prove that every character arrived. P95 appears at 20 samples per row.
 **Clear dictation timings** clears this report independently of Compose
 diagnostics and transcript history. Ongoing work can add a sample when it
 ends. Quitting clears the report.
+
+## Teaching a spelling from history
+
+Open an ordinary dictation in History and select **Teach Cadence a spelling**.
+A short, whole-word search match can fill **What Cadence wrote** with the
+spelling from the transcript. Check both fields and choose an app if the
+rule should apply only there. The default applies to all apps and Compose.
+Only **Save spelling** writes the dictionary entry. The transcript stays
+unchanged. Removing the history entry leaves the separate dictionary rule
+in place. To remove it, edit Settings → Dictation → Dictionary.
+
+Cadence does not infer an app from history or provide these spellings as
+decoder hints. Future corrected text can be included in a writing request
+under the existing provider settings.

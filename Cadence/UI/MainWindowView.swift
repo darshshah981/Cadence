@@ -1043,7 +1043,7 @@ private struct StenoSpeechHistoryContent: View {
             .overlay {
                 if let selected {
                     TranscriptHistoryDetailView(
-                        item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
+                        appModel: appModel, item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
                         onBack: onBack, onCopy: { appModel.copyTranscript(selected) },
                         onCopyUnsent: { appModel.copyUnsentText(selected) },
                         onDelete: appModel.deleteHistoryEntry
@@ -1586,6 +1586,7 @@ private struct StenoLatestTranscriptCard: View {
 }
 
 private struct TranscriptHistoryDetailView: View {
+    @ObservedObject var appModel: AppModel
     let item: TranscriptHistoryItem
     let search: TranscriptHistorySearch
     let isCopied: Bool
@@ -1672,6 +1673,10 @@ private struct TranscriptHistoryDetailView: View {
                     }
                     ForEach(search.sections(for: item)) { section in
                         historySection(section)
+                    }
+                    if !item.isComposeResult {
+                        DictionarySpellingForm(appModel: appModel, historySpelling: search.spellingCandidate(in: item) ?? "")
+                            .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }
                 .foregroundStyle(FlowTheme.textPrimary)

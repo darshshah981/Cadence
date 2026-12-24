@@ -264,6 +264,21 @@ struct TranscriptHistorySearch: Hashable, Sendable {
         return final.hit == nil && spoken.hit != nil ? [spoken, final] : [final, spoken]
     }
 
+    /// A search can be case- or accent-insensitive. Only offer the actual
+    /// matched spelling, and never turn a partial word into an alias.
+    func spellingCandidate(in item: TranscriptHistoryItem) -> String? {
+        guard !item.isComposeResult, !text.isEmpty, text.utf8.count <= 128,
+              let hit = firstHit(in: item.text) else { return nil }
+        let match = item.text[hit]
+        func word(_ c: Character) -> Bool { c.isLetter || c.isNumber || c == "_" }
+        guard match.first.map(word) == true, match.last.map(word) == true,
+              match.utf8.count <= 128, match.split(separator: " ").count <= 5,
+              match.allSatisfy({ word($0) || " -’'".contains($0) }),
+              item.text[..<hit.lowerBound].last.map(word) != true,
+              item.text[hit.upperBound...].first.map(word) != true else { return nil }
+        return String(match)
+    }
+
     private func firstHit(in content: String) -> Range<String.Index>? {
         guard !text.isEmpty else { return nil }
         return content.range(of: text, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])

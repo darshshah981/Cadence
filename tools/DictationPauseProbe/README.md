@@ -169,3 +169,27 @@ does not change command authorization or send any templates to a provider
 by itself. The headless check `shortcutPreparationHonorsEditsAndRevocationDuringRecording`
 changes the library during one simulated recording and disables shortcuts
 during the next.
+
+### Dictionary hints versus explicit spelling corrections
+
+With a current Debug build and Base English already cached, run
+`CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/DictationPauseProbe/run.sh 1 vocabulary`.
+This mode uses two generated WAV files, the production audio preprocessor
+and decoding options, and a synthetic dictionary. No microphone, editor,
+real dictionary, clipboard or playback is involved. The two orders are
+reversed across recordings. The argument 1 is a placeholder. The comparison
+always makes four decoder calls. Inspect the reported exact matches and
+empty results. A successful exit indicates probe completion only.
+
+On an M1 Pro with Base English, the unhinted decoder returned “Nila” for
+“Neela” and “Swift UI” for “SwiftUI”. The configured app alias fixed the
+latter. The second clip correctly retained “Nina” and “Thursday”. Passing
+the five prompt tokens for “Neela, SwiftUI” produced empty text for both
+clips. Keep that path out of the app. This result does not identify the
+underlying decoder cause or generalize to other models.
+
+After seeing the first error, adding an explicit app-specific alias from
+“Nila” to “Neela” yielded both expected sentences and left the unscoped
+control app’s raw text untouched. This is an exposed correction example,
+not a blind accuracy result. The fixed phrase also cannot distinguish
+different people genuinely named Nila and Neela within the same app.
