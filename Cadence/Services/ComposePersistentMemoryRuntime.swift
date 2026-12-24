@@ -53,13 +53,27 @@ protocol ComposePersistentMemoryContextServing: AnyObject {
     func clear(actionID: UUID?)
 }
 
+/// A validated local result can wait in RAM for an explicit, freshly authorized
+/// return. Neither a provider binding nor a previous insertion target survives.
+struct InterruptedDocumentDraft {
+    let request: ScribeRequest
+    let text: String
+    let facts: ComposeSessionMemoryDraftFacts
+}
+
+@MainActor
+protocol InterruptedDocumentDraftServing: AnyObject {
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool
+    func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft?
+}
+
 /// Explicit durable-memory lifecycle for one supported surface. AppModel
 /// constructs it inertly and opens only an already authorized domain. The
 /// caller must bind identity at invocation,
 /// show the exact save proposal, and obtain a fresh confirmation for both
 /// storage activation and each fact before calling the corresponding methods.
 @MainActor
-final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServing {
+final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServing, InterruptedDocumentDraftServing {
     private let consent: ComposePersistentMemoryConsentController
     private let domainStore: ScribePersistentMemoryDomainStore
     private let scope: ScribeConversationActionScope
@@ -70,6 +84,46 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     private var store: ScribePersistentMemoryStore?
     private var maintenance: ScribePersistentMemoryMaintenance?
     private var activeActionID: UUID?
+    private var held: (key: ScribeConversationMemoryKey, draft: InterruptedDocumentDraft, until: Date)?
+    private var expiry: Task<Void, Never>?
+
+    private func discardHeldDraft() {
+        expiry?.cancel()
+        expiry = nil
+        held = nil
+    }
+
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool {
+        guard permitsLocalDraftUse, draft.request.context == nil,
+              draft.request.intent == .compose, !draft.facts.recordIDs.isEmpty,
+              draft.facts.localUseRevision == consent.localUseRevision,
+              let key = scope.interruptedDocumentKey(actionID: draft.request.id, capture: capture)
+        else { return false }
+        discardHeldDraft()
+        held = (key, draft, now().addingTimeInterval(120))
+        expiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(120)) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.discardHeldDraft()
+        }
+        return true
+    }
+
+    func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {
+        guard let held else { return nil }
+        guard permitsLocalDraftUse, permissions().accessibility, now() < held.until else {
+            discardHeldDraft()
+            return nil
+        }
+        guard let access = scope.currentAccess(actionID: actionID, capture: capture),
+              access.conversation.memoryKey == held.key else { return nil }
+        defer { discardHeldDraft() }
+        guard let current = try? draftFacts(
+            for: held.draft.request.spokenTranscript, actionID: actionID,
+            capture: capture, destination: .legacyLocal
+        ), current == held.draft.facts, now() < held.until else { return nil }
+        return held.draft
+    }
 
     init(
         consent: ComposePersistentMemoryConsentController,
@@ -219,6 +273,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     ) throws {
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
         try store.completeSave(proposal, decision: decision, for: access)
+        if held?.key == access.conversation.memoryKey { discardHeldDraft() }
     }
 
     func inspect(actionID: UUID, capture: ScribeContextSnapshot) throws -> [ScribeSessionMemoryRecord] {
@@ -281,12 +336,14 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         try store.forget(
             scopeKey: access.conversation.memoryKey, expectedRevision: proposal.token
         )
+        if held?.key == access.conversation.memoryKey { discardHeldDraft() }
         clear(actionID: actionID)
     }
 
     func forgetCurrentDocument(actionID: UUID, capture: ScribeContextSnapshot) throws {
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
         try store.forget(scopeKey: access.conversation.memoryKey)
+        if held?.key == access.conversation.memoryKey { discardHeldDraft() }
         // Forget also ends this action's authority. A delayed callback from
         // the same recording must not create a new proposal after deletion.
         clear(actionID: actionID)
@@ -325,6 +382,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
 
     func updatePreferences(_ preferences: ComposePersistentMemoryPreferences) {
         guard consent.preferences != preferences else { return }
+        discardHeldDraft()
         clear()
         consent.updatePreferences(preferences)
         if !consent.policy.isEnabled {
@@ -372,7 +430,10 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
             isAuthorized: { [weak self] in
                 self?.consent.policy.isEnabled == true && self?.store === newStore
             },
-            onInvalidated: { [weak self] in self?.onInvalidated() }
+            onInvalidated: { [weak self] in
+                self?.discardHeldDraft()
+                self?.onInvalidated()
+            }
         )
         maintenance = driver
         driver.start()

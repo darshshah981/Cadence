@@ -3,6 +3,15 @@ import Testing
 
 struct ComposePersistentMemoryCommandTests {
     @Test
+    func recoveryRequiresAnExplicitStandaloneCommand() {
+        #expect(ComposePersistentMemoryCommand.parse("Cadence, recover my draft.") == .recoverDraft)
+        #expect(ComposePersistentMemoryCommand.parse("cadence recover my draft!") == .recoverDraft)
+        #expect(ComposePersistentMemoryCommand.parse("Recover my draft") == nil)
+        #expect(ComposePersistentMemoryCommand.parse("Tell Cadence, recover my draft") == nil)
+        #expect(ComposePersistentMemoryCommand.parse("Cadence, recover my draft and send it") == nil)
+    }
+
+    @Test
     func onlyExplicitDurablePhraseCreatesAProposalCommand() {
         #expect(ComposePersistentMemoryCommand.parse(
             "Cadence, remember for later that this project uses SwiftUI."

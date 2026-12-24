@@ -635,6 +635,8 @@ final class ScribeCoordinator {
                         throw ComposePersistentMemoryRuntimeError.unavailable
                     }
                     switch command {
+                    case .recoverDraft:
+                        recoverInterruptedDraft(requestID: requestID, capture: capture)
                     case let .remember(fact):
                         let proposal = try memory.prepareSaveExplicitFact(
                             fact, actionID: requestID, capture: capture
@@ -864,6 +866,44 @@ final class ScribeCoordinator {
             failPersistentMemoryAction(requestID: review.requestID)
             return false
         }
+    }
+
+    private func recoverInterruptedDraft(requestID: UUID, capture: ScribeContextSnapshot) {
+        guard activeProviderAction?.destination == .legacyLocal,
+              let recovery = persistentMemoryContext as? any InterruptedDocumentDraftServing,
+              let draft = recovery.recover(actionID: requestID, capture: capture) else {
+            clearContext()
+            clearContent()
+            state = .memoryNotice(.init(
+                requestID: requestID, title: "No draft available",
+                detail: "There’s no interrupted draft available for this document. Start a new Compose request."
+            ))
+            return
+        }
+        selectedTextContext?.clear(actionID: requestID)
+        sessionMemoryContext?.clear(actionID: requestID)
+        let original = draft.request
+        activeRequest = ScribeRequest(
+            id: requestID, intent: .compose, spokenTranscript: original.spokenTranscript,
+            style: original.style, resolvedEnvironment: original.resolvedEnvironment,
+            resolvedGuidance: original.resolvedGuidance, exactLiterals: original.exactLiterals,
+            writingDefaults: original.writingDefaults
+        )
+        activePersistentDraftFacts = draft.facts
+        persistentDraftSnapshotResolved = true
+        memoryDraftSnapshotResolved = true
+        // Keep command status so the recovered request cannot be copied,
+        // inserted or saved to history via the unpolished speech fallback.
+        literalTranscript = original.spokenTranscript
+        exactLiterals = original.exactLiterals
+        resolvedEnvironment = original.resolvedEnvironment
+        resolvedGuidance = original.resolvedGuidance
+        activeWritingDefaults = original.writingDefaults
+        let result = ScribeResult(requestID: requestID, text: draft.text)
+        reviewedResult = result
+        startDraftRevisionSession(result)
+        state = .reviewing(result)
+        performanceRecorder?.mark(.reviewReady, actionID: requestID)
     }
 
     func persistentMemoryDidInvalidate() {
@@ -1893,6 +1933,21 @@ final class ScribeCoordinator {
                           self.activeAttemptID == attemptID,
                           self.activeSelectedTextSnapshot == selectedSource,
                           self.ensureSelectedTextAuthorization() else { return }
+                    if providerAction.destination == .legacyLocal, selectedSource == nil,
+                       self.activeMemoryDraftFacts == nil, self.memoryExcludedActionID == nil,
+                       let facts = self.activePersistentDraftFacts, let capture = self.activeCapture,
+                       let recovery = self.persistentMemoryContext as? any InterruptedDocumentDraftServing,
+                       recovery.holdIfInterrupted(
+                           .init(request: request, text: validatedResult.text, facts: facts), capture: capture
+                       ) {
+                        self.clearContext()
+                        self.clearContent()
+                        self.state = .memoryNotice(.init(
+                            requestID: request.id, title: "Draft paused",
+                            detail: "Return to the original document within two minutes and say “Cadence, recover my draft” in Compose. Nothing was inserted."
+                        ))
+                        return
+                    }
                     guard self.memoryDraftFactsStillCurrent(for: request, destination: providerAction.destination) else {
                         self.invalidateMemoryBackedDraft(requestID: request.id)
                         return

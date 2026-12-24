@@ -17,8 +17,12 @@ struct ScribeCoordinatorTests {
         #expect(fixture.arbiter.activeKind == nil)
     }
 
-    @Test
-    func confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest() async throws {
+    enum ReturnScenario: CaseIterable {
+        case uninterrupted, switched, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
+    }
+
+    @Test(arguments: ReturnScenario.allCases)
+    func confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest(scenario: ReturnScenario) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         func savedDocument(_ project: String) throws -> URL {
@@ -37,10 +41,26 @@ struct ScribeCoordinatorTests {
         let request = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
         let provider = RefinementSequenceProvider(outputs: [
             "Nila, we’re tentatively planning the pilot for Friday.", "Friday is tentative.",
-            "Neela, Friday is tentative.", "Friday is tentative."
+            scenario == .switched ? "Nila, Friday is tentative." : "Neela, Friday is tentative.", "Friday is tentative."
         ])
+        let recover = "Cadence, recover my draft."
+        let interrupted = scenario != .uninterrupted
+        if interrupted {
+            await provider.beforeFirstResult {
+                reader.focused = false
+                if scenario == .replaced { reader.url = second }
+                if scenario == .revoked { reader.trusted = false }
+            }
+        }
+        var commands = interrupted ? [recover, request, recover] : [request]
+        if scenario == .documentForgotten {
+            commands.insert("Cadence, forget saved facts for this document.", at: 2)
+        }
+        if scenario == .switched { commands.append("Shorter.") }
+        if interrupted { commands.append(recover) }
         let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
-            "Cadence, remember for later that " + fact, request, request,
+            "Cadence, remember for later that " + fact, request
+        ] + commands + [
             "Cadence, correct saved memory The client is Nila and the pilot is tentative should be " + corrected,
             request, "Cadence, forget saved facts for this document.", request
         ]))
@@ -62,9 +82,9 @@ struct ScribeCoordinatorTests {
                     applicationBundleIdentifier: "com.example.CadenceTests"
                 ),
                 adapter: ScribeTextEditDocumentIdentityAdapter(reader: reader),
-                enabled: { true }, permissions: { .init(accessibility: true, screenRecording: false) },
+                enabled: { true }, permissions: { .init(accessibility: reader.trusted, screenRecording: false) },
                 actionIsCurrent: { [weak coordinator] in coordinator?.activeRequestID == $0 },
-                targetIsCurrent: { _ in true }, now: { now },
+                targetIsCurrent: { _ in reader.focused }, now: { now.addingTimeInterval(reader.elapsed) },
                 onInvalidated: { [weak coordinator] in coordinator?.persistentMemoryDidInvalidate() },
                 securityBackend: backend
             )
@@ -83,9 +103,33 @@ struct ScribeCoordinatorTests {
         try #require(coordinator.confirmPersistentMemoryProposal(id: proposal.proposalID))
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
-        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
-        #expect(coordinator.reviewedHistoryDraft() == nil)
-        await coordinator.cancel()
+        if interrupted {
+            if scenario == .replaced || scenario == .revoked {
+                #expect(coordinator.failure == .memoryUnavailable)
+            } else if case let .memoryNotice(notice) = coordinator.state {
+                #expect(notice.title == "Draft paused")
+                #expect(!notice.detail.contains("Nila"))
+            } else {
+                Issue.record("Expected a content-free recovery notice")
+            }
+            #expect(coordinator.reviewedResult == nil)
+            #expect(coordinator.takeReviewedDraftForCopy() == nil)
+            #expect(coordinator.literalRecoveryTranscript == nil)
+            #expect(fixture.context.insertedTexts.isEmpty)
+            reader.focused = true
+            reader.trusted = true
+            reader.url = second
+            try await coordinator.beginDirectDictation()
+            await coordinator.finishRecording()
+            #expect(coordinator.reviewedResult == nil)
+            #expect(coordinator.sessionFactsReviewSource == nil)
+            #expect(await provider.requests.count == 1)
+            await coordinator.cancel()
+        } else {
+            #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+            #expect(coordinator.reviewedHistoryDraft() == nil)
+            await coordinator.cancel()
+        }
         reader.url = second
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
@@ -99,6 +143,55 @@ struct ScribeCoordinatorTests {
         await coordinator.cancel()
 
         reader.url = first
+        if interrupted {
+            if scenario == .expired { reader.elapsed = 121 }
+            if scenario == .documentForgotten {
+                try await coordinator.beginDirectDictation()
+                await coordinator.finishRecording()
+                guard case let .persistentMemoryForgetProposal(proposal) = coordinator.state else {
+                    Issue.record("Expected a document-specific forget confirmation")
+                    return
+                }
+                try #require(coordinator.confirmPersistentMemoryForgetProposal(id: proposal.proposalID))
+            }
+            if scenario == .forgotten {
+                try #require(try runtime.forgetAll(authority: .confirmedByUser))
+            }
+            if scenario == .consentChanged {
+                var changed = preferences
+                changed.useFactsInLocalDrafts = false
+                runtime.updatePreferences(changed)
+                runtime.updatePreferences(preferences)
+            }
+            try await coordinator.beginDirectDictation()
+            await coordinator.finishRecording()
+            #expect(await provider.requests.count == 2)
+            if scenario == .switched {
+                #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+                #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
+                #expect(coordinator.reviewedHistoryDraft() == nil)
+                #expect(coordinator.takeUnpolishedDraftForCopy() == nil)
+                #expect(coordinator.unpolishedHistoryDraft() == nil)
+                #expect(coordinator.canRefineReviewedDraft)
+                try await coordinator.beginRefinement()
+                await coordinator.finishRecording()
+                #expect(coordinator.reviewedResult?.text == "Nila, Friday is tentative.")
+                coordinator.undoRefinement()
+                #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+                try await coordinator.insertReviewedResult()
+                #expect(fixture.context.insertedTexts == ["Nila, we’re tentatively planning the pilot for Friday."])
+            } else {
+                #expect(coordinator.reviewedResult == nil)
+                #expect(fixture.context.insertedTexts.isEmpty)
+            }
+            await coordinator.cancel()
+            try await coordinator.beginDirectDictation()
+            await coordinator.finishRecording()
+            #expect(coordinator.reviewedResult == nil)
+            #expect(await provider.requests.count == (scenario == .switched ? 3 : 2))
+            await coordinator.cancel()
+            return
+        }
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         guard case let .persistentMemoryProposal(correction) = coordinator.state else {
@@ -4546,8 +4639,11 @@ private actor RefinementSequenceProvider: ScribeProvider {
     nonisolated let capabilities = ScribeProviderCapabilities.mock
     private var outputs: [String]
     private(set) var requests: [ScribeProviderRequest] = []
+    private var hook: (@MainActor @Sendable () -> Void)?
+    func beforeFirstResult(_ action: @escaping @MainActor @Sendable () -> Void) { hook = action }
     init(outputs: [String]) { self.outputs = outputs }
     func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        if requests.isEmpty { await hook?() }
         requests.append(request)
         guard !outputs.isEmpty else { throw ScribeProviderError.offline }
         return ScribeResult(requestID: request.id, text: outputs.removeFirst(), binding: request.resultBinding)
@@ -4618,6 +4714,9 @@ private actor RefinementDispatchGate {
 /// encrypted store, consent checks and request compiler are production code.
 @MainActor
 private final class SavedDocumentReader: ScribeTextEditDocumentIdentityReading {
+    var focused = true
+    var trusted = true
+    var elapsed: TimeInterval = 0
     var url: URL? {
         didSet { window = UUID() }
     }

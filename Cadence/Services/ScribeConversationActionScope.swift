@@ -114,6 +114,20 @@ final class ScribeConversationActionScope {
         return active.access
     }
 
+    /// A lost focus check alone can permit holding an already generated result.
+    /// Never return an access token or authorize a read from an unfocused editor.
+    func interruptedDocumentKey(actionID: UUID, capture: ScribeContextSnapshot) -> ScribeConversationMemoryKey? {
+        guard let active, active.capture == capture, active.access.contextAction.actionID == actionID,
+              !isRevoked, enabled(), permissions().accessibility, actionIsCurrent(actionID),
+              !targetIsCurrent(capture),
+              identityResolver.revalidate(active.access.conversation, for: active.access.currentBinding),
+              (try? ScribeContextPolicy.revalidate(
+                active.authorization, for: active.authorization.request,
+                using: policy(), permissions: permissions(), at: now()
+              )) != nil else { return nil }
+        return active.access.conversation.memoryKey
+    }
+
     /// Move a reviewed draft to a new action without asking the adapter to
     /// capture whichever editor is focused now. Cadence's review control may
     /// own focus, so only the already pinned window can supply new evidence.

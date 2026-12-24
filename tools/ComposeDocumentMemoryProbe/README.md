@@ -46,7 +46,10 @@ the installed daily-use app alone.
 3. Say “Shorter.” Undo and compare bytes. Insert once into A and inspect both
    files and history. In a second run, switch to B during generation. Confirm
    neither document changes without a deliberate insertion. Try a new request
-   in B. It must have no source from A.
+   in B. It must have no source from A. Say “Cadence, recover my draft” in B
+   and verify that no draft or facts appear. Within two minutes, return to A,
+   repeat the recovery command and check the original draft and provenance.
+   Shorten it, undo, insert once, then check that recovery cannot repeat.
 4. Return to A and correct the full fact using “Cadence, correct saved memory
    the client is Nila and the pilot is tentative should be the client is Neela
    and the pilot is tentative.” Confirm, quit, reopen and inspect. Forget the

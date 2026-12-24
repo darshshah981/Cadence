@@ -35,7 +35,7 @@ struct ScribePersistentMemorySettingsView: View {
                 .accessibilityIdentifier("scribe-persistent-memory-disable")
                 SettingsToggleRow(
                     title: "Use relevant saved facts in local drafts",
-                    description: "Only with Apple Intelligence in the same verified TextEdit document. Cloud writing providers never receive saved facts.",
+                    description: "Only with Apple Intelligence in the same verified TextEdit document. Cloud writing providers never receive saved facts. If focus changes while drafting, Cadence can hold one draft in memory for two minutes. Return to the original document and say “Cadence, recover my draft” in Compose.",
                     isOn: Binding(
                         get: { appModel.scribePersistentMemoryPreferences.useFactsInLocalDrafts },
                         set: { appModel.setScribePersistentMemoryUseFactsInLocalDrafts($0) }

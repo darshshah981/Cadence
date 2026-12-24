@@ -7,6 +7,7 @@ enum ComposePersistentMemoryCommand: Equatable, Sendable {
     case correct(oldFact: String, newFact: String)
     case inspectCurrentDocument
     case forgetCurrentDocument
+    case recoverDraft
 
     static func parse(_ speech: String) -> Self? {
         let text = speech.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -37,6 +38,8 @@ enum ComposePersistentMemoryCommand: Equatable, Sendable {
             in: .whitespacesAndNewlines.union(.init(charactersIn: ".!?"))
         ).lowercased()
         switch normalized {
+        case "cadence, recover my draft", "cadence recover my draft":
+            return .recoverDraft
         case "cadence, what do you remember for this document",
              "cadence what do you remember for this document":
             return .inspectCurrentDocument

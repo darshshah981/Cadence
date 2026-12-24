@@ -253,6 +253,22 @@ remain in device or system backups. No cloud provider receives durable facts.
 Encrypted-file and key-lifecycle tests still use synthetic data and injected
 key stores; no real Keychain integration has been certified.
 
+If focus moves during local generation, Compose can hold one validated draft
+for up to two minutes in memory. This requires a still-verifiable original
+TextEdit window and saved document, access permission and local saved-fact use.
+The temporary copy includes the processed request, draft and fact snapshot.
+It never goes to disk, history or the clipboard automatically. A later
+interruption replaces it. Selected text, mixed session facts and drafts with
+excluded facts are ineligible.
+
+Return to the saved document and say “Cadence, recover my draft” in Compose.
+This local command checks the document identity, permissions, consent revision
+and exact facts again before restoring review. A different document receives
+no draft or source details. Recovery consumes the temporary copy and binds
+review to the new capture. Insert still requires a separate action. Leaving
+the notice allows time to return. Disabling saved-fact use, forgetting the
+facts, quitting or reaching the time limit ends recovery.
+
 A content-free namespace owner preserves the identifiers needed to reopen the
 encrypted store. Reading it grants no capture or retention permission; explicit
 creation does not provision a Keychain key by itself. Missing or corrupt

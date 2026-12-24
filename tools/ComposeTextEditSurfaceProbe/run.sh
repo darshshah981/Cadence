@@ -37,6 +37,8 @@ run_dir="$(mktemp -d "$evidence/run.XXXXXX")"
 report_path="$run_dir/report.json"
 printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' \
   > "$fixture_dir/Synthetic.txt"
+mkdir "$fixture_dir/Second"
+cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
 set +e
 probe_output="$("$binary" "$fixture_dir/Synthetic.txt" 2>/dev/null)"
 probe_status=$?
@@ -51,11 +53,14 @@ import subprocess
 import sys
 
 report_path, output, exit_status, library, binary = sys.argv[1:]
-success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true" and exit_status == "0"
+success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true" and exit_status == "0"
 allowed_failures = {
     "blockedDesktop", "accessibilityDenied", "invalidFixture", "wrongApplication",
     "noFocusedEditor", "cannotSetCaret", "identityRejected", "insertionRejected",
     "selectedCaptureRejected", "selectedReplacementRejected",
+    "firstBinding", "secondBinding", "returnBinding", "missingFact",
+    "noFocusedTarget", "unsupportedSelection", "targetChanged", "selectionChanged",
+    "captureCleared", "insertionUnconfirmed", "platform", "documentSwitch", "heldDraft", "wrongDocument", "recoveryFailed",
     "insertionReadbackMismatch", "replacementReadbackMismatch",
 }
 fields = dict(part.split("=", 1) for part in output.split() if "=" in part)
@@ -76,6 +81,7 @@ report = {
     "failureReason": "none" if success else failure,
     "readbackDiagnostic": readback,
     "identityVerified": success,
+    "scopedRecoveryVerified": success,
     "exactInsertionObserved": success,
     "selectedTextVerified": success,
     "exactReplacementObserved": success,
@@ -90,7 +96,7 @@ report = {
     "probeExecutableSHA256": sha(binary),
     "limitations": [
         "Development Debug module, not a signed Cadence candidate.",
-        "One synthetic saved-document editor; no writing-model output or memory action.",
+        "Two synthetic documents, an ephemeral key and a fixed draft. No microphone or writing model.",
     ],
 }
 Path(report_path).write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
@@ -99,6 +105,6 @@ PY
 
 "$root/scripts/verify_scribe_privacy_canaries.sh" "$evidence"
 echo "Evidence: $report_path"
-if [[ "$probe_status" -ne 0 || "$probe_output" != 'status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true' ]]; then
+if [[ "$probe_status" -ne 0 || "$probe_output" != 'status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true' ]]; then
   exit 1
 fi
