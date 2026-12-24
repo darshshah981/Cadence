@@ -110,6 +110,16 @@ For results that would otherwise enter history, Copy Last keeps only the latest 
 
 This setting controls the history archive. It does not clear an editor or system clipboard, change provider requests, disable separately enabled Compose memory or affect meeting storage. It does not change the exclusions for selected text and memory-backed drafts.
 
+## When History cannot save
+
+If Cadence finds unfamiliar entry fields, duplicate identifiers or unreadable data, it leaves the original archive alone. New eligible results are available in memory until quit. If another session changes the stored archive, Cadence refuses a stale overwrite. A readback check cannot guarantee durability or exclude a simultaneous write from another process.
+
+**Export unsaved results** includes entries whose updates could not be confirmed, independent of any search. **Export matching results** includes every match in the current search or filter, even when only the original dictation matched. Both export final results without a separate original. The final text itself can contain sensitive words. Choose a private destination. Temporary results from recordings with History off are excluded.
+
+## Withdrawing access after rollback
+
+When Compose is off, use Settings → Privacy to remove saved provider entries or forget previously enabled saved memory. Removing a provider affects its local configuration and credential. It does not revoke a remote key. Confirmed **Forget all saved facts** retires the paused draft even if Cadence cannot access the store. Failure to confirm deletion means records may remain. If removal succeeded but opening the empty store failed, use **Retry opening saved memory** in Compose settings. This action requires existing consent and uses the existing local domain and key.
+
 ## Removing a saved entry
 
 Open a transcript in Dictation history, select the trash button and confirm **Delete entry**. This removes the selected entry from the local archive, search results and future exports. For Compose, it removes the stored draft and its original dictation together. If the entry changed while confirmation was open, review the new version before trying again.

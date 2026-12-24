@@ -2,6 +2,19 @@
 
 For work on main, see the [source capability matrix](cadence-capabilities.md), [completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [Cadence development evidence](cadence-development-evidence.md). It includes a reproducible Compose example, local model results and unresolved desktop failures.
 
+## Current source and remaining roadmap gaps
+
+Use `main` for ongoing work. The historical roadmap below predates these changes. The [capability inventory](cadence-capabilities.md) lists requirements and defaults. The [development evidence](cadence-development-evidence.md) separates implementation from observed results.
+
+| Roadmap | Current entry point | Remaining gap |
+| --- | --- | --- |
+| U1–U4 | Choose a writing provider in Compose settings or start a local words-only recording from the menu. | No fresh independent comparison establishes a better default. Llama remains experimental. |
+| U5–U6 | Review before insertion. History offers clipboard and interrupted-delivery recovery. | The later desktop run passed 13 of 18. Partial TextEdit delivery and end-to-end timing remain open. |
+| U7 | Review, compare, edit and undo eligible draft versions. Voice refinement requires a supported local route. | No general cloud voice-refinement entry point. |
+| U8–U12 | Opt-in TextEdit selection, saved-document identity and a gated screen review flow support limited context. | No general browser or chat-thread identity, automatic conversation retrieval or cloud screen route. |
+| U13–U15 | Use saved-memory commands in the original TextEdit document. Select a project style for one recording. Retry opening a previously approved store in Compose settings. | A project style does not share document facts. Signed restart, recovery and provider adherence still need evidence. |
+| U16–U18 | Menu controls, History recovery, Privacy removal during rollback and a separate pending release image are implemented in source. | Full accessibility, app compatibility, packaging rehearsal, signing and distribution approval remain open. |
+
 ## October 2, 2026 consolidation baseline
 
 The sections below describe the earlier checkpoint. The [full roadmap](plans/2026-09-22-0042-feat-compose-feature-roadmap-plan.md) describes future scope; [archived evidence](archive/compose-roadmap-history-2026-10-02.md) records historical checks and failures.

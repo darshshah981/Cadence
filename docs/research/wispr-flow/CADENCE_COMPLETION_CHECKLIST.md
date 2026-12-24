@@ -83,6 +83,20 @@ These four implementation commits follow the published six. All integrated check
 
 The six source and project commits above follow the published five. Full feature review, editor reliability, performance, model quality and release approval remain open.
 
+### Return, editor delivery and local recovery
+
+- [x] Publish all seven requested follow-ups and the revised checklist through [312a1e9f](https://github.com/darshshah981/Cadence/commit/312a1e9f4f22a6e0664d1d4254ec3cd4f3ec5e78) on GitHub main.
+- [x] `ab3f9bc2` — Reject a command-only Return without a pinned, empty selection in an eligible field. Refuse empty clipboard replacements. Revoke command authority immediately when settings change.
+- [x] `f60ae480` and `58581440` — Preserve incompatible archives, check the previous History bytes before writing and expose unsaved and search-result exports without separate Compose originals.
+- [x] `fb5e2b40` — Recheck editor capability after caret waits, clear keyboard modifiers on Unicode events and retain only a flag for the last insertion.
+- [x] `54474210` and `5ce3d639` — Retire paused drafts on confirmed Forget all, distinguish deletion from reopening, and keep removal available in Privacy when Compose is disabled.
+- [x] Reconcile the historical U1–U18 roadmap with [current entry points and gaps](../../compose-current-status.md#current-source-and-remaining-roadmap-gaps). Installed behavior remains unverified.
+- [ ] Once authorized, exercise a standalone command with a populated clipboard, a nonempty selection, an unavailable field and a changed shortcut. Revoke Return and re-enable it during recording. Change field security while cursor progress is pending. Compare exact Unicode bytes and real modifier behavior in the original editor.
+- [ ] With disposable archives, cover unknown fields, duplicate IDs, external edits, failed writes, interrupted deletion and concurrent writers. Compare unsaved and filtered exports to the selected IDs, including original-only matches. Confirm stale save panels refuse to export.
+- [ ] On a disposable store, deny key access, interrupt maintenance and fail reopening after a committed deletion. Check the paused draft disappears, retry provisions nothing and Privacy removal works with Compose off.
+
+These six source commits follow the published seven. The 13-of-18 desktop result and separate partial TextEdit delivery are still unresolved. No new runtime evidence accompanies these changes.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

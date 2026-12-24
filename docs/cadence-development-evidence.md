@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `f6ac9a5a` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `5ce3d639` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -25,6 +25,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `f6ac9a5a` has 
 | `0fa17b1c` and `a3a65e70` | Check local tokenizer parsing before WhisperKit loads cached weights. XcodeGen linked Tokenizers 1.1.9. | Resolve packages and compile when authorized. Inspect network behavior if files change during loading. Measure cost of parsing twice. |
 | `600a2dfd` | Preserve restored defaults and unrelated vocabulary. Guard late callbacks. | Restore partial preferences, switch models rapidly, reset quality and inspect the saved values. |
 | `90ce2325` | Keep pending images separate until final release checks. | Inspect failure and success paths in [release rehearsal](release-checklist.md) before distribution. |
+| `ab3f9bc2` and `fb5e2b40` | Return authority belongs to one recording. Empty commands cannot replace the clipboard. Recheck capability after cursor progress and clear inherited event modifiers. | Establish exact editor content and focus, verify no unintended submission, and measure added Accessibility calls. The earlier editor failures remain open. |
+| `f60ae480` and `58581440` | Refuse unfamiliar archive fields, duplicate IDs and stale replacement. Limit recovery exports to unsaved or matched entries. | Exercise simultaneous writers, unavailable storage and stale export panels. Inspect exported bytes and quantify large archive overhead. |
+| `54474210` and `5ce3d639` | Distinguish a committed deletion from failed reopening. Expose retry and withdrawal after rollback. | Inspect physical storage, absence of reprovisioning, stale drafts and provider credential cleanup with Compose disabled. |
 
 ## Remaining work by checklist section
 

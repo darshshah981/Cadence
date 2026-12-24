@@ -1,9 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through f6ac9a5a.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 5ce3d639.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## What changes for writers
 
+- If History cannot save, choose **Export unsaved results** before quitting. You can also export just the matching results from a History search. Both options omit separate Compose originals.
+- Changing your Return phrase or switching the command off disarms it for the current recording. Start another recording to use the new choice.
+- If saved memory stops, choose **Retry opening saved memory** in Compose settings. When Compose is disabled, look in **Settings → Privacy** to remove saved facts or provider entries.
 - Choose **Download** during onboarding or in **Settings → Dictation → Writing Style** if model files are missing. Check the estimated size first. Meetings use Base English. You can install it independently when Meetings is enabled.
 - The old Medium setting used Small. Settings now shows Small for that choice. Resetting quality preserves your dictionary, cleanup preferences and commands.
 - Finish reviewing your draft before opening provider setup. You can now find a disabled provider again, check its destination and model, and choose whether to reactivate or remove it. When searching for models, choose the one you want before connecting.
