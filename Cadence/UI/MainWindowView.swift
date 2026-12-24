@@ -916,6 +916,49 @@ private struct StenoGlobalAskContent: View {
     }
 }
 
+private struct DictationRemainderReview: View {
+    let text: String
+    let copy: (String) -> Bool
+    @State private var ending = ""
+    @State private var copied: Bool?
+
+    var body: some View {
+        DisclosureGroup("Find where typing stopped") {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Enter the last few characters visible in your editor, including punctuation. Cadence searches this transcript only.")
+                    .fixedSize(horizontal: false, vertical: true)
+                TextField("Last words in the editor", text: $ending)
+                    .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .onChange(of: ending) { _, _ in copied = nil }
+                if !ending.isEmpty {
+                    switch DictationRemainder.find(after: ending, in: text) {
+                    case .missing:
+                        Text("No exact match. Check capitalization and spacing.")
+                    case .repeated:
+                        Text("More than one match. Include a few earlier words.")
+                    case .complete:
+                        Text("That’s the end of this transcript.")
+                    case .found(let tail):
+                        Text("Text to copy").fontWeight(.semibold)
+                        Text(verbatim: tail)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        HStack {
+                            Button("Copy remaining text") { copied = copy(ending) }
+                                .accessibilityIdentifier("dictation-copy-after-match")
+                            if let copied { Text(copied ? "Copied" : "Could not copy") }
+                        }
+                    }
+                }
+            }
+            .font(.callout)
+            .padding(.vertical, 6)
+        }
+        .privacySensitive()
+    }
+}
+
 private struct UnsentDictationReview: View {
     let unsent: DictationUnsentText
     let copy: () -> Bool
@@ -1104,6 +1147,12 @@ struct TemporaryTranscriptControls: View {
                 if revealedID == id, let text = appModel.temporaryTranscriptText(id) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
+                            if appModel.temporaryDeliveryNotice == .checkEditor || appModel.temporaryDeliveryNotice == .returnSkipped {
+                                DictationRemainderReview(text: text) {
+                                    appModel.copyDictationRemainder(after: $0, from: .temporary(id))
+                                }
+                                .id(id)
+                            }
                             if let unsent = appModel.temporaryUnsentText(id) {
                                 UnsentDictationReview(unsent: unsent) { appModel.copyTemporaryUnsentText(id) }
                                 Text("Full transcript").font(.caption.bold())
@@ -1806,6 +1855,11 @@ private struct TranscriptHistoryDetailView: View {
                     if item.deliveryNotice == .interrupted, !item.isComposeResult {
                         InterruptedCopyEditor(original: item.text, appModel: appModel, source: .saved(item))
                             .id(item.id)
+                    }
+                    if !item.isComposeResult, item.deliveryNotice == .checkEditor || item.deliveryNotice == .returnSkipped {
+                        DictationRemainderReview(text: item.text) {
+                            appModel.copyDictationRemainder(after: $0, from: .saved(item))
+                        }
                     }
                     if let unsent = item.unsentText {
                         UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)

@@ -6,20 +6,54 @@ enum InterruptedDictationSource {
     case saved(TranscriptHistoryItem)
     case temporary(UUID)
 
-    func isCurrent(archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
-                   now: ContinuousClock.Instant = .now) -> Bool {
+    private func currentWords(archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                              now: ContinuousClock.Instant) -> (String, DictationDeliveryNotice)? {
         switch self {
         case .saved(let item):
-            return !item.isComposeResult && item.deliveryNotice == .interrupted && archive.containsCurrent(item)
+            guard !item.isComposeResult, let notice = item.deliveryNotice,
+                  archive.containsCurrent(item) else { return nil }
+            return (item.text, notice)
         case .temporary(let id):
-            return retention.temporary?.notice == .interrupted && retention.words(for: id, now: now) != nil
+            guard let notice = retention.temporary?.notice,
+                  let text = retention.words(for: id, now: now) else { return nil }
+            return (text, notice)
         }
+    }
+
+    func isCurrent(archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                   now: ContinuousClock.Instant = .now) -> Bool {
+        currentWords(archive: archive, retention: retention, now: now)?.1 == .interrupted
+    }
+
+    func remainder(after ending: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                   now: ContinuousClock.Instant = .now) -> String? {
+        guard let (text, notice) = currentWords(archive: archive, retention: retention, now: now),
+              notice == .checkEditor || notice == .returnSkipped,
+              case let .found(tail) = DictationRemainder.find(after: ending, in: text) else { return nil }
+        return tail
     }
 
     func reviewedText(_ edit: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
                       now: ContinuousClock.Instant = .now) -> String? {
         guard isCurrent(archive: archive, retention: retention, now: now) else { return nil }
         return try? ScribeOutputPolicy.validatedManualEdit(edit)
+    }
+}
+
+/// The user supplies the last visible characters. Searching in both directions
+/// catches overlapping repeats without building an array of every match.
+enum DictationRemainder: Equatable {
+    case missing, repeated, complete, found(String)
+
+    static func find(after ending: String, in text: String) -> Self {
+        guard ending.contains(where: { !$0.isWhitespace }),
+              let match = text.range(of: ending),
+              let upper = String.Index(match.upperBound, within: text),
+              String.Index(match.lowerBound, within: text) != nil else { return .missing }
+        guard text.range(of: ending, options: .backwards) == match else { return .repeated }
+        let tail = text[upper...]
+        guard tail.contains(where: { !$0.isWhitespace }) else { return .complete }
+        return .found(String(tail))
     }
 }
 

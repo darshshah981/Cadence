@@ -2783,6 +2783,12 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
     }
 
+    func copyDictationRemainder(after ending: String, from source: InterruptedDictationSource) -> Bool {
+        guard let tail = source.remainder(after: ending, archive: historyArchive, retention: historyRetention)
+        else { return false }
+        return TranscriptCopyCommit.perform(tail, onSuccess: {})
+    }
+
     func makeEndingRecorder(for source: InterruptedDictationSource) -> DictationEndingRecorder {
         coordinator.makeEndingRecorder { [weak self] in
             guard let self else { return false }

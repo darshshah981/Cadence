@@ -644,6 +644,25 @@ The stored marker is a UTF-16 offset into the existing transcript. It contains n
 
 The headless interruption check above compares the attempted prefix plus the unsent suffix byte for byte with the original. It checks an in-memory archive round trip, the temporary deadline and Unicode boundaries. Its simulated event poster cannot prove how much a live editor accepted.
 
+### Recover from the last words visible in the editor
+
+If an editor missed part of a batch, **Copy unsent text** can start too
+late. Open the saved dictation or review the temporary result. For uncertain
+insertion or skipped Return, expand **Find where typing stopped** and type
+the last few visible characters. Include punctuation and any trailing space.
+For example, if the editor shows “Meet Jo” and the transcript continues
+“ at noon.”, **Copy remaining text** includes the leading space.
+
+A repeated ending needs more context. A match at the end has nothing to
+copy. The preview and the copy use the same search and keep whole characters
+intact. Cadence never inspects the editor to locate the split. Copy rechecks
+the saved entry or the original two-minute lifetime. It does not paste,
+press Return or change the transcript.
+
+The dictation-only check `recoverFromVisibleEndingWithoutTrustingTheLastAttemptedBatch`
+uses a simulated partial delivery and examines the proposed clipboard text
+in memory. It cannot verify where a live editor stopped.
+
 ### Copy interrupted dictation from the floating bar
 
 Expand the idle bar after an interrupted insertion. When Cadence knows that some text was never sent, the warning triangle offers **Copy unsent text** and **Copy full transcript** in the usual Copy Last position. Check what reached the editor first. The menu contains no dictated words. For a preview, open the saved entry or review the temporary result. Neither choice sends keystrokes. When delivery is uncertain and there is no reliable boundary, the warning menu offers only the full transcript. Skipping Return also warns you to check the field. Ordinary results and known failures before typing retain one-click Copy Last.

@@ -57,6 +57,34 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func recoverFromVisibleEndingWithoutTrustingTheLastAttemptedBatch() throws {
+        let text = "Meet Jo at noon.\nBring Jo the 👩🏽‍💻 notes."
+        var item = TranscriptHistoryItem(text: text)
+        item.deliveryNotice = .checkEditor
+        item.stoppedAfterUTF16 = 16
+        let archive = TranscriptHistoryArchive(items: [item])
+        var retention = TranscriptHistoryRetention(enabled: false)
+        let saved = InterruptedDictationSource.saved(item)
+        let tail = " at noon.\nBring Jo the 👩🏽‍💻 notes."
+        #expect(saved.remainder(after: "Meet Jo", archive: archive, retention: retention) == tail)
+        #expect(DictationRemainder.find(after: "Jo", in: text) == .repeated)
+        #expect(DictationRemainder.find(after: "notes.", in: text) == .complete)
+        #expect(DictationRemainder.find(after: "👩", in: text) == .missing)
+        #expect(DictationRemainder.find(after: "👩🏽‍💻", in: text) == .found(" notes."))
+        let removed = try #require(archive.removing(item))
+        #expect(saved.remainder(after: "Meet Jo", archive: removed, retention: retention) == nil)
+
+        let start = ContinuousClock.now
+        _ = retention.route(text, permit: nil, notice: .returnSkipped, now: start)
+        let temporary = InterruptedDictationSource.temporary(try #require(retention.temporary?.id))
+        func remaining(at seconds: Int) -> String? {
+            temporary.remainder(after: "Meet Jo", archive: archive, retention: retention, now: start + .seconds(seconds))
+        }
+        #expect(remaining(at: 119) == tail)
+        #expect(remaining(at: 120) == nil)
+    }
+
+    @Test
     func editedPartialCopyNeedsTheSameUnexpiredSource() throws {
         var item = TranscriptHistoryItem(text: "We can deliver")
         item.deliveryNotice = .interrupted
