@@ -16,6 +16,13 @@ Comparisons can prevent a correction even when they occur before a shortcut.
 Cadence checks triggers against the original speech only. A corrected phrase
 cannot launch another shortcut or issue Return.
 
+With **Transcribe during pauses** on, a full caption can show a corrected
+value before release. Recent excerpts keep both spoken values because the
+beginning of the recording may change their meaning. Captions show spoken
+shortcut triggers without substituting the saved template. Words you say
+aloud and personalized spellings can still appear on screen. The final
+transcript can revise a caption and expand a shortcut.
+
 Compose recognizes document memory commands and their facts from the original transcript before applying corrections. If an edit creates a memory command, Cadence shows the original words for local review. It does not execute the generated command or send it to the writing provider. Speech recognition itself can still mishear a command. Existing confirmation steps for durable changes remain in place.
 
 ## App-specific dictionary entries

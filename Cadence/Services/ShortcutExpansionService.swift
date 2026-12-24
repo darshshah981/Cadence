@@ -112,6 +112,40 @@ enum ShortcutExpansionService {
         editProse: ((String) -> String)? = nil
     ) -> String {
         guard !matcher.entries.isEmpty || editProse != nil else { return text }
+        let (protectedRanges, selected) = matches(in: text, matcher: matcher, protectedValues: protectedValues)
+        if let editProse {
+            // All matches refer to the original utterance. Merge overlapping
+            // literal ranges before editing the gaps, never the templates.
+            var protected: [NSRange] = []
+            for range in protectedRanges.sorted(by: { $0.location < $1.location }) {
+                if let last = protected.last, range.location < NSMaxRange(last) {
+                    protected[protected.count - 1] = NSUnionRange(last, range)
+                } else { protected.append(range) }
+            }
+            let replacements = Dictionary(uniqueKeysWithValues: selected.map { ($0.range, $0.shortcut.template) })
+            let ranges = (protected + replacements.keys).sorted { $0.location < $1.location }
+            return SpokenLiteralSpans.transformProse(
+                in: text, protectedRanges: ranges, replacements: replacements, editProse
+            )
+        }
+        var result = text
+        for candidate in selected.reversed() {
+            guard let range = Range(candidate.range, in: result) else { continue }
+            result.replaceSubrange(range, with: candidate.shortcut.template)
+        }
+        return result
+    }
+
+    /// A caption may protect a trigger but must never display its payload.
+    /// Match the same occurrences as insertion, keeping their original bytes.
+    static func caption(_ text: String, matcher: Matcher, editProse: (String) -> String) -> String {
+        let (literals, selected) = matches(in: text, matcher: matcher, protectedValues: [])
+        let ranges = (literals + selected.map(\.range)).sorted { $0.location < $1.location }
+        return SpokenLiteralSpans.transformProse(in: text, protectedRanges: ranges, editProse)
+    }
+
+    private static func matches(in text: String, matcher: Matcher,
+                                protectedValues: [String]) -> ([NSRange], [Candidate]) {
         let protectedRanges = SpokenLiteralSpans.ranges(in: text) + protectedValues.flatMap { value -> [NSRange] in
             guard !value.isEmpty else { return [] }
             let pattern = NSRegularExpression.escapedPattern(for: value)
@@ -156,26 +190,6 @@ enum ShortcutExpansionService {
             coveredUntil = NSMaxRange(candidate.range)
         }
 
-        if let editProse {
-            // All matches refer to the original utterance. Merge overlapping
-            // literal ranges before editing the gaps, never the templates.
-            var protected: [NSRange] = []
-            for range in protectedRanges.sorted(by: { $0.location < $1.location }) {
-                if let last = protected.last, range.location < NSMaxRange(last) {
-                    protected[protected.count - 1] = NSUnionRange(last, range)
-                } else { protected.append(range) }
-            }
-            let replacements = Dictionary(uniqueKeysWithValues: selected.map { ($0.range, $0.shortcut.template) })
-            let ranges = (protected + replacements.keys).sorted { $0.location < $1.location }
-            return SpokenLiteralSpans.transformProse(
-                in: text, protectedRanges: ranges, replacements: replacements, editProse
-            )
-        }
-        var result = text
-        for candidate in selected.reversed() {
-            guard let range = Range(candidate.range, in: result) else { continue }
-            result.replaceSubrange(range, with: candidate.shortcut.template)
-        }
-        return result
+        return (protectedRanges, selected)
     }
 }

@@ -79,6 +79,20 @@ final class PersonalizationStore {
         return ShortcutPreparation(source: source, bundleIdentifier: bundleIdentifier)
     }
 
+    /// Captions never compile shortcuts on the main actor. If a settings
+    /// edit supersedes the prepared matchers, keep the raw caption this time.
+    @MainActor
+    func captionMatcher(for bundleIdentifier: String?, prepared: inout ShortcutPreparation?) -> ShortcutExpansionService.Matcher? {
+        guard areSpokenShortcutsEnabled(), let source = defaults.data(forKey: key) else {
+            prepared = nil
+            return .init(shortcuts: [], bundleIdentifier: bundleIdentifier)
+        }
+        if prepared?.bundleIdentifier != bundleIdentifier || prepared?.source != source {
+            prepared = ShortcutPreparation(source: source, bundleIdentifier: bundleIdentifier)
+        }
+        return prepared?.matcher
+    }
+
     @MainActor
     func shortcutMatcher(for bundleIdentifier: String?, prepared: ShortcutPreparation?) -> ShortcutExpansionService.Matcher {
         guard areSpokenShortcutsEnabled(), let source = defaults.data(forKey: key) else {

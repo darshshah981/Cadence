@@ -236,12 +236,13 @@ final class DictationCoordinator {
             // next preview or final result will request the latest settings.
             discardVocabulary()
         }
+        let correctionsChanged = transcriptionConfiguration.resolveSpokenCorrections != configuration.resolveSpokenCorrections
         let previewChanged = transcriptionConfiguration.livePreviewEnabled != configuration.livePreviewEnabled
         transcriptionConfiguration = configuration
         // Remove revoked spellings immediately. Restart only a visible
         // caption so typing into the dictionary cannot start extra previews
         // when there is no caption to refresh.
-        let refreshCaption = editorChanged && !latestPreview.composedText.isEmpty
+        let refreshCaption = (editorChanged || correctionsChanged) && !latestPreview.composedText.isEmpty
         if state == .listening, previewChanged || refreshCaption {
             stopPreviewLoop(resetWaveform: false)
             let mode = activeTriggerMode ?? .holdToTalk
@@ -674,7 +675,7 @@ final class DictationCoordinator {
                 matcher: personalizationStore.shortcutMatcher(
                     for: activeTargetApplication?.bundleIdentifier, prepared: shortcutPreparation
                 ),
-                editProse: finalEditor(for: commandInterpretation.text, vocabulary: editProse)
+                editProse: speechEditor(for: commandInterpretation.text, vocabulary: editProse)
             )
             shortcutPreparation = nil
             let polishResult = AppAwareTextPolisher.apply(
@@ -1025,10 +1026,7 @@ final class DictationCoordinator {
                           self.transcriptionConfiguration.livePreviewEnabled else {
                         continue
                     }
-                    // Apply vocabulary once across the whole phrase. Splitting
-                    // first can break a name or shortcut across the boundary.
-                    let text = editor.map { SpokenLiteralSpans.transformProse(in: preview.composedText, $0) }
-                        ?? preview.composedText
+                    let text = self.captionText(preview, vocabulary: editor)
                     // A sliding excerpt has a different starting point each
                     // time, so repeated words cannot establish prefix agreement.
                     let correctedPreview = preview.isExcerpt && !text.isEmpty
@@ -1088,7 +1086,18 @@ final class DictationCoordinator {
         }
     }
 
-    private func finalEditor(
+    private func captionText(_ preview: PreviewTranscript, vocabulary: VocabularyPostProcessor.Editor?) -> String {
+        let speech = preview.composedText
+        // The start of an excerpt may have contained a comparison or other
+        // reason to keep both values. Only resolve repairs on full previews.
+        let editor = preview.isExcerpt ? vocabulary : speechEditor(for: speech, vocabulary: vocabulary)
+        guard let editor, let matcher = personalizationStore.captionMatcher(
+            for: activeTargetApplication?.bundleIdentifier, prepared: &shortcutPreparation
+        ) else { return speech }
+        return ShortcutExpansionService.caption(speech, matcher: matcher, editProse: editor)
+    }
+
+    private func speechEditor(
         for speech: String, vocabulary: VocabularyPostProcessor.Editor?
     ) -> VocabularyPostProcessor.Editor? {
         guard transcriptionConfiguration.resolveSpokenCorrections,
@@ -1096,8 +1105,8 @@ final class DictationCoordinator {
               let context = ScribeSpokenCorrections.Context(speech, excluding: SpokenLiteralSpans.ranges(in: speech))
         else { return vocabulary }
         return { prose in
-            // Matches and command recognition are already fixed against the
-            // original speech. Never join a repair across a protected span.
+            // Shortcut matches are fixed against the original speech.
+            // Never join a repair across a protected span.
             guard let correction = ScribeSpokenCorrections(fragment: prose, context: context),
                   let resolved = try? correction.resolvedSpeech()
             else { return vocabulary?(prose) ?? prose }

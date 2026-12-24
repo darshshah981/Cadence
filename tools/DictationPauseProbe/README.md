@@ -94,7 +94,11 @@ The headless runner accepts `--dictation-only --no-parallel --filter 'appendedSi
 
 With **Transcribe during pauses** enabled, the floating caption keeps the newest words visible when the line fills up. The opening words shared by two consecutive previews use the primary text color. The rest stays provisional. A later preview can replace any of the words, including the opening. The final transcript still comes from the complete audio check. Preview agreement never authorizes insertion or a command.
 
-Cadence applies vocabulary to each complete preview before comparing it with the prior one. The caption keeps a separate view and measured size so waveform changes alone do not remeasure text. Turning the switch off while speaking clears the preview without stopping recording. Enabling it again starts with no prior wording.
+Cadence applies vocabulary and optional spoken corrections before comparing a complete preview with the previous one. A recent excerpt may lack comparison cues, so it skips spoken corrections. Both kinds of caption protect matched shortcut triggers from editing and show the trigger itself. If a shortcut library is still being prepared or just changed, a caption can show the raw recognition result. Finalization independently checks the current rules.
+
+The headless filter `captionCorrectsCompleteSpeechAndKeepsShortcutPayloadPrivate` checks a complete preview, a recent excerpt and a revised final transcript. The simulated caption showed Friday, the excerpt retained the spoken Thursday-to-Friday correction, and only the final delivery included the shortcut expansion and the revised Monday appointment.
+
+The caption keeps a separate view and measured size so waveform changes alone do not remeasure text. Turning the switch off while speaking clears the preview without stopping recording. Enabling it again starts with no prior wording.
 
 The headless filter `provisionalPreviewCannotReplaceTheFinalCorrection` simulates two pauses, checks agreement and revision of the opening, disables the preview while recording, and checks that a later correction survives finalization. The simulated HUD receives presentation values only. This does not measure live rendering or legibility.
 

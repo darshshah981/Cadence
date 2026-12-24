@@ -1176,6 +1176,40 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func captionCorrectsCompleteSpeechAndKeepsShortcutPayloadPrivate() async throws {
+        let spoken = "Send Nila team note Thursday, actually Friday."
+        let fixture = DictationCoordinatorFixture(target: Self.capture(),
+            transcript: "Send Nila team note Thursday, actually Monday.")
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "team note", template: "Internal details")
+        ], styleProfiles: []))
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(.init(
+            livePreviewEnabled: true, resolveSpokenCorrections: true,
+            vocabularyText: "Neela: Nila\nWrong: team note"))
+        var captions = [String]()
+        fixture.coordinator.onPreviewTranscript = { captions.append($0.composedText) }
+        fixture.engine.preview = .init(confirmedText: "", unconfirmedText: spoken)
+        await fixture.coordinator.startDictation()
+        fixture.audio.emit(1)
+        let first = ContinuousClock.now + .seconds(3)
+        while captions.last?.isEmpty != false, ContinuousClock.now < first {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(captions.last == "Send Neela team note Friday.")
+        #expect(fixture.insertion.values.isEmpty)
+        fixture.engine.preview = .init(confirmedText: "", unconfirmedText: spoken, isExcerpt: true)
+        fixture.audio.emit(2)
+        let next = ContinuousClock.now + .seconds(3)
+        while captions.last?.hasPrefix("… ") != true, ContinuousClock.now < next {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(captions.last == "… Send Neela team note Thursday, actually Friday.")
+        await fixture.coordinator.finishDictation()
+        #expect(!captions.contains { $0.contains("Internal details") || $0.contains("Wrong") })
+        #expect(fixture.insertion.values.first?.trimmingCharacters(in: .whitespaces) == "Send Neela Internal details Monday.")
+    }
+
+    @Test
     func provisionalPreviewCannotReplaceTheFinalCorrection() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Meet on Friday.")
         var config = TranscriptionConfiguration()
