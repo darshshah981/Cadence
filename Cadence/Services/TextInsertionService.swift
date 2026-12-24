@@ -4,8 +4,18 @@ import Foundation
 
 protocol TextInsertionServing: AnyObject {
     func insert(_ text: String) async throws
+    @MainActor func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws
     @MainActor func pressReturn() async throws
     func deleteLastInsertion() async throws
+}
+
+extension TextInsertionServing {
+    // Single-effect adapters have no continuation. Streaming adapters must
+    // recheck the target after yielding and before posting any more text.
+    @MainActor
+    func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws {
+        try await insert(text)
+    }
 }
 
 /// Ephemeral AX identity only. Never reads editor values or selection text.
@@ -329,12 +339,35 @@ final class TextInsertionService: TextInsertionServing {
     }
 
     func insert(_ text: String) async throws {
-        try Task.checkCancellation()
-        guard isAccessibilityTrusted() else {
-            throw CadenceError.accessibilityPermissionMissing
-        }
+        try await insert(text, checkingContinuation: {})
+    }
 
-        try await postUnicodeString(text)
+    @MainActor
+    func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws {
+        try Task.checkCancellation()
+        guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+        let poster = try unicodePosterFactory()
+        var posted = 0
+        var previousWasLineBreak = false
+        do {
+            for scalar in text.unicodeScalars {
+                // Give focus changes and cancellation a chance to arrive.
+                // A newline can also move focus before the next line starts.
+                if posted > 0 && (posted.isMultiple(of: 16) || previousWasLineBreak) {
+                    await Task.yield()
+                    try Task.checkCancellation()
+                    guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+                    try await checkingContinuation()
+                }
+                try Task.checkCancellation()
+                try poster.post(scalar)
+                posted += 1
+                previousWasLineBreak = scalar == "\n" || scalar == "\r"
+            }
+        } catch {
+            guard posted == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
+            throw error
+        }
         lastInsertedText = text
     }
 
@@ -351,24 +384,6 @@ final class TextInsertionService: TextInsertionServing {
             throw CadenceError.accessibilityPermissionMissing
         }
         try postModifiedKeystroke(keyCode: 36, modifiers: [])
-    }
-
-    private func postUnicodeString(_ text: String) async throws {
-        let poster = try unicodePosterFactory()
-
-        var insertedScalars = 0
-        for scalar in text.unicodeScalars {
-            do {
-                try Task.checkCancellation()
-                try poster.post(scalar)
-                insertedScalars += 1
-            } catch {
-                if insertedScalars > 0 {
-                    throw GuardedTextInsertionError.uncertainPartialInsertion
-                }
-                throw error
-            }
-        }
     }
 
     private func postModifiedKeystroke(keyCode: CGKeyCode, modifiers: CGEventFlags) throws {

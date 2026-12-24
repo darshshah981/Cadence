@@ -347,3 +347,16 @@ field before trying again because some or all of the text may already be
 there. A matching Accessibility reference cannot confirm the content of the
 field or guarantee a particular cursor position. Ordinary text insertion
 remains available in editors that expose only application-level identity.
+
+### Interrupted typing
+
+During a long Unicode insertion, Dictation and Compose recheck the destination
+after each group of 16 Unicode scalars and after a line break if more text
+remains. If focus, permissions or the captured target fail verification,
+Cadence stops posting further events. Dictation keeps the complete transcript
+in history. Compose keeps an uncertain draft for review when its source
+permissions still allow it. Check what arrived before copying or pasting.
+
+These are periodic checks. Focus can change between checks and the system
+may still deliver queued keystrokes. The checks cannot recall an event or
+confirm what another app accepted.

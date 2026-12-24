@@ -3,6 +3,29 @@ import Testing
 @testable import Cadence
 
 struct TextInsertionCapabilityTests {
+    @MainActor @Test
+    func stableCheckpointsPreserveUnicodeAndRecheckBeforeEachNewLine() async throws {
+        let poster = FailingUnicodeScalarPoster(failOnCall: Int.max)
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let text = "Hello\n" + String(repeating: "e\u{301}🌿", count: 15) + "\n終わり"
+        var checks: [Int] = []
+        try await service.insert(text) { checks.append(poster.posted.count) }
+        #expect(poster.posted == Array(text.unicodeScalars))
+        #expect(checks == [6, 16, 32, 48, 52])
+    }
+
+    @MainActor @Test
+    func permissionRevocationStopsAnInFlightPost() async throws {
+        let poster = FailingUnicodeScalarPoster(failOnCall: Int.max)
+        let service = TextInsertionService(
+            isAccessibilityTrusted: { poster.posted.isEmpty }, unicodePosterFactory: { poster }
+        )
+        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+            try await service.insert("Line one\nDo not post the rest")
+        }
+        #expect(poster.posted == Array("Line one\n".unicodeScalars))
+    }
+
     @Test
     func emojiIsOneCompleteUnicodeScalarInEachKeyboardEvent() throws {
         let poster = try SystemUnicodeScalarEventPoster()

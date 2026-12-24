@@ -19,12 +19,13 @@ fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-headless.XXXXXX")"
 trap 'rm -f "$work/runner" "$work/results.log"; rmdir "$work"' EXIT
 if [[ "${1:-}" == "--dictation-only" ]]; then
-  suites=(CadenceTests/DictationCoordinatorTests.swift)
+  suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/TextInsertionCapabilityTests.swift)
   shift
 else
   suites=(
     CadenceTests/ScribeDraftRefinementPolicyTests.swift
     CadenceTests/DictationCoordinatorTests.swift
+    CadenceTests/TextInsertionCapabilityTests.swift
     CadenceTests/ScribeContextServiceTests.swift
     CadenceTests/ComposeSelectedTextContextTests.swift
     CadenceTests/ScribeCoordinatorTests.swift

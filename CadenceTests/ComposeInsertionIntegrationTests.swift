@@ -681,13 +681,17 @@ private final class SyntheticHostBoundInsertion: TextInsertionServing {
     }
 
     func insert(_ text: String) async throws {
+        try await insert(text, checkingContinuation: {})
+    }
+
+    func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws {
         do { try await host.validateFinalEventBoundary(expectedGeneration: expectedGeneration) }
         catch { throw SyntheticIntegrationFailure.harnessBoundaryIntervened }
         guard SyntheticInsertionHost.fixtures.values.contains(text) else {
             throw SyntheticIntegrationFailure.harnessBoundaryIntervened
         }
         realInsertionCallCount += 1
-        try await production.insert(text)
+        try await production.insert(text, checkingContinuation: checkingContinuation)
     }
 
     func pressReturn() async throws { throw SyntheticIntegrationFailure.unexpectedReturn }

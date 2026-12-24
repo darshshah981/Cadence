@@ -418,7 +418,7 @@ final class ScribeContextService: ScribeContextServing {
             try validateCapability(for: capture.applicationTarget)
             try Task.checkCancellation()
             try reservePosting(for: capture)
-            try await textInsertion.insert(text)
+            try await postToVerifiedTarget(text, capture: capture)
             return true
         }
         let targetPID = capture.target.processIdentifier
@@ -476,8 +476,20 @@ final class ScribeContextService: ScribeContextServing {
         // the exact captured process has been restored and revalidated.
         try Task.checkCancellation()
         try reservePosting(for: capture)
-        try await textInsertion.insert(text)
+        try await postToVerifiedTarget(text, capture: capture)
         return true
+    }
+
+    private func postToVerifiedTarget(_ text: String, capture: ScribeContextSnapshot) async throws {
+        try await textInsertion.insert(text) { [self] in
+            // Never restore focus or rerun selected-text preflight here. The
+            // initial prefix may already have replaced that selection.
+            guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
+            try validateCapability(for: capture.applicationTarget)
+            guard frontmostProcessIdentifier() == capture.target.processIdentifier else {
+                throw ScribeContextError.targetChanged
+            }
+        }
     }
 
     private func reservePosting(for capture: ScribeContextSnapshot) throws {

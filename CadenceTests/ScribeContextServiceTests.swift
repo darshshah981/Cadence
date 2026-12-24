@@ -340,6 +340,34 @@ struct ScribeContextServiceTests {
     }
 
     @Test
+    func composeStopsAfterNewlineIfTheEditorChangesAndCannotRepeatThePrefix() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "first-field"
+        ))
+        let poster = ComposeRecordingPoster()
+        let insertion = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let service = Self.makeService(reader, textInsertion: insertion, frontmostProcessIdentifier: {
+            poster.posted.isEmpty ? 42 : 43
+        })
+        let capture = try service.capture()
+        var preflightCount = 0
+        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+            try await service.insert("Hello\nPrivate note", for: capture, selectedTextPreflight: {
+                preflightCount += 1
+                return true
+            })
+        }
+        #expect(preflightCount == 1)
+        #expect(poster.posted == "Hello\n")
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
+        await #expect(throws: ScribeContextError.insertionUnconfirmed) {
+            try await service.insert("Hello\nPrivate note", for: capture)
+        }
+        #expect(poster.posted == "Hello\n")
+    }
+
+    @Test
     func alreadyFocusedEditorSkipsActivationDelayAndRevalidatesBeforePosting() async throws {
         let reader = StubScribeAccessibilityReader(snapshot: .init(
             target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
@@ -1062,4 +1090,10 @@ private final class StubScribeAccessibilityReader: ScribeAccessibilityReading {
     }
 
     func clearPinnedTarget() {}
+}
+
+
+private final class ComposeRecordingPoster: UnicodeScalarEventPosting {
+    private(set) var posted = ""
+    func post(_ scalar: Unicode.Scalar) throws { posted.unicodeScalars.append(scalar) }
 }

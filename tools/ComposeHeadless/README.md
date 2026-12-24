@@ -67,3 +67,22 @@ The regression baseline overwrote the newer clipboard for all three automatic-co
 The initial simulated editor accepted a Return after each of four changes during insertion. These included a different app, another editable field in the same app, a secure field and an unknown target. A shortcut expansion could also create a command. The coordinator tests exercise these transitions with event and field doubles. They verify the one allowed text post separately from the later Return. They also cover a real spoken trigger after a shortcut payload, missing identity and command preference changes. All use synthetic transcripts.
 
 The field and window references have the lifetime of the pinned target. Reusing the initial secure-field inspection avoids a second independent capture for the pin. When the field cannot be pinned, ordinary dictation retains its existing fallback behavior and Return is withheld. This preserves editors with limited Accessibility support. A live editor may replace its Accessibility objects while accepting text, which can cause a conservative refusal. A desktop trial still needs to measure that rate, the extra focus-query time, and whether the editor actually accepted all text. Use only disposable offline editors in an approved session. Never exercise Return in a live conversation.
+
+## Interrupted Unicode insertion
+
+Use the normal headless command to cover both Dictation and Compose. The
+dictation-only option also includes event construction and simulated posting
+tests. The tests construct keyboard events in memory and use a recording
+double for delivery. No events are posted to the desktop.
+
+In the original simulated field switch after 16 characters, all remaining text
+was posted and the completion sound fired. The regression requires the first
+16 only, a retained full transcript, an interruption message and no completion
+sound. A Compose case changes foreground after a line break and checks that
+the next line is withheld and a second attempt cannot replay the prefix.
+
+The interval trades query cost against the unchecked span. It is provisional.
+For a dedicated future desktop trial measure focus-query time, p95 insertion
+time, partial output and wrong-field writes at several offsets inside each
+group. Include editors that rebuild Accessibility wrappers after a newline.
+Do not infer zero wrong-field writes from the simulated boundary tests.

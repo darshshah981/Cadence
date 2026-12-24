@@ -5,6 +5,28 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery() async {
+        let text = String(repeating: "review ", count: 20) + "confidential ending"
+        let poster = DictationRecordingPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: text,
+                                                   insertionOverride: service)
+        fixture.targetCapability.fieldStillCurrent = { poster.posted.count < 16 }
+        var message: String?
+        var transcript: String?
+        fixture.coordinator.onError = { message = $0 }
+        fixture.coordinator.onTranscript = { transcript = $0; _ = $1 }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(poster.posted == String(text.prefix(16)))
+        #expect(transcript == text)
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(message == "Some text may be missing — check before pasting")
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
     func disabledShortcutKeepsTriggerInDictationAndReenableExpandsIt() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Quick note")
         try fixture.personalization.save(.init(shortcuts: [
@@ -758,7 +780,8 @@ private final class DictationCoordinatorFixture {
         target: ApplicationTargetCapture?,
         transcript: String = "Keep this transcript",
         hasEditableTarget: Bool = true,
-        targetAssessment: DictationTargetCapabilityAssessment? = nil
+        targetAssessment: DictationTargetCapabilityAssessment? = nil,
+        insertionOverride: TextInsertionServing? = nil
     ) {
         let defaults = UserDefaults(suiteName: suite)!
         personalization = PersonalizationStore(defaults: defaults)
@@ -773,7 +796,7 @@ private final class DictationCoordinatorFixture {
             permissionsService: DictationPermissionsFake(),
             audioCaptureService: audio,
             transcriptionEngine: engine,
-            textInsertionService: insertion,
+            textInsertionService: insertionOverride ?? insertion,
             hudController: DictationHUDFake(),
             analytics: AnalyticsService(isEnabled: false),
             feedbackService: feedback,
@@ -923,6 +946,7 @@ private final class DictationInsertionFake: TextInsertionServing {
 private final class DictationTargetCapabilityFake: DictationTargetCapabilityServing {
     var assessment: DictationTargetCapabilityAssessment
     var fieldID: UUID? = UUID()
+    var fieldStillCurrent: () -> Bool = { true }
 
     init(assessment: DictationTargetCapabilityAssessment) {
         self.assessment = assessment
@@ -931,7 +955,7 @@ private final class DictationTargetCapabilityFake: DictationTargetCapabilityServ
     func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
         if assessment.reason == .secureTextRole { return .secure }
         guard let fieldID else { return .unavailable }
-        return .pinned { [weak self] in self?.fieldID == fieldID }
+        return .pinned { [weak self] in self?.fieldID == fieldID && self?.fieldStillCurrent() == true }
     }
 
     func assessFocusedElement(for capture: ApplicationTargetCapture) -> DictationTargetCapabilityAssessment {
@@ -1113,4 +1137,10 @@ struct DictationEarlyDecodeTests {
             return count == 1 ? "Early draft" : "Final correction"
         }
     }
+}
+
+
+private final class DictationRecordingPoster: UnicodeScalarEventPosting {
+    private(set) var posted = ""
+    func post(_ scalar: Unicode.Scalar) throws { posted.unicodeScalars.append(scalar) }
 }

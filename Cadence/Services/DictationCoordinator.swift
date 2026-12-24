@@ -17,6 +17,7 @@ enum CadenceError: LocalizedError {
     case clipboardChanged
     case secureDictationTarget
     case returnSkipped
+    case insertionInterrupted
 
     var errorDescription: String? {
         switch self {
@@ -32,6 +33,8 @@ enum CadenceError: LocalizedError {
             return "A dictation session is already in progress."
         case .clipboardChanged:
             return "Clipboard changed — use Copy Last"
+        case .insertionInterrupted:
+            return "Some text may be missing — check before pasting"
         case .returnSkipped:
             return "Return skipped — check the original field"
         case .secureDictationTarget:
@@ -635,7 +638,17 @@ final class DictationCoordinator {
                 }
                 if !copiesToClipboard {
                     if !insertionText.isEmpty {
-                        try await textInsertionService.insert(insertionText)
+                        guard let capture = activeTargetCapture else {
+                            throw ApplicationTargetAuthorityError.noExternalTarget
+                        }
+                        try await textInsertionService.insert(insertionText) { [self] in
+                            try await targetAuthority.verify(capture)
+                            guard activeTargetCapture?.id == capture.id,
+                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
+                                  pinnedFieldIsCurrent?() != false else {
+                                throw ApplicationTargetAuthorityError.targetChanged
+                            }
+                        }
                     }
                     if commandInterpretation.shouldPressReturn,
                        targetAssessment?.supportsCommandReturn == true {
@@ -738,7 +751,11 @@ final class DictationCoordinator {
             sessionStartedAt = nil
             activeSessionID = nil
             releaseVoiceSessionLease()
-            publishError(error.localizedDescription)
+            if error is GuardedTextInsertionError {
+                publishError(CadenceError.insertionInterrupted.localizedDescription)
+            } else {
+                publishError(error.localizedDescription)
+            }
         }
     }
 
@@ -1056,7 +1073,8 @@ final class DictationCoordinator {
     }
 
     private func humanizedHUDMessage(for raw: String) -> String {
-        if raw == CadenceError.returnSkipped.localizedDescription ||
+        if raw == CadenceError.insertionInterrupted.localizedDescription ||
+            raw == CadenceError.returnSkipped.localizedDescription ||
             raw == CadenceError.clipboardChanged.localizedDescription ||
             raw == CadenceError.secureDictationTarget.localizedDescription { return raw }
         let message = raw.lowercased()
