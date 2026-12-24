@@ -829,6 +829,48 @@ struct VocabularyEntry: Equatable, Sendable {
             }
     }
 
+    enum AdditionError: LocalizedError {
+        case invalidSpelling, invalidAlias, invalidScope, duplicate, conflict(String)
+        var errorDescription: String? {
+            switch self {
+            case .invalidSpelling: return "Enter a single spelling without a colon or app prefix."
+            case .invalidAlias: return "Enter one spoken form without commas or line breaks."
+            case .invalidScope: return "Choose an app with a valid identifier."
+            case .duplicate: return "This spelling is already saved for that destination."
+            case .conflict(let name): return "That wording already maps to “\(name)”. Edit the existing line below."
+            }
+        }
+    }
+
+    /// Encode exactly one entry in the existing user-editable format. Scoped
+    /// overrides may differ from global ones, but peers must agree.
+    static func adding(spelling: String, spoken: String, applicationID: String?, to existing: String) throws -> String {
+        let name = spelling.trimmingCharacters(in: .whitespacesAndNewlines)
+        let alias = spoken.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains(":"), !name.contains(where: \.isNewline),
+              !name.hasPrefix("[") else { throw AdditionError.invalidSpelling }
+        guard !alias.contains(","), !alias.contains(where: \.isNewline) else { throw AdditionError.invalidAlias }
+        if let applicationID {
+            guard !applicationID.isEmpty, applicationID.allSatisfy({
+                $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-")
+            }) else { throw AdditionError.invalidScope }
+        }
+        let aliases = alias.isEmpty || alias.lowercased() == name.lowercased() ? [] : [alias]
+        let keys = Set(([name] + aliases).map { $0.lowercased() })
+        var known = Set<String>()
+        for entry in parseList(from: existing, bundleIdentifier: applicationID) where entry.applicationID == applicationID {
+            let words = Set(([entry.canonical] + entry.aliases).map { $0.lowercased() })
+            guard !keys.isDisjoint(with: words) else { continue }
+            guard name.utf8.elementsEqual(entry.canonical.utf8) else { throw AdditionError.conflict(entry.canonical) }
+            known.formUnion(words)
+        }
+        guard !keys.isSubset(of: known) else { throw AdditionError.duplicate }
+        let scope = applicationID.map { "[app=\($0)] " } ?? ""
+        let line = scope + name + (aliases.isEmpty ? "" : ": " + alias)
+        let separator = existing.isEmpty || existing.last?.isNewline == true ? "" : "\n"
+        return existing + separator + line
+    }
+
     static func promptHint(from text: String) -> String {
         parseList(from: text)
             .flatMap { [$0.canonical] + $0.aliases }

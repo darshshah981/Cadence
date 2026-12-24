@@ -572,6 +572,8 @@ struct SettingsView: View {
     private var dictionarySection: some View {
         settingsSection(title: "Dictionary") {
             FlowSectionCard {
+                DictionarySpellingForm(appModel: appModel)
+                insetDivider
                 vocabularyControls
             }
         }
@@ -1050,7 +1052,7 @@ struct SettingsView: View {
     private var vocabularyControls: some View {
         CadenceTextEditorRow(
             title: "Custom words",
-            detail: "One spelling per line, followed by what you say. For example, Kubernetes: kuber netties. For dictation in one app only, use [app=com.apple.dt.Xcode] CShell: sea shell.",
+            detail: "Edit or remove saved spellings here. Each line holds one spelling and its spoken forms. Keep the app prefix to limit a spelling to that app.",
             text: vocabularyBinding,
             accessibilityIdentifier: "settings-vocabulary-editor"
         )
@@ -1384,11 +1386,102 @@ struct SettingsView: View {
     }
 }
 
+private struct DictionarySpellingForm: View {
+    @ObservedObject var appModel: AppModel
+    @State private var expanded = false
+    @State private var choosingApp = false
+    @State private var destination: InstalledApplicationDescriptor?
+    @State private var spelling = ""
+    @State private var spoken = ""
+    @State private var error: String?
+    @State private var confirmation: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            if expanded {
+                Text("Add a spelling").font(.headline)
+                TextField("Write as, e.g. CShell", text: $spelling)
+                    .accessibilityLabel("Preferred spelling")
+                    .accessibilityIdentifier("dictionary-preferred-spelling")
+                TextField("What you say, e.g. sea shell (optional)", text: $spoken)
+                    .accessibilityLabel("Spoken form, optional")
+                    .accessibilityIdentifier("dictionary-spoken-form")
+                HStack {
+                    Button { choosingApp = true } label: {
+                        Label(destination?.displayName ?? "Choose one app", systemImage: "app")
+                            .lineLimit(1)
+                    }
+                    .accessibilityIdentifier("dictionary-choose-app")
+                    if destination != nil {
+                        Button("Use everywhere") { destination = nil }
+                    }
+                }
+                Text(destination.map { "Only for dictation in \($0.displayName) (\($0.bundleIdentifier))." }
+                     ?? "Applies to dictation in all apps and to Compose.")
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let error {
+                    Text(verbatim: error).font(.callout).foregroundStyle(FlowTheme.error)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                HStack {
+                    Button("Cancel") { reset() }
+                    Spacer()
+                    Button("Save spelling", action: save)
+                        .buttonStyle(CadenceActionButtonStyle(role: .primary))
+                        .disabled(spelling.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .accessibilityIdentifier("dictionary-save-spelling")
+                }
+            } else {
+                Button { confirmation = nil; expanded = true } label: {
+                    Label("Add a spelling", systemImage: "plus")
+                }
+                .accessibilityIdentifier("dictionary-add-spelling")
+                if let confirmation {
+                    Text(verbatim: confirmation).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                }
+            }
+        }
+        .textFieldStyle(.roundedBorder)
+        .padding(12)
+        .onChange(of: spelling) { _, _ in error = nil }
+        .onChange(of: spoken) { _, _ in error = nil }
+        .onChange(of: destination) { _, _ in error = nil }
+        .sheet(isPresented: $choosingApp) {
+            InstalledApplicationPickerSheet(
+                applications: appModel.installedApplications, configurations: [],
+                onRefresh: appModel.refreshInstalledApplications,
+                onSelect: { destination = $0; choosingApp = false }, forDictionary: true
+            )
+        }
+    }
+
+    private func save() {
+        do {
+            let updated = try VocabularyEntry.adding(spelling: spelling, spoken: spoken,
+                applicationID: destination?.bundleIdentifier, to: appModel.transcriptionConfiguration.vocabularyText)
+            appModel.setVocabularyText(updated)
+            confirmation = destination.map { "Saved for dictation in \($0.displayName)." } ?? "Saved for all apps."
+            reset()
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func reset() {
+        spelling = ""
+        spoken = ""
+        destination = nil
+        error = nil
+        expanded = false
+    }
+}
+
 private struct InstalledApplicationPickerSheet: View {
     let applications: [InstalledApplicationDescriptor]
     let configurations: [ApplicationConfiguration]
     let onRefresh: () -> Void
     let onSelect: (InstalledApplicationDescriptor) -> Void
+    var forDictionary = false
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -1404,7 +1497,7 @@ private struct InstalledApplicationPickerSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text("Add app")
+                Text(forDictionary ? "Choose a dictation app" : "Add app")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
                 Spacer()
@@ -1417,7 +1510,7 @@ private struct InstalledApplicationPickerSheet: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Refresh installed apps")
-                Button("Done") { dismiss() }
+                Button(forDictionary ? "Cancel" : "Done") { dismiss() }
                     .buttonStyle(CadenceActionButtonStyle(role: .secondary))
                     .controlSize(.small)
             }
@@ -1484,10 +1577,15 @@ private struct InstalledApplicationPickerSheet: View {
                 .frame(width: 30, height: 30)
                 .accessibilityHidden(true)
 
-                Text(application.displayName)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                    .lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(application.displayName)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                    if forDictionary {
+                        Text(application.bundleIdentifier).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                }
+                .lineLimit(1)
 
                 Spacer()
 
@@ -1496,7 +1594,7 @@ private struct InstalledApplicationPickerSheet: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(FlowTheme.textSecondary)
                 } else {
-                    Image(systemName: "plus")
+                    Image(systemName: forDictionary ? "chevron.right" : "plus")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(FlowTheme.textSecondary)
                 }
@@ -1507,9 +1605,8 @@ private struct InstalledApplicationPickerSheet: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(
-            isConfigured
-                ? "Edit \(application.displayName)"
-                : "Add \(application.displayName)"
+            forDictionary ? "Choose \(application.displayName), \(application.bundleIdentifier)"
+                : (isConfigured ? "Edit \(application.displayName)" : "Add \(application.displayName)")
         )
     }
 }

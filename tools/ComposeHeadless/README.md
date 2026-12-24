@@ -350,7 +350,9 @@ The next-key preference applies to toggle recording, including setup. An ordinar
 
 ## Dictionary scope and spelling
 
-In Settings → Dictionary, try these three lines with a synthetic phrase such as “use sea shell”.
+In Settings → Dictation → Dictionary, select **Add a spelling**. Enter “CShell” as the preferred spelling and “sea shell” as the spoken form. Choose an installed app by name to limit the spelling to ordinary dictation in that app. Leaving the destination unset applies the spelling globally, including Compose. App selection only sets the dictionary scope. It does not change application writing preferences or grant screen or field access.
+
+The form checks the current dictionary at save time. An existing spoken form can have a different spelling in another app. Conflicting spellings for the same destination and duplicate entries are rejected. To change an existing spelling, edit its line under **Custom words**. The text format remains available for bulk edits and multiple spoken forms. For example, try these lines with “use sea shell”.
 
 ```text
 seashell: sea shell

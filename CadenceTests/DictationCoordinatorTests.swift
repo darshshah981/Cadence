@@ -315,11 +315,22 @@ struct DictationCoordinatorTests {
     @Test(arguments: [true, false])
     func appVocabularyAppliesOnlyToTheCapturedDestination(hasTarget: Bool) async throws {
         let fixture = DictationCoordinatorFixture(target: hasTarget ? Self.capture() : nil, transcript: "Use sea shell")
-        let config = TranscriptionConfiguration(vocabularyText: """
-        seashell: sea shell
-        [app=com.openai.codex] CShell: sea shell
-        [app=com.other.editor] OtherShell: sea shell
-        """)
+        let global = try VocabularyEntry.adding(spelling: "seashell", spoken: "sea shell",
+                                                applicationID: nil, to: "")
+        let scoped = try VocabularyEntry.adding(spelling: "CShell", spoken: "sea shell",
+                                                applicationID: "com.openai.codex", to: global)
+        let dictionary = try VocabularyEntry.adding(spelling: "OtherShell", spoken: "sea shell",
+                                                    applicationID: "com.other.editor", to: scoped)
+        #expect(dictionary == "seashell: sea shell\n[app=com.openai.codex] CShell: sea shell\n[app=com.other.editor] OtherShell: sea shell")
+        #expect(throws: VocabularyEntry.AdditionError.self) {
+            try VocabularyEntry.adding(spelling: "Conflict", spoken: "Sea Shell",
+                                       applicationID: "com.openai.codex", to: dictionary)
+        }
+        #expect(throws: VocabularyEntry.AdditionError.self) {
+            try VocabularyEntry.adding(spelling: "CShell", spoken: "sea shell\nGlobal: accidental",
+                                       applicationID: "com.openai.codex", to: dictionary)
+        }
+        let config = TranscriptionConfiguration(vocabularyText: dictionary)
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(
             .init(vocabularyText: "Superseded: sea shell"))
         await fixture.coordinator.startDictation()
