@@ -102,6 +102,34 @@ struct MeetingFollowUpTests {
     }
 
     @Test
+    func reviewedSpeakerUpdatePreservesOpeningAndRejectsStaleOrChangedEvidence() throws {
+        var note = fixture()
+        let segmentID = note.transcriptSegments[0].id
+        let assigned = note.assignSpeaker(named: "Mira", turnSegmentIDs: [segmentID])
+        let speaker = try #require(assigned)
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: segmentID))
+        var draft = MeetingFollowUpDraft()
+        _ = draft.add(source, index: 1, in: note)
+        let item = try #require(draft.items.first)
+        draft.customOpening = "Can we confirm the date?"
+        note.renameSpeaker(id: speaker, to: "Meera")
+        let reviewed = try #require(source.updatingSpeaker(in: note))
+        #expect(draft.text(in: note) == nil)
+        var changed = note
+        changed.renameSpeaker(id: speaker, to: "Another speaker")
+        let stale = draft.acceptSpeaker(for: item.id, reviewed: reviewed, in: changed)
+        #expect(!stale && draft.text(in: changed) == nil)
+        changed = note
+        changed.transcriptSegments[0].text = "We will pilot on Friday."
+        #expect(source.updatingSpeaker(in: changed) == nil)
+        let accepted = draft.acceptSpeaker(for: item.id, reviewed: reviewed, in: note)
+        #expect(accepted)
+        let quote = try #require(reviewed.quote(at: 1, in: note))
+        #expect(quote.contains("labeled Meera") && quote.contains("We might pilot on Friday."))
+        #expect(draft.text(in: note) == "Can we confirm the date?\n\n" + quote)
+    }
+
+    @Test
     func speakerCorrectionsInvalidateThePreviouslyOfferedAttribution() throws {
         var note = fixture()
         let person = MeetingSpeakerIdentity(displayName: "Mira")

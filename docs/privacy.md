@@ -638,8 +638,12 @@ are read-only. The opening and selection stay in this workspace while you
 search or change tabs. Switching meetings clears both. Removing the last
 quote also clears your opening after confirmation. **Copy follow-up** rechecks all sources
 against the currently selected note and copies the whole reviewed draft.
-If a source changed, remove that quote and select it again. Cadence never
-silently omits a changed qualification. **Copy this only** copies just
+If a speaker label changes, compare the previous label with the new
+citation and choose **Use updated speaker** for each affected quote. This
+keeps your opening and quote order. Copy stays unavailable until every
+source is current. A changed transcript, timing or recording, or an
+unresolved speaker change, requires removing and reselecting the quote.
+Cadence never silently omits a changed qualification. **Copy this only** copies just
 the individual draft above that button. Neither action sends the message.
 
 When available, a final meeting transcript also stores the text byte offsets

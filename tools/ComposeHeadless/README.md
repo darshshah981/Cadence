@@ -307,7 +307,12 @@ the last quote restores the suggested question for the next draft.
 
 The headless filter `combinedFollowUpKeepsQualificationsAndRejectsStaleEvidence`
 combines two passages with a third from a different speaker. Renaming the
-speaker invalidates the entire copy until the stale quote is removed.
+speaker invalidates the entire copy until the reviewer accepts a verified
+label or removes the stale quote. The filter
+`reviewedSpeakerUpdatePreservesOpeningAndRejectsStaleOrChangedEvidence`
+checks that correcting Mira to Meera retains the custom opening and exact
+tentative wording. A second rename before acceptance rejects the old
+preview. Altering the underlying speech prevents a label-only update.
 This checks the text and source policy without opening a workspace,
 playing audio or touching the clipboard.
 

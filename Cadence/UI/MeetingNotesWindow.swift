@@ -2710,6 +2710,7 @@ private struct MeetingFollowUpReview: View {
     @State private var feedback: String?
 
     @State private var pendingLastRemoval: UUID?
+    @State private var outdatedSpeakerReview: UUID?
 
     private var openingField: some View {
         TextField("Opening message", text: Binding(
@@ -2768,6 +2769,24 @@ private struct MeetingFollowUpReview: View {
                                 Text(verbatim: quote)
                                     .fixedSize(horizontal: false, vertical: true)
                                     .textSelection(.enabled)
+                            } else if let updated = item.source.updatingSpeaker(in: note),
+                                      let corrected = updated.quote(at: item.index, in: note) {
+                                Text(verbatim: "Previously " + item.source.attribution)
+                                    .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                                Text(verbatim: corrected).fixedSize(horizontal: false, vertical: true)
+                                Button("Use updated speaker") {
+                                    player.stop(owner: item.id)
+                                    guard let latest = currentNote(),
+                                          draft.acceptSpeaker(for: item.id, reviewed: updated, in: latest) else {
+                                        outdatedSpeakerReview = item.id
+                                        return
+                                    }
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityIdentifier("meeting-follow-up-update-speaker")
+                                if outdatedSpeakerReview == item.id {
+                                    Text("Source changed again. Check the latest citation.").font(.caption)
+                                }
                             } else {
                                 Text("Source changed. Remove this quote and select it again.")
                                     .font(.callout.bold())
@@ -2822,7 +2841,7 @@ private struct MeetingFollowUpReview: View {
                 if let warning = draft.openingWarning {
                     Text(warning).font(.caption)
                 } else if preview == nil {
-                    Text("Review changed sources before copying.").font(.caption)
+                    Text("Check changed speakers or select changed quotes again before copying.").font(.caption)
                 } else if let feedback {
                     Text(feedback).font(.caption)
                 }
@@ -2839,7 +2858,10 @@ private struct MeetingFollowUpReview: View {
         } message: { _ in
             Text("This will also discard the opening message you wrote.")
         }
-        .onChange(of: draft.items.map(\.id)) { feedback = nil }
+        .onChange(of: draft.items.map(\.id)) {
+            feedback = nil
+            outdatedSpeakerReview = nil
+        }
         .onChange(of: draft.customOpening) { feedback = nil }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             if let owner = player.owner, draft.items.contains(where: { $0.id == owner }) {

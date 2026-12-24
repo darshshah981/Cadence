@@ -289,13 +289,16 @@ struct MeetingFollowUpSource: Sendable {
     let noteID: UUID
     let segmentID: UUID
     let passages: [String]
-    let citation: String
-    private let segment: TranscriptSegment
+    private let blockReference: String
+    private(set) var speakerName: String?
+    var attribution: String { speakerName.map { "labeled " + $0 } ?? "speaker unconfirmed" }
+    var citation: String { blockReference + " · " + attribution }
+    private var segment: TranscriptSegment
     private let passageRanges: [Range<Int>]
 
     init?(note: MeetingNote, segmentID: UUID) {
         guard let segment = Self.uniqueSegment(in: note, id: segmentID),
-              let citation = Self.citation(for: segment, in: note) else { return nil }
+              let reference = Self.reference(for: segment, in: note) else { return nil }
         var passages = [String]()
         var ranges = [Range<Int>]()
         let text = segment.text
@@ -315,7 +318,8 @@ struct MeetingFollowUpSource: Sendable {
         self.segmentID = segmentID
         self.segment = segment
         self.passages = passages
-        self.citation = citation
+        self.blockReference = reference
+        self.speakerName = Self.speakerName(for: segment, in: note)
     }
 
     private static func uniqueSegment(in note: MeetingNote, id: UUID) -> TranscriptSegment? {
@@ -323,7 +327,7 @@ struct MeetingFollowUpSource: Sendable {
         return matches.count == 1 ? matches.first : nil
     }
 
-    private static func citation(
+    private static func reference(
         for segment: TranscriptSegment, in note: MeetingNote, window: ClosedRange<TimeInterval>? = nil
     ) -> String? {
         guard segment.startTime.isFinite, segment.endTime.isFinite, segment.startTime >= 0,
@@ -349,25 +353,42 @@ struct MeetingFollowUpSource: Sendable {
         let label = window == nil ? "block" : "audio window"
         parts.append("\(label) \(start)–\(end)")
         if segment.origin == .liveDraft { parts.append("live draft") }
-        if let id = segment.speakerID {
-            let matches = note.effectiveSpeakers.filter { $0.id == id }
-            if matches.count == 1 {
-                let name = matches[0].displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !name.isEmpty, !name.contains(where: \.isNewline) {
-                    parts.append("labeled \(name)")
-                    return parts.joined(separator: " · ")
-                }
-            }
-        }
-        parts.append("speaker unconfirmed")
         return parts.joined(separator: " · ")
     }
 
-    func isCurrent(in note: MeetingNote) -> Bool {
+    private static func speakerName(for segment: TranscriptSegment, in note: MeetingNote) -> String? {
+        guard let id = segment.speakerID else { return nil }
+        let matches = note.effectiveSpeakers.filter { $0.id == id }
+        guard matches.count == 1 else { return nil }
+        let name = matches[0].displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        return name.isEmpty || name.contains(where: \.isNewline) ? nil : name
+    }
+
+    /// Retain the exact byte offsets, audio windows and recording reference.
+    /// A new label is the only change the reviewer can approve in place.
+    private func matchingEvidence(in note: MeetingNote) -> TranscriptSegment? {
         guard note.id == noteID, let current = Self.uniqueSegment(in: note, id: segmentID),
-              current == segment, current.text.utf8.elementsEqual(segment.text.utf8),
-              let latest = Self.citation(for: current, in: note) else { return false }
-        return citation.utf8.elementsEqual(latest.utf8)
+              current.text.utf8.elementsEqual(segment.text.utf8),
+              Self.reference(for: current, in: note) == blockReference else { return nil }
+        var expected = segment
+        expected.speakerID = current.speakerID
+        return current == expected ? current : nil
+    }
+
+    func isCurrent(in note: MeetingNote) -> Bool {
+        guard let current = matchingEvidence(in: note), current.speakerID == segment.speakerID else { return false }
+        let label = Self.speakerName(for: current, in: note)
+        return (label ?? "").utf8.elementsEqual((speakerName ?? "").utf8)
+    }
+
+    func updatingSpeaker(in note: MeetingNote) -> Self? {
+        guard let current = matchingEvidence(in: note),
+              let name = Self.speakerName(for: current, in: note),
+              !name.utf8.elementsEqual((speakerName ?? "").utf8) else { return nil }
+        var updated = self
+        updated.segment = current
+        updated.speakerName = name
+        return updated
     }
 
     func passageIndices(matching search: String) -> [Int] {
@@ -411,9 +432,9 @@ struct MeetingFollowUpSource: Sendable {
 
     func quote(at index: Int, in note: MeetingNote) -> String? {
         guard passages.indices.contains(index), isCurrent(in: note),
-              let citation = Self.citation(for: segment, in: note, window: audioWindow(for: passageRanges[index]))
+              let reference = Self.reference(for: segment, in: note, window: audioWindow(for: passageRanges[index]))
         else { return nil }
-        return "“\(passages[index])”\n\n\(citation)"
+        return "“\(passages[index])”\n\n\(reference) · \(attribution)"
     }
 
     func draft(at index: Int, in note: MeetingNote) -> String? {
@@ -470,6 +491,15 @@ struct MeetingFollowUpDraft {
               items.allSatisfy({ $0.source.noteID == note.id }),
               source.quote(at: index, in: note) != nil else { return false }
         items.append(Item(source: source, index: index))
+        return true
+    }
+
+    mutating func acceptSpeaker(for id: UUID, reviewed: MeetingFollowUpSource, in note: MeetingNote) -> Bool {
+        guard let position = items.firstIndex(where: { $0.id == id }) else { return false }
+        let item = items[position]
+        guard reviewed.segmentID == item.source.segmentID, reviewed.isCurrent(in: note),
+              let updated = item.source.updatingSpeaker(in: note) else { return false }
+        items[position] = Item(source: updated, index: item.index)
         return true
     }
 
