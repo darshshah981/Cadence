@@ -156,7 +156,7 @@ final class ScribeCoordinator {
         return .init(
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
-            kind: kind
+            kind: kind, reviewedText: reviewedResult.text
         )
     }
     var selectedTextSourceProvenance: ComposeGroundedSourceProvenance? { activeSelectedTextCompilation?.provenance }

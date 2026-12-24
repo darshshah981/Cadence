@@ -1313,6 +1313,18 @@ struct ScribeSpokenCorrections {
         options: .caseInsensitive
     )
 
+    // A missing hedge is a reason to compare with the source, not proof of
+    // a contradiction. The draft may intentionally omit an entire fact.
+    static func tentativeFactsToReview(_ facts: [String], draft: String) -> Set<Int> {
+        func hasTentativeLanguage(_ text: String) -> Bool {
+            let range = NSRange(text.startIndex..., in: text)
+            return tentative.firstMatch(in: text, range: range) != nil
+                && revokedTentative.firstMatch(in: text, range: range) == nil
+        }
+        guard !hasTentativeLanguage(draft) else { return [] }
+        return Set(facts.indices.filter { hasTentativeLanguage(facts[$0]) })
+    }
+
     private static func tentativeOffsets(in text: String, values: [Value]) -> Set<Int> {
         let full = NSRange(text.startIndex..., in: text)
         guard tentative.firstMatch(in: text, range: full) != nil else { return [] }

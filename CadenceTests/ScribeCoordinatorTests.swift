@@ -835,6 +835,38 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func savedFactCertaintyCueFollowsRefinementAndUndo() async throws {
+        let provider = RefinementSequenceProvider(outputs: [
+            "Nila, the pilot is confirmed for Friday.", "Nila, the pilot might start Friday."
+        ])
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: RefinementSequenceEngine(texts: [
+                "Draft a short update for the client.", "Clarify that the pilot is tentative."
+            ])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        memory.seedSavedFact("The client pilot is tentative.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let source = try #require(coordinator.sessionFactsReviewSource)
+        #expect(source.tentativeFactIndices.map { source.facts[$0] } == ["The client pilot is tentative."])
+        #expect(await provider.requests.count == 1)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource?.tentativeFactIndices.isEmpty == true)
+        coordinator.undoRefinement()
+        #expect(coordinator.sessionFactsReviewSource == source)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.count == 2)
+    }
+
+    @Test
     func savedFactDraftCanBeShortenedAndUndoneWithoutLosingProvenance() async throws {
         let original = "Nila, we’re tentatively planning the pilot for Friday."
         let shorter = "Nila, Friday is tentative."

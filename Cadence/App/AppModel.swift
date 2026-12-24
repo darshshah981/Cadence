@@ -4613,16 +4613,16 @@ final class AppModel: ObservableObject {
         }
         scribeNotchWindowController.viewModel.updateSelectedTextContextStatus(selectedTextContextStatus)
         scribePanelWindowController.viewModel.updateSelectedTextContextStatus(selectedTextContextStatus)
-        let sessionMemoryStatus: String?
+        let sessionFactsSource: ScribeSessionFactsReviewSource?
         switch state {
         case .reviewing, .insertionRecovery:
-            sessionMemoryStatus = scribeCoordinator.sessionMemoryReviewStatus
+            sessionFactsSource = scribeCoordinator.sessionFactsReviewSource
         default:
-            sessionMemoryStatus = nil
+            sessionFactsSource = nil
         }
+        let sessionMemoryStatus = sessionFactsSource?.status
         scribeNotchWindowController.viewModel.updateSessionMemoryContextStatus(sessionMemoryStatus)
         scribePanelWindowController.viewModel.updateSessionMemoryContextStatus(sessionMemoryStatus)
-        let sessionFactsSource = sessionMemoryStatus == nil ? nil : scribeCoordinator.sessionFactsReviewSource
         scribeNotchWindowController.viewModel.updateSessionFactsReviewSource(sessionFactsSource)
         scribePanelWindowController.viewModel.updateSessionFactsReviewSource(sessionFactsSource)
         let reviewSource = selectedTextContextStatus == nil ? nil : scribeCoordinator.selectedTextReviewSource

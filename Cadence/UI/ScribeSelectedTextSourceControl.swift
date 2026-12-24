@@ -112,22 +112,29 @@ struct ScribeSessionFactsControl: View {
     let onPresentationChange: (Bool) -> Void
     @State private var isPresented = false
 
+    private var needsReview: Bool { !source.tentativeFactIndices.isEmpty }
+    private var hint: String {
+        needsReview
+            ? source.status + ". The draft may sound more certain than the facts. Compare the wording."
+            : "Inspect the facts used by this draft"
+    }
+
     var body: some View {
         Button {
             onPresentationChange(true)
             isPresented = true
         } label: {
             HStack(spacing: 4) {
-                Text(source.status).lineLimit(1)
-                Image(systemName: "info.circle")
+                Text(needsReview ? "Check facts · This Mac" : source.status).lineLimit(1)
+                Image(systemName: needsReview ? "exclamationmark.triangle" : "info.circle")
             }
             .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(FlowTheme.textSecondary)
+            .foregroundStyle(needsReview ? Color.orange : FlowTheme.textSecondary)
         }
         .buttonStyle(.plain)
-        .help("Inspect the facts used by this draft")
+        .help(hint)
         .accessibilityLabel("Inspect facts used by this draft")
-        .accessibilityValue(source.status)
+        .accessibilityValue(needsReview ? hint : source.status)
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             ScribeSessionFactsInspector(
@@ -182,6 +189,12 @@ struct ScribeSessionFactsInspector: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(source.facts.enumerated()), id: \.offset) { index, fact in
                         VStack(alignment: .leading, spacing: 4) {
+                            if source.tentativeFactIndices.contains(index) {
+                                Label("This fact sounds tentative. Does the draft make a promise?", systemImage: "exclamationmark.triangle")
+                                    .font(.caption.weight(.medium))
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier(identifier + "-certainty-\(index)")
+                            }
                             Text(fact)
                                 .font(.body)
                                 .textSelection(.enabled)

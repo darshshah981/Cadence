@@ -229,8 +229,23 @@ retains its previous dedicated prompt. In the two-message trial the shared
 prompt first stranded Friday on its own line. A revised version changed the
 pilot into a launch and added “See you Friday.” The earlier dedicated prompt
 had kept the tentative pilot and Friday together. The other sample preserved
-the distinction between the two events in both runs. No new rejection rule
-was added for these examples.
+the distinction between the two events in both runs.
+
+### Reviewing tentative facts
+
+On the notch and panel, **Check facts · This Mac** opens the existing fact
+inspector. It marks tentative source facts when the current draft appears to
+lack tentative language. Use voice refinement to adjust the draft, or exclude
+a fact and regenerate. Undo restores the cue associated with the earlier wording.
+The check uses the English uncertainty vocabulary from spoken corrections.
+It runs on the frozen facts and reviewed text locally, without another provider
+call. It stores only the affected indices alongside the existing source data.
+
+This is a review cue. Omitted facts can cause a warning, and unrelated hedging
+elsewhere in the draft can mask an error. The check cannot establish which event
+a qualifier modifies. It never changes the draft or blocks insertion.
+The simulated provider case is covered by
+`savedFactCertaintyCueFollowsRefinementAndUndo`.
 
 ## Local Llama comparison
 

@@ -11,8 +11,15 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     let facts: [String]
     let recordIDs: [UUID]
     let kind: Kind
+    let tentativeFactIndices: Set<Int>
 
-    init(id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session) {
+    init(
+        id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
+        reviewedText: String? = nil
+    ) {
+        tentativeFactIndices = reviewedText.map {
+            ScribeSpokenCorrections.tentativeFactsToReview(facts, draft: $0)
+        } ?? []
         self.id = id
         self.facts = facts
         self.kind = kind
