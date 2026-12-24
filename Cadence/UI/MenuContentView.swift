@@ -1028,33 +1028,43 @@ private struct OriginalWordsDisclosure: View {
     @ObservedObject var appModel: AppModel
     let itemID: UUID
     @State private var expanded = false
-    @State private var copySucceeded: Bool?
+    @State private var feedback: String?
+    @State private var choosing = false
+    @State private var selected: Set<Int> = []
 
     var body: some View {
         DisclosureGroup(isExpanded: $expanded) {
             if expanded, let words = appModel.originalWords(for: itemID) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Before formatting and shortcuts. Available for two minutes after dictation.")
-                        .font(.caption)
-                        .foregroundStyle(FlowTheme.textSecondary)
-                    ScrollView {
-                        Text(verbatim: words)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .fixedSize(horizontal: false, vertical: true)
+                    if choosing, let comparison = appModel.dictationComparison(for: itemID) {
+                        recovery(comparison)
+                    } else {
+                        Text("Before formatting and shortcuts. Available for two minutes after dictation.")
+                            .font(.caption)
+                            .foregroundStyle(FlowTheme.textSecondary)
+                        ScrollView {
+                            Text(verbatim: words)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .frame(maxHeight: 136)
+                        Button("Choose changes to undo") {
+                            appModel.prepareDictationComparison(for: itemID)
+                            selected.removeAll()
+                            feedback = nil
+                            choosing = true
+                        }
+                        .accessibilityIdentifier("dictation-compare-original")
                     }
-                    .frame(maxHeight: 136)
                     HStack {
                         Button("Copy original") {
-                            copySucceeded = appModel.copyOriginalWords(for: itemID)
+                            feedback = appModel.copyOriginalWords(for: itemID) ? "Original copied" : "Couldn’t copy original"
                         }
                         .accessibilityIdentifier("dictation-copy-original")
                         Button("Forget") { appModel.forgetOriginalWords(for: itemID) }
                             .accessibilityLabel("Forget original words")
                     }
-                    if let copySucceeded {
-                        Text(copySucceeded ? "Original copied" : "Couldn’t copy original")
-                            .font(.caption)
-                    }
+                    if let feedback { Text(feedback).font(.caption) }
                 }
                 .padding(.top, 6)
             }
@@ -1064,5 +1074,48 @@ private struct OriginalWordsDisclosure: View {
         }
         .padding(10)
         .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
+    }
+
+    @ViewBuilder
+    private func recovery(_ comparison: ScribeDraftComparison) -> some View {
+        Button("Back to original words") {
+            choosing = false
+            feedback = nil
+            selected.removeAll()
+        }
+        if comparison.changes.isEmpty {
+            Text("Too many changes to separate. You can still copy the original.")
+                .font(.caption)
+        } else {
+            Text("Choose what to undo. Copy takes the full preview and leaves history and the editor unchanged.")
+                .font(.caption)
+                .foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    DraftChangeChoices(comparison: comparison, selected: $selected, identifierPrefix: "dictation")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 124)
+            .onChange(of: selected) { _, _ in feedback = nil }
+            if let preview = comparison.restoring(selected),
+               !preview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                Text("Full preview").font(.caption.bold())
+                ScrollView {
+                    Text(verbatim: preview)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 104)
+                Button("Copy preview") {
+                    feedback = appModel.copyRestoredDictation(for: itemID, selection: selected)
+                        ? "Preview copied" : "Couldn’t copy preview"
+                }
+                .accessibilityIdentifier("dictation-copy-restored")
+            } else if !selected.isEmpty {
+                Text("Nothing left to copy. Deselect a change.").font(.caption)
+            }
+        }
     }
 }

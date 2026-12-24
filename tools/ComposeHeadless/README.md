@@ -665,3 +665,20 @@ The interval counts include requests later cancelled or failed if both
 milestones were reached. P95 appears after 20 observations for that row.
 The report mixes cold and warm starts. It cannot establish a matched
 benchmark, physical key latency, provider latency or verified insertion.
+
+
+### Selective recovery after ordinary dictation
+
+Use `--dictation-only --no-parallel --filter selectiveDictationRecoveryKeepsOtherChangesAndExpiresWithOriginal`.
+The simulated recognizer produced “Send quick note to Maia on Friday, press
+enter.” The saved dictation is “Send Atlas to Maya on Friday.” Previously
+the only recovery choices were the two whole strings. In **Original words
+from last dictation**, choose **Choose changes to undo** and select just
+the name. The full preview should read “Send Atlas to Maia on Friday.”
+This keeps the shortcut expansion and leaves the spoken command out.
+
+The check exercises the same bounded comparison and reconstruction used
+by the preview. It rejects a changed entry with the same identifier, a
+stale selection and the two-minute deadline. No real clipboard is used.
+The comparison is only offered while the latest saved original is available.
+The temporary history-off path continues to retain only the final words.

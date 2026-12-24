@@ -699,11 +699,14 @@ struct DictationOriginal {
     let itemID: UUID
     let deadline: ContinuousClock.Instant
     private let words: String
+    private let formatted: String
+    private var preparedComparison: ScribeDraftComparison?
 
     init?(recognized: String?, item: TranscriptHistoryItem, now: ContinuousClock.Instant = .now) {
         guard !item.isComposeResult,
               let words = recognized?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !words.isEmpty, words != item.text else { return nil }
+              !words.isEmpty, !words.utf8.elementsEqual(item.text.utf8) else { return nil }
+        formatted = item.text
         self.words = words
         itemID = item.id
         deadline = now + Self.lifetime
@@ -712,6 +715,27 @@ struct DictationOriginal {
     func read(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {
         guard id == itemID, now < deadline else { return nil }
         return words
+    }
+
+    private func matches(_ item: TranscriptHistoryItem, now: ContinuousClock.Instant) -> Bool {
+        !item.isComposeResult && read(for: item.id, now: now) != nil
+            && item.text.utf8.elementsEqual(formatted.utf8)
+    }
+
+    mutating func prepareComparison(for item: TranscriptHistoryItem, now: ContinuousClock.Instant = .now) {
+        guard preparedComparison == nil, matches(item, now: now) else { return }
+        preparedComparison = .init(dictationID: itemID, recognized: words, formatted: formatted)
+    }
+
+    func comparison(for item: TranscriptHistoryItem, now: ContinuousClock.Instant = .now) -> ScribeDraftComparison? {
+        matches(item, now: now) ? preparedComparison : nil
+    }
+
+    func restoredText(for item: TranscriptHistoryItem, selection: Set<Int>,
+                      now: ContinuousClock.Instant = .now) -> String? {
+        guard let text = comparison(for: item, now: now)?.restoring(selection),
+              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return text
     }
 }
 

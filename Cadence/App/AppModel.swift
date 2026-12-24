@@ -5485,6 +5485,22 @@ final class AppModel: ObservableObject {
         return dictationOriginal?.read(for: id)
     }
 
+    func prepareDictationComparison(for id: UUID) {
+        guard let item = transcriptHistory.first, item.id == id else { return }
+        dictationOriginal?.prepareComparison(for: item)
+    }
+
+    func dictationComparison(for id: UUID) -> ScribeDraftComparison? {
+        guard let item = transcriptHistory.first, item.id == id else { return nil }
+        return dictationOriginal?.comparison(for: item)
+    }
+
+    func copyRestoredDictation(for id: UUID, selection: Set<Int>) -> Bool {
+        guard let item = transcriptHistory.first, item.id == id,
+              let words = dictationOriginal?.restoredText(for: item, selection: selection) else { return false }
+        return TranscriptCopyCommit.perform(words, onSuccess: {})
+    }
+
     func copyOriginalWords(for id: UUID) -> Bool {
         guard let words = originalWords(for: id) else { return false }
         return TranscriptCopyCommit.perform(words, onSuccess: {})

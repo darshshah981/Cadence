@@ -439,6 +439,26 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func selectiveDictationRecoveryKeepsOtherChangesAndExpiresWithOriginal() throws {
+        let item = TranscriptHistoryItem(text: "Send Atlas to Maya on Friday.")
+        let now = ContinuousClock.now
+        var original = try #require(DictationOriginal(
+            recognized: "Send quick note to Maia on Friday, press enter.", item: item, now: now
+        ))
+        #expect(original.comparison(for: item, now: now) == nil)
+        original.prepareComparison(for: item, now: now)
+        let diff = try #require(original.comparison(for: item, now: now))
+        let spelling = try #require(diff.changes.first { $0.earlier == "Maia" })
+        let choice: Set<Int> = [spelling.id]
+        #expect(original.restoredText(for: item, selection: choice, now: now) == "Send Atlas to Maia on Friday.")
+        #expect(item.text == "Send Atlas to Maya on Friday.")
+        let replaced = TranscriptHistoryItem(id: item.id, text: "Different entry")
+        #expect(original.restoredText(for: replaced, selection: choice, now: now) == nil)
+        #expect(original.restoredText(for: item, selection: choice, now: now + .seconds(120)) == nil)
+        #expect(original.restoredText(for: item, selection: [999], now: now) == nil)
+    }
+
+    @Test
     func originalWordsExcludeComposeEmptyAndUnchangedResults() {
         let item = TranscriptHistoryItem(text: "Ready")
         #expect(DictationOriginal(recognized: "  Ready  ", item: item) == nil)

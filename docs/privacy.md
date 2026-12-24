@@ -42,6 +42,18 @@ This action leaves the active Compose editor, separate memory settings and saved
 
 When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.
 
+With history saving enabled, **Choose changes to undo** compares this original
+with the latest saved dictation on this Mac. Select individual changes and
+review the full preview before copying. The preview can include a spoken
+command or text already in your editor. **Copy preview** puts the whole
+preview on the clipboard as plain text. It never presses Return, edits the
+history entry or types into an app. A grouping can include adjacent edits.
+If the comparison exceeds its limits, Copy original remains available.
+
+The comparison is computed only on request and expires with the original.
+The preview does not extend that deadline. Switching off history saving
+also removes access to the comparison.
+
 Cadence holds one changed original in memory for up to two minutes. Forget removes that copy sooner. Replacing the latest history entry or quitting the app also removes access. The extra version stays out of saved history, Markdown exports, analytics and provider requests. When history saving is on, the usual finished transcript remains in local history. Forget does not clear text you already copied to the system clipboard.
 
 ## Audio

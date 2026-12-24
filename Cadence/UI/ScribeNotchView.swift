@@ -639,10 +639,10 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 }
 
-struct ScribeChangePicker: View {
+struct DraftChangeChoices: View {
     let comparison: ScribeDraftComparison
-    let onReview: (Set<Int>) -> Void
-    @State private var selected: Set<Int> = []
+    @Binding var selected: Set<Int>
+    let identifierPrefix: String
 
     private func fragment(_ text: String) -> String {
         let visible = text.replacingOccurrences(of: "\n", with: "↵").replacingOccurrences(of: "\t", with: "⇥")
@@ -656,23 +656,33 @@ struct ScribeChangePicker: View {
     }
 
     var body: some View {
+        ForEach(comparison.changes) { change in
+            Toggle(isOn: Binding(get: { selected.contains(change.id) }, set: { value in
+                if value { selected.insert(change.id) } else { selected.remove(change.id) }
+            })) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: label(change))
+                    if change.context != "▸" {
+                        Text(verbatim: change.context).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                }
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .toggleStyle(.checkbox)
+            .accessibilityIdentifier("\(identifierPrefix)-restore-change-\(change.id)")
+        }
+    }
+}
+
+struct ScribeChangePicker: View {
+    let comparison: ScribeDraftComparison
+    let onReview: (Set<Int>) -> Void
+    @State private var selected: Set<Int> = []
+
+    var body: some View {
         DisclosureGroup("Choose changes to restore") {
             VStack(alignment: .leading, spacing: 8) {
-                ForEach(comparison.changes) { change in
-                    Toggle(isOn: Binding(get: { selected.contains(change.id) }, set: { value in
-                        if value { selected.insert(change.id) } else { selected.remove(change.id) }
-                    })) {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(verbatim: label(change))
-                            if change.context != "▸" {
-                                Text(verbatim: change.context).foregroundStyle(FlowTheme.textSecondary)
-                            }
-                        }
-                        .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .toggleStyle(.checkbox)
-                    .accessibilityIdentifier("scribe-restore-change-\(change.id)")
-                }
+                DraftChangeChoices(comparison: comparison, selected: $selected, identifierPrefix: "scribe")
                 Button("Review selected changes") { onReview(selected) }
                     .buttonStyle(.plain)
                     .foregroundStyle(FlowTheme.accent)

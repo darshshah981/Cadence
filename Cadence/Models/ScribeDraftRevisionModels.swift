@@ -137,8 +137,6 @@ struct ScribeDraftComparison: Equatable, Sendable {
         let index = session.currentVersionIndex
         guard session.versions.indices.contains(index),
               session.currentVersion.id == versionID else { return nil }
-        self.versionID = versionID
-        self.source = source
         let new = session.currentVersion.text
         let old: String
         switch source {
@@ -153,6 +151,16 @@ struct ScribeDraftComparison: Equatable, Sendable {
             old = session.originalSpokenRequest
             guard !old.isEmpty, !old.utf8.elementsEqual(new.utf8) else { return nil }
         }
+        self.init(versionID: versionID, source: source, earlier: old, current: new)
+    }
+
+    init(dictationID: UUID, recognized: String, formatted: String) {
+        self.init(versionID: dictationID, source: .transcript, earlier: recognized, current: formatted)
+    }
+
+    private init(versionID: UUID, source: Source, earlier old: String, current new: String) {
+        self.versionID = versionID
+        self.source = source
         // Keep interactive costs bounded even for completely unrelated versions.
         guard let left = Self.tokens(old), let right = Self.tokens(new),
               let edits = Self.edits(left, right) else {
