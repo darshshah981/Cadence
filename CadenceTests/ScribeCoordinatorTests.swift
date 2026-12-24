@@ -2464,8 +2464,43 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func spokenValueChangeIsLocalUndoableAndScopedToCurrentDraft() async throws {
+        let base = "Neela, we might meet Thursday. The cap is $500, with a $500 deposit."
+        let edited = "Neela, we might meet Friday. The cap is $500, with a $500 deposit."
+        let provider = RefinementSequenceProvider(outputs: [base, "Unexpected rewrite."])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
+            "Draft a short update.", "Change $500 to $650.", "Change Thursday to Friday.",
+            "Change Thursday to Saturday.", "Undo."
+        ]))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let first = try #require(coordinator.draftRevisionSession)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .correctionUnavailable)
+        #expect(coordinator.draftRevisionSession == first)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == edited)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == base)
+        #expect(coordinator.comparison?.current.map(\.text).joined() == edited)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .correctionUnavailable)
+        #expect(coordinator.reviewedResult?.text == edited)
+        #expect(coordinator.draftRevisionSession?.versions.count == 2)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == base)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func spokenComparisonNeverDispatchesOrCreatesAnotherVersion() async throws {
-        let provider = RefinementSequenceProvider(outputs: ["The cap is $500.", "The cap is $650.", "Wrong draft."])
+        let provider = RefinementSequenceProvider(outputs: ["The cap is $500.", "Wrong draft."])
         let engine = RefinementSequenceEngine(texts: [
             "Tell them the cap is $500.", "Change $500 to $650.", "Show me what changed."
         ])
@@ -2479,7 +2514,7 @@ struct ScribeCoordinatorTests {
         #expect(accepted.currentVersion.text == "The cap is $650.")
         try await coordinator.beginRefinement()
         await coordinator.finishRecording()
-        #expect(await provider.requests.count == 2)
+        #expect(await provider.requests.count == 1)
         #expect(coordinator.draftRevisionSession == accepted)
         #expect(coordinator.takeReviewedDraftForCopy() == "The cap is $650.")
         #expect(fixture.context.insertedTexts.isEmpty)

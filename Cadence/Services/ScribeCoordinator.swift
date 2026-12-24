@@ -82,6 +82,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case refinementFactsChanged
     case comparisonUnavailable
     case figuresUnavailable
+    case correctionUnavailable
     case selectedTextUnchanged
     case memoryUnavailable
     case memoryAmbiguous
@@ -1390,6 +1391,10 @@ final class ScribeCoordinator {
                 return
             }
             lastRefinementInstruction = instruction
+            if let correction = ScribeValueCorrection.parse(instruction) {
+                correctValue(correction, instruction: instruction, action: action)
+                return
+            }
             if let restoration = ScribeFigureRestoration.parse(instruction) {
                 restoreFigures(restoration, instruction: instruction, action: action)
                 return
@@ -1509,6 +1514,36 @@ final class ScribeCoordinator {
             softWaitTask = nil
         } catch {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
+            handleRefinementFailure(error)
+        }
+    }
+
+    private func correctValue(_ correction: ScribeValueCorrection, instruction: String, action: RefinementAction) {
+        let session = action.session
+        do {
+            try validateRevisionOrigin(session.origin)
+            guard let capture = activeCapture, let original = activeRequest,
+                  try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }
+            let base = session.currentVersion.text
+            guard let edited = correction.applying(to: base, protectedValues: exactLiterals.map(\.value)) else {
+                finishRefinement(failure: .correctionUnavailable)
+                return
+            }
+            guard !edited.utf8.elementsEqual(base.utf8) else {
+                finishRefinement(failure: .refinementUnchanged)
+                return
+            }
+            let token = try draftRevisionStore.beginRevision(
+                sessionID: session.id, origin: session.origin,
+                baseVersionID: session.currentVersion.id, revisionUtterance: instruction
+            )
+            refinementAction?.token = token
+            let request = try ScribeDraftRefinementPolicy.request(
+                token: token, session: session, originalRequest: original, instructionLiterals: exactLiterals
+            )
+            try acceptRevision(edited, request: request, binding: nil, compare: true)
+        } catch {
+            guard refinementAction?.id == action.id else { return }
             handleRefinementFailure(error)
         }
     }

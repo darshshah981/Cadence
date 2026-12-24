@@ -4,6 +4,40 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func exactValueCorrectionsPreserveAllOtherBytes() throws {
+        for (instruction, base, expected) in [
+            ("Change thursday to friday.", "Neela, maybe Thursday. Don’t promise a launch.", "Neela, maybe Friday. Don’t promise a launch."),
+            ("Replace €1,250.50 with €1,249.99!", "Cafe\u{301} ☕️\nCap: €1,250.50 per month.", "Cafe\u{301} ☕️\nCap: €1,249.99 per month."),
+            ("Please switch 5% to 8%, and show me what changed.", "At most 5%, never 15%.", "At most 8%, never 15%."),
+            ("Change 12 to 15", "We need 12 seats for $12.50.", "We need 15 seats for $12.50.")
+        ] {
+            let edit = try #require(ScribeValueCorrection.parse(instruction))
+            let output = try #require(edit.applying(to: base, protectedValues: []))
+            #expect(output.utf8.elementsEqual(expected.utf8))
+        }
+    }
+
+    @Test
+    func exactCorrectionsDeclineAmbiguousOrProtectedValues() throws {
+        let edit = try #require(ScribeValueCorrection.parse("Change 12 to 15."))
+        for draft in [
+            "12 kits and 12 spares.", "Order 120.", "Pay $12.", "Pay € 12.", "At 12:30.",
+            "Use 12.50.", "At 12,000.", "Share 12 %.", "Change -12.", "Build v12.",
+            "Open /tmp/12/log.", "Say “order 12 now”.", "Write 'order 12 now'.",
+            "Print \"order 12 now\".", "Run \u{60}echo 12 now\u{60}.", "Send 12–16 kits.", "No match."
+        ] {
+            #expect(edit.applying(to: draft, protectedValues: []) == nil, "Unexpected edit in \(draft)")
+        }
+        #expect(edit.applying(to: "Order 12 now.", protectedValues: ["Order 12 now"]) == nil)
+        for instruction in ["Change $12 to €15.", "Replace 12% with 15.", "Change 12 to Friday.", "Switch 12 for 14."] {
+            #expect(ScribeValueCorrection.parse(instruction) == .ambiguous)
+        }
+        for instruction in ["Write the words change 12 to 15.", "Change 12 to 15 and make it warmer.", "Do not change 12 to 15."] {
+            #expect(ScribeValueCorrection.parse(instruction) == nil)
+        }
+    }
+
+    @Test
     func previousFiguresMatchUniqueSentencesAcrossReordering() throws {
         let operation = try #require(ScribeFigureRestoration.parse("Restore the figures from the previous draft."))
         let previous = "Seats: 12. Price: €1,020.75. Delivery in 5 days."

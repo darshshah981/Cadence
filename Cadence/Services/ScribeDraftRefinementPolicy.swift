@@ -353,6 +353,71 @@ private enum RevisionFactGuard {
     }
 }
 
+/// A spoken edit applies only to the current reviewed version. A recognized
+/// but ambiguous instruction never falls through to a generative rewrite.
+enum ScribeValueCorrection: Equatable {
+    case replace(String, String)
+    case ambiguous
+
+    private static let day = "Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday"
+    private static let number = #"(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?"#
+    private static let value = "(?:" + day + "|[$€£¥]?" + number + "%?)"
+    private static let command = try! NSRegularExpression(
+        pattern: #"^(?:please\s+)?(change|replace|switch)\s+("# + value +
+            #")\s+(to|with|for)\s+("# + value +
+            #")(?:,?\s+(?:and\s+)?(?:show (?:me )?(?:what changed|the changes|changes)))?[.!]?$"#,
+        options: .caseInsensitive
+    )
+
+    static func parse(_ instruction: String) -> Self? {
+        guard instruction.utf8.count <= 256,
+              let match = command.firstMatch(in: instruction, range: NSRange(instruction.startIndex..., in: instruction))
+        else { return nil }
+        let source = instruction as NSString
+        let old = source.substring(with: match.range(at: 2))
+        let new = source.substring(with: match.range(at: 4))
+        let verb = source.substring(with: match.range(at: 1)).lowercased()
+        let connector = source.substring(with: match.range(at: 3)).lowercased()
+        guard ["change to", "replace with", "switch to"].contains(verb + " " + connector),
+              kind(old) == kind(new), kind(old) != nil else { return .ambiguous }
+        return .replace(old, new)
+    }
+
+    private static func kind(_ value: String) -> String? {
+        if value.first?.isLetter == true { return "weekday" }
+        let currency = value.prefix(while: { "$€£¥".contains($0) })
+        if value.hasSuffix("%") { return currency.isEmpty ? "percent" : nil }
+        return currency.isEmpty ? "number" : String(currency)
+    }
+
+    func applying(to draft: String, protectedValues: [String]) -> String? {
+        guard case let .replace(old, new) = self, draft.utf8.count <= 65_536,
+              !protectedValues.contains(where: { $0.localizedCaseInsensitiveContains(old) }) else { return nil }
+        // Boundaries deliberately exclude paths, decimals, compound names,
+        // signed numbers, grouped figures, ranges and identifiers.
+        let pattern = #"(?:^|[\s(])("# + NSRegularExpression.escapedPattern(for: old) +
+            #")(?=$|[\s)!?;]|[.,:](?:\s|$))"#
+        guard let matcher = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
+        let matches = matcher.matches(in: draft, range: NSRange(draft.startIndex..., in: draft))
+        guard matches.count == 1, let range = Range(matches[0].range(at: 1), in: draft) else { return nil }
+        // Avoid editing quoted instructions, inline code or split currencies.
+        let prefix = draft[..<range.lowerBound]
+        let suffix = draft[range.upperBound...]
+        guard prefix.filter({ $0 == "\"" }).count.isMultiple(of: 2),
+              prefix.filter({ $0 == "\u{60}" }).count.isMultiple(of: 2),
+              prefix.lastIndex(of: "“").map({ !prefix[$0...].contains("”") }) != true,
+              prefix.lastIndex(of: "‘").map({ !prefix[$0...].contains("’") }) != true,
+              prefix.range(of: #"(?<![\p{L}\p{N}])'[^']*$"#, options: .regularExpression) == nil
+        else { return nil }
+        if Self.kind(old) == "number" {
+            guard prefix.last(where: { !$0.isWhitespace }).map({ !"$€£¥−-+".contains($0) }) ?? true,
+                  suffix.first(where: { !$0.isWhitespace }) != "%" else { return nil }
+        }
+        let replacement = Self.kind(old) == "weekday" ? new.capitalized : new
+        return String(prefix) + replacement + String(suffix)
+    }
+}
+
 /// A local revision operation. Match by the exact nonnumeric text of each
 /// sentence, never by the position of an amount in a list of amounts.
 enum ScribeFigureRestoration: Equatable {

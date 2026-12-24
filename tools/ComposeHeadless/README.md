@@ -104,3 +104,32 @@ and verify no generation starts. Interrupt a refinement and verify the original
 draft remains. Reconnect, record again and verify the new recording contains
 only new audio. Repeat with a Bluetooth route change. Record device and OS
 versions and outcomes without collecting speech or editor contents.
+
+## Correct one value by voice
+
+In an eligible local Compose review, say “Change Thursday to Friday” or
+“Replace €1,250.50 with €1,249.99.” A successful edit opens the comparison
+with a new revision. Say “Undo” to return to the preceding draft. Neither
+step inserts text or changes saved facts. The command is only interpreted
+during Refine. Inline speech in the original request follows the existing
+drafting path.
+
+A general model rewrite can handle “move both dates back a week,” but
+it can also change unrelated prose. For an explicit single substitution,
+the local editor checks the current version and target, requires a unique
+standalone value of the same kind, splices the original text, then runs
+the ordinary revision validation. Ambiguous matches keep the accepted
+version. Other instructions still use the usual refinement path. This
+English grammar covers weekdays, numbers, percentages and selected currency
+symbols. It does not convert units, reconcile a weekday with a calendar
+date, or infer which occurrence the user meant.
+
+To reproduce the request-count comparison, run the headless suite with
+`--filter spokenComparisonNeverDispatchesOrCreatesAnotherVersion`. Compare
+with commit `8babd89` in a separately built checkout. The simulated sequence
+composes a $500 cap, changes it to $650, compares versions and inserts the
+accepted draft into a fake editor. The original test required two provider
+requests. The local edit should leave only the initial request. This
+measures dispatches, not on-device model latency or recognition accuracy.
+The implementation uses the existing session store and needs no migration.
+Reverting this change restores model-based refinement for these instructions.
