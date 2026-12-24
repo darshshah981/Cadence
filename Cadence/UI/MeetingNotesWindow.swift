@@ -197,24 +197,31 @@ struct MeetingNotesView: View {
                         appModel.generateSummaryForSelectedMeetingNote()
                     },
                     onRetryFinalTranscription: { recordingID in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.retryFinalTranscriptionPass(noteID: selectedNote.id, recordingID: recordingID)
                     },
                     onRevertFinalPass: { recordingID in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.revertFinalPass(noteID: selectedNote.id, recordingID: recordingID)
                     },
                     onAcceptFinalPass: { recordingID in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.acceptFinalPass(noteID: selectedNote.id, recordingID: recordingID)
                     },
                     onRenameSpeaker: { speakerID, displayName in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.renameSpeaker(noteID: selectedNote.id, speakerID: speakerID, displayName: displayName)
                     },
                     onMergeSpeakers: { sourceID, targetID in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.mergeSpeakers(noteID: selectedNote.id, sourceID: sourceID, targetID: targetID)
                     },
                     onSplitSpeaker: { sourceID, displayName, segmentIDs in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.splitSpeaker(noteID: selectedNote.id, sourceID: sourceID, displayName: displayName, segmentIDs: segmentIDs)
                     },
                     onAssignSpeaker: { displayName, segmentIDs in
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.assignSpeaker(noteID: selectedNote.id, displayName: displayName, segmentIDs: segmentIDs)
                     },
                     onCopyMarkdown: {
@@ -583,6 +590,118 @@ private enum MeetingReportTemplate: String, CaseIterable, Identifiable {
     case followUpEmail = "Follow-up Email"
 
     var id: String { rawValue }
+}
+
+private struct MeetingTranscriptReview: View {
+    let note: MeetingNote
+    let challenge: MeetingFinalPassChallenge
+    let currentNote: () -> MeetingNote?
+    let retry: (UUID) -> Void
+    let revert: (UUID) -> Void
+    let accept: (UUID) -> Void
+
+    private struct Decision {
+        let snapshot: MeetingNote
+        let keepLive: Bool
+    }
+    @State private var decision: Decision?
+    @State private var comparing = false
+    @State private var changed = false
+
+    var body: some View {
+        let id = challenge.recordingID
+        let recordings = note.effectiveAudioRecordings.filter { $0.id == id }
+        let incomplete = recordings.first?.hasAudioWriteGap == true
+        let hasBoth = challenge.allowsRevertToDraft && note.transcriptSegments.contains {
+            $0.recordingID == id && $0.effectiveOrigin == .final
+        }
+        VStack(alignment: .leading, spacing: 8) {
+            Label(challenge.kind == .failure ? "Final transcription failed" : "Review transcript changes",
+                  systemImage: challenge.kind == .failure ? "exclamationmark.triangle" : "text.magnifyingglass")
+                .font(.headline)
+            if recordings.count != 1 {
+                Text("Recording identity is ambiguous. Both versions are unchanged.")
+            } else {
+                if incomplete {
+                    Text("The recording has a gap. Its audio cannot replace the live draft.")
+                } else if !hasBoth, let peek = challenge.draftPeek {
+                    Text(verbatim: peek).lineLimit(3)
+                }
+                if hasBoth {
+                    DisclosureGroup("Compare live draft and final transcript", isExpanded: $comparing) {
+                        if comparing {
+                            VStack(alignment: .leading, spacing: 12) {
+                                version("Live draft", turns: note.retainedLiveDraftByRecording?[id.uuidString] ?? [])
+                                version("Final transcript", turns: note.transcriptSegments.filter {
+                                    $0.recordingID == id && $0.effectiveOrigin == .final
+                                })
+                            }
+                            .padding(.vertical, 6)
+                        }
+                    }
+                }
+                ViewThatFits(in: .horizontal) {
+                    HStack { actions(id, retryable: !incomplete, hasBoth: hasBoth) }.fixedSize()
+                    VStack(alignment: .leading) { actions(id, retryable: !incomplete, hasBoth: hasBoth) }
+                }
+                .controlSize(.small)
+            }
+            if changed { Text("This note changed. Review the latest versions before choosing again.") }
+        }
+        .font(.callout)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
+        .confirmationDialog("Choose the transcript to keep", isPresented: Binding(
+            get: { decision != nil }, set: { if !$0 { decision = nil } }
+        ), titleVisibility: .visible, presenting: decision) { choice in
+            Button(choice.keepLive ? "Keep live draft" : "Keep final transcript", role: .destructive) {
+                guard currentNote() == choice.snapshot, choice.snapshot == note else {
+                    changed = true
+                    return
+                }
+                if choice.keepLive { revert(id) } else { accept(id) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { choice in
+            Text(choice.keepLive
+                ? "This discards the final transcript for this recording. The live draft and its speaker labels will be restored."
+                : "This discards the saved live draft, including any speaker labels unique to it. The recording stays on this Mac.")
+        }
+    }
+
+    @ViewBuilder
+    private func actions(_ id: UUID, retryable: Bool, hasBoth: Bool) -> some View {
+        if retryable {
+            Button("Retry") {
+                guard currentNote() == note else { changed = true; return }
+                changed = false
+                retry(id)
+            }
+            .accessibilityLabel("Retry transcription from saved audio")
+            .accessibilityIdentifier("final-pass-retry-\(id.uuidString)")
+        }
+        if hasBoth {
+            Button("Keep live draft") { decision = Decision(snapshot: note, keepLive: true) }
+                .accessibilityIdentifier("final-pass-revert-\(id.uuidString)")
+            Button("Keep final transcript") { decision = Decision(snapshot: note, keepLive: false) }
+                .accessibilityIdentifier("final-pass-keep-\(id.uuidString)")
+        }
+    }
+
+    private func version(_ title: String, turns: [TranscriptSegment]) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.subheadline.bold())
+            ForEach(turns.indices, id: \.self) { index in
+                let turn = turns[index]
+                Text(verbatim: note.resolvedSpeakerLabel(for: turn))
+                    .font(.caption.bold()).foregroundStyle(FlowTheme.textSecondary)
+                Text(verbatim: turn.text).textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
 }
 
 private struct MeetingNoteEditor: View {
@@ -1245,68 +1364,8 @@ private struct MeetingNoteEditor: View {
     }
 
     private func finalPassChallengeRow(_ challenge: MeetingFinalPassChallenge) -> some View {
-        let incomplete = note.effectiveAudioRecordings.contains {
-            $0.id == challenge.recordingID && $0.hasAudioWriteGap == true
-        }
-        return HStack(alignment: .top, spacing: 10) {
-            Image(systemName: challenge.kind == .failure ? "exclamationmark.arrow.triangle.2.circlepath" : "arrow.triangle.2.circlepath")
-                .foregroundStyle(.secondary)
-
-            VStack(alignment: .leading, spacing: 4) {
-                Text(challenge.kind == .failure
-                    ? "Final pass could not improve this recording."
-                    : "Final transcript replaced your draft.")
-                    .font(.system(size: 12, weight: .semibold))
-
-                if incomplete {
-                    Text("The audio file is incomplete. The live draft is preserved, and a partial recording cannot replace it.")
-                        .font(.caption).fixedSize(horizontal: false, vertical: true)
-                } else if let peek = challenge.draftPeek {
-                    Text("Draft: \(peek)")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(FlowTheme.textTertiary)
-                        .lineLimit(1)
-                } else if challenge.kind == .failure {
-                    Text("Retry the final pass from the saved recording when ready.")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(FlowTheme.textTertiary)
-                }
-            }
-
-            Spacer()
-
-            if !incomplete {
-                Button("Retry") {
-                    onRetryFinalTranscription(challenge.recordingID)
-                }
-                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-                .controlSize(.small)
-                .accessibilityIdentifier("final-pass-retry-\(challenge.recordingID.uuidString)")
-            }
-
-            if challenge.allowsRevertToDraft {
-                Button("Revert") {
-                    onRevertFinalPass(challenge.recordingID)
-                }
-                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-                .controlSize(.small)
-                .accessibilityIdentifier("final-pass-revert-\(challenge.recordingID.uuidString)")
-
-                Button("Keep") {
-                    onAcceptFinalPass(challenge.recordingID)
-                }
-                .buttonStyle(CadenceActionButtonStyle(role: .primary))
-                .controlSize(.small)
-                .accessibilityIdentifier("final-pass-keep-\(challenge.recordingID.uuidString)")
-            }
-        }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        MeetingTranscriptReview(note: note, challenge: challenge, currentNote: currentNote,
+                                retry: onRetryFinalTranscription, revert: onRevertFinalPass, accept: onAcceptFinalPass)
     }
 
     private func requestRenameSpeaker(for run: TranscriptRun) {
