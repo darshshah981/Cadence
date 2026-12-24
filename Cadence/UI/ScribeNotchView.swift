@@ -86,6 +86,17 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var isInspectingFacts = false
     @Published private(set) var editableDraft: ScribeDraftVersion?
     @Published private(set) var editingID: UUID?
+    private(set) var proposedEdit: String?
+
+    func reviewChanges(_ selection: Set<Int>, from displayed: ScribeDraftComparison) {
+        guard !isInspectingContext, showsDraftActions,
+              let active = comparison, active.versionID == displayed.versionID,
+              active.source == displayed.source, editableDraft?.id == active.versionID,
+              comparisonOptions?.allows(active.source) == true,
+              let proposed = active.restoring(selection) else { return }
+        proposedEdit = proposed
+        beginEditing(active.versionID)
+    }
     var onSaveEdit: ((UUID, String) -> Bool)?
 
     func updateEditableDraft(_ version: ScribeDraftVersion?) {
@@ -101,6 +112,7 @@ final class ScribeNotchViewModel: ObservableObject {
 
     func endEditing(_ id: UUID) {
         guard editingID == id else { return }
+        proposedEdit = nil
         editingID = nil
         onInteractionAvailabilityChanged?(allowsInteraction)
     }
@@ -617,6 +629,53 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 }
 
+private struct ScribeChangePicker: View {
+    let comparison: ScribeDraftComparison
+    let onReview: (Set<Int>) -> Void
+    @State private var selected: Set<Int> = []
+
+    private func fragment(_ text: String) -> String {
+        let visible = text.replacingOccurrences(of: "\n", with: "↵").replacingOccurrences(of: "\t", with: "⇥")
+        return visible.allSatisfy(\.isWhitespace) ? visible.replacingOccurrences(of: " ", with: "·") : visible
+    }
+
+    private func label(_ change: ScribeDraftComparison.Change) -> String {
+        if change.earlier.isEmpty { return "Remove “\(fragment(change.now))”" }
+        if change.now.isEmpty { return "Restore “\(fragment(change.earlier))”" }
+        return "Replace “\(fragment(change.now))” with “\(fragment(change.earlier))”"
+    }
+
+    var body: some View {
+        DisclosureGroup("Choose changes to restore") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(comparison.changes) { change in
+                    Toggle(isOn: Binding(get: { selected.contains(change.id) }, set: { value in
+                        if value { selected.insert(change.id) } else { selected.remove(change.id) }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: label(change))
+                            if change.context != "▸" {
+                                Text(verbatim: change.context).foregroundStyle(FlowTheme.textSecondary)
+                            }
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .toggleStyle(.checkbox)
+                    .accessibilityIdentifier("scribe-restore-change-\(change.id)")
+                }
+                Button("Review selected changes") { onReview(selected) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(FlowTheme.accent)
+                    .disabled(selected.isEmpty)
+                    .accessibilityHint("Opens the combined text for editing before you save")
+                    .accessibilityIdentifier("scribe-review-selected-changes")
+            }
+            .padding(.top, 5)
+        }
+        .font(.caption)
+    }
+}
+
 private struct ScribeInlineDraftEditor: View {
     let version: ScribeDraftVersion
     let onSave: (String) -> Bool
@@ -625,11 +684,11 @@ private struct ScribeInlineDraftEditor: View {
     @State private var failed = false
     @FocusState private var focused: Bool
 
-    init(version: ScribeDraftVersion, onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
+    init(version: ScribeDraftVersion, proposedEdit: String?, onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
         self.version = version
         self.onSave = onSave
         self.onCancel = onCancel
-        _text = State(initialValue: version.text)
+        _text = State(initialValue: proposedEdit ?? version.text)
     }
 
     private var validationMessage: String? {
@@ -782,7 +841,7 @@ struct ScribeNotchView: View {
                         .accessibilityHidden(true)
                 }
                 if let version = model.editableDraft, model.editingID == version.id {
-                    ScribeInlineDraftEditor(version: version) { text in
+                    ScribeInlineDraftEditor(version: version, proposedEdit: model.proposedEdit) { text in
                         model.saveEdit(text, id: version.id)
                     } onCancel: {
                         model.endEditing(version.id)
@@ -1071,8 +1130,16 @@ struct ScribeNotchView: View {
                         .opacity(model.sourceOpacity)
                     Group {
                         if let options = model.comparisonOptions, model.showsDraftActions {
-                            ScribeRevisionReview(options: options, comparison: model.comparison,
-                                                 text: model.displayedResult, onToggle: model.onToggleComparison)
+                            VStack(alignment: .leading, spacing: 8) {
+                                ScribeRevisionReview(options: options, comparison: model.comparison,
+                                                     text: model.displayedResult, onToggle: model.onToggleComparison)
+                                if let active = model.comparison, active.versionID == model.editableDraft?.id,
+                                   options.allows(active.source), !active.changes.isEmpty {
+                                    ScribeChangePicker(comparison: active) { model.reviewChanges($0, from: active) }
+                                        .id(active.versionID)
+                                        .id(active.source)
+                                }
+                            }
                         } else {
                             Text(model.displayedResult)
                         }

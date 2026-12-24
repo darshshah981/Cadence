@@ -100,6 +100,28 @@ struct ScribeDraftComparison: Equatable, Sendable {
     let current: [Run]
     let highlightsChanges: Bool
 
+    struct Change: Equatable, Identifiable, Sendable {
+        let id: Int
+        let range: Range<Int>
+        let earlier: String
+        let now: String
+        let context: String
+    }
+
+    private let currentTokens: [String]
+    let changes: [Change]
+
+    /// Rebuild in token order. Repeated words and canonically equivalent
+    /// spellings never require a text search or a UTF-16 offset conversion.
+    func restoring(_ selection: Set<Int>) -> String? {
+        guard !selection.isEmpty, selection.allSatisfy(changes.indices.contains) else { return nil }
+        var tokens = currentTokens
+        for change in changes.reversed() where selection.contains(change.id) {
+            tokens.replaceSubrange(change.range, with: [change.earlier])
+        }
+        return tokens.joined()
+    }
+
     init?(session: ScribeDraftRevisionSession, versionID: UUID, source: Source = .previous) {
         let index = session.currentVersionIndex
         guard session.versions.indices.contains(index),
@@ -121,6 +143,8 @@ struct ScribeDraftComparison: Equatable, Sendable {
         guard let left = Self.tokens(old), let right = Self.tokens(new) else {
             previous = [.init(text: old, changed: false)]
             current = [.init(text: new, changed: false)]
+            changes = []
+            currentTokens = []
             highlightsChanges = false
             return
         }
@@ -135,6 +159,39 @@ struct ScribeDraftComparison: Equatable, Sendable {
         previous = Self.runs(left, changes: removed)
         current = Self.runs(right, changes: added)
         highlightsChanges = true
+        currentTokens = right
+        changes = Self.alignedChanges(left, right, removed: removed, added: added)
+    }
+
+    private static func alignedChanges(_ left: [String], _ right: [String],
+                                       removed: Set<Int>, added: Set<Int>) -> [Change] {
+        // Unchanged tokens align the two sides, including pure insertions and
+        // deletions. Group adjacent edits separated only by punctuation or
+        // space so, for example, both halves of a changed decimal travel together.
+        let anchors = zip(left.indices.filter { !removed.contains($0) } + [left.count],
+                          right.indices.filter { !added.contains($0) } + [right.count])
+        var oldStart = 0, newStart = 0
+        var spans: [(old: Range<Int>, new: Range<Int>)] = []
+        for (old, new) in anchors {
+            if oldStart < old || newStart < new {
+                if let last = spans.last,
+                   !right[last.new.upperBound..<newStart].contains(where: { token in
+                       token.contains { $0.isLetter || $0.isNumber || $0.isNewline }
+                   }) {
+                    spans[spans.count - 1] = (last.old.lowerBound..<old, last.new.lowerBound..<new)
+                } else {
+                    spans.append((oldStart..<old, newStart..<new))
+                }
+            }
+            oldStart = old + 1
+            newStart = new + 1
+        }
+        return spans.enumerated().map { index, span in
+            let prefix = right[..<span.new.lowerBound].suffix(6).joined().suffix(24)
+            let suffix = right[span.new.upperBound...].prefix(6).joined().prefix(24)
+            return Change(id: index, range: span.new, earlier: left[span.old].joined(),
+                          now: right[span.new].joined(), context: "\(prefix)▸\(suffix)")
+        }
     }
 
     private static func tokens(_ text: String) -> [String]? {

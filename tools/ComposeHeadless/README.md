@@ -468,3 +468,11 @@ Use the back and forward arrows in Compose review to move between saved versions
 The active review keeps up to eight versions in memory. Saving an edit after Undo replaces the later versions. Each button checks both the displayed version and its destination, so a delayed click cannot select a replacement revision.
 
 The filters `inlineCorrectionIsLocalVersionedAndNeverInsertsDuringEditing` and `buttonAndSpokenUndoRestoreExactVersionsWithoutGeneration` exercise typed edits, spoken commands and replacing a revision after Undo. They use simulated transcription and insertion. They do not verify live microphone recognition or the visual arrangement of the controls.
+
+### Keep selected wording from an earlier version
+
+Open **Show changes** or **Compare with transcript** in an editable Compose review. Expand **Choose changes to restore** and select the edits to reverse. The small triangle marks each location in the surrounding text. **Review selected changes** opens a local editor with the combined wording. Check the complete message before choosing **Save edit**. Cancel leaves the current draft intact. Undo can reverse the saved combination in one step.
+
+For example, if a draft changes “Hi” to “Hello”, $42.50 to $76.25 and Friday to Monday, restoring only the amount keeps “Hello” and Monday. The picker uses the existing comparison alignment and groups neighboring edits separated by spaces or punctuation. This is a text operation and cannot determine whether two changes depend on each other. Long drafts that exceed the comparison limits still display both texts and allow ordinary manual editing.
+
+The headless filters `restoreSelectedChangesPreviewsOnlyTheRequestedAmount` and `comparisonPreservesGraphemesBytesAndLongDrafts` cover the editor proposal, reference switching, local save and undo, and reconstructing short reference texts byte for byte. The checks leave the real clipboard and focused application alone. They do not establish the speed or accessibility of the live interaction.

@@ -3127,6 +3127,47 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func restoreSelectedChangesPreviewsOnlyTheRequestedAmount() async throws {
+        let first = "Hi Maya, the budget is $42.50 for Friday."
+        let current = "Hello Maya, the budget is $76.25 for Monday."
+        let provider = RefinementSequenceProvider(outputs: [first])
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: RefinementSequenceEngine(texts: ["Write a budget update."]))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let initial = try #require(coordinator.editableDraft)
+        try coordinator.editReviewedDraft(current, baseVersionID: initial.id)
+        let edited = try #require(coordinator.editableDraft)
+        coordinator.toggleComparison(versionID: edited.id)
+        let comparison = try #require(coordinator.comparison)
+        let amount = try #require(comparison.changes.first { $0.earlier == "42.50" })
+        let model = ScribeNotchViewModel()
+        model.setReducedMotion(true)
+        model.updateEditableDraft(edited)
+        model.apply(.project(state: coordinator.state, literalTranscript: coordinator.literalTranscript, failureMessage: nil))
+        model.updateComparison(options: coordinator.comparisonOptions, comparison: comparison)
+        model.reviewChanges([amount.id], from: comparison)
+        let proposed = try #require(model.proposedEdit)
+        #expect(proposed == "Hello Maya, the budget is $42.50 for Monday.")
+        #expect(!model.permitsReviewedInsertion)
+        #expect(coordinator.reviewedResult?.text == current)
+        model.endEditing(edited.id)
+        #expect(model.proposedEdit == nil)
+        coordinator.toggleComparison(versionID: edited.id, source: .transcript)
+        model.updateComparison(options: coordinator.comparisonOptions, comparison: coordinator.comparison)
+        model.reviewChanges([amount.id], from: comparison)
+        #expect(model.editingID == nil)
+        try coordinator.editReviewedDraft(proposed, baseVersionID: edited.id)
+        #expect(coordinator.reviewedResult?.text == proposed)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == current)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.count == 1)
+        model.resetImmediately()
+    }
+
+    @Test
     func comparisonPreservesGraphemesBytesAndLongDrafts() throws {
         let origin = ScribeDraftRevisionOrigin(actionID: UUID(), captureID: UUID(),
             target: .init(processIdentifier: 42, bundleIdentifier: "test"), providerActionIdentity: nil)
@@ -3147,7 +3188,13 @@ struct ScribeCoordinatorTests {
             #expect(view.highlightsChanges == detailed)
             #expect(view.previous.map(\.text).joined().utf8.elementsEqual(before.utf8))
             #expect(view.current.map(\.text).joined().utf8.elementsEqual(after.utf8))
-            if detailed { #expect(!view.previous.filter(\.changed).isEmpty) }
+            if detailed {
+                #expect(!view.previous.filter(\.changed).isEmpty)
+                let restored = try #require(view.restoring(Set(view.changes.indices)))
+                #expect(restored.utf8.elementsEqual(before.utf8))
+            } else {
+                #expect(view.changes.isEmpty)
+            }
         }
         #expect(ScribeDraftRefinementPolicy.comparisonCommand("Tell Alex to show changes.") == nil)
         #expect(ScribeDraftRefinementPolicy.comparisonCommand("Write the words what changed.") == nil)
