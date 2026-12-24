@@ -357,11 +357,7 @@ enum ScribeLiteralNormalizer {
         protectedValues: [String]
     ) -> (text: String, literals: [Candidate]) {
         let source = text as NSString
-        guard source.range(of: ".").location != NSNotFound
-                || source.range(of: "--").location != NSNotFound
-                || automaticSpokenSignals.contains(where: {
-                    source.range(of: $0, options: .caseInsensitive).location != NSNotFound
-                }) else {
+        guard hasAutomaticSignal(text) else {
             return (text, [])
         }
         let fullRange = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -470,6 +466,32 @@ enum ScribeLiteralNormalizer {
     private static let automaticSpokenSignals = [
         "dash", "double", "slash", "underscore", "colon", "equals", "dot"
     ]
+
+    private static let signalBytes = ([".", "--"] + automaticSpokenSignals).map { Array($0.utf8) }
+
+    private static func hasAutomaticSignal(_ text: String) -> Bool {
+        // For ASCII only, case folding is byte-preserving. Bound each search
+        // by the buffer length so embedded NULs cannot hide a following flag.
+        // Keep Foundation matching for Unicode and noncontiguous storage.
+        if text.utf8.count == text.utf16.count,
+           let found = text.lowercased().utf8.withContiguousStorageIfAvailable({ bytes in
+               guard let base = bytes.baseAddress else { return false }
+               return signalBytes.contains { signal in
+                   signal.withUnsafeBytes { needle in
+                       guard let start = needle.baseAddress else { return false }
+                       return memmem(base, bytes.count, start, needle.count) != nil
+                   }
+               }
+           }) {
+            return found
+        }
+        let source = text as NSString
+        return source.range(of: ".").location != NSNotFound
+            || source.range(of: "--").location != NSNotFound
+            || automaticSpokenSignals.contains {
+                source.range(of: $0, options: .caseInsensitive).location != NSNotFound
+            }
+    }
 
     private static let extensionAlternation = knownExtensions.sorted().joined(separator: "|")
     private static let automaticFlagPattern = try! NSRegularExpression(

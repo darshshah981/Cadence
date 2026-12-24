@@ -3,6 +3,20 @@ import Testing
 @testable import Cadence
 
 struct ScribeLiteralNormalizerTests {
+    @Test(arguments: [
+        ("DASH DASH verbose", "--verbose"), ("DOUBLE DASH verbose", "--verbose"),
+        ("src SLASH app", "src/app"), ("a UNDERSCORE b", "a_b"),
+        ("a DASH b", "a-b"), ("a COLON b", "a:b"), ("a EQUALS b", "a=b"),
+        ("app DOT swift", "app.swift"), ("--verbose", "--verbose"), ("a.swift", "a.swift")
+    ])
+    func signalSearchPreservesTrailingCodeAfterTextAndEmbeddedNulls(speech: String, expected: String) {
+        for prefix in ["", "Résumé 👋 ", "plain words\0 ", String(repeating: "plain words ", count: 120)] {
+            let result = ScribeLiteralNormalizer.normalize(prefix + speech, environmentID: .claudeCode)
+            #expect(result.text == prefix + expected)
+            #expect(result.exactLiterals.map(\.value) == [expected])
+        }
+    }
+
     @Test
     func protectedUnicodeLiteralsRequireExactBytesRatherThanVisualEquivalence() throws {
         let decomposed = "src/cafe\u{0301}.swift"
