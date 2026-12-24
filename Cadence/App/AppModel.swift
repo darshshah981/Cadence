@@ -2694,6 +2694,20 @@ final class AppModel: ObservableObject {
         refreshHUDCanCopyLast()
     }
 
+    func temporaryUnsentText(_ id: UUID) -> DictationUnsentText? {
+        historyRetention.unsentText(for: id)
+    }
+
+    func copyTemporaryUnsentText(_ id: UUID) -> Bool {
+        guard let unsent = temporaryUnsentText(id) else { return false }
+        return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
+    }
+
+    func copyUnsentText(_ item: TranscriptHistoryItem) -> Bool {
+        guard historyArchive.containsCurrent(item), let unsent = item.unsentText else { return false }
+        return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
+    }
+
     func copyTemporaryTranscript(_ id: UUID) -> Bool {
         guard let text = historyRetention.words(for: id) else { return false }
         return TranscriptCopyCommit.perform(text, onSuccess: {})
@@ -2859,15 +2873,15 @@ final class AppModel: ObservableObject {
             self?.livePreviewUnconfirmedText = ""
         }
 
-        coordinator.onDeliveryNotice = { [weak self] sessionID, notice in
+        coordinator.onDeliveryNotice = { [weak self] sessionID, notice, stoppedAfter in
             // The transcript is saved before insertion. Only annotate that
             // recording, even if another entry appeared or history was cleared.
             guard let self else { return }
-            if self.historyRetention.annotateTemporary(session: sessionID, notice: notice) { return }
+            if self.historyRetention.annotateTemporary(session: sessionID, notice: notice, stoppedAfterUTF16: stoppedAfter) { return }
             guard let index = self.transcriptHistory.firstIndex(where: {
                 $0.analyticsSessionID == sessionID && !$0.isComposeResult
             }) else { return }
-            self.historyArchive.annotate(at: index, notice: notice)
+            self.historyArchive.annotate(at: index, notice: notice, stoppedAfterUTF16: stoppedAfter)
             self.persistTranscriptHistory()
         }
 

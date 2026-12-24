@@ -916,6 +916,41 @@ private struct StenoGlobalAskContent: View {
     }
 }
 
+private struct UnsentDictationReview: View {
+    let unsent: DictationUnsentText
+    let copy: () -> Bool
+    @State private var copied: Bool?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text("Check where typing stopped").font(.callout.weight(.semibold))
+            Text("Cadence tried to type through the text below. Check the editor for missing words before pasting.")
+                .font(.caption)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(verbatim: unsent.precedingContext)
+                .foregroundStyle(FlowTheme.textSecondary)
+                .textSelection(.enabled)
+            HStack {
+                Button("Copy unsent text") { copied = copy() }
+                    .accessibilityIdentifier("dictation-copy-unsent")
+                if let copied { Text(copied ? "Copied" : "Could not copy").font(.caption) }
+            }
+            Text(verbatim: unsent.remainder)
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .foregroundStyle(FlowTheme.textPrimary)
+        .padding(10)
+        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
+        .task(id: copied) {
+            guard copied != nil else { return }
+            do { try await Task.sleep(for: .seconds(1.5)) } catch { return }
+            copied = nil
+        }
+    }
+}
+
 struct TemporaryTranscriptControls: View {
     @State private var revealedID: UUID?
     @ObservedObject var appModel: AppModel
@@ -937,13 +972,19 @@ struct TemporaryTranscriptControls: View {
                     .fixedSize(horizontal: false, vertical: true)
                 if revealedID == id, let text = appModel.temporaryTranscriptText(id) {
                     ScrollView {
-                        Text(verbatim: text)
-                            .textSelection(.enabled)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .foregroundStyle(FlowTheme.textPrimary)
-                            .privacySensitive()
+                        VStack(alignment: .leading, spacing: 8) {
+                            if let unsent = appModel.temporaryUnsentText(id) {
+                                UnsentDictationReview(unsent: unsent) { appModel.copyTemporaryUnsentText(id) }
+                                Text("Full transcript").font(.caption.bold())
+                            }
+                            Text(verbatim: text)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .foregroundStyle(FlowTheme.textPrimary)
+                        }
+                        .privacySensitive()
                     }
-                    .frame(minHeight: 44, maxHeight: 112)
+                    .frame(minHeight: 44, maxHeight: 156)
                     .accessibilityIdentifier("temporary-transcript-preview")
                 }
                 HStack(spacing: 10) {
@@ -1004,6 +1045,7 @@ private struct StenoSpeechHistoryContent: View {
                     TranscriptHistoryDetailView(
                         item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
                         onBack: onBack, onCopy: { appModel.copyTranscript(selected) },
+                        onCopyUnsent: { appModel.copyUnsentText(selected) },
                         onDelete: appModel.deleteHistoryEntry
                     )
                     .id(selected.id)
@@ -1549,6 +1591,7 @@ private struct TranscriptHistoryDetailView: View {
     let isCopied: Bool
     let onBack: () -> Void
     let onCopy: () -> Void
+    let onCopyUnsent: () -> Bool
     let onDelete: (TranscriptHistoryItem) -> Bool
     @State private var pendingDeletion: TranscriptHistoryItem?
     @State private var deletionFailed = false
@@ -1624,6 +1667,9 @@ private struct TranscriptHistoryDetailView: View {
                             .font(.callout)
                     }
                     if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
+                    if let unsent = item.unsentText {
+                        UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)
+                    }
                     ForEach(search.sections(for: item)) { section in
                         historySection(section)
                     }

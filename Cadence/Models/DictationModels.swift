@@ -705,6 +705,23 @@ enum DictationDeliveryNotice: String, Codable, Sendable {
     }
 }
 
+/// A failed continuation check proves that the suffix was never posted.
+/// The preceding key events may or may not have reached the editor.
+struct DictationUnsentText: Equatable, Sendable {
+    let precedingContext: String
+    let remainder: String
+
+    init?(text: String, postedUTF16: Int?) {
+        guard let count = postedUTF16, count > 0, count < text.utf16.count,
+              let cut = String.Index(text.utf16.index(text.utf16.startIndex, offsetBy: count), within: text),
+              text.indices.contains(cut) else { return nil }
+        let tail = text[cut...]
+        guard tail.contains(where: { !$0.isWhitespace }) else { return nil }
+        precedingContext = String(text[..<cut].suffix(36))
+        remainder = String(tail)
+    }
+}
+
 struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let text: String
@@ -716,6 +733,11 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     // Preserve unknown status values when opening history from a newer build.
     // Decoding an unfamiliar enum case must never invalidate the entire list.
     private var deliveryNoticeCode: String?
+    var stoppedAfterUTF16: Int?
+    var unsentText: DictationUnsentText? {
+        guard deliveryNotice == .checkEditor, !isComposeResult else { return nil }
+        return DictationUnsentText(text: text, postedUTF16: stoppedAfterUTF16)
+    }
     var deliveryNotice: DictationDeliveryNotice? {
         get { deliveryNoticeCode.flatMap(DictationDeliveryNotice.init(rawValue:)) }
         set { deliveryNoticeCode = newValue?.rawValue }

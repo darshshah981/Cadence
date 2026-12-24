@@ -486,3 +486,11 @@ The filter `longDraftRestoresDistantChangesWithoutReplacingRepeatedText` changes
 With history saving off, the latest result stays available in memory for up to two minutes. Home, the menu dashboard and dictation history show its delivery warning before you reveal any text. Choose **Review** to inspect and select the words, **Copy last result** to copy everything, or **Forget** to discard the temporary result. Hiding the preview leaves the original deadline unchanged. A new recording never inherits the previous preview's reveal state. The temporary item stays out of saved history, search and exports.
 
 Run the headless runner with `--dictation-only --no-parallel --filter longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery`. A simulated field changes after 16 characters. The check covers the complete temporary text, uncertain delivery notice, original expiry, replacement by a new recording, rejection of a late notice and an untouched simulated clipboard. The test exercises coordinator callbacks and retention in memory. It does not verify live window behavior.
+
+### Recover the unsent part of a dictation
+
+When a target check stops typing between batches, open the history entry or choose **Review** on the temporary result. Check the editor against the end of the attempted text. **Copy unsent text** copies only the portion Cadence never attempted. The editor may have missed some earlier characters too. The complete transcript remains available, and Cadence never sends a second paste automatically.
+
+The stored marker is a UTF-16 offset into the existing transcript. It contains no editor contents. The offset is retained only when the continuation check fails before the next batch, the posted and retained text align, and the split falls between whole characters. A failure in the event poster or an unconfirmed final caret leaves no reliable split. The normal delivery warning and complete transcript remain available in those cases. Temporary recovery uses the same deadline and recording identity as the full text.
+
+The headless interruption check above compares the attempted prefix plus the unsent suffix byte for byte with the original. It checks an in-memory archive round trip, the temporary deadline and Unicode boundaries. Its simulated event poster cannot prove how much a live editor accepted.

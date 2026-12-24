@@ -659,7 +659,7 @@ struct DictationCoordinatorTests {
         fixture.coordinator.onTranscript = { text, _, _ in recovered.append(text) }
         fixture.coordinator.onError = { warning = $0 }
         var notices: [DictationDeliveryNotice] = []
-        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
         await fixture.coordinator.startDictation()
         let interrupt = try #require(fixture.audio.interrupt)
         fixture.audio.emit(7)
@@ -707,8 +707,10 @@ struct DictationCoordinatorTests {
             session = id
             _ = retention.route(text, permit: nil, dictationSession: id, now: now)
         }
-        fixture.coordinator.onDeliveryNotice = { id, notice in
-            _ = retention.annotateTemporary(session: id, notice: notice, now: now + .seconds(1))
+        var archive = TranscriptHistoryArchive(items: [TranscriptHistoryItem(text: text)])
+        fixture.coordinator.onDeliveryNotice = { id, notice, offset in
+            _ = retention.annotateTemporary(session: id, notice: notice, stoppedAfterUTF16: offset, now: now + .seconds(1))
+            archive.annotate(at: 0, notice: notice, stoppedAfterUTF16: offset)
         }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
@@ -717,6 +719,15 @@ struct DictationCoordinatorTests {
         let entry = try #require(retention.temporary)
         let originalSession = try #require(session)
         #expect(entry.notice == .checkEditor)
+        let unsent = try #require(retention.unsentText(for: entry.id, now: now + .seconds(1)))
+        #expect(unsent.precedingContext == poster.posted)
+        #expect((poster.posted + unsent.remainder).utf8.elementsEqual(text.utf8))
+        let data = try #require(archive.data)
+        let reopened = TranscriptHistoryArchive(data: data)
+        #expect(reopened.items.first?.unsentText == unsent)
+        #expect(retention.unsentText(for: entry.id, now: now + .seconds(120)) == nil)
+        #expect(DictationUnsentText(text: "A👩🏽‍💻B", postedUTF16: 3) == nil)
+        #expect(DictationUnsentText(text: "A🦊 B", postedUTF16: 3)?.remainder == " B")
         #expect(retention.words(for: entry.id, now: now + .seconds(119)) == text)
         #expect(retention.words(for: entry.id, now: now + .seconds(120)) == nil)
         _ = retention.route("Next recording", permit: nil, dictationSession: "next", now: now + .seconds(2))
@@ -1297,7 +1308,7 @@ struct DictationCoordinatorTests {
         fixture.coordinator.onHUDChange = { visualStates.append($0.visualState) }
 
         var notices: [DictationDeliveryNotice] = []
-        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
@@ -1344,7 +1355,7 @@ struct DictationCoordinatorTests {
         )
 
         var notices: [DictationDeliveryNotice] = []
-        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
@@ -1428,7 +1439,7 @@ struct DictationCoordinatorTests {
         var transcripts: [String] = []
         fixture.coordinator.onTranscript = { text, _, _ in transcripts.append(text) }
         var notices: [DictationDeliveryNotice] = []
-        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
         await fixture.coordinator.startDictation()
         fixture.authority.verifyError = .targetChanged
         await fixture.coordinator.finishDictation()

@@ -72,7 +72,7 @@ final class DictationCoordinator {
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
     var onTranscript: ((String, String?, String?) -> Void)?
-    var onDeliveryNotice: ((String, DictationDeliveryNotice) -> Void)?
+    var onDeliveryNotice: ((String, DictationDeliveryNotice, Int?) -> Void)?
     var onPreviewTranscript: ((PreviewTranscript) -> Void)?
     var onError: ((String) -> Void)?
 
@@ -573,6 +573,7 @@ final class DictationCoordinator {
 
         var pendingTranscript: (text: String, recognized: String)?
         var failureNotice: DictationDeliveryNotice?
+        var stoppedAfterUTF16: Int?
         let ingestion = audioStream?.close(cancel: false)
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
@@ -706,6 +707,9 @@ final class DictationCoordinator {
                         // From this point even a thrown error may follow a partial write.
                         failureNotice = .checkEditor
                         try await textInsertionService.insert(insertionText) { [self] posted in
+                            // Keep the offset only when this check itself throws.
+                            // A later poster failure has an unknown boundary.
+                            stoppedAfterUTF16 = posted
                             try await targetAuthority.verify(capture)
                             guard activeTargetCapture?.id == capture.id,
                                   !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
@@ -720,6 +724,7 @@ final class DictationCoordinator {
                                       ) else { throw CadenceError.insertionInterrupted }
                                 acknowledged = posted
                             }
+                            stoppedAfterUTF16 = nil
                         }
                     }
                     let wantsReturn = commandInterpretation.shouldPressReturn
@@ -755,6 +760,13 @@ final class DictationCoordinator {
                 }
                 feedbackService.playCompletionSound()
             } catch {
+                if stoppedAfterUTF16 != nil {
+                    let archived = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !insertionText.utf8.starts(with: archived.utf8)
+                        || DictationUnsentText(text: archived, postedUTF16: stoppedAfterUTF16) == nil {
+                        stoppedAfterUTF16 = nil
+                    }
+                }
                 analytics.track(
                     "text_insertion_failed",
                     properties: [
@@ -766,8 +778,8 @@ final class DictationCoordinator {
                 throw error
             }
             let delivery: HUDVisualState = copiesToClipboard ? .copied : (selectionPin == nil ? .unverified : .success)
-            if copiesToClipboard { onDeliveryNotice?(sessionID, .clipboardOnly) }
-            else if selectionPin == nil { onDeliveryNotice?(sessionID, .checkEditor) }
+            if copiesToClipboard { onDeliveryNotice?(sessionID, .clipboardOnly, nil) }
+            else if selectionPin == nil { onDeliveryNotice?(sessionID, .checkEditor, nil) }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
             let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
@@ -819,7 +831,7 @@ final class DictationCoordinator {
             if let pendingTranscript { onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized) }
             if let failureNotice {
                 let skipped = (error as? CadenceError) == .returnSkipped
-                onDeliveryNotice?(sessionID, skipped ? .returnSkipped : failureNotice)
+                onDeliveryNotice?(sessionID, skipped ? .returnSkipped : failureNotice, stoppedAfterUTF16)
             }
             dictationLogger.error(
                 "Cadence timing finalize failed total=\(Self.formatSeconds(Date().timeIntervalSince(finalizeStartedAt)), privacy: .public)s reason=\(Self.analyticsErrorReason(for: error), privacy: .public)"

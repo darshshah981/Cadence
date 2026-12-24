@@ -77,7 +77,8 @@ struct TranscriptHistoryArchive {
         }
     }
 
-    mutating func annotate(at index: Int, notice: DictationDeliveryNotice) {
+    mutating func annotate(at index: Int, notice: DictationDeliveryNotice, stoppedAfterUTF16: Int? = nil) {
+        items[index].stoppedAfterUTF16 = stoppedAfterUTF16
         items[index].deliveryNotice = notice
         if index == 0 { encodeHead(replacing: true) } else { rebuild() }
     }
@@ -287,6 +288,7 @@ struct TranscriptHistoryRetention {
         fileprivate let sourceID: UUID?
         fileprivate let dictationSession: String?
         fileprivate(set) var notice: DictationDeliveryNotice?
+        fileprivate var stoppedAfterUTF16: Int?
     }
 
     private(set) var permit: UUID?
@@ -317,10 +319,17 @@ struct TranscriptHistoryRetention {
     /// Delivery can finish after another result takes ownership of Copy Last.
     /// Never extend the recovery window or attach a warning to another entry.
     mutating func annotateTemporary(session: String, notice: DictationDeliveryNotice,
+                                    stoppedAfterUTF16: Int? = nil,
                                     now: ContinuousClock.Instant = .now) -> Bool {
         guard let entry = temporary, entry.dictationSession == session, now < entry.deadline else { return false }
         temporary?.notice = notice
+        temporary?.stoppedAfterUTF16 = stoppedAfterUTF16
         return true
+    }
+
+    func unsentText(for id: UUID, now: ContinuousClock.Instant = .now) -> DictationUnsentText? {
+        guard let text = words(for: id, now: now), temporary?.notice == .checkEditor else { return nil }
+        return DictationUnsentText(text: text, postedUTF16: temporary?.stoppedAfterUTF16)
     }
 
     func words(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {
