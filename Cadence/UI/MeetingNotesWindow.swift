@@ -582,6 +582,7 @@ private struct MeetingNoteEditor: View {
     @State private var selectedReportTemplate: MeetingReportTemplate = .standard
     @State private var transcriptSearchText = ""
     @State private var followUp: MeetingFollowUpSource?
+    @State private var combinedDraft = MeetingFollowUpDraft()
     @State private var unavailableFollowUpID: UUID?
     @State private var askQuestion = ""
     @State private var askAnswer: MeetingAskAnswer?
@@ -632,7 +633,15 @@ private struct MeetingNoteEditor: View {
             }
         }
         .background(FlowTheme.background)
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if selectedMode == .transcript, combinedDraft.items.first?.source.noteID == note.id {
+                MeetingFollowUpReview(draft: $combinedDraft, note: note, currentNote: currentNote,
+                                      player: excerptPlayer)
+                    .id(note.id)
+            }
+        }
         .onChange(of: note.id) {
+            combinedDraft = MeetingFollowUpDraft()
             followUp = nil
             unavailableFollowUpID = nil
             transcriptSearchText = ""
@@ -1165,7 +1174,7 @@ private struct MeetingNoteEditor: View {
                             )
                             if let followUp, followUp.noteID == note.id, followUp.segmentID == run.id {
                                 MeetingFollowUpPanel(source: followUp, note: note, currentNote: currentNote,
-                                                     search: transcriptSearchText, player: excerptPlayer) {
+                                                     search: transcriptSearchText, player: excerptPlayer, combinedDraft: $combinedDraft) {
                                     self.followUp = nil
                                 }
                                 .id(run.id)
@@ -2437,6 +2446,7 @@ private struct MeetingFollowUpPanel: View {
     let search: String
     @ObservedObject var player: MeetingExcerptPlayer
     @State private var playbackOwner = UUID()
+    @Binding var combinedDraft: MeetingFollowUpDraft
     let onClose: () -> Void
     @State private var showAll = false
     @State private var selected: Int?
@@ -2483,13 +2493,26 @@ private struct MeetingFollowUpPanel: View {
                     .accessibilityIdentifier("meeting-follow-up-play")
                     .onDisappear { player.stop(owner: playbackOwner) }
                 }
+                let added = combinedDraft.contains(source, index: index)
+                let full = combinedDraft.items.count >= MeetingFollowUpDraft.limit
+                Button(added ? "Added to follow-up" : full ? "Follow-up full" : "Add to follow-up") {
+                    guard let latest = currentNote(), combinedDraft.add(source, index: index, in: latest) else {
+                        feedback = "Couldn’t add this passage. Check the source and selected quotes."
+                        return
+                    }
+                    feedback = nil
+                }
+                .buttonStyle(.borderless)
+                .disabled(added || full)
+                .accessibilityHint("Collect up to six quotes from this meeting for one draft")
+                .accessibilityIdentifier("meeting-follow-up-add")
                 HStack {
                     if source.passages.count > 1 {
                         Button("Change passage") { selected = nil; feedback = nil }
                             .buttonStyle(.borderless)
                     }
                     Spacer()
-                    MeetingInlineButton(title: "Copy draft", systemImage: "doc.on.doc", isPrimary: true,
+                    MeetingInlineButton(title: combinedDraft.items.isEmpty ? "Copy draft" : "Copy this only", systemImage: "doc.on.doc", isPrimary: true,
                                         accessibilityIdentifier: "meeting-follow-up-copy") {
                         guard let latest = currentNote(), let verified = source.draft(at: index, in: latest) else {
                             feedback = "Source changed. Nothing copied."
@@ -2503,7 +2526,7 @@ private struct MeetingFollowUpPanel: View {
                 if let feedback { Text(feedback).font(.caption) }
             } else {
                 let indices = source.passageIndices(matching: showAll ? "" : search)
-                Text("Choose the passage to quote. Only that passage and its source will be included.")
+                Text("Choose a passage to preview. You can copy it alone or add it to a follow-up.")
                     .font(.subheadline)
                 if indices.count < source.passages.count {
                     Button("Show all \(source.passages.count) passages") { showAll = true }
@@ -2675,5 +2698,100 @@ private struct TranscriptRunRow: View {
     private var mergeTargets: [MeetingSpeakerIdentity] {
         guard let speakerID = run.speakerID else { return [] }
         return speakers.filter { $0.id != speakerID }
+    }
+}
+
+private struct MeetingFollowUpReview: View {
+    @Binding var draft: MeetingFollowUpDraft
+    let note: MeetingNote
+    let currentNote: () -> MeetingNote?
+    @ObservedObject var player: MeetingExcerptPlayer
+    @State private var expanded = false
+    @State private var feedback: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                expanded.toggle()
+                feedback = nil
+            } label: {
+                Label("Follow-up · \(draft.items.count) of \(MeetingFollowUpDraft.limit) quotes",
+                      systemImage: expanded ? "chevron.down" : "chevron.up")
+                    .font(.headline)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(expanded ? "Collapse draft" : "Review and copy selected quotes")
+            .accessibilityIdentifier("meeting-combined-review")
+            if expanded {
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text(draft.question).font(.body)
+                        ForEach(draft.items) { item in
+                            Divider()
+                            if let quote = item.quote(in: note) {
+                                Text(verbatim: quote)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .textSelection(.enabled)
+                            } else {
+                                Text("Source changed. Remove this quote and select it again.")
+                                    .font(.callout.bold())
+                            }
+                            HStack {
+                                if item.source.excerpt(at: item.index, in: note) != nil {
+                                    Button(player.owner == item.id ? "Stop playback" : "Play cited audio") {
+                                        if player.owner == item.id {
+                                            player.stop(owner: item.id)
+                                        } else if let latest = currentNote() {
+                                            do {
+                                                try player.play(item.source, index: item.index, note: latest, owner: item.id)
+                                                feedback = nil
+                                            } catch {
+                                                feedback = "Audio unavailable. Check the source or stop recording."
+                                            }
+                                        }
+                                    }
+                                    .onDisappear { player.stop(owner: item.id) }
+                                }
+                                Spacer()
+                                Button("Remove quote") {
+                                    player.stop(owner: item.id)
+                                    draft.remove(item.id)
+                                }
+                            }
+                            .buttonStyle(.borderless)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 175)
+                let preview = draft.text(in: note)
+                Button("Copy follow-up") {
+                    guard let preview, let latest = currentNote(), let verified = draft.text(in: latest),
+                          preview.utf8.elementsEqual(verified.utf8) else {
+                        feedback = "Source changed. Nothing copied."
+                        return
+                    }
+                    feedback = TranscriptCopyCommit.perform(verified, onSuccess: {}) ? "Follow-up copied." : "Copy failed."
+                }
+                .disabled(preview == nil)
+                .accessibilityIdentifier("meeting-combined-copy")
+                if preview == nil {
+                    Text("Review changed sources before copying.").font(.caption)
+                } else if let feedback {
+                    Text(feedback).font(.caption)
+                }
+            }
+        }
+        .onChange(of: draft.items.map(\.id)) { feedback = nil }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            if let owner = player.owner, draft.items.contains(where: { $0.id == owner }) {
+                player.stop(owner: owner)
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: MeetingLayout.editorMaxWidth, alignment: .leading)
+        .frame(maxWidth: .infinity)
+        .background(FlowTheme.elevated)
+        .overlay(alignment: .top) { Divider() }
     }
 }

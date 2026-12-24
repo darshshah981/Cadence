@@ -409,16 +409,61 @@ struct MeetingFollowUpSource: Sendable {
         return .init(noteID: noteID, recordingID: recordingID, range: range)
     }
 
-    func draft(at index: Int, in note: MeetingNote) -> String? {
+    func quote(at index: Int, in note: MeetingNote) -> String? {
         guard passages.indices.contains(index), isCurrent(in: note),
               let citation = Self.citation(for: segment, in: note, window: audioWindow(for: passageRanges[index]))
         else { return nil }
-        return """
-        Could you confirm where we landed on this point and whether anything is still open?
+        return "“\(passages[index])”\n\n\(citation)"
+    }
 
-        “\(passages[index])”
+    func draft(at index: Int, in note: MeetingNote) -> String? {
+        guard let quote = quote(at: index, in: note) else { return nil }
+        return Self.question + "\n\n" + quote
+    }
 
-        \(citation)
-        """
+    static let question = "Could you confirm where we landed on this point and whether anything is still open?"
+}
+
+/// Transient quotes in selection order. Every section must still be valid
+/// at copy time. Silently dropping a qualification could reverse the meaning.
+struct MeetingFollowUpDraft {
+    struct Item: Identifiable {
+        let id = UUID()
+        let source: MeetingFollowUpSource
+        let index: Int
+
+        func quote(in note: MeetingNote) -> String? { source.quote(at: index, in: note) }
+    }
+
+    static let limit = 6
+    private(set) var items: [Item] = []
+
+    var question: String {
+        items.count == 1 ? MeetingFollowUpSource.question
+            : "Could you confirm where we landed on these points and what remains open?"
+    }
+
+    func contains(_ source: MeetingFollowUpSource, index: Int) -> Bool {
+        items.contains { $0.source.segmentID == source.segmentID && $0.index == index }
+    }
+
+    mutating func add(_ source: MeetingFollowUpSource, index: Int, in note: MeetingNote) -> Bool {
+        guard items.count < Self.limit, !contains(source, index: index),
+              items.allSatisfy({ $0.source.noteID == note.id }),
+              source.quote(at: index, in: note) != nil else { return false }
+        items.append(Item(source: source, index: index))
+        return true
+    }
+
+    mutating func remove(_ id: UUID) { items.removeAll { $0.id == id } }
+
+    func text(in note: MeetingNote) -> String? {
+        guard !items.isEmpty else { return nil }
+        var sections = [question]
+        for item in items {
+            guard let quote = item.quote(in: note) else { return nil }
+            sections.append(quote)
+        }
+        return sections.joined(separator: "\n\n")
     }
 }

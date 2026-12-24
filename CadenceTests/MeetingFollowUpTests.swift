@@ -18,6 +18,43 @@ struct MeetingFollowUpTests {
     }
 
     @Test
+    func combinedFollowUpKeepsQualificationsAndRejectsStaleEvidence() throws {
+        var note = fixture()
+        let speaker = MeetingSpeakerIdentity(displayName: "Mira")
+        note.speakers = [speaker]
+        let other = TranscriptSegment(text: "We still need approval.", startTime: 7, endTime: 11,
+                                      speaker: .systemAudio, origin: .final)
+        note.transcriptSegments.append(other)
+        note.transcriptSegments[1].speakerID = speaker.id
+        let first = try #require(MeetingFollowUpSource(note: note, segmentID: note.transcriptSegments[0].id))
+        let second = try #require(MeetingFollowUpSource(note: note, segmentID: other.id))
+        var draft = MeetingFollowUpDraft()
+        let added = draft.add(first, index: 1, in: note)
+        #expect(added)
+        let duplicate = draft.add(first, index: 1, in: note)
+        #expect(!duplicate)
+        let qualified = draft.add(first, index: 2, in: note)
+        #expect(qualified)
+        let attributed = draft.add(second, index: 0, in: note)
+        #expect(attributed)
+        let preview = try #require(draft.text(in: note))
+        #expect(preview.contains("We might pilot on Friday."))
+        #expect(preview.contains("No launch was promised."))
+        #expect(preview.contains("We still need approval."))
+        #expect(preview.contains("speaker unconfirmed") && preview.contains("labeled Mira"))
+        #expect(preview.contains("00:07–00:11") && !preview.contains("Private"))
+        #expect(!preview.contains("stale summary"))
+        let foreign = draft.add(first, index: 0, in: fixture())
+        #expect(!foreign)
+        note.renameSpeaker(id: speaker.id, to: "Meera")
+        #expect(draft.text(in: note) == nil)
+        let stale = try #require(draft.items.last)
+        draft.remove(stale.id)
+        #expect(draft.text(in: note) != nil)
+        #expect(draft.text(in: fixture()) == nil)
+    }
+
+    @Test
     func selectedPassageIsVerbatimAndCitedWithoutInventingAnOwnerOrExactTime() throws {
         let note = fixture()
         let source = try #require(MeetingFollowUpSource(note: note, segmentID: note.transcriptSegments[0].id))

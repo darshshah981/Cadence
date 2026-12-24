@@ -266,9 +266,23 @@ the sentence exactly, cites the recording and audio range, and identifies
 a user-applied speaker label or marks the speaker unconfirmed. Check the
 quote before choosing **Copy draft**. This does not send a message.
 
+To keep related qualifications together, choose **Add to follow-up**.
+Use **Change passage** or search another block to add “No launch was
+promised.” Expand the follow-up at the bottom of the transcript. Verify
+both quotes, each source range and the order, then choose **Copy follow-up**.
+Previously the two passages required separate copies and manual assembly.
+Each retained quote with verified audio windows can be played separately.
+The draft holds at most six passages. Removing a quote frees a slot.
+
+The headless filter `combinedFollowUpKeepsQualificationsAndRejectsStaleEvidence`
+combines two passages with a third from a different speaker. Renaming the
+speaker invalidates the entire copy until the stale quote is removed.
+This checks the text and source policy without opening a workspace,
+playing audio or touching the clipboard.
+
 A whole-meeting summary can lose the connection between an individual
 claim and its source. This flow starts at a transcript block and only
-includes the chosen passage. The final transcriber retains a
+includes explicitly chosen passages. The final transcriber retains a
 single transcript block. With valid chunk timing, a passage cites the
 covering audio windows. Without it, the citation uses the full block. Live drafts and conflicting
 versions are marked. A collapsed run refers to its first source segment.

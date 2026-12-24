@@ -502,6 +502,15 @@ quote, source block range and available attribution on the system clipboard.
 A speaker label comes from the meeting's editable speaker list. A microphone
 or system audio label alone does not identify who spoke.
 
+**Add to follow-up** collects up to six passages from the same meeting
+in selection order. Each quote keeps its own attribution and timing.
+The selection stays in this workspace while you search or change tabs.
+Switching meetings clears it. **Copy follow-up** rechecks all sources
+against the currently selected note and copies the whole reviewed draft.
+If a source changed, remove that quote and select it again. Cadence never
+silently omits a changed qualification. **Copy this only** copies just
+the individual draft above that button. Neither action sends the message.
+
 When available, a final meeting transcript also stores the text byte offsets
 and playback ranges of the audio chunks used to transcribe it. These numbers
 stay in the existing meeting note. The timing index adds no second copy of
