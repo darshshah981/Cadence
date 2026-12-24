@@ -772,10 +772,17 @@ struct VocabularyPostProcessor {
     static func apply(
         to text: String, configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
     ) -> String {
+        guard let edit = proseEditor(configuration: configuration, bundleIdentifier: bundleIdentifier) else { return text }
+        return SpokenLiteralSpans.transformProse(in: text, edit)
+    }
+
+    static func proseEditor(
+        configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
+    ) -> ((String) -> String)? {
         let entries = VocabularyEntry.parseList(from: configuration.vocabularyText, bundleIdentifier: bundleIdentifier)
-        guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return text }
+        guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return nil }
         let vocabulary = VocabularyMatcher(entries)
-        return SpokenLiteralSpans.transformProse(in: text) { prose in
+        return { prose in
             vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: configuration.fillerWordPolicy))
         }
     }

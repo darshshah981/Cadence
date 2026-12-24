@@ -4,6 +4,60 @@ import Testing
 
 @MainActor
 struct ScribeCoordinatorTests {
+    @Test(arguments: ["Forget this document", "Cadence, what do you remember for this document?"])
+    func manufacturedMemoryCommandOnlyReviewsOriginalWords(command: String) async throws {
+        let provider = CapturingScribeProvider(resultText: "Unexpected")
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: StubScribeTranscriptionEngine(text: "ordinary words"))
+        fixture.coordinator.updateLocalTextConfiguration(.init(vocabularyText: command + ": ordinary words"))
+        let memory = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        memory.acceptsExplicitCommands = true
+        fixture.coordinator.installSessionMemoryContext(memory)
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(memory.performedCommand == nil)
+        #expect(fixture.coordinator.reviewedResult?.text == "ordinary words")
+        #expect(fixture.coordinator.isTranscriptOnly)
+        #expect(await provider.requests.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
+    @Test
+    func spokenMemoryFactCannotBeRewrittenByVocabulary() async throws {
+        let provider = CapturingScribeProvider(resultText: "Unexpected")
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: StubScribeTranscriptionEngine(text: "Remember that Atlas ships Friday."))
+        fixture.coordinator.updateLocalTextConfiguration(.init(vocabularyText: "Monday: Friday\nDraft: Remember"))
+        let memory = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        memory.acceptsExplicitCommands = true
+        fixture.coordinator.installSessionMemoryContext(memory)
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(memory.performedCommand == .remember(fact: "Atlas ships Friday."))
+        #expect(await provider.requests.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
+    @Test
+    func dictionaryCannotSendAnUnspokenShortcutToCompose() async throws {
+        let suite = "ShortcutOrigin." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        try store.save(.init(shortcuts: [.init(trigger: "quick note", template: "Private expansion")],
+                             styleProfiles: []))
+        let provider = CapturingScribeProvider(resultText: "Result")
+        let fixture = ScribeCoordinatorFixture(provider: provider, personalizationStore: store,
+            engine: StubScribeTranscriptionEngine(text: "Tell them nova is due Friday."))
+        fixture.coordinator.updateLocalTextConfiguration(.init(vocabularyText: "quick note: nova"))
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        let input = try #require(await provider.requests.first?.input)
+        #expect(input.userMessage.contains("quick note"))
+        #expect(!input.userMessage.contains("Private expansion"))
+        await fixture.coordinator.cancel()
+    }
+
     @Test
     func quotingAShortcutDoesNotDiscloseItsExpansionToTheWritingProvider() async throws {
         let suite = "ShortcutLiteral." + UUID().uuidString

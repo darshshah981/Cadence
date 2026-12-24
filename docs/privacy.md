@@ -2,6 +2,12 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Spoken shortcuts and memory commands
+
+Dictation and Compose match shortcut triggers before dictionary corrections and filler removal. Speaking “quick um note” can become the text “quick note” without expanding a shortcut named “quick note”. Dictionary corrections do not rewrite the contents of a shortcut template. Enabled shortcut expansions can still be included in Compose requests when the trigger is spoken.
+
+Compose recognizes document memory commands and their facts from the original transcript before applying corrections. If an edit creates a memory command, Cadence shows the original words for local review. It does not execute the generated command or send it to the writing provider. Speech recognition itself can still mishear a command. Existing confirmation steps for durable changes remain in place.
+
 ## App-specific dictionary entries
 
 A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary dictation for that exact captured app identifier. Cadence uses the destination it already captured. This feature does not read adjacent text or enumerate running apps. The dictionary stays in local preferences. Scoped entries are excluded from Compose vocabulary processing and general recognition hints. The finished dictation can contain the chosen spelling, including when delivery fails and you use Copy Last. App scope controls substitution, not access to history.

@@ -5,6 +5,34 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func removingFillersCannotJoinNewTriggersAndProtectedRangesRemainExact() {
+        let editor = VocabularyPostProcessor.proseEditor(configuration:
+            .init(fillerWordPolicy: .remove, vocabularyText: "Updated: Atlas"))
+        let text = ShortcutExpansionService.expand(
+            "quick um note, then quick note and “Atlas quick note” plus Atlas.",
+            bundleIdentifier: nil,
+            shortcuts: [.init(trigger: "quick note", template: "Atlas")],
+            protectedValues: ["Atlas quick note", "Atlas quick"],
+            editProse: editor
+        )
+        #expect(text == "quick note, then Atlas and “Atlas quick note” plus Updated.")
+    }
+
+    @Test
+    func dictionaryCannotManufactureAnotherShortcutOrEditItsTemplate() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(),
+            transcript: "nova then quick note then nova")
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "quick note", template: "Atlas")
+        ], styleProfiles: []))
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(
+            .init(vocabularyText: "quick note: nova\nWrong: Atlas"))
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.first?.trimmingCharacters(in: .whitespaces) == "quick note then Atlas then quick note")
+    }
+
+    @Test
     func appVocabularyRejectsNearMatchesAndIncompleteScopes() {
         let config = TranscriptionConfiguration(vocabularyText: """
         [app=com.example.Editor] Orion: ory on

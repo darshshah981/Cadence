@@ -663,26 +663,8 @@ final class ScribeCoordinator {
                 publishLiteralReview(transcript, requestID: requestID)
                 return
             }
-            let vocabularyProcessed = VocabularyPostProcessor.apply(
-                to: transcript,
-                configuration: localTextConfiguration
-            )
-            let environment = resolvedEnvironment ?? WritingEnvironmentResolver.resolve(
-                recognizedEnvironmentID: .global,
-                adaptationEnabled: true,
-                preferenceLoadResult: .absent
-            )
-            let normalized = ScribeLiteralNormalizer.normalize(
-                vocabularyProcessed,
-                environmentID: environment.environmentID
-            )
-            guard normalized.parseStatus == .clean else {
-                failure = .literalRepair
-                state = .failed(requestID: requestID, error: .invalidResult)
-                return
-            }
-            exactLiterals = normalized.exactLiterals
-            if let command = ComposePersistentMemoryCommand.parse(normalized.text) {
+            // Only recognized words authorize memory operations and their payloads.
+            if let command = ComposePersistentMemoryCommand.parse(transcript) {
                 isPersistentMemoryCommandAction = true
                 do {
                     guard let memory = persistentMemoryContext,
@@ -754,7 +736,7 @@ final class ScribeCoordinator {
             if let memory = sessionMemoryContext,
                memory.acceptsExplicitCommands,
                activeProviderAction?.destination == .legacyLocal,
-               let command = ComposeSessionMemoryCommand.parse(normalized.text) {
+               let command = ComposeSessionMemoryCommand.parse(transcript) {
                 do {
                     let notice = try memory.perform(
                         command, actionID: requestID, capture: capture, destination: .legacyLocal
@@ -770,13 +752,36 @@ final class ScribeCoordinator {
                 }
                 return
             }
+            let environment = resolvedEnvironment ?? WritingEnvironmentResolver.resolve(
+                recognizedEnvironmentID: .global,
+                adaptationEnabled: true,
+                preferenceLoadResult: .absent
+            )
+            let normalized = ScribeLiteralNormalizer.normalize(
+                transcript,
+                environmentID: environment.environmentID
+            )
+            guard normalized.parseStatus == .clean else {
+                failure = .literalRepair
+                state = .failed(requestID: requestID, error: .invalidResult)
+                return
+            }
+            exactLiterals = normalized.exactLiterals
             let expandedTranscript = ShortcutExpansionService.expand(
                 normalized.text,
                 bundleIdentifier: capture.target.bundleIdentifier,
                 shortcuts: personalizationStore.areSpokenShortcutsEnabled()
                     ? personalizationStore.load().shortcuts : [],
-                protectedValues: normalized.exactLiterals.map(\.value)
+                protectedValues: normalized.exactLiterals.map(\.value),
+                editProse: VocabularyPostProcessor.proseEditor(configuration: localTextConfiguration)
             )
+            if expandedTranscript != transcript,
+               ComposePersistentMemoryCommand.parse(expandedTranscript) != nil ||
+               ComposeSessionMemoryCommand.parse(expandedTranscript) != nil {
+                // A generated command is neither a memory action nor provider input.
+                reviewOriginalLocally(transcript, requestID: requestID)
+                return
+            }
             let writing = ScribeWritingDirectionParser.parse(
                 expandedTranscript,
                 protectedValues: normalized.exactLiterals.map(\.value)
@@ -1045,6 +1050,10 @@ final class ScribeCoordinator {
         guard case let .failed(id, _) = state, let requestID = activeRequestID, id == requestID,
               let literalTranscript = literalRecoveryTranscript, !literalTranscript.isEmpty,
               !isRefining, reviewedResult == nil, activeCapture != nil else { return }
+        reviewOriginalLocally(literalTranscript, requestID: requestID)
+    }
+
+    private func reviewOriginalLocally(_ literalTranscript: String, requestID: UUID) {
         // Selecting the original words ends all generation authority. Keep
         // only the pinned target needed for the user's eventual Insert.
         cancelOutstandingGeneration()

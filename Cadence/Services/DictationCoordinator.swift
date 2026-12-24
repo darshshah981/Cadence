@@ -583,7 +583,6 @@ final class DictationCoordinator {
                 await transcriptionEngine.cancelSession()
                 throw SpeechAudioStream.Failure.overflow
             }
-            let correctedText: String
 
             let transcriptReadyStartedAt = Date()
             // Preview text is provisional. Only the engine can verify that
@@ -627,13 +626,16 @@ final class DictationCoordinator {
                     && returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                 commandPhrase: transcriptionConfiguration.pressEnterCommandPhrase
             )
-            correctedText = applyPostProcessing(to: commandInterpretation.text)
             let personalizedText = ShortcutExpansionService.expand(
-                correctedText,
+                commandInterpretation.text,
                 bundleIdentifier: activeTargetApplication?.bundleIdentifier,
                 shortcuts: personalizationStore.areSpokenShortcutsEnabled()
                     ? personalizationStore.load().shortcuts
-                    : []
+                    : [],
+                editProse: VocabularyPostProcessor.proseEditor(
+                    configuration: transcriptionConfiguration,
+                    bundleIdentifier: activeTargetApplication?.bundleIdentifier
+                )
             )
             let polishResult = AppAwareTextPolisher.apply(
                 to: personalizedText,

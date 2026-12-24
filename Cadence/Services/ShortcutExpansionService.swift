@@ -31,8 +31,11 @@ enum SpokenLiteralSpans {
 
     /// Transform plain fragments independently. Keep boundary spacing when
     /// the transform trims a fragment, including adjacent emoji and quotes.
-    static func transformProse(in text: String, _ transform: (String) -> String) -> String {
-        let protected = ranges(in: text)
+    static func transformProse(
+        in text: String, protectedRanges: [NSRange]? = nil, replacements: [NSRange: String] = [:],
+        _ transform: (String) -> String
+    ) -> String {
+        let protected = protectedRanges ?? ranges(in: text)
         guard !protected.isEmpty else { return transform(text) }
         var output = ""
         var cursor = text.startIndex
@@ -51,7 +54,8 @@ enum SpokenLiteralSpans {
         for match in protected {
             guard let range = Range(match, in: text) else { return text }
             appendProse(text[cursor..<range.lowerBound])
-            output.append(contentsOf: text[range])
+            if let replacement = replacements[match] { output += replacement }
+            else { output.append(contentsOf: text[range]) }
             cursor = range.upperBound
         }
         appendProse(text[cursor...])
@@ -70,9 +74,10 @@ enum ShortcutExpansionService {
         _ text: String,
         bundleIdentifier: String?,
         shortcuts: [PersonalShortcut],
-        protectedValues: [String] = []
+        protectedValues: [String] = [],
+        editProse: ((String) -> String)? = nil
     ) -> String {
-        guard !shortcuts.isEmpty else { return text }
+        guard !shortcuts.isEmpty || editProse != nil else { return text }
         let protectedRanges = SpokenLiteralSpans.ranges(in: text) + protectedValues.flatMap { value -> [NSRange] in
             guard !value.isEmpty else { return [] }
             let pattern = NSRegularExpression.escapedPattern(for: value)
@@ -137,6 +142,21 @@ enum ShortcutExpansionService {
             coveredUntil = NSMaxRange(candidate.range)
         }
 
+        if let editProse {
+            // All matches refer to the original utterance. Merge overlapping
+            // literal ranges before editing the gaps, never the templates.
+            var protected: [NSRange] = []
+            for range in protectedRanges.sorted(by: { $0.location < $1.location }) {
+                if let last = protected.last, range.location < NSMaxRange(last) {
+                    protected[protected.count - 1] = NSUnionRange(last, range)
+                } else { protected.append(range) }
+            }
+            let replacements = Dictionary(uniqueKeysWithValues: selected.map { ($0.range, $0.shortcut.template) })
+            let ranges = (protected + replacements.keys).sorted { $0.location < $1.location }
+            return SpokenLiteralSpans.transformProse(
+                in: text, protectedRanges: ranges, replacements: replacements, editProse
+            )
+        }
         var result = text
         for candidate in selected.reversed() {
             guard let range = Range(candidate.range, in: result) else { continue }
