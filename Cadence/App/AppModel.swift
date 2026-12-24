@@ -4107,7 +4107,7 @@ final class AppModel: ObservableObject {
     }
 
     private func beginScribe(triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing) {
-        guard !isScribeReRecording else { return }
+        guard !isScribeReRecording, !scribeCoordinator.isPreparingPausedReview else { return }
         guard revalidateAdaptiveScribeReaders() else { return }
 
         let startupID = UUID()
@@ -4864,6 +4864,13 @@ final class AppModel: ObservableObject {
         viewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }
+        viewModel.onReviewPausedDraft = { [weak self] id in
+            Task { @MainActor [weak self] in
+                guard let self, self.featureFlags.scribeEnabled, self.scribePersistentMemoryAvailable,
+                      self.activeScribeTriggerMode == nil, self.isDictationIdle else { return }
+                await self.scribeCoordinator.reviewPausedDraft(requestID: id)
+            }
+        }
         viewModel.onDiscardPausedDraft = { [weak self] in self?.scribeCoordinator.discardPausedDraft(requestID: $0) }
         viewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
@@ -4935,6 +4942,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }
+        notchViewModel.onReviewPausedDraft = viewModel.onReviewPausedDraft
         notchViewModel.onDiscardPausedDraft = viewModel.onDiscardPausedDraft
         notchViewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)

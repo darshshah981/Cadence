@@ -494,9 +494,13 @@ It never goes to disk, history or the clipboard automatically. A later
 interruption replaces it. Selected text, mixed session facts and drafts with
 excluded facts are ineligible.
 
-Return to the saved document and say “Cadence, recover my draft” in Compose.
-This local command checks the document identity, permissions, consent revision
-and exact facts again before restoring review. A different document receives
+Focus the original saved document and choose **Review here** on the pause
+notice. This opens the existing result without recording audio or starting
+a writing model. If another document has focus, switch back and try again
+before the same deadline. Copy and Insert each require a separate action.
+If you closed the notice, say “Cadence, recover my draft” in Compose.
+Both paths check document identity, permissions, consent revision and
+exact facts again before restoring review. A different document receives
 no draft or source details. Recovery consumes the temporary copy and binds
 review to the new capture. Regenerating without facts keeps the prior recording
 out of transcript recovery, screen context and history. You can still review

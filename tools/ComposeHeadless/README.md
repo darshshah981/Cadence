@@ -900,3 +900,15 @@ expiry and omit its text. A mismatched discard request leaves recovery
 available. The matching request clears the paused draft and notice while
 keeping the fact and sending no text to the editor. This does not exercise
 real document identity or window switching.
+
+### Review a paused draft without speaking again
+
+Use `--no-parallel --filter confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest`.
+The `reviewHere` scenario runs the production recovery store with a synthetic
+document reader, two temporary files named Update.txt, an injected key store
+and a simulated editor. A stale notice ID must not initiate capture. A valid
+click in the second document must leave the original deadline intact and
+reveal no draft or facts. The next click back in the original document must
+create a fresh capture and review without another microphone start or writing
+request. Only an explicit Insert may deliver text. This does not verify live
+window focus, button layout or physical microphone access.

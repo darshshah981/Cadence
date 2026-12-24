@@ -167,6 +167,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
     var onSavePersistentMemory: ((UUID) -> Void)?
     var onConfirmPersistentMemoryForget: ((UUID) -> Void)?
+    var onReviewPausedDraft: ((UUID) -> Void)?
     var onDiscardPausedDraft: ((UUID) -> Void)?
     var onCopy: (() -> Void)?
     var onDiscard: (() -> Void)?
@@ -1265,6 +1266,14 @@ struct ScribeNotchView: View {
                         .accessibilityIdentifier("scribe-notch-discard-paused-draft")
                 }
                 Spacer(minLength: 0)
+                if notice.isPausedDraft {
+                    Button("Review here") { model.onReviewPausedDraft?(notice.requestID) }
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(FlowTheme.accent)
+                        .buttonStyle(.plain)
+                        .frame(height: 28)
+                        .accessibilityIdentifier("scribe-notch-review-paused-draft")
+                }
                 Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onDiscard?() }
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)

@@ -407,7 +407,7 @@ struct ScribeCoordinatorTests {
     }
 
     enum ReturnScenario: CaseIterable {
-        case uninterrupted, switched, memoryOnly, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
+        case uninterrupted, switched, memoryOnly, reviewHere, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
     }
 
     @Test
@@ -521,6 +521,38 @@ struct ScribeCoordinatorTests {
             reader.focused = true
             reader.trusted = true
             reader.url = second
+            if scenario == .reviewHere {
+                guard case let .memoryNotice(paused) = coordinator.state else {
+                    Issue.record("Expected paused review")
+                    return
+                }
+                let starts = fixture.audio.startCount
+                let captures = fixture.context.captureCount
+                await coordinator.reviewPausedDraft(requestID: UUID())
+                #expect(fixture.context.captureCount == captures)
+                await coordinator.reviewPausedDraft(requestID: paused.requestID)
+                guard case let .memoryNotice(retry) = coordinator.state else {
+                    Issue.record("A different document must leave the recovery action available")
+                    return
+                }
+                #expect(retry.lifetime == paused.lifetime && retry.requestID == paused.requestID)
+                #expect(!retry.detail.contains("Nila") && coordinator.sessionFactsReviewSource == nil)
+                #expect(coordinator.takeReviewedDraftForCopy() == nil && fixture.context.insertedTexts.isEmpty)
+                reader.url = first
+                await coordinator.reviewPausedDraft(requestID: retry.requestID)
+                let recovered = try #require(coordinator.reviewedResult)
+                #expect(recovered.requestID != paused.requestID)
+                #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
+                #expect(coordinator.activeProviderKind == nil && coordinator.reviewedHistoryDraft() == nil)
+                #expect(coordinator.literalTranscript == nil && !coordinator.canRefineReviewedDraft)
+                #expect(fixture.context.captureCount == captures + 2 && fixture.audio.startCount == starts)
+                #expect(await provider.requests.count == 1)
+                #expect(fixture.context.insertedTexts.isEmpty)
+                try await coordinator.insertReviewedResult()
+                #expect(fixture.context.insertedTexts == [recovered.text])
+                await coordinator.cancel()
+                return
+            }
             try await coordinator.beginDirectDictation(mode: scenario == .memoryOnly ? .savedMemory : .writing)
             await coordinator.finishRecording()
             #expect(coordinator.reviewedResult == nil)

@@ -409,6 +409,7 @@ final class ScribeCoordinator {
     private var authorizedMemoryPostID: UUID?
     private var audioStream: SpeechAudioStream?
     private var isStarting = false
+    private(set) var isPreparingPausedReview = false
     var onTargetPin: ((ApplicationTargetCapture, String?) -> Void)?
     var onTargetClear: ((UUID) -> Void)?
 
@@ -546,7 +547,7 @@ final class ScribeCoordinator {
     }
 
     func prepareTarget() async throws {
-        guard state == .idle || isTerminalState else {
+        guard !isPreparingPausedReview, state == .idle || isTerminalState else {
             throw ScribeCoordinatorError.invalidState
         }
         resetTransientState()
@@ -1110,6 +1111,51 @@ final class ScribeCoordinator {
         }
     }
 
+    /// The pause notice owns no target. A button click must acquire a new
+    /// document binding without starting speech or resolving a writer.
+    func reviewPausedDraft(requestID: UUID) async {
+        guard !isStarting, !isPreparingPausedReview, sessionArbiter.activeKind == nil,
+              case let .memoryNotice(notice) = state, notice.requestID == requestID,
+              notice.isPausedDraft, let lifetime = notice.lifetime, lifetime.expiresAt > Date.now,
+              let memory = persistentMemoryContext, memory.permitsLocalDraftUse,
+              let recovery = memory as? any InterruptedDocumentDraftServing else { return }
+        isPreparingPausedReview = true
+        defer { isPreparingPausedReview = false }
+        let revision = generation
+        do {
+            try await contextService.prepareTarget()
+            guard !Task.isCancelled, generation == revision, state == .memoryNotice(notice),
+                  lifetime.expiresAt > Date.now, sessionArbiter.activeKind == nil,
+                  persistentMemoryContext === memory, memory.permitsLocalDraftUse else {
+                contextService.discardPreparedTarget()
+                return
+            }
+            let capture = try contextService.capture()
+            let id = UUID()
+            activeRequestID = id
+            activeCapture = capture
+            onTargetPin?(capture.applicationTarget, capture.applicationTarget.displayName)
+            guard memory.begin(actionID: id, capture: capture),
+                  let draft = recovery.recover(actionID: id, capture: capture) else {
+                clearContext()
+                clearContent()
+                throw ScribeContextError.targetChanged
+            }
+            actionRevision &+= 1
+            recordingMode = .savedMemory
+            isPersistentMemoryCommandAction = true
+            presentRecoveredDraft(draft, requestID: id)
+        } catch {
+            contextService.discardPreparedTarget()
+            guard generation == revision, state == .memoryNotice(notice) else { return }
+            state = .memoryNotice(.init(
+                requestID: requestID, title: "Can’t verify this document",
+                detail: "Focus the original saved document and choose Review here before \(lifetime.expiresAt.formatted(date: .omitted, time: .standard)). Nothing was inserted.",
+                lifetime: lifetime
+            ))
+        }
+    }
+
     private func recoverInterruptedDraft(requestID: UUID, capture: ScribeContextSnapshot) {
         guard recordingMode == .savedMemory || activeProviderAction?.destination == .legacyLocal,
               let recovery = persistentMemoryContext as? any InterruptedDocumentDraftServing,
@@ -1122,6 +1168,10 @@ final class ScribeCoordinator {
             ))
             return
         }
+        presentRecoveredDraft(draft, requestID: requestID)
+    }
+
+    private func presentRecoveredDraft(_ draft: InterruptedDocumentDraft, requestID: UUID) {
         selectedTextContext?.clear(actionID: requestID)
         sessionMemoryContext?.clear(actionID: requestID)
         let original = draft.request
@@ -2541,7 +2591,7 @@ final class ScribeCoordinator {
                         self.clearContent()
                         self.state = .memoryNotice(.init(
                             requestID: request.id, title: "Draft paused",
-                            detail: "Nothing was inserted. Before \(deadline.formatted(date: .omitted, time: .standard)), return to the original document and say “Cadence, recover my draft” in Compose.",
+                            detail: "Nothing was inserted. Before \(deadline.formatted(date: .omitted, time: .standard)), focus the original document and choose Review here or say “Cadence, recover my draft” in Compose.",
                             lifetime: .init(source: .pausedDraft, expiresAt: deadline)
                         ))
                         return

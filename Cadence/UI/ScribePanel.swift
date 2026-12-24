@@ -62,6 +62,7 @@ final class ScribePanelViewModel: ObservableObject {
     var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
     var onSavePersistentMemory: ((UUID) -> Void)?
     var onConfirmPersistentMemoryForget: ((UUID) -> Void)?
+    var onReviewPausedDraft: ((UUID) -> Void)?
     var onDiscardPausedDraft: ((UUID) -> Void)?
     var onInsertUnpolished: (() -> Void)?
     var onCopyPolished: (() -> Void)?
@@ -346,6 +347,10 @@ struct ScribePanelView: View {
                     if notice.isPausedDraft {
                         Button("Discard draft") { model.onDiscardPausedDraft?(notice.requestID) }
                             .accessibilityIdentifier("scribe-discard-paused-draft")
+                    }
+                    if notice.isPausedDraft {
+                        Button("Review here") { model.onReviewPausedDraft?(notice.requestID) }
+                            .accessibilityIdentifier("scribe-review-paused-draft")
                     }
                     Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onClose?() }
                         .accessibilityIdentifier("scribe-memory-done")
