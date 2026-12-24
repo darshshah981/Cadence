@@ -718,7 +718,14 @@ under the existing provider settings.
 
 **Preview correction** applies only the proposed spelling locally to the
 full saved dictation. It skips protected passages such as links and quoted
-text. It accepts transcripts up to 32,768 UTF-8 bytes and spelling fields
+text. When several mentions would change, each starts selected. Clear the
+checkbox beside any mention to keep its original spelling, or use **Clear
+all** and select just one. For example, if “Nila called Nila” refers to two
+people, selecting only the second mention can produce “Nila called Neela”.
+The selection applies only to the copy. A saved rule applies to every
+eligible match in its scope, so skip saving if both spellings are valid.
+
+The preview accepts transcripts up to 32,768 UTF-8 bytes and spelling fields
 up to 256 bytes each. **Copy corrected text** checks that the recording is
 still current before replacing the clipboard. It neither edits the original
 destination nor saves the spelling. Check for partial delivery before pasting.

@@ -944,7 +944,7 @@ struct VocabularyPostProcessor {
         }
     }
 
-    private struct VocabularyMatcher: Sendable {
+    struct VocabularyMatcher: Sendable {
         private let expression: NSRegularExpression?
         private let names: [String: Set<String>]
 
@@ -969,14 +969,22 @@ struct VocabularyPostProcessor {
             )
         }
 
-        func replace(in text: String) -> String {
-            guard let expression else { return text }
-            var output = ""
-            var cursor = text.startIndex
-            for match in expression.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+        func forEachReplacement(in text: String, within region: NSRange,
+                                _ visit: (Range<String.Index>, String) -> Void) {
+            guard let expression else { return }
+            for match in expression.matches(in: text, range: region) {
                 guard let range = Range(match.range, in: text),
                       let choices = names[text[range].lowercased()],
                       choices.count == 1, let name = choices.first else { continue }
+                visit(range, name)
+            }
+        }
+
+        func replace(in text: String) -> String {
+            guard expression != nil else { return text }
+            var output = ""
+            var cursor = text.startIndex
+            forEachReplacement(in: text, within: NSRange(text.startIndex..., in: text)) { range, name in
                 output += text[cursor..<range.lowerBound]
                 output += name
                 cursor = range.upperBound

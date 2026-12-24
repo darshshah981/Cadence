@@ -2,20 +2,70 @@ import Foundation
 
 /// A one-time copy uses only the proposed spelling, never the saved dictionary.
 struct HistorySpellingPreview {
+    struct Mention: Identifiable {
+        let id: Int
+        let range: Range<String.Index>
+        let replacement: String
+    }
+
     let item: TranscriptHistoryItem
-    let text: String
+    let mentions: [Mention]
+    private(set) var selected: Set<Int>
+
+    func context(for mention: Mention) -> String {
+        let source = item.text
+        let before = source[..<mention.range.lowerBound].suffix(28)
+        let after = source[mention.range.upperBound...].prefix(28)
+        return "\(before)〔\(source[mention.range])〕\(after)"
+    }
+
+    mutating func setIncluded(_ included: Bool, id: Int) {
+        guard mentions.indices.contains(id) else { return }
+        if included { selected.insert(id) } else { selected.remove(id) }
+    }
+
+    mutating func selectAll(_ included: Bool) {
+        selected = included ? Set(mentions.indices) : []
+    }
+
+    var text: String {
+        let source = item.text
+        var result = ""
+        var cursor = source.startIndex
+        for mention in mentions where selected.contains(mention.id) {
+            result += source[cursor..<mention.range.lowerBound]
+            result += mention.replacement
+            cursor = mention.range.upperBound
+        }
+        result += source[cursor...]
+        return result
+    }
 
     init?(item: TranscriptHistoryItem, spelling: String, spoken: String) throws {
         guard !item.isComposeResult, item.text.utf8.count <= 32_768,
               !spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
               spoken.utf8.count <= 256, spelling.utf8.count <= 256 else { return nil }
         let rule = try VocabularyEntry.adding(spelling: spelling, spoken: spoken, applicationID: nil, to: "")
-        let corrected = VocabularyPostProcessor.apply(
-            to: item.text, configuration: TranscriptionConfiguration(vocabularyText: rule)
-        )
-        guard corrected.utf8.count <= 65_536, !corrected.utf8.elementsEqual(item.text.utf8) else { return nil }
+        let matcher = VocabularyPostProcessor.VocabularyMatcher(VocabularyEntry.parseList(from: rule))
+        let source = item.text
+        var matches = [Mention]()
+        var cursor = 0
+        // Keep original ranges so skipping one occurrence never shifts the next.
+        let end = NSRange(location: source.utf16.count, length: 0)
+        for literal in SpokenLiteralSpans.ranges(in: source) + [end] {
+            guard Range(literal, in: source) != nil else { return nil }
+            let prose = NSRange(location: cursor, length: literal.location - cursor)
+            matcher.forEachReplacement(in: source, within: prose) { range, name in
+                guard !source[range].utf8.elementsEqual(name.utf8) else { return }
+                matches.append(Mention(id: matches.count, range: range, replacement: name))
+            }
+            cursor = NSMaxRange(literal)
+        }
+        guard !matches.isEmpty else { return nil }
         self.item = item
-        text = corrected
+        mentions = matches
+        selected = Set(matches.indices)
+        guard text.utf8.count <= 65_536 else { return nil }
     }
 }
 

@@ -1441,7 +1441,10 @@ struct DictionarySpellingForm: View {
                     .accessibilityIdentifier("dictionary-spoken-form")
                 if let historyItem {
                     if let preview, preview.item == historyItem {
-                        Text("Full corrected transcript").font(.subheadline.bold())
+                        if preview.mentions.count > 1 {
+                            mentionChoices(preview)
+                        }
+                        Text("Full transcript to copy").font(.subheadline.bold())
                         Text(verbatim: preview.text).textSelection(.enabled)
                             .fixedSize(horizontal: false, vertical: true)
                         if historyItem.deliveryNotice != nil {
@@ -1451,6 +1454,7 @@ struct DictionarySpellingForm: View {
                             copied = appModel.copySpellingPreview(preview)
                             error = copied ? nil : "Couldn’t copy. Reopen the recording and try again."
                         }
+                        .disabled(preview.selected.isEmpty)
                     } else {
                         Button("Preview correction") {
                             do {
@@ -1517,6 +1521,44 @@ struct DictionarySpellingForm: View {
                 onRefresh: appModel.refreshInstalledApplications,
                 onSelect: { destination = $0; choosingApp = false }, forDictionary: true
             )
+        }
+    }
+
+    private func mentionChoices(_ snapshot: HistorySpellingPreview) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text("Change \(snapshot.selected.count) of \(snapshot.mentions.count) mentions")
+                    .font(.subheadline.bold())
+                Spacer()
+                Button(snapshot.selected.isEmpty ? "Select all" : "Clear all") {
+                    preview?.selectAll(snapshot.selected.isEmpty)
+                    copied = false
+                    error = nil
+                }
+            }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 8) {
+                    ForEach(snapshot.mentions) { mention in
+                        Toggle(isOn: Binding(
+                            get: { snapshot.selected.contains(mention.id) },
+                            set: { included in
+                                preview?.setIncluded(included, id: mention.id)
+                                copied = false
+                                error = nil
+                            }
+                        )) {
+                            Text(verbatim: snapshot.context(for: mention))
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                        .toggleStyle(.checkbox)
+                        .accessibilityIdentifier("dictionary-mention-\(mention.id)")
+                    }
+                }
+            }
+            .frame(maxHeight: 160)
+            Text("Your choices apply to this copy only. Saving a spelling changes every matching mention in its scope.")
+                .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 

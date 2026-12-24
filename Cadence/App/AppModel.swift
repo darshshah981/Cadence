@@ -5511,7 +5511,7 @@ final class AppModel: ObservableObject {
     }
 
     func copySpellingPreview(_ preview: HistorySpellingPreview) -> Bool {
-        guard historyArchive.containsCurrent(preview.item) else { return false }
+        guard !preview.selected.isEmpty, historyArchive.containsCurrent(preview.item) else { return false }
         return TranscriptCopyCommit.perform(preview.text, onSuccess: {})
     }
 
