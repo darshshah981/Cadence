@@ -1,6 +1,10 @@
 # Cadence current development status
 
-Updated October 2, 2026. This page is the authoritative current status. The [full roadmap](plans/2026-09-22-0042-feat-compose-feature-roadmap-plan.md) describes future scope; [archived evidence](archive/compose-roadmap-history-2026-10-02.md) records historical checks and failures.
+For the current development branch, see [Cadence development evidence](cadence-development-evidence.md). It includes a reproducible Compose example, local model results and unresolved desktop failures.
+
+## October 2, 2026 consolidation baseline
+
+The sections below describe the earlier checkpoint. The [full roadmap](plans/2026-09-22-0042-feat-compose-feature-roadmap-plan.md) describes future scope; [archived evidence](archive/compose-roadmap-history-2026-10-02.md) records historical checks and failures.
 
 ## Authoritative workspace
 
