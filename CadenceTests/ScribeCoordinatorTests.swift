@@ -2730,6 +2730,43 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func savedInspectionClosesOnFirstExpiryAndOnRevocation() async throws {
+        let command = "Cadence, what do you remember for this document?"
+        let fixture = ScribeCoordinatorFixture(engine: RefinementSequenceEngine(texts: [command, command]))
+        let coordinator = fixture.coordinator
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        coordinator.installPersistentMemoryContext(memory)
+        memory.seedSavedFact("The pilot is tentative.")
+        memory.seedSavedFact("The client is Nila.", lifetime: 0.25)
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(notice) = coordinator.state else {
+            Issue.record("Expected saved fact inspection")
+            return
+        }
+        #expect(notice.lifetime?.expiresAt == memory.savedFacts.last?.expiresAt)
+        #expect(notice.detail.contains("Nila") && notice.detail.contains("pilot"))
+        let deadline = ContinuousClock.now + .seconds(2)
+        while case .memoryNotice = coordinator.state, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(coordinator.state == .idle)
+        #expect(memory.savedFacts.count == 2)
+        memory.savedFacts.removeLast() // Simulate the store pruning the expired record.
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        coordinator.sessionMemoryDidInvalidate()
+        guard case let .memoryNotice(current) = coordinator.state else {
+            Issue.record("Session preferences changed a saved inspection")
+            return
+        }
+        #expect(current.detail.contains("pilot") && !current.detail.contains("Nila"))
+        coordinator.persistentMemoryDidInvalidate()
+        #expect(coordinator.state == .idle)
+        #expect(memory.savedFacts.count == 1 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func memoryOnlyRecordingSkipsWritingProviderAndRejectsOrdinarySpeech() async throws {
         let fixture = ScribeCoordinatorFixture(
             providerActionResolver: {
@@ -5464,13 +5501,13 @@ private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServin
 
     init(audio: StubAudioCaptureService) { self.audio = audio }
 
-    func seedSavedFact(_ text: String) {
+    func seedSavedFact(_ text: String, lifetime: TimeInterval = 30 * 24 * 60 * 60) {
         let now = Date.now
         savedFacts.append(.init(
             id: UUID(), scopeKey: ScribeConversationMemoryKey(opaqueValue: "synthetic-memory-scope"),
             text: text, topics: ["general"], provenance: .explicitUser(statementID: UUID()),
             origin: .init(actionID: UUID(), captureID: UUID()),
-            createdAt: now, expiresAt: now.addingTimeInterval(30 * 24 * 60 * 60),
+            createdAt: now, expiresAt: now.addingTimeInterval(lifetime),
             supersedesRecordID: nil
         ))
     }

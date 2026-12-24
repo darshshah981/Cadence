@@ -391,6 +391,14 @@ included expiry. If the store no longer authorizes those facts, Cadence
 clears the draft and its revisions. Sleep or scheduling delays can defer
 the visible update. Copy and Insert independently check access.
 
+When a memory notice shows facts or chosen drafts, Cadence closes the
+whole notice at the first displayed record’s scheduled expiry. Ask again
+to see what remains. Closing the notice does not delete other records.
+Changing session memory preferences clears session notices. Saved memory
+invalidation clears saved notices. A pending correction or single-fact
+removal also closes when its source expires. Sleep and scheduling can
+delay these updates. Confirmation still checks the store independently.
+
 For a short correction, say “Cadence, correct saved memory Nila should be
 Neela.” Cadence searches the current verified document’s explicit saved
 facts locally. It proposes a replacement only if the words match one whole

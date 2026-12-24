@@ -779,3 +779,13 @@ include only the remaining fact from memory. The check also tries a
 selection from before a manual edit and a batch with an unknown identifier.
 Neither should start another request. No speech model, clipboard or live
 editor participates in this comparison.
+
+### Memory inspection lifetime
+
+Use `--no-parallel --filter savedInspectionClosesOnFirstExpiryAndOnRevocation`.
+The simulated store returns two records. The coordinator drops the notice
+at the earlier deadline without modifying the store. After simulated
+pruning, a second inspection shows the surviving fact. Session preference
+changes leave this saved notice alone. Saved memory invalidation clears it
+synchronously. This covers state transitions with a running process. It
+does not exercise window animations, system sleep or real store maintenance.

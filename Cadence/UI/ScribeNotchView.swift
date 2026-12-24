@@ -349,6 +349,13 @@ final class ScribeNotchViewModel: ObservableObject {
             feedbackOpacity = 0
         }
         let wasVisible = isVisible
+        // Do not carry facts into a dismissal animation or the next render task.
+        switch presentation.content {
+        case .memoryNotice, .persistentMemoryProposal, .persistentMemoryForgetProposal:
+            clearText()
+        default:
+            break
+        }
         presentation = next
 
         guard next.content != .hidden else {

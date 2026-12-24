@@ -285,7 +285,8 @@ final class ComposeSessionMemoryContextController: ComposeSessionMemoryContextSe
             let saved = try rememberExplicitFact(
                 fact, actionID: actionID, capture: capture, destination: destination
             )
-            return .init(requestID: actionID, title: "Remembered for this session", detail: saved.text)
+            return .init(requestID: actionID, title: "Remembered for this session",
+                         detail: saved.text, lifetime: .init(source: .session, expiresAt: saved.expiresAt))
         case let .correct(oldFact, newFact):
             do {
                 let change = try correctExplicitFact(
@@ -294,7 +295,8 @@ final class ComposeSessionMemoryContextController: ComposeSessionMemoryContextSe
                 )
                 return .init(
                     requestID: actionID, title: "Corrected for this session",
-                    detail: "Previous: \(change.previous.text)\nNow: \(change.corrected.text)"
+                    detail: "Previous: \(change.previous.text)\nNow: \(change.corrected.text)",
+                    lifetime: .init(source: .session, expiresAt: min(change.previous.expiresAt, change.corrected.expiresAt))
                 )
             } catch ComposeSessionMemoryContextError.factNotFound {
                 return .init(
@@ -331,7 +333,9 @@ final class ComposeSessionMemoryContextController: ComposeSessionMemoryContextSe
             let detail = sections.isEmpty
                 ? "Nothing is remembered for this document."
                 : sections.joined(separator: "\n\n")
-            return .init(requestID: actionID, title: "Session memory for this document", detail: detail)
+            let deadline = (facts + drafts).map(\.expiresAt).min()
+            return .init(requestID: actionID, title: "Session memory for this document", detail: detail,
+                         lifetime: deadline.map { .init(source: .session, expiresAt: $0) })
         case .forgetCurrentDocument:
             try forgetCurrentDocument(actionID: actionID, capture: capture, destination: destination)
             return .init(requestID: actionID, title: "Forgot this document", detail: "Its session memory was removed.")

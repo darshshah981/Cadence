@@ -49,4 +49,10 @@ struct ComposeSessionMemoryNotice: Equatable, Sendable {
     let requestID: UUID
     let title: String
     let detail: String
+    enum Source: Sendable { case session, saved }
+    struct Lifetime: Equatable, Sendable {
+        let source: Source
+        let expiresAt: Date
+    }
+    var lifetime: Lifetime? = nil
 }

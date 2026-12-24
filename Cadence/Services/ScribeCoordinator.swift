@@ -106,6 +106,11 @@ final class ScribeCoordinator {
 
     private(set) var state = ScribeSessionState.idle {
         didSet {
+            memoryDisplayExpiry?.cancel()
+            memoryDisplayExpiry = nil
+            if case let .memoryNotice(notice) = state, let lifetime = notice.lifetime {
+                scheduleMemoryDisplayExpiry(at: lifetime.expiresAt, requestID: notice.requestID)
+            }
             if case .reviewing = state {
                 scheduleFactExpiryCheck()
                 if let comparison, !canCompare(comparison.versionID, source: comparison.source) {
@@ -367,6 +372,7 @@ final class ScribeCoordinator {
     private var activeProviderRequest: ScribeProviderRequest?
     private var activeProviderAction: ScribeProviderActionSnapshot?
     private var factExpiryCheck: Task<Void, Never>?
+    private var memoryDisplayExpiry: Task<Void, Never>?
     private var activeMemoryDraftFacts: ComposeSessionMemoryDraftFacts?
     private var activePersistentDraftFacts: ComposeSessionMemoryDraftFacts?
     private var activePersistentMemoryProposal: ScribePersistentMemorySaveProposal?
@@ -800,6 +806,7 @@ final class ScribeCoordinator {
                             requestID: requestID, proposalID: proposal.token.id,
                             fact: proposal.record.text
                         ))
+                        scheduleMemoryDisplayExpiry(at: proposal.record.expiresAt, requestID: requestID)
                     case let .correct(oldFact, newFact):
                         let correction = try memory.prepareCorrection(
                             oldFact: oldFact, newFact: newFact,
@@ -812,6 +819,10 @@ final class ScribeCoordinator {
                             fact: correction.proposal.record.text,
                             replacingFact: correction.previous.text
                         ))
+                        scheduleMemoryDisplayExpiry(
+                            at: min(correction.previous.expiresAt, correction.proposal.record.expiresAt),
+                            requestID: requestID
+                        )
                     case .inspectCurrentDocument:
                         let facts = try memory.inspect(actionID: requestID, capture: capture)
                         let detail = facts.isEmpty
@@ -819,7 +830,8 @@ final class ScribeCoordinator {
                             : facts.map { "• \($0.text)" }.joined(separator: "\n\n")
                         let notice = ComposeSessionMemoryNotice(
                             requestID: requestID,
-                            title: "Saved facts for this document", detail: detail
+                            title: "Saved facts for this document", detail: detail,
+                            lifetime: facts.map(\.expiresAt).min().map { .init(source: .saved, expiresAt: $0) }
                         )
                         clearContext()
                         clearContent()
@@ -847,6 +859,9 @@ final class ScribeCoordinator {
                                 proposalID: proposal.token.id,
                                 factCount: proposal.activeFactCount, selectedFact: proposal.selectedRecord?.text
                             ))
+                            if let selected = proposal.selectedRecord {
+                                scheduleMemoryDisplayExpiry(at: selected.expiresAt, requestID: requestID)
+                            }
                         }
                     }
                 } catch let error as ComposePersistentMemoryRuntimeError
@@ -1048,7 +1063,8 @@ final class ScribeCoordinator {
                 requestID: review.requestID,
                 title: review.replacingFact == nil
                     ? "Saved for this document" : "Corrected for this document",
-                detail: "Saved on this Mac for up to 30 days: \(review.fact)"
+                detail: "Saved on this Mac for up to 30 days: \(review.fact)",
+                lifetime: .init(source: .saved, expiresAt: proposal.record.expiresAt)
             )
             clearContext()
             clearContent()
@@ -1128,8 +1144,36 @@ final class ScribeCoordinator {
         performanceRecorder?.mark(.reviewReady, actionID: requestID)
     }
 
+    // Notices intentionally release the capture and active request. Their
+    // display authority belongs to the visible state, never a later recording.
+    private func scheduleMemoryDisplayExpiry(at deadline: Date, requestID: UUID) {
+        let delay = max(0, deadline.timeIntervalSinceNow)
+        memoryDisplayExpiry = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard !Task.isCancelled, let self, self.state.requestID == requestID else { return }
+            switch self.state {
+            case .memoryNotice:
+                self.state = .idle
+            case .persistentMemoryProposal, .persistentMemoryForgetProposal:
+                self.failPersistentMemoryAction(requestID: requestID)
+            default:
+                break
+            }
+        }
+    }
+
+    func sessionMemoryDidInvalidate() {
+        if case let .memoryNotice(notice) = state, notice.lifetime?.source == .session {
+            state = .idle
+        } else if activeMemoryDraftFacts != nil {
+            invalidateMemoryBackedDraft(requestID: activeRequestID)
+        }
+    }
+
     func persistentMemoryDidInvalidate() {
-        if activePersistentDraftFacts != nil {
+        if case let .memoryNotice(notice) = state, notice.lifetime?.source == .saved {
+            state = .idle
+        } else if activePersistentDraftFacts != nil {
             invalidateMemoryBackedDraft(requestID: activeRequestID)
         } else if activePersistentMemoryProposal != nil || activePersistentForgetProposal != nil {
             guard let activeRequestID else { return }

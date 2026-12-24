@@ -3614,6 +3614,7 @@ final class AppModel: ObservableObject {
         } else {
             scribeSessionMemoryConsentController.updatePreferences(preferences)
         }
+        scribeCoordinator.sessionMemoryDidInvalidate()
     }
 
     /// Called only from the Settings confirmation after the retention and
