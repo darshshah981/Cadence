@@ -77,7 +77,41 @@ enum ShortcutExpansionService {
         protectedValues: [String] = [],
         editProse: ((String) -> String)? = nil
     ) -> String {
-        guard !shortcuts.isEmpty || editProse != nil else { return text }
+        expand(text, matcher: Matcher(shortcuts: shortcuts, bundleIdentifier: bundleIdentifier),
+               protectedValues: protectedValues, editProse: editProse)
+    }
+
+    struct Matcher: Sendable {
+        fileprivate let entries: [(PersonalShortcut, NSRegularExpression, Int)]
+
+        init(shortcuts: [PersonalShortcut], bundleIdentifier: String?, cancellable: Bool = false) {
+            var compiled: [(PersonalShortcut, NSRegularExpression, Int)] = []
+            for shortcut in shortcuts {
+                if cancellable && Task.isCancelled { break }
+                guard shortcut.isEnabled, shortcut.isValid else { continue }
+                let scopePriority: Int
+                switch shortcut.scope {
+                case .global: scopePriority = 0
+                case let .application(required):
+                    guard required == bundleIdentifier else { continue }
+                    scopePriority = 1
+                }
+                let trigger = shortcut.trigger.trimmingCharacters(in: .whitespacesAndNewlines)
+                let pattern = "(?<![\\p{L}\\p{N}_])\(NSRegularExpression.escapedPattern(for: trigger))(?![\\p{L}\\p{N}_])"
+                guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
+                    continue
+                }
+                compiled.append((shortcut, expression, scopePriority))
+            }
+            entries = compiled
+        }
+    }
+
+    static func expand(
+        _ text: String, matcher: Matcher, protectedValues: [String] = [],
+        editProse: ((String) -> String)? = nil
+    ) -> String {
+        guard !matcher.entries.isEmpty || editProse != nil else { return text }
         let protectedRanges = SpokenLiteralSpans.ranges(in: text) + protectedValues.flatMap { value -> [NSRange] in
             guard !value.isEmpty else { return [] }
             let pattern = NSRegularExpression.escapedPattern(for: value)
@@ -87,29 +121,9 @@ enum ShortcutExpansionService {
                 range: NSRange(text.startIndex..., in: text)
             ).map(\.range)
         }
-        let candidates = shortcuts
-            .filter { shortcut in
-                guard shortcut.isEnabled, shortcut.isValid else { return false }
-                switch shortcut.scope {
-                case .global:
-                    return true
-                case let .application(requiredBundleIdentifier):
-                    return requiredBundleIdentifier == bundleIdentifier
-                }
-            }
-            .flatMap { shortcut -> [Candidate] in
-                let trigger = shortcut.trigger.trimmingCharacters(in: .whitespacesAndNewlines)
-                let pattern = "(?<![\\p{L}\\p{N}_])\(NSRegularExpression.escapedPattern(for: trigger))(?![\\p{L}\\p{N}_])"
-                guard let expression = try? NSRegularExpression(pattern: pattern, options: [.caseInsensitive]) else {
-                    return []
-                }
-                let scopePriority: Int
-                switch shortcut.scope {
-                case .global:
-                    scopePriority = 0
-                case .application:
-                    scopePriority = 1
-                }
+        let candidates = matcher.entries
+            .flatMap { entry -> [Candidate] in
+                let (shortcut, expression, scopePriority) = entry
                 return expression.matches(
                     in: text,
                     range: NSRange(text.startIndex..., in: text)

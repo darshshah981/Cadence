@@ -819,6 +819,25 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func shortcutPreparationHonorsEditsAndRevocationDuringRecording() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Quick note")
+        func save(_ template: String) throws {
+            try fixture.personalization.save(.init(shortcuts: [
+                .init(trigger: "Quick note", template: template)
+            ], styleProfiles: []))
+        }
+        try save("Old expansion")
+        await fixture.coordinator.startDictation()
+        try save("Updated expansion")
+        await fixture.coordinator.finishDictation()
+        await fixture.coordinator.startDictation()
+        fixture.personalization.setSpokenShortcutsEnabled(false)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                == ["Updated expansion", "Quick note"])
+    }
+
+    @Test
     func disabledShortcutKeepsTriggerInDictationAndReenableExpandsIt() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Quick note")
         try fixture.personalization.save(.init(shortcuts: [

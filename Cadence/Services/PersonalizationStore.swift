@@ -18,6 +18,10 @@ final class PersonalizationStore {
 
     func load() -> PersonalizationLibrary {
         guard let data = defaults.data(forKey: key) else { return .empty }
+        return Self.decode(data)
+    }
+
+    private static func decode(_ data: Data) -> PersonalizationLibrary {
         guard let library = try? JSONDecoder().decode(PersonalizationLibrary.self, from: data),
               library.schemaVersion == PersonalizationLibrary.currentSchemaVersion else {
             personalizationLogger.error("Personalization library could not be loaded")
@@ -40,5 +44,49 @@ final class PersonalizationStore {
 
     func setSpokenShortcutsEnabled(_ enabled: Bool) {
         defaults.set(enabled, forKey: Self.spokenShortcutsEnabledKey)
+    }
+
+    /// One recording owns this work. Only the caller holding the same
+    /// preparation can reuse it, and only while its source still matches.
+    @MainActor
+    final class ShortcutPreparation {
+        fileprivate let source: Data
+        fileprivate let bundleIdentifier: String?
+        fileprivate var matcher: ShortcutExpansionService.Matcher?
+        private var work: Task<Void, Never>?
+
+        fileprivate init(source: Data, bundleIdentifier: String?) {
+            self.source = source
+            self.bundleIdentifier = bundleIdentifier
+            work = Task.detached(priority: .utility) { [weak self] in
+                guard !Task.isCancelled else { return }
+                let matcher = ShortcutExpansionService.Matcher(
+                    shortcuts: PersonalizationStore.decode(source).shortcuts,
+                    bundleIdentifier: bundleIdentifier, cancellable: true
+                )
+                guard !Task.isCancelled else { return }
+                await self?.publish(matcher)
+            }
+        }
+
+        private func publish(_ result: ShortcutExpansionService.Matcher) { matcher = result }
+        deinit { work?.cancel() }
+    }
+
+    @MainActor
+    func prepareShortcuts(for bundleIdentifier: String?) -> ShortcutPreparation? {
+        guard areSpokenShortcutsEnabled(), let source = defaults.data(forKey: key) else { return nil }
+        return ShortcutPreparation(source: source, bundleIdentifier: bundleIdentifier)
+    }
+
+    @MainActor
+    func shortcutMatcher(for bundleIdentifier: String?, prepared: ShortcutPreparation?) -> ShortcutExpansionService.Matcher {
+        guard areSpokenShortcutsEnabled(), let source = defaults.data(forKey: key) else {
+            return .init(shortcuts: [], bundleIdentifier: bundleIdentifier)
+        }
+        if let prepared, prepared.bundleIdentifier == bundleIdentifier,
+           prepared.source == source, let matcher = prepared.matcher { return matcher }
+        // A fast stop or settings edit must work without waiting on an old job.
+        return .init(shortcuts: Self.decode(source).shortcuts, bundleIdentifier: bundleIdentifier)
     }
 }

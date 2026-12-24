@@ -144,3 +144,28 @@ The 10-second case saved about 0.29 ms at the median. These warm measurements
 exclude recognition, capture, UI work and editor delivery. They establish no
 end-to-end speedup. Reverting the preprocessor file restores the scalar path
 without changing audio storage or settings.
+
+## Spoken shortcut preparation
+
+Run `bash tools/DictationPauseProbe/shortcuts.sh` from a checkout containing
+commit `dcfc104`. This optimized Swift probe uses the original expansion
+code from that commit and the current matcher with the same 50 synthetic
+shortcuts. It alternates order, warms both paths and compares UTF-8 output
+on every pair. The input includes overlapping global and app rules, quoted
+text and a path. It uses no microphone, clipboard, application or model.
+
+On an M1 Pro, 100 pairs produced identical bytes. Compiling the patterns
+during expansion took 24.440 ms median and 25.324 ms p95. With the matcher
+already prepared, expansion took 0.115 ms median and 0.149 ms p95.
+This isolates expansion after transcription. It excludes the background
+compilation cost, settings reads, speech recognition and delivery. It does
+not estimate the fraction of real recordings with a ready matcher.
+
+Dictation and Compose start preparation after the microphone opens. The
+main actor rechecks the enabled switch, app identifier and saved library
+bytes before using a result. If preparation is unfinished or the library
+changed, the current rules compile synchronously as before. Preparation
+does not change command authorization or send any templates to a provider
+by itself. The headless check `shortcutPreparationHonorsEditsAndRevocationDuringRecording`
+changes the library during one simulated recording and disables shortcuts
+during the next.

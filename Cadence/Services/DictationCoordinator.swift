@@ -133,9 +133,13 @@ final class DictationCoordinator {
     private var sessionStartedAt: Date?
     private var activeSessionID: String? {
         didSet {
-            if oldValue != activeSessionID { discardVocabulary() }
+            if oldValue != activeSessionID {
+                discardVocabulary()
+                shortcutPreparation = nil
+            }
         }
     }
+    private var shortcutPreparation: PersonalizationStore.ShortcutPreparation?
     private var vocabularyTask: Task<VocabularyPostProcessor.Editor?, Never>?
     private var activeTargetApplication: DictationTargetApplication?
     private var activeTargetCapture: ApplicationTargetCapture?
@@ -539,6 +543,7 @@ final class DictationCoordinator {
             activationFeedbackGate.handle(.listeningStarted)
             warmBackendForCurrentSession()
             prepareVocabularyIfNeeded()
+            shortcutPreparation = personalizationStore.prepareShortcuts(for: activeTargetApplication?.bundleIdentifier)
         } catch {
             guard !stoppedDuringStartup else { return }
             releaseVoiceSessionLease()
@@ -655,12 +660,12 @@ final class DictationCoordinator {
             )
             let personalizedText = ShortcutExpansionService.expand(
                 commandInterpretation.text,
-                bundleIdentifier: activeTargetApplication?.bundleIdentifier,
-                shortcuts: personalizationStore.areSpokenShortcutsEnabled()
-                    ? personalizationStore.load().shortcuts
-                    : [],
+                matcher: personalizationStore.shortcutMatcher(
+                    for: activeTargetApplication?.bundleIdentifier, prepared: shortcutPreparation
+                ),
                 editProse: finalEditor(for: commandInterpretation.text, vocabulary: editProse)
             )
+            shortcutPreparation = nil
             let polishResult = AppAwareTextPolisher.apply(
                 to: personalizedText,
                 configuration: transcriptionConfiguration,

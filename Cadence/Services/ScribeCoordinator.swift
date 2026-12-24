@@ -331,6 +331,7 @@ final class ScribeCoordinator {
     private var persistentMemoryContext: (any ComposePersistentMemoryContextServing)?
     private let sessionArbiter: VoiceSessionArbiter
     private let personalizationStore: PersonalizationStore
+    private var shortcutPreparation: PersonalizationStore.ShortcutPreparation?
     private let generationTimeout: Duration
     private let generationSoftWait: Duration
     private let noSpeechFeedbackDuration: Duration
@@ -657,6 +658,7 @@ final class ScribeCoordinator {
             state = .listening(requestID: requestID)
             performanceRecorder?.mark(.listening, actionID: requestID)
             guard let providerAction = activeProviderAction, !transcriptOnly else { return }
+            shortcutPreparation = personalizationStore.prepareShortcuts(for: capture.target.bundleIdentifier)
             // Style lookup happens after audio is live and is frozen for this
             // recording. A verified app choice overrides only its own fields.
             let appChoices = applicationWritingDefaults(applicationTarget)
@@ -702,6 +704,7 @@ final class ScribeCoordinator {
               let requestID = activeRequestID else { return }
 
         let runGeneration = generation
+        defer { if runGeneration == generation { shortcutPreparation = nil } }
         performanceRecorder?.mark(.stopRequested, actionID: requestID)
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
@@ -851,12 +854,13 @@ final class ScribeCoordinator {
             exactLiterals = normalized.exactLiterals
             let expandedTranscript = ShortcutExpansionService.expand(
                 normalized.text,
-                bundleIdentifier: capture.target.bundleIdentifier,
-                shortcuts: personalizationStore.areSpokenShortcutsEnabled()
-                    ? personalizationStore.load().shortcuts : [],
+                matcher: personalizationStore.shortcutMatcher(
+                    for: capture.target.bundleIdentifier, prepared: shortcutPreparation
+                ),
                 protectedValues: normalized.exactLiterals.map(\.value),
                 editProse: VocabularyPostProcessor.proseEditor(configuration: localTextConfiguration)
             )
+            shortcutPreparation = nil
             let protectedValues = normalized.exactLiterals.map(\.value)
             let writing: ScribeWritingDirectionParser.Result
             let authorizedTranscript: String
@@ -2615,6 +2619,7 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        shortcutPreparation = nil
         unsentRecovery = nil
         comparison = nil
         isTranscriptOnly = false
