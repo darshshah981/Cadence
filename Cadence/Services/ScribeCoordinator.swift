@@ -1233,9 +1233,12 @@ final class ScribeCoordinator {
         isPreparingPausedReview = true
         defer { isPreparingPausedReview = false }
         let revision = generation
+        // Returning to the same visible state does not restore an earlier review request.
+        let entryPresentation = presentationRevision
         do {
             try await contextService.prepareTarget()
-            guard !Task.isCancelled, generation == revision, state == entryState,
+            guard !Task.isCancelled, generation == revision, presentationRevision == entryPresentation,
+                  state == entryState,
                   recovery.pausedDraft == handle, lifetime.expiresAt > Date.now, sessionArbiter.activeKind == nil,
                   persistentMemoryContext === memory, memory.permitsLocalDraftUse else {
                 contextService.discardPreparedTarget()
@@ -1258,7 +1261,9 @@ final class ScribeCoordinator {
             presentRecoveredDraft(draft, requestID: id)
         } catch {
             contextService.discardPreparedTarget()
-            guard generation == revision, state == entryState else { return }
+            guard !Task.isCancelled, generation == revision, presentationRevision == entryPresentation,
+                  state == entryState, sessionArbiter.activeKind == nil,
+                  persistentMemoryContext === memory, memory.permitsLocalDraftUse else { return }
             guard recovery.pausedDraft == handle, handle.expiresAt > Date.now else {
                 state = .memoryNotice(.init(requestID: requestID, title: "Draft unavailable",
                     detail: "The paused draft is no longer available. Nothing was inserted."))
