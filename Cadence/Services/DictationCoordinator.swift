@@ -761,6 +761,9 @@ final class DictationCoordinator {
                 )
                 // A secure field must never enter the noneditable clipboard fallback.
                 guard assessment.reason != .secureTextRole else { throw CadenceError.secureDictationTarget }
+                guard assessment.reason != .accessibilityUnavailable else {
+                    throw CadenceError.accessibilityPermissionMissing
+                }
                 targetAssessment = assessment
                 copiesToClipboard = assessment.isDefinitelyNotEditable
                 dictationLogger.info(
@@ -797,7 +800,8 @@ final class DictationCoordinator {
                         }
                         let current = targetCapability.assessFocusedElement(for: capture)
                         guard current.reason != .secureTextRole else { throw CadenceError.secureDictationTarget }
-                        guard copiesToClipboard || !current.isDefinitelyNotEditable else {
+                        guard let targetAssessment,
+                              copiesToClipboard ? current == targetAssessment : current.permitsContinuation(from: targetAssessment) else {
                             throw ApplicationTargetAuthorityError.targetChanged
                         }
                     } else if !isClipboardOnlySession {
@@ -824,7 +828,7 @@ final class DictationCoordinator {
                 if !copiesToClipboard {
                     var acknowledged = 0
                     if !insertionText.isEmpty {
-                        guard let capture = activeTargetCapture else {
+                        guard let capture = activeTargetCapture, let targetAssessment else {
                             throw ApplicationTargetAuthorityError.noExternalTarget
                         }
                         // From this point even a thrown error may follow a partial write.
@@ -834,8 +838,7 @@ final class DictationCoordinator {
                             // A later poster failure has an unknown boundary.
                             stoppedAfterUTF16 = posted
                             try await targetAuthority.verify(capture)
-                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
-                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable else {
+                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
                             if let selectionPin {
@@ -845,11 +848,15 @@ final class DictationCoordinator {
                                         fieldIsCurrent: pinnedFieldIsCurrent
                                       ) else { throw CadenceError.insertionInterrupted }
                                 acknowledged = posted
-                            } else if pinnedFieldIsCurrent?() == false {
-                                throw ApplicationTargetAuthorityError.targetChanged
                             }
                             guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
                                   !Task.isCancelled else { throw CancellationError() }
+                            // Waiting for cursor progress can suspend. Sample capability
+                            // afterwards, immediately before releasing the next batch.
+                            guard targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
+                                  pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
+                                throw ApplicationTargetAuthorityError.targetChanged
+                            }
                             stoppedAfterUTF16 = nil
                         }
                         // A short post never reaches a between-batch check.
@@ -858,8 +865,8 @@ final class DictationCoordinator {
                         if selectionPin == nil {
                             try await targetAuthority.verify(capture)
                             guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
-                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
-                                  pinnedFieldIsCurrent?() != false else {
+                                  targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
+                                  pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
                                 throw CadenceError.insertionInterrupted
                             }
                         }
@@ -874,6 +881,13 @@ final class DictationCoordinator {
                               )
                         else {
                             throw wantsReturn ? CadenceError.returnSkipped : CadenceError.insertionInterrupted
+                        }
+                    }
+                    if !wantsReturn, selectionPin != nil, !insertionText.isEmpty {
+                        guard let capture = activeTargetCapture, let targetAssessment,
+                              targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
+                              pinnedFieldIsCurrent?() == true, targetAuthority.matchesCurrent(capture.process) else {
+                            throw CadenceError.insertionInterrupted
                         }
                     }
                     if wantsReturn {
@@ -907,6 +921,11 @@ final class DictationCoordinator {
                 feedbackService.playCompletionSound()
             } catch {
                 guard activeSessionID == sessionID else { return }
+                // The poster may detect permission loss after the coordinator
+                // returned from a checkpoint but before posting another scalar.
+                if case let GuardedTextInsertionError.stoppedBetweenBatches(offset) = error {
+                    stoppedAfterUTF16 = offset
+                }
                 if stoppedAfterUTF16 != nil {
                     let archived = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !insertionText.utf8.starts(with: archived.utf8)

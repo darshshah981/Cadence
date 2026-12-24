@@ -171,6 +171,14 @@ enum DictationTargetCapabilityAssessment: Equatable, Sendable {
         return false
     }
 
+    // An unknown custom editor can retain its guarded backup route. Loss
+    // of a previously known editing capability cannot silently enter it.
+    func permitsContinuation(from initial: Self) -> Bool {
+        guard reason != .accessibilityUnavailable, !isDefinitelyNotEditable else { return false }
+        if case .unknown = self { return self == initial }
+        return true
+    }
+
     var needsClipboardBackup: Bool {
         if case .unknown = self { return true }
         return false
@@ -419,6 +427,10 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
         }
         // A non-BMP scalar is a UTF-16 surrogate pair. Sending the halves as
         // separate key events lets editors observe invalid intermediate text.
+        // A held shortcut modifier must not turn a Unicode event into a
+        // keyboard command in the destination.
+        keyDown.flags = []
+        keyUp.flags = []
         let units = Array(String(scalar).utf16)
         units.withUnsafeBufferPointer { buffer in
             keyDown.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress!)
@@ -437,7 +449,7 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
 }
 
 final class TextInsertionService: TextInsertionServing {
-    private var lastInsertedText = ""
+    private var hasLastInsertion = false
     private let isAccessibilityTrusted: () -> Bool
     private let unicodePosterFactory: () throws -> any UnicodeScalarEventPosting
 
@@ -460,6 +472,7 @@ final class TextInsertionService: TextInsertionServing {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
         let poster = try unicodePosterFactory()
+        hasLastInsertion = false
         var posted = 0
         var postedUTF16Count = 0
         var previousWasLineBreak = false
@@ -481,6 +494,8 @@ final class TextInsertionService: TextInsertionServing {
                         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
                         checkpoint = postedUTF16Count
                         try await checkingContinuation(postedUTF16Count)
+                        try Task.checkCancellation()
+                        guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
                         checkpoint = nil
                         batchCount = 0
                         startNewBatch = false
@@ -498,13 +513,13 @@ final class TextInsertionService: TextInsertionServing {
             guard posted == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
             throw error
         }
-        lastInsertedText = text
+        hasLastInsertion = !text.isEmpty
     }
 
     func deleteLastInsertion() async throws {
-        guard !lastInsertedText.isEmpty else { return }
+        guard hasLastInsertion else { return }
         try postModifiedKeystroke(keyCode: 6, modifiers: .maskCommand)
-        lastInsertedText = ""
+        hasLastInsertion = false
     }
 
     @MainActor

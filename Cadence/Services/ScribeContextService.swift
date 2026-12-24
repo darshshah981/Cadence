@@ -614,6 +614,11 @@ final class ScribeContextService: ScribeContextServing {
         }
         // Short drafts never reach a between-batches callback. A lost target
         // after any post has an uncertain outcome, even for a single scalar.
+        guard !Task.isCancelled, activeCaptures[capture.id] != nil else {
+            throw ScribeContextError.insertionUnconfirmed
+        }
+        do { try validateCapability(for: capture.applicationTarget) }
+        catch { throw ScribeContextError.insertionUnconfirmed }
         guard !Task.isCancelled, activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
               (try? verifyTarget(for: capture)) == true,
               frontmostProcessIdentifier() == capture.target.processIdentifier else {
@@ -692,6 +697,8 @@ final class ScribeContextService: ScribeContextServing {
 
     private func validateCapability(for capture: ApplicationTargetCapture) throws {
         switch targetCapability.assessFocusedElement(for: capture) {
+        case .unknown(.accessibilityUnavailable):
+            throw ScribeContextError.accessibilityDenied
         case .editable, .unknown:
             // Unknown includes web editors such as Muse that expose an
             // AXButton with a cursor-text hint. It remains eligible for the
