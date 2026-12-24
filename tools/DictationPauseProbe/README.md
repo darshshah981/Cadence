@@ -58,7 +58,7 @@ The fast result assumes the pause pass already finished. At the time of this mea
 
 Compose and voice refinements use the existing **Transcribe during pauses** switch, which defaults to off. With silence trimming enabled and a warm recognizer, the Compose engine can start a local pass after 320 ms of quiet audio in the first 30 seconds. It waits at least five seconds between attempts. The optional pass never starts a download or sends words to a writing provider. Meetings and Dictation retain their separate scheduling.
 
-Calling the Dictation preview timer from Compose would add a second session lifecycle and infer silence from wall time even when audio delivery stalls. Instead the Compose engine counts captured frames after speech, starts the same bounded decoder task as Dictation, and keeps accepting audio. Only finalization can use its result. Changed decoder input, a failed early pass or different settings require a full pass. Speculative decoding can waste energy or delay the final pass when speech resumes. Disable the setting to restore release-only behavior, or remove the Compose initializer flag to roll back Compose independently.
+Calling the Dictation preview timer from Compose would add a second session lifecycle and infer silence from wall time even when audio delivery stalls. Instead the Compose engine counts captured frames after speech, starts the same bounded decoder task as Dictation, and keeps accepting audio. Only finalization can use its result. Changed decoder input, a failed early pass or different recognition settings require a full pass. Speculative decoding can waste energy or delay the final pass when speech resumes. Disable the setting to restore release-only behavior, or remove the Compose initializer flag to roll back Compose independently.
 
 Run the following with the same Debug build and cached model as above.
 
@@ -214,3 +214,25 @@ M1 Pro, 100 pairs per sample, in microseconds
 All four outputs matched. The final sample still needs whitespace cleanup
 and showed essentially unchanged median time. These measurements cover only
 formatting in memory. They exclude audio, transcription and editor delivery.
+
+### Updating a spelling while recording
+
+The speech engine retains only the model, decoding mode, trim and normalization
+options, and pause preview setting. Dictionary edits and filler preferences
+apply after recognition. Changing them clears a visible caption and requests
+a fresh preview at a pause. Long excerpts may stay blank until enough new
+speech arrives for the next preview. The original speech is still available
+for the final pass. Preview reuse remains opt-in.
+
+A simulated decoder received one call across a preview, a spelling change
+and release with identical audio. Changing the audio or switching to beam
+search took two calls. Editing the dictionary while a delayed final pass
+was running also returned the transcript in one call. A separate coordinator
+check saw the revised spelling in a refreshed caption and kept a later
+spoken date correction on delivery. The checks count calls and verify
+text using synthetic inputs. They do not measure latency with a live model.
+
+```sh
+nice -n 15 bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel \
+  --filter 'spellingEditReusesAudioAndKeepsAnInFlightFinal|newSpeechOrChangedConfigurationForcesAFullPass|provisionalPreviewCannotReplaceTheFinalCorrection'
+```

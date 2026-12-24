@@ -229,15 +229,20 @@ final class DictationCoordinator {
     }
 
     func updateTranscriptionConfiguration(_ configuration: TranscriptionConfiguration) async throws -> String {
-        if transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
-            !transcriptionConfiguration.vocabularyText.utf8.elementsEqual(configuration.vocabularyText.utf8) {
+        let editorChanged = transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
+            !transcriptionConfiguration.vocabularyText.utf8.elementsEqual(configuration.vocabularyText.utf8)
+        if editorChanged {
             // Avoid compiling every keystroke in the dictionary editor. The
             // next preview or final result will request the latest settings.
             discardVocabulary()
         }
         let previewChanged = transcriptionConfiguration.livePreviewEnabled != configuration.livePreviewEnabled
         transcriptionConfiguration = configuration
-        if previewChanged, state == .listening {
+        // Remove revoked spellings immediately. Restart only a visible
+        // caption so typing into the dictionary cannot start extra previews
+        // when there is no caption to refresh.
+        let refreshCaption = editorChanged && !latestPreview.composedText.isEmpty
+        if state == .listening, previewChanged || refreshCaption {
             stopPreviewLoop(resetWaveform: false)
             let mode = activeTriggerMode ?? .holdToTalk
             publishHUD(visualState: .recording(triggerMode: mode, showsHint: shouldShowHoldHint(for: mode)),

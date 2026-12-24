@@ -1177,6 +1177,14 @@ struct DictationCoordinatorTests {
         #expect(preview.composedText == lastHUD?.subtitle)
         let revision = preview.updating(with: "Call on Friday.")
         #expect(revision.confirmedText.isEmpty && revision.composedText == "Call on Friday.")
+        config.vocabularyText = "MEET: meet"
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        #expect(lastHUD?.showsSubtitle == false && lastHUD?.dictationPreview == nil)
+        let refresh = ContinuousClock.now + .seconds(3)
+        while lastHUD?.subtitle != "MEET on Thursday morning.", ContinuousClock.now < refresh {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        #expect(lastHUD?.subtitle == "MEET on Thursday morning.")
         config.livePreviewEnabled = false
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
         #expect(lastHUD?.showsSubtitle == false && lastHUD?.dictationPreview == nil)
@@ -1184,7 +1192,7 @@ struct DictationCoordinatorTests {
         fixture.audio.emit(3)
         await fixture.coordinator.finishDictation()
         #expect(fixture.engine.finishedSamples == [1, 2, 3])
-        #expect(fixture.insertion.values.first?.contains("Friday") == true)
+        #expect(fixture.insertion.values.first?.contains("MEET on Friday") == true)
     }
 
     @Test
@@ -2242,6 +2250,33 @@ struct DictationEarlyDecodeTests {
         #expect(result.reusedPreview)
         #expect(result.cleanedText == "Early draft")
         #expect(await spy.count == 1)
+    }
+
+    @Test
+    func spellingEditReusesAudioAndKeepsAnInFlightFinal() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        #expect(await engine.previewTranscript()?.composedText == "Early draft")
+        let revised = TranscriptionConfiguration(livePreviewEnabled: true, vocabularyText: "EARLY: early")
+        try await engine.updateConfiguration(revised)
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(result.reusedPreview)
+        #expect(await spy.count == 1)
+        #expect(VocabularyPostProcessor.apply(to: result.cleanedText, configuration: revised) == "EARLY draft")
+
+        let slow = SlowDecoder()
+        let finalEngine = WhisperKitTranscriptionEngine { try await slow.decode($0) }
+        try await finalEngine.startSession()
+        await finalEngine.appendAudio(speech)
+        let final = Task { try await finalEngine.finishSession(metrics: metrics) }
+        while await slow.started == 0 { await Task.yield() }
+        try await finalEngine.updateConfiguration(.init(vocabularyText: "Updated"))
+        let completed = try await final.value
+        #expect(completed.cleanedText == "First")
+        #expect(await slow.started == 1)
     }
 
     @Test

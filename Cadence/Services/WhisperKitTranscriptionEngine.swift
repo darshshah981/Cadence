@@ -75,7 +75,17 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             self.preparingModelName = nil
         }
 
-        self.configuration = configuration
+        // Only retain settings used by audio preparation, recognition and
+        // preview scheduling. A text edit must neither invalidate an exact
+        // audio match nor cancel an in-flight final decode. Personal words
+        // and command phrases stay with the caller that applies them.
+        self.configuration = TranscriptionConfiguration(
+            model: configuration.model,
+            decodingMode: configuration.decodingMode,
+            trimSilence: configuration.trimSilence,
+            normalizeAudio: configuration.normalizeAudio,
+            livePreviewEnabled: configuration.livePreviewEnabled
+        )
     }
 
     func isPrepared() async -> Bool {
