@@ -25,6 +25,45 @@ enum DictationFieldInspection {
     case pinned(isCurrent: @MainActor () -> Bool, readRange: @MainActor () -> NSRange?)
 }
 
+/// Both insertion paths observe only UTF-16 range metadata after posting.
+/// A pending selection can collapse once. It cannot reappear, move behind
+/// acknowledged text or jump past the end of the batch.
+struct InsertionCaretProgress {
+    enum Observation { case pending, confirmed, invalid }
+
+    // Front-load the first retry without increasing the number of reads or
+    // the total scheduled wait. Selected-text reads have a separate AX budget.
+    static let dictationDelays = [2, 6, 9, 9, 9, 9, 9, 9, 9, 9]
+    static let replacementDelays = [2, 10, 16, 22, 30]
+
+    private let original: NSRange
+    private let end: Int
+    private var floor: Int
+    private var selectionMayRemain: Bool
+
+    init?(original: NSRange, posted: Int, acknowledged: Int) {
+        guard original.location >= 0, original.location != NSNotFound,
+              original.length >= 0, original.length <= Int.max - original.location,
+              acknowledged >= 0, acknowledged <= posted,
+              posted < Int.max - original.location,
+              posted > 0 || original.length == 0 else { return nil }
+        self.original = original
+        end = original.location + posted
+        floor = original.location + acknowledged
+        selectionMayRemain = acknowledged == 0
+    }
+
+    mutating func observe(_ range: NSRange) -> Observation {
+        if range.length != 0 {
+            return selectionMayRemain && range == original ? .pending : .invalid
+        }
+        guard (floor...end).contains(range.location) else { return .invalid }
+        selectionMayRemain = false
+        floor = range.location
+        return floor == end ? .confirmed : .pending
+    }
+}
+
 /// Only use a range if the editor exposed it when recording started.
 /// Once pinned, a missing range is a failed check, not a weaker fallback.
 @MainActor
@@ -61,21 +100,23 @@ struct DictationSelectionPin {
     func awaitProgress(
         postedUTF16Count: Int, acknowledged: Int = 0, fieldIsCurrent: @MainActor () -> Bool
     ) async -> Bool {
-        guard let expected = expectedCaret(afterUTF16Count: postedUTF16Count),
-              acknowledged >= 0, acknowledged <= postedUTF16Count else { return false }
-        var floor = original.location + acknowledged
-        let deadline = ContinuousClock.now + .milliseconds(80)
-        repeat {
-            guard !Task.isCancelled, fieldIsCurrent(), let range = readRange() else { return false }
-            if range.length == 0, range.location == expected { return true }
-            if range.length == 0, (floor..<expected).contains(range.location) {
-                floor = range.location
-            } else if acknowledged != 0 || floor != original.location || range != original {
-                return false
+        guard var progress = InsertionCaretProgress(
+            original: original, posted: postedUTF16Count, acknowledged: acknowledged
+        ) else { return false }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .milliseconds(80))
+        var delays = InsertionCaretProgress.dictationDelays.makeIterator()
+        while !Task.isCancelled, fieldIsCurrent(), let range = readRange() {
+            switch progress.observe(range) {
+            case .confirmed: return true
+            case .invalid: return false
+            case .pending: break
             }
-            guard ContinuousClock.now < deadline else { return false }
-            do { try await Task.sleep(for: .milliseconds(8)) } catch { return false }
-        } while true
+            guard clock.now < deadline, let delay = delays.next() else { return false }
+            do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(delay)))) }
+            catch { return false }
+        }
+        return false
     }
 }
 

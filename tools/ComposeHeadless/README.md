@@ -327,9 +327,10 @@ The transcript remains available through Copy Last.
 Capturing the range after model startup would miss a selection change
 during that wait. Cadence samples the range with the original field before
 startup instead. This adds a local Accessibility lookup with a 10 ms
-messaging timeout. Only a requested Return after insertion can wait for
-a delayed caret. It polls at 8 ms intervals with an 80 ms deadline and
-revalidates after the asynchronous target check. These are provisional
+messaging timeout. Delivery checks the cursor after each batch and at the end of insertion.
+When an editor lags, the first retry waits 2 ms. Dictation retains its 80 ms
+polling deadline. A requested Return requires another check after verifying
+the target. These are provisional
 settings. The deadline does not bound time spent in a stalled system call.
 
 A pasted emoji can contain several Unicode scalars and UTF-16 units. The
@@ -385,6 +386,25 @@ Run the dictation-only suite with `--filter 'interruptedSpeechIsRecovered|extern
 Run the dictation-only suite with `--filter 'streamingDictationCannotFollow|editorCannotRewind|stableCheckpoints'`. The simulated poster moves the cursor after a 16-scalar prefix beginning with an emoji. That prefix occupies 17 UTF-16 units. Before the fix the remaining words were posted in all five unsafe cases. Now a cursor jump, a new selection, a missing range or stalled progress stops the remainder. Stable and delayed updates finish. A separate replay rejects movement behind an already observed position within the same batch and across batches.
 
 The check uses existing range metadata for ordinary dictation. It cannot revoke already queued events, detect every movement between observations or protect editors without range support. Compose keeps its separate field and selection validation. Each batch can wait for up to 80 ms of polling plus scheduling and Accessibility calls. Latency on real editors remains unmeasured.
+
+Dictation and selected-text replacement share the same cursor rules. An
+original selection can stay visible until it collapses. If the selection
+reappears, delivery stops even when the insertion point had only reached
+the beginning of the range. Both paths check immediately, then after 2 ms
+if needed. Subsequent waits spread the remaining 78 ms across at most nine
+more checks for Dictation and four for selection replacement. The latter
+also keeps its 200 ms overall budget for asynchronous Accessibility reads.
+Neither path reads document content to track cursor movement.
+
+Run the headless filter `delayedCaretKeepsEveryBatchInOrder` with
+`--dictation-only --no-parallel`. The synthetic editor reports one partial
+cursor position per batch followed by the expected position. A 256-scalar
+message with 16 emoji took 155.75 ms on the previous Debug build at
+`07c0c15` and 46.87 ms with earlier polling. Both runs took 32 range reads
+after capture and posted the same message. These are single observations
+of a simulated editor that catches up on the next read. A real editor may
+need more time and additional reads. The test does not measure operating
+system event delivery or establish that the editor accepted the text.
 
 ### Compose selection replacement
 

@@ -128,6 +128,43 @@ struct DictationCoordinatorTests {
     }
 
 
+    @Test
+    func delayedCaretKeepsEveryBatchInOrder() async throws {
+        let text = String(repeating: "🚀 fifteen chars!", count: 16)
+        let poster = DictationRecordingPoster()
+        let insertion = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        var acknowledged = 0
+        var reads = 0
+        let pin = try #require(DictationSelectionPin {
+            guard !poster.posted.isEmpty else { return NSRange(location: 5, length: 2) }
+            // The editor reports a partial prefix on the first read per batch.
+            reads += 1
+            let length = poster.posted.utf16.count
+            return NSRange(location: 5 + length - (reads.isMultiple(of: 2) ? 0 : 1), length: 0)
+        })
+        let start = ContinuousClock.now
+        try await insertion.insert(text) { count in
+            guard await pin.awaitProgress(postedUTF16Count: count, acknowledged: acknowledged,
+                                          fieldIsCurrent: { true }) else { throw CadenceError.insertionInterrupted }
+            acknowledged = count
+        }
+        let complete = await pin.awaitProgress(postedUTF16Count: text.utf16.count, acknowledged: acknowledged,
+                                                fieldIsCurrent: { true })
+        print("Simulated 16-batch delivery: \(start.duration(to: .now)), \(reads) range reads")
+        #expect(complete && poster.posted == text && reads == 32)
+    }
+
+    @Test
+    func collapsedSelectionCannotReappearWhileWaitingForEditor() async throws {
+        let original = NSRange(location: 8, length: 3)
+        var observations = [original, NSRange(location: 8, length: 0), original, NSRange(location: 24, length: 0)]
+        let pin = try #require(DictationSelectionPin {
+            observations.isEmpty ? nil : observations.removeFirst()
+        })
+        #expect(!(await pin.awaitProgress(postedUTF16Count: 16, fieldIsCurrent: { true })))
+        #expect(observations.count == 1)
+    }
+
     @Test(arguments: [true, false])
     func editorCannotRewindBehindAcknowledgedProgress(betweenBatches: Bool) async throws {
         var observations = [NSRange(location: 4, length: 0)]

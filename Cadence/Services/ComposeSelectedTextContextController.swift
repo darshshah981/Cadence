@@ -125,14 +125,15 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     }
 
     func replacementProgressReached(_ snapshot: ComposeContextSnapshot, posted: Int, acknowledged: Int) async -> Bool {
-        let (end, overflow) = snapshot.selectedRange.location.addingReportingOverflow(posted)
-        guard !overflow, end != NSNotFound, snapshot.selectedRange.isValid,
-              posted > 0, acknowledged >= 0, acknowledged <= posted else { return false }
-        var floor = snapshot.selectedRange.location + acknowledged
-        var selectionMayRemain = acknowledged == 0
+        guard posted > 0, snapshot.selectedRange.isValid,
+              var progress = InsertionCaretProgress(
+                original: NSRange(location: snapshot.selectedRange.location, length: snapshot.selectedRange.length),
+                posted: posted, acknowledged: acknowledged
+              ) else { return false }
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .milliseconds(200))
-        for attempt in 0..<6 {
+        var delays = InsertionCaretProgress.replacementDelays.makeIterator()
+        while true {
             guard !Task.isCancelled, self.snapshot == snapshot,
                   authorizationIsCurrent(for: snapshot) else { return false }
             let remaining = clock.now.duration(to: deadline)
@@ -143,19 +144,15 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
             guard let range = try? await reader.readSelectedRange(from: snapshot.target, budget: budget),
                   !Task.isCancelled, clock.now < deadline, self.snapshot == snapshot,
                   authorizationIsCurrent(for: snapshot), range.isValid else { return false }
-            if range.length == 0 && range.location == end { return true }
-            // Queued updates can advance within this batch, never rewind.
-            guard attempt < 5 else { return false }
-            if range.length == 0, (floor..<end).contains(range.location) {
-                floor = range.location
-                selectionMayRemain = false
-            } else if !selectionMayRemain || range != snapshot.selectedRange {
-                return false
+            switch progress.observe(NSRange(location: range.location, length: range.length)) {
+            case .confirmed: return true
+            case .invalid: return false
+            case .pending: break
             }
-            do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(16)))) }
+            guard let delay = delays.next() else { return false }
+            do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(delay)))) }
             catch { return false }
         }
-        return false
     }
 
     func compileRewrite(
