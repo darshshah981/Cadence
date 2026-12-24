@@ -1690,6 +1690,8 @@ final class HUDViewModel: ObservableObject {
 
     @Published var showCopyConfirmation = false
     @Published var dictionaryFeedback: DictionaryFeedback = .idle
+    @Published var dictionaryUndoID: UUID?
+    var onUndoDictionaryAddition: ((UUID) -> Void)?
     @Published private(set) var morphProgress = 1.0
     @Published private(set) var morphElapsed: TimeInterval = 0
     @Published private(set) var morphStartWidth = HUDMetrics.statusWidth

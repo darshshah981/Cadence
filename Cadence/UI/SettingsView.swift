@@ -1422,7 +1422,7 @@ struct DictionarySpellingForm: View {
     @State private var spelling = ""
     @State private var spoken = ""
     @State private var error: String?
-    @State private var confirmation: String?
+    @State private var savedAdditionID: UUID?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1497,15 +1497,25 @@ struct DictionarySpellingForm: View {
                 }
             } else {
                 Button {
-                    confirmation = nil
+                    savedAdditionID = nil
                     spoken = historySpelling ?? ""
                     expanded = true
                 } label: {
                     Label(historySpelling == nil ? "Add a spelling" : "Teach Cadence a spelling", systemImage: "plus")
                 }
                 .accessibilityIdentifier("dictionary-add-spelling")
-                if let confirmation {
-                    Text(verbatim: confirmation).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                if let addition = appModel.lastVocabularyAddition,
+                   historyItem == nil || savedAdditionID == addition.id {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        let scope = addition.applicationID.map { "for \($0) only" } ?? "for all apps and Compose"
+                        Text(verbatim: "Saved “\(addition.spelling)” \(scope).")
+                            .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 4)
+                        Button("Undo") { appModel.undoVocabularyAddition(addition.id) }
+                            .accessibilityLabel("Undo last saved spelling")
+                            .accessibilityIdentifier("dictionary-undo-addition")
+                    }
                 }
             }
         }
@@ -1513,7 +1523,7 @@ struct DictionarySpellingForm: View {
         .padding(12)
         .onChange(of: spelling) { _, _ in clearPreview() }
         .onChange(of: spoken) { _, _ in clearPreview() }
-        .onChange(of: historyItem) { _, _ in reset() }
+        .onChange(of: historyItem) { _, _ in savedAdditionID = nil; reset() }
         .onChange(of: destination) { _, _ in error = nil }
         .sheet(isPresented: $choosingApp) {
             InstalledApplicationPickerSheet(
@@ -1566,8 +1576,7 @@ struct DictionarySpellingForm: View {
         do {
             let updated = try VocabularyEntry.adding(spelling: spelling, spoken: spoken,
                 applicationID: destination?.bundleIdentifier, to: appModel.transcriptionConfiguration.vocabularyText)
-            appModel.setVocabularyText(updated)
-            confirmation = destination.map { "Saved for dictation in \($0.displayName)." } ?? "Saved for all apps."
+            savedAdditionID = appModel.saveVocabularyAddition(updated, applicationID: destination?.bundleIdentifier)
             reset()
         } catch VocabularyEntry.AdditionError.conflict(let name) where historySpelling != nil {
             error = "That wording already maps to “\(name)”. Edit it in Settings → Dictation → Dictionary."

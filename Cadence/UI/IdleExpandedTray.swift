@@ -85,6 +85,7 @@ struct IdleExpandedTray: View {
 
     @ViewBuilder
     private var dictionaryButton: some View {
+        let undoID = model.dictionaryUndoID
         Button(action: { model.requestAddToDictionary() }) {
             dictionaryButtonContent
         }
@@ -94,6 +95,10 @@ struct IdleExpandedTray: View {
         .accessibilityHint(dictionaryHelp)
         .help(dictionaryHelp)
         .contextMenu {
+            if let undoID {
+                Button("Undo Last Spelling Added Here") { model.onUndoDictionaryAddition?(undoID) }
+                Divider()
+            }
             Button("Add Selection for This App Only") { model.requestAddToDictionary(from: .currentApp) }
             Button("Add Selection for All Apps") { model.requestAddToDictionary() }
             Divider()
@@ -111,7 +116,7 @@ struct IdleExpandedTray: View {
         switch model.dictionaryFeedback {
         case .idle: return "Add a selected spelling for all apps. Right-click for this app only or to use copied text."
         case .capturing: return "Checking selection"
-        case .added: return "Spelling saved"
+        case .added: return "Spelling saved. Right-click to undo."
         case .nothingSelected: return "Select a word or phrase first."
         case .failed: return "Couldn’t add this spelling. Check the selection or edit the dictionary in Settings."
         }

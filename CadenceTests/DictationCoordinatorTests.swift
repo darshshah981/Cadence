@@ -358,6 +358,29 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func undoScopedSpellingRestoresGlobalRuleAndRejectsStaleActions() throws {
+        let original = "Zoe\u{308}\r\nNila: nee la\r\n"
+        let app = "com.example.Editor"
+        let updated = try VocabularyEntry.adding(spelling: "Neela", spoken: "nee la",
+                                                 applicationID: app, to: original)
+        let saved = VocabularyAddition(before: original, after: updated, applicationID: app)
+        #expect(saved.spelling == "Neela: nee la")
+        #expect(saved.applicationID == app)
+        func dictate(_ dictionary: String) -> String {
+            VocabularyPostProcessor.apply(to: "Ask nee la", configuration: .init(vocabularyText: dictionary),
+                                           bundleIdentifier: app)
+        }
+        #expect(dictate(updated) == "Ask Neela")
+        let restored = try #require(saved.restoring(saved.id, current: updated))
+        #expect(restored.utf8.elementsEqual(original.utf8))
+        #expect(dictate(restored) == "Ask Nila")
+        let newer = VocabularyAddition(before: original, after: updated, applicationID: app)
+        #expect(newer.restoring(saved.id, current: updated) == nil)
+        #expect(saved.restoring(saved.id, current: updated.precomposedStringWithCanonicalMapping) == nil)
+        #expect(saved.restoring(saved.id, current: updated + "\nOther") == nil)
+    }
+
+    @Test
     func historySpellingPreviewLeavesSavedWordsAndLiteralSpansAlone() throws {
         let original = "Um, Nila will ask Nina. Remind Nila. Keep “Nila” and https://example.test/Nila."
         let item = TranscriptHistoryItem(text: original)

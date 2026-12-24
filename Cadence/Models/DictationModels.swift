@@ -830,6 +830,30 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     }
 }
 
+/// One in-memory undo slot. A token from a stale menu cannot undo a newer
+/// addition, even if someone has recreated exactly the same dictionary.
+struct VocabularyAddition {
+    let id = UUID()
+    private let before: String
+    private let after: String
+    let spelling: String
+    let applicationID: String?
+
+    init(before: String, after: String, applicationID: String?) {
+        self.before = before
+        self.after = after
+        self.applicationID = applicationID
+        let line = after.suffix(from: after.lastIndex(where: \.isNewline).map { after.index(after: $0) } ?? after.startIndex)
+        let prefix = applicationID.map { "[app=\($0)] " } ?? ""
+        spelling = String(line.dropFirst(prefix.count))
+    }
+
+    func restoring(_ displayedID: UUID, current: String) -> String? {
+        guard id == displayedID, after.utf8.elementsEqual(current.utf8) else { return nil }
+        return before
+    }
+}
+
 struct VocabularyEntry: Equatable, Sendable {
     let canonical: String
     let aliases: [String]

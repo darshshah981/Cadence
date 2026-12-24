@@ -226,6 +226,7 @@ final class AppModel: ObservableObject {
     var copiedTranscriptID: UUID? { transcriptCopyFeedback.copiedID }
     private var transcriptCopyFeedbackTask: Task<Void, Never>?
     @Published private(set) var backendDescription = "Loading transcription backend"
+    @Published private(set) var lastVocabularyAddition: VocabularyAddition?
     @Published private(set) var transcriptionConfiguration: TranscriptionConfiguration
     @Published private(set) var analyticsEnabled: Bool
     @Published private(set) var showsShortcutDock: Bool
@@ -2483,7 +2484,35 @@ final class AppModel: ObservableObject {
         updateTranscriptionConfiguration { $0.pressEnterCommandPhrase = sanitized }
     }
 
+    @discardableResult
+    func saveVocabularyAddition(_ updated: String, applicationID: String?, fromTray: Bool = false) -> UUID {
+        let addition = VocabularyAddition(before: transcriptionConfiguration.vocabularyText, after: updated,
+                                          applicationID: applicationID)
+        setVocabularyText(updated)
+        lastVocabularyAddition = addition
+        if fromTray { hudController.viewModel.dictionaryUndoID = addition.id }
+        return addition.id
+    }
+
+    @discardableResult
+    func undoVocabularyAddition(_ id: UUID) -> Bool {
+        guard let previous = lastVocabularyAddition?.restoring(id, current: transcriptionConfiguration.vocabularyText)
+        else { return false }
+        setVocabularyText(previous)
+        return true
+    }
+
+    private func clearVocabularyUndo() {
+        lastVocabularyAddition = nil
+        hudController.viewModel.dictionaryUndoID = nil
+        if hudController.viewModel.dictionaryFeedback == .added {
+            dictionaryFeedbackTask?.cancel()
+            hudController.viewModel.dictionaryFeedback = .idle
+        }
+    }
+
     func setVocabularyText(_ vocabularyText: String) {
+        clearVocabularyUndo()
         analytics.track(
             "setting_changed",
             properties: [
@@ -2504,6 +2533,7 @@ final class AppModel: ObservableObject {
     }
 
     func resetToRecommendedPreset() {
+        clearVocabularyUndo()
         analytics.track("recommended_preset_reset")
         transcriptionConfiguration = TranscriptionConfiguration()
         persist(configuration: transcriptionConfiguration)
@@ -2796,7 +2826,7 @@ final class AppModel: ObservableObject {
                 finishDictionaryCapture(.failed)
                 return
             }
-            setVocabularyText(updatedVocabulary)
+            saveVocabularyAddition(updatedVocabulary, applicationID: capture.applicationID, fromTray: true)
             finishDictionaryCapture(.added)
         } catch {
             finishDictionaryCapture(.failed)
@@ -2967,6 +2997,10 @@ final class AppModel: ObservableObject {
                 copied = choice == .unsent ? self.copyTemporaryUnsentText(id) : self.copyTemporaryTranscript(id)
             }
             if copied { self.hudController.showCopyConfirmation() }
+        }
+
+        hudController.viewModel.onUndoDictionaryAddition = { [weak self] id in
+            _ = self?.undoVocabularyAddition(id)
         }
 
         hudController.onAddToDictionary = { [weak self] source in

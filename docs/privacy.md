@@ -710,7 +710,19 @@ spelling from the transcript. Check both fields and choose an app if the
 rule should apply only there. The default applies to all apps and Compose.
 Only **Save spelling** writes the dictionary entry. The transcript stays
 unchanged. Removing the history entry leaves the separate dictionary rule
-in place. To remove it, edit Settings → Dictation → Dictionary.
+in place.
+
+Use **Undo** beside the saved spelling in History or Settings → Dictation →
+Dictionary. For a selection or clipboard addition, you can also right-click
+the tray’s dictionary button and choose **Undo Last Spelling Added Here**.
+The tray receives only an identifier for undo. It never displays the saved
+words. Undo restores the dictionary exactly as it was before that addition,
+including any global rule an app-specific spelling overrode. Already written
+text stays as it was.
+
+Cadence keeps one undo step in memory until you change the dictionary,
+reset preferences or quit. To remove an older spelling, edit the corresponding
+line in **Custom words**.
 
 Cadence does not infer an app from history or provide these spellings as
 decoder hints. Future corrected text can be included in a writing request
