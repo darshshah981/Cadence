@@ -268,3 +268,11 @@ The simulation checks controller behavior, including stale ranges,
 replacement, delayed advancement and a second focus change. An authorized
 desktop session is still needed to measure device latency, platform range
 support and false skips in editors that transform text.
+
+## Cancelling dictation
+
+Run `bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel` after building. The coordinator tests suspend target lookup, engine startup, decoding and destination verification. They resume old work after cancellation and check microphone starts, history, clipboard ownership, typed text and the next recording.
+
+The menu uses the same session ID from startup through finalization. A cancellation invalidates that ID synchronously. The owner of a pending start finishes cleanup when the suspended operation returns. This prevents a late result from opening the microphone or clearing a newer session. It also means an unresponsive startup dependency can delay a retry. Simply cancelling a Swift task would rely on every dependency cooperating. Once insertion begins, the menu withdraws cancellation because the editor may already have accepted text.
+
+The next-key preference applies to toggle recording, including setup. An ordinary key during setup cancels the pending start. During recording it finishes the current dictation. Hold-to-talk keeps its release behavior. No new keyboard monitor or stored preference is required. The simulated checks do not establish live menu accessibility or OS event ordering.

@@ -168,6 +168,10 @@ struct MenuContentView: View {
     }
 
     private var headerStatus: MenuHeaderStatus {
+        if appModel.startingDictationID != nil {
+            return MenuHeaderStatus(text: "Starting dictation", color: FlowTheme.teal)
+        }
+
         if appModel.userFacingErrorMessage != nil {
             return MenuHeaderStatus(text: "Needs attention", color: FlowTheme.error)
         }

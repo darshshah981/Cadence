@@ -4,6 +4,68 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: [false, true], DictationTriggerMode.allCases)
+    func nextKeyDuringStartupHonorsTogglePreference(enabled: Bool, mode: DictationTriggerMode) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        var configuration = TranscriptionConfiguration()
+        configuration.tapStopsOnNextKeyPress = enabled
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(configuration)
+        fixture.engine.suspendStart = true
+        var pending: [String?] = []
+        fixture.coordinator.onStartupChange = { pending.append($0) }
+        let start = Task { await fixture.coordinator.startDictation(triggerMode: mode) }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while fixture.engine.startContinuation == nil && ContinuousClock.now < deadline { await Task.yield() }
+        let continuation = try #require(fixture.engine.startContinuation)
+        let id = fixture.coordinator.cancellableSessionID
+        fixture.hotkey.onAnyKeyPress?()
+        let shouldStop = enabled && mode == .tapToStartStop
+        #expect((fixture.coordinator.cancellableSessionID == nil) == shouldStop)
+        continuation.resume()
+        await start.value
+        #expect(id != nil)
+        #expect(pending == [id, nil])
+        #expect(fixture.audio.startCount == (shouldStop ? 0 : 1))
+        #expect(fixture.engine.cancelCount == (shouldStop ? 1 : 0))
+        if !shouldStop {
+            #expect(fixture.coordinator.cancellableSessionID == id)
+            await fixture.coordinator.finishDictation()
+        }
+        #expect(fixture.insertion.values.count == (shouldStop ? 0 : 1))
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test(arguments: [false, true])
+    func cancelDuringTargetLookupSuppressesLateFailureAndAllowsRetry(useMenu: Bool) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        var errors: [String] = []
+        fixture.coordinator.onError = { errors.append($0) }
+        var configuration = TranscriptionConfiguration()
+        configuration.tapStopsOnNextKeyPress = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(configuration)
+        fixture.authority.suspendThenThrow = true
+        let start = Task { await fixture.coordinator.startDictation() }
+        await fixture.authority.waitUntilCaptureSuspends()
+        let id = try #require(fixture.coordinator.cancellableSessionID)
+        if useMenu {
+            fixture.coordinator.cancelDictation(sessionID: id)
+        } else {
+            fixture.hotkey.onAnyKeyPress?()
+        }
+        #expect(fixture.coordinator.cancellableSessionID == nil)
+        fixture.authority.releaseCapture()
+        await start.value
+        #expect(errors.isEmpty)
+        #expect(fixture.engine.startCount == 0)
+        #expect(fixture.audio.startCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+        fixture.authority.suspendThenThrow = false
+        await fixture.coordinator.startDictation()
+        fixture.coordinator.cancelDictation(sessionID: id)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.count == 1)
+    }
+
     @Test(arguments: DictationTriggerMode.allCases)
     func cancelRecordingStopsOnceAndDiscardsAudio(mode: DictationTriggerMode) async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture())

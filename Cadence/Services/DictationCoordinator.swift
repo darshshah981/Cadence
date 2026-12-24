@@ -68,6 +68,7 @@ final class DictationCoordinator {
         static let holdHintCutoff = 3
     }
 
+    var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
     var onTranscript: ((String, String?) -> Void)?
@@ -104,12 +105,22 @@ final class DictationCoordinator {
     private var activeTriggerMode: DictationTriggerMode?
     private var stopTapDictationOnNextKeyPress = false
     private var startingMode: DictationTriggerMode?
+    private var startingSessionID: String? {
+        didSet { onStartupChange?(startingSessionID) }
+    }
     private var stoppedDuringStartup = false
+
+    private func stopPendingStart() {
+        guard startingMode != nil, !stoppedDuringStartup else { return }
+        stoppedDuringStartup = true
+        startingSessionID = nil
+    }
     private var audioStream: SpeechAudioStream?
     private var finalizingIngestion: Task<Bool, Never>?
 
     var cancellableSessionID: String? {
-        state == .listening || state == .finalizing ? activeSessionID : nil
+        if let startingSessionID { return startingSessionID }
+        return state == .listening || state == .finalizing ? activeSessionID : nil
     }
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
@@ -190,7 +201,7 @@ final class DictationCoordinator {
         }
 
         self.hotkeyService.onAnyKeyPress = { [weak self] in
-            Task { await self?.handleAnyKeyPress() }
+            self?.handleAnyKeyPress()
         }
     }
 
@@ -237,7 +248,7 @@ final class DictationCoordinator {
     private func handleHotkeyPress(_ action: HotkeyAction) async {
         if let startingMode, action != .scribe {
             if startingMode == .tapToStartStop {
-                stoppedDuringStartup = true
+                stopPendingStart()
             } else if action == .tapToStartStop {
                 self.startingMode = .tapToStartStop
             }
@@ -329,10 +340,18 @@ final class DictationCoordinator {
         }
     }
 
-    private func handleAnyKeyPress() async {
+    private func handleAnyKeyPress() {
         guard stopTapDictationOnNextKeyPress else { return }
-        guard activeTriggerMode == .tapToStartStop, state == .listening else { return }
-        await finishDictationIfNeeded()
+        if startingMode == .tapToStartStop {
+            stopPendingStart()
+            return
+        }
+        guard activeTriggerMode == .tapToStartStop, state == .listening,
+              let sessionID = activeSessionID else { return }
+        Task { [weak self] in
+            guard let self, self.activeSessionID == sessionID else { return }
+            await self.finishDictationIfNeeded()
+        }
     }
 
     private func beginDictationIfPossible(triggerMode: DictationTriggerMode) async {
@@ -345,8 +364,20 @@ final class DictationCoordinator {
         guard startingMode == nil else { return }
         startingMode = triggerMode
         stoppedDuringStartup = false
+        let sessionID = Self.makeAnalyticsSessionID()
+        startingSessionID = sessionID
         defer {
+            if startingSessionID != nil { startingSessionID = nil }
             startingMode = nil
+            if stoppedDuringStartup {
+                releaseVoiceSessionLease()
+                activeSessionID = nil
+                activeTriggerMode = nil
+                activeTargetApplication = nil
+                isClipboardOnlySession = false
+                state = .idle
+                transitionToLogoIdle()
+            }
             stoppedDuringStartup = false
         }
         do {
@@ -373,10 +404,7 @@ final class DictationCoordinator {
 
             do {
                 let targetCapture = try await targetAuthority.capture(source: .dictation)
-                guard !stoppedDuringStartup else {
-                    releaseVoiceSessionLease()
-                    return
-                }
+                guard !stoppedDuringStartup else { return }
                 switch targetCapability.inspectField(for: targetCapture) {
                 case .secure: throw CadenceError.secureDictationTarget
                 case let .pinned(check, readRange):
@@ -399,12 +427,8 @@ final class DictationCoordinator {
                 isClipboardOnlySession = true
             }
 
-            guard !stoppedDuringStartup else {
-                releaseVoiceSessionLease()
-                return
-            }
+            guard !stoppedDuringStartup else { return }
             activeTriggerMode = triggerMode
-            let sessionID = Self.makeAnalyticsSessionID()
             activeSessionID = sessionID
             let repeatedWithinTenSeconds = lastSuccessfulCompletionAt.map {
                 Date().timeIntervalSince($0) <= 10
@@ -425,13 +449,6 @@ final class DictationCoordinator {
             try await transcriptionEngine.startSession()
             guard !stoppedDuringStartup else {
                 await transcriptionEngine.cancelSession()
-                releaseVoiceSessionLease()
-                activeSessionID = nil
-                activeTriggerMode = nil
-                activeTargetApplication = nil
-                isClipboardOnlySession = false
-                state = .idle
-                transitionToLogoIdle()
                 return
             }
             // Model startup can suspend while the user moves into a password field.
@@ -484,6 +501,8 @@ final class DictationCoordinator {
 
             sessionStartedAt = Date()
             firstPreviewTracked = false
+            startingSessionID = nil
+            startingMode = nil
             state = .listening
             startPreviewLoop()
             publishHUD(
@@ -499,7 +518,9 @@ final class DictationCoordinator {
             activationFeedbackGate.handle(.listeningStarted)
             warmBackendForCurrentSession()
         } catch {
+            guard !stoppedDuringStartup else { return }
             releaseVoiceSessionLease()
+            activeSessionID = nil
             activeTriggerMode = nil
             activeTargetApplication = nil
             isClipboardOnlySession = false
@@ -523,7 +544,7 @@ final class DictationCoordinator {
 
     private func finishDictationIfNeeded() async {
         if startingMode != nil {
-            stoppedDuringStartup = true
+            stopPendingStart()
             return
         }
         guard state == .listening, let sessionID = activeSessionID else { return }
@@ -1030,6 +1051,11 @@ final class DictationCoordinator {
     @discardableResult
     func cancelDictation(sessionID: String) -> Task<Void, Never>? {
         guard cancellableSessionID == sessionID else { return nil }
+        if startingSessionID == sessionID {
+            // Startup owns any in-flight acquisition and releases it on return.
+            stopPendingStart()
+            return nil
+        }
         let listening = state == .listening
         activeSessionID = nil
         state = .finalizing

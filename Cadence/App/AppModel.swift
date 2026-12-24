@@ -122,6 +122,7 @@ final class AppModel: ObservableObject {
 
     @Published private(set) var permissionSetup = PermissionSetupProgress()
     @Published private(set) var permissions: PermissionsSnapshot
+    @Published private(set) var startingDictationID: String?
     @Published private(set) var state: DictationSessionState = .idle
     @Published private(set) var scribeState: ScribeSessionState = .idle
     @Published private(set) var scribeProviderReadiness: ScribeProviderReadiness = .setupRequired
@@ -2741,6 +2742,9 @@ final class AppModel: ObservableObject {
     }
 
     private func bindCoordinator() {
+        coordinator.onStartupChange = { [weak self] id in
+            self?.startingDictationID = id
+        }
         coordinator.onStateChange = { [weak self] state in
             guard let self else { return }
             self.state = state
