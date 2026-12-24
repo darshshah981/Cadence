@@ -18,6 +18,7 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
 
     @discardableResult
     func replaceContents(with text: String) -> Bool {
+        guard !text.isEmpty else { return false }
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         return pasteboard.setString(text, forType: .string)

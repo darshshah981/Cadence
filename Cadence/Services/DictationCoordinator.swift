@@ -238,8 +238,20 @@ final class DictationCoordinator {
         await finishDictationIfNeeded()
     }
 
+    // Revoke before the asynchronous configuration task can be coalesced.
+    // Switching back to the same phrase must not rearm an existing recording.
+    func updateReturnCommand(_ configuration: TranscriptionConfiguration) {
+        if transcriptionConfiguration.pressEnterCommandEnabled != configuration.pressEnterCommandEnabled ||
+            !transcriptionConfiguration.pressEnterCommandPhrase.utf8.elementsEqual(configuration.pressEnterCommandPhrase.utf8) {
+            returnPhraseAtStart = nil
+        }
+        transcriptionConfiguration.pressEnterCommandEnabled = configuration.pressEnterCommandEnabled
+        transcriptionConfiguration.pressEnterCommandPhrase = configuration.pressEnterCommandPhrase
+    }
+
     func updateTranscriptionConfiguration(_ configuration: TranscriptionConfiguration) async throws -> String {
         try Task.checkCancellation()
+        updateReturnCommand(configuration)
         configurationRevision &+= 1
         let revision = configurationRevision
         let editorChanged = transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
@@ -721,6 +733,15 @@ final class DictationCoordinator {
             let insertionText = commandInterpretation.shouldPressReturn
                 ? polishResult.text
                 : polishResult.insertionText
+            // A cleaned-away payload is not permission to submit whatever
+            // was already in the editor. Preserve the spoken words for review.
+            let commandOnly = commandInterpretation.shouldPressReturn && commandInterpretation.text.isEmpty
+            if insertionText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty && !commandOnly {
+                pendingTranscript = (transcript.cleanedText, nil)
+                failureNotice = .notInserted
+                if commandInterpretation.shouldPressReturn { throw CadenceError.returnSkipped }
+                throw WhisperEngineError.noTranscript
+            }
             let finalTranscriptLatency = Date().timeIntervalSince(transcriptReadyStartedAt)
             let wordCount = Self.wordCount(in: finalText)
 
@@ -745,6 +766,15 @@ final class DictationCoordinator {
                 dictationLogger.info(
                     "Cadence insertion target assessment=\(assessment.reason.rawValue, privacy: .public)"
                 )
+            }
+            if commandOnly {
+                // An empty clipboard backup is destructive, and an unpinned
+                // command cannot be delivered to a known, unchanged cursor.
+                guard !copiesToClipboard, targetAssessment?.supportsCommandReturn == true,
+                      let selectionPin, selectionPin.original.length == 0,
+                      pinnedFieldIsCurrent != nil, insertionText.isEmpty else {
+                    throw CadenceError.returnSkipped
+                }
             }
             state = .inserting
             pendingTranscript = nil
@@ -778,7 +808,7 @@ final class DictationCoordinator {
                     try Task.checkCancellation()
                 }
                 try verifyStartingField()
-                if copiesToClipboard || targetAssessment?.needsClipboardBackup == true {
+                if !insertionText.isEmpty && (copiesToClipboard || targetAssessment?.needsClipboardBackup == true) {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
                     guard clipboardGenerationAtStart == pasteboardWriter.changeCount else {
@@ -860,7 +890,8 @@ final class DictationCoordinator {
                               returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                               targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
                               selectionPin.matchesInsertion(of: insertionText),
-                              pinnedFieldIsCurrent(), !Task.isCancelled else {
+                              pinnedFieldIsCurrent(), targetAuthority.matchesCurrent(capture.process),
+                              activeSessionID == sessionID, !Task.isCancelled else {
                             throw CadenceError.returnSkipped
                         }
                         failureNotice = .checkEditor

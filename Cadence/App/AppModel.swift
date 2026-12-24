@@ -6575,6 +6575,7 @@ final class AppModel: ObservableObject {
             backendDescription = "Loading transcription backend"
             if lastError == SpeechModelSetupError(model: previous.model).localizedDescription { lastError = nil }
         }
+        coordinator.updateReturnCommand(next)
         transcriptionConfiguration = next
         scribeCoordinator.updateLocalTextConfiguration(next)
         persist(configuration: next, replacing: previous)
