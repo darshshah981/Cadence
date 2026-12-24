@@ -6,7 +6,28 @@ protocol AudioCaptureServing: AnyObject {
     func stopCapture() -> AudioCaptureSessionMetrics
 }
 
-final class AudioCaptureService: AudioCaptureServing {
+// Only dictation and Compose subscribe. Meeting capture owns its own lifecycle.
+protocol SpeechInterruptionObserving: AnyObject {
+    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void)
+}
+
+final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObserving {
+    private var configurationObserver: NSObjectProtocol?
+    private var interruption: (@Sendable () -> Void)?
+
+    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
+        interruption = handler
+        configurationObserver = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { _ in handler() }
+        // Cover a stop between engine.start() and registration.
+        if !engine.isRunning { handler() }
+    }
+
+    deinit {
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+    }
+
     private static let speechLevelThreshold = 0.008
     private static let prerollChunkLimit = 6
 
@@ -39,7 +60,11 @@ final class AudioCaptureService: AudioCaptureServing {
 
         let inputFormat = inputNode.outputFormat(forBus: 0)
         currentSampleRate = targetFormat.sampleRate
-        converter = AVAudioConverter(from: inputFormat, to: targetFormat)
+        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
+              let newConverter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
+            throw CadenceError.audioInputUnavailable
+        }
+        converter = newConverter
 
         inputNode.removeTap(onBus: 0)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
@@ -74,10 +99,14 @@ final class AudioCaptureService: AudioCaptureServing {
         }
 
         engine.prepare()
-        try engine.start()
+        do { try engine.start() } catch {
+            stopEngineIfNeeded()
+            throw error
+        }
     }
 
     func stopCapture() -> AudioCaptureSessionMetrics {
+        if let interruption, !engine.isRunning { interruption() }
         let duration = Date().timeIntervalSince(startDate ?? Date())
         stopEngineIfNeeded()
 
@@ -92,6 +121,11 @@ final class AudioCaptureService: AudioCaptureServing {
     }
 
     private func stopEngineIfNeeded() {
+        if let configurationObserver {
+            NotificationCenter.default.removeObserver(configurationObserver)
+            self.configurationObserver = nil
+        }
+        interruption = nil
         engine.inputNode.removeTap(onBus: 0)
         converter = nil
         prerollChunks.removeAll(keepingCapacity: true)
@@ -148,6 +182,29 @@ final class AudioCaptureService: AudioCaptureServing {
     }
 }
 
+// The engine posts on an internal queue. Record the interruption synchronously
+// so a key release already waiting on MainActor cannot commit partial speech.
+private final class SpeechInterruption: @unchecked Sendable {
+    private let lock = NSLock()
+    private var interrupted = false
+    private var closed = false
+
+    func signal() -> Bool {
+        lock.withLock {
+            guard !closed, !interrupted else { return false }
+            interrupted = true
+            return true
+        }
+    }
+
+    func close() -> Bool {
+        lock.withLock {
+            closed = true
+            return interrupted
+        }
+    }
+}
+
 /// One bounded FIFO per recording. Only the continuation crosses into the
 /// microphone callback. A late callback cannot write into a successor session.
 @MainActor
@@ -188,7 +245,13 @@ final class SpeechAudioStream {
         }
     }
 
-    func start(_ capture: any AudioCaptureServing) throws {
+    private let interruption = SpeechInterruption()
+    private(set) var wasInterrupted = false
+
+    func start(
+        _ capture: any AudioCaptureServing,
+        onInterruption: @escaping @MainActor (SpeechAudioStream) async -> Void
+    ) throws {
         try capture.startCapture { [continuation] chunk, level in
             if case .dropped = continuation.yield(Frame(chunk: chunk, level: level)) {
                 // Never finalize incomplete speech. A missing word may invert
@@ -196,9 +259,17 @@ final class SpeechAudioStream {
                 continuation.finish(throwing: Failure.overflow)
             }
         }
+        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [weak self, interruption] in
+            guard interruption.signal() else { return }
+            Task { @MainActor [weak self] in
+                guard let self else { return }
+                await onInterruption(self)
+            }
+        }
     }
 
     func close(cancel: Bool) -> Task<Bool, Never> {
+        wasInterrupted = interruption.close()
         continuation.finish()
         if cancel { consumer.cancel() }
         return consumer

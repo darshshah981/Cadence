@@ -4353,6 +4353,8 @@ final class AppModel: ObservableObject {
             return error.userMessage
         case let .voiceSessionBusy(kind):
             return "Stop the active \(kind.displayName) session before starting Compose."
+        case .captureInterrupted:
+            return "Microphone interrupted. Check for missing words or record again."
         case .transcriptionEmpty:
             return "Cadence did not hear a request. Record the request again or use Dictation."
         case .transcription:
@@ -4498,7 +4500,7 @@ final class AppModel: ObservableObject {
             failureRecovery: failureRecoveryOverride
                 ?? .providerRecovery(for: scribeCoordinator.providerFailure),
             transcriptOnly: scribeCoordinator.isTranscriptOnly,
-            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterProviderFailure
+            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterFailure
         )
 
         #if DEBUG
@@ -4730,7 +4732,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         notchViewModel.onReviewTranscript = { [weak self] in
-            guard let self, self.scribeCoordinator.canReviewLiteralAfterProviderFailure else { return }
+            guard let self, self.scribeCoordinator.canReviewLiteralAfterFailure else { return }
             self.scribeCoordinator.useLiteralTranscript()
         }
         notchViewModel.onRecordLocally = { [weak self] in
@@ -4967,7 +4969,7 @@ final class AppModel: ObservableObject {
         }
         switch fallback {
         case .transcriptionEmpty: return .transcriptionEmpty
-        case .transcription: return .transcriptionFailed
+        case .transcription, .captureInterrupted: return .transcriptionFailed
         case .context(.targetChanged): return .targetChanged
         case .context: return .insertionFailed
         case .provider(.offline): return .transportUnavailable

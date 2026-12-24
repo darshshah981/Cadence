@@ -4,6 +4,44 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: [true, false])
+    func interruptedSpeechIsRecoveredWithoutTypingOrReturn(releaseImmediately: Bool) async throws {
+        let words = "Review this press enter"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: words)
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        var recovered: [String] = []
+        var warning: String?
+        fixture.coordinator.onTranscript = { text, _ in recovered.append(text) }
+        fixture.coordinator.onError = { warning = $0 }
+        await fixture.coordinator.startDictation()
+        let interrupt = try #require(fixture.audio.interrupt)
+        fixture.audio.emit(7)
+        fixture.audio.emit(9)
+        interrupt()
+        interrupt()
+        if releaseImmediately { await fixture.coordinator.finishDictation() }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while warning == nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(warning == CadenceError.partialDictation.localizedDescription)
+        #expect(fixture.audio.stopCount == 1)
+        #expect(fixture.engine.finishedSamples == [7, 9])
+        #expect(recovered == [words])
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+
+        fixture.engine.transcript = "Fresh start"
+        await fixture.coordinator.startDictation()
+        interrupt()
+        await Task.yield()
+        fixture.audio.emit(11)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [11])
+        #expect(fixture.insertion.values.count == 1)
+    }
+
     @Test
     func longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery() async {
         let text = String(repeating: "review ", count: 20) + "confidential ending"
@@ -875,7 +913,12 @@ private final class DictationPermissionsFake: DictationPermissionsServing {
     func requestMicrophoneAccess() async -> Bool { true }
 }
 
-private final class DictationAudioFake: AudioCaptureServing {
+private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionObserving {
+    var interrupt: (@Sendable () -> Void)?
+    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
+        interrupt = handler
+    }
+
     private(set) var startCount = 0
     private(set) var stopCount = 0
     var handler: (@Sendable (AudioChunk, Double) -> Void)?

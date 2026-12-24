@@ -18,6 +18,7 @@ enum CadenceError: LocalizedError {
     case secureDictationTarget
     case returnSkipped
     case insertionInterrupted
+    case partialDictation
 
     var errorDescription: String? {
         switch self {
@@ -33,6 +34,8 @@ enum CadenceError: LocalizedError {
             return "A dictation session is already in progress."
         case .clipboardChanged:
             return "Clipboard changed — use Copy Last"
+        case .partialDictation:
+            return "Mic interrupted — use Copy Last to review"
         case .insertionInterrupted:
             return "Some text may be missing — check before pasting"
         case .returnSkipped:
@@ -448,7 +451,10 @@ final class DictationCoordinator {
             }
             audioStream = audio
             do {
-                try audio.start(audioCaptureService)
+                try audio.start(audioCaptureService) { [weak self] stream in
+                    guard let self, self.audioStream === stream else { return }
+                    await self.finishDictationIfNeeded()
+                }
             } catch {
                 _ = await audio.close(cancel: true).value
                 audioStream = nil
@@ -533,6 +539,7 @@ final class DictationCoordinator {
         stopPreviewLoop()
 
         let ingestion = audioStream?.close(cancel: false)
+        let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
         do {
             guard await ingestion?.value == true else {
@@ -566,6 +573,12 @@ final class DictationCoordinator {
             dictationLogger.info(
                 "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
             )
+            if interrupted {
+                let words = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
+                onTranscript?(words, activeSessionID)
+                throw CadenceError.partialDictation
+            }
             // Only the transcript can authorize Return. Saved macros and
             // vocabulary corrections can produce arbitrary text, never commands.
             let commandInterpretation = DictationCommandInterpreter.interpret(
@@ -1073,7 +1086,9 @@ final class DictationCoordinator {
     }
 
     private func humanizedHUDMessage(for raw: String) -> String {
-        if raw == CadenceError.insertionInterrupted.localizedDescription ||
+        if raw == CadenceError.partialDictation.localizedDescription ||
+            raw == CadenceError.audioInputUnavailable.localizedDescription ||
+            raw == CadenceError.insertionInterrupted.localizedDescription ||
             raw == CadenceError.returnSkipped.localizedDescription ||
             raw == CadenceError.clipboardChanged.localizedDescription ||
             raw == CadenceError.secureDictationTarget.localizedDescription { return raw }

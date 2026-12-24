@@ -71,6 +71,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case context(ScribeContextError)
     case voiceSessionBusy(VoiceSessionKind)
     case transcriptionEmpty
+    case captureInterrupted
     case transcription
     case literalRepair
     case missingSource
@@ -566,7 +567,10 @@ final class ScribeCoordinator {
                 self?.onAudioLevel?(level)
             }
             audioStream = audio
-            try audio.start(audioCaptureService)
+            try audio.start(audioCaptureService) { [weak self] stream in
+                guard let self, self.audioStream === stream else { return }
+                await self.finishRecording()
+            }
             state = .listening(requestID: requestID)
             performanceRecorder?.mark(.listening, actionID: requestID)
             guard let providerAction = activeProviderAction, !transcriptOnly else { return }
@@ -617,6 +621,7 @@ final class ScribeCoordinator {
         let runGeneration = generation
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
+        let endingStream = audioStream
         let complete = await finishAudioIngestion(cancel: false)
         guard runGeneration == generation else { return }
 
@@ -636,6 +641,21 @@ final class ScribeCoordinator {
                 return
             }
 
+            if endingStream?.wasInterrupted == true {
+                // Drop all generation and optional context before offering local
+                // recovery. Never interpret a partial recording as an action.
+                let recover = isTranscriptOnly || ComposePersistentMemoryCommand.parse(transcript) == nil
+                let wordsOnly = isTranscriptOnly
+                sessionMemoryContext?.clear(actionID: requestID)
+                persistentMemoryContext?.clear(actionID: requestID)
+                clearContent()
+                activeRequestID = requestID
+                isTranscriptOnly = wordsOnly
+                literalTranscript = recover ? transcript : nil
+                failure = .captureInterrupted
+                state = .failed(requestID: requestID, error: .invalidResult)
+                return
+            }
             literalTranscript = transcript
             if isTranscriptOnly {
                 publishLiteralReview(transcript, requestID: requestID)
@@ -1008,8 +1028,12 @@ final class ScribeCoordinator {
         )
     }
 
-    var canReviewLiteralAfterProviderFailure: Bool {
-        guard case .failed = state, case .provider = failure,
+    var canReviewLiteralAfterFailure: Bool {
+        switch failure {
+        case .provider, .captureInterrupted: break
+        default: return false
+        }
+        guard case .failed = state,
               !isRefining, reviewedResult == nil, activeCapture != nil,
               literalRecoveryTranscript?.isEmpty == false else { return false }
         return true
@@ -1283,7 +1307,10 @@ final class ScribeCoordinator {
                 self?.onAudioLevel?(level)
             }
             audioStream = audio
-            try audio.start(audioCaptureService)
+            try audio.start(audioCaptureService) { [weak self] stream in
+                guard let self, self.audioStream === stream else { return }
+                await self.finishRecording()
+            }
             state = .listening(requestID: session.origin.actionID)
         } catch {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { throw error }
@@ -1339,12 +1366,20 @@ final class ScribeCoordinator {
         let requestID = action.session.origin.actionID
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
+        let endingStream = audioStream
         let complete = await finishAudioIngestion(cancel: false)
         guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
         do {
             guard complete else {
                 await transcriptionEngine.cancelSession()
                 throw SpeechAudioStream.Failure.overflow
+            }
+            if endingStream?.wasInterrupted == true {
+                await transcriptionEngine.cancelSession()
+                guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
+                releaseVoiceLease()
+                finishRefinement(failure: .captureInterrupted)
+                return
             }
             let instruction = try await transcriptionEngine.finishSession(metrics: metrics)
                 .cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)

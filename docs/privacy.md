@@ -360,3 +360,15 @@ permissions still allow it. Check what arrived before copying or pasting.
 These are periodic checks. Focus can change between checks and the system
 may still deliver queued keystrokes. The checks cannot recall an event or
 confirm what another app accepted.
+
+### Interrupted speech
+
+When the microphone engine reports a configuration change or is found stopped
+at release, Dictation can still transcribe audio it already received. The
+partial text follows the ordinary Copy Last and transcript history settings.
+Cadence skips automatic typing, clipboard writes and spoken Return. Compose
+keeps recoverable words in the local session for explicit review or copying.
+It does not send the partial request to a writing provider or apply memory
+commands. An interrupted spoken revision leaves the previous draft intact.
+Audio queue overflow is handled separately because missing internal samples
+can change the meaning of a sentence. Cadence discards that recording.

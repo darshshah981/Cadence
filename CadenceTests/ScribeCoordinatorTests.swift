@@ -4,6 +4,67 @@ import Testing
 
 @MainActor
 struct ScribeCoordinatorTests {
+    @Test(arguments: [false, true])
+    func interruptedComposeRequiresExplicitReview(wordsOnly: Bool) async throws {
+        let provider = CapturingScribeProvider(resultText: "Must not run")
+        let fixture = ScribeCoordinatorFixture(provider: provider)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation(transcriptOnly: wordsOnly)
+        let interrupt = try #require(fixture.audio.interrupt)
+        interrupt()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .captureInterrupted)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.canReviewLiteralAfterFailure)
+        #expect(!coordinator.canRetryGeneration)
+        #expect(coordinator.activeProviderKind == nil)
+        #expect(fixture.arbiter.activeKind == nil)
+        await coordinator.retryGeneration()
+        coordinator.useLiteralTranscript()
+        #expect(coordinator.reviewedResult?.text == "Spoken request")
+        #expect(coordinator.isTranscriptOnly)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.isEmpty)
+    }
+
+    @Test
+    func interruptedMemoryCommandCannotBeUsedAsDraft() async throws {
+        let fixture = ScribeCoordinatorFixture(engine: StubScribeTranscriptionEngine(
+            text: "Cadence, remember for later that this project uses SwiftUI."
+        ))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        fixture.audio.interrupt?()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .captureInterrupted)
+        #expect(coordinator.literalRecoveryTranscript == nil)
+        coordinator.useLiteralTranscript()
+        #expect(coordinator.reviewedResult == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func interruptedRefinementPreservesDraftWithoutDispatch() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Hi Maya, the draft is ready.", "Unexpected edit"])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(
+            texts: ["Tell Maya the draft is ready.", "Remove the last sentence."]
+        ))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let original = try #require(coordinator.reviewedResult)
+        try await coordinator.beginRefinement()
+        fixture.audio.interrupt?()
+        let deadline = ContinuousClock.now + .seconds(2)
+        while coordinator.failure == nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(coordinator.failure == .captureInterrupted)
+        #expect(coordinator.reviewedResult == original)
+        #expect(coordinator.lastRefinementInstruction == nil)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
     @Test
     func overloadedComposeCaptureNeverDispatchesPartialSpeech() async throws {
         let provider = CapturingScribeProvider(resultText: "Must not run")
@@ -2095,7 +2156,7 @@ struct ScribeCoordinatorTests {
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         #expect(coordinator.failure == .provider(error))
-        #expect(coordinator.canReviewLiteralAfterProviderFailure)
+        #expect(coordinator.canReviewLiteralAfterFailure)
         #expect(coordinator.canRetryGeneration)
         coordinator.useLiteralTranscript()
         #expect(!coordinator.canRetryGeneration)
@@ -4694,7 +4755,12 @@ private final class StubScribeContextService: ScribeContextServing {
     func discardPreparedTarget() { discardPreparedTargetCount += 1 }
 }
 
-private final class StubAudioCaptureService: AudioCaptureServing {
+private final class StubAudioCaptureService: AudioCaptureServing, SpeechInterruptionObserving {
+    var interrupt: (@Sendable () -> Void)?
+    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
+        interrupt = handler
+    }
+
     var chunkCount = 1
     private(set) var isCapturing = false
     private(set) var startCount = 0

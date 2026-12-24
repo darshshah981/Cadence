@@ -86,3 +86,21 @@ For a dedicated future desktop trial measure focus-query time, p95 insertion
 time, partial output and wrong-field writes at several offsets inside each
 group. Include editors that rebuild Accessibility wrappers after a newline.
 Do not infer zero wrong-field writes from the simulated boundary tests.
+
+## Microphone interruptions
+
+The simulated capture services can signal a hardware interruption without
+accessing a microphone. Dictation tests cover a competing shortcut release,
+duplicate signals, draining queued samples, a phrase ending in “press enter”,
+and a late callback after the next recording starts. Compose tests cover
+ordinary and words-only review, a saved-memory command and an interrupted
+revision. These tests exercise the coordinators and per-recording signal.
+They do not exercise AVAudioEngine or establish hardware compatibility.
+
+For a separately authorized device trial, record synthetic speech and disconnect
+the active USB microphone mid-sentence. Check that Dictation offers Copy Last
+without typing, sending Return or changing the clipboard. Repeat in Compose
+and verify no generation starts. Interrupt a refinement and verify the original
+draft remains. Reconnect, record again and verify the new recording contains
+only new audio. Repeat with a Bluetooth route change. Record device and OS
+versions and outcomes without collecting speech or editor contents.
