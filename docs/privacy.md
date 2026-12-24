@@ -120,17 +120,18 @@ Cadence records audio only while you are using Dictation, Compose voice capture,
 
 With history saving enabled, Cadence stores dictation transcripts locally on your Mac so you can copy them again from the menu bar. When you successfully insert or copy an ordinary transcript-only Compose result, Cadence also stores the final composed text and its original dictation together in local Dictation history. This lets the history preview show the final result while the entry detail preserves both versions. Choosing an unpolished fallback stores it as an ordinary dictation rather than labeling it as composed. Selected-text rewrites are excluded, as described below. Meeting notes, saved meeting audio, transcripts, and summaries stay local on your Mac. Transcript text is not sent to analytics.
 
-If the selected writing provider cannot start, including when setup is
-incomplete, **Record words only** starts a new local transcription after an
-explicit click. Press the Compose shortcut to stop and review your words
-before inserting. This leaves the configured provider unchanged. The new
-recording skips writing providers, selection, fact retrieval, commands and
-shortcut expansion. The local speech model must already be available for
-disconnected use.
+Choose **Record words only** in the Cadence menu bar to review a local
+transcript before inserting it. This option is also available when a writing
+provider cannot start. Choose **Stop and review** or press the enabled
+Compose shortcut to finish. The recording skips writing providers, selected
+text, fact retrieval, commands and shortcut expansion. It leaves your
+provider settings unchanged. The speech model must already be available
+for disconnected use. Copying or inserting follows your history setting.
 
-If a writing provider fails during startup and your encrypted saved memory
-is already open, **Memory only** starts a separate local recording. Press
-the Compose shortcut to finish. This mode accepts saved fact commands for
+When encrypted saved memory is open, **Record saved memory command** in
+the menu bar starts a separate local recording. The startup recovery panel
+calls this option **Memory only**. Choose **Stop and review** or press the
+enabled Compose shortcut to finish. This mode accepts saved fact commands for
 the verified TextEdit document. You can inspect, save, correct or forget
 facts. Changes still require confirmation. It skips writing provider
 selection, writing defaults, selected text and shortcut expansion. Ordinary

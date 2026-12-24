@@ -53,6 +53,19 @@ private struct CadenceMenuBarMenu: View {
         }
         .keyboardShortcut("o")
 
+        ForEach(appModel.localRecordingActions, id: \.self) { action in
+            switch action {
+            case .recordWords:
+                Button("Record words only…") { appModel.performLocalRecordingAction(action) }
+                    .help("Transcribe on this Mac and review before inserting. No writing provider is used.")
+            case .recordMemory:
+                Button("Record saved memory command…") { appModel.performLocalRecordingAction(action) }
+                    .help("Use saved memory for this document without a writing provider.")
+            case .stop:
+                Button("Stop and review") { appModel.performLocalRecordingAction(action) }
+            }
+        }
+
         if let draft = appModel.keptComposeDraft {
             Menu("Paused Compose draft") {
                 Text("Available until " + draft.expiresAt.formatted(date: .omitted, time: .standard))

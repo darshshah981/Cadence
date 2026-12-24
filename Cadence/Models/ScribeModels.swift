@@ -343,3 +343,23 @@ enum ScribeSessionState: Equatable, Sendable {
         }
     }
 }
+
+/// A menu can stay open while the shortcut changes the recording. A stale
+/// Stop must never finish the next recording or opt it into writing.
+enum LocalRecordingMenuAction: Hashable, Sendable {
+    case recordWords, recordMemory, stop(UUID)
+
+    static func available(in state: ScribeSessionState, canStart: Bool,
+                          localRecording: Bool, memoryAvailable: Bool) -> [Self] {
+        switch state {
+        case let .listening(id) where localRecording:
+            return [.stop(id)]
+        case .idle, .succeeded, .cancelled, .failed(nil, _), .memoryNotice:
+            guard canStart else { return [] }
+            return memoryAvailable ? [.recordWords, .recordMemory] : [.recordWords]
+        default:
+            // Keep an unfinished review, proposal or recoverable failure intact.
+            return []
+        }
+    }
+}

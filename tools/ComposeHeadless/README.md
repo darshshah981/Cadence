@@ -839,6 +839,21 @@ the unrelated record and no prior correction in its superseded records.
 This uses temporary files and a test key backend. No migration is needed.
 
 
+### Local recording from the menu bar
+
+Choose **Record words only** before starting a writing request. With the
+saved-memory preview enabled and its store open, **Record saved memory
+command** is available separately. Neither action changes the provider
+selection. Use **Stop and review** to finish the displayed local recording.
+The menu bar icon also indicates microphone use during Compose and voice
+refinement.
+
+Run `--dictation-only --filter localRecordingMenuProtectsReviewsAndStopsOnlyTheDisplayedRecording`
+for the menu policy. It checks that a stale Stop cannot end a new recording,
+a current draft or recoverable failure stays protected, and an unopened
+store offers no saved-memory command. The coordinator checks below cover
+the speech path separately. Menu rendering and focus require a live session.
+
 ### Saved memory during a writing provider outage
 
 Run the full runner with

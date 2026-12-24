@@ -5,6 +5,26 @@ import Testing
 @MainActor
 struct ShortcutFeedbackTests {
     @Test
+    func localRecordingMenuProtectsReviewsAndStopsOnlyTheDisplayedRecording() {
+        func actions(_ state: ScribeSessionState, idle: Bool = true, local: Bool = false,
+                     memory: Bool = false) -> [LocalRecordingMenuAction] {
+            LocalRecordingMenuAction.available(in: state, canStart: idle, localRecording: local,
+                                               memoryAvailable: memory)
+        }
+        let id = UUID()
+        #expect(actions(.idle) == [.recordWords])
+        #expect(actions(.idle, memory: true) == [.recordWords, .recordMemory])
+        #expect(actions(.idle, idle: false).isEmpty)
+        #expect(actions(.failed(requestID: nil, error: .offline)) == [.recordWords])
+        #expect(actions(.failed(requestID: id, error: .offline)).isEmpty)
+        #expect(actions(.reviewing(.init(requestID: id, text: "Keep this."))).isEmpty)
+        let recording = ScribeSessionState.listening(requestID: id)
+        #expect(actions(recording, idle: false, local: true) == [.stop(id)])
+        #expect(actions(recording, idle: false).isEmpty)
+        #expect(!actions(.listening(requestID: UUID()), idle: false, local: true).contains(.stop(id)))
+    }
+
+    @Test
     func interruptedDictationMenuPinsBothChoicesToTheDisplayedResult() throws {
         let model = HUDViewModel()
         model.reduceMotionProvider = { true }

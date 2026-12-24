@@ -289,7 +289,7 @@ final class AppModel: ObservableObject {
     private let hudVisibilityController: HUDVisibilityController
     private var scribeReplacementCompleted = false
     private var hidesHUDForComposedDraftDiscard = false
-    private var activeScribeTriggerMode: DictationTriggerMode?
+    @Published private var activeScribeTriggerMode: DictationTriggerMode?
     private var isScribeReRecording = false
     private var scribeShortcutReleasePending = false
     private var interruptedScribeRefinement: ScribeRefinementInterruption?
@@ -1059,7 +1059,32 @@ final class AppModel: ObservableObject {
     }
 
     var isActivelyRecording: Bool {
-        state == .listening || meetingCaptureSession?.phase == .recording
+        if case .listening = scribeState { return true }
+        return state == .listening || meetingCaptureSession?.phase == .recording
+    }
+
+    var localRecordingActions: [LocalRecordingMenuAction] {
+        guard featureFlags.scribeEnabled else { return [] }
+        return LocalRecordingMenuAction.available(
+            in: scribeState,
+            canStart: isDictationIdle && voiceSessionArbiter.activeKind == nil
+                && activeScribeTriggerMode == nil && !isScribeReRecording && !scribeCoordinator.isPreparingPausedReview,
+            localRecording: activeScribeTriggerMode == .tapToStartStop
+                && (scribeCoordinator.isTranscriptOnly || scribeCoordinator.isRecordingMemoryCommand),
+            memoryAvailable: scribePersistentMemoryAvailable
+        )
+    }
+
+    func performLocalRecordingAction(_ action: LocalRecordingMenuAction) {
+        guard localRecordingActions.contains(action) else { return }
+        switch action {
+        case .recordWords:
+            beginScribe(triggerMode: .tapToStartStop, mode: .wordsOnly)
+        case .recordMemory:
+            beginScribe(triggerMode: .tapToStartStop, mode: .savedMemory)
+        case let .stop(id):
+            stopScribeRecording(expectedRequestID: id)
+        }
     }
 
     var activeShortcutSummary: String {
@@ -4133,6 +4158,10 @@ final class AppModel: ObservableObject {
 
     func showScribe() {
         guard featureFlags.scribeEnabled else { return }
+        if case .listening = scribeState, scribeCoordinator.isTranscriptOnly || scribeCoordinator.isRecordingMemoryCommand {
+            stopScribeRecording()
+            return
+        }
         guard revalidateAdaptiveScribeReaders() else { return }
         switch scribeState {
         case .idle, .succeeded, .cancelled, .failed, .memoryNotice:
@@ -4190,8 +4219,12 @@ final class AppModel: ObservableObject {
     }
 
     private func beginScribe(triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing) {
-        guard !isScribeReRecording, !scribeCoordinator.isPreparingPausedReview else { return }
-        guard revalidateAdaptiveScribeReaders() else { return }
+        guard activeScribeTriggerMode == nil, !isScribeReRecording,
+              !scribeCoordinator.isPreparingPausedReview else { return }
+        // Local modes never resolve a writing provider. Keep the separate
+        // saved-memory rollout, open-store and document checks in force.
+        guard mode != .writing || revalidateAdaptiveScribeReaders() else { return }
+        guard mode != .savedMemory || scribePersistentMemoryAvailable else { return }
 
         let startupID = UUID()
         let historyPermit = historyRetention.permit
@@ -4228,7 +4261,9 @@ final class AppModel: ObservableObject {
                     await self.scribeProviderV2Controller.reloadReadiness()
                     self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
                 }
-                self.scribePerformanceRecorder.mark(.providerPreflightCompleted, actionID: startupID)
+                if mode == .writing {
+                    self.scribePerformanceRecorder.mark(.providerPreflightCompleted, actionID: startupID)
+                }
                 try await self.scribeTranscriptionEngine.updateConfiguration(self.transcriptionConfiguration)
                 self.scribePerformanceRecorder.mark(.transcriptionConfigured, actionID: startupID)
                 try await self.scribeCoordinator.beginDirectDictation(
@@ -4300,11 +4335,14 @@ final class AppModel: ObservableObject {
         )
     }
 
-    private func stopScribeRecording() {
+    private func stopScribeRecording(expectedRequestID: UUID? = nil) {
+        guard case let .listening(id) = scribeState,
+              expectedRequestID == nil || expectedRequestID == id else { return }
         activeScribeTriggerMode = nil
         scribeShortcutReleasePending = false
         Task { @MainActor [weak self] in
-            await self?.scribeCoordinator.finishRecording()
+            guard let self, self.scribeCoordinator.state == .listening(requestID: id) else { return }
+            await self.scribeCoordinator.finishRecording()
         }
     }
 
@@ -4838,14 +4876,15 @@ final class AppModel: ObservableObject {
             return
         }
 
-        let memoryOnly = scribeCoordinator.isRecordingMemoryCommand
+        let localLabel = scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
+            : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac" : "")
         hudController.update(with: HUDState(
             visualState: visualState,
-            subtitle: memoryOnly ? "Saved memory only" : "",
+            subtitle: localLabel,
             level: scribeAudioLevel,
             waveformLevels: scribeWaveformLevels,
             isVisible: true,
-            showsSubtitle: memoryOnly
+            showsSubtitle: !localLabel.isEmpty
         ))
     }
 
@@ -4900,6 +4939,12 @@ final class AppModel: ObservableObject {
             if self.scribeCoordinator.screenContextReviewCandidate == nil {
                 self.scribeScreenDraftReviewController.cancel()
             }
+            // Cancellation and capture interruption may leave listening
+            // without a shortcut release. Retire only that recording's trigger.
+            if case .listening = self.scribeState, self.scribeState != state {
+                self.activeScribeTriggerMode = nil
+                self.scribeShortcutReleasePending = false
+            }
             self.scribeState = state
             if case .transcribing = state,
                self.interruptedScribeRefinement == nil {
@@ -4911,8 +4956,13 @@ final class AppModel: ObservableObject {
             if case .reviewing = state,
                let instruction = self.scribeCoordinator.lastRefinementInstruction,
                ScribeDraftRefinementPolicy.comparisonCommand(instruction) != nil || ScribeFigureRestoration.parse(instruction) != nil { return }
+            // Resolve attribution now, before another action can change the
+            // configured provider. A transcript review is never a generation.
+            let provider = self.scribeCoordinator.activeProviderKind
+            if provider == nil, case .reviewing = state { return }
+            let attribution = provider.map(Self.diagnosticProviderForKind) ?? .none
             Task { @MainActor [weak self] in
-                await self?.recordScribeState(state)
+                await self?.recordScribeState(state, provider: attribution)
             }
         }
         scribeCoordinator.onAudioLevel = { [weak self] level in
@@ -5158,32 +5208,32 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    private func recordScribeState(_ state: ScribeSessionState) async {
+    private func recordScribeState(_ state: ScribeSessionState, provider: ScribeDiagnosticProvider) async {
         let event: ScribeDiagnosticEvent?
         switch state {
         case .listening:
             event = ScribeDiagnosticEvent(
                 kind: .captureCompleted,
                 phase: .capture,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .success,
-                appAdaptationEnabled: scribeAppAdaptationEnabled
+                appAdaptationEnabled: provider != .none && scribeAppAdaptationEnabled
             )
         case .transcribing:
             event = ScribeDiagnosticEvent(
                 kind: .transcriptionStarted,
                 phase: .transcription,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .success
             )
         case .generating:
             event = ScribeDiagnosticEvent(
                 kind: .generationStarted,
                 phase: .generation,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .success,
                 attempt: .first,
-                appAdaptationEnabled: scribeAppAdaptationEnabled
+                appAdaptationEnabled: provider != .none && scribeAppAdaptationEnabled
             )
         case .generatingSlow:
             event = nil
@@ -5191,7 +5241,7 @@ final class AppModel: ObservableObject {
             event = ScribeDiagnosticEvent(
                 kind: .generationCompleted,
                 phase: .generation,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .success,
                 attempt: .first
             )
@@ -5199,7 +5249,7 @@ final class AppModel: ObservableObject {
             event = ScribeDiagnosticEvent(
                 kind: .insertionVerificationCompleted,
                 phase: .insertion,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: scribeCoordinator.failure == .context(.insertionUnconfirmed)
                     ? .insertionFailed : .targetChanged
             )
@@ -5207,21 +5257,21 @@ final class AppModel: ObservableObject {
             event = ScribeDiagnosticEvent(
                 kind: .insertionAttemptCompleted,
                 phase: .insertion,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .insertionAttempted
             )
         case .cancelled:
             event = ScribeDiagnosticEvent(
                 kind: .reviewFallbackChosen,
                 phase: .review,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: .cancelled
             )
         case .failed:
             event = ScribeDiagnosticEvent(
                 kind: .generationCompleted,
                 phase: .generation,
-                provider: diagnosticProvider,
+                provider: provider,
                 outcome: Self.diagnosticOutcome(
                     for: scribeCoordinator.providerFailure,
                     fallback: scribeCoordinator.failure
@@ -5248,14 +5298,17 @@ final class AppModel: ObservableObject {
     }
 
     private var diagnosticProvider: ScribeDiagnosticProvider {
-        switch configuredScribeProviderKind {
+        if let configuredScribeProviderKind { return Self.diagnosticProviderForKind(configuredScribeProviderKind) }
+        if case .ready(.legacyLocal) = scribeProviderReadiness { return .legacyLocal }
+        return .none
+    }
+
+    private static func diagnosticProviderForKind(_ kind: ScribeProviderKind) -> ScribeDiagnosticProvider {
+        switch kind {
         case .openAIDirect, .openRouter: return .none
         case .deepSeek: return .deepSeek
         case .advanced: return .advanced
         case .legacyLocal: return .legacyLocal
-        case nil:
-            if case .ready(.legacyLocal) = scribeProviderReadiness { return .legacyLocal }
-            return .none
         }
     }
 
