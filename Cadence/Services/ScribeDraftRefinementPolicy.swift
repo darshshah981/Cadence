@@ -112,13 +112,23 @@ enum ScribeDraftRefinementPolicy {
             where !restrictions.contains(restriction) {
             restrictions.append(restriction)
         }
+        var defaults = originalRequest.effectiveWritingDefaults
+        if !defaults.isEmpty {
+            let original = ScribeWritingDirectionParser.parse(
+                originalRequest.spokenTranscript, protectedValues: originalRequest.exactLiterals.map(\.value)
+            )
+            let blocked = session.currentVersion.overriddenDefaults.union(
+                ComposePreferenceResolver.overriddenFields(original.request.writingDirections)
+            )
+            defaults.removeAll { blocked.contains($0.field) }
+        }
         return ScribeDraftRefinementRequest(
             token: token,
             baseDraft: session.currentVersion.text,
             exactLiterals: literals,
             recipientRestrictions: restrictions,
             protectedText: protectedText(in: session.currentVersion.text, instruction: token.instruction.utterance),
-            writingDefaults: originalRequest.effectiveWritingDefaults
+            writingDefaults: defaults
         )
     }
 

@@ -87,10 +87,15 @@ final class ScribeDraftRevisionStore {
     private func append(to session: ScribeDraftRevisionSession, text: String, source: ScribeDraftRevisionSource,
                         instruction: ScribeDraftRevisionInstruction?) -> ScribeDraftRevisionSession {
         var versions = Array(session.versions.prefix(session.currentVersionIndex + 1))
+        var overrides = session.currentVersion.overriddenDefaults
+        if let instruction {
+            let parsed = ScribeWritingDirectionParser.parse(instruction.utterance)
+            overrides.formUnion(ComposePreferenceResolver.overriddenFields(parsed.request.writingDirections))
+        }
         versions.append(.init(
             // A new branch after Undo must not inherit a discarded draft's spoken number.
             id: UUID(), ordinal: session.versions.last!.ordinal + 1, text: text,
-            source: source, revisionInstruction: instruction
+            source: source, revisionInstruction: instruction, overriddenDefaults: overrides
         ))
         if versions.count > maximumVersionsPerSession {
             versions.removeFirst(versions.count - maximumVersionsPerSession)

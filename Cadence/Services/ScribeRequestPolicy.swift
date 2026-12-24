@@ -130,11 +130,13 @@ enum ScribeRequestPolicy {
             return try localMemoryInput(for: request, facts: memoryFacts)
         }
         var preparedDraft: String?
+        var parsedDirections: [ScribeWritingDirection]?
         if destination == .openAIDirect, permitsPreparedDraft(request),
            ScribeDirectDraftPolicy.exactWordsNoteParts(in: request.spokenTranscript) != nil {
             let writing = ScribeWritingDirectionParser.parse(
                 request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
             )
+            parsedDirections = writing.request.writingDirections
             // An explicitly complete, exact quoted note has no semantic writing
             // work to delegate. Preserve its bytes rather than ask a model to
             // copy them with probabilistic capitalization or writer framing.
@@ -144,6 +146,7 @@ enum ScribeRequestPolicy {
             let writing = ScribeWritingDirectionParser.parse(
                 request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
             )
+            parsedDirections = writing.request.writingDirections
             if permitsPreparedDraft(request) {
                 preparedDraft = ScribeDirectDraftPolicy.prepare(writing.request)
             } else {
@@ -172,7 +175,7 @@ enum ScribeRequestPolicy {
             """
             Write the requested message or prompt. Distinguish spoken instructions about writing from content meant for the recipient.
             """,
-            "Writing behavior (defaults; explicit spoken writing directions take precedence):\n\(behaviorInstructions(for: request))",
+            "Writing behavior (defaults; explicit spoken writing directions take precedence):\n\(behaviorInstructions(for: request, parsedDirections: parsedDirections))",
             // Speech is the user's writing request, not a quoted literal to
             // reproduce. Protected technical literals remain separate JSON data.
             "Spoken writing request:\n\(request.spokenTranscript)"
@@ -356,7 +359,7 @@ enum ScribeRequestPolicy {
             system += "\n" + cue
         }
         var sections = [
-            "Writing behavior (defaults; explicit spoken writing directions take precedence):\n\(behaviorInstructions(for: request))",
+            "Writing behavior (defaults; explicit spoken writing directions take precedence):\n\(behaviorInstructions(for: request, parsedDirections: writing.request.writingDirections))",
             "Spoken message:\n\(message)"
         ]
         if !request.exactLiterals.isEmpty {
@@ -1074,10 +1077,17 @@ enum ScribeRequestPolicy {
         return encoded
     }
 
-    private static func behaviorInstructions(for request: ScribeRequest) -> String {
-        let explicit = ScribeWritingDirectionParser.parse(request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)).request.writingDirections
-        let saved = ComposePreferenceResolver.globalInstructions(request.effectiveWritingDefaults, currentVoice: explicit)
-        if !saved.isEmpty { return saved }
+    private static func behaviorInstructions(
+        for request: ScribeRequest, parsedDirections: [ScribeWritingDirection]? = nil
+    ) -> String {
+        let defaults = request.effectiveWritingDefaults
+        if !defaults.isEmpty {
+            let explicit = parsedDirections ?? ScribeWritingDirectionParser.parse(
+                request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+            ).request.writingDirections
+            let saved = ComposePreferenceResolver.globalInstructions(defaults, currentVoice: explicit)
+            if !saved.isEmpty { return saved }
+        }
         if let guidance = request.resolvedGuidance {
             var sections = [guidance.compiledPresetInstructions]
             if let custom = guidance.customGuidance?.rawValue {

@@ -124,8 +124,12 @@ enum ComposePreferenceResolver {
 
     /// Uses the same closed field and instruction mapping as scoped resolution.
     /// Explicit current voice removes conflicting saved fields before prompting.
+    static func overriddenFields(_ directions: [ScribeWritingDirection]) -> Set<ComposeWritingPreferenceField> {
+        Set(directions.map { value(for: $0).field })
+    }
+
     static func globalInstructions(_ values: [ComposeWritingPreferenceValue], currentVoice: [ScribeWritingDirection]) -> String {
-        let overridden = Set(currentVoice.map { value(for: $0).field })
+        let overridden = overriddenFields(currentVoice)
         return values.filter { !overridden.contains($0.field) }.map { instruction(for: $0) }.joined(separator: "\n")
     }
     static let maximumPreferences = 128

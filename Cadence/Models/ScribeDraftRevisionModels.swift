@@ -31,6 +31,9 @@ struct ScribeDraftVersion: Equatable, Identifiable, Sendable {
     let text: String
     let source: ScribeDraftRevisionSource
     let revisionInstruction: ScribeDraftRevisionInstruction?
+    // Store only the fields superseded on this branch. This survives eviction
+    // of an older edit without replaying discarded words into later prompts.
+    var overriddenDefaults: Set<ComposeWritingPreferenceField> = []
 }
 
 struct ScribeDraftRevisionToken: Equatable, Identifiable, Sendable {
