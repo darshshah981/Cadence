@@ -295,6 +295,7 @@ final class AppModel: ObservableObject {
     private let meetingDetectionService = MeetingDetectionService()
     private var googleCalendarConfiguration: GoogleCalendarOAuthConfiguration?
     private let defaults: UserDefaults
+    private let historyWriter: TranscriptHistoryWriter
     private let personalizationStore: PersonalizationStore
     private let onboardingProgressStore: OnboardingProgressStore
     private var cancellables = Set<AnyCancellable>()
@@ -337,6 +338,8 @@ final class AppModel: ObservableObject {
             initialScribeBinding.isEnabled = false
         }
         self.defaults = defaults
+        let historyWriter = TranscriptHistoryWriter(defaults: defaults, key: PreferenceKey.transcriptHistory)
+        self.historyWriter = historyWriter
         self.featureFlags = featureFlags
         self.hudVisibilityController = hudVisibilityController
         self.hudVisibility = hudVisibilityController.state
@@ -963,6 +966,7 @@ final class AppModel: ObservableObject {
             self?.showMainWindow()
         }
         AppDelegate.shutdownApplicationServices = {
+            historyWriter.flush()
             installedApplicationLifecycleSource.stop()
             focusedApplicationMonitor.stop()
             applicationPresentationArbiter.stop()
@@ -2636,10 +2640,7 @@ final class AppModel: ObservableObject {
 
     func deleteHistoryEntry(_ snapshot: TranscriptHistoryItem) -> Bool {
         guard let next = historyArchive.removing(snapshot) else { return false }
-        if let data = next.data {
-            defaults.set(data, forKey: PreferenceKey.transcriptHistory)
-            guard defaults.data(forKey: PreferenceKey.transcriptHistory) == data else { return false }
-        }
+        if let data = next.data, !historyWriter.replaceAndVerify(data) { return false }
         let wasLatest = transcriptHistory.first?.id == snapshot.id
         historyArchive = next
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
@@ -2896,7 +2897,7 @@ final class AppModel: ObservableObject {
         }
 
         coordinator.onDeliveryNotice = { [weak self] sessionID, notice, stoppedAfter in
-            // The transcript is saved before insertion. Only annotate that
+            // The transcript is published before insertion. Only annotate that
             // recording, even if another entry appeared or history was cleared.
             guard let self else { return }
             defer { self.refreshHUDCanCopyLast() }
@@ -6300,7 +6301,7 @@ final class AppModel: ObservableObject {
 
     private func persistTranscriptHistory() {
         guard let data = historyArchive.data else { return }
-        defaults.set(data, forKey: PreferenceKey.transcriptHistory)
+        historyWriter.schedule(data)
     }
 
     private static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {

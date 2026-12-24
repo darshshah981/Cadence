@@ -496,13 +496,19 @@ The synthetic archive check above verifies section order, Unicode matching, full
 
 ### History updates on the insertion path
 
-Dictation saves the transcript before typing. A delivery notice can require a second save. Previously both operations encoded the whole history on the main actor. A separate append-only journal could avoid large writes but would introduce another store of private text and require replay, cleanup and downgrade handling. The current design keeps the same JSON array and preferences key.
+Dictation publishes the transcript in memory before typing. A delivery notice can require a second archive update. Previously both operations encoded the whole history on the main actor. A separate append-only journal could avoid large writes but would introduce another store of private text and require replay, cleanup and downgrade handling. The current design keeps the same JSON array and preferences key.
 
 The archive reuses the encoded array after decoding it successfully. Prepending encodes one record and copies the existing suffix. Updating that new head uses the byte offset recorded when it was encoded. No part of a transcript is parsed to infer the boundary. Moving or annotating an older entry rebuilds the array. A previously unreadable archive is left untouched. In that case new entries remain in memory for the current session and the history screen advises exporting them before quitting. Rollback requires no format conversion.
 
 Run the dictation-only runner with `--filter incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates`. In one Debug run, preparing both snapshots for 5,001 synthetic entries took 25.20 ms with full encoding and 0.23 ms with incremental encoding. The resulting archive was 632,960 bytes. The check decoded the initial and updated snapshots, compared the records, reopened an older Compose update and checked that malformed input was protected.
 
-These timings exclude preferences writes, disk flush, SwiftUI updates and text insertion. The complete serialized array remains in memory alongside decoded items and each save still copies and submits a full blob. Memory and preferences write cost therefore continue to grow with history length.
+These timings exclude preferences writes, disk flush, SwiftUI updates and text insertion. The complete serialized array remains in memory alongside decoded items and each save still copies and submits a full blob. Memory and preferences write cost therefore continue to grow with history length.These timings exclude preferences writes, disk flush, SwiftUI updates and text insertion. Every submitted snapshot still contains the complete archive.
+
+The writer holds at most one pending snapshot on the main actor. It submits the latest bytes when the scheduled task runs. A same-turn delivery annotation replaces the pending snapshot. When delivery suspends, the first write can still run during insertion, and a later annotation then needs a second write. The writer never delays by a fixed timer. Normal termination submits pending work. An explicit deletion drains it before replacing and checking the archive. The same writer handles Compose history so an older scheduled snapshot cannot overwrite a newer draft.
+
+Run the dictation-only filter `historySubmissionCoalescesAndCannotUndoDeletion`. In one Debug run with 5,001 synthetic records (573,480 bytes), two immediate preferences submissions took 6.94 ms. Scheduling the two snapshots took 0.046 ms on the caller. The latter excludes the deferred write. The test reopens the resulting preferences in a temporary suite, checks the latest annotation, simulates a quit flush, then verifies that running a pending task after deletion leaves only the original 5,000 records. This is a single observation of caller time. It establishes neither disk durability nor typical editor latency.
+
+For rollback, restore the immediate preferences writes and remove the shutdown flush together. No data migration is needed.
 
 ### Pausing archive writes
 

@@ -40,6 +40,46 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func historySubmissionCoalescesAndCannotUndoDeletion() async throws {
+        let suite = "CadenceHistoryTiming." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "synthetic"
+        let writer = TranscriptHistoryWriter(defaults: defaults, key: key)
+        let entries = (0..<5_000).map { TranscriptHistoryItem(text: "Synthetic project update \($0).") }
+        var archive = TranscriptHistoryArchive(items: entries)
+        archive.prepend(TranscriptHistoryItem(text: "Synthetic new recording"))
+        let first = try #require(archive.data)
+        archive.annotate(at: 0, notice: .checkEditor)
+        let final = try #require(archive.data)
+        let clock = ContinuousClock()
+        let baseline = clock.measure {
+            defaults.set(first, forKey: key)
+            defaults.set(final, forKey: key)
+        }
+        defaults.removeObject(forKey: key)
+        let handoff = clock.measure {
+            writer.schedule(first)
+            writer.schedule(final)
+        }
+        #expect(defaults.data(forKey: key) == nil)
+        let deadline = clock.now + .seconds(2)
+        while defaults.data(forKey: key) == nil, clock.now < deadline { await Task.yield() }
+        #expect(defaults.data(forKey: key) == final)
+        print("Synthetic history bytes=\(final.count) two submissions=\(baseline) scheduled handoff=\(handoff)")
+
+        writer.schedule(first)
+        writer.flush() // Normal quit before the scheduled turn.
+        #expect(defaults.data(forKey: key) == first)
+        writer.schedule(final)
+        let removed = try #require(archive.removing(archive.items[0])?.data)
+        #expect(writer.replaceAndVerify(removed))
+        try await Task.sleep(for: .milliseconds(5))
+        #expect(defaults.data(forKey: key) == removed)
+        #expect(TranscriptHistoryArchive(data: defaults.data(forKey: key)).items == entries)
+    }
+
+    @Test
     func incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates() throws {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

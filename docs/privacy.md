@@ -48,6 +48,13 @@ The session retains up to eight drafts. Editing after Undo discards the
 later drafts and skips their numbers. If the requested draft has been
 discarded or the sentences no longer match, your current text stays intact.
 
+When history saving is enabled, new entries appear in memory immediately.
+Cadence schedules the latest complete archive for submission to local
+preferences on the next main-actor turn. Delivery updates can share that
+save. Normal quit submits pending changes. Deleting an entry settles pending
+writes first and verifies the updated archive. A crash or forced quit
+before submission can lose the latest pending update.
+
 ## Pausing dictation history
 
 **Settings → Privacy → Save dictation history** starts on to preserve existing behavior. Switch it off to stop adding Dictation and ordinary Compose results to the saved archive. Prior history remains visible, searchable and exportable. Turning saving off also clears the temporary original words from the last saved dictation. Enabling saving again applies to new recordings. An action started while saving was off, or interrupted by switching saving off, cannot become eligible through retry, refinement or a later change of preference.
