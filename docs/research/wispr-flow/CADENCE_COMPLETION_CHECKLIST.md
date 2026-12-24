@@ -44,6 +44,19 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 
 **Release decision** — Hold. No integrated build or signed result covers this source. The known editor failures remain open. No installation, notarization or distribution is implied by publication of source.
 
+### Source work after the seven-commit handoff
+
+- [x] Publish all seven follow-up commits and the updated checklist. GitHub main was confirmed at [b8b74f13](https://github.com/darshshah981/Cadence/commit/b8b74f132bb4f3e670fafc42f92e379d2850cc5e).
+- [x] `c722ffbe` — Reject stale foreground samples and check Dictation ownership through short posts without a cursor. Keep their outcome unverified.
+- [x] `c3bcb4da` — Share one merge rule across recording, display, summary and export. Preserve distinct speakers, origins, recordings, separate time ranges and anchored passages.
+- [x] `45da0ee3` and `35f934d9` — Search current notes and speech locally, cite marked decisions and actions, separate questions from commitments and invalidate stale answers, copies and exports.
+- [x] `0e18d270` — Separate joining from recording. Add sign-in cancellation, scope Calendar cache and note linkage to a connection, and guard against late refresh, sign-out and notification callbacks.
+- [x] Map each workstream to [source, prior results and outstanding evidence](../../cadence-development-evidence.md#remaining-work-by-checklist-section). Update the [candidate notes](../../cadence-candidate-notes.md), [privacy disclosures](../../privacy.md) and [rollback guidance](../../cadence-session-ownership.md).
+- [ ] After authorization, inspect actual delivery in pinned and unpinned fields, distinguish repeated meeting statements by speaker and time, and confirm cancellation through account replacement. Verify that Join alone never records and recording alone never opens a meeting link. Use disposable accounts and intercepted links.
+- [ ] Compare search and summary results with the original passages. Include dates, amounts, ambiguous speakers and a conditional decision spanning several sentences. Check result freshness after edits, deletion and final transcription. Time long-note search separately.
+
+The five source commits above follow `b8b74f13`. All integrated verification, independent evaluation and release gates remain open. Keep the current writing instructions and provider defaults until fresh evidence is available.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

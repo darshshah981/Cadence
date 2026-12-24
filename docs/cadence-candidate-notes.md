@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Unreleased source through 546bf5f.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 35f934d9.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## What changes for writers
 
@@ -13,6 +13,12 @@
 - History export offers **Saved results only** and **Include original Compose dictation**. If the archive changes while you choose a filename, review it and export again.
 - In Meetings, you can cancel startup. If a save fails, keep Cadence open, free space or restore folder access, then choose **Retry saving changes**. Copy unsaved edits before quitting if the warning persists. A paused recovery scan means Cadence cannot account for every saved note. Preserve the Quarantine folder and audio while resolving it.
 - Slow live captions can stop before recording ends. A final pass can still use the saved file. When audio saving itself fails, check the retained draft and recording for missing speech. Earlier builds may ignore this warning on downgrade.
+
+## Meetings and Calendar previews
+
+- **Ask notes** searches titles, notes and transcript passages on this Mac. **Ask this meeting** limits results to one note. A transcript time points to the source block. Read the full passage before relying on a short excerpt. The Decision Log and Action Plan use explicit labels such as “Decision” and “Action”. They do not determine whether someone completed a task.
+- **Join meeting** opens a supported link. **Start recording** stays in Cadence. **Join and record** requests both actions. Check the recording indicator because opening a link cannot establish that capture started. **Cancel sign-in** abandons the pending connection. A browser tab you already opened may remain.
+- A successful new sign-in starts a new Calendar connection. An older event may now create a separate note. Earlier notes stay in the notebook. A legacy cache remains hidden until a scoped refresh replaces it. If you rely on offline events, refresh while connected before going offline.
 
 ## Requirements and permissions
 

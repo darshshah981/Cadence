@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `546bf5f` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `35f934d9` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -13,6 +13,22 @@ Development resumed on main at `1a60cbe4`. The candidate through `546bf5f` has n
 | `ab0d2b4e` and `882b2de7` | Deferred meeting storage, saved recording ownership, file revision checks, quarantine protection and retry of current edits. | Deny storage, restore access, edit again, replace a file, then relaunch with a quarantined owner. Check every retained file. |
 | `b1d13fd9` and `546bf5f` | Bound pending writes, request stop on the first overflow, preserve a continuous prefix and keep decoder errors out of attributed speech. | Stall the writer separately from the decoder, race Stop with overflow and inspect timestamps, resident memory, recording state and summary sources. |
 | `1e65f15c` | Retain previous standard packages, decline occupied custom destinations, recheck source identity and print the final SHA-256. | Rehearse with disposable outputs, source drift and both archive and export identities. No distribution authorized. |
+| `c722ffbe` | Reject superseded foreground samples, recheck session ownership after waits and review the last Dictation post even without a cursor. | Suspend a focus sample across another activation, change field during a short write, revoke permission and inspect exact contents independently. |
+| `c3bcb4da` | Share one transcript merge policy across appending, display, local summaries and Markdown. | Keep identical words from different speakers, recordings and separate time ranges distinct. Check legacy contiguous duplicates and passages with audio windows. |
+| `45da0ee3` and `35f934d9` | Search original passages locally, cite marked decisions and actions, bound displayed matches and reject stale report copies and exports. | Compare source IDs and time ranges after edits, filtering, speaker reassignment and finalization. Include unmatched queries, repeated names, numbers, questions and long recordings. |
+| `0e18d270` | Separate joining from recording, scope asynchronous Calendar work and caches to a connection, and expose sign-in cancellation. | Use isolated accounts with a reused event ID. Cancel during callback, exchange and refresh, sign out offline and inspect the next launch. Keep real joins disabled. |
+
+## Remaining work by checklist section
+
+All integrated runtime results for this candidate are **NOT RUN**. The source rows above identify what changed. The following map keeps earlier observations separate from the next decision.
+
+| Sections | Current source and historical evidence | Decision still open |
+| --- | --- | --- |
+| 1–2 · Integration and document isolation | [Ownership](cadence-session-ownership.md) and [document probe](../tools/ComposeDocumentMemoryProbe/README.md). Earlier simulated focus and real storage cover different boundaries. | Review the integrated candidate and prove the two-document workflow with actual permissions, dispatch, undo, insertion and deletion. |
+| 3–4 · Editor delivery and capture | [Desktop failures](../tools/ComposeHeadless/README.md) and [editor matrix](cadence-capabilities.md#editor-delivery). Prior run passed 13 of 18. | Resolve both interventions, wrong value, foreground switch, host replacement and the independent partial TextEdit write. Measure physical input and displayed output. |
+| 5–6 · Writing and personalization | [Shared instructions](../Cadence/Services/ScribeRequestPolicy.swift), [refinement](../Cadence/Services/ScribeDraftRefinementPolicy.swift) and [context compiler](../Cadence/Services/ComposeContextCompiler.swift). The previous forced retry refusal and role error remain exposed examples. | Freeze independently prepared material before any tuning. Require actual request, route, consent, fact expiry and blinded meaning evidence. |
+| 7–9 · Meetings, accessibility and privacy | [Meeting evidence extraction](../Cadence/Services/MeetingSummaryService.swift), [Calendar](../Cadence/Services/GoogleCalendarService.swift), [recovery](cadence-candidate-notes.md) and [data boundaries](privacy.md). | Verify failures on disposable data, accessibility in the running app, permission withdrawal, data transfers and downgrade behavior. |
+| 10–12 · Measurement and release | [Paired experiment plan](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#10--quantitative-acceptance) and [release process](release-checklist.md). | No integrated performance ratio or release evidence. Record a frozen source ID, signed binary, image digest and environment before drawing conclusions. |
 
 See the [capability matrix](cadence-capabilities.md), [ownership and rollback notes](cadence-session-ownership.md) and [completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md). All commands below are deferred.
 

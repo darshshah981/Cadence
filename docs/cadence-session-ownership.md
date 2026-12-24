@@ -16,7 +16,13 @@ Keep the existing coordinators and move irreversible operations behind narrow ow
 | Meeting capture | The saved note records a recording ID before capture. Stop owns startup cancellation and queue drain. The first overflow requests Stop and schedules a gap marker after all admitted writes. | System startup and outstanding disk writes can still take time to return. Limits of 480,000 queued samples, 1,024 writing operations and 256 live chunks are provisional. These limits exclude upstream buffers and decoder memory. |
 | Meeting edits | Failed saves track note IDs in memory. Retry reads current text. File identity, size and modification time guard later changes. | A concurrent filesystem replacement can race a check. Quitting can lose unsaved edits. An unread note can pause orphan recovery across launches. |
 
+## Calendar ownership
+
+The service checks a connection generation before credential writes and after network waits. AppModel independently owns the sign-in and refresh tasks, pending notification and event list. Sign-out and configuration changes retire pending work. A refresh cannot replace credentials that changed while it was awaiting a response. The current design serializes refresh requests per AppModel. Cross-process Keychain mutation and notification delivery during sign-out remain unverified.
+
 ## Migration and rollback
+
+Calendar tokens and cache records gain optional random scope IDs. New Calendar-linked notes store a scoped event key. Old unscoped notes remain readable and are never automatically matched to a new connection. Earlier clients can ignore the scope fields and may display a stale cache. Sign out before rolling back Calendar, check for a removal warning, and retain all meeting documents and audio.
 
 Meeting recording metadata adds the optional `hasAudioWriteGap` field. Older files have no such marker. The field identifies an observed interruption and cannot detect every historical gap. Preserve the original note and audio before downgrading. Avoid reprocessing an interrupted recording in an older client that ignores the marker. Unknown note schema versions are deferred. The only new preferences archive is version 1 of `Cadence.composeProjectStyles`. It stores up to 16 local labels, UUIDs and closed tone and length choices. Unknown versions or unreadable data are left in place. Earlier code ignores this key. Remove individual styles from Settings before rollback if their labels should not remain on disk. Never clear the app preferences domain, Keychain, history, meeting audio or saved facts as a rollback step.
 

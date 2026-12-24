@@ -2,6 +2,14 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Meeting search and Calendar
+
+Meeting search runs locally over the selected note or the available notebook. It creates no persistent search index. Reports and copied excerpts can contain names, notes and speech. A copied or exported file is outside Cadence’s retention controls.
+
+When the Meetings preview is enabled and Google Calendar is connected, refresh can cache event titles, times, links, calendar names and attendee addresses in the local CalendarEvents folder. A random connection identifier links an event cache to the corresponding Keychain credential. A legacy cache without this identifier is ignored. A successful new sign-in rotates the identifier. A token refresh preserves it or assigns one to a legacy credential. Cached events must fall within the active cache window.
+
+Sign-out cancels pending connection work, clears displayed events and attempts to remove the credential and cache. Check any reported removal error. Previously created meeting notes, recordings and exported files remain. A calendar-linked note may contain event details copied when it was created. Reconnecting can create a separate note for the same event. Meeting notifications can show the event title. Requests already received by Google and browser tabs already opened cannot be recalled.
+
 ## Project styles and draft expiry
 
 A project style is an optional local preference. Its name is visible in Settings and the menu bar and stored in ordinary app preferences. Avoid sensitive labels. Cadence passes only typed tone and length choices into that recording. It skips automatic app guidance, selected-text capture, screen drafting and document memory for the action. Normal speech, shortcut expansion, provider and History rules still apply. Removing a style does not delete earlier drafts. A new recording starts with ordinary settings unless you explicitly choose a project again.

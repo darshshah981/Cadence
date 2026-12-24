@@ -301,7 +301,7 @@ including Muse, expose the focused editor as `AXButton` with a `cursor-text` DOM
 class. `SystemDictationTargetCapabilityService` reads that non-content hint and
 treats the role as unknown rather than definitely non-editable. It does not read
 the field's text, bypass target verification, or grant confirmed editability.
-Ordinary buttons without that hint and secure text fields remain copy-only.
+Ordinary buttons without that hint remain copy-only. Secure fields are rejected before automatic clipboard fallback. A superseded foreground sample cannot authorize another app. Without a cursor, the final ownership check still leaves delivery unverified.
 
 Compose insertion rechecks the exact captured field after restoring focus.
 Each capture permits at most one posting attempt. An overlapping or repeated
@@ -340,9 +340,10 @@ Meeting capture is a separate pipeline optimized for longer sessions.
 ```mermaid
 flowchart TD
     A["User starts capture on a MeetingNote"] --> B["AppModel creates recordingID and MeetingAudioRecorder"]
-    B --> C["SystemAudioCaptureService or AudioCaptureService emits AudioChunk values"]
+    B --> P["Save recording ownership before capture"]
+    P --> C["SystemAudioCaptureService or AudioCaptureService emits AudioChunk values"]
     C --> D["MeetingAudioRecorder writes durable CAF audio"]
-    C --> E["MeetingRollingTranscriptionService emits live draft segments"]
+    D --> E["Bounded stream feeds live draft transcription in file order"]
     E --> F["MeetingNote shows Live draft transcript blocks"]
     F --> G["User stops recording"]
     G --> H["Recorder finishes and metadata is saved"]
@@ -443,7 +444,7 @@ Calendar integration is split into:
 
 OAuth tokens are stored in Keychain by `KeychainGoogleCalendarTokenStore`.
 
-Calendar detection considers events meeting candidates when they have a meeting URL or multiple attendees.
+Calendar detection considers events meeting candidates when they have a meeting URL or multiple attendees. Joining and recording are separate actions, with an explicit combined action in the menu. Sign-out retires pending refresh and connection tasks. The local event cache requires a matching connection scope. See [privacy](privacy.md) for migration and sign-out behavior.
 
 ## UI Surfaces
 
@@ -598,8 +599,8 @@ These are not necessarily bugs, but they are the places most likely to become br
 - Speaker labels currently identify capture source, not true diarized speakers. Real speaker separation would need a diarization or speaker-attribution layer.
 - Suggested meeting titles come from the first usable line of notes/transcript/summary. That can produce weak titles for short test recordings.
 - System audio depends on Screen Recording permission and ScreenCaptureKit display availability. Keep audio smoke tests around any changes there.
-- Saved meeting audio is durable while recording, but recording metadata is persisted to the note only after stop. Interrupted finalization can recover when recording metadata exists; true force-quit recovery during active recording still needs incremental metadata.
-- Summary and Markdown export collapse adjacent duplicate transcript text without checking segment origin or recording ID. The main append/UI paths do check those fields, but export hardening should keep the same invariant.
+- The app saves recording ownership before capture and updates frame totals at stop. Recovery after a crash, unflushed file writes or disk exhaustion still needs device evidence.
+- TranscriptSegment.canExtend governs capture, review, summary and Markdown. MeetingEvidence searches original passages and explicit labels. A timestamp identifies a source block. The block can cover an entire recording.
 
 ## Debugging Playbook
 
