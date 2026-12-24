@@ -60,11 +60,16 @@ enum ScribeDraftRefinementPolicy {
             let parts = command.split(separator: " ")
             guard parts.count == 4, parts[0] == "compare", parts[1] == "with",
                   parts[2] == "draft" || parts[2] == "version" else { return nil }
-            let words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
-            if let index = words.firstIndex(of: String(parts[3])) { return .numbered(index + 1) }
-            guard let number = Int(parts[3]), number > 0 else { return .ambiguous }
+            guard let number = draftNumber(String(parts[3])) else { return .ambiguous }
             return .numbered(number)
         }
+    }
+
+    static func draftNumber(_ token: String) -> Int? {
+        let words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
+        if let index = words.firstIndex(of: token) { return index + 1 }
+        guard let number = Int(token), number > 0, String(number) == token else { return nil }
+        return number
     }
 
     enum RevisionCommand { case undo, redo }
@@ -441,17 +446,26 @@ enum ScribeValueCorrection: Equatable {
 /// sentence, never by the position of an amount in a list of amounts.
 enum ScribeFigureRestoration: Equatable {
     case previous(shorterOpening: Bool)
+    case numbered(Int, shorterOpening: Bool)
     case ambiguous
 
     private static let command = try! NSRegularExpression(
-        pattern: #"^(?:keep|use|restore|bring back) (?:the )?(?:exact )?(?:numbers|figures|amounts) from (?:the )?(?:last|previous) (?:version|draft)( (?:and )?(?:use|keep) the shorter opening)?(?: (?:and )?(?:show me what changed|show changes|show the changes))?$"#
+        pattern: #"^(?:keep|use|restore|bring back) (?:the )?(?:exact )?(?:numbers|figures|amounts) from (?:the )?(?:(?:last|previous) (?:version|draft)|(?:version|draft) ([a-z0-9]+)|(first) (?:version|draft))( (?:and )?(?:use|keep) the shorter opening)?(?: (?:and )?(?:show me what changed|show changes|show the changes))?$"#
     )
 
     static func parse(_ instruction: String) -> Self? {
         let words = instruction.lowercased().split { $0.isWhitespace || ",.!?;".contains($0) }
         let normalized = words.joined(separator: " ")
         if let match = command.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) {
-            return .previous(shorterOpening: match.range(at: 1).location != NSNotFound)
+            let shorter = match.range(at: 3).location != NSNotFound
+            if let range = Range(match.range(at: 1), in: normalized) {
+                guard let number = ScribeDraftRefinementPolicy.draftNumber(String(normalized[range])) else {
+                    return .ambiguous
+                }
+                return .numbered(number, shorterOpening: shorter)
+            }
+            if match.range(at: 2).location != NSNotFound { return .numbered(1, shorterOpening: shorter) }
+            return .previous(shorterOpening: shorter)
         }
         // Don't guess which prior version a direct but unsupported request
         // means. Recipient instructions and quoted examples remain ordinary text.
@@ -514,8 +528,12 @@ enum ScribeFigureRestoration: Equatable {
     }
 
     func merge(previous: String, current: String) -> String? {
-        guard case let .previous(shorterOpening) = self,
-              let before = Self.sentences(previous), let after = Self.sentences(current) else { return nil }
+        let shorterOpening: Bool
+        switch self {
+        case let .previous(shorter), let .numbered(_, shorter): shorterOpening = shorter
+        case .ambiguous: return nil
+        }
+        guard let before = Self.sentences(previous), let after = Self.sentences(current) else { return nil }
         guard let first = before.first, let latest = after.first,
               Self.addressee(first.text) == Self.addressee(latest.text) else { return nil }
         var figures: [[Data]: String] = [:]

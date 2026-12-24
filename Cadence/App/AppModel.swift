@@ -4580,7 +4580,7 @@ final class AppModel: ObservableObject {
         case .correctionUnavailable:
             return "I couldn’t match one editable value. Your draft is unchanged. Try naming the sentence and the change."
         case .figuresUnavailable:
-            return "I couldn’t match the numbers to the previous draft. Your draft is unchanged. Say which value to change."
+            return "I couldn’t match the numbers to that draft. Your draft is unchanged. Choose an earlier draft or name the value to change."
         case .revisionUnavailable:
             return "There’s no version in that direction. Your draft is unchanged."
         case .comparisonUnavailable:

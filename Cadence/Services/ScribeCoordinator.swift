@@ -1713,8 +1713,7 @@ final class ScribeCoordinator {
                 case .numbered(let number):
                     // Ordinals survive eviction. Never substitute the oldest
                     // retained wording for a discarded first draft.
-                    source = session.versions.prefix(session.currentVersionIndex)
-                        .first { $0.ordinal + 1 == number }
+                    source = session.earlierVersion(number: number)
                         .map { $0.id == session.navigation.previous ? .previous : .revision($0.id) }
                 }
                 comparison = source.flatMap {
@@ -1876,12 +1875,16 @@ final class ScribeCoordinator {
     private func restoreFigures(_ restoration: ScribeFigureRestoration, instruction: String, action: RefinementAction) {
         let session = action.session
         guard ensureMemoryDraftAuthorization() else { return }
-        guard session.currentVersionIndex > 0, let original = activeRequest,
-              let capture = activeCapture else {
+        let source: ScribeDraftVersion?
+        switch restoration {
+        case .previous: source = session.versions.prefix(session.currentVersionIndex).last
+        case let .numbered(number, _): source = session.earlierVersion(number: number)
+        case .ambiguous: source = nil
+        }
+        guard let previous = source, let original = activeRequest, let capture = activeCapture else {
             finishRefinement(failure: .figuresUnavailable)
             return
         }
-        let previous = session.versions[session.currentVersionIndex - 1]
         do {
             try validateRevisionOrigin(session.origin)
             guard try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }

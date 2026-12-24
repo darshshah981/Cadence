@@ -22,6 +22,17 @@ When an editor exposes its selection range, Cadence checks the original field an
 
 **Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. An explicit voice refinement can use the edited text in the local drafting model.
 
+When local voice refinement is available, say “Restore figures from draft
+two” to bring back the numbers from an earlier draft while keeping newer
+wording. Cadence matches sentences by the text around the numbers. Each
+numbered sentence must have one matching counterpart. The merge runs on
+this Mac without another writing request. Check the comparison before
+inserting. Undo returns to the version you just edited.
+
+The session retains up to eight drafts. Editing after Undo discards the
+later drafts and skips their numbers. If the requested draft has been
+discarded or the sentences no longer match, your current text stays intact.
+
 ## Pausing dictation history
 
 **Settings → Privacy → Save dictation history** starts on to preserve existing behavior. Switch it off to stop adding Dictation and ordinary Compose results to the saved archive. Prior history remains visible, searchable and exportable. Turning saving off also clears the temporary original words from the last saved dictation. Enabling saving again applies to new recordings. An action started while saving was off, or interrupted by switching saving off, cannot become eligible through retry, refinement or a later change of preference.

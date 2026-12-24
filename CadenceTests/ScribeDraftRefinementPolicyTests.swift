@@ -382,7 +382,7 @@ struct ScribeDraftRefinementPolicyTests {
         ] {
             #expect(operation.merge(previous: before, current: after) == nil)
         }
-        #expect(ScribeFigureRestoration.parse("Restore numbers from version two.") == .ambiguous)
+        #expect(ScribeFigureRestoration.parse("Restore numbers from version two.") == .numbered(2, shorterOpening: false))
         #expect(ScribeFigureRestoration.parse("Restore numbers from the other version.") == .ambiguous)
         #expect(ScribeFigureRestoration.parse("Tell Sam to restore numbers from the previous draft.") == nil)
         #expect(ScribeFigureRestoration.parse("Keep the numbers from the last version and double them.") == .ambiguous)

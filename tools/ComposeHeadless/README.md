@@ -70,7 +70,11 @@ In a local draft with two accepted versions, choose Refine and say “Keep the e
 | Current | Hi Maya. The cap is $900 per month. We need 8 seats. Please reply. |
 | Merged | Hi Maya. The cap is $1,250.50 per month. We need 12 seats. Please reply. |
 
-The earlier version means the immediate predecessor of the current version in this session, including after undo. Each numbered sentence must have a unique counterpart with identical nonnumeric bytes. This permits reordering while keeping each value with its label. A positional substitution could swap the seat count and price. Asking the writing model to combine drafts would expose the prior version to another generation and make exact reproduction uncertain.
+“Previous draft” means the immediate predecessor in this session, including after Undo. To reach further back, say “Restore the figures from draft two” or “Keep the numbers from the first draft.” The requested number must refer to a retained version before the current draft. Comparison uses the same numbering. A new edit after Undo discards later versions without reusing their numbers.
+
+The headless check `numberedFiguresSurviveBranchingWithoutReusingDiscardedDrafts` discards draft 2, creates drafts 3 and 4, and confirms that asking for draft 2 leaves draft 4 unchanged. Restoring from draft 1 brings back the $500 cap and shorter greeting, retains the latest request for a reply, and opens the comparison against draft 4. Undo recovers draft 4. The only writing request is the initial draft.
+
+Each numbered sentence must have a unique counterpart with identical nonnumeric bytes. This permits reordering while keeping each value with its label. A positional substitution could swap the seat count and price. Asking the writing model to combine drafts would expose the prior version to another generation and make exact reproduction uncertain.
 
 The command is deliberately conservative. Reworded labels, changed units, missing or duplicate numeric sentences, links, common code identifiers and ambiguous requests can require a direct correction. Only the first sentence is considered for the shorter opening. An older opening can replace the current one only for a matching simple greeting. The check is English-oriented and limited to 8 KiB per version. Review the result carefully, particularly if the surrounding context has changed. The comparison does not establish that an old amount is still appropriate.
 

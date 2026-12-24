@@ -3312,6 +3312,43 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func numberedFiguresSurviveBranchingWithoutReusingDiscardedDrafts() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Hi Jo. The cap is $500. Thanks."])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
+            "Draft the terms for Jo.", "Restore the figures from draft two.",
+            "Keep the exact numbers from version one, use the shorter opening, and show me what changed."
+        ]))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        func edit(_ text: String) throws {
+            let base = try #require(coordinator.editableDraft?.id)
+            try coordinator.editReviewedDraft(text, baseVersionID: base)
+        }
+        try edit("Hi Jo. The cap is $800. Thanks.")
+        coordinator.undoRefinement()
+        try edit("Hi Jo. The cap is $900. Thanks.")
+        let current = "Hello Jo, here is the update. The cap is $950. Please reply."
+        try edit(current)
+        let branch = try #require(coordinator.draftRevisionSession)
+        #expect(branch.versions.map { $0.ordinal + 1 } == [1, 3, 4])
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .figuresUnavailable)
+        #expect(coordinator.draftRevisionSession == branch)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        let merged = "Hi Jo. The cap is $500. Please reply."
+        #expect(coordinator.reviewedResult?.text == merged)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == current)
+        #expect(coordinator.comparison?.current.map(\.text).joined() == merged)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == current)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func restorePreviousFiguresKeepsShorterOpeningAndCurrentClosingLocally() async throws {
         let original = "Hello Maya, here is the latest update. The cap is $1,250.50 per month. We need 12 seats. Thanks."
         let revised = "Hi Maya. The cap is $900 per month. We need 8 seats. Please reply."

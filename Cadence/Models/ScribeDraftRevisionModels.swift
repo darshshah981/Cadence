@@ -50,6 +50,11 @@ struct ScribeDraftRevisionSession: Equatable, Identifiable, Sendable {
 
     var currentVersion: ScribeDraftVersion { versions[currentVersionIndex] }
 
+    /// Never interpret an evicted or discarded ordinal as a position in the retained list.
+    func earlierVersion(number: Int) -> ScribeDraftVersion? {
+        versions.prefix(currentVersionIndex).first { $0.ordinal + 1 == number }
+    }
+
     struct Navigation: Equatable, Sendable {
         let current: UUID
         let previous: UUID?

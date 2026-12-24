@@ -88,7 +88,8 @@ final class ScribeDraftRevisionStore {
                         instruction: ScribeDraftRevisionInstruction?) -> ScribeDraftRevisionSession {
         var versions = Array(session.versions.prefix(session.currentVersionIndex + 1))
         versions.append(.init(
-            id: UUID(), ordinal: versions.last!.ordinal + 1, text: text,
+            // A new branch after Undo must not inherit a discarded draft's spoken number.
+            id: UUID(), ordinal: session.versions.last!.ordinal + 1, text: text,
             source: source, revisionInstruction: instruction
         ))
         if versions.count > maximumVersionsPerSession {
