@@ -618,21 +618,21 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.sessionFactsReviewSource == nil)
         await coordinator.cancel()
         reader.url = first
-        try await coordinator.beginDirectDictation()
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
         await coordinator.finishRecording()
         guard case let .persistentMemoryProposal(extra) = coordinator.state else {
             Issue.record("Expected unrelated fact review")
             return
         }
         try #require(coordinator.confirmPersistentMemoryProposal(id: extra.proposalID))
-        try await coordinator.beginDirectDictation()
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
         await coordinator.finishRecording()
         guard case let .memoryNotice(noMatch) = coordinator.state else {
             Issue.record("A partial name cannot authorize forgetting")
             return
         }
         #expect(noMatch.title == "No saved fact changed")
-        try await coordinator.beginDirectDictation()
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
         await coordinator.finishRecording()
         guard case let .persistentMemoryForgetProposal(single) = coordinator.state else {
             Issue.record("Expected one fact for review")
@@ -642,7 +642,7 @@ struct ScribeCoordinatorTests {
         #expect(!single.detail.contains("SwiftUI"))
         #expect(!coordinator.confirmPersistentMemoryForgetProposal(id: UUID()))
         try #require(coordinator.confirmPersistentMemoryForgetProposal(id: single.proposalID))
-        try await coordinator.beginDirectDictation()
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
         await coordinator.finishRecording()
         guard case let .memoryNotice(remaining) = coordinator.state else {
             Issue.record("Expected remaining document facts")
@@ -650,7 +650,7 @@ struct ScribeCoordinatorTests {
         }
         #expect(remaining.detail.contains("SwiftUI"))
         #expect(!remaining.detail.contains("Nila") && !remaining.detail.contains("Neela"))
-        try await coordinator.beginDirectDictation()
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
         await coordinator.finishRecording()
         guard case let .persistentMemoryForgetProposal(forget) = coordinator.state else {
             Issue.record("Expected a scoped forget proposal")
@@ -2650,6 +2650,52 @@ struct ScribeCoordinatorTests {
         try await fixture.coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["Please include \"Make it shorter\" in the review note. Thanks!"])
         #expect(fixture.coordinator.reviewedHistoryDraft() == nil)
+    }
+
+    @Test
+    func memoryOnlyRecordingSkipsWritingProviderAndRejectsOrdinarySpeech() async throws {
+        let fixture = ScribeCoordinatorFixture(
+            providerActionResolver: {
+                Issue.record("Unexpected writing provider preflight")
+                throw ScribeProviderFailure(phase: .generation, category: .providerUnavailable,
+                                            retryDisposition: .changeConfiguration)
+            },
+            providerDispatchAuthorization: { _ in Issue.record("Unexpected dispatch"); return false },
+            engine: RefinementSequenceEngine(texts: [
+                "Cadence, what do you remember for this document?",
+                "Write a note about this client.",
+                "Cadence, forget saved facts for this document."
+            ])
+        )
+        let coordinator = fixture.coordinator
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.seedSavedFact("The client is Nila.")
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(inspection) = coordinator.state else {
+            Issue.record("Expected local inspection")
+            return
+        }
+        #expect(inspection.detail.contains("Nila"))
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(noCommand) = coordinator.state else {
+            Issue.record("Ordinary speech must not become a draft")
+            return
+        }
+        #expect(!noCommand.detail.contains("client"))
+        #expect(coordinator.literalRecoveryTranscript == nil && coordinator.reviewedHistoryDraft() == nil)
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryForgetProposal(review) = coordinator.state else {
+            Issue.record("Expected explicit forget review")
+            return
+        }
+        #expect(!memory.forgotten)
+        #expect(coordinator.confirmPersistentMemoryForgetProposal(id: review.proposalID))
+        #expect(memory.forgotten && fixture.context.insertedTexts.isEmpty)
+        #expect(fixture.arbiter.activeKind == nil)
     }
 
     @Test

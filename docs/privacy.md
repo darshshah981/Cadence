@@ -69,6 +69,17 @@ transcription after an explicit click. It skips writing providers, selection,
 fact retrieval, commands and shortcut expansion. The local speech model must
 already be available for disconnected use.
 
+If a writing provider fails during startup and your encrypted saved memory
+is already open, **Memory only** starts a separate local recording. Press
+the Compose shortcut to finish. This mode accepts saved fact commands for
+the verified TextEdit document. You can inspect, save, correct or forget
+facts. Changes still require confirmation. It skips writing provider
+selection, writing defaults, selected text and shortcut expansion. Ordinary
+speech, interrupted commands and draft recovery requests cannot become
+drafts, history entries or insertion text through this mode. A local speech
+model is still required. The next normal Compose recording uses your usual
+provider settings.
+
 While Compose is writing a first draft from your current recording, **Use my words** stops
 waiting and opens the processed speech transcript for review. It also works
 after eligible provider failures. Cadence cancels the pending operation and

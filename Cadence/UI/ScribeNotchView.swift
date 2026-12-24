@@ -175,6 +175,8 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published var refinementRetryID: UUID?
     var onRetryRefinement: ((UUID) -> Void)?
     var onCancelRefinement: (() -> Void)?
+    @Published var memoryRecordingOfferID: UUID?
+    var onRecordMemoryCommand: ((UUID) -> Void)?
     var onRecordLocally: (() -> Void)?
     var onReviewTranscript: (() -> Void)?
     var onStopDrafting: ((UUID) -> Void)?
@@ -1274,6 +1276,13 @@ struct ScribeNotchView: View {
                         help: "Review your transcript without asking the writing provider again",
                         accessibilityIdentifier: "scribe-notch-review-transcript"
                     ) { model.onReviewTranscript?() }
+                }
+                if let offerID = model.memoryRecordingOfferID {
+                    recoveryButton(
+                        "Memory only",
+                        help: "Record a saved memory command on this Mac. Press the Compose shortcut to stop.",
+                        accessibilityIdentifier: "scribe-notch-record-memory"
+                    ) { model.onRecordMemoryCommand?(offerID) }
                 }
                 switch model.failureRecovery {
                 case .recordLocally:

@@ -733,3 +733,20 @@ stale review must fail. A fresh confirmation removes the corrected record
 and its linked predecessor in one write. A newly opened store must contain
 the unrelated record and no prior correction in its superseded records.
 This uses temporary files and a test key backend. No migration is needed.
+
+
+### Saved memory during a writing provider outage
+
+Run the full runner with
+`--no-parallel --filter 'memoryOnlyRecordingSkipsWritingProviderAndRejectsOrdinarySpeech|explicitWordsOnlyRecordingSkipsProviderContextCommandsAndAutomaticInsertion|shortSavedCorrectionSurvivesReopeningAndForgetting'`.
+The first check fails if the writing provider resolver or dispatch gate
+runs. It inspects a fact, rejects an ordinary writing request and confirms
+a document forget operation. The second verifies that Record words only
+keeps a spoken memory command literal. The two-document replay uses Memory
+only for the additional save, selective removal, inspection and document
+forget steps against the reopened encrypted store.
+
+This exercises the coordinator directly with synthetic speech. The startup
+recovery button, actual model availability, microphone and verified TextEdit
+focus still need a supervised app session. The saved-memory rollout gate
+remains off by default.

@@ -118,7 +118,10 @@ final class ScribeCoordinator {
         }
     }
     private(set) var literalTranscript: String?
-    private(set) var isTranscriptOnly = false
+    enum RecordingMode { case writing, wordsOnly, savedMemory }
+    private var recordingMode: RecordingMode = .writing
+    var isTranscriptOnly: Bool { recordingMode == .wordsOnly }
+    var isRecordingMemoryCommand: Bool { recordingMode == .savedMemory }
     private(set) var reviewedResult: ScribeResult?
     private(set) var failure: ScribeSessionFailure?
     private(set) var providerFailure: ScribeProviderFailure?
@@ -557,13 +560,21 @@ final class ScribeCoordinator {
         captureSelectedText: Bool = true, actionID: UUID = UUID(), transcriptOnly: Bool = false,
         historyPermit: UUID? = nil
     ) async throws {
+        try await beginDirectDictation(captureSelectedText: captureSelectedText, actionID: actionID,
+                                       mode: transcriptOnly ? .wordsOnly : .writing, historyPermit: historyPermit)
+    }
+
+    func beginDirectDictation(
+        captureSelectedText: Bool = true, actionID: UUID = UUID(), mode: RecordingMode,
+        historyPermit: UUID? = nil
+    ) async throws {
         guard !isStarting else { throw ScribeCoordinatorError.invalidState }
         let requestID = actionID
         performanceRecorder?.begin(actionID: requestID)
         do {
             try await prepareTarget()
             try await beginDirectDictationAfterPreparation(
-                requestID: requestID, captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly,
+                requestID: requestID, captureSelectedText: captureSelectedText, mode: mode,
                 historyPermit: historyPermit
             )
         } catch {
@@ -593,7 +604,7 @@ final class ScribeCoordinator {
     }
 
     private func beginDirectDictationAfterPreparation(
-        requestID: UUID, captureSelectedText: Bool, transcriptOnly: Bool, historyPermit: UUID?
+        requestID: UUID, captureSelectedText: Bool, mode: RecordingMode, historyPermit: UUID?
     ) async throws {
         guard !isStarting,
               state == .idle || isTerminalState else {
@@ -608,8 +619,9 @@ final class ScribeCoordinator {
         recordingHistoryPermit = historyPermit
         let beginGeneration = generation
         activeRequestID = requestID
-        isTranscriptOnly = transcriptOnly
-        if !transcriptOnly {
+        recordingMode = mode
+        if mode == .savedMemory { isPersistentMemoryCommandAction = true }
+        if mode == .writing {
             activeWritingDefaults = globalWritingDefaults().values
             let action = try await providerActionResolver()
             guard generation == beginGeneration, activeRequestID == requestID else { throw CancellationError() }
@@ -632,7 +644,7 @@ final class ScribeCoordinator {
             let applicationTarget = capture.applicationTarget
             onTargetPin?(applicationTarget, applicationTarget.displayName)
             performanceRecorder?.mark(.targetPinned, actionID: requestID)
-            if !transcriptOnly {
+            if mode == .writing {
                 let recognizedEnvironmentID = environmentRecognizer.recognize(
                     target: capture.target,
                     signature: capture.recognitionSignature
@@ -660,7 +672,7 @@ final class ScribeCoordinator {
             }
             state = .listening(requestID: requestID)
             performanceRecorder?.mark(.listening, actionID: requestID)
-            guard let providerAction = activeProviderAction, !transcriptOnly else { return }
+            guard let providerAction = activeProviderAction, mode == .writing else { return }
             shortcutPreparation = personalizationStore.prepareShortcuts(for: capture.target.bundleIdentifier)
             // Style lookup happens after audio is live and is frozen for this
             // recording. A verified app choice overrides only its own fields.
@@ -734,25 +746,38 @@ final class ScribeCoordinator {
             if endingStream?.wasInterrupted == true {
                 // Drop all generation and optional context before offering local
                 // recovery. Never interpret a partial recording as an action.
-                let recover = isTranscriptOnly || ComposePersistentMemoryCommand.parse(transcript) == nil
-                let wordsOnly = isTranscriptOnly
+                let mode = recordingMode
+                let recover = mode == .wordsOnly || (mode == .writing && ComposePersistentMemoryCommand.parse(transcript) == nil)
                 sessionMemoryContext?.clear(actionID: requestID)
                 persistentMemoryContext?.clear(actionID: requestID)
                 clearContent()
                 activeRequestID = requestID
-                isTranscriptOnly = wordsOnly
+                recordingMode = mode
+                isPersistentMemoryCommandAction = mode == .savedMemory
                 literalTranscript = recover ? transcript : nil
                 failure = .captureInterrupted
                 state = .failed(requestID: requestID, error: .invalidResult)
                 return
             }
-            literalTranscript = transcript
+            // The memory-only path never publishes spoken payloads to
+            // history, recovery, insertion or a writing provider.
+            if recordingMode != .savedMemory { literalTranscript = transcript }
             if isTranscriptOnly {
                 publishLiteralReview(transcript, requestID: requestID)
                 return
             }
             // Only recognized words authorize memory operations and their payloads.
-            if let command = ComposePersistentMemoryCommand.parse(transcript) {
+            let memoryCommand = ComposePersistentMemoryCommand.parse(transcript)
+            if recordingMode == .savedMemory, memoryCommand == nil || memoryCommand == .recoverDraft {
+                clearContext()
+                clearContent()
+                state = .memoryNotice(.init(
+                    requestID: requestID, title: "No saved fact changed",
+                    detail: "Use a saved memory command, such as “Cadence, what do you remember for this document?”"
+                ))
+                return
+            }
+            if let command = memoryCommand {
                 isPersistentMemoryCommandAction = true
                 do {
                     guard let memory = persistentMemoryContext,
@@ -1219,7 +1244,7 @@ final class ScribeCoordinator {
         clearContent()
         activeRequestID = requestID
         self.literalTranscript = literalTranscript
-        isTranscriptOnly = true
+        recordingMode = .wordsOnly
         publishLiteralReview(literalTranscript, requestID: requestID)
     }
 
@@ -1242,9 +1267,9 @@ final class ScribeCoordinator {
         // Capture the one-action choice before cancel clears the old state.
         // Exclusion must not be undone by the generic Record Again route.
         let captureSelectedText = !isSelectedTextSourceExcluded
-        let transcriptOnly = isTranscriptOnly
+        let mode = recordingMode
         await cancel()
-        try await beginDirectDictation(captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly,
+        try await beginDirectDictation(captureSelectedText: captureSelectedText, mode: mode,
                                        historyPermit: historyPermit)
     }
 
@@ -2661,7 +2686,7 @@ final class ScribeCoordinator {
         shortcutPreparation = nil
         unsentRecovery = nil
         comparison = nil
-        isTranscriptOnly = false
+        recordingMode = .writing
         activeWritingDefaults = []
         isSelectedTextSourceExcluded = false
         isSelectedTextRewriteAction = false
