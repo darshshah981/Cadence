@@ -338,14 +338,18 @@ enter Compose history, call a writing model or insert text. The same restriction
 apply after Undo and Redo. On macOS 15 and later, Cadence disables system Writing
 Tools in this editor for drafts that used facts.
 
-From that draft's fact inspector, an explicit **Regenerate without facts**
-action discards the old draft and makes a new local request from the same
-speech without reading or sending session facts. Retry of that new request
-also stays fact-free. **Regenerate without this fact** instead makes a new
-local draft with the other facts from the same frozen source. Further exclusions
-accumulate, and retries preserve them. Cadence checks the original fact set
-before using the replacement; if it changes or access is revoked, the draft is
-invalidated. Neither action deletes saved facts.
+In the draft’s fact inspector, select **Leave out of next draft** beside
+one or more facts. Identical copies in saved and session memory are linked.
+Changing the checkboxes makes no model request. Choose **Regenerate with**
+the remaining count to replace the draft in one step. **Regenerate without
+facts** uses only the original speech and writing settings. Regeneration
+discards manual edits and refinements. Closing the inspector with **Done**
+leaves the draft unchanged.
+
+Later exclusions accumulate and retries keep them. Cadence checks that
+the draft version and the included sources are still current. Removing a
+fact from a request leaves both memory stores unchanged. Information you
+spoke yourself can still appear in the new draft.
 
 For recognized on-device style and reply-drafting commands, Cadence separates the writing direction
 from the message before requesting a rewrite. It retains the full original

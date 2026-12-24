@@ -107,8 +107,7 @@ struct ScribeSelectedTextSourceInspector: View {
 struct ScribeSessionFactsControl: View {
     let source: ScribeSessionFactsReviewSource
     let identifier: String
-    let onRegenerateWithoutFacts: (UUID) -> Void
-    let onRegenerateWithoutFact: (UUID, UUID) -> Void
+    let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
     let onPresentationChange: (Bool) -> Void
     @State private var isPresented = false
 
@@ -140,15 +139,12 @@ struct ScribeSessionFactsControl: View {
             ScribeSessionFactsInspector(
                 source: source, identifier: identifier,
                 onDone: { isPresented = false },
-                onRegenerateWithoutFacts: { id in
+                onRegenerate: { selection in
                     isPresented = false
-                    onRegenerateWithoutFacts(id)
-                },
-                onRegenerateWithoutFact: { sourceID, recordID in
-                    isPresented = false
-                    onRegenerateWithoutFact(sourceID, recordID)
+                    onRegenerate(selection)
                 }
             )
+            .id(source.versionID)
         }
         .onChange(of: isPresented) { onPresentationChange($0) }
         .onChange(of: source.id) { _ in isPresented = false }
@@ -160,8 +156,9 @@ struct ScribeSessionFactsInspector: View {
     let source: ScribeSessionFactsReviewSource
     let identifier: String
     let onDone: () -> Void
-    let onRegenerateWithoutFacts: (UUID) -> Void
-    let onRegenerateWithoutFact: (UUID, UUID) -> Void
+    let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
+
+    @State private var excluded: Set<UUID> = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -210,15 +207,20 @@ struct ScribeSessionFactsInspector: View {
                                 .textSelection(.enabled)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                                 .accessibilityIdentifier(identifier + "-fact-\(index)")
-                            if source.allowsRegeneration, source.facts.count > 1,
-                               source.recordIDs.count == source.facts.count {
-                                Button("Regenerate without this fact") {
-                                    onRegenerateWithoutFact(source.id, source.recordIDs[index])
-                                }
-                                .font(.caption)
-                                .help("Discard this draft and use the same speech with the other facts.")
-                                .accessibilityHint("Discards this draft. Other included facts can still inform the new one.")
-                                .accessibilityIdentifier(identifier + "-exclude-fact-\(index)")
+                            if source.allowsRegeneration, source.facts.count > 1 {
+                                let group = source.matchingRecordIDs(at: index)
+                                Toggle(group.count > 1 ? "Leave out identical copies" : "Leave out of next draft",
+                                       isOn: Binding(
+                                        get: { excluded.contains(source.recordIDs[index]) },
+                                        set: { omit in
+                                            if omit { excluded.formUnion(group) }
+                                            else { excluded.subtract(group) }
+                                        }
+                                       ))
+                                    .toggleStyle(.checkbox)
+                                    .font(.caption)
+                                    .accessibilityLabel("Leave out fact \(index + 1) and any identical copies")
+                                    .accessibilityIdentifier(identifier + "-exclude-fact-\(index)")
                             }
                         }
                     }
@@ -226,15 +228,21 @@ struct ScribeSessionFactsInspector: View {
             }
             .frame(maxHeight: 180)
             if source.allowsRegeneration {
-                Text("This discards the current draft. Saved facts stay in memory.")
+                let remaining = source.recordIDs.count - excluded.count
+                Text("Regenerating replaces this draft using your original speech. Stored facts stay unchanged.")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
+                if !excluded.isEmpty, remaining > 0 {
+                    Button("Regenerate with \(remaining) \(remaining == 1 ? "fact" : "facts")") {
+                        onRegenerate(source.exclusion(excluded))
+                    }
+                    .accessibilityIdentifier(identifier + "-regenerate-selected")
+                }
                 Button("Regenerate without facts") {
-                    onRegenerateWithoutFacts(source.id)
+                    onRegenerate(source.exclusion(Set(source.recordIDs)))
                 }
                 .help("Discard this draft and write a new one from the same speech without these facts.")
-                .accessibilityHint("Discards this draft. The new draft will not use the facts shown here.")
                 .accessibilityIdentifier(identifier + "-regenerate-without-facts")
             }
         }

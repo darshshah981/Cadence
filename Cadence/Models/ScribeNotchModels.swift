@@ -11,7 +11,23 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     let facts: [String]
     let recordIDs: [UUID]
     let kind: Kind
+    let versionID: UUID?
     let tentativeFactIndices: Set<Int>
+
+    struct Exclusion: Sendable {
+        let sourceID: UUID
+        let versionID: UUID?
+        let recordIDs: Set<UUID>
+    }
+
+    func exclusion(_ ids: Set<UUID>) -> Exclusion {
+        .init(sourceID: id, versionID: versionID, recordIDs: ids)
+    }
+
+    func matchingRecordIDs(at index: Int) -> Set<UUID> {
+        guard allowsRegeneration, facts.indices.contains(index) else { return [] }
+        return Set(facts.indices.filter { facts[$0] == facts[index] }.map { recordIDs[$0] })
+    }
     private let details: [UUID: ComposeSessionMemoryDraftFacts.Detail]
 
     func detail(at index: Int) -> ComposeSessionMemoryDraftFacts.Detail? {
@@ -21,9 +37,10 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
 
     init(
         id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
-        reviewedText: String? = nil, details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
+        reviewedText: String? = nil, versionID: UUID? = nil, details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
     ) {
         self.details = details
+        self.versionID = versionID
         tentativeFactIndices = reviewedText.map {
             ScribeSpokenCorrections.tentativeFactsToReview(facts, draft: $0)
         } ?? []

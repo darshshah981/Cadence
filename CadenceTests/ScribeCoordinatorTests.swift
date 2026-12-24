@@ -1323,6 +1323,45 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func oneRewriteOmitsSelectedFactsAcrossStoresAndRejectsStaleEdits() async throws {
+        let provider = CapturingScribeProvider(resultText: "Could you share an update?")
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(
+            text: "Ask for an update on SwiftUI and the refund."
+        ))
+        let shared = "The SwiftUI project is delayed."
+        let extra = "The refund needs approval."
+        let retained = "The refund is delayed."
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        session.draftFactsToReturn = .init(recordIDs: [UUID(), UUID()], texts: [shared, extra])
+        let saved = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        saved.permitsLocalDraftUse = true
+        saved.seedSavedFact(shared)
+        saved.seedSavedFact(retained)
+        let coordinator = fixture.coordinator
+        coordinator.installSessionMemoryContext(session)
+        coordinator.installPersistentMemoryContext(saved)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let first = try #require(coordinator.sessionFactsReviewSource)
+        let ids = first.matchingRecordIDs(at: 0).union(first.matchingRecordIDs(at: 1))
+        #expect(ids.count == 3)
+        let stale = first.exclusion(ids)
+        try coordinator.editReviewedDraft("Updated locally.", baseVersionID: try #require(first.versionID))
+        #expect(await !coordinator.regenerateExcludingFacts(stale))
+        let current = try #require(coordinator.sessionFactsReviewSource)
+        #expect(await !coordinator.regenerateExcludingFacts(current.exclusion(ids.union([UUID()]))))
+        #expect(await provider.requests.count == 1)
+        #expect(await coordinator.regenerateExcludingFacts(current.exclusion(ids)))
+        let requests = await provider.requests
+        try #require(requests.count == 2)
+        #expect(!requests[1].input.userMessage.contains(shared))
+        #expect(!requests[1].input.userMessage.contains(extra))
+        #expect(requests[1].input.userMessage.contains(retained))
+        #expect(coordinator.sessionFactsReviewSource?.facts == [retained])
+        #expect(saved.savedFacts.count == 2 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func mixedSessionAndSavedFactsCanBeOmittedIndependently() async throws {
         let provider = CapturingScribeProvider(resultText: "Could you share an update?")
         let fixture = ScribeCoordinatorFixture(

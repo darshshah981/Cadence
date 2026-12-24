@@ -153,8 +153,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onInspectSelectedTextSource: ((UUID) -> Bool)?
     var onRecordWithoutSelectedSource: ((UUID) -> Void)?
     var onRefreshSelectedTextSource: ((UUID) -> Void)?
-    var onRegenerateWithoutSessionFacts: ((UUID) -> Void)?
-    var onRegenerateWithoutSessionFact: ((UUID, UUID) -> Void)?
+    var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
     var onSavePersistentMemory: ((UUID) -> Void)?
     var onConfirmPersistentMemoryForget: ((UUID) -> Void)?
     var onCopy: (() -> Void)?
@@ -1067,8 +1066,7 @@ struct ScribeNotchView: View {
             if model.showsRefinementActions, let source = model.sessionFactsReviewSource {
                 ScribeSessionFactsControl(
                     source: source, identifier: "scribe-notch-session-memory-context",
-                    onRegenerateWithoutFacts: { model.onRegenerateWithoutSessionFacts?($0) },
-                    onRegenerateWithoutFact: { model.onRegenerateWithoutSessionFact?($0, $1) },
+                    onRegenerate: { model.onRegenerateExcludingFacts?($0) },
                     onPresentationChange: { model.setInspectingFacts($0, sourceID: source.id) }
                 )
             } else if model.showsRefinementActions, let status = model.sessionMemoryContextStatus {

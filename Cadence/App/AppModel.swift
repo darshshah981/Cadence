@@ -4327,19 +4327,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func regenerateScribeWithoutSessionFacts(id: UUID) {
+    private func regenerateScribeExcludingFacts(_ selection: ScribeSessionFactsReviewSource.Exclusion) {
         Task { @MainActor [weak self] in
             guard let self else { return }
-            _ = await self.scribeCoordinator.regenerateWithoutSessionFacts(id: id)
-        }
-    }
-
-    private func regenerateScribeWithoutSessionFact(sourceID: UUID, recordID: UUID) {
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            _ = await self.scribeCoordinator.regenerateWithoutSessionFact(
-                sourceID: sourceID, recordID: recordID
-            )
+            await self.scribeCoordinator.regenerateExcludingFacts(selection)
         }
     }
 
@@ -4884,8 +4875,7 @@ final class AppModel: ObservableObject {
         viewModel.onInspectSelectedTextSource = { [weak self] in self?.scribeCoordinator.canInspectSelectedTextSource(id: $0) ?? false }
         viewModel.onRecordWithoutSelectedSource = { [weak self] in self?.reRecordScribe(excludingSourceID: $0) }
         viewModel.onRefreshSelectedTextSource = { [weak self] in self?.refreshScribeSelectedSource(id: $0) }
-        viewModel.onRegenerateWithoutSessionFacts = { [weak self] in self?.regenerateScribeWithoutSessionFacts(id: $0) }
-        viewModel.onRegenerateWithoutSessionFact = { [weak self] in self?.regenerateScribeWithoutSessionFact(sourceID: $0, recordID: $1) }
+        viewModel.onRegenerateExcludingFacts = { [weak self] in self?.regenerateScribeExcludingFacts($0) }
         viewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }
@@ -4955,8 +4945,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onInspectSelectedTextSource = { [weak self] in self?.scribeCoordinator.canInspectSelectedTextSource(id: $0) ?? false }
         notchViewModel.onRecordWithoutSelectedSource = { [weak self] in self?.reRecordScribe(excludingSourceID: $0) }
         notchViewModel.onRefreshSelectedTextSource = { [weak self] in self?.refreshScribeSelectedSource(id: $0) }
-        notchViewModel.onRegenerateWithoutSessionFacts = { [weak self] in self?.regenerateScribeWithoutSessionFacts(id: $0) }
-        notchViewModel.onRegenerateWithoutSessionFact = { [weak self] in self?.regenerateScribeWithoutSessionFact(sourceID: $0, recordID: $1) }
+        notchViewModel.onRegenerateExcludingFacts = { [weak self] in self?.regenerateScribeExcludingFacts($0) }
         notchViewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }

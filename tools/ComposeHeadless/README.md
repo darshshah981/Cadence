@@ -763,3 +763,17 @@ verifies the session label and expiry still refer to the right record.
 The encrypted store replay checks the corrected label and retention date
 after reopening. These checks do not exercise live popovers, clock
 adjustment or wake from sleep.
+
+
+### Omit several facts in one rewrite
+
+Run the full runner with
+`--no-parallel --filter 'oneRewriteOmitsSelectedFactsAcrossStoresAndRejectsStaleEdits|omittingDuplicateFactRemovesBothSessionAndSavedCopies|individualSavedFactExclusionsAccumulateAndKeepRetryFactFree'`.
+The batch check starts with four records across two stores, including
+duplicate wording. Leave out the repeated wording and one other fact.
+The previous interface required two successive rewrites. The new flow
+submits both choices together. The captured replacement request must
+include only the remaining fact from memory. The check also tries a
+selection from before a manual edit and a batch with an unknown identifier.
+Neither should start another request. No speech model, clipboard or live
+editor participates in this comparison.

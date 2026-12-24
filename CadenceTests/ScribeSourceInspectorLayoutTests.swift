@@ -27,8 +27,7 @@ struct ScribeSourceInspectorLayoutTests {
         )
         let content = ScribeSessionFactsInspector(
             source: source, identifier: "fixture-facts", onDone: {},
-            onRegenerateWithoutFacts: { _ in },
-            onRegenerateWithoutFact: { _, _ in }
+            onRegenerate: { _ in }
         )
             .environment(\.colorScheme, dark ? .dark : .light)
             .environment(\.dynamicTypeSize, accessible ? .accessibility2 : .large)

@@ -169,7 +169,7 @@ final class ScribeCoordinator {
         return .init(
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
-            kind: kind, reviewedText: reviewedResult.text,
+            kind: kind, reviewedText: reviewedResult.text, versionID: draftRevisionSession?.currentVersion.id,
             details: (session?.details ?? [:]).merging(saved?.details ?? [:]) { first, _ in first }
         )
     }
@@ -1353,17 +1353,23 @@ final class ScribeCoordinator {
     /// It does not forget either memory store or change either setting.
     @discardableResult
     func regenerateWithoutSessionFacts(id: UUID) async -> Bool {
-        await regenerateExcludingSessionFacts(sourceID: id, recordID: nil)
+        await regenerateExcludingSessionFacts(sourceID: id, recordIDs: nil)
     }
 
     /// Discards one fact-backed draft and keeps the other frozen facts in a
     /// new action. A second exclusion compounds across both memory stores.
     @discardableResult
     func regenerateWithoutSessionFact(sourceID: UUID, recordID: UUID) async -> Bool {
-        await regenerateExcludingSessionFacts(sourceID: sourceID, recordID: recordID)
+        await regenerateExcludingSessionFacts(sourceID: sourceID, recordIDs: [recordID])
     }
 
-    private func regenerateExcludingSessionFacts(sourceID id: UUID, recordID: UUID?) async -> Bool {
+    @discardableResult
+    func regenerateExcludingFacts(_ selection: ScribeSessionFactsReviewSource.Exclusion) async -> Bool {
+        guard let version = selection.versionID, draftRevisionSession?.currentVersion.id == version else { return false }
+        return await regenerateExcludingSessionFacts(sourceID: selection.sourceID, recordIDs: selection.recordIDs)
+    }
+
+    private func regenerateExcludingSessionFacts(sourceID id: UUID, recordIDs: Set<UUID>?) async -> Bool {
         guard isReviewingDraft, !isStarting, !isRefining, !insertionOutcomeUncertain,
               let oldRequest = activeRequest, let oldResult = reviewedResult,
               oldResult.requestID == oldRequest.id, oldRequest.id == id,
@@ -1379,7 +1385,9 @@ final class ScribeCoordinator {
               (activeSaved == nil || activeSaved?.recordIDs.count == activeSaved?.texts.count) else {
             return false
         }
-        if let recordID, !activeIDs.contains(recordID) { return false }
+        if let recordIDs {
+            guard !recordIDs.isEmpty, recordIDs.isSubset(of: Set(activeIDs)) else { return false }
+        }
         let fullSession = memoryExclusionBaseline ?? activeSession
         let fullSaved = persistentExclusionBaseline ?? activeSaved
         let fullIDs = (fullSession?.recordIDs ?? []) + (fullSaved?.recordIDs ?? [])
@@ -1391,10 +1399,11 @@ final class ScribeCoordinator {
         let activePairs = Array(zip(activeSession?.recordIDs ?? [], activeSession?.texts ?? []))
             + Array(zip(activeSaved?.recordIDs ?? [], activeSaved?.texts ?? []))
         let selectedIDs: Set<UUID>
-        if let recordID, let selected = activePairs.first(where: { $0.0 == recordID }) {
+        if let recordIDs {
+            let omitted = Set(activePairs.filter { recordIDs.contains($0.0) }.map(\.1))
             // Two stores can contain the same exact fact. An omission must
             // remove both copies rather than quietly send the other one.
-            selectedIDs = Set(fullPairs.filter { $0.1 == selected.1 }.map(\.0))
+            selectedIDs = Set(fullPairs.filter { omitted.contains($0.1) }.map(\.0))
         } else {
             selectedIDs = Set(fullIDs)
         }
