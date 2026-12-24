@@ -854,6 +854,21 @@ a current draft or recoverable failure stays protected, and an unopened
 store offers no saved-memory command. The coordinator checks below cover
 the speech path separately. Menu rendering and focus require a live session.
 
+### Cancel before the microphone is live
+
+While a new Compose recording is starting, the menu bar offers **Cancel
+recording startup**. This applies to writing, words only and saved memory.
+Cancellation belongs to the displayed request. A model already loading may
+need time to return. Its late completion cannot start capture. When local
+recording is live, the action changes to **Stop and review**.
+
+Use the headless runner with
+`--no-parallel --filter 'cancelledTargetPreparationCannotStartALateRecording|cancelledStartupTaskStopsBeforeMicrophoneEvenWhenEngineIgnoresCancellation|localRecordingMenuProtectsReviewsAndStopsOnlyTheDisplayedRecording|concurrentBeginIsRejectedWhileEngineIsStarting'`.
+The simulated target and engine deliberately finish after cancellation.
+The checks use a fake microphone, verify the next recording can still start
+after a cancelled target lookup and reject a competing start. They do not
+time a physical microphone or interact with the menu bar.
+
 ### Saved memory during a writing provider outage
 
 Run the full runner with

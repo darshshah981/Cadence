@@ -555,21 +555,35 @@ final class ScribeCoordinator {
     }
 
     func prepareTarget() async throws {
+        guard !isStarting else { throw ScribeCoordinatorError.invalidState }
+        isStarting = true
+        defer { isStarting = false }
+        _ = try await prepareRecordingTarget()
+    }
+
+    private func prepareRecordingTarget() async throws -> Int {
         guard !isPreparingPausedReview, state == .idle || isTerminalState else {
             throw ScribeCoordinatorError.invalidState
         }
+        try Task.checkCancellation()
         resetTransientState()
         generation += 1
+        let owner = generation
         do {
             try await contextService.prepareTarget()
+            guard generation == owner else { throw CancellationError() }
+            try Task.checkCancellation()
             state = .idle
-        } catch let error as ScribeContextError {
-            activeProviderAction = nil
-            failure = .context(error)
-            state = .failed(requestID: nil, error: .unavailable)
-            throw error
+            return owner
         } catch {
-            activeProviderAction = nil
+            // Preparation can install a pin even after cancellation cleared
+            // the previous one. No newer startup can own it until we return.
+            contextService.discardPreparedTarget()
+            guard generation == owner, !Task.isCancelled else { throw CancellationError() }
+            if let error = error as? ScribeContextError {
+                failure = .context(error)
+                state = .failed(requestID: nil, error: .unavailable)
+            }
             throw error
         }
     }
@@ -591,16 +605,25 @@ final class ScribeCoordinator {
         historyPermit: UUID? = nil
     ) async throws {
         guard !isStarting else { throw ScribeCoordinatorError.invalidState }
+        isStarting = true
+        defer { isStarting = false }
         let requestID = actionID
         performanceRecorder?.begin(actionID: requestID)
         do {
-            try await prepareTarget()
+            let owner = try await prepareRecordingTarget()
             try await beginDirectDictationAfterPreparation(
                 requestID: requestID, captureSelectedText: captureSelectedText, mode: mode,
-                historyPermit: historyPermit
+                historyPermit: historyPermit, owner: owner
             )
         } catch {
-            performanceRecorder?.finish(actionID: requestID, outcome: .failed)
+            let cancelled = Task.isCancelled || error is CancellationError
+            if cancelled, activeRequestID == requestID {
+                contextService.discardPreparedTarget()
+                clearContent()
+                state = .cancelled(requestID: requestID)
+            }
+            performanceRecorder?.finish(actionID: requestID, outcome: cancelled ? .cancelled : .failed)
+            if cancelled { throw CancellationError() }
             throw error
         }
     }
@@ -626,15 +649,12 @@ final class ScribeCoordinator {
     }
 
     private func beginDirectDictationAfterPreparation(
-        requestID: UUID, captureSelectedText: Bool, mode: RecordingMode, historyPermit: UUID?
+        requestID: UUID, captureSelectedText: Bool, mode: RecordingMode, historyPermit: UUID?, owner: Int
     ) async throws {
-        guard !isStarting,
-              state == .idle || isTerminalState else {
-            throw ScribeCoordinatorError.invalidState
+        guard generation == owner, state == .idle, !Task.isCancelled else {
+            contextService.discardPreparedTarget()
+            throw CancellationError()
         }
-
-        isStarting = true
-        defer { isStarting = false }
         resetTransientState()
         generation += 1
         actionRevision &+= 1
@@ -646,6 +666,7 @@ final class ScribeCoordinator {
         if mode == .writing {
             activeWritingDefaults = globalWritingDefaults().values
             let action = try await providerActionResolver()
+            try Task.checkCancellation()
             guard generation == beginGeneration, activeRequestID == requestID else { throw CancellationError() }
             try action.validateForAcquisition()
             activeProviderAction = action
@@ -682,6 +703,7 @@ final class ScribeCoordinator {
                 )
             }
             try await transcriptionEngine.startSession()
+            try Task.checkCancellation()
             guard beginGeneration == generation else { throw CancellationError() }
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
                 self?.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
@@ -721,6 +743,7 @@ final class ScribeCoordinator {
             await transcriptionEngine.cancelSession()
             releaseVoiceLease()
             clearContext()
+            guard beginGeneration == generation, !Task.isCancelled else { throw CancellationError() }
             if let error = error as? ScribeContextError {
                 failure = .context(error)
                 state = .failed(requestID: requestID, error: .unavailable)

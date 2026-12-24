@@ -120,6 +120,12 @@ Cadence records audio only while you are using Dictation, Compose voice capture,
 
 With history saving enabled, Cadence stores dictation transcripts locally on your Mac so you can copy them again from the menu bar. When you successfully insert or copy an ordinary transcript-only Compose result, Cadence also stores the final composed text and its original dictation together in local Dictation history. This lets the history preview show the final result while the entry detail preserves both versions. Choosing an unpolished fallback stores it as an ordinary dictation rather than labeling it as composed. Selected-text rewrites are excluded, as described below. Meeting notes, saved meeting audio, transcripts, and summaries stay local on your Mac. Transcript text is not sent to analytics.
 
+If Compose is still preparing a new recording, choose **Cancel recording
+startup** in the menu bar. A pending editor lookup or speech model load
+can finish in the background. Cadence checks cancellation before opening
+the microphone. Once recording starts, the menu bar icon changes to show
+that Cadence is recording.
+
 Choose **Record words only** in the Cadence menu bar to review a local
 transcript before inserting it. This option is also available when a writing
 provider cannot start. Choose **Stop and review** or press the enabled

@@ -290,6 +290,7 @@ final class AppModel: ObservableObject {
     private var scribeReplacementCompleted = false
     private var hidesHUDForComposedDraftDiscard = false
     @Published private var activeScribeTriggerMode: DictationTriggerMode?
+    @Published private var scribeStartup: (id: UUID, task: Task<Void, Never>)?
     private var isScribeReRecording = false
     private var scribeShortcutReleasePending = false
     private var interruptedScribeRefinement: ScribeRefinementInterruption?
@@ -1071,7 +1072,8 @@ final class AppModel: ObservableObject {
                 && activeScribeTriggerMode == nil && !isScribeReRecording && !scribeCoordinator.isPreparingPausedReview,
             localRecording: activeScribeTriggerMode == .tapToStartStop
                 && (scribeCoordinator.isTranscriptOnly || scribeCoordinator.isRecordingMemoryCommand),
-            memoryAvailable: scribePersistentMemoryAvailable
+            memoryAvailable: scribePersistentMemoryAvailable,
+            starting: scribeStartup?.id
         )
     }
 
@@ -1082,6 +1084,9 @@ final class AppModel: ObservableObject {
             beginScribe(triggerMode: .tapToStartStop, mode: .wordsOnly)
         case .recordMemory:
             beginScribe(triggerMode: .tapToStartStop, mode: .savedMemory)
+        case let .cancelStart(id):
+            guard let startup = scribeStartup, startup.id == id else { return }
+            startup.task.cancel()
         case let .stop(id):
             stopScribeRecording(expectedRequestID: id)
         }
@@ -4219,7 +4224,7 @@ final class AppModel: ObservableObject {
     }
 
     private func beginScribe(triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing) {
-        guard activeScribeTriggerMode == nil, !isScribeReRecording,
+        guard scribeStartup == nil, activeScribeTriggerMode == nil, !isScribeReRecording,
               !scribeCoordinator.isPreparingPausedReview else { return }
         // Local modes never resolve a writing provider. Keep the separate
         // saved-memory rollout, open-store and document checks in force.
@@ -4232,21 +4237,32 @@ final class AppModel: ObservableObject {
         scribeRecoveryApplication = focusedApplicationMonitor.currentExternal?.process
         activeScribeTriggerMode = triggerMode
         scribeShortcutReleasePending = false
-        Task { @MainActor [weak self] in
+        let startupTask = Task { @MainActor [weak self] in
             guard let self else { return }
             var recordingStarted = false
             var startupOutcome: ScribePerformanceTerminalOutcome = .failed
             defer {
+                if self.scribeStartup?.id == startupID {
+                    self.scribeStartup = nil
+                    if Task.isCancelled {
+                        startupOutcome = .cancelled
+                        self.activeScribeTriggerMode = nil
+                        self.scribeShortcutReleasePending = false
+                    }
+                }
                 if !recordingStarted {
                     self.scribePerformanceRecorder.finish(actionID: startupID, outcome: startupOutcome)
                 }
             }
+            guard !Task.isCancelled else { return }
             let currentPermissions = await ScribePermissionGate.evaluate(using: self.permissionsService)
+            guard !Task.isCancelled else { return }
             self.scribePerformanceRecorder.mark(.permissionsChecked, actionID: startupID)
             if self.permissions != currentPermissions {
                 self.permissions = currentPermissions
             }
             if let permissionMessage = currentPermissions.scribePermissionMessage {
+                guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
                 self.presentScribeStartFailure(
@@ -4259,17 +4275,21 @@ final class AppModel: ObservableObject {
             do {
                 if mode == .writing, self.configuredScribeProviderKind == .legacyLocal {
                     await self.scribeProviderV2Controller.reloadReadiness()
+                    try Task.checkCancellation()
                     self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
                 }
                 if mode == .writing {
                     self.scribePerformanceRecorder.mark(.providerPreflightCompleted, actionID: startupID)
                 }
                 try await self.scribeTranscriptionEngine.updateConfiguration(self.transcriptionConfiguration)
+                try Task.checkCancellation()
                 self.scribePerformanceRecorder.mark(.transcriptionConfigured, actionID: startupID)
                 try await self.scribeCoordinator.beginDirectDictation(
                     actionID: startupID, mode: mode, historyPermit: historyPermit
                 )
                 recordingStarted = true
+                self.scribeStartup = nil
+                guard self.scribeCoordinator.state == .listening(requestID: startupID) else { return }
                 if let elapsed = self.scribePerformanceRecorder.elapsedNanoseconds(
                     for: .listening, actionID: startupID
                 ) {
@@ -4284,9 +4304,11 @@ final class AppModel: ObservableObject {
                     await self.scribeCoordinator.finishRecording()
                 }
             } catch let error as ScribeProviderFailure {
+                guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
                 await self.scribeProviderV2Controller.reloadReadiness()
+                guard !Task.isCancelled else { return }
                 self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
                 let local = self.configuredScribeProviderKind == .legacyLocal
                 let message = local && error.category == .providerUnavailable
@@ -4299,6 +4321,7 @@ final class AppModel: ObservableObject {
                         : .providerRecovery(for: error)
                 )
             } catch let error as ScribeContextError {
+                guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
                 self.presentScribeStartFailure(
@@ -4306,6 +4329,7 @@ final class AppModel: ObservableObject {
                     failureRecovery: .contextRecovery(for: error)
                 )
             } catch let VoiceSessionArbiterError.busy(activeKind) {
+                guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
                 self.presentScribeStartFailure("Stop the active \(activeKind.displayName) session before starting Compose.")
@@ -4315,11 +4339,13 @@ final class AppModel: ObservableObject {
                 startupOutcome = .cancelled
                 return
             } catch {
+                guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
                 self.presentScribeStartFailure("Compose could not start recording. Try again.")
             }
         }
+        scribeStartup = (startupID, startupTask)
     }
 
     private func presentScribeStartFailure(
@@ -4351,6 +4377,7 @@ final class AppModel: ObservableObject {
         discardsReviewedDraft: Bool = false
     ) {
         scribeScreenDraftReviewController.cancel()
+        scribeStartup?.task.cancel()
         activeScribeTriggerMode = nil
         scribeShortcutReleasePending = false
         if discardsReviewedDraft,

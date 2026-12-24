@@ -61,6 +61,8 @@ private struct CadenceMenuBarMenu: View {
             case .recordMemory:
                 Button("Record saved memory command…") { appModel.performLocalRecordingAction(action) }
                     .help("Use saved memory for this document without a writing provider.")
+            case .cancelStart:
+                Button("Cancel recording startup") { appModel.performLocalRecordingAction(action) }
             case .stop:
                 Button("Stop and review") { appModel.performLocalRecordingAction(action) }
             }

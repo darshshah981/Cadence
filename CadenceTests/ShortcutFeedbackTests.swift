@@ -18,6 +18,10 @@ struct ShortcutFeedbackTests {
         #expect(actions(.failed(requestID: nil, error: .offline)) == [.recordWords])
         #expect(actions(.failed(requestID: id, error: .offline)).isEmpty)
         #expect(actions(.reviewing(.init(requestID: id, text: "Keep this."))).isEmpty)
+        let pending = LocalRecordingMenuAction.available(
+            in: .idle, canStart: false, localRecording: false, memoryAvailable: false, starting: id
+        )
+        #expect(pending == [.cancelStart(id)] && !pending.contains(.cancelStart(UUID())))
         let recording = ScribeSessionState.listening(requestID: id)
         #expect(actions(recording, idle: false, local: true) == [.stop(id)])
         #expect(actions(recording, idle: false).isEmpty)

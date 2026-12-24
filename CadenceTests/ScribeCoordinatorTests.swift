@@ -5669,6 +5669,46 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func cancelledTargetPreparationCannotStartALateRecording() async throws {
+        let fixture = ScribeCoordinatorFixture()
+        let gate = SuspendedDispatchAuthorization()
+        fixture.context.beforePreparation = { _ = await gate.authorize() }
+        let coordinator = fixture.coordinator
+        let start = Task { try await coordinator.beginDirectDictation(mode: .wordsOnly) }
+        await gate.waitUntilEntered()
+        fixture.context.beforePreparation = nil
+        await #expect(throws: ScribeCoordinatorError.invalidState) {
+            try await coordinator.beginDirectDictation(mode: .wordsOnly)
+        }
+        await coordinator.cancel()
+        await gate.resume()
+        await #expect(throws: CancellationError.self) { try await start.value }
+        #expect(fixture.audio.startCount == 0 && fixture.context.captureCount == 0)
+        #expect(fixture.arbiter.activeKind == nil && coordinator.activeRequestID == nil)
+        #expect(coordinator.state == .cancelled(requestID: nil))
+        try await coordinator.beginDirectDictation(mode: .wordsOnly)
+        #expect(fixture.audio.startCount == 1)
+        await coordinator.cancel()
+    }
+
+    @Test
+    func cancelledStartupTaskStopsBeforeMicrophoneEvenWhenEngineIgnoresCancellation() async throws {
+        let engine = ControllableScribeEngine(suspendsStart: true)
+        let fixture = ScribeCoordinatorFixture(engine: engine)
+        let id = UUID()
+        let start = Task { try await fixture.coordinator.beginDirectDictation(actionID: id, mode: .wordsOnly) }
+        await engine.waitForStartCount(1)
+        start.cancel()
+        await engine.resumeStart()
+        await #expect(throws: CancellationError.self) { try await start.value }
+        #expect(fixture.audio.startCount == 0 && fixture.arbiter.activeKind == nil)
+        #expect(fixture.coordinator.state == .cancelled(requestID: id))
+        #expect(fixture.coordinator.activeRequestID == nil)
+        #expect(fixture.context.clearedCaptureIDs.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func concurrentBeginIsRejectedWhileEngineIsStarting() async throws {
         let engine = ControllableScribeEngine(suspendsStart: true)
         let fixture = ScribeCoordinatorFixture(engine: engine)
@@ -6221,7 +6261,8 @@ private final class StubScribeContextService: ScribeContextServing {
         )
     }
 
-    func prepareTarget() async throws {}
+    var beforePreparation: (@MainActor () async -> Void)?
+    func prepareTarget() async throws { await beforePreparation?() }
 
     func capture() throws -> ScribeContextSnapshot {
         captureCount += 1
