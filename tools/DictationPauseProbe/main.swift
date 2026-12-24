@@ -25,11 +25,35 @@ struct DictationPauseProbe {
         if long && !(192_001...480_000).contains(first.count) { exit(2) }
         let last = try samples("end.pcm")
         let compose = CommandLine.arguments.last == "compose"
-        let engine = WhisperKitTranscriptionEngine(decodeOnPause: compose)
+        let engine = WhisperKitTranscriptionEngine(isComposeEngine: compose)
         let clock = ContinuousClock()
         func milliseconds(since start: ContinuousClock.Instant) -> Double {
             let elapsed = start.duration(to: clock.now).components
             return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
+        }
+        if let mode = CommandLine.arguments.last, ["cold", "overlap"].contains(mode) {
+            // Each mode runs in a fresh process. No explicit prepare call and
+            // no preview decoding. Check readiness before the simulated stop.
+            let engine = WhisperKitTranscriptionEngine(isComposeEngine: mode == "overlap")
+            try await engine.startSession()
+            let start = clock.now
+            let head = Array(first.prefix(320))
+            await engine.appendAudio(.init(samples: head, frameCount: head.count, sampleRate: 16_000))
+            let appendTime = milliseconds(since: start)
+            try await Task.sleep(for: .seconds(Double(first.count - head.count) / 16_000))
+            let rest = Array(first.dropFirst(head.count))
+            await engine.appendAudio(.init(samples: rest, frameCount: rest.count, sampleRate: 16_000))
+            let ready = await engine.isPrepared()
+            let release = clock.now
+            let result = try await engine.finishSession(metrics: .init(
+                duration: Double(first.count) / 16_000, frameCount: first.count, sampleRate: 16_000,
+                speechDetected: true, speechFrameCount: first.count - 8_000, peakLevel: 0.5
+            ))
+            print("mode=\(mode) append_ms=\(appendTime) ready=\(ready) release_ms=\(milliseconds(since: release))")
+            print("synthetic=\(result.cleanedText)")
+            guard ready == (mode == "overlap"), !result.reusedPreview,
+                  result.cleanedText.lowercased().contains("thursday") else { exit(1) }
+            return
         }
         let load = clock.now
         try await engine.prepare()

@@ -14,6 +14,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var configuration = TranscriptionConfiguration()
     private var pipeline: WhisperKit?
     private var loadedModelName: String?
+    private var captureLoad: Task<Void, Never>?
     private var prepareTask: Task<WhisperKit, Error>?
     private var preparationID = UUID()
     private var preparingModelName: String?
@@ -34,7 +35,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     // Dictation schedules its own visible previews. Compose can start the
     // same decode without publishing partial instructions or provider input.
-    private let decodeOnPause: Bool
+    private let isComposeEngine: Bool
     private var lastVoicedFrame: Int?
     private var lastPauseAttempt: Int?
     private let includeAudioWindows: Bool
@@ -43,15 +44,18 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         var chunks: [(text: String, seek: Double?)] = []
     }
 
-    init(includeAudioWindows: Bool = false, decodeOnPause: Bool = false,
+    init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false,
          decode: (@Sendable ([Float]) async throws -> String)? = nil) {
-        self.decodeOnPause = decodeOnPause
+        self.isComposeEngine = isComposeEngine
         self.includeAudioWindows = includeAudioWindows
         injectedDecode = decode
     }
 
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
         let nextModelName = Self.modelName(for: configuration.model)
+        if Self.modelName(for: self.configuration.model) != nextModelName {
+            cancelCaptureLoad()
+        }
         if loadedModelName != nil, loadedModelName != nextModelName {
             pipeline = nil
             loadedModelName = nil
@@ -71,8 +75,59 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         injectedDecode != nil || (pipeline != nil && loadedModelName == Self.modelName(for: configuration.model))
     }
 
+    private static func load(_ modelName: String, base downloadBase: URL, folder: URL?) async throws -> WhisperKit {
+        try Task.checkCancellation()
+        return try await WhisperKit(WhisperKitConfig(
+            model: modelName,
+            downloadBase: downloadBase,
+            modelFolder: folder?.path,
+            computeOptions: ModelComputeOptions(),
+            verbose: false,
+            logLevel: .error,
+            prewarm: false,
+            load: true,
+            download: folder == nil,
+            useBackgroundDownloadSession: false
+        ))
+    }
+
+    /// Start only after capture delivers audio. This task owns no audio and
+    /// cannot repair a cache or download weights. Normal setup at release
+    /// remains responsible for missing and unreadable models.
+    private func beginCaptureLoad() {
+        guard isComposeEngine, !includeAudioWindows, injectedDecode == nil,
+              pipeline == nil, prepareTask == nil, captureLoad == nil else { return }
+        let model = configuration.model
+        let owner = sessionID
+        captureLoad = Task.detached(priority: .utility) { [weak self] in
+            guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false),
+                  let folder = Self.cachedModelFolder(for: model, in: base),
+                  let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder),
+                  !Task.isCancelled else { return }
+            await self?.acceptCaptureLoad(loaded, model: model, owner: owner)
+        }
+    }
+
+    private func acceptCaptureLoad(_ loaded: WhisperKit, model: WhisperModelOption, owner: UUID) {
+        guard !Task.isCancelled, sessionID == owner, pipeline == nil,
+              Self.modelName(for: model) == Self.modelName(for: configuration.model) else { return }
+        pipeline = loaded
+        loadedModelName = Self.modelName(for: model)
+    }
+
+    private func cancelCaptureLoad() {
+        captureLoad?.cancel()
+        captureLoad = nil
+    }
+
     func prepare() async throws {
         guard injectedDecode == nil else { return }
+        if let captureLoad {
+            let owner = sessionID
+            let model = configuration.model
+            await captureLoad.value
+            guard owner == sessionID, configuration.model == model else { throw CancellationError() }
+        }
         let modelName = Self.modelName(for: configuration.model)
         if pipeline != nil, loadedModelName == modelName {
             return
@@ -93,30 +148,15 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let owner = UUID()
         preparationID = owner
         let task = Task {
-            func load(from folder: URL?) async throws -> WhisperKit {
-                try Task.checkCancellation()
-                return try await WhisperKit(WhisperKitConfig(
-                    model: modelName,
-                    downloadBase: downloadBase,
-                    modelFolder: folder?.path,
-                    computeOptions: ModelComputeOptions(),
-                    verbose: false,
-                    logLevel: .error,
-                    prewarm: false,
-                    load: true,
-                    download: folder == nil,
-                    useBackgroundDownloadSession: false
-                ))
-            }
             if let local {
-                do { return try await load(from: local) }
+                do { return try await Self.load(modelName, base: downloadBase, folder: local) }
                 catch is CancellationError { throw CancellationError() }
                 catch {
                     // A cache can be corrupt even when all payloads exist.
                     whisperKitLogger.error("WhisperKit local load failed, retrying standard setup")
                 }
             }
-            return try await load(from: nil)
+            return try await Self.load(modelName, base: downloadBase, folder: nil)
         }
         prepareTask = task
         preparingModelName = modelName
@@ -155,9 +195,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
+        if samples.isEmpty, !chunk.samples.isEmpty { beginCaptureLoad() }
         samples.append(contentsOf: chunk.samples)
         let rate = Int(WhisperKit.sampleRate)
-        guard decodeOnPause, configuration.livePreviewEnabled, configuration.trimSilence,
+        guard isComposeEngine, configuration.livePreviewEnabled, configuration.trimSilence,
               !includeAudioWindows, samples.count <= rate * 30, !chunk.samples.isEmpty,
               injectedDecode != nil || pipeline != nil else { return }
         if !TranscriptionAudioPreprocessor.isQuiet(chunk.samples) {
@@ -254,6 +295,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             if sessionID == owner { samples.removeAll(keepingCapacity: true) }
         }
         guard !samples.isEmpty, metrics.speechDetected else {
+            cancelCaptureLoad()
             candidate?.task.cancel()
             _ = await candidate?.task.result
             throw WhisperEngineError.emptyAudio
@@ -331,6 +373,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     func cancelSession() async {
         sessionID = UUID()
+        cancelCaptureLoad()
         lastVoicedFrame = nil
         lastPauseAttempt = nil
         let previous = earlyDecode?.task
@@ -408,18 +451,18 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
     }
 
-    private static func modelStoreDirectory() throws -> URL {
+    private static func modelStoreDirectory(create: Bool = true) throws -> URL {
         let applicationSupport = try FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,
             appropriateFor: nil,
-            create: true
+            create: create
         )
         let directory = applicationSupport
             .appendingPathComponent("Cadence", isDirectory: true)
             .appendingPathComponent(modelStoreDirectoryName, isDirectory: true)
 
-        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        if create { try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true) }
         return directory
     }
 

@@ -9,8 +9,8 @@ model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whi
 phrase="Please schedule the project review for Thursday afternoon."
 case "${2:-short}" in
   long) phrase="Before we invite the whole team, I would like to review the budget with Maya and confirm the launch date. The updated schedule should leave enough time for accessibility testing. $phrase" ;;
-  short|compose) ;;
-  *) echo "Choose short, long or compose." >&2; exit 2 ;;
+  short|compose|cold) ;;
+  *) echo "Choose short, long, compose or cold." >&2; exit 2 ;;
 esac
 say -o "$work/start.wav" --data-format=LEI16@16000 "$phrase"
 say -o "$work/end.wav" --data-format=LEI16@16000 "Actually, make that Friday morning."
@@ -30,4 +30,11 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   tools/DictationPauseProbe/main.swift \
   "$products/Cadence Debug.app/Contents/MacOS/Cadence Debug.debug.dylib" -o "$work/probe"
-"$work/probe" "$work" "${1:-100}" "${2:-short}"
+if [[ "${2:-short}" == cold ]]; then
+  for mode in cold overlap; do
+    "$work/probe" "$work" 1 "$mode" | tee "$work/$mode.log"
+  done
+  diff <(grep '^synthetic=' "$work/cold.log") <(grep '^synthetic=' "$work/overlap.log")
+else
+  "$work/probe" "$work" "${1:-100}" "${2:-short}"
+fi

@@ -67,3 +67,19 @@ CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/DictationPauseP
 ```
 
 This mode delivers synthetic audio in 20 ms blocks faster than real time, then allows 180 ms of wall time before the tail. It never requests a preview explicitly. With one measured pair per scenario after warm-up, Base English took 252.6 ms after release with the setting off and 0.65 ms on for a quiet ending. With a spoken correction it took 261.5 ms off and 186.6 ms on. Both modes kept Thursday and the subsequent Friday correction. Only the quiet ending reused a pass. These observations verify overlap and fallback in the engine. They do not estimate typical latency, battery impact, live microphone behavior or time to a written draft.
+
+## First Compose recording with a cached model
+
+Compose used to wait until release to load its own speech model. Preparing at application startup would also spend memory on days when Compose is never used. Instead, the first nonempty audio chunk schedules a cache-only load off the audio consumer. This works even with pause transcription disabled. No speculative speech decoding occurs with that setting off.
+
+The task checks the selected model files without creating folders and passes an explicit local folder with downloads disabled. A short recording joins the in-flight load at release. Missing or damaged weights fall through to normal setup at release. Cancellation and model changes invalidate the task. A model already accepted into the engine remains available for subsequent recordings. A cancelled first recording may still incur some loading cost while the system finishes work. Remove the call to `beginCaptureLoad()` in `appendAudio` to restore loading at release while retaining the optional pause decoder.
+
+```sh
+CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/DictationPauseProbe/run.sh 1 cold
+```
+
+The probe launches one command-line process per mode with Base English cached, no explicit preparation and pause transcription disabled. It delivers the first 20 ms, waits for the remaining duration of the 3.61-second synthetic sentence, then delivers the rest. It checks readiness before release, compares the two transcripts byte for byte, requires Thursday and rejects any preview reuse.
+
+Before the change, both processes reported an unloaded model at release and the readiness assertion failed. After the change, the ordinary engine took 874.5 ms from release through final transcription. The Compose engine was ready at release and took 176.1 ms. The first append returned in under 1 ms in both runs. Both produced “Please schedule the project review for Thursday afternoon.”
+
+This single fixed-order comparison measures process-cold engines with a shared OS file cache. It cannot separate OS caching effects or establish a latency distribution. It excludes actual microphone capture, provider generation, rendering and insertion.
