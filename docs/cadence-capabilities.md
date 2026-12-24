@@ -1,6 +1,6 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `a0e5d243` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `f6ac9a5a` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## What runs where
 
@@ -8,6 +8,7 @@ Saved writing providers remain visible after disabling. Users can explicitly rea
 
 | Capability and entry point | Availability and data path | Requirements and limits |
 | --- | --- | --- |
+| Speech model setup | Onboarding or Settings → Dictation → Writing Style. Choose Download for the displayed model. Meetings use Base English even if Dictation and Compose use another model. | File presence does not establish successful recognition. The legacy Medium preference still uses Small. Cached loading checks tokenizer files before handing them to WhisperKit. Offline behavior awaits network observation. |
 | Dictation by shortcut | Core. WhisperKit transcribes on the Mac. Dictionary corrections, shortcut expansion and formatting run locally. | macOS 14+ is the app target. A compatible speech model must be present for offline recognition. Microphone access is required. Global shortcuts and insertion can require Input Monitoring and Accessibility. |
 | Capture and recovery | Optional live captions, pause transcription, original words, incomplete-transcript review and Record ending. The ending is reviewed separately before Append. | Earlier audio that was never captured cannot be recovered. A microphone check and an ending recording share the voice session controls. |
 | Compose by shortcut | Enabled in the default feature set. Uses the chosen writing provider, with some locally prepared drafts. Review precedes insertion. | Apple Intelligence requires an eligible Mac, macOS 26+ and a ready model. An unavailable writing model can leave local words-only capture usable. No automatic cloud upgrade is intended. |

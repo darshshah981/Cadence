@@ -2,6 +2,12 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Downloading speech models
+
+The unreleased candidate offers a Download action during onboarding and in Settings → Dictation → Writing Style. WhisperKit requests model and tokenizer files from Hugging Face. The host can observe the requested model and ordinary network metadata. The setup action takes no microphone audio. Cancelling can leave files on this Mac and cannot recall a request already sent.
+
+Cadence requests local weights during ordinary preparation and checks the tokenizer before loading. WhisperKit can independently fall back to the network when tokenizer parsing fails. A file could change between the two reads. Offline operation and the absence of unexpected network requests still need independent observation.
+
 ## Meeting search and Calendar
 
 Meeting search runs locally over the selected note or the available notebook. It creates no persistent search index. Reports and copied excerpts can contain names, notes and speech. A copied or exported file is outside Cadence’s retention controls.

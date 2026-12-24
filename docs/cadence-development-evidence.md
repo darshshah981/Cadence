@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `a0e5d243` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `f6ac9a5a` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -21,6 +21,10 @@ Development resumed on main at `1a60cbe4`. The candidate through `a0e5d243` has 
 | `87bfc88f` | Bind discovery and validation to a setup attempt. Keep selection explicit and protect drafts during setup. | Inspect outbound phases with disposable credentials. Dismiss or return to a prior step during discovery. |
 | `fca102e5` | Bound setup network work across requests in one operation and reject late completions. | Delay each request in turn. Distinguish the transport deadline from time spent saving and cleaning up. |
 | `a0e5d243` | Bind paused review to the presentation that requested document preparation. | Cancel, return to an equivalent screen and deliver both late success and failure. |
+| `804bb73a` and `f6ac9a5a` | Separate explicit installation from local preparation. Explain missing files during setup, Compose and refinement. | Inspect clean and partial caches, offline launch, cancellation, model selection and independent meeting setup. |
+| `0fa17b1c` and `a3a65e70` | Check local tokenizer parsing before WhisperKit loads cached weights. XcodeGen linked Tokenizers 1.1.9. | Resolve packages and compile when authorized. Inspect network behavior if files change during loading. Measure cost of parsing twice. |
+| `600a2dfd` | Preserve restored defaults and unrelated vocabulary. Guard late callbacks. | Restore partial preferences, switch models rapidly, reset quality and inspect the saved values. |
+| `90ce2325` | Keep pending images separate until final release checks. | Inspect failure and success paths in [release rehearsal](release-checklist.md) before distribution. |
 
 ## Remaining work by checklist section
 

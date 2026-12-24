@@ -70,6 +70,19 @@ The five source commits above follow `b8b74f13`. All integrated verification, in
 
 These four implementation commits follow the published six. All integrated checks remain open.
 
+### Speech model setup, preference migration and packaging
+
+- [x] Publish the five requested commits through [36bd9489](https://github.com/darshshah981/Cadence/commit/36bd94899a35a1114c47e6e9fe02aca7d501de84) with the updated checklist on GitHub main.
+- [x] `804bb73a` and `f6ac9a5a` — Add explicit speech model downloads to onboarding and Settings → Dictation → Writing Style. Expose the Base English requirement for Meetings. Show recovery instructions when speech files are missing.
+- [x] `0fa17b1c` and `a3a65e70` — Check the local tokenizer before handing it to WhisperKit. Regenerate project metadata with XcodeGen. The project diff adds Tokenizers at the already resolved version and reassigns a PermissionFlow build reference. No package resolution, compilation or target execution was performed.
+- [x] `600a2dfd` — Preserve restored preferences during startup, limit quality reset to model and decoding choices, and write only changed fields. Ignore stale settings callbacks.
+- [x] `90ce2325` — Keep inspection images outside the release path until notarization, ticket validation, Gatekeeper and the final source check succeed.
+- [ ] After authorization, capture network destinations during fresh startup, offline use, quality switching, explicit download and cancellation. Include missing or corrupt tokenizer files and a file replaced between preflight and library load. Confirm no automatic Hub retry. Measure the extra tokenizer parse and cold start. Keep this open until observed.
+- [ ] Exercise restored settings with missing migration flags, an unknown model, the legacy Medium choice and a customized dictionary. Check onboarding, Compose refinement and a separate Base English meeting download with keyboard and VoiceOver.
+- [ ] Rehearse failed submission, invalid ticket, skipped notarization, concurrent output creation and source drift in isolated packaging directories. Check that only the accepted image receives the release name and earlier artifacts remain recoverable.
+
+The six source and project commits above follow the published five. Full feature review, editor reliability, performance, model quality and release approval remain open.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

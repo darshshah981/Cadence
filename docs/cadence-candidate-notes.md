@@ -1,9 +1,11 @@
 # Cadence candidate notes
 
-**Unreleased source through a0e5d243.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through f6ac9a5a.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## What changes for writers
 
+- Choose **Download** during onboarding or in **Settings → Dictation → Writing Style** if model files are missing. Check the estimated size first. Meetings use Base English. You can install it independently when Meetings is enabled.
+- The old Medium setting used Small. Settings now shows Small for that choice. Resetting quality preserves your dictionary, cleanup preferences and commands.
 - Finish reviewing your draft before opening provider setup. You can now find a disabled provider again, check its destination and model, and choose whether to reactivate or remove it. When searching for models, choose the one you want before connecting.
 - Cancelling a paused draft review should dismiss the document check without a delayed warning appearing over your next session.
 
