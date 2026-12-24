@@ -72,7 +72,7 @@ final class DictationCoordinator {
     var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
-    var onTranscript: ((String, String?, String?) -> Void)?
+    var onTranscript: ((String, String?, String?, DictationDeliveryNotice?) -> Void)?
     var onDeliveryNotice: ((String, DictationDeliveryNotice, Int?) -> Void)?
     var onPreviewTranscript: ((PreviewTranscript) -> Void)?
     var onError: ((String) -> Void)?
@@ -601,7 +601,7 @@ final class DictationCoordinator {
         )
         stopPreviewLoop()
 
-        var pendingTranscript: (text: String, recognized: String)?
+        var pendingTranscript: (text: String, recognized: String?)?
         var failureNotice: DictationDeliveryNotice?
         var stoppedAfterUTF16: Int?
         let ingestion = audioStream?.close(cancel: false)
@@ -651,7 +651,7 @@ final class DictationCoordinator {
                 let words = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
                 failureNotice = .interrupted
-                onTranscript?(words, activeSessionID, nil)
+                pendingTranscript = (words, nil)
                 throw CadenceError.partialDictation
             }
             let editProse = await preparedVocabulary(for: sessionID)
@@ -708,7 +708,10 @@ final class DictationCoordinator {
             }
             state = .inserting
             pendingTranscript = nil
-            onTranscript?(finalText, sessionID, transcript.cleanedText)
+            // Without a pinned range even a successful post needs review.
+            // Include that warning in the first save, before any keystrokes.
+            let initialNotice: DictationDeliveryNotice? = !copiesToClipboard && selectionPin == nil ? .checkEditor : nil
+            onTranscript?(finalText, sessionID, transcript.cleanedText, initialNotice)
             // Text insertion is normally shorter than a HUD content
             // transition. Keep the visible sequence stable—Transcribing moves
             // directly to Inserted instead of flashing an ephemeral label.
@@ -815,7 +818,6 @@ final class DictationCoordinator {
             }
             let delivery: HUDVisualState = copiesToClipboard ? .copied : (selectionPin == nil ? .unverified : .success)
             if copiesToClipboard { onDeliveryNotice?(sessionID, .clipboardOnly, nil) }
-            else if selectionPin == nil { onDeliveryNotice?(sessionID, .checkEditor, nil) }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
             let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
@@ -865,8 +867,9 @@ final class DictationCoordinator {
             guard activeSessionID == sessionID else { return }
             timing.outcome = .failed
             // A failed target check still leaves Copy Last available.
-            if let pendingTranscript { onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized) }
-            if let failureNotice {
+            if let pendingTranscript {
+                onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized, failureNotice)
+            } else if let failureNotice {
                 let skipped = (error as? CadenceError) == .returnSkipped
                 onDeliveryNotice?(sessionID, skipped ? .returnSkipped : failureNotice, stoppedAfterUTF16)
             }

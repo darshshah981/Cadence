@@ -295,7 +295,6 @@ final class AppModel: ObservableObject {
     private let meetingDetectionService = MeetingDetectionService()
     private var googleCalendarConfiguration: GoogleCalendarOAuthConfiguration?
     private let defaults: UserDefaults
-    private let historyWriter: TranscriptHistoryWriter
     private let personalizationStore: PersonalizationStore
     private let onboardingProgressStore: OnboardingProgressStore
     private var cancellables = Set<AnyCancellable>()
@@ -338,8 +337,6 @@ final class AppModel: ObservableObject {
             initialScribeBinding.isEnabled = false
         }
         self.defaults = defaults
-        let historyWriter = TranscriptHistoryWriter(defaults: defaults, key: PreferenceKey.transcriptHistory)
-        self.historyWriter = historyWriter
         self.featureFlags = featureFlags
         self.hudVisibilityController = hudVisibilityController
         self.hudVisibility = hudVisibilityController.state
@@ -966,7 +963,6 @@ final class AppModel: ObservableObject {
             self?.showMainWindow()
         }
         AppDelegate.shutdownApplicationServices = {
-            historyWriter.flush()
             installedApplicationLifecycleSource.stop()
             focusedApplicationMonitor.stop()
             applicationPresentationArbiter.stop()
@@ -2640,7 +2636,10 @@ final class AppModel: ObservableObject {
 
     func deleteHistoryEntry(_ snapshot: TranscriptHistoryItem) -> Bool {
         guard let next = historyArchive.removing(snapshot) else { return false }
-        if let data = next.data, !historyWriter.replaceAndVerify(data) { return false }
+        if let data = next.data {
+            defaults.set(data, forKey: PreferenceKey.transcriptHistory)
+            guard defaults.data(forKey: PreferenceKey.transcriptHistory) == data else { return false }
+        }
         let wasLatest = transcriptHistory.first?.id == snapshot.id
         historyArchive = next
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
@@ -2729,10 +2728,11 @@ final class AppModel: ObservableObject {
     }
 
     private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil,
-                               dictationSession: String? = nil) -> Bool {
+                               dictationSession: String? = nil, notice: DictationDeliveryNotice? = nil) -> Bool {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
-        guard !historyRetention.route(text, permit: permit, sourceID: sourceID, dictationSession: dictationSession) else { return true }
+        guard !historyRetention.route(text, permit: permit, sourceID: sourceID,
+                                      dictationSession: dictationSession, notice: notice) else { return true }
         replaceOriginalWords(with: nil)
         if let entry = historyRetention.temporary {
             let id = entry.id
@@ -2889,15 +2889,15 @@ final class AppModel: ObservableObject {
             self.restoreInterruptedScribeRefinementIfReady()
         }
 
-        coordinator.onTranscript = { [weak self] transcript, sessionID, recognized in
+        coordinator.onTranscript = { [weak self] transcript, sessionID, recognized, notice in
             self?.clearTransientCaptureErrorIfNeeded()
-            self?.appendTranscriptToHistory(transcript, sessionID: sessionID, recognized: recognized)
+            self?.appendTranscriptToHistory(transcript, sessionID: sessionID, recognized: recognized, notice: notice)
             self?.livePreviewConfirmedText = ""
             self?.livePreviewUnconfirmedText = ""
         }
 
         coordinator.onDeliveryNotice = { [weak self] sessionID, notice, stoppedAfter in
-            // The transcript is published before insertion. Only annotate that
+            // The transcript is saved before insertion. Only annotate that
             // recording, even if another entry appeared or history was cleared.
             guard let self else { return }
             defer { self.refreshHUDCanCopyLast() }
@@ -2905,6 +2905,8 @@ final class AppModel: ObservableObject {
             guard let index = self.transcriptHistory.firstIndex(where: {
                 $0.analyticsSessionID == sessionID && !$0.isComposeResult
             }) else { return }
+            let current = self.transcriptHistory[index]
+            guard current.deliveryNotice != notice || current.stoppedAfterUTF16 != stoppedAfter else { return }
             self.historyArchive.annotate(at: index, notice: notice, stoppedAfterUTF16: stoppedAfter)
             self.persistTranscriptHistory()
         }
@@ -5505,13 +5507,16 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func appendTranscriptToHistory(_ transcript: String, sessionID: String?, recognized: String?) {
+    private func appendTranscriptToHistory(
+        _ transcript: String, sessionID: String?, recognized: String?, notice: DictationDeliveryNotice?
+    ) {
         let cleaned = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
         let permit = dictationPermit?.session == sessionID ? dictationPermit?.permit : nil
-        guard shouldArchive(cleaned, permit: permit, dictationSession: sessionID) else { return }
+        guard shouldArchive(cleaned, permit: permit, dictationSession: sessionID, notice: notice) else { return }
         let wordCount = Self.wordCount(in: cleaned)
-        let item = TranscriptHistoryItem(text: cleaned, analyticsSessionID: sessionID)
+        var item = TranscriptHistoryItem(text: cleaned, analyticsSessionID: sessionID)
+        item.deliveryNotice = notice
         analytics.track(
             "transcript_created",
             properties: [
@@ -6301,7 +6306,7 @@ final class AppModel: ObservableObject {
 
     private func persistTranscriptHistory() {
         guard let data = historyArchive.data else { return }
-        historyWriter.schedule(data)
+        defaults.set(data, forKey: PreferenceKey.transcriptHistory)
     }
 
     private static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {

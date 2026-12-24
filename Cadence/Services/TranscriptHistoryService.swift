@@ -1,45 +1,5 @@
 import Foundation
 
-/// History is published in memory synchronously. Submit only the latest
-/// complete archive on the next main-actor turn, so immediate delivery
-/// annotations can replace a pending snapshot without an extra write.
-@MainActor
-final class TranscriptHistoryWriter {
-    private let defaults: UserDefaults
-    private let key: String
-    private var pending: Data?
-    private var scheduled = false
-
-    init(defaults: UserDefaults, key: String) {
-        self.defaults = defaults
-        self.key = key
-    }
-
-    func schedule(_ data: Data) {
-        pending = data
-        guard !scheduled else { return }
-        scheduled = true
-        Task { @MainActor [self] in
-            scheduled = false
-            flush()
-        }
-    }
-
-    func flush() {
-        guard let data = pending else { return }
-        pending = nil
-        defaults.set(data, forKey: key)
-    }
-
-    /// A deletion must be verified before the visible history changes.
-    /// Drain older work first so it cannot resurrect the removed record.
-    func replaceAndVerify(_ data: Data) -> Bool {
-        flush()
-        defaults.set(data, forKey: key)
-        return defaults.data(forKey: key) == data
-    }
-}
-
 /// Keeps the existing JSON array format. Only bytes from a successfully
 /// decoded array or our own encoder can become the unchanged suffix.
 struct TranscriptHistoryArchive {
@@ -349,10 +309,10 @@ struct TranscriptHistoryRetention {
 
     /// False means no archive mutation or persistent history side effects.
     mutating func route(_ text: String, permit captured: UUID?, sourceID: UUID? = nil, dictationSession: String? = nil,
-                        now: ContinuousClock.Instant = .now) -> Bool {
+                        notice: DictationDeliveryNotice? = nil, now: ContinuousClock.Instant = .now) -> Bool {
         usesArchive = captured != nil && captured == permit
         temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text, sourceID: sourceID,
-                                                  dictationSession: dictationSession)
+                                                  dictationSession: dictationSession, notice: notice)
         return usesArchive
     }
 

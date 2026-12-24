@@ -48,12 +48,12 @@ The session retains up to eight drafts. Editing after Undo discards the
 later drafts and skips their numbers. If the requested draft has been
 discarded or the sentences no longer match, your current text stays intact.
 
-When history saving is enabled, new entries appear in memory immediately.
-Cadence schedules the latest complete archive for submission to local
-preferences on the next main-actor turn. Delivery updates can share that
-save. Normal quit submits pending changes. Deleting an entry settles pending
-writes first and verifies the updated archive. A crash or forced quit
-before submission can lose the latest pending update.
+When history is enabled and readable, Cadence submits the transcript to
+local preferences before typing. If an editor cannot report cursor progress,
+the first save already includes a warning. A later failure can update that
+notice with the unsent portion. Interrupted recordings and target changes
+detected before typing also carry their status on the first save. Normal
+preferences submission does not guarantee a disk flush during a crash.
 
 ## Pausing dictation history
 
