@@ -231,3 +231,48 @@ pilot into a launch and added “See you Friday.” The earlier dedicated prompt
 had kept the tentative pilot and Friday together. The other sample preserved
 the distinction between the two events in both runs. No new rejection rule
 was added for these examples.
+
+## Local Llama comparison
+
+The MLX adapter is a development tool. It uses two fixed synthetic messages,
+the same compiled system and user messages as the Apple writing sample, and
+the same Swift output checks. It does not read Cadence preferences, user
+documents, recordings or API credentials. It runs a local Python interpreter
+with Hugging Face offline mode and remote model code disabled. No model
+weights or Python dependency are bundled with Cadence.
+
+Use an existing trusted local copy of
+[MLX Community Llama 3.2 3B Instruct 4-bit](https://huggingface.co/mlx-community/Llama-3.2-3B-Instruct-4bit/tree/7f0dc925e0d0afb0322d96f9255cfddf2ba5636e).
+The directory must include the config, tokenizer files and model weights.
+Use a Python environment with mlx-lm. After the Debug build described above,
+run each command separately. Both commands print only synthetic drafts.
+A rejected output makes the command exit nonzero.
+
+```sh
+MLX_PYTHON=/path/to/venv/bin/python nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --mlx-writing /path/to/model
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --writing-smoke --show-synthetic
+```
+
+### Observed comparison
+
+On macOS 26.6.2 build 25G83 with mlx-lm 0.32.2 and MLX 0.33.0,
+the quantized model loaded in 1,751 ms after Python imports. Generation
+used the model's chat template and greedy decoding with a 256-token ceiling.
+A length stop fails the run. Both models used generation on both examples.
+
+| Message | MLX Llama 3.2 3B | Apple Foundation Models |
+| --- | --- | --- |
+| Tentative pilot | 2,412 ms, rejected | 8,927 ms, accepted |
+| Two dates | 841 ms, rejected | 9,989 ms, accepted |
+
+Llama framed Friday as the day of the status report and introduced a claim
+about launch confirmation. The automated check rejected the launch wording.
+Apple connected Friday to the tentative pilot. Llama also moved the confirmed
+Tuesday briefing to Friday along with the inspection. Apple kept Tuesday and
+made only the Friday inspection tentative.
+
+These are two exposed examples, one pass per model in fixed order. Timings
+cover the provider call, including the MLX pipe and chat template, and exclude
+prompt compilation, the separate MLX load, audio and insertion. The comparison
+does not establish a general accuracy ranking or a sustained latency advantage.
+Keep Llama experimental until it can preserve the original meaning reliably.

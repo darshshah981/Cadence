@@ -101,7 +101,8 @@ struct ComposeDocumentMemoryProbe {
             ("conditional", "Draft a note to Nina. The discount may be 8%, make that 6%. It depends on volume.", []),
             ("unconfirmed", "Tell Luis the training is tentatively scheduled for Wednesday, actually Saturday. The room is not confirmed.", [])
         ]
-        let smoke = CommandLine.arguments.contains("--writing-smoke")
+        let external = CommandLine.arguments.contains("--mlx-stdio")
+        let smoke = external || CommandLine.arguments.contains("--writing-smoke")
         let cases = smoke ? [development[0], uncertainty[3]]
             : (CommandLine.arguments.contains("--uncertainty") ? uncertainty : development)
         var accepted = [0, 0], generated = [0, 0], errors = 0
@@ -140,8 +141,21 @@ struct ComposeDocumentMemoryProbe {
                 attempted[arm] += 1
                 let start = DispatchTime.now().uptimeNanoseconds
                 let result: ScribeResult
-                do { result = try await provider.generate(.init(id: request.id, input: input)) }
-                catch {
+                do {
+                    if external {
+                        // Only the two built-in synthetic prompts may leave this process.
+                        guard input.preparedDraft == nil else { throw ScribeProviderError.invalidResult }
+                        let payload = try JSONEncoder().encode(["id": id, "system": input.systemMessage, "user": input.userMessage])
+                        print("SYNTHETIC " + String(decoding: payload, as: UTF8.self))
+                        fflush(stdout)
+                        guard let line = readLine(), line.utf8.count <= 32_768,
+                              let reply = try? JSONDecoder().decode([String: String].self, from: Data(line.utf8)),
+                              reply["id"] == id, let draft = reply["draft"] else { throw ScribeProviderError.invalidResult }
+                        result = ScribeResult(requestID: request.id, text: try ScribeOutputPolicy.normalizedOutput(draft))
+                    } else {
+                        result = try await provider.generate(.init(id: request.id, input: input))
+                    }
+                } catch {
                     errors += 1
                     let category = (error as? ScribeProviderError)?.rawValue ?? "other"
                     print("case=\(id) retry=\(arm) generationError=\(category)")
