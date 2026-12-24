@@ -27,6 +27,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let leadingFrames: Int
         let configuration: TranscriptionConfiguration
         let task: Task<String, Error>
+
+        func covers(_ samples: [Float], settings: TranscriptionConfiguration) -> Bool {
+            configuration == settings && TranscriptionAudioPreprocessor.preservesTrimmedInput(
+                samples, originalCount: inputCount, retainedEnd: leadingFrames + audio.count
+            )
+        }
     }
     private var earlyDecode: EarlyDecode?
     private var decoderBusy = false
@@ -236,6 +242,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         if samples.count > rate * 12, let existing = earlyDecode,
            existing.configuration == configuration, samples.count != existing.inputCount,
            samples.count - existing.inputCount < rate * 5 { return nil }
+        if let existing = earlyDecode, existing.covers(samples, settings: configuration) { return existing }
         let (audio, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
             samples, configuration: configuration
         )
@@ -311,14 +318,13 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let preprocessStartedAt = Date()
         let processedSamples: [Float]
         let leadingFrames: Int
-        if let candidate, candidate.configuration == configuration,
-           TranscriptionAudioPreprocessor.preservesTrimmedInput(
-               samples, originalCount: candidate.inputCount,
-               retainedEnd: candidate.leadingFrames + candidate.audio.count
-           ) {
+        let unchangedInput: Bool
+        if let candidate, candidate.covers(samples, settings: configuration) {
+            unchangedInput = true
             processedSamples = candidate.audio
             leadingFrames = candidate.leadingFrames
         } else {
+            unchangedInput = false
             (processedSamples, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
                 samples, configuration: configuration
             )
@@ -336,7 +342,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let reused: Bool
         let settings = configuration
         if let candidate, candidate.configuration == settings, settings.livePreviewEnabled,
-           candidate.audio == processedSamples,
+           unchangedInput || candidate.audio == processedSamples,
            let result = try? await candidate.task.value, !result.isEmpty {
             decoded = DecodeResult(text: result)
             reused = true

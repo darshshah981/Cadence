@@ -52,7 +52,7 @@ On this Mac the generated opening lasted 13.716 seconds. The pre-change engine m
 | Correction | Off | 387.39 | 393.33 | 393.34 | 0/8 |
 | Correction | On | 389.14 | 393.14 | 748.35 | 0/8 |
 
-The fast result assumes the pause pass already finished. The engine can skip preprocessing when the append-only buffer is unchanged, or when trimming already removed the padded end and both the prior final 160 samples and all appended samples are digital zeros. Otherwise it preprocesses again and compares all decoder input samples and settings. The late correction nearly doubled total work in this experiment. The switch remains off by default. Disable it to return to one final pass. This is a narrow engine benchmark on two repeated signals. Room noise, physical shortcut timing, real pause length, battery cost and delivery into an editor remain unmeasured here.
+The fast result assumes the pause pass already finished. At the time of this measurement the engine could skip preprocessing for unchanged input or a proven digital-zero extension. The quiet-tail optimization below extends this to nonzero samples. The late correction nearly doubled total work in this experiment. The switch remains off by default. Disable it to return to one final pass. This is a narrow engine benchmark on two repeated signals. Room noise, physical shortcut timing, real pause length, battery cost and delivery into an editor remain unmeasured here.
 
 ## Compose pause scheduling
 
@@ -83,3 +83,9 @@ The probe launches one command-line process per mode with Base English cached, n
 Before the change, both processes reported an unloaded model at release and the readiness assertion failed. After the change, the ordinary engine took 874.5 ms from release through final transcription. The Compose engine was ready at release and took 176.1 ms. The first append returned in under 1 ms in both runs. Both produced “Please schedule the project review for Thursday afternoon.”
 
 This single fixed-order comparison measures process-cold engines with a shared OS file cache. It cannot separate OS caching effects or establish a latency distribution. It excludes actual microphone capture, provider generation, rendering and insertion.
+
+## Reusing a pass with low-level noise after speech
+
+When an earlier pass already trimmed the padded end, the beginning of the retained audio cannot move as more samples arrive. Cadence scans backwards from the new end using the same 160-sample rolling sum, threshold and padding as full preprocessing. It stops at the prior boundary. An exact match means the retained samples and normalization gain are unchanged. Changed audio takes the full path. This works for both ordinary dictation and Compose when pause transcription is enabled. It leaves the default and meeting behavior unchanged.
+
+The headless runner accepts `--dictation-only --no-parallel --filter 'appendedSilenceRequiresTrimPaddingAndAnUnchangedTrailingWindow|longPauseMayReuseOnlyTheCompleteRecording'`. The second check uses a synthetic 20-second signal ending in half a second of quiet nonzero samples. It appends either 20 ms of similar noise or a louder signal. In one Debug run, full preprocessing of the quiet extension took 54.78 ms and checking the boundary took 0.41 ms. Both paths produced the same retained input. The louder extension required a second decoder call. The timer excludes the decoder, microphone, user interface and insertion. These are individual observations with a simulated decoder, not release-build latency percentiles.

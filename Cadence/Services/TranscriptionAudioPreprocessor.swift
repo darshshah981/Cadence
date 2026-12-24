@@ -31,23 +31,27 @@ enum TranscriptionAudioPreprocessor {
         return (processed, leadingFrames)
     }
 
-    /// The capture buffer is append-only within a session. When trimming
-    /// already removed the end (including its padding), extending a fully
-    /// zero trailing window with zeros leaves both trim scans and gain intact.
+    /// Within an append-only capture the first voiced window cannot move once
+    /// trimming succeeded. An identical padded end therefore proves that all
+    /// retained samples, including the peak used for normalization, are identical.
     static func preservesTrimmedInput(
         _ samples: [Float], originalCount: Int, retainedEnd: Int
     ) -> Bool {
         if samples.count == originalCount { return true }
         guard originalCount >= silenceWindowSize, originalCount < samples.count,
+              retainedEnd >= trimPaddingSamples + silenceWindowSize,
               retainedEnd < originalCount else { return false }
-        return samples[(originalCount - silenceWindowSize)...].allSatisfy { $0 == 0 }
+        if samples[(originalCount - silenceWindowSize)...].allSatisfy({ $0 == 0 }) { return true }
+        // Use the exact same rolling sum as a full pass. Quiet samples can
+        // shift its threshold crossing, so never infer equality from volume.
+        let priorWindow = retainedEnd - trimPaddingSamples - silenceWindowSize
+        return paddedEnd(in: samples, minimumWindow: priorWindow) == retainedEnd
     }
 
     private static func trimSilence(in samples: [Float], leadingFrames: inout Int) -> [Float] {
         guard samples.count > silenceWindowSize else { return samples }
 
         var startIndex = 0
-        var endIndex = samples.count
 
         var leadingWindowSum: Float = samples.prefix(silenceWindowSize).reduce(0) { $0 + abs($1) }
         var index = 0
@@ -71,28 +75,31 @@ enum TranscriptionAudioPreprocessor {
             return samples
         }
 
-        var trailingWindowSum: Float = samples.suffix(silenceWindowSize).reduce(0) { $0 + abs($1) }
-        index = samples.count - silenceWindowSize
-        while index >= 0 {
-            let average = trailingWindowSum / Float(silenceWindowSize)
-            if average >= silenceThreshold {
-                endIndex = min(samples.count, index + silenceWindowSize + trimPaddingSamples)
-                break
-            }
-
-            if index > 0 {
-                trailingWindowSum += abs(samples[index - 1]) - abs(samples[index + silenceWindowSize - 1])
-            }
-            index -= 1
-            endIndex = 0
-        }
-
+        let endIndex = paddedEnd(in: samples, minimumWindow: 0)
         guard endIndex > startIndex else {
             return samples
         }
 
         leadingFrames = startIndex
         return Array(samples[startIndex..<endIndex])
+    }
+
+    private static func paddedEnd(in samples: [Float], minimumWindow: Int) -> Int {
+        var trailingWindowSum: Float = samples.suffix(silenceWindowSize).reduce(0) { $0 + abs($1) }
+        var index = samples.count - silenceWindowSize
+        while index >= minimumWindow {
+            let average = trailingWindowSum / Float(silenceWindowSize)
+            if average >= silenceThreshold {
+                return min(samples.count, index + silenceWindowSize + trimPaddingSamples)
+            }
+
+            if index > 0 {
+                trailingWindowSum += abs(samples[index - 1]) - abs(samples[index + silenceWindowSize - 1])
+            }
+            index -= 1
+        }
+
+        return 0
     }
 
     private static func normalizeAudio(_ samples: [Float]) -> [Float] {

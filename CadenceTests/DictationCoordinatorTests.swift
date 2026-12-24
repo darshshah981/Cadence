@@ -1804,8 +1804,14 @@ struct DictationEarlyDecodeTests {
             }
             if padding == 4_000 { #expect(reusable) }
             if padding < 2_400 { #expect(!reusable) }
-            #expect(!TranscriptionAudioPreprocessor.preservesTrimmedInput(
-                extended + [0.00001], originalCount: samples.count, retainedEnd: end))
+            let withNoise = extended + [0.00001]
+            let noisyReuse = TranscriptionAudioPreprocessor.preservesTrimmedInput(
+                withNoise, originalCount: samples.count, retainedEnd: end)
+            if noisyReuse {
+                let full = TranscriptionAudioPreprocessor.preprocessWithOffset(withNoise, configuration: settings)
+                #expect(prior.samples == full.samples && prior.leadingFrames == full.leadingFrames)
+            }
+            if padding == 4_000 { #expect(noisyReuse) }
             #expect(!TranscriptionAudioPreprocessor.preservesTrimmedInput(
                 extended, originalCount: samples.count, retainedEnd: samples.count))
         }
@@ -1841,11 +1847,24 @@ struct DictationEarlyDecodeTests {
         let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
         try await engine.updateConfiguration(.init(livePreviewEnabled: true))
         try await engine.startSession()
-        let audio = [Float](repeating: 0.4, count: 312_000) + [Float](repeating: 0, count: 8_000)
+        let quiet = (0..<8_000).map { Float($0 % 23 - 11) * 0.0001 }
+        let audio = [Float](repeating: 0.4, count: 312_000) + quiet
         await engine.appendAudio(.init(samples: audio, frameCount: audio.count, sampleRate: 16_000))
         #expect(await engine.previewTranscript() != nil)
-        await engine.appendAudio(.init(samples: [Float](repeating: correction ? 0.5 : 0, count: 320),
-                                       frameCount: 320, sampleRate: 16_000))
+        let tail = correction ? [Float](repeating: 0.5, count: 320) : Array(quiet.prefix(320))
+        let extended = audio + tail
+        let settings = TranscriptionConfiguration(livePreviewEnabled: true)
+        let prior = TranscriptionAudioPreprocessor.preprocessWithOffset(audio, configuration: settings)
+        let start = ContinuousClock.now
+        let full = TranscriptionAudioPreprocessor.preprocessWithOffset(extended, configuration: settings)
+        let scanStart = ContinuousClock.now
+        let unchanged = TranscriptionAudioPreprocessor.preservesTrimmedInput(
+            extended, originalCount: audio.count, retainedEnd: prior.leadingFrames + prior.samples.count)
+        let scanElapsed = scanStart.duration(to: .now)
+        if !correction { print("Quiet tail full=\(start.duration(to: scanStart)) check=\(scanElapsed)") }
+        #expect(unchanged == !correction)
+        #expect(unchanged == (prior.samples == full.samples && prior.leadingFrames == full.leadingFrames))
+        await engine.appendAudio(.init(samples: tail, frameCount: tail.count, sampleRate: 16_000))
         let result = try await engine.finishSession(metrics: metrics)
         #expect(result.reusedPreview == !correction)
         #expect(await spy.count == (correction ? 2 : 1))
