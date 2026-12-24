@@ -233,6 +233,7 @@ final class AppModel: ObservableObject {
     private let scribeContextService: ScribeContextService
     private let scribeCoordinator: ScribeCoordinator
     private let scribeScreenDraftReviewController: ComposeScreenDraftReviewController
+    var dictationTimings: DictationTimingBuffer { coordinator.timingBuffer }
     let scribePerformanceSamples: ScribePerformanceSampleBuffer
     private let scribePerformanceRecorder: ScribePerformanceRecorder
     private let scribeSelectedTextContextController: ComposeSelectedTextContextController

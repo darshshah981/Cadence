@@ -377,6 +377,8 @@ struct SettingsView: View {
         settingsSection(title: "Local diagnostics") {
             FlowSectionCard {
                 VStack(alignment: .leading, spacing: 8) {
+                    DictationTimingReport(buffer: appModel.dictationTimings)
+                    Divider()
                     ComposeTimingReport(buffer: appModel.scribePerformanceSamples)
                     Divider()
                     SettingsLabelRow(title: "Compose diagnostics", description: "Content-free local setup and recovery outcomes. Never uploaded automatically.")
@@ -2777,21 +2779,7 @@ private struct ComposeTimingReport: View {
                     Text("\(samples.count) requests · \(failed) failed · \(cancelled) cancelled")
                         .monospacedDigit()
                     ForEach(ScribePerformanceInterval.allCases, id: \.self) { interval in
-                        let summary = buffer.timing(for: interval)
-                        let label = title(interval)
-                        let value = description(summary)
-                        ViewThatFits(in: .horizontal) {
-                            HStack {
-                                Text(label).fixedSize()
-                                Spacer(minLength: 12)
-                                Text(value).monospacedDigit().fixedSize()
-                            }
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(label)
-                                Text(value).monospacedDigit()
-                            }
-                        }
-                        .accessibilityElement(children: .combine)
+                        LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))
                     }
                     Text("Each row counts requests that reached both steps, including drafts later discarded. P95 shows the time 95% finished within, starting at 20 samples.")
                     Text("Stop starts the clock when Compose receives the request to finish recording. Review includes all draft types and providers. These times exclude reading and insertion.")
@@ -2816,6 +2804,85 @@ private struct ComposeTimingReport: View {
         case .draftPreparation: "Transcript to review"
         case .stopToReview: "Stop to review"
         }
+    }
+
+}
+
+private struct DictationTimingReport: View {
+    @ObservedObject var buffer: DictationTimingBuffer
+
+    var body: some View {
+        DisclosureGroup("Dictation speed on this Mac") {
+            VStack(alignment: .leading, spacing: 10) {
+                if buffer.samples.isEmpty {
+                    Text("Timings appear after you stop a dictation.")
+                } else {
+                    Text(outcomes).monospacedDigit()
+                    ForEach(DictationStopTiming.Interval.allCases, id: \.self) { interval in
+                        LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))
+                    }
+                    Text("Stop starts when Cadence receives the stop request. Preparation includes formatting, checking the target and updating history. Each row counts recordings that reached both steps.")
+                    Text("Cursor timing requires the expected cursor movement. It cannot confirm the text itself. The short recording row includes 3–10 seconds of audio with the model ready at finalization.")
+                    Text("P95 shows the time 95% finished within, starting at 20 samples.")
+                    Button("Clear dictation timings") { buffer.clear() }
+                        .accessibilityIdentifier("dictation-clear-timings")
+                }
+                Text("Up to 200 results in memory. No words, audio or app names. These timings stay out of diagnostic exports.")
+                    .foregroundStyle(FlowTheme.textSecondary)
+            }
+            .font(.caption)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+        }
+        .accessibilityIdentifier("dictation-local-timings")
+    }
+
+    private var outcomes: String {
+        let counts = Dictionary(grouping: buffer.samples, by: \.outcome)
+        return DictationStopTiming.Outcome.allCases.compactMap { outcome -> String? in
+            guard let count = counts[outcome]?.count else { return nil }
+            let name: String = switch outcome {
+            case .cursorConfirmed: "cursor confirmed"
+            case .unverified: "unverified"
+            case .clipboard: "clipboard only"
+            case .command: "command only"
+            case .failed: "failed"
+            case .cancelled: "cancelled"
+            }
+            return "\(count) \(name)"
+        }.joined(separator: " · ")
+    }
+
+    private func title(_ interval: DictationStopTiming.Interval) -> String {
+        switch interval {
+        case .transcription: "Stop to transcript"
+        case .preparation: "Prepare text and target"
+        case .delivery: "Delivery to cursor confirmation"
+        case .stopToCursor: "Stop to cursor confirmation"
+        case .readyShortStopToCursor: "Stop to cursor · short, model ready"
+        }
+    }
+}
+
+private struct LocalTimingRow: View {
+    let label: String
+    let summary: ScribePerformanceTimingSummary
+
+    var body: some View {
+        let value = description(summary)
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                Text(label).fixedSize()
+                Spacer(minLength: 12)
+                Text(value).monospacedDigit().fixedSize()
+            }
+            VStack(alignment: .leading, spacing: 2) {
+                Text(label)
+                Text(value).monospacedDigit()
+            }
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func description(_ summary: ScribePerformanceTimingSummary) -> String {

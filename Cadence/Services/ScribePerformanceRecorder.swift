@@ -53,14 +53,17 @@ final class ScribePerformanceSampleBuffer: ObservableObject, ScribePerformanceSa
     func clear() { samples.removeAll() }
 
     func timing(for interval: ScribePerformanceInterval) -> ScribePerformanceTimingSummary {
-        summarize(samples.compactMap { interval.duration(in: $0) })
+        ScribePerformanceTimingSummary.summarize(samples.compactMap { interval.duration(in: $0) })
     }
 
     func summary() -> ScribePerformanceTimingSummary {
-        summarize(samples.map(\.totalElapsedNanoseconds))
+        ScribePerformanceTimingSummary.summarize(samples.map(\.totalElapsedNanoseconds))
     }
 
-    private func summarize(_ durations: [UInt64]) -> ScribePerformanceTimingSummary {
+}
+
+extension ScribePerformanceTimingSummary {
+    static func summarize(_ durations: [UInt64]) -> ScribePerformanceTimingSummary {
         let totals = durations.sorted()
         guard !totals.isEmpty else {
             return .init(sampleCount: 0, p50Nanoseconds: nil, p95Nanoseconds: nil)
@@ -143,4 +146,56 @@ final class ScribePerformanceRecorder {
         }
         return now - start
     }
+}
+
+/// One ordinary dictation after Stop. No transcript, app, wall time,
+/// session identifier or exact recording duration enters this buffer.
+struct DictationStopTiming: Sendable {
+    enum Outcome: CaseIterable, Sendable {
+        case cursorConfirmed, unverified, clipboard, command, failed, cancelled
+    }
+
+    var outcome: Outcome = .cancelled
+    var readyShortRecording = false
+    var transcript: UInt64?
+    var deliveryStart: UInt64?
+    var delivered: UInt64?
+
+    enum Interval: CaseIterable {
+        case transcription, preparation, delivery, stopToCursor, readyShortStopToCursor
+
+        func duration(in sample: DictationStopTiming) -> UInt64? {
+            switch self {
+            case .transcription:
+                return sample.transcript
+            case .preparation:
+                guard let start = sample.transcript, let end = sample.deliveryStart, end >= start else { return nil }
+                return end - start
+            case .delivery:
+                guard sample.outcome == .cursorConfirmed, let start = sample.deliveryStart,
+                      let end = sample.delivered, end >= start else { return nil }
+                return end - start
+            case .stopToCursor, .readyShortStopToCursor:
+                guard sample.outcome == .cursorConfirmed,
+                      self != .readyShortStopToCursor || sample.readyShortRecording else { return nil }
+                return sample.delivered
+            }
+        }
+    }
+}
+
+@MainActor
+final class DictationTimingBuffer: ObservableObject {
+    @Published private(set) var samples: [DictationStopTiming] = []
+
+    func record(_ sample: DictationStopTiming) {
+        if samples.count >= 200 { samples.removeFirst() }
+        samples.append(sample)
+    }
+
+    func timing(for interval: DictationStopTiming.Interval) -> ScribePerformanceTimingSummary {
+        .summarize(samples.compactMap { interval.duration(in: $0) })
+    }
+
+    func clear() { samples.removeAll() }
 }

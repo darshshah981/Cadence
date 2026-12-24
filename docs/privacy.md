@@ -635,3 +635,23 @@ message separately reports milliseconds to listening.
 **Clear timings** removes the finished samples without changing the
 diagnostic event history. **Clear** in Compose diagnostics clears both.
 An ongoing request can appear after it ends. Quitting clears the buffer.
+
+## Dictation speed on this Mac
+
+Open **Settings → Privacy → Local diagnostics → Dictation speed on this Mac**
+to see the latest 200 dictations that reached Stop and finished processing.
+Cadence keeps elapsed intervals, an outcome and a flag for 3–10 second
+recordings with the model ready at finalization. This in-memory report
+contains no audio, words, app names, session IDs or wall-clock times. It
+stays out of exports and analytics. Existing analytics settings still
+govern the separate dictation events.
+
+The first two rows include attempts that reached each milestone even if
+delivery later failed. Cursor rows require observed progress to the expected
+position in the original field. They exclude unverified typing, clipboard
+copies, command-only results, failures and cancellations. A cursor movement
+cannot prove that every character arrived. P95 appears at 20 samples per row.
+
+**Clear dictation timings** clears this report independently of Compose
+diagnostics and transcript history. Ongoing work can add a sample when it
+ends. Quitting clears the report.

@@ -227,6 +227,35 @@ struct DictationCoordinatorTests {
         #expect(HUDVisualState.unverified.accessibilityLabel.contains("could not verify"))
     }
 
+    @Test
+    func dictationStopReportSeparatesCursorEvidenceFromOtherOutcomes() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Ready 🚀")
+        fixture.audio.duration = 5
+        let field = fixture.targetCapability
+        field.selection = NSRange(location: 9, length: 0)
+        fixture.insertion.afterInsert = { [weak fixture, field] in
+            guard let text = fixture?.insertion.values.first else { return }
+            field.selection = NSRange(location: 9 + text.utf16.count, length: 0)
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let report = fixture.coordinator.timingBuffer
+        let sample = try #require(report.samples.first)
+        #expect(sample.outcome == .cursorConfirmed && sample.readyShortRecording)
+        let transcript = try #require(report.timing(for: .transcription).p50Nanoseconds)
+        let preparation = try #require(report.timing(for: .preparation).p50Nanoseconds)
+        let delivery = try #require(report.timing(for: .delivery).p50Nanoseconds)
+        #expect(report.timing(for: .readyShortStopToCursor).p50Nanoseconds == transcript + preparation + delivery)
+        for outcome in [DictationStopTiming.Outcome.unverified, .failed, .clipboard, .command, .cancelled] {
+            var other = sample
+            other.outcome = outcome
+            report.record(other)
+        }
+        #expect(report.timing(for: .stopToCursor).sampleCount == 1)
+        report.clear()
+        #expect(report.samples.isEmpty)
+    }
+
     @Test(arguments: ["partial", "unchanged", "missing", "otherField", "delayed", "complete"])
     func ordinaryInsertionChecksTheOriginalFieldBeforeClaimingSuccess(outcome: String) async {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Ready 🚀")
@@ -1162,6 +1191,7 @@ struct DictationCoordinatorTests {
         #expect(fixture.feedback.completionCount == 1)
         #expect(fixture.insertion.values.isEmpty)
         #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.coordinator.timingBuffer.samples.map(\.outcome) == [.clipboard])
     }
 
     @Test
@@ -1177,6 +1207,7 @@ struct DictationCoordinatorTests {
         #expect(visualStates.contains(.unverified))
         #expect(!visualStates.contains(.success))
         #expect(!visualStates.contains(.inserting))
+        #expect(fixture.coordinator.timingBuffer.samples.map(\.outcome) == [.unverified])
     }
 
     @Test
@@ -1624,6 +1655,7 @@ struct DictationCoordinatorTests {
         #expect(TranscriptHistoryMarkdownFormatter.markdown(for: [restored]).contains("**Not inserted**"))
         #expect(fixture.insertion.values.isEmpty)
         #expect(fixture.authority.verifyCount == 1)
+        #expect(fixture.coordinator.timingBuffer.samples.map(\.outcome) == [.failed])
     }
 
     @Test
@@ -1782,6 +1814,7 @@ private final class DictationPermissionsFake: DictationPermissionsServing {
 }
 
 private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionObserving {
+    var duration: TimeInterval = 1
     var interrupt: (@Sendable () -> Void)?
     func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
         interrupt = handler
@@ -1799,7 +1832,8 @@ private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionO
     }
     func stopCapture() -> AudioCaptureSessionMetrics {
         stopCount += 1
-        return .init(duration: 1, frameCount: 16_000, sampleRate: 16_000, speechDetected: true, speechFrameCount: 16_000, peakLevel: 0.5)
+        let frames = Int(duration * 16_000)
+        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: true, speechFrameCount: frames, peakLevel: 0.5)
     }
 }
 

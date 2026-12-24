@@ -68,6 +68,7 @@ final class DictationCoordinator {
         static let holdHintCutoff = 3
     }
 
+    let timingBuffer = DictationTimingBuffer()
     var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
@@ -575,6 +576,9 @@ final class DictationCoordinator {
             return
         }
         guard state == .listening, let sessionID = activeSessionID else { return }
+        let clock = SystemScribePerformanceClock()
+        var timing = DictationStopTiming()
+        defer { timingBuffer.record(timing) }
         activationFeedbackGate.handle(.stopped)
 
         let finalizeStartedAt = Date()
@@ -618,6 +622,7 @@ final class DictationCoordinator {
             // its decoded audio includes every sample accepted through stop.
             let prepared = await transcriptionEngine.isPrepared()
             guard activeSessionID == sessionID else { return }
+            timing.readyShortRecording = prepared && (3...10).contains(metrics.duration)
             if !prepared {
                 publishHUD(
                     visualState: .preparingModel,
@@ -637,6 +642,7 @@ final class DictationCoordinator {
             }
             let engineStartedAt = Date()
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
+            timing.transcript = clock.nowNanoseconds()
             guard activeSessionID == sessionID else { return }
             dictationLogger.info(
                 "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
@@ -707,6 +713,7 @@ final class DictationCoordinator {
             // transition. Keep the visible sequence stable—Transcribing moves
             // directly to Inserted instead of flashing an ephemeral label.
 
+            timing.deliveryStart = clock.nowNanoseconds()
             let insertionStartedAt = Date()
             do {
                 if let pinnedFieldIsCurrent, !pinnedFieldIsCurrent() {
@@ -783,6 +790,10 @@ final class DictationCoordinator {
                         try await textInsertionService.pressReturn()
                     }
                 }
+                timing.delivered = clock.nowNanoseconds()
+                if copiesToClipboard { timing.outcome = .clipboard }
+                else if insertionText.isEmpty { timing.outcome = .command }
+                else { timing.outcome = selectionPin == nil ? .unverified : .cursorConfirmed }
                 feedbackService.playCompletionSound()
             } catch {
                 if stoppedAfterUTF16 != nil {
@@ -852,6 +863,7 @@ final class DictationCoordinator {
             publishTerminalHUD(delivery)
         } catch {
             guard activeSessionID == sessionID else { return }
+            timing.outcome = .failed
             // A failed target check still leaves Copy Last available.
             if let pendingTranscript { onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized) }
             if let failureNotice {

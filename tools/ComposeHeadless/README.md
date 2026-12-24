@@ -818,3 +818,20 @@ review controls. The third rejects an incomplete model answer and recovers
 the speaker’s restriction without a second writing request. None inserts
 text. The production notch binds its action to the failed generation.
 These service checks do not exercise the live button or speech recognition.
+
+### Dictation stop to cursor timing
+
+Use `--dictation-only --no-parallel --filter 'dictationStopReportSeparatesCursorEvidenceFromOtherOutcomes|noTargetRecordsAndCopiesInsteadOfShowingAnInsertionError|visibleHUDSkipsTheEphemeralInsertingState|focusSwitchBlocksInsertionWithoutRedirectAndPreservesProcessedTranscript'`.
+The replay uses a five-second synthetic recording duration, a ready engine,
+and simulated cursor movement after an emoji. It checks that transcription,
+preparation and delivery add up to the end-to-end interval. Separate
+coordinator runs cover clipboard-only, unverified and changed-target results.
+
+The monotonic clock starts when the coordinator accepts Stop. It includes
+capture shutdown, draining queued audio and final decoding. Preparation
+runs from the returned transcript through formatting, target checks and
+history handoff. Delivery ends after the cursor check and any requested
+Return, before completion feedback. Model readiness is sampled after the
+audio queue drains. It does not establish a warm model at physical key-up.
+The report combines audio routes, models and editors. These synthetic
+checks cannot certify real editor latency or the 300 ms target.
