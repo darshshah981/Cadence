@@ -1119,6 +1119,15 @@ struct ScribeSpokenCorrections {
         let range: NSRange
         let family: String
         let key: String
+
+        // Repairs require the same currency. At review, however, two prices
+        // in different currencies must still retain their relative order.
+        var comparisonGroup: String {
+            switch family {
+            case "$", "€", "£", "¥": return "money"
+            default: return family
+            }
+        }
     }
 
     private static let value = try! NSRegularExpression(
@@ -1177,9 +1186,8 @@ struct ScribeSpokenCorrections {
         }
         guard !removed.isEmpty else { return nil }
         let finals = tokens.indices.filter { !removed.contains($0) && removed.contains($0 - 1) }
-        let families = Set(finals.map { tokens[$0].family })
         revised = finals.map { tokens[$0] }
-        required = tokens.indices.filter { families.contains(tokens[$0].family) && !removed.contains($0) }
+        required = tokens.indices.filter { !removed.contains($0) }
             .map { tokens[$0] }
     }
 
@@ -1189,13 +1197,11 @@ struct ScribeSpokenCorrections {
     }
 
     func validate(_ output: String) throws {
-        let families = Set(required.map(\.family))
-        let actual = Self.values(in: output).filter { families.contains($0.family) }
-        // Ordering within a family matters. A price for a deposit must not
-        // silently trade places with the quoted total.
-        for family in families {
-            let expected = required.filter { $0.family == family }.map(\.key)
-            guard actual.filter({ $0.family == family }).map(\.key) == expected else { throw Mismatch() }
+        // Protect every recognized spoken group, including terms outside the
+        // correction. Unspoken groups may come from authorized document facts.
+        let actual = Dictionary(grouping: Self.values(in: output), by: \.comparisonGroup)
+        for (group, expected) in Dictionary(grouping: required, by: \.comparisonGroup) {
+            guard actual[group]?.map(\.key) == expected.map(\.key) else { throw Mismatch() }
         }
     }
 }

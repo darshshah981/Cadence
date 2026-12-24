@@ -147,12 +147,21 @@ A separate retry case checks that no second microphone session is needed.
 
 The direct Compose compiler adds the final recognized values to the writing
 request. A prompt alone cannot ensure compliance. Before exposing the draft,
-the coordinator checks the ordered values within each corrected category.
+the coordinator checks the ordered values within each recognized category
+present in the spoken request. All supported currencies share one ordering
+check, while a spoken repair still requires matching currency symbols.
 For example, “The workshop is Wednesday, actually Thursday, and the fee is
 $45, sorry, $55” permits Thursday and $55. It leaves the literal transcript
 alone. A mismatch offers retry or local review of the original words.
 Selected-source rewrites, dictation, stored facts and spoken revisions have
 independent rules. Reverting this change requires no data migration.
+
+At `4e9d45e`, correcting only the weekday allowed a $55 fee to become $550
+in review. Five additional synthetic responses passed with an omitted or
+changed tax, a changed hour, swapped prices or an extra price. Run
+`--filter 'weekdayRepairCannotChangeTheUncorrectedFee|inlineRepairPreservesOtherSpokenTerms|priceCorrectionKeepsTheUnchangedAppointmentAndDeposit'`
+to check rejection, recovery from the same transcript, and the reverse
+case where a price correction must keep the appointment intact.
 
 This English check recognizes weekday names, explicit AM/PM times, numeric
 percentages and amounts marked with $, €, £ or ¥. It skips protected literals

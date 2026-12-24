@@ -167,6 +167,25 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func weekdayRepairCannotChangeTheUncorrectedFee() async throws {
+        let speech = "Tell Mira the workshop is Wednesday, actually Thursday, and costs $55."
+        let answer = "Mira, the workshop is Thursday and costs $55."
+        let provider = RefinementSequenceProvider(outputs: ["Mira, the workshop is Thursday and costs $550.", answer])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.literalRecoveryTranscript == speech)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func supersededSpokenValuesCannotReachReview() async throws {
         let speech = "Tell Lena the workshop is Wednesday, actually Thursday, and the fee is $45, sorry, $55."
         for bad in [

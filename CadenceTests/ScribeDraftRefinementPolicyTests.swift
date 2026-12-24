@@ -25,6 +25,38 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func inlineRepairPreservesOtherSpokenTerms() throws {
+        let speech = "Workshop Tuesday, actually Friday at 3 PM. Fee £80, deposit $25 and tax 5%."
+        let guardrail = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+        try guardrail.validate("Friday at 3:00 p.m. Fee £80, deposit $25 and tax 5%.")
+        try guardrail.validate("Tax 5%. Friday at 3 PM. Fee £80, deposit $25.")
+        for bad in [
+            "Friday at 3 PM. Fee £80, deposit $25.",
+            "Friday at 4 PM. Fee £80, deposit $25 and tax 5%.",
+            "Friday at 3 PM. Fee $25, deposit £80 and tax 5%.",
+            "Friday at 3 PM. Fee £80, deposit $25 and tax 15%.",
+            "Friday at 3 PM. Fee £80, deposit $25 or €25 and tax 5%."
+        ] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try guardrail.validate(bad) }
+        }
+    }
+
+    @Test
+    func priceCorrectionKeepsTheUnchangedAppointmentAndDeposit() throws {
+        let speech = "Thursday at 10 AM, fee $95, actually $90. Deposit €20."
+        let guardrail = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+        try guardrail.validate("Thursday at 10 a.m. Fee $90, deposit €20.")
+        for bad in [
+            "Friday at 10 AM. Fee $90, deposit €20.",
+            "Thursday at 10 PM. Fee $90, deposit €20.",
+            "Thursday at 10 AM. Fee $90, deposit €200.",
+            "Thursday at 10 AM. Fee $90, deposit €20 and €20."
+        ] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try guardrail.validate(bad) }
+        }
+    }
+
+    @Test
     func inlineRepairDoesNotClaimLiteralOrAmbiguousSpeech() {
         for speech in [
             "Use the exact words Thursday, actually Friday.", "Write “Monday, actually Tuesday.”",

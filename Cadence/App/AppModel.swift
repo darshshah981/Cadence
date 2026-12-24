@@ -4404,7 +4404,7 @@ final class AppModel: ObservableObject {
             }
             return "The draft may have dropped a restriction you gave the recipient. Try again or use your original words."
         case .spokenCorrectionMismatch:
-            return "The draft didn’t match your spoken correction. Try again or review your original words."
+            return "A day, time, or figure didn’t match what you said. Try again or review your original words."
         case .correctionUnavailable:
             return "I couldn’t match one editable value. Your draft is unchanged. Try naming the sentence and the change."
         case .figuresUnavailable:
