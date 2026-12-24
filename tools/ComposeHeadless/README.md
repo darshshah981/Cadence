@@ -433,3 +433,9 @@ The archive reuses the encoded array after decoding it successfully. Prepending 
 Run the dictation-only runner with `--filter incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates`. In one Debug run, preparing both snapshots for 5,001 synthetic entries took 25.20 ms with full encoding and 0.23 ms with incremental encoding. The resulting archive was 632,960 bytes. The check decoded the initial and updated snapshots, compared the records, reopened an older Compose update and checked that malformed input was protected.
 
 These timings exclude preferences writes, disk flush, SwiftUI updates and text insertion. The complete serialized array remains in memory alongside decoded items and each save still copies and submits a full blob. Memory and preferences write cost therefore continue to grow with history length.
+
+### Pausing archive writes
+
+Use `--no-parallel --filter pausedHistoryCannotBeReauthorizedByTogglingDuringCompose` with the full headless runner. The injected speech and provider sequence revises a draft while retention is paused. The test checks the original recording permission survives the revision, re-enabling cannot authorize the old result, the two-minute deadline works without waiting on a timer, and stale Forget actions cannot remove newer words.
+
+An in-memory permission identifier changes when saving resumes. Dictation associates it with the starting session and Compose passes it with the eligible history draft, including across asynchronous insertion. The final archive check requires the current nonempty identifier. Reading only the latest value of the toggle would permit a recording begun while saving was paused. The temporary recovery slot has no archive encoder and copying checks the deadline again. This is independent of provider and document-memory authorizations. No existing entries are migrated or deleted.

@@ -812,7 +812,7 @@ struct SettingsView: View {
 
             SettingsLabelRow(
                 title: "Private by default",
-                description: "Audio, transcripts, custom words, and calendar metadata stay on this Mac unless you choose to export or copy them."
+                description: "Speech recognition runs on this Mac. Cloud Compose sends text to your chosen provider when enabled."
             )
         }
         .padding(12)
@@ -1107,6 +1107,15 @@ struct SettingsView: View {
 
     private var privacyControls: some View {
         VStack(spacing: 0) {
+            SettingsToggleRow(
+                title: "Save dictation history",
+                description: "Includes ordinary Compose results. When off, Copy Last keeps the latest result in memory for up to two minutes. Existing history, clipboard, provider and memory settings stay unchanged.",
+                isOn: Binding(get: { appModel.savesTranscriptHistory },
+                              set: { appModel.setSavesTranscriptHistory($0) }),
+                accessibilityIdentifier: "settings-save-dictation-history"
+            )
+            insetDivider
+
             SettingsToggleRow(
                 title: "Share analytics",
                 description: nil,

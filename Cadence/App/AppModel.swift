@@ -93,6 +93,7 @@ final class AppModel: ObservableObject {
         static let scribePersistentMemoryUseFactsInLocalDrafts = "Cadence.scribePersistentMemoryUseFactsInLocalDrafts"
         static let scribePersistentMemoryDisclosureRevision = "Cadence.scribePersistentMemoryDisclosureRevision"
         static let transcriptHistory = "FlowState.transcriptHistory"
+        static let savesTranscriptHistory = "Cadence.savesTranscriptHistory"
         static let showsShortcutDock = "Cadence.showsShortcutDock"
         static let meetingCaptureSource = "Cadence.meetingCaptureSource"
         static let acknowledgedOrphanRecordingIDs = "Cadence.acknowledgedOrphanRecordingIDs"
@@ -158,7 +159,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var writingEnvironmentPreferenceState: WritingEnvironmentPreferenceLoadResult = .absent
     @Published var isScribeProviderSetupPresented = false
     @Published private(set) var hudState = HUDState.idle
-    @Published private(set) var lastTranscript = ""
+    @Published private var historyRetention: TranscriptHistoryRetention
+    private var dictationPermit: (session: String, permit: UUID?)?
+    private var temporaryExpiry: Task<Void, Never>?
+    var savesTranscriptHistory: Bool { historyRetention.isEnabled }
+    var temporaryTranscriptID: UUID? { historyRetention.temporary?.id }
     @Published private var dictationOriginal: DictationOriginal?
     private var originalExpiry: Task<Void, Never>?
     private(set) var transcriptHistoryRevision = UUID()
@@ -373,6 +378,9 @@ final class AppModel: ObservableObject {
         self.holdToTalkBinding = initialHoldBinding
         self.tapToStartStopBinding = initialTapBinding
         self.scribeBinding = initialScribeBinding
+        self.historyRetention = TranscriptHistoryRetention(
+            enabled: defaults.object(forKey: PreferenceKey.savesTranscriptHistory) as? Bool ?? true
+        )
         let storedHistory = defaults.object(forKey: PreferenceKey.transcriptHistory)
         if let storedHistory, !(storedHistory is Data) {
             self.historyArchive = TranscriptHistoryArchive(items: [], unreadable: true)
@@ -2642,8 +2650,46 @@ final class AppModel: ObservableObject {
         analytics.track("shortcut_dock_visibility_changed", properties: ["visible": String(isVisible)])
     }
 
+    func setSavesTranscriptHistory(_ enabled: Bool) {
+        historyRetention.setEnabled(enabled)
+        defaults.set(enabled, forKey: PreferenceKey.savesTranscriptHistory)
+        if !enabled { replaceOriginalWords(with: nil) }
+        refreshHUDCanCopyLast()
+    }
+
+    func forgetTemporaryTranscript(_ id: UUID) {
+        guard temporaryTranscriptID == id else { return }
+        temporaryExpiry?.cancel()
+        temporaryExpiry = nil
+        historyRetention.forget(id)
+        refreshHUDCanCopyLast()
+    }
+
+    func copyTemporaryTranscript(_ id: UUID) -> Bool {
+        guard let text = historyRetention.words(for: id) else { return false }
+        return TranscriptCopyCommit.perform(text, onSuccess: {})
+    }
+
+    private func shouldArchive(_ text: String, permit: UUID?) -> Bool {
+        temporaryExpiry?.cancel()
+        temporaryExpiry = nil
+        guard !historyRetention.route(text, permit: permit) else { return true }
+        replaceOriginalWords(with: nil)
+        if let entry = historyRetention.temporary {
+            let id = entry.id
+            let deadline = entry.deadline
+            temporaryExpiry = Task { [weak self] in
+                do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+                self?.forgetTemporaryTranscript(id)
+            }
+        }
+        refreshHUDCanCopyLast()
+        return false
+    }
+
     private func refreshHUDCanCopyLast() {
-        hudController.viewModel.canCopyLast = !transcriptHistory.isEmpty
+        hudController.viewModel.canCopyLast = historyRetention.usesArchive
+            ? !transcriptHistory.isEmpty : temporaryTranscriptID != nil
     }
 
     private func captureDictionaryTerm(from source: SelectionCaptureSource) {
@@ -2755,7 +2801,9 @@ final class AppModel: ObservableObject {
 
     private func bindCoordinator() {
         coordinator.onStartupChange = { [weak self] id in
-            self?.startingDictationID = id
+            guard let self else { return }
+            if let id { self.dictationPermit = (id, self.historyRetention.permit) }
+            self.startingDictationID = id
         }
         coordinator.onStateChange = { [weak self] state in
             guard let self else { return }
@@ -2776,7 +2824,6 @@ final class AppModel: ObservableObject {
 
         coordinator.onTranscript = { [weak self] transcript, sessionID, recognized in
             self?.clearTransientCaptureErrorIfNeeded()
-            self?.lastTranscript = transcript
             self?.appendTranscriptToHistory(transcript, sessionID: sessionID, recognized: recognized)
             self?.livePreviewConfirmedText = ""
             self?.livePreviewUnconfirmedText = ""
@@ -2815,9 +2862,15 @@ final class AppModel: ObservableObject {
 
         hudController.onCopyLast = { [weak self] in
             guard let self else { return }
-            if HUDCopyLastAction.perform(history: self.transcriptHistory, copy: self.copyTranscript) {
-                self.hudController.showCopyConfirmation()
+            let copied: Bool
+            if self.historyRetention.usesArchive {
+                copied = HUDCopyLastAction.perform(history: self.transcriptHistory, copy: self.copyTranscript)
+            } else if let id = self.temporaryTranscriptID {
+                copied = self.copyTemporaryTranscript(id)
+            } else {
+                return
             }
+            if copied { self.hudController.showCopyConfirmation() }
         }
 
         hudController.onAddToDictionary = { [weak self] source in
@@ -2830,7 +2883,7 @@ final class AppModel: ObservableObject {
             self.hideHUD(for: duration)
         }
 
-        hudController.viewModel.canCopyLast = !transcriptHistory.isEmpty
+        refreshHUDCanCopyLast()
     }
 
     private func bindHotkeyDiagnostics() {
@@ -3970,6 +4023,7 @@ final class AppModel: ObservableObject {
         guard revalidateAdaptiveScribeReaders() else { return }
 
         let startupID = UUID()
+        let historyPermit = historyRetention.permit
         scribePerformanceRecorder.begin(actionID: startupID)
         scribeRecoveryApplication = focusedApplicationMonitor.currentExternal?.process
         activeScribeTriggerMode = triggerMode
@@ -4006,7 +4060,9 @@ final class AppModel: ObservableObject {
                 self.scribePerformanceRecorder.mark(.providerPreflightCompleted, actionID: startupID)
                 try await self.scribeTranscriptionEngine.updateConfiguration(self.transcriptionConfiguration)
                 self.scribePerformanceRecorder.mark(.transcriptionConfigured, actionID: startupID)
-                try await self.scribeCoordinator.beginDirectDictation(actionID: startupID, transcriptOnly: transcriptOnly)
+                try await self.scribeCoordinator.beginDirectDictation(
+                    actionID: startupID, transcriptOnly: transcriptOnly, historyPermit: historyPermit
+                )
                 recordingStarted = true
                 if let elapsed = self.scribePerformanceRecorder.elapsedNanoseconds(
                     for: .listening, actionID: startupID
@@ -4196,6 +4252,7 @@ final class AppModel: ObservableObject {
             guard let source = scribeCoordinator.selectedTextReviewSource,
                   source.id == excludingSourceID, source.isExcluded else { return }
         }
+        let historyPermit = historyRetention.permit
         isScribeReRecording = true
         Task { @MainActor [weak self] in
             guard let self else { return }
@@ -4204,12 +4261,14 @@ final class AppModel: ObservableObject {
             self.scribeShortcutReleasePending = false
             do {
                 if let excludingSourceID {
-                    guard try await self.scribeCoordinator.recordReplacementWithoutSelectedSource(id: excludingSourceID) else {
+                    guard try await self.scribeCoordinator.recordReplacementWithoutSelectedSource(
+                        id: excludingSourceID, historyPermit: historyPermit
+                    ) else {
                         self.activeScribeTriggerMode = nil
                         return
                     }
                 } else {
-                    try await self.scribeCoordinator.reRecord()
+                    try await self.scribeCoordinator.reRecord(historyPermit: historyPermit)
                 }
             } catch let error as ScribeContextError {
                 self.activeScribeTriggerMode = nil
@@ -5309,6 +5368,8 @@ final class AppModel: ObservableObject {
     private func appendTranscriptToHistory(_ transcript: String, sessionID: String?, recognized: String?) {
         let cleaned = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
+        let permit = dictationPermit?.session == sessionID ? dictationPermit?.permit : nil
+        guard shouldArchive(cleaned, permit: permit) else { return }
         let wordCount = Self.wordCount(in: cleaned)
         let item = TranscriptHistoryItem(text: cleaned, analyticsSessionID: sessionID)
         analytics.track(
@@ -5335,6 +5396,7 @@ final class AppModel: ObservableObject {
             for: draft,
             existing: transcriptHistory
         ) else { return }
+        guard shouldArchive(item.text, permit: draft.historyPermit) else { return }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory()
@@ -5853,7 +5915,7 @@ final class AppModel: ObservableObject {
     }
 
     private func handleObservedKeyEvent(_ event: ObservedKeyEvent) {
-        guard event.isDeleteOrUndo else { return }
+        guard historyRetention.usesArchive, event.isDeleteOrUndo else { return }
         guard let latestTranscript = transcriptHistory.first else { return }
         guard latestTranscript.id != lastTrackedCorrectionTranscriptID else { return }
         guard latestTranscript.analyticsSessionID != lastTrackedCorrectionSessionID else { return }

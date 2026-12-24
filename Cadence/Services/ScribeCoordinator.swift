@@ -488,8 +488,11 @@ final class ScribeCoordinator {
 
     /// Starts the only supported Scribe acquisition flow: target-pinned direct
     /// dictation. Optional selected-text capture has a separate local-only gate.
+    private var recordingHistoryPermit: UUID?
+
     func beginDirectDictation(
-        captureSelectedText: Bool = true, actionID: UUID = UUID(), transcriptOnly: Bool = false
+        captureSelectedText: Bool = true, actionID: UUID = UUID(), transcriptOnly: Bool = false,
+        historyPermit: UUID? = nil
     ) async throws {
         guard !isStarting else { throw ScribeCoordinatorError.invalidState }
         let requestID = actionID
@@ -497,7 +500,8 @@ final class ScribeCoordinator {
         do {
             try await prepareTarget()
             try await beginDirectDictationAfterPreparation(
-                requestID: requestID, captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly
+                requestID: requestID, captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly,
+                historyPermit: historyPermit
             )
         } catch {
             performanceRecorder?.finish(actionID: requestID, outcome: .failed)
@@ -526,7 +530,7 @@ final class ScribeCoordinator {
     }
 
     private func beginDirectDictationAfterPreparation(
-        requestID: UUID, captureSelectedText: Bool, transcriptOnly: Bool
+        requestID: UUID, captureSelectedText: Bool, transcriptOnly: Bool, historyPermit: UUID?
     ) async throws {
         guard !isStarting,
               state == .idle || isTerminalState else {
@@ -538,6 +542,7 @@ final class ScribeCoordinator {
         resetTransientState()
         generation += 1
         actionRevision &+= 1
+        recordingHistoryPermit = historyPermit
         let beginGeneration = generation
         activeRequestID = requestID
         isTranscriptOnly = transcriptOnly
@@ -1116,7 +1121,7 @@ final class ScribeCoordinator {
     /// must never be reused as input to a new recording.
     private var isReRecording = false
 
-    func reRecord() async throws {
+    func reRecord(historyPermit: UUID? = nil) async throws {
         guard !isReRecording else { return }
         isReRecording = true
         defer { isReRecording = false }
@@ -1125,16 +1130,17 @@ final class ScribeCoordinator {
         let captureSelectedText = !isSelectedTextSourceExcluded
         let transcriptOnly = isTranscriptOnly
         await cancel()
-        try await beginDirectDictation(captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly)
+        try await beginDirectDictation(captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly,
+                                       historyPermit: historyPermit)
     }
 
     /// The user explicitly discards the previous draft and supplies a complete
     /// new message. No prior source or draft becomes input to this recording.
     @discardableResult
-    func recordReplacementWithoutSelectedSource(id: UUID) async throws -> Bool {
+    func recordReplacementWithoutSelectedSource(id: UUID, historyPermit: UUID? = nil) async throws -> Bool {
         guard !isReRecording, permitsSelectedSourceManagement, reviewedResult != nil,
               isSelectedTextSourceExcluded, activeSelectedTextSnapshot?.id == id else { return false }
-        try await reRecord()
+        try await reRecord(historyPermit: historyPermit)
         return true
     }
 
@@ -1888,7 +1894,8 @@ final class ScribeCoordinator {
         return ComposeHistoryDraft(
             requestID: reviewedResult.requestID,
             originalText: literalTranscript,
-            composedText: isTranscriptOnly ? nil : reviewedResult.text
+            composedText: isTranscriptOnly ? nil : reviewedResult.text,
+            historyPermit: recordingHistoryPermit
         )
     }
 
@@ -1905,7 +1912,8 @@ final class ScribeCoordinator {
         return ComposeHistoryDraft(
             requestID: requestID,
             originalText: literalTranscript,
-            composedText: nil
+            composedText: nil,
+            historyPermit: recordingHistoryPermit
         )
     }
 

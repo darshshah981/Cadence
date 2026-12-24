@@ -6,6 +6,7 @@ struct ComposeHistoryDraft: Equatable, Sendable {
     /// Nil when the user chose the unpolished fallback rather than a generated
     /// Compose result.
     let composedText: String?
+    var historyPermit: UUID? = nil
 
     var finalText: String {
         composedText ?? originalText

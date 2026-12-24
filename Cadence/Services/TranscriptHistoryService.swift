@@ -244,3 +244,47 @@ struct TranscriptHistorySearch: Hashable, Sendable {
         return (start == content.startIndex ? "" : "…") + fragment + (end == content.endIndex ? "" : "…")
     }
 }
+
+/// The permit belongs to the recording, including retries and revisions.
+/// Turning saving off and back on never authorizes an older recording.
+struct TranscriptHistoryRetention {
+    struct Temporary {
+        let id = UUID()
+        let deadline: ContinuousClock.Instant
+        fileprivate let text: String
+    }
+
+    private(set) var permit: UUID?
+    private(set) var temporary: Temporary?
+    private(set) var usesArchive: Bool
+    var isEnabled: Bool { permit != nil }
+
+    init(enabled: Bool) {
+        permit = enabled ? UUID() : nil
+        usesArchive = enabled
+    }
+
+    mutating func setEnabled(_ enabled: Bool) {
+        guard enabled != isEnabled else { return }
+        permit = enabled ? UUID() : nil
+        if !enabled { usesArchive = false }
+    }
+
+    /// False means no archive mutation or persistent history side effects.
+    mutating func route(_ text: String, permit captured: UUID?, now: ContinuousClock.Instant = .now) -> Bool {
+        usesArchive = captured != nil && captured == permit
+        temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text)
+        return usesArchive
+    }
+
+    func words(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {
+        guard let temporary, temporary.id == id, now < temporary.deadline else { return nil }
+        return temporary.text
+    }
+
+    mutating func forget(_ id: UUID) {
+        guard temporary?.id == id else { return }
+        temporary = nil
+        // Copy Last must not silently switch to an older saved recording.
+    }
+}

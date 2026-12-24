@@ -913,6 +913,41 @@ private struct StenoGlobalAskContent: View {
     }
 }
 
+private struct TemporaryTranscriptControls: View {
+    @ObservedObject var appModel: AppModel
+    @State private var copiedID: UUID?
+    @State private var failedID: UUID?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 7) {
+            if !appModel.savesTranscriptHistory {
+                Label("History saving is off", systemImage: "lock")
+                    .font(.callout.weight(.medium))
+            }
+            if let id = appModel.temporaryTranscriptID {
+                Text("The latest result is held in memory for up to two minutes and excluded from search and export.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack(spacing: 12) {
+                    Button(copiedID == id ? "Copied" : "Copy last result") {
+                        let copied = appModel.copyTemporaryTranscript(id)
+                        copiedID = copied ? id : nil
+                        failedID = copied ? nil : id
+                    }
+                    Button("Forget") { appModel.forgetTemporaryTranscript(id) }
+                    if failedID == id { Text("Could not copy").font(.caption) }
+                }
+                .task(id: copiedID) {
+                    guard copiedID == id else { return }
+                    do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
+                    copiedID = nil
+                }
+            }
+        }
+        .foregroundStyle(FlowTheme.textSecondary)
+    }
+}
+
 private struct StenoSpeechHistoryContent: View {
     @ObservedObject var appModel: AppModel
     let selectedID: UUID?
@@ -963,6 +998,9 @@ private struct StenoSpeechHistoryContent: View {
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
+                }
+                if !appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil {
+                    TemporaryTranscriptControls(appModel: appModel)
                 }
                 if appModel.historySavingUnavailable {
                     Label("Saved history could not be read. New entries are available until you quit. Export them to keep a copy.",

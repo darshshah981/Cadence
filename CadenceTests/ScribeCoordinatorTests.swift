@@ -2937,6 +2937,44 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func pausedHistoryCannotBeReauthorizedByTogglingDuringCompose() async throws {
+        var retention = TranscriptHistoryRetention(enabled: true)
+        let fixture = ScribeCoordinatorFixture(
+            provider: RefinementSequenceProvider(outputs: ["The cap is $500."]),
+            engine: RefinementSequenceEngine(texts: ["Tell them the cap is $500.", "Change $500 to $650."])
+        )
+        let coordinator = fixture.coordinator
+        let originalPermit = try #require(retention.permit)
+        try await coordinator.beginDirectDictation(historyPermit: originalPermit)
+        await coordinator.finishRecording()
+        retention.setEnabled(false)
+        let whilePaused = retention.permit
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        retention.setEnabled(true)
+        let draft = try #require(coordinator.reviewedHistoryDraft())
+        #expect(draft.historyPermit == originalPermit)
+        #expect(draft.finalText == "The cap is $650.")
+        let now = ContinuousClock.now
+        let save = retention.route(draft.finalText, permit: draft.historyPermit, now: now)
+        #expect(!save)
+        let temporary = try #require(retention.temporary)
+        #expect(retention.words(for: temporary.id, now: now) == draft.finalText)
+        #expect(retention.words(for: temporary.id, now: now + .seconds(120)) == nil)
+        let savePaused = retention.route("Private dictation", permit: whilePaused, now: now)
+        #expect(!savePaused)
+        let newer = try #require(retention.temporary)
+        retention.forget(temporary.id)
+        #expect(retention.words(for: newer.id, now: now) == "Private dictation")
+        retention.forget(newer.id)
+        #expect(retention.temporary == nil && !retention.usesArchive)
+        let current = retention.permit
+        let saveNext = retention.route("Next recording", permit: current, now: now)
+        #expect(saveNext && retention.usesArchive)
+        await coordinator.cancel()
+    }
+
+    @Test
     func spokenComparisonNeverDispatchesOrCreatesAnotherVersion() async throws {
         let provider = RefinementSequenceProvider(outputs: ["The cap is $500.", "Wrong draft."])
         let engine = RefinementSequenceEngine(texts: [

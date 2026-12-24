@@ -18,11 +18,19 @@ When an editor exposes its selection range, Cadence checks the original field an
 
 **Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
 
+## Pausing dictation history
+
+**Settings → Privacy → Save dictation history** starts on to preserve existing behavior. Switch it off to stop adding Dictation and ordinary Compose results to the saved archive. Prior history remains visible, searchable and exportable. Turning saving off also clears the temporary original words from the last saved dictation. Enabling saving again applies to new recordings. An action started while saving was off, or interrupted by switching saving off, cannot become eligible through retry, refinement or a later change of preference.
+
+For results that would otherwise enter history, Copy Last keeps only the latest final text in memory for up to two minutes. The temporary copy is excluded from history search and export. **Forget** in Dictation history removes that copy sooner. Expiry or forgetting disables Copy Last until a fresh eligible result arrives. Existing saved entries can still be copied individually. A reviewed Compose draft can remain in its active session independently of this temporary copy.
+
+This setting controls the history archive. It does not clear an editor or system clipboard, change provider requests, disable separately enabled Compose memory or affect meeting storage. It does not change the exclusions for selected text and memory-backed drafts.
+
 ## Original words after dictation
 
 When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.
 
-Cadence holds one changed original in memory for up to two minutes. Forget removes that copy sooner. Replacing the latest history entry or quitting the app also removes access. The extra version stays out of saved history, Markdown exports, analytics and provider requests. The usual finished transcript remains in local history. Forget does not clear text you already copied to the system clipboard.
+Cadence holds one changed original in memory for up to two minutes. Forget removes that copy sooner. Replacing the latest history entry or quitting the app also removes access. The extra version stays out of saved history, Markdown exports, analytics and provider requests. When history saving is on, the usual finished transcript remains in local history. Forget does not clear text you already copied to the system clipboard.
 
 ## Audio
 
@@ -30,7 +38,7 @@ Cadence records audio only while you are using Dictation, Compose voice capture,
 
 ## Transcripts
 
-Cadence stores dictation transcripts locally on your Mac so you can copy them again from the menu bar. When you successfully insert or copy an ordinary transcript-only Compose result, Cadence also stores the final composed text and its original dictation together in local Dictation history. This lets the history preview show the final result while the entry detail preserves both versions. Choosing an unpolished fallback stores it as an ordinary dictation rather than labeling it as composed. Selected-text rewrites are excluded, as described below. Meeting notes, saved meeting audio, transcripts, and summaries stay local on your Mac. Transcript text is not sent to analytics.
+With history saving enabled, Cadence stores dictation transcripts locally on your Mac so you can copy them again from the menu bar. When you successfully insert or copy an ordinary transcript-only Compose result, Cadence also stores the final composed text and its original dictation together in local Dictation history. This lets the history preview show the final result while the entry detail preserves both versions. Choosing an unpolished fallback stores it as an ordinary dictation rather than labeling it as composed. Selected-text rewrites are excluded, as described below. Meeting notes, saved meeting audio, transcripts, and summaries stay local on your Mac. Transcript text is not sent to analytics.
 
 If Apple Intelligence cannot start, **Record words only** starts a new local
 transcription after an explicit click. It skips writing providers, selection,
@@ -43,7 +51,7 @@ ineligible. Both routes require an explicit Copy or Insert before saving the
 words as ordinary dictation. Record Again preserves this choice. A separate
 Compose invocation uses the configured provider.
 
-Current Compose speech, provider request, generated draft, and retry payload remain only in the active in-memory Compose session until you successfully insert or copy the result. At that point, ordinary transcript-only Compose saves only the original dictation and chosen output to local Dictation history. The selected-text preview below does not save its source or generated result to history, including after Copy or Insert. Cadence does not save failed, discarded, cancelled, or merely reviewed Compose drafts, and it does not write a separate content-bearing Compose recovery journal.
+Current Compose speech, provider request, generated draft, and retry payload remain only in the active in-memory Compose session until you successfully insert or copy the result. At that point, with history saving enabled, ordinary transcript-only Compose saves only the original dictation and chosen output to local Dictation history. The selected-text preview below does not save its source or generated result to history, including after Copy or Insert. Cadence does not save failed, discarded, cancelled, or merely reviewed Compose drafts, and it does not write a separate content-bearing Compose recovery journal.
 
 ## Optional Local Selected-Text Preview
 
