@@ -308,6 +308,7 @@ struct TranscriptionConfiguration: Equatable, Sendable {
     var livePreviewEnabled: Bool = false
     var tapStopsOnNextKeyPress: Bool = false
     var appAwarePolishingEnabled: Bool = true
+    var resolveSpokenCorrections = false
     var pressEnterCommandEnabled: Bool = false
     var pressEnterCommandPhrase: String = DictationCommandPhrase.defaultValue
     var vocabularyText: String = ""

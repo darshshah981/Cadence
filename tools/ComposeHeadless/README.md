@@ -516,3 +516,16 @@ Select one spelling in another app, expand the floating bar and right-click the 
 The selection reader checks the active process, field, window, secure-field metadata and selected range. It rechecks the target and range after reading. Unsupported selection metadata, a secure ancestor, a timeout or a changed target prevents saving. Quick capture accepts one spelling up to 512 UTF-8 bytes. It rejects dictionary syntax such as an app prefix, colon or embedded newline. Selection failure never reads the clipboard. The saved scope is a bundle identifier, so installed copies sharing that identifier use the same spelling.
 
 The headless filter `emptyOrFailedSelectionNeverReadsSentinelClipboard` uses injected readers to check app-specific formatting, rejected configuration input and explicit clipboard access. It cannot establish which real editor surfaces expose enough Accessibility metadata or verify macOS secure-field behavior.
+
+### Optional spoken corrections in Dictation
+
+Settings → Dictation → Speech cleanup → Apply spoken corrections is off by default.
+When enabled, final dictation reuses Compose’s local correction logic. For example,
+“Meet Thursday, actually Friday” becomes “Meet Friday”. No provider is called.
+The preview stays provisional. A recognized shortcut or protected span anywhere in
+the utterance disables the repair so that it has full context or leaves the wording
+alone. Command and shortcut matching use the original words. The existing history
+preference and two-minute original-word recovery window still apply.
+
+The headless test `spokenCorrectionsAreOptInAndCannotTriggerShortcuts` checks
+both settings against the same simulated recording and verifies the recovery input.

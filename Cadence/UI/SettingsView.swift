@@ -580,9 +580,19 @@ struct SettingsView: View {
     }
 
     private var fillerWordsSection: some View {
-        settingsSection(title: "Filler words") {
+        settingsSection(title: "Speech cleanup") {
             FlowSectionCard {
                 fillerWordControls
+                insetDivider
+                SettingsToggleRow(
+                    title: "Apply spoken corrections",
+                    description: "Say “Thursday, actually Friday” to keep only “Friday”. Works locally for clear corrections to weekdays, times, prices and percentages.",
+                    isOn: Binding(
+                        get: { appModel.transcriptionConfiguration.resolveSpokenCorrections },
+                        set: { appModel.setResolveSpokenCorrections($0) }
+                    ),
+                    accessibilityIdentifier: "settings-dictation-corrections"
+                )
             }
         }
     }
@@ -919,7 +929,7 @@ struct SettingsView: View {
 
     private var fillerWordControls: some View {
         HStack(spacing: 16) {
-            Text("Treatment")
+            Text("Filler words")
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(FlowTheme.textPrimary)
 

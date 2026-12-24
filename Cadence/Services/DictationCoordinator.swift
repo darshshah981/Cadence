@@ -659,7 +659,7 @@ final class DictationCoordinator {
                 shortcuts: personalizationStore.areSpokenShortcutsEnabled()
                     ? personalizationStore.load().shortcuts
                     : [],
-                editProse: editProse
+                editProse: finalEditor(for: commandInterpretation.text, vocabulary: editProse)
             )
             let polishResult = AppAwareTextPolisher.apply(
                 to: personalizedText,
@@ -1058,6 +1058,27 @@ final class DictationCoordinator {
         vocabularyTask = Task.detached(priority: .utility) {
             guard !Task.isCancelled else { return nil }
             return VocabularyPostProcessor.proseEditor(configuration: settings, bundleIdentifier: appID)
+        }
+    }
+
+    private func finalEditor(
+        for speech: String, vocabulary: VocabularyPostProcessor.Editor?
+    ) -> VocabularyPostProcessor.Editor? {
+        guard transcriptionConfiguration.resolveSpokenCorrections else { return vocabulary }
+        return { prose in
+            // Expansion hands us fragments when a shortcut or literal is present.
+            // Only interpret a correction with its complete spoken context.
+            guard prose.utf8.elementsEqual(speech.utf8),
+                  let correction = ScribeSpokenCorrections(prose, protectedValues: []),
+                  let resolved = try? correction.resolvedSpeech()
+            else { return vocabulary?(prose) ?? prose }
+            guard let edited = vocabulary?(resolved) else { return resolved }
+            do {
+                try correction.validate(edited)
+                return edited
+            } catch {
+                return vocabulary?(prose) ?? prose
+            }
         }
     }
 

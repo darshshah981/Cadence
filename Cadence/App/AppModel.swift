@@ -55,6 +55,7 @@ final class AppModel: ObservableObject {
         static let livePreviewEnabled = "FlowState.livePreviewEnabled"
         static let tapStopsOnNextKeyPress = "FlowState.tapStopsOnNextKeyPress"
         static let appAwarePolishingEnabled = "Cadence.appAwarePolishingEnabled"
+        static let resolveSpokenCorrections = "Cadence.resolveSpokenCorrections"
         static let pressEnterCommandEnabled = "Cadence.pressEnterCommandEnabled"
         static let pressEnterCommandPhrase = "Cadence.pressEnterCommandPhrase"
         static let vocabularyText = "FlowState.vocabularyText"
@@ -2293,6 +2294,10 @@ final class AppModel: ObservableObject {
     func setDecodingMode(_ decodingMode: WhisperDecodingMode) {
         analytics.track("setting_changed", properties: ["setting": "decoding", "value": decodingMode.rawValue])
         updateTranscriptionConfiguration { $0.decodingMode = decodingMode }
+    }
+
+    func setResolveSpokenCorrections(_ enabled: Bool) {
+        updateTranscriptionConfiguration { $0.resolveSpokenCorrections = enabled }
     }
 
     func setFillerWordPolicy(_ fillerWordPolicy: FillerWordPolicy) {
@@ -6231,6 +6236,7 @@ final class AppModel: ObservableObject {
         defaults.set(configuration.livePreviewEnabled, forKey: PreferenceKey.livePreviewEnabled)
         defaults.set(configuration.tapStopsOnNextKeyPress, forKey: PreferenceKey.tapStopsOnNextKeyPress)
         defaults.set(configuration.appAwarePolishingEnabled, forKey: PreferenceKey.appAwarePolishingEnabled)
+        defaults.set(configuration.resolveSpokenCorrections, forKey: PreferenceKey.resolveSpokenCorrections)
         defaults.set(configuration.pressEnterCommandEnabled, forKey: PreferenceKey.pressEnterCommandEnabled)
         defaults.set(configuration.pressEnterCommandPhrase, forKey: PreferenceKey.pressEnterCommandPhrase)
         defaults.set(configuration.vocabularyText, forKey: PreferenceKey.vocabularyText)
@@ -6295,6 +6301,7 @@ final class AppModel: ObservableObject {
             configuration.appAwarePolishingEnabled = defaults.bool(forKey: PreferenceKey.appAwarePolishingEnabled)
         }
 
+        configuration.resolveSpokenCorrections = defaults.bool(forKey: PreferenceKey.resolveSpokenCorrections)
         if defaults.object(forKey: PreferenceKey.pressEnterCommandEnabled) != nil {
             configuration.pressEnterCommandEnabled = defaults.bool(forKey: PreferenceKey.pressEnterCommandEnabled)
         }

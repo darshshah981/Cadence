@@ -247,6 +247,27 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func spokenCorrectionsAreOptInAndCannotTriggerShortcuts() async throws {
+        let spoken = "Meet Thursday, actually Friday."
+        for enabled in [false, true] {
+            let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: spoken)
+            try fixture.personalization.save(.init(shortcuts: [
+                .init(trigger: "Meet Friday", template: "Unexpected expansion")
+            ], styleProfiles: []))
+            var config = TranscriptionConfiguration()
+            if enabled { config.resolveSpokenCorrections = true }
+            _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+            var recognized: String?
+            fixture.coordinator.onTranscript = { _, _, original in recognized = original }
+            await fixture.coordinator.startDictation()
+            await fixture.coordinator.finishDictation()
+            let inserted = try #require(fixture.insertion.values.first)
+            #expect(inserted.trimmingCharacters(in: .whitespaces) == (enabled ? "Meet Friday." : spoken))
+            #expect(recognized == spoken)
+        }
+    }
+
+    @Test
     func dictionaryCannotManufactureAnotherShortcutOrEditItsTemplate() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(),
             transcript: "nova then quick note then nova")
