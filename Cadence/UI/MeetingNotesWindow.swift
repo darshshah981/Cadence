@@ -120,6 +120,18 @@ struct MeetingNotesView: View {
     @ViewBuilder
     private var detailView: some View {
         VStack(spacing: 0) {
+            if !appModel.unsavedMeetingNoteIDs.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Unsaved meeting changes (\(appModel.unsavedMeetingNoteIDs.count))", systemImage: "exclamationmark.triangle")
+                        .font(.headline)
+                    Text("Keep Cadence open. Check disk space and folder access. If saving still fails, copy your edits before quitting.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Retry saving changes") { appModel.retryUnsavedMeetingNotes() }
+                        .accessibilityIdentifier("meeting-retry-save")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+            }
             if let warning = appModel.meetingStorageNotice {
                 Label(warning, systemImage: "exclamationmark.triangle")
                     .font(.callout)

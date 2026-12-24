@@ -208,6 +208,7 @@ final class AppModel: ObservableObject {
     var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
     var historySavingUnavailable: Bool { historyArchive.unreadable }
     @Published private(set) var meetingStorageNotice: String?
+    @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
@@ -443,6 +444,7 @@ final class AppModel: ObservableObject {
         var loadedMeetingNotes: [MeetingNote] = []
         var visibleRecoverableOrphans: [OrphanedMeetingRecording] = []
         var storageMessage: String?
+        var unsavedRecoveryIDs = Set<UUID>()
         if featureFlags.granolaEnabled {
             do {
                 let result = try meetingStore.loadNotesWithDiagnostics()
@@ -451,14 +453,15 @@ final class AppModel: ObservableObject {
                     // An unread note may still own a recording. Never offer its
                     // audio for disposal when the inventory is incomplete.
                     storageMessage = result.deferredFileCount > 0
-                        ? "Some notes are unavailable or from a newer version. Audio recovery is paused to protect their recordings."
-                        : Self.meetingQuarantineMessage(count: result.quarantinedFiles.count)
+                        ? "Some notes are unavailable, quarantined or from a newer version. Audio recovery is paused to protect their recordings."
+                        : Self.meetingQuarantineMessage(count: result.quarantinedFiles.count) + " Audio recovery is paused."
                 } else {
                     try meetingAudioStore.prepareDirectory()
                     let recovery = meetingAudioStore.recover(notes: result.notes)
                     loadedMeetingNotes = recovery.notes
                     for (original, recovered) in zip(result.notes, recovery.notes) where original != recovered {
-                        try meetingStore.save(recovered)
+                        do { try meetingStore.save(recovered) }
+                        catch { unsavedRecoveryIDs.insert(recovered.id) }
                     }
                     let acknowledged = OrphanRecordingAcknowledgements.load(
                         defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
@@ -474,6 +477,7 @@ final class AppModel: ObservableObject {
             }
         }
         self.meetingStorageNotice = storageMessage
+        self.unsavedMeetingNoteIDs = unsavedRecoveryIDs
         self.meetingNotes = loadedMeetingNotes
         self.selectedMeetingNoteID = loadedMeetingNotes.first?.id
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
@@ -1617,7 +1621,7 @@ final class AppModel: ObservableObject {
             .filter { !draftIDsToKeep.contains($0) }
         guard !blankDraftIDs.isEmpty else { return }
 
-        for id in blankDraftIDs {
+        for id in blankDraftIDs where !unsavedMeetingNoteIDs.contains(id) {
             do {
                 try meetingStore.delete(id: id)
                 meetingNotes.removeAll { $0.id == id }
@@ -1702,8 +1706,10 @@ final class AppModel: ObservableObject {
             return
         }
         meetingNotes.remove(at: index)
+        unsavedMeetingNoteIDs.remove(id)
         let referenced = Set(meetingNotes.flatMap { $0.effectiveAudioRecordings.map(\.fileName) })
-        let removed = meetingAudioStore.deleteRecordings(for: note, preserving: referenced)
+        let removed = meetingStorageNotice == nil && unsavedMeetingNoteIDs.isEmpty
+            && meetingAudioStore.deleteRecordings(for: note, preserving: referenced)
         lastError = removed ? nil : "The note was deleted, but some audio remains. Review recovered recordings on the next launch."
 
         if selectedMeetingNoteID == id {
@@ -5930,15 +5936,28 @@ final class AppModel: ObservableObject {
         refreshHUDCanCopyLast()
     }
 
+    private static let meetingSaveFailure = "The meeting note could not be saved. Keep Cadence open and copy any unsaved edits."
+
+    func retryUnsavedMeetingNotes() {
+        // Save current edits, never a snapshot captured by a failed operation.
+        for note in meetingNotes where unsavedMeetingNoteIDs.contains(note.id) {
+            persistMeetingNote(note)
+        }
+    }
+
     @discardableResult
     private func persistMeetingNote(_ note: MeetingNote) -> Bool {
         do {
             try meetingStore.save(note)
-            lastError = nil
+            unsavedMeetingNoteIDs.remove(note.id)
+            if lastError == Self.meetingSaveFailure { lastError = nil }
             return true
         } catch {
-            lastError = "The meeting note could not be saved. Keep Cadence open and copy any unsaved edits."
-            meetingStorageNotice = lastError
+            lastError = Self.meetingSaveFailure
+            // Never retry a proposed recording ledger or a failed new note.
+            if meetingNotes.contains(where: { $0 == note }) {
+                unsavedMeetingNoteIDs.insert(note.id)
+            }
             return false
         }
     }

@@ -87,7 +87,13 @@ final class MeetingStore {
         var notes = [MeetingNote]()
         var quarantinedFiles = [QuarantinedMeetingFile]()
 
+        // Quarantined notes can still own audio on future launches.
+        let quarantine = directoryURL.appendingPathComponent("Quarantine", isDirectory: true)
         var deferred = 0
+        if fileManager.fileExists(atPath: quarantine.path) {
+            let files = try? fileManager.contentsOfDirectory(atPath: quarantine.path)
+            deferred = files?.filter { $0.hasSuffix(".json") }.count ?? 1
+        }
         var seen = Set<UUID>()
         for fileURL in fileURLs {
             // Read and write failures are not evidence of corruption. A
@@ -106,7 +112,8 @@ final class MeetingStore {
                 }
                 decoded = try decoder.decode(MeetingNote.self, from: data)
             } catch {
-                if let moved = try? quarantine(fileURL: fileURL, reason: "Invalid meeting note data") {
+                if (try? revision(of: fileURL)) == before,
+                   let moved = try? self.quarantine(fileURL: fileURL, reason: "Invalid meeting note data") {
                     quarantinedFiles.append(moved)
                 } else { deferred += 1 }
                 continue
