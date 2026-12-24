@@ -403,6 +403,12 @@ struct MeetingFollowUpSource: Sendable {
         return lower...upper
     }
 
+    func excerpt(at index: Int, in note: MeetingNote) -> MeetingAudioExcerpt? {
+        guard passages.indices.contains(index), isCurrent(in: note), let recordingID = segment.recordingID,
+              let range = audioWindow(for: passageRanges[index]) else { return nil }
+        return .init(noteID: noteID, recordingID: recordingID, range: range)
+    }
+
     func draft(at index: Int, in note: MeetingNote) -> String? {
         guard passages.indices.contains(index), isCurrent(in: note),
               let citation = Self.citation(for: segment, in: note, window: audioWindow(for: passageRanges[index]))

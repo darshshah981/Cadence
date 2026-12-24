@@ -1,0 +1,45 @@
+# Meeting quote timing on synthetic speech
+
+With a current Cadence Debug build and the cached Base English model, set
+`CADENCE_INTEGRATION_DERIVED_DATA` to the build directory as described in
+[the background test guide](../ComposeHeadless/README.md). Run once with
+
+```sh
+nice -n 18 bash tools/MeetingTimingProbe/run.sh
+```
+
+The script renders eight English sentences to temporary files with the
+macOS Samantha voice. It creates a 16 kHz mono CAF using the production
+recorder, transcribes through the meeting final pass, saves and reloads
+the note in memory, and checks both the printed citation and the exact
+frame range available to the player. It does not start playback, open a
+window, read personal recordings, or use a microphone. Outbound IP traffic
+is denied for the probe process. The script removes its temporary directory
+after completion.
+
+## Measured result
+
+On macOS 26.6.2, Apple silicon, unsigned Debug build, WhisperKit 0.18.0,
+Base English, one generated recording yielded three windows. All eight
+anchor words appeared in a unique passage. All eight cited ranges and
+playback frame selections covered the corresponding generated speech,
+including the first and last samples above the amplitude threshold of 0.01.
+
+| Generated speech in seconds, rounded out | Cited seconds, rounded out | Covered |
+| --- | --- | --- |
+| 4–7, 13–16, 22–25 | 3–28 | 3 of 3 |
+| 31–34, 40–43 | 27–46 | 2 of 2 |
+| 49–52, 58–61, 67–71 | 45–71 | 3 of 3 |
+
+With only the full block available, all eight citations would span 71
+seconds. The median displayed range across the eight passages was 25
+seconds. The final replay took 1,601 ms in this single run. The duration
+includes model setup and transcription. This is a coverage check on one
+synthetic fixture. The anchors share three windows and are correlated.
+No latency distribution, human listening result or claim about noisy
+multi-speaker speech follows from this observation.
+
+The check fails on a missing or ambiguous anchor, an uncovered phrase,
+or a median range at least half the recording duration. It does not grade
+the rest of the transcript. A separate, explicitly supervised test is still
+needed for audible playback and output-device changes.

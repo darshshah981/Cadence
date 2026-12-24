@@ -212,6 +212,10 @@ has two occurrences of “Same words.” and one sentence spanning two chunks.
 The two occurrences resolve to 00:01–00:22 and 00:46–01:02 respectively.
 The spanning sentence resolves to 00:01–00:47. The ranges round outward.
 The test uses supplied offsets. It does not measure transcription accuracy
-or guarantee the model attributed words to the right audio. A future
-synthetic long-recording trial should independently check the expected
-utterance times against WhisperKit output and report coverage and misses.
+or guarantee the model attributed words to the right audio. The
+[offline timing probe](../MeetingTimingProbe/README.md) checks the saved
+audio and frame selection against known utterance times with the actual
+local model. The meeting-only tests inject a silent playback sink to check
+capture preemption, stale completions and recording ownership. To roll back
+playback, remove its control, player and pre-capture callback. The note
+format and window citations remain independent of the player.

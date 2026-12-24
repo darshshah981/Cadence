@@ -388,3 +388,10 @@ and playback ranges of the audio chunks used to transcribe it. These numbers
 stay in the existing meeting note. The timing index adds no second copy of
 speech or audio. Follow-ups use the covering chunk range when available and
 the full transcript block otherwise. These are approximate listening ranges.
+
+**Play cited audio** uses the existing local recording and starts only
+when selected. A window may include other remarks around the quote.
+Playback is unavailable without a verified window or while a voice session
+is active. Closing the preview, leaving Cadence or starting capture stops
+the player. Listening does not create another recording or send the audio
+to a provider.

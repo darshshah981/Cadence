@@ -1,4 +1,5 @@
 import AVFoundation
+import Combine
 import Foundation
 
 enum MeetingAudioStoreError: LocalizedError {
@@ -314,5 +315,97 @@ actor MeetingAudioRecorder {
             speechFrameCount: max(fallbackMetrics.speechFrameCount, max(speechFrameCount, frameCount)),
             peakLevel: max(fallbackMetrics.peakLevel, peakLevel)
         )
+    }
+}
+
+/// No audio is opened until the user requests playback. Only recording files
+/// owned by this exact note and recording ID are eligible.
+struct MeetingAudioExcerpt: Equatable {
+    let noteID: UUID
+    let recordingID: UUID
+    let range: ClosedRange<TimeInterval>
+
+    func open(in store: MeetingAudioStore, note: MeetingNote) throws -> (AVAudioFile, Range<Int64>) {
+        let matches = note.effectiveAudioRecordings.filter { $0.id == recordingID }
+        guard note.id == noteID, matches.count == 1, let recording = matches.first,
+              recording.fileName == MeetingAudioStore.recordingFileName(noteID: noteID, recordingID: recordingID),
+              recording.effectiveState != .recording, recording.effectiveState != .finalizing else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        let url = store.fileURL(for: recording)
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isRegularFile == true, values.isSymbolicLink == false else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        let file = try AVAudioFile(forReading: url)
+        let rate = file.processingFormat.sampleRate
+        guard rate == 16_000, file.processingFormat.channelCount == 1, file.length > 0,
+              range.lowerBound >= 0, range.upperBound.isFinite, range.upperBound > range.lowerBound,
+              range.upperBound <= Double(file.length) / rate + 0.001 else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        let first = Int64((range.lowerBound * rate).rounded(.down))
+        let last = min(file.length, Int64((range.upperBound * rate).rounded(.up)))
+        guard last > first, last - first <= Int64(UInt32.max) else { throw MeetingAudioStoreError.unsupportedAudioFormat }
+        return (file, first..<last)
+    }
+}
+
+@MainActor
+final class MeetingExcerptPlayer: ObservableObject {
+    typealias Start = (AVAudioFile, Range<Int64>, @escaping @Sendable () -> Void) throws -> () -> Void
+    @Published private(set) var owner: UUID?
+    private let store: MeetingAudioStore
+    private let arbiter: VoiceSessionArbiter
+    private let start: Start
+    private var currentID: UUID?
+    private var halt: (() -> Void)?
+
+    init(store: MeetingAudioStore, arbiter: VoiceSessionArbiter, start: Start? = nil) {
+        self.store = store
+        self.arbiter = arbiter
+        self.start = start ?? Self.playFile
+        arbiter.beforeCapture = { [weak self] in self?.stop() }
+    }
+
+    func play(_ source: MeetingFollowUpSource, index: Int, note: MeetingNote, owner: UUID) throws {
+        stop()
+        guard arbiter.activeKind == nil, let excerpt = source.excerpt(at: index, in: note) else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        let (file, frames) = try excerpt.open(in: store, note: note)
+        let id = UUID()
+        halt = try start(file, frames) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.currentID == id else { return }
+                self.stop()
+            }
+        }
+        currentID = id
+        self.owner = owner
+    }
+
+    func stop(owner: UUID? = nil) {
+        guard owner == nil || self.owner == owner, let halt else { return }
+        currentID = nil
+        self.halt = nil
+        self.owner = nil
+        halt()
+    }
+
+    private static func playFile(_ file: AVAudioFile, frames: Range<Int64>,
+                                 finished: @escaping @Sendable () -> Void) throws -> () -> Void {
+        let engine = AVAudioEngine()
+        let player = AVAudioPlayerNode()
+        engine.attach(player)
+        engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
+        try engine.start()
+        player.scheduleSegment(file, startingFrame: frames.lowerBound, frameCount: AVAudioFrameCount(frames.count),
+                               at: nil, completionCallbackType: .dataPlayedBack) { _ in finished() }
+        player.play()
+        return {
+            player.stop()
+            engine.stop()
+        }
     }
 }

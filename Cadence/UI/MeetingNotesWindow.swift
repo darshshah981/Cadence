@@ -132,6 +132,7 @@ struct MeetingNotesView: View {
                 MeetingNoteEditor(
                     note: selectedNote,
                     currentNote: { appModel.selectedMeetingNote },
+                    excerptPlayer: appModel.meetingExcerptPlayer,
                     permissions: appModel.permissions,
                     captureState: appModel.systemAudioCaptureState,
                     captureSource: appModel.meetingCaptureSource,
@@ -551,6 +552,7 @@ private enum MeetingReportTemplate: String, CaseIterable, Identifiable {
 private struct MeetingNoteEditor: View {
     let note: MeetingNote
     let currentNote: () -> MeetingNote?
+    let excerptPlayer: MeetingExcerptPlayer
     let permissions: PermissionsSnapshot
     let captureState: SystemAudioCaptureState
     let captureSource: MeetingCaptureSource
@@ -1163,7 +1165,7 @@ private struct MeetingNoteEditor: View {
                             )
                             if let followUp, followUp.noteID == note.id, followUp.segmentID == run.id {
                                 MeetingFollowUpPanel(source: followUp, note: note, currentNote: currentNote,
-                                                     search: transcriptSearchText) {
+                                                     search: transcriptSearchText, player: excerptPlayer) {
                                     self.followUp = nil
                                 }
                                 .id(run.id)
@@ -2433,6 +2435,8 @@ private struct MeetingFollowUpPanel: View {
     let note: MeetingNote
     let currentNote: () -> MeetingNote?
     let search: String
+    @ObservedObject var player: MeetingExcerptPlayer
+    @State private var playbackOwner = UUID()
     let onClose: () -> Void
     @State private var showAll = false
     @State private var selected: Int?
@@ -2459,6 +2463,26 @@ private struct MeetingFollowUpPanel: View {
                 Text("Times cover the audio window or full block. Check the quote and speaker before sharing.")
                     .font(.caption)
                     .foregroundStyle(FlowTheme.textSecondary)
+                if source.excerpt(at: index, in: note) != nil {
+                    let playing = player.owner == playbackOwner
+                    Button {
+                        if playing {
+                            player.stop(owner: playbackOwner)
+                        } else if let latest = currentNote() {
+                            do {
+                                try player.play(source, index: index, note: latest, owner: playbackOwner)
+                                feedback = nil
+                            } catch {
+                                feedback = "Audio unavailable. Check the source and stop any recording before listening."
+                            }
+                        }
+                    } label: {
+                        Label(playing ? "Stop playback" : "Play cited audio", systemImage: playing ? "stop.fill" : "play.fill")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityIdentifier("meeting-follow-up-play")
+                    .onDisappear { player.stop(owner: playbackOwner) }
+                }
                 HStack {
                     if source.passages.count > 1 {
                         Button("Change passage") { selected = nil; feedback = nil }
@@ -2504,6 +2528,10 @@ private struct MeetingFollowUpPanel: View {
             }
         }
         .onChange(of: search) { showAll = false }
+        .onDisappear { player.stop(owner: playbackOwner) }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            player.stop(owner: playbackOwner)
+        }
         .padding(14)
         .frame(maxWidth: 580, alignment: .leading)
         .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 10))

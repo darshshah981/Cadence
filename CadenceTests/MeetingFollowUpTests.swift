@@ -208,6 +208,7 @@ extension MeetingFollowUpTests {
     }
 
     @Test
+    @MainActor
     func savedAudioReplayCarriesWindowMetadataWithoutSplittingTheFinalTranscript() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -226,6 +227,53 @@ extension MeetingFollowUpTests {
         let note = MeetingNote(id: id, transcriptSegments: result, audioRecordings: [recording])
         let source = try #require(MeetingFollowUpSource(note: note, segmentID: result[0].id))
         #expect(source.draft(at: 1, in: note)?.contains("audio window 00:02–00:04") == true)
+
+        // Inspect the actual CAF frame selection. The injected sink never
+        // connects an output device and never plays sound.
+        let arbiter = VoiceSessionArbiter()
+        var spans = [Range<Int64>]()
+        var stops = 0
+        var callbacks = [@Sendable () -> Void]()
+        let player = MeetingExcerptPlayer(store: store, arbiter: arbiter) { file, frames, done in
+            #expect(file.length == 64_000)
+            spans.append(frames)
+            callbacks.append(done)
+            return { stops += 1 }
+        }
+        let first = UUID(), second = UUID()
+        try player.play(source, index: 0, note: note, owner: first)
+        try player.play(source, index: 1, note: note, owner: second)
+        #expect(spans == [0..<32_000, 32_000..<64_000])
+        #expect(stops == 1)
+        player.stop(owner: first)
+        callbacks[0]()
+        await Task.yield()
+        #expect(player.owner == second)
+        #expect(stops == 1)
+        let lease = try arbiter.acquire(for: .dictation)
+        #expect(player.owner == nil)
+        #expect(stops == 2)
+        #expect(throws: MeetingAudioStoreError.self) {
+            try player.play(source, index: 0, note: note, owner: first)
+        }
+        arbiter.release(lease)
+        var changed = note
+        changed.audioRecordings?[0].fileName = "other.caf"
+        #expect(throws: MeetingAudioStoreError.self) {
+            try player.play(source, index: 0, note: changed, owner: first)
+        }
+        changed = note
+        changed.transcriptSegments[0].text = "Superseded."
+        #expect(throws: MeetingAudioStoreError.self) {
+            try player.play(source, index: 1, note: changed, owner: second)
+        }
+        #expect(spans.count == 2)
+        try player.play(source, index: 1, note: note, owner: second)
+        callbacks[2]()
+        let deadline = ContinuousClock.now + .seconds(1)
+        while player.owner != nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(stops == 3)
+        #expect(player.owner == nil)
     }
 }
 

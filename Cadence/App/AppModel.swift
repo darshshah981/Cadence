@@ -260,6 +260,7 @@ final class AppModel: ObservableObject {
     private let mainWindowController = MainWindowController()
     private let meetingStore: MeetingStore
     private let meetingAudioStore: MeetingAudioStore
+    let meetingExcerptPlayer: MeetingExcerptPlayer
     private let systemAudioCaptureService: SystemAudioCaptureServing
     private let meetingMicrophoneCaptureService: AudioCaptureServing
     private var meetingTranscriptionService: MeetingRollingTranscriptionService
@@ -594,6 +595,7 @@ final class AppModel: ObservableObject {
         let textInsertionService = TextInsertionService()
         let voiceSessionArbiter = VoiceSessionArbiter()
         self.voiceSessionArbiter = voiceSessionArbiter
+        self.meetingExcerptPlayer = MeetingExcerptPlayer(store: meetingAudioStore, arbiter: voiceSessionArbiter)
         self.onboardingMicrophoneMonitor = OnboardingMicrophoneMonitor(sessionArbiter: voiceSessionArbiter)
         self.scribeTranscriptionEngine = scribeTranscriptionEngine
         self.scribeProviderV2Controller = scribeProviderV2Controller

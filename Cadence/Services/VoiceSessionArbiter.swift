@@ -28,6 +28,7 @@ enum VoiceSessionArbiterError: Error, Equatable, Sendable {
 @MainActor
 final class VoiceSessionArbiter {
     private var activeLease: VoiceSessionLease?
+    var beforeCapture: (() -> Void)?
 
     var activeKind: VoiceSessionKind? { activeLease?.kind }
 
@@ -37,6 +38,7 @@ final class VoiceSessionArbiter {
         }
         let lease = VoiceSessionLease(id: UUID(), kind: kind)
         activeLease = lease
+        beforeCapture?()
         return lease
     }
 
