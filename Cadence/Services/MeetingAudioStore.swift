@@ -173,8 +173,12 @@ final class MeetingAudioStore {
     /// Lists saved meeting-audio files that no note references — the launch-time
     /// orphan sweep. Never deletes; callers decide keep/discard.
     func orphanedRecordingDescriptors(referencedBy notes: [MeetingNote]) -> [OrphanedMeetingRecording] {
+        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil) else { return [] }
+        return orphanedRecordingDescriptors(in: files, referencedBy: notes)
+    }
+
+    private func orphanedRecordingDescriptors(in fileURLs: [URL], referencedBy notes: [MeetingNote]) -> [OrphanedMeetingRecording] {
         let referenced = Set(notes.flatMap { $0.effectiveAudioRecordings.map(\.fileName) })
-        guard let fileURLs = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil) else { return [] }
         return fileURLs.compactMap { fileURL -> OrphanedMeetingRecording? in
             guard fileURL.pathExtension == "caf", !fileURL.hasDirectoryPath else { return nil }
             let fileName = fileURL.lastPathComponent
@@ -184,16 +188,25 @@ final class MeetingAudioStore {
     }
 
     func recover(notes: [MeetingNote]) -> MeetingRecoveryScanResult {
+        // A failed inventory cannot establish that any file is missing.
+        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil) else {
+            return MeetingRecoveryScanResult(notes: notes, recoverableOrphans: [])
+        }
+        let present = Set(files.map(\.lastPathComponent))
         let recoveredNotes = notes.map { note in
-            let usableRecordingIDs = Set(
-                note.effectiveAudioRecordings
-                    .filter { hasUsableAudio(for: $0) }
-                    .map(\.id)
-            )
-            return note.recoveredAfterInterruptedCapture(usableRecordingIDs: usableRecordingIDs)
+            let attached = note.effectiveAudioRecordings.filter { present.contains($0.fileName) }
+            var recovered = note.recoveredAfterInterruptedCapture(usableRecordingIDs: Set(attached.map(\.id)))
+            // Keep ownership on transient read failures. Completed recordings
+            // need no decoder work until explicitly opened.
+            if attached.contains(where: {
+                $0.effectiveState != .final && !$0.isKeptDraft && !hasUsableAudio(for: $0)
+            }) {
+                recovered.transcriptStatusMessage = "Some meeting audio could not be opened. Cadence kept the transcript and links to files still present. Check file access before retrying."
+            }
+            return recovered
         }
 
-        let orphans = orphanedRecordingDescriptors(referencedBy: recoveredNotes)
+        let orphans = orphanedRecordingDescriptors(in: files, referencedBy: notes)
         var usableOrphans = [OrphanedMeetingRecording]()
         var unusableOrphans = [OrphanedMeetingRecording]()
         for orphan in orphans {
@@ -480,7 +493,10 @@ struct MeetingAudioExcerpt: Equatable {
         let file = try AVAudioFile(forReading: url)
         let rate = file.processingFormat.sampleRate
         guard rate == 16_000, file.processingFormat.channelCount == 1, file.length > 0,
-              range.lowerBound >= 0, range.upperBound.isFinite, range.upperBound > range.lowerBound,
+              recording.hasAudioWriteGap != true, recording.frameCount >= 0,
+              file.length >= Int64(recording.frameCount),
+              range.lowerBound.isFinite, range.lowerBound >= 0, range.upperBound.isFinite,
+              range.upperBound * rate < Double(Int64.max), range.upperBound > range.lowerBound,
               range.upperBound <= Double(file.length) / rate + 0.001 else {
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }

@@ -137,6 +137,8 @@ struct MeetingAudioRecordingMetadata: Codable, Equatable, Identifiable, Sendable
     // Older archives use .recorded for both interrupted work and an
     // intentional revert. Only an explicit decision sets this marker.
     var keptLiveDraft: Bool?
+    // The legacy schema requires a source, but filenames carry no source evidence.
+    var sourceIsUnknown: Bool?
     var isKeptDraft: Bool { effectiveState == .recorded && keptLiveDraft == true }
 
     var effectiveState: MeetingRecordingState {
@@ -208,12 +210,14 @@ enum MeetingRecordingRecovery {
             }
             var recordings = updatedNotes[index].effectiveAudioRecordings
             if recordings.contains(where: { $0.id == orphan.recordingID }) { continue }
-            recordings.append(MeetingAudioRecordingMetadata(
+            var recording = MeetingAudioRecordingMetadata(
                 id: orphan.recordingID,
                 fileName: orphan.fileName,
                 source: .systemAudio,
                 state: .recording
-            ))
+            )
+            recording.sourceIsUnknown = true
+            recordings.append(recording)
             updatedNotes[index].audioRecordings = recordings
         }
 

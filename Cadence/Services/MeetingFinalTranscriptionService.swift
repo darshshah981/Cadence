@@ -48,8 +48,8 @@ final class MeetingFinalTranscriptionService {
             text: text,
             startTime: 0,
             endTime: metrics.duration,
-            speaker: speaker(for: recording.source),
-            captureSource: recording.source,
+            speaker: recording.sourceIsUnknown == true ? .unknown : speaker(for: recording.source),
+            captureSource: recording.sourceIsUnknown == true ? nil : recording.source,
             origin: .final,
             recordingID: recording.id
         )
