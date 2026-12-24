@@ -4,6 +4,67 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test
+    func appVocabularyRejectsNearMatchesAndIncompleteScopes() {
+        let config = TranscriptionConfiguration(vocabularyText: """
+        [app=com.example.Editor] Orion: ory on
+        [app=com.example.Editor] Orian: ory on
+        [app=com.example.Editor] Vega: vay ga
+        [app=com.example.Editor Broken: malformed
+        [app=] Empty: missing
+        [ app =com.example.Editor] Typo: invalid scope
+        [app=com.example.Editor] : blank
+        """)
+        let spoken = "ory on, vay ga, malformed, missing, blank, invalid scope"
+        for app in ["com.example.Editor.beta", "com.example.editor", "com.example", ""] {
+            #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config, bundleIdentifier: app) == spoken)
+        }
+        #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config) == spoken)
+        #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config, bundleIdentifier: "com.example.Editor")
+                == "ory on, Vega, malformed, missing, blank, invalid scope")
+    }
+
+    @Test
+    func largeVocabularyPreservesLiteralAndMultilingualBoundaries() {
+        let dictionary = (0..<500).map { "Project_\($0): label \($0)" }.joined(separator: "\n")
+        let config = TranscriptionConfiguration(vocabularyText: dictionary + "\nMünchen: munich\nC++: sea plus plus\n$50: fifty bucks")
+        let result = VocabularyPostProcessor.apply(
+            to: "Label 499, label 49! 🌗 munich, sea plus plus, fifty bucks. “label 49” /tmp/munich 東京munich",
+            configuration: config
+        )
+        #expect(result == "Project_499, Project_49! 🌗 München, C++, $50. “label 49” /tmp/munich 東京munich")
+    }
+
+    @Test
+    func vocabularyDoesNotCascadeOrGuessBetweenConflictingNames() {
+        let config = TranscriptionConfiguration(vocabularyText: """
+        Project Atlas: project at last
+        Atlas Labs: atlas
+        Maren: marrin
+        Marin: marrin
+        """)
+        let result = VocabularyPostProcessor.apply(
+            to: "Project at last, atlas, marrin, user_atlas and “atlas”.", configuration: config
+        )
+        #expect(result == "Project Atlas, Atlas Labs, marrin, user_atlas and “atlas”.")
+    }
+
+    @Test(arguments: [true, false])
+    func appVocabularyAppliesOnlyToTheCapturedDestination(hasTarget: Bool) async throws {
+        let fixture = DictationCoordinatorFixture(target: hasTarget ? Self.capture() : nil, transcript: "Use sea shell")
+        let config = TranscriptionConfiguration(vocabularyText: """
+        seashell: sea shell
+        [app=com.openai.codex] CShell: sea shell
+        [app=com.other.editor] OtherShell: sea shell
+        """)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let text = hasTarget ? fixture.insertion.values.first : fixture.pasteboard.value
+        #expect(text?.trimmingCharacters(in: .whitespaces) == (hasTarget ? "Use CShell" : "Use seashell"))
+        #expect(VocabularyEntry.promptHint(from: config.vocabularyText) == "seashell, sea shell")
+    }
+
     @Test(arguments: [false, true])
     func originalWordsSurviveExpansionAndFailedDelivery(targetChanges: Bool) async throws {
         let spoken = "Quick note, send now!"

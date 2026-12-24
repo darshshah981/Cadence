@@ -2,6 +2,10 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## App-specific dictionary entries
+
+A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary dictation for that exact captured app identifier. Cadence uses the destination it already captured. This feature does not read adjacent text or enumerate running apps. The dictionary stays in local preferences. Scoped entries are excluded from Compose vocabulary processing and general recognition hints. The finished dictation can contain the chosen spelling, including when delivery fails and you use Copy Last. App scope controls substitution, not access to history.
+
 ## Original words after dictation
 
 When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.

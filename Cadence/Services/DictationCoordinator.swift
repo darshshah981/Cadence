@@ -970,7 +970,10 @@ final class DictationCoordinator {
     }
 
     private func applyPostProcessing(to text: String) -> String {
-        VocabularyPostProcessor.apply(to: text, configuration: transcriptionConfiguration)
+        VocabularyPostProcessor.apply(
+            to: text, configuration: transcriptionConfiguration,
+            bundleIdentifier: activeTargetApplication?.bundleIdentifier
+        )
     }
 
     private static func formatSeconds(_ seconds: TimeInterval) -> String {

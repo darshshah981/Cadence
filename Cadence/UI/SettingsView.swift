@@ -1050,7 +1050,7 @@ struct SettingsView: View {
     private var vocabularyControls: some View {
         CadenceTextEditorRow(
             title: "Custom words",
-            detail: nil,
+            detail: "One spelling per line, followed by what you say. For example, Kubernetes: kuber netties. For dictation in one app only, use [app=com.apple.dt.Xcode] CShell: sea shell.",
             text: vocabularyBinding,
             accessibilityIdentifier: "settings-vocabulary-editor"
         )

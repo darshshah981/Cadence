@@ -276,3 +276,19 @@ Run `bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel` after bui
 The menu uses the same session ID from startup through finalization. A cancellation invalidates that ID synchronously. The owner of a pending start finishes cleanup when the suspended operation returns. This prevents a late result from opening the microphone or clearing a newer session. It also means an unresponsive startup dependency can delay a retry. Simply cancelling a Swift task would rely on every dependency cooperating. Once insertion begins, the menu withdraws cancellation because the editor may already have accepted text.
 
 The next-key preference applies to toggle recording, including setup. An ordinary key during setup cancels the pending start. During recording it finishes the current dictation. Hold-to-talk keeps its release behavior. No new keyboard monitor or stored preference is required. The simulated checks do not establish live menu accessibility or OS event ordering.
+
+## Dictionary scope and spelling
+
+In Settings → Dictionary, try these three lines with a synthetic phrase such as “use sea shell”.
+
+```text
+seashell: sea shell
+[app=com.openai.codex] CShell: sea shell
+[app=com.apple.dt.Xcode] ShellKit: sea shell
+```
+
+Ordinary dictation into the captured Codex app produces “use CShell”. Xcode gets “use ShellKit”. A different destination or clipboard-only recording gets “use seashell”. The identifier must match exactly. This only controls spelling. It cannot identify a project or conversation, confer permission to read a field or authorize delivery. Compose and unscoped speech hints receive only global dictionary entries. Remove a prefixed line to undo that override. Remove the prefixed lines before opening these settings with an older build that lacks scope parsing.
+
+The previous implementation repeatedly searched already edited text. With “Project Atlas: project at last” and “Atlas Labs: atlas”, it produced “Project Atlas Labs” from “project at last”. The matcher now applies one left-to-right pass over original prose, choosing the longest match at each position. An app-specific mapping takes priority over a global mapping for the same spoken form. Equal-priority conflicts leave that form untouched. Literal spans and identifiers remain protected.
+
+Reproduce the focused checks with `bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel --filter 'Vocabulary|vocabulary'`. The 500-entry case checks output across overlapping numeric labels, Unicode boundaries, currency, quoted text and paths. Its runtime includes dictionary construction and test overhead. It does not measure microphone latency.

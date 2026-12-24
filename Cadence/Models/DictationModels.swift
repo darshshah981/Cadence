@@ -722,14 +722,27 @@ struct VocabularyEntry: Equatable, Sendable {
     let canonical: String
     let aliases: [String]
 
-    static func parseList(from text: String) -> [VocabularyEntry] {
+    var applicationID: String? = nil
+
+    static func parseList(from text: String, bundleIdentifier: String? = nil) -> [VocabularyEntry] {
         text
             .split(whereSeparator: \.isNewline)
             .compactMap { rawLine in
-                let line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
+                var scope: String?
+                // A partial or invalid scope must never turn into a global alias.
+                if line.hasPrefix("["), let equals = line.firstIndex(of: "="),
+                   line[..<equals].dropFirst().trimmingCharacters(in: .whitespaces).lowercased() == "app" {
+                    guard line.prefix(5).lowercased() == "[app=",
+                          let end = line.firstIndex(of: "]"),
+                          let bundleIdentifier, !bundleIdentifier.isEmpty,
+                          String(line[line.index(line.startIndex, offsetBy: 5)..<end]) == bundleIdentifier
+                    else { return nil }
+                    scope = bundleIdentifier
+                    line = String(line[line.index(after: end)...]).trimmingCharacters(in: .whitespaces)
+                }
                 guard !line.isEmpty else { return nil }
-
-                let parts = line.split(separator: ":", maxSplits: 1).map {
+                let parts = line.split(separator: ":", maxSplits: 1, omittingEmptySubsequences: false).map {
                     $0.trimmingCharacters(in: .whitespacesAndNewlines)
                 }
 
@@ -744,7 +757,7 @@ struct VocabularyEntry: Equatable, Sendable {
                         .filter { !$0.isEmpty }
                     : []
 
-                return VocabularyEntry(canonical: canonical, aliases: aliases)
+                return VocabularyEntry(canonical: canonical, aliases: aliases, applicationID: scope)
             }
     }
 
@@ -756,23 +769,56 @@ struct VocabularyEntry: Equatable, Sendable {
 }
 
 struct VocabularyPostProcessor {
-    static func apply(to text: String, configuration: TranscriptionConfiguration) -> String {
-        let entries = VocabularyEntry.parseList(from: configuration.vocabularyText)
+    static func apply(
+        to text: String, configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
+    ) -> String {
+        let entries = VocabularyEntry.parseList(from: configuration.vocabularyText, bundleIdentifier: bundleIdentifier)
         guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return text }
+        let vocabulary = VocabularyMatcher(entries)
+        return SpokenLiteralSpans.transformProse(in: text) { prose in
+            vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: configuration.fillerWordPolicy))
+        }
+    }
 
-        let replacements = entries
-            .flatMap { entry in
-                ([entry.canonical] + entry.aliases).map { alias in
-                    (alias, entry.canonical)
+    private struct VocabularyMatcher {
+        private let expression: NSRegularExpression?
+        private let names: [String: Set<String>]
+
+        init(_ entries: [VocabularyEntry]) {
+            var global: [String: Set<String>] = [:]
+            var scoped: [String: Set<String>] = [:]
+            for entry in entries {
+                for word in [entry.canonical] + entry.aliases {
+                    let key = word.lowercased()
+                    if entry.applicationID == nil { global[key, default: []].insert(entry.canonical) }
+                    else { scoped[key, default: []].insert(entry.canonical) }
                 }
             }
-            .sorted { $0.0.count > $1.0.count }
+            global.merge(scoped) { _, local in local }
+            names = global
+            // Include ambiguous phrases so a shorter alias cannot rewrite part of one.
+            let alternatives = global.keys.sorted { $0.utf16.count > $1.utf16.count }
+                .map { NSRegularExpression.escapedPattern(for: $0) }.joined(separator: "|")
+            let boundary = #"[\p{L}\p{M}\p{N}_]"#
+            expression = alternatives.isEmpty ? nil : try? NSRegularExpression(
+                pattern: "(?<!\(boundary))(?:\(alternatives))(?!\(boundary))", options: [.caseInsensitive]
+            )
+        }
 
-        return SpokenLiteralSpans.transformProse(in: text) { prose in
-            let withoutFillers = applyFillerWordPolicy(to: prose, policy: configuration.fillerWordPolicy)
-            return replacements.reduce(withoutFillers) { partial, replacement in
-                replaceOccurrences(of: replacement.0, with: replacement.1, in: partial)
+        func replace(in text: String) -> String {
+            guard let expression else { return text }
+            var output = ""
+            var cursor = text.startIndex
+            for match in expression.matches(in: text, range: NSRange(text.startIndex..., in: text)) {
+                guard let range = Range(match.range, in: text),
+                      let choices = names[text[range].lowercased()],
+                      choices.count == 1, let name = choices.first else { continue }
+                output += text[cursor..<range.lowerBound]
+                output += name
+                cursor = range.upperBound
             }
+            output += text[cursor...]
+            return output
         }
     }
 
@@ -803,21 +849,6 @@ struct VocabularyPostProcessor {
             .replacingOccurrences(of: ",\\s*,+", with: ", ", options: .regularExpression)
             .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
             .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-
-    private static func replaceOccurrences(of source: String, with target: String, in text: String) -> String {
-        guard !source.isEmpty else { return text }
-        let pattern = "(?i)(?<![[:alnum:]])" + NSRegularExpression.escapedPattern(for: source) + "(?![[:alnum:]])"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return text
-        }
-
-        return regex.stringByReplacingMatches(
-            in: text,
-            options: [],
-            range: NSRange(text.startIndex..., in: text),
-            withTemplate: NSRegularExpression.escapedTemplate(for: target)
-        )
     }
 }
 
