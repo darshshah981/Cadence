@@ -27,7 +27,7 @@ struct ComposeTextEditSurfaceProbe {
         case blockedDesktop, accessibilityDenied, invalidFixture, wrongApplication
         case noFocusedEditor, cannotSetCaret, identityRejected
         case insertionRejected, selectedCaptureRejected, selectedReplacementRejected
-        case insertionReadbackMismatch, replacementReadbackMismatch
+        case insertionReadbackMismatch, replacementReadbackMismatch, replacementCaretMismatch
     }
 
     @MainActor
@@ -125,9 +125,11 @@ struct ComposeTextEditSurfaceProbe {
                 await controller.revalidateSelection(source) == .current
             }
         ) else { throw Failure.selectedReplacementRejected }
+        let reached = await controller.replacementCaretReached(source, replacement: replacementText)
         try await waitForExactText(
             initialText + replacementText, in: editor, failure: .replacementReadbackMismatch
         )
+        guard reached else { throw Failure.replacementCaretMismatch }
         guard text(kAXValueAttribute as CFString, from: otherEditor) == initialText else {
             throw Failure.wrongDocument
         }

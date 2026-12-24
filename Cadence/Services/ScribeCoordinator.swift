@@ -1592,6 +1592,13 @@ final class ScribeCoordinator {
             guard inserted else {
                 throw ScribeContextError.unsupportedSelection
             }
+            if let selectedSource {
+                let reached = await selectedTextContext?.replacementCaretReached(
+                    selectedSource, replacement: result.text
+                )
+                guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+                guard reached == true else { throw ScribeContextError.insertionUnconfirmed }
+            }
             insertionCompleted = true
             if source == .polished { recordReviewedDraftChoice(.inserted, result: result) }
             clearContext()

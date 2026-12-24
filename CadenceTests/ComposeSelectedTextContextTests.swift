@@ -221,6 +221,27 @@ struct ComposeSelectedTextContextTests {
     }
 
     @Test
+    func replacementWaitsForUTF16CaretWithoutReadingDocumentText() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        let controller = makeController(reader)
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(), destination: .legacyLocal)
+        let snapshot = try #require(await controller.selectedText(for: id))
+        let replacement = "é🦊"
+        await reader.setPendingLocations([4, 6])
+        #expect(await controller.replacementCaretReached(snapshot, replacement: replacement))
+        #expect(await reader.rangeReadCount == 2)
+        #expect(await reader.readCount == 1)
+        await reader.setCaretLocation(7)
+        #expect(!(await controller.replacementCaretReached(snapshot, replacement: replacement)))
+        #expect(await reader.rangeReadCount == 3)
+        controller.clear(actionID: id)
+        #expect(!(await controller.replacementCaretReached(snapshot, replacement: replacement)))
+        #expect(await reader.rangeReadCount == 3)
+    }
+
+    @Test
     func freshPermissionGateBlocksUseAndReplacementWithoutAnotherRead() async throws {
         let reader = SelectedTextRuntimeTestReader()
         var trusted = true
@@ -230,6 +251,8 @@ struct ComposeSelectedTextContextTests {
         let snapshot = try #require(await controller.selectedText(for: id))
         trusted = false
         #expect(!controller.authorizationIsCurrent(for: snapshot))
+        #expect(!(await controller.replacementCaretReached(snapshot, replacement: "Draft")))
+        #expect(await reader.rangeReadCount == 0)
         #expect(await controller.revalidateSelection(snapshot) == .unavailable(.policy(.policyChanged)))
         #expect(await reader.readCount == 1)
         controller.clear(actionID: nil)
@@ -398,6 +421,17 @@ func selectedTextRuntimeCapture(
 
 actor SelectedTextRuntimeTestReader: ComposeSelectedTextReading {
     private var text: String
+    private(set) var rangeReadCount = 0
+    private var pendingLocations: [Int] = []
+    func setPendingLocations(_ locations: [Int]) { pendingLocations = locations }
+    private var caretLocation = 8 // Offset three plus the fixture's default "Draft".
+    func setCaretLocation(_ location: Int) { caretLocation = location }
+    func readSelectedRange(from target: ComposeContentCaptureTarget,
+                           budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange {
+        rangeReadCount += 1
+        let location = pendingLocations.isEmpty ? caretLocation : pendingLocations.removeFirst()
+        return .init(location: location, length: 0)
+    }
     private var suspend: Bool
     private var continuation: CheckedContinuation<Void, Never>?
     private var waiters: [CheckedContinuation<Void, Never>] = []

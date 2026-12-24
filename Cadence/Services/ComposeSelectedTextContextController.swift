@@ -10,6 +10,7 @@ protocol ComposeSelectedTextContextServing: AnyObject {
                         destination: ScribeEgressDestination) throws -> ComposeGroundedCompilation
     func compilationIsCurrent(_ compilation: ComposeGroundedCompilation, using snapshot: ComposeContextSnapshot) -> Bool
     func revalidateSelection(_ snapshot: ComposeContextSnapshot) async -> ComposeSelectionRevalidationOutcome
+    func replacementCaretReached(_ snapshot: ComposeContextSnapshot, replacement: String) async -> Bool
     func clear(actionID: UUID?)
 }
 
@@ -115,6 +116,35 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     func revalidateSelection(_ snapshot: ComposeContextSnapshot) async -> ComposeSelectionRevalidationOutcome {
         guard authorizationIsCurrent(for: snapshot) else { return .unavailable(.policy(.policyChanged)) }
         return await contentService.revalidateSelectedText(snapshot)
+    }
+
+    // A matching caret is necessary for TextEdit replacement, but cannot
+    // establish byte equality. A shorter prefix must never consume the draft.
+    func replacementCaretReached(_ snapshot: ComposeContextSnapshot, replacement: String) async -> Bool {
+        let (end, overflow) = snapshot.selectedRange.location.addingReportingOverflow(replacement.utf16.count)
+        guard !overflow, snapshot.selectedRange.isValid, !replacement.isEmpty else { return false }
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .milliseconds(200))
+        for attempt in 0..<6 {
+            guard !Task.isCancelled, self.snapshot == snapshot,
+                  authorizationIsCurrent(for: snapshot) else { return false }
+            let remaining = clock.now.duration(to: deadline)
+            guard remaining >= .milliseconds(1) else { return false }
+            var budget = ComposeContentCaptureBudget()
+            budget.timeoutMilliseconds = Int(remaining / .milliseconds(1))
+            budget.attributeTimeoutMilliseconds = min(budget.attributeTimeoutMilliseconds, budget.timeoutMilliseconds)
+            guard let range = try? await reader.readSelectedRange(from: snapshot.target, budget: budget),
+                  !Task.isCancelled, clock.now < deadline, self.snapshot == snapshot,
+                  authorizationIsCurrent(for: snapshot), range.isValid else { return false }
+            if range.length == 0 && range.location == end { return true }
+            // Only wait for the original selection or a plausible prefix.
+            guard range == snapshot.selectedRange || (range.length == 0 &&
+                    (snapshot.selectedRange.location..<end).contains(range.location)),
+                  attempt < 5 else { return false }
+            do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(16)))) }
+            catch { return false }
+        }
+        return false
     }
 
     func compileRewrite(

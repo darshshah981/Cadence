@@ -1636,6 +1636,7 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.finishRecording()
         let source = try #require(fixture.coordinator.selectedTextReviewSource)
         let actionID = try #require(fixture.coordinator.activeRequestID)
+        await reader.setCaretLocation(3 + "Approved draft.".utf16.count)
         await reader.suspendNextRead()
         let insertion = Task { try await fixture.coordinator.insertReviewedResult() }
         await reader.waitForPendingRead()
@@ -2026,6 +2027,7 @@ struct ScribeCoordinatorTests {
         await #expect(throws: ScribeCoordinatorError.invalidState) {
             try await fixture.coordinator.insertUnpolishedResult()
         }
+        await reader.setCaretLocation(3 + "Please include \"Make it shorter\" in the review note. Thanks!".utf16.count)
         try await fixture.coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["Please include \"Make it shorter\" in the review note. Thanks!"])
         #expect(fixture.coordinator.reviewedHistoryDraft() == nil)
@@ -2117,6 +2119,32 @@ struct ScribeCoordinatorTests {
         #expect(fixture.coordinator.reviewedResult?.text == "Spoken request")
         try await fixture.coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["Spoken request"])
+    }
+
+    @Test
+    func partialSelectedReplacementPreservesDraftAndPreventsDuplicatePosting() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        await reader.setCaretLocation(6) // Three of five UTF-16 units landed at offset three.
+        let context = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true),
+            reader: reader, permissions: { .init(accessibility: true) })
+        let fixture = ScribeCoordinatorFixture(
+            recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: context, engine: StubScribeTranscriptionEngine(text: "Make this shorter."))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        await #expect(throws: ScribeContextError.insertionUnconfirmed) {
+            try await coordinator.insertReviewedResult()
+        }
+        #expect(coordinator.insertionOutcomeUncertain)
+        #expect(coordinator.takeReviewedDraftForCopy() == "Draft")
+        await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
+            try await coordinator.insertReviewedResult()
+        }
+        #expect(fixture.context.insertedTexts == ["Draft"])
+        #expect(await reader.readCount == 2)
+        await coordinator.cancel()
     }
 
     @Test

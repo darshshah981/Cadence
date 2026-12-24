@@ -81,7 +81,7 @@ allowed_failures = {
     "firstBinding", "secondBinding", "returnBinding", "missingFact",
     "noFocusedTarget", "unsupportedSelection", "targetChanged", "selectionChanged",
     "captureCleared", "insertionUnconfirmed", "platform", "documentSwitch", "heldDraft", "wrongDocument", "recoveryFailed",
-    "insertionReadbackMismatch", "replacementReadbackMismatch",
+    "insertionReadbackMismatch", "replacementReadbackMismatch", "replacementCaretMismatch",
 }
 fields = dict(part.split("=", 1) for part in output.split() if "=" in part)
 observed_failure = fields.get("reason", "") if fields.get("status") == "failed" else ""

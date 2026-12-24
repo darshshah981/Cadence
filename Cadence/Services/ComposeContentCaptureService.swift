@@ -1,10 +1,19 @@
 import Foundation
 
 protocol ComposeSelectedTextReading: Sendable {
+    func readSelectedRange(from target: ComposeContentCaptureTarget,
+                           budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange
     func readSelectedText(
         from target: ComposeContentCaptureTarget,
         budget: ComposeContentCaptureBudget
     ) async throws -> ComposeSelectedTextRead
+}
+
+extension ComposeSelectedTextReading {
+    func readSelectedRange(from target: ComposeContentCaptureTarget,
+                           budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange {
+        throw ComposeContentCaptureFailure.unsupportedAttribute
+    }
 }
 
 /// Opt-in invocation capture only. No caller is installed by this service.

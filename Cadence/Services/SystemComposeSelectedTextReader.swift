@@ -5,6 +5,23 @@ import Foundation
 /// Narrow native-field adapter. It is not registered or invoked automatically.
 /// No value, title, clipboard, child collection, or document text is read.
 struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
+    // A posted event may never reach the editor. Observe only the selected
+    // range on the authorized field. Never read the replacement or document.
+    func readSelectedRange(from target: ComposeContentCaptureTarget,
+                           budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange {
+        guard budget.isValid else { throw ComposeContentCaptureFailure.invalidBudget }
+        guard target.action.eligibility == .eligible, AXIsProcessTrusted() else {
+            throw ComposeContentCaptureFailure.unsupportedSurface
+        }
+        let limiter = AttributeBudget(budget)
+        let before = try Self.inspectTarget(target, limiter: limiter)
+        let range = try Self.selectedRange(from: before.element, limiter: limiter)
+        guard range.isValid else { throw ComposeContentCaptureFailure.invalidSelection }
+        _ = try Self.inspectTarget(target, limiter: limiter)
+        try limiter.check()
+        return range
+    }
+
     func readSelectedText(
         from target: ComposeContentCaptureTarget,
         budget: ComposeContentCaptureBudget
