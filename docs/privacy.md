@@ -8,6 +8,14 @@ The unreleased candidate offers a Download action during onboarding and in Setti
 
 Cadence requests local weights during ordinary preparation and checks the tokenizer before loading. WhisperKit can independently fall back to the network when tokenizer parsing fails. A file could change between the two reads. Offline operation and the absence of unexpected network requests still need independent observation.
 
+## Meeting playback and recovered files
+
+Citation playback reads a local recording window that can include nearby voices. Anyone who can hear the selected output may hear that speech. Stop playback before changing devices. Cadence requests a stop on audio engine reconfiguration, and the timing of that stop remains unverified.
+
+When a live draft is retained for comparison, its text and speaker labels remain in the meeting note. Choosing a version can remove the alternative after saving. The note can record that you deliberately kept the draft or that a newly relinked recording has no known capture source.
+
+If the recording folder cannot be listed, recovery leaves the notes unchanged. A file that is present but unreadable stays linked. For an unattached recording, Move to Trash requires confirmation and a fresh check of file details and note ownership. A trashed file can remain on the Mac until Trash is emptied. Deleting a meeting note uses a separate removal path without this Trash guarantee.
+
 ## Meeting search and Calendar
 
 Meeting search runs locally over the selected note or the available notebook. It creates no persistent search index. Reports and copied excerpts can contain names, notes and speech. A copied or exported file is outside Cadence’s retention controls.

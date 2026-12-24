@@ -97,6 +97,20 @@ The six source and project commits above follow the published five. Full feature
 
 These six source commits follow the published seven. The 13-of-18 desktop result and separate partial TextEdit delivery are still unresolved. No new runtime evidence accompanies these changes.
 
+### Meeting playback, transcript review and recovery
+
+- [x] Publish all seven preceding commits and the checklist through [c7aedc4d](https://github.com/darshshah981/Cadence/commit/c7aedc4d8e41b06be2e4b971adaa6555a95bf90a) to GitHub main.
+- [x] `096a6789` — Add elapsed time, five-second jumps and seeking within a cited audio window. Retire the active player on engine configuration changes.
+- [x] `1247b08a` — Preserve attributed turns and explicit draft choices across final transcription, speaker merges and restart. Reject mismatched recording results.
+- [x] `487ca77d` — Show both transcripts with speaker labels and confirm the chosen version against the reviewed note.
+- [x] `8175e56d` — Show recovered file details, recheck file identity and note ownership, then move confirmed unattached recordings to Trash.
+- [x] `8a451100` — Skip decoding completed audio during recovery, retain links to unreadable files, avoid inferring speakers from filenames and decline playback for known gaps or truncated recordings.
+- [ ] After authorization, seek across both ends of a citation, replace the playing clip, switch outputs and sleep or wake during playback. Check audible boundaries, stale callbacks, keyboard navigation, VoiceOver and narrow views.
+- [ ] Interrupt capture and finalization, merge speakers, change the reviewed note before confirming, retry with shifted timestamps and reopen each saved choice. Compare text, labels and summaries against the original records.
+- [ ] Use disposable files to distinguish a missing directory, denied access, truncated audio and a newly relinked file. Replace the file during confirmation, fail the Trash operation and restore a trashed copy. Check that every still-owned recording survives.
+
+All checkmarks above describe publication or source changes. The 13-of-18 desktop result and partial TextEdit write remain unresolved.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

@@ -1,6 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through 5ce3d639.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 8a451100.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Reviewing a meeting
+
+With experimental Meetings enabled, play a citation and use the slider or five-second controls to revisit a passage. The clip can include nearby speech. When Cadence retains two transcript versions, expand the comparison to review the wording and speaker labels before choosing which version to keep.
+
+Recovery shows the filename, size and modification date for an unattached recording when available. Keep it in place or confirm Move to Trash. Older versions may ignore the new markers for a deliberately kept draft or an unknown recording source. Back up the meeting library before rolling back.
 
 ## What changes for writers
 
