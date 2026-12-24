@@ -540,6 +540,19 @@ struct SettingsView: View {
         settingsSection(title: "Writing Style") {
             FlowSectionCard {
                 qualityControls
+                    .disabled(appModel.installingSpeechModel != nil)
+                insetDivider
+                SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
+                if let pending = appModel.installingSpeechModel,
+                   pending != appModel.transcriptionConfiguration.model.recognitionModel,
+                   !(pending == .baseEnglish && appModel.featureFlags.granolaEnabled) {
+                    insetDivider
+                    SpeechModelSetupRow(appModel: appModel, model: pending)
+                }
+                if appModel.featureFlags.granolaEnabled && appModel.transcriptionConfiguration.model.recognitionModel != .baseEnglish {
+                    insetDivider
+                    SpeechModelSetupRow(appModel: appModel, model: .baseEnglish, forMeetings: true)
+                }
                 insetDivider
                 SettingsToggleRow(
                     title: "Clean up text for each app",
@@ -906,16 +919,17 @@ struct SettingsView: View {
                 CadenceDiscretePicker(
                     title: "Recognition model",
                     selection: Binding(
-                        get: { appModel.transcriptionConfiguration.model },
+                        get: { appModel.transcriptionConfiguration.model.recognitionModel },
                         set: { appModel.setWhisperModel($0) }
                     )
                 ) {
-                    ForEach(WhisperModelOption.allCases) { model in
+                    ForEach(WhisperModelOption.allCases.filter { $0 != .mediumEnglish }) { model in
                         Text("\(model.displayName.replacingOccurrences(of: " English", with: "")) · \(model.approximateSize)")
                             .tag(model)
                     }
                 }
                 .labelsHidden()
+                .disabled(appModel.installingSpeechModel != nil)
                 .accessibilityIdentifier("settings-recognition-model-menu")
             }
             .padding(12)
@@ -3144,5 +3158,58 @@ private struct LocalTimingRow: View {
         if nanoseconds < 1_000_000_000 { return "\(nanoseconds / 1_000_000) ms" }
         let seconds = Double(nanoseconds) / 1_000_000_000
         return seconds.formatted(.number.precision(.fractionLength(2))) + " s"
+    }
+}
+
+struct SpeechModelSetupRow: View {
+    @ObservedObject var appModel: AppModel
+    let model: WhisperModelOption
+    var forMeetings = false
+    @State private var localModel: WhisperModelOption?
+    @State private var checkedModel: WhisperModelOption?
+
+    var body: some View {
+        let active = appModel.installingSpeechModel == model
+        let local = localModel == model
+        let name = (forMeetings ? "Meetings · " : "") + model.displayName
+        VStack(alignment: .leading, spacing: 6) {
+            HStack {
+                Text(name).font(.system(size: 13, weight: .medium))
+                Spacer()
+                if active {
+                    ProgressView().controlSize(.small).accessibilityLabel("Preparing \(name)")
+                    Button(appModel.stoppingSpeechDownload ? "Stopping…" : "Cancel") {
+                        appModel.cancelSpeechDownload(for: model)
+                    }
+                    .disabled(appModel.stoppingSpeechDownload)
+                } else if checkedModel == model {
+                    Button(local ? "Download again" : "Download") {
+                        appModel.downloadSpeechModel(model)
+                    }
+                    .accessibilityLabel("Download \(name), \(model.approximateSize)")
+                    .disabled(appModel.installingSpeechModel != nil)
+                }
+            }
+            if active {
+                Text("Preparing \(name) on this Mac. You can leave this screen.")
+            } else if let notice = appModel.speechModelNotice[model] {
+                Text(notice)
+            } else {
+                Text(checkedModel != model ? "Checking local files…" :
+                     local ? "Model files found on this Mac." : "Download before recording.")
+            }
+            Text("WhisperKit downloads model files from Hugging Face (\(model.approximateSize)). Audio stays on this Mac.")
+                .foregroundStyle(FlowTheme.textSecondary)
+        }
+        .font(.system(size: 12))
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(12)
+        .task(id: model.rawValue + (active ? "-active" : "-idle")) {
+            guard !active else { return }
+            let found = await WhisperKitTranscriptionEngine.hasLocalFiles(for: model)
+            guard !Task.isCancelled else { return }
+            localModel = found ? model : nil
+            checkedModel = model
+        }
     }
 }

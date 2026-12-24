@@ -7,6 +7,13 @@ private let whisperKitLogger = Logger(
     category: "WhisperKit"
 )
 
+struct SpeechModelSetupError: LocalizedError {
+    let model: WhisperModelOption
+    var errorDescription: String? {
+        "Set up \(model.recognitionModel.displayName) in Settings → Dictation → Writing Style before recording. Check the local files or choose Download."
+    }
+}
+
 final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private static let modelStoreDirectoryName = "WhisperKit"
     private static let fastTokenLimit = 192
@@ -108,9 +115,29 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         ))
     }
 
-    /// Start only after capture delivers audio. This task owns no audio and
-    /// cannot repair a cache or download weights. Normal setup at release
-    /// remains responsible for missing and unreadable models.
+    /// Only the explicit Download action passes a nil folder to WhisperKit.
+    /// This operation owns no samples and never changes the selected model.
+    func installSpeechModel(_ model: WhisperModelOption) async throws {
+        try Task.checkCancellation()
+        let base = try Self.modelStoreDirectory()
+        let name = Self.modelName(for: model)
+        let installed = try await Self.load(name, base: base, folder: nil)
+        try Task.checkCancellation()
+        guard Self.cachedModelFolder(for: model, in: base) != nil else {
+            throw SpeechModelSetupError(model: model)
+        }
+        if Self.modelName(for: configuration.model) == name, pipeline == nil, prepareTask == nil {
+            pipeline = installed
+            loadedModelName = name
+        }
+    }
+
+    static func hasLocalFiles(for model: WhisperModelOption) async -> Bool {
+        guard let base = try? modelStoreDirectory(create: false) else { return false }
+        return cachedModelFolder(for: model, in: base) != nil
+    }
+
+    /// Capture can only warm an existing local model.
     private func beginCaptureLoad() {
         guard isComposeEngine, !includeAudioWindows, injectedDecode == nil,
               pipeline == nil, prepareTask == nil, captureLoad == nil else { return }
@@ -160,20 +187,17 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         let startedAt = Date()
-        let downloadBase = try Self.modelStoreDirectory()
-        let local = Self.cachedModelFolder(for: configuration.model, in: downloadBase)
+        let model = configuration.model
+        let downloadBase = try Self.modelStoreDirectory(create: false)
+        guard let local = Self.cachedModelFolder(for: model, in: downloadBase) else {
+            throw SpeechModelSetupError(model: model)
+        }
         let owner = UUID()
         preparationID = owner
         let task = Task {
-            if let local {
-                do { return try await Self.load(modelName, base: downloadBase, folder: local) }
-                catch is CancellationError { throw CancellationError() }
-                catch {
-                    // A cache can be corrupt even when all payloads exist.
-                    whisperKitLogger.error("WhisperKit local load failed, retrying standard setup")
-                }
-            }
-            return try await Self.load(modelName, base: downloadBase, folder: nil)
+            do { return try await Self.load(modelName, base: downloadBase, folder: local) }
+            catch is CancellationError { throw CancellationError() }
+            catch { throw SpeechModelSetupError(model: model) }
         }
         prepareTask = task
         preparingModelName = modelName
@@ -209,6 +233,13 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     func startSession() async throws {
         await cancelSession()
+        try Task.checkCancellation()
+        if injectedDecode == nil, pipeline == nil {
+            let base = try Self.modelStoreDirectory(create: false)
+            guard Self.cachedModelFolder(for: configuration.model, in: base) != nil else {
+                throw SpeechModelSetupError(model: configuration.model)
+            }
+        }
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
@@ -449,6 +480,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             return "WhisperKit \(Self.displayModelName(for: configuration.model)) \(pipeline.modelState.description.lowercased())"
         }
 
+        if let base = try? Self.modelStoreDirectory(create: false),
+           Self.cachedModelFolder(for: configuration.model, in: base) == nil {
+            return "Speech model unavailable · Set up \(configuration.model.recognitionModel.displayName) in Settings"
+        }
         return "WhisperKit \(Self.displayModelName(for: configuration.model)) ready to load (\(modelName))"
     }
 

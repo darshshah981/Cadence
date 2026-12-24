@@ -159,6 +159,7 @@ struct OnboardingView: View {
                 }
             }
         case .dictation:
+            SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
             shortcutCard(
                 title: "Press to dictate",
                 shortcut: appModel.holdToTalkBinding.shortcut.symbolDisplayName,

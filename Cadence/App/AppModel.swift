@@ -259,6 +259,7 @@ final class AppModel: ObservableObject {
     private var permissionRefreshBurstGeneration = 0
     private let permissionSetupMonitor = PermissionSetupMonitor()
     private let hotkeyService: HotkeyService
+    private let speechModelEngine: WhisperKitTranscriptionEngine
     private let coordinator: DictationCoordinator
     private let scribeContextService: ScribeContextService
     private let scribeCoordinator: ScribeCoordinator
@@ -582,6 +583,7 @@ final class AppModel: ObservableObject {
         self.applicationIconResolver = applicationIconResolver
         self.applicationPresentationArbiter = applicationPresentationArbiter
         let transcriptionEngine = WhisperKitTranscriptionEngine()
+        self.speechModelEngine = transcriptionEngine
         let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true)
         let audioCaptureService = AudioCaptureService()
         let scribeAudioCaptureService = AudioCaptureService()
@@ -1354,6 +1356,13 @@ final class AppModel: ObservableObject {
     }
 
     var modelReadinessSummary: ModelReadinessSummary {
+        if installingSpeechModel == transcriptionConfiguration.model.recognitionModel {
+            return ModelReadinessSummary(title: "Preparing speech model",
+                                         detail: "Follow the download in Writing Style.", tone: .working)
+        }
+        if backendDescription.hasPrefix("Set up ") {
+            return ModelReadinessSummary(title: "Speech model needed", detail: backendDescription, tone: .attention)
+        }
         if let error = userFacingErrorMessage {
             return ModelReadinessSummary(
                 title: "Model setup needs attention",
@@ -2516,6 +2525,47 @@ final class AppModel: ObservableObject {
         }
     }
 
+    @Published private(set) var installingSpeechModel: WhisperModelOption?
+    @Published private(set) var stoppingSpeechDownload = false
+    @Published private(set) var speechModelNotice: [WhisperModelOption: String] = [:]
+    private var speechModelTask: Task<Void, Never>?
+
+    func downloadSpeechModel(_ choice: WhisperModelOption) {
+        let model = choice.recognitionModel
+        guard speechModelTask == nil,
+              model == transcriptionConfiguration.model.recognitionModel ||
+              (model == .baseEnglish && featureFlags.granolaEnabled) else { return }
+        installingSpeechModel = model
+        speechModelNotice[model] = nil
+        let engine = speechModelEngine
+        speechModelTask = Task { @MainActor [weak self] in
+            defer {
+                self?.installingSpeechModel = nil
+                self?.stoppingSpeechDownload = false
+                self?.speechModelTask = nil
+            }
+            do {
+                try await engine.installSpeechModel(model)
+                try Task.checkCancellation()
+                guard let self else { return }
+                self.speechModelNotice[model] = "Model loaded on this Mac."
+                if self.transcriptionConfiguration.model.recognitionModel == model {
+                    await self.warmBackend()
+                }
+            } catch {
+                self?.speechModelNotice[model] = Task.isCancelled
+                    ? "Download stopped. Files already received may remain on this Mac."
+                    : "Setup failed. Check your connection and free space, then try Download again."
+            }
+        }
+    }
+
+    func cancelSpeechDownload(for model: WhisperModelOption) {
+        guard installingSpeechModel == model, let speechModelTask else { return }
+        stoppingSpeechDownload = true
+        speechModelTask.cancel()
+    }
+
     func runSetupCheck() {
         analytics.track("setup_check_started")
         Task { @MainActor [weak self] in
@@ -2527,19 +2577,26 @@ final class AppModel: ObservableObject {
 
     func warmBackend() async {
         let startedAt = Date()
+        let expectedModel = transcriptionConfiguration.model
         let properties = backendAnalyticsProperties()
         analytics.track("engine_prepare_started", properties: properties)
         do {
             let summary = try await coordinator.prewarmBackend()
-            lastError = nil
+            guard !Task.isCancelled, transcriptionConfiguration.model == expectedModel else { return }
+            if lastError == SpeechModelSetupError(model: expectedModel).localizedDescription { lastError = nil }
             backendDescription = summary
             var completedProperties = properties
             completedProperties["durationMs"] = .int(Self.analyticsMilliseconds(Date().timeIntervalSince(startedAt)))
             completedProperties["backend"] = .string("whisperkit")
             analytics.track("engine_prepare_completed", properties: completedProperties)
         } catch {
-            guard !Self.isBenignModelLoadCancellation(error) else {
+            guard !Task.isCancelled, transcriptionConfiguration.model == expectedModel,
+                  !Self.isBenignModelLoadCancellation(error) else {
                 preferencesLogger.info("Ignored canceled background model load")
+                return
+            }
+            if error is SpeechModelSetupError {
+                backendDescription = error.localizedDescription
                 return
             }
             lastError = error.localizedDescription

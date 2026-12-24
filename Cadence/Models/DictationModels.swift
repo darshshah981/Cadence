@@ -119,6 +119,9 @@ enum WhisperModelOption: String, CaseIterable, Identifiable, Sendable {
 
     var id: String { rawValue }
 
+    // The legacy Medium preference has always used the Small payload.
+    var recognitionModel: Self { self == .mediumEnglish ? .smallEnglish : self }
+
     var displayName: String {
         switch self {
         case .tinyEnglish:
