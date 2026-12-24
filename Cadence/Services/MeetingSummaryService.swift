@@ -27,18 +27,121 @@ struct MeetingSummaryService: Sendable {
     }
 }
 
+/// Rebuilt from the current note when requested. Never index a generated
+/// summary as evidence or persist a second searchable copy of a transcript.
+struct MeetingEvidence {
+    enum Kind { case decision, action, question, passage }
+
+    struct Entry {
+        let segmentID: UUID?
+        let kind: Kind
+        let quote: String
+        let body: String
+    }
+
+    let entries: [Entry]
+
+    init(note: MeetingNote) {
+        var result = Self.entries(in: note.userNotes, segmentID: nil)
+        for segment in TranscriptSegment.collapsed(note.transcriptSegments) {
+            result.append(contentsOf: Self.entries(in: segment.text, segmentID: segment.id))
+        }
+        entries = result
+    }
+
+    private static let labels: [(String, Kind)] = [
+        ("decision:", .decision), ("decided:", .decision), ("decisions:", .decision),
+        ("action:", .action), ("todo:", .action), ("follow up:", .action), ("follow-up:", .action),
+        ("question:", .question), ("open question:", .question)
+    ]
+
+    private static func entries(in text: String, segmentID: UUID?) -> [Entry] {
+        var result = [Entry]()
+        for line in text.components(separatedBy: .newlines) {
+            // A period can introduce a qualification. Keep it with its
+            // marked statement until a new explicit label begins.
+            var parts = [String]()
+            for piece in line.components(separatedBy: ". ") {
+                let lower = piece.trimmingCharacters(in: .whitespaces).lowercased()
+                if parts.isEmpty || labels.contains(where: { lower.hasPrefix($0.0) }) {
+                    parts.append(piece)
+                } else {
+                    parts[parts.count - 1] += ". " + piece
+                }
+            }
+            for part in parts {
+                let quote = part.trimmingCharacters(in: .whitespaces)
+                guard !quote.isEmpty else { continue }
+                let lower = quote.lowercased()
+                let label = labels.first { lower.hasPrefix($0.0) }
+                let body = quote.dropFirst(label?.0.count ?? 0).trimmingCharacters(in: .whitespaces)
+                guard !body.isEmpty else { continue }
+                var kind = label?.1 ?? .passage
+                if quote.contains("?") || quote.contains("？") || quote.contains("؟") {
+                    kind = .question
+                }
+                result.append(Entry(segmentID: segmentID, kind: kind, quote: quote, body: body))
+            }
+        }
+        return result
+    }
+
+    static func timestamp(_ seconds: TimeInterval) -> String {
+        guard seconds >= 0, let total = Int(exactly: seconds.rounded()) else { return "Unknown time" }
+        return String(format: "%02lld:%02lld", Int64(total / 60), Int64(total % 60))
+    }
+
+    private static func terms(_ text: String) -> Set<String> {
+        Set(text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
+    }
+
+    func matches(_ query: String) -> [Entry] {
+        let words = Self.terms(query)
+        let requested: Kind?
+        if !words.isDisjoint(with: ["decision", "decisions", "decided", "decide"]) { requested = .decision }
+        else if !words.isDisjoint(with: ["action", "actions", "todo", "todos"]) ||
+            words.isSuperset(of: ["next", "steps"]) { requested = .action }
+        else if !words.isDisjoint(with: ["questions", "question"]) { requested = .question }
+        else { requested = nil }
+        var terms = words.subtracting(["a", "an", "the", "about", "are", "did", "do", "does", "for", "in",
+            "is", "of", "on", "what", "when", "where", "which", "who", "with", "was", "were", "we", "this", "meeting"])
+        switch requested {
+        case .decision: terms.subtract(["decision", "decisions", "decided", "decide", "made"])
+        case .action: terms.subtract(["action", "actions", "item", "items", "todo", "todos", "next", "steps"])
+        case .question: terms.subtract(["question", "questions", "open", "still"])
+        case .passage, nil: break
+        }
+        guard requested != nil || !terms.isEmpty else { return [] }
+        let numbers = terms.filter { $0.contains(where: { $0.isNumber }) }
+        var ranked = [(index: Int, score: Int)]()
+        for (index, entry) in entries.enumerated() {
+            if let requested, entry.kind != requested { continue }
+            if terms.isEmpty { ranked.append((index, 0)); continue }
+            let available = Self.terms(entry.body)
+            let score = available.intersection(terms).count
+            guard score > 0, available.isSuperset(of: numbers) else { continue }
+            ranked.append((index, score))
+        }
+        return ranked.sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
+            .prefix(4).map { entries[$0.index] }
+    }
+}
+
 struct LocalHeuristicSummaryProvider: SummaryProvider {
     func generateSummary(for note: MeetingNote) -> MeetingSummary {
-        let noteLines = Self.cleanedLines(from: note.userNotes)
-        let transcriptLines = TranscriptSegment.collapsed(note.transcriptSegments)
-            .flatMap { Self.cleanedLines(from: $0.text) }
-        let allLines = noteLines + transcriptLines
-
-        let overview = Self.overview(title: note.displayTitle, noteLines: noteLines, transcriptLines: transcriptLines)
-        let decisions = Self.extractLines(from: allLines, prefixes: ["decision:", "decided:", "decisions:"])
-        let actionItems = Self.extractLines(from: allLines, prefixes: ["action:", "todo:", "follow up:", "follow-up:"])
-            .map(Self.actionItem)
-        let openQuestions = Self.extractQuestions(from: allLines)
+        let evidence = MeetingEvidence(note: note)
+        let overview: String
+        if let first = evidence.entries.first {
+            // Keep explicit decisions and questions with their qualifications.
+            overview = first.kind == .passage
+                ? (first.quote.components(separatedBy: ". ").first ?? first.quote)
+                : first.quote
+        } else {
+            overview = "\(note.displayTitle) has no meeting content yet."
+        }
+        let decisions = evidence.entries.filter { $0.kind == .decision }.map(\.body)
+        let actionItems = evidence.entries.filter { $0.kind == .action }.map { Self.actionItem(from: $0.body) }
+        let openQuestions = evidence.entries.filter { $0.kind == .question }.map(\.body)
         let followUpDraft = Self.followUpDraft(title: note.displayTitle, overview: overview, actionItems: actionItems)
 
         return MeetingSummary(
@@ -48,42 +151,6 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
             openQuestions: openQuestions,
             followUpDraft: followUpDraft
         )
-    }
-
-    private static func overview(title: String, noteLines: [String], transcriptLines: [String]) -> String {
-        if let firstNote = noteLines.first {
-            return firstNote
-        }
-
-        if let firstTranscript = transcriptLines.first {
-            return firstTranscript
-        }
-
-        return "\(title) has no meeting content yet."
-    }
-
-    private static func extractLines(from lines: [String], prefixes: [String]) -> [String] {
-        lines.compactMap { line in
-            let lowercased = line.lowercased()
-            guard let prefix = prefixes.first(where: { lowercased.hasPrefix($0) }) else { return nil }
-            return line.dropFirst(prefix.count).trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        .filter { !$0.isEmpty }
-    }
-
-    private static func extractQuestions(from lines: [String]) -> [String] {
-        lines.filter { line in
-            let lowercased = line.lowercased()
-            return line.hasSuffix("?") ||
-                lowercased.hasPrefix("question:") ||
-                lowercased.hasPrefix("open question:")
-        }
-        .map { line in
-            line.replacingOccurrences(of: "question:", with: "", options: [.caseInsensitive, .anchored])
-                .replacingOccurrences(of: "open question:", with: "", options: [.caseInsensitive, .anchored])
-                .trimmingCharacters(in: .whitespacesAndNewlines)
-        }
-        .filter { !$0.isEmpty }
     }
 
     private static func actionItem(from line: String) -> MeetingActionItem {
@@ -121,13 +188,6 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
 
         lines.append("Thanks,")
         return lines.joined(separator: "\n")
-    }
-
-    private static func cleanedLines(from text: String) -> [String] {
-        text.components(separatedBy: .newlines)
-            .flatMap { $0.components(separatedBy: ". ") }
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
     }
 }
 
@@ -200,8 +260,7 @@ enum MeetingMarkdownFormatter {
     }
 
     private static func timestamp(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(Int(seconds.rounded()), 0)
-        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+        MeetingEvidence.timestamp(seconds)
     }
 
     private static func transcriptLine(for segment: TranscriptSegment, in note: MeetingNote) -> String {

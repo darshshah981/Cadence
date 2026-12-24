@@ -1744,9 +1744,10 @@ final class AppModel: ObservableObject {
 
     func copySelectedMeetingNoteMarkdown() {
         guard let note = selectedMeetingNote else { return }
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(MeetingMarkdownFormatter.markdown(for: note), forType: .string)
+        guard SystemTextPasteboardWriter().replaceContents(with: MeetingMarkdownFormatter.markdown(for: note)) else {
+            lastError = "Could not copy the meeting. Your note is still available."
+            return
+        }
         analytics.track("meeting_note_markdown_copied")
     }
 
@@ -1762,6 +1763,10 @@ final class AppModel: ObservableObject {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
+        guard selectedMeetingNote == note else {
+            lastError = "The meeting changed. Review the current note and export again."
+            return
+        }
         do {
             try MeetingMarkdownFormatter.markdown(for: note).write(to: url, atomically: true, encoding: .utf8)
             lastError = nil

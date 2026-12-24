@@ -149,6 +149,8 @@ struct MeetingNotesView: View {
             }
 
             if let selectedNote {
+                let recordingID = appModel.stoppableMeetingRecordingID
+                let source = appModel.meetingCaptureSource
                 MeetingNoteEditor(
                     note: selectedNote,
                     currentNote: { appModel.selectedMeetingNote },
@@ -172,10 +174,15 @@ struct MeetingNotesView: View {
                         appModel.deleteMeetingNote(id: selectedNote.id)
                     },
                     onToggleSystemAudioCapture: {
-                        appModel.toggleMeetingCaptureForSelectedMeeting()
+                        if let recordingID {
+                            appModel.stopMeetingCapture(recordingID: recordingID)
+                        } else if appModel.selectedMeetingNoteID == selectedNote.id,
+                                  appModel.meetingCaptureSource == source {
+                            appModel.startMeetingCaptureForSelectedMeeting()
+                        }
                     },
                     onStopCapture: {
-                        appModel.stopMeetingCapture()
+                        if let recordingID { appModel.stopMeetingCapture(recordingID: recordingID) }
                     },
                     onSelectActiveCaptureNote: {
                         appModel.selectActiveMeetingCaptureNote()
@@ -184,6 +191,7 @@ struct MeetingNotesView: View {
                         appModel.requestMeetingCaptureSourcePermissions()
                     },
                     onGenerateSummary: {
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.generateSummaryForSelectedMeetingNote()
                     },
                     onRetryFinalTranscription: { recordingID in
@@ -208,9 +216,11 @@ struct MeetingNotesView: View {
                         appModel.assignSpeaker(noteID: selectedNote.id, displayName: displayName, segmentIDs: segmentIDs)
                     },
                     onCopyMarkdown: {
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.copySelectedMeetingNoteMarkdown()
                     },
                     onExportMarkdown: {
+                        guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.exportSelectedMeetingNoteMarkdown()
                     },
                     onBack: onBack
@@ -604,6 +614,7 @@ private struct MeetingNoteEditor: View {
     @State private var followUp: MeetingFollowUpSource?
     @State private var combinedDraft = MeetingFollowUpDraft()
     @State private var unavailableFollowUpID: UUID?
+    @State private var reportFeedback: String?
     @State private var askQuestion = ""
     @State private var askAnswer: MeetingAskAnswer?
     @State private var isTranscriptSourceExpanded = false
@@ -660,7 +671,12 @@ private struct MeetingNoteEditor: View {
                     .id(note.id)
             }
         }
+        .onChange(of: selectedReportTemplate) { reportFeedback = nil }
+        .onChange(of: note.updatedAt) { reportFeedback = nil }
         .onChange(of: note.id) {
+            reportFeedback = nil
+            speakerEditRequest = nil
+            isDeleteConfirmationPresented = false
             combinedDraft = MeetingFollowUpDraft()
             followUp = nil
             unavailableFollowUpID = nil
@@ -1010,10 +1026,10 @@ private struct MeetingNoteEditor: View {
             }
 
             MeetingInlineButton(
-                title: "Stop",
+                title: captureSession?.phase == .starting ? "Cancel start" : "Stop",
                 systemImage: "stop.fill",
                 isPrimary: true,
-                isDisabled: captureSession?.phase != .recording,
+                isDisabled: captureSession?.phase != .recording && captureSession?.phase != .starting,
                 accessibilityIdentifier: "background-capture-stop-button"
             ) {
                 onStopCapture()
@@ -1337,11 +1353,15 @@ private struct MeetingNoteEditor: View {
         VStack(alignment: .leading, spacing: 18) {
             MeetingSectionTitle(
                 title: "Ask this meeting",
-                detail: "Answers use the current note, summary, and transcript."
+                detail: "Search current notes and transcript passages on this Mac. Results show their sources."
             )
 
-            if let askAnswer {
-                MeetingAskAnswerView(answer: askAnswer)
+            if let askAnswer, askAnswer.noteID == note.id {
+                if askAnswer.revision == note.updatedAt {
+                    MeetingAskAnswerView(answer: askAnswer)
+                } else {
+                    Button("Meeting changed. Search again") { submitAskQuestion() }
+                }
             } else {
                 EmptyWorkspaceState(
                     systemImage: "sparkle.magnifyingglass",
@@ -1387,7 +1407,8 @@ private struct MeetingNoteEditor: View {
                 reportTemplateMenu
             }
 
-            let reportText = reportText(for: selectedReportTemplate)
+            let template = selectedReportTemplate
+            let reportText = reportText(for: template)
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
                     Text(selectedReportTemplate.rawValue)
@@ -1397,10 +1418,18 @@ private struct MeetingNoteEditor: View {
                     Spacer()
 
                     MeetingInlineButton(title: "Copy", systemImage: "doc.on.doc") {
-                        copyToPasteboard(reportText)
+                        guard template == selectedReportTemplate, currentNote() == note else {
+                            reportFeedback = "The report changed. Review it before copying."
+                            return
+                        }
+                        reportFeedback = SystemTextPasteboardWriter().replaceContents(with: reportText)
+                            ? "Report copied." : "Copy failed. Select the report text to copy it manually."
                     }
                 }
 
+                if let reportFeedback {
+                    Text(reportFeedback).font(.callout).fixedSize(horizontal: false, vertical: true)
+                }
                 Text(reportText)
                     .font(.system(size: 14))
                     .foregroundStyle(FlowTheme.textPrimary)
@@ -1810,18 +1839,13 @@ private struct MeetingNoteEditor: View {
     private func submitAskQuestion() {
         let question = askQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
-        askAnswer = MeetingAskAnswer.answer(question: question, note: note)
+        guard let latest = currentNote(), latest.id == note.id else { return }
+        askAnswer = MeetingAskAnswer.answer(question: question, note: latest)
         selectedMode = .ask
     }
 
     private func reportText(for template: MeetingReportTemplate) -> String {
         MeetingReportFormatter.report(template: template, note: note, transcriptRuns: transcriptRuns)
-    }
-
-    private func copyToPasteboard(_ text: String) {
-        let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
     }
 
     private static func durationDescription(frameCount: Int, sampleRate: Double = 16_000) -> String {
@@ -1833,8 +1857,7 @@ private struct MeetingNoteEditor: View {
     }
 
     private static func timestamp(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(Int(seconds.rounded()), 0)
-        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+        MeetingEvidence.timestamp(seconds)
     }
 }
 
@@ -2042,92 +2065,33 @@ private struct EmptyWorkspaceState: View {
 }
 
 private struct MeetingAskAnswer: Equatable {
+    let noteID: UUID
+    let revision: Date
     let question: String
     let answer: String
     let matches: [TranscriptRun]
 
     static func answer(question: String, note: MeetingNote) -> MeetingAskAnswer {
+        let entries = MeetingEvidence(note: note).matches(question)
         let runs = TranscriptRun.makeRuns(from: note)
-        let lowercasedQuestion = question.lowercased()
-        let summary = note.summary
-
-        if lowercasedQuestion.contains("decision") {
-            let answer = listAnswer(
-                empty: "No decisions have been identified yet.",
-                items: summary?.decisions ?? []
-            )
-            return MeetingAskAnswer(question: question, answer: answer, matches: matchingRuns(runs, keywords: ["decided", "decision"]))
-        }
-
-        if lowercasedQuestion.contains("action") || lowercasedQuestion.contains("todo") || lowercasedQuestion.contains("next") {
-            let items = (summary?.actionItems ?? []).map { item in
-                if let owner = item.owner, !owner.isEmpty {
-                    return "\(owner): \(item.text)"
-                }
-                return item.text
+        var matches = [TranscriptRun]()
+        var lines = [String]()
+        for entry in entries {
+            if let id = entry.segmentID {
+                // Duplicate identifiers cannot establish a unique passage.
+                let sources = runs.filter { $0.id == id }
+                guard sources.count == 1, let run = sources.first else { continue }
+                lines.append("[\(run.citation(in: note))] \(entry.quote)")
+                if !matches.contains(where: { $0.id == id }) { matches.append(run) }
+            } else {
+                lines.append("[Notes] \(entry.quote)")
             }
-            return MeetingAskAnswer(
-                question: question,
-                answer: listAnswer(empty: "No action items have been identified yet.", items: items),
-                matches: matchingRuns(runs, keywords: ["action", "todo", "follow up", "follow-up", "next step"])
-            )
         }
-
-        if lowercasedQuestion.contains("question") || lowercasedQuestion.contains("open") {
-            let answer = listAnswer(
-                empty: "No open questions have been identified yet.",
-                items: summary?.openQuestions ?? []
-            )
-            return MeetingAskAnswer(question: question, answer: answer, matches: matchingRuns(runs, keywords: ["?", "question", "open"]))
-        }
-
-        let keywords = keywords(from: question)
-        let matches = matchingRuns(runs, keywords: keywords)
-        if !matches.isEmpty {
-            let excerpt = matches.prefix(3).map { "- [\($0.timeDescription)] \($0.text)" }.joined(separator: "\n")
-            return MeetingAskAnswer(question: question, answer: "I found this in the meeting:\n\(excerpt)", matches: Array(matches.prefix(5)))
-        }
-
-        if let overview = summary?.overview, !overview.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            return MeetingAskAnswer(question: question, answer: overview, matches: [])
-        }
-
-        let notes = note.userNotes.trimmingCharacters(in: .whitespacesAndNewlines)
-        if !notes.isEmpty {
-            return MeetingAskAnswer(question: question, answer: notes, matches: [])
-        }
-
-        return MeetingAskAnswer(
-            question: question,
-            answer: "There is not enough meeting content yet. Record audio or add notes, then ask again.",
-            matches: []
-        )
-    }
-
-    private static func listAnswer(empty: String, items: [String]) -> String {
-        let cleaned = items
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { !$0.isEmpty }
-        guard !cleaned.isEmpty else { return empty }
-        return cleaned.map { "- \($0)" }.joined(separator: "\n")
-    }
-
-    private static func keywords(from question: String) -> [String] {
-        let ignored: Set<String> = ["about", "after", "again", "could", "should", "there", "their", "these", "those", "what", "when", "where", "which", "would", "were", "with", "this", "that", "from", "meeting"]
-        return question
-            .lowercased()
-            .components(separatedBy: CharacterSet.alphanumerics.inverted)
-            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
-            .filter { $0.count > 2 && !ignored.contains($0) }
-    }
-
-    private static func matchingRuns(_ runs: [TranscriptRun], keywords: [String]) -> [TranscriptRun] {
-        let cleanedKeywords = keywords.map { $0.lowercased() }.filter { !$0.isEmpty }
-        guard !cleanedKeywords.isEmpty else { return [] }
-        return runs.filter { run in
-            let text = run.text.lowercased()
-            return cleanedKeywords.contains { text.contains($0) }
-        }
+        let answer = lines.isEmpty
+            ? "No matching passage found. Try a name, a number or a phrase from this meeting."
+            : lines.joined(separator: "\n\n")
+        return MeetingAskAnswer(noteID: note.id, revision: note.updatedAt, question: question,
+                                answer: answer, matches: matches)
     }
 }
 
@@ -2200,20 +2164,16 @@ private enum MeetingReportFormatter {
 
     private static func decisionLog(note: MeetingNote, transcriptRuns: [TranscriptRun]) -> String {
         var lines = ["# Decision Log: \(note.displayTitle)", ""]
-        let decisions = note.summary?.decisions ?? []
-        if decisions.isEmpty {
-            lines.append("No decisions have been identified yet.")
-        } else {
-            lines += decisions.enumerated().map { index, decision in
-                "\(index + 1). \(decision)"
+        for entry in MeetingEvidence(note: note).entries where entry.kind == .decision {
+            if let id = entry.segmentID {
+                let sources = transcriptRuns.filter { $0.id == id }
+                guard sources.count == 1, let run = sources.first else { continue }
+                lines.append("- [\(run.citation(in: note))] \(entry.body)")
+            } else {
+                lines.append("- [Notes] \(entry.body)")
             }
         }
-
-        let matches = transcriptRuns.filter { $0.text.localizedCaseInsensitiveContains("decid") }
-        if !matches.isEmpty {
-            lines += ["", "## Supporting Transcript"]
-            lines += matches.prefix(6).map { "- [\($0.timeDescription)] \($0.text)" }
-        }
+        if lines.count == 2 { lines.append("No decisions have been explicitly marked.") }
         return lines.joined(separator: "\n")
     }
 
@@ -2372,9 +2332,22 @@ private struct TranscriptRun: Identifiable, Equatable {
         segmentIDs = ids
     }
 
+    func citation(in note: MeetingNote) -> String {
+        var fields = [String]()
+        if let recordingID, let index = note.effectiveAudioRecordings.firstIndex(where: { $0.id == recordingID }) {
+            fields.append("Recording \(index + 1)")
+        } else {
+            fields.append("Transcript")
+        }
+        fields.append(timeDescription)
+        if origin == .liveDraft { fields.append("live draft") }
+        if speakerID != nil, let speakerDisplayName { fields.append(speakerDisplayName) }
+        return fields.joined(separator: " · ")
+    }
+
     var timeDescription: String {
         let start = Self.timestamp(startTime)
-        guard segmentCount > 1, Int(startTime.rounded()) != Int(endTime.rounded()) else {
+        guard segmentCount > 1, startTime.rounded() != endTime.rounded() else {
             return start
         }
         return "\(start)-\(Self.timestamp(endTime))"
@@ -2399,8 +2372,7 @@ private struct TranscriptRun: Identifiable, Equatable {
     }
 
     private static func timestamp(_ seconds: TimeInterval) -> String {
-        let totalSeconds = max(Int(seconds.rounded()), 0)
-        return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+        MeetingEvidence.timestamp(seconds)
     }
 }
 
