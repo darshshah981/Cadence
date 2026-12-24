@@ -3,8 +3,7 @@ import Foundation
 struct ComposeHistoryDraft: Equatable, Sendable {
     let requestID: UUID
     let originalText: String
-    /// Nil when the user chose the unpolished fallback rather than a generated
-    /// Compose result.
+    /// Nil for unedited speech. Includes explicitly saved local corrections.
     let composedText: String?
     var historyPermit: UUID? = nil
     var isManualEdit = false

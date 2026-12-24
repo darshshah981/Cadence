@@ -94,7 +94,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     func beginEditing(_ id: UUID) {
-        guard !isInspectingContext, showsRefinementActions, editableDraft?.id == id else { return }
+        guard !isInspectingContext, showsDraftActions, editableDraft?.id == id else { return }
         editingID = id
         onInteractionAvailabilityChanged?(allowsInteraction)
     }
@@ -182,7 +182,10 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     var showsRefinementActions: Bool {
-        guard !presentation.isTranscriptOnly else { return false }
+        showsDraftActions && !presentation.isTranscriptOnly
+    }
+
+    var showsDraftActions: Bool {
         switch presentation.content {
         case .replacing, .ready, .insertionRecovery: return true
         default: return false
@@ -933,7 +936,7 @@ struct ScribeNotchView: View {
                 .id(model.statusText)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             Spacer(minLength: 8)
-            if model.showsRefinementActions, let version = model.editableDraft {
+            if model.showsDraftActions, let version = model.editableDraft {
                 Button { model.beginEditing(version.id) } label: {
                     Label("Edit", systemImage: "pencil")
                         .font(.system(size: 11, weight: .semibold))
@@ -1067,7 +1070,7 @@ struct ScribeNotchView: View {
                         .foregroundStyle(FlowTheme.textSecondary)
                         .opacity(model.sourceOpacity)
                     Group {
-                        if let options = model.comparisonOptions, model.showsRefinementActions {
+                        if let options = model.comparisonOptions, model.showsDraftActions {
                             ScribeRevisionReview(options: options, comparison: model.comparison,
                                                  text: model.displayedResult, onToggle: model.onToggleComparison)
                         } else {
@@ -1246,19 +1249,19 @@ struct ScribeNotchView: View {
                         .help(model.refinementHelp)
                         .accessibilityHint(model.refinementHelp)
                         .accessibilityIdentifier("scribe-notch-refine")
-                    if let navigation = model.revisionNavigation {
-                        HStack(spacing: 2) {
-                            if let previous = navigation.previous {
-                                notchIconAction(systemName: "arrow.uturn.backward", label: "Undo",
-                                                accessibilityIdentifier: "scribe-notch-undo-refinement") {
-                                    model.onRestoreRevision?(navigation.current, previous)
-                                }
+                }
+                if model.showsDraftActions, let navigation = model.revisionNavigation {
+                    HStack(spacing: 2) {
+                        if let previous = navigation.previous {
+                            notchIconAction(systemName: "arrow.uturn.backward", label: "Undo",
+                                            accessibilityIdentifier: "scribe-notch-undo-refinement") {
+                                model.onRestoreRevision?(navigation.current, previous)
                             }
-                            if let next = navigation.next {
-                                notchIconAction(systemName: "arrow.uturn.forward", label: "Redo",
-                                                accessibilityIdentifier: "scribe-notch-redo-refinement") {
-                                    model.onRestoreRevision?(navigation.current, next)
-                                }
+                        }
+                        if let next = navigation.next {
+                            notchIconAction(systemName: "arrow.uturn.forward", label: "Redo",
+                                            accessibilityIdentifier: "scribe-notch-redo-refinement") {
+                                model.onRestoreRevision?(navigation.current, next)
                             }
                         }
                     }

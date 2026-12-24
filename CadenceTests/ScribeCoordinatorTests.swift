@@ -2595,11 +2595,40 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.reviewedHistoryDraft()?.historyPermit == permit)
         #expect(coordinator.activeProviderKind == nil)
         #expect(fixture.context.insertedTexts.isEmpty)
+        let original = try #require(coordinator.editableDraft)
+        #expect(original.source == .originalTranscript)
+        let model = ScribeNotchViewModel()
+        model.apply(.project(state: coordinator.state, literalTranscript: original.text,
+                             failureMessage: nil, transcriptOnly: true))
+        model.updateEditableDraft(original)
+        model.beginEditing(original.id)
+        #expect(model.editingID == original.id && !model.showsRefinementActions)
+        #expect(!model.permitsReviewedInsertion)
+        model.onSaveEdit = { id, text in
+            do {
+                try coordinator.editReviewedDraft(text, baseVersionID: id)
+                return true
+            } catch { return false }
+        }
+        let corrected = "Spoken request, revised.\n"
+        let saved = model.saveEdit(corrected, id: original.id)
+        #expect(saved)
         await provider.complete()
         await first.value
-        #expect(coordinator.takeReviewedDraftForCopy() == "Spoken request")
+        let edited = try #require(coordinator.editableDraft)
+        #expect(coordinator.takeReviewedDraftForCopy() == corrected)
+        #expect(coordinator.reviewedHistoryDraft()?.finalText == corrected)
+        #expect(coordinator.reviewedHistoryDraft()?.originalText == original.text)
+        #expect(coordinator.comparisonOptions?.hasTranscript == true)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedHistoryDraft()?.composedText == nil)
+        coordinator.restoreRevision(from: original.id, to: edited.id)
+        #expect(coordinator.isTranscriptOnly && !coordinator.canRefineReviewedDraft)
+        #expect(coordinator.activeProviderKind == nil && !coordinator.canRetryGeneration)
+        #expect(fixture.context.insertedTexts.isEmpty)
         try await coordinator.insertReviewedResult()
-        #expect(fixture.context.insertedTexts == ["Spoken request"])
+        #expect(fixture.context.insertedTexts == [corrected])
+        model.resetImmediately()
 
         try await coordinator.beginDirectDictation()
         let second = Task { await coordinator.finishRecording() }

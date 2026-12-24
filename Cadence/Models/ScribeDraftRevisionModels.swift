@@ -11,6 +11,7 @@ struct ScribeDraftRevisionOrigin: Equatable, Sendable {
 }
 
 enum ScribeDraftRevisionSource: Equatable, Sendable {
+    case originalTranscript
     case originalGeneration
     case voiceRefinement
     case manualEdit

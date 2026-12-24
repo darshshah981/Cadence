@@ -1140,6 +1140,7 @@ final class ScribeCoordinator {
     private func publishLiteralReview(_ text: String, requestID: UUID) {
         let result = ScribeResult(requestID: requestID, text: text)
         reviewedResult = result
+        startDraftRevisionSession(result)
         state = .reviewing(result)
         performanceRecorder?.mark(.reviewReady, actionID: requestID)
     }
@@ -1414,7 +1415,7 @@ final class ScribeCoordinator {
 
     var editableDraft: ScribeDraftVersion? {
         guard case .reviewing(let result) = state, result == reviewedResult,
-              !isStarting, !isRefining, !isTranscriptOnly, !insertionOutcomeUncertain,
+              !isStarting, !isRefining, !insertionOutcomeUncertain,
               !isSelectedTextRewriteAction, !usesSelectedTextContext, !isPersistentMemoryCommandAction,
               activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
               let session = draftRevisionSession, session.origin.actionID == result.requestID,
@@ -1781,7 +1782,8 @@ final class ScribeCoordinator {
                 actionID: result.requestID, captureID: capture.id, target: capture.target,
                 providerActionIdentity: activeProviderAction?.actionIdentity
             ),
-            originalSpokenRequest: literalTranscript, initialDraft: result.text
+            originalSpokenRequest: literalTranscript, initialDraft: result.text,
+            transcriptOnly: isTranscriptOnly
         )
         revisionLiterals = draftRevisionSession.map { [$0.currentVersion.id: exactLiterals] } ?? [:]
         lastRefinementInstruction = nil
@@ -1963,12 +1965,13 @@ final class ScribeCoordinator {
               !isSelectedTextRewriteAction, let reviewedResult,
               let literalTranscript,
               !literalTranscript.isEmpty else { return nil }
+        let manual = draftRevisionSession?.currentVersion.source == .manualEdit
         return ComposeHistoryDraft(
             requestID: reviewedResult.requestID,
             originalText: literalTranscript,
-            composedText: isTranscriptOnly ? nil : reviewedResult.text,
+            composedText: isTranscriptOnly && !manual ? nil : reviewedResult.text,
             historyPermit: recordingHistoryPermit,
-            isManualEdit: draftRevisionSession?.currentVersion.source == .manualEdit
+            isManualEdit: manual
         )
     }
 

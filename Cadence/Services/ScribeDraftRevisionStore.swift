@@ -18,11 +18,12 @@ final class ScribeDraftRevisionStore {
     func start(
         origin: ScribeDraftRevisionOrigin,
         originalSpokenRequest: String,
-        initialDraft: String
+        initialDraft: String,
+        transcriptOnly: Bool = false
     ) -> ScribeDraftRevisionSession {
         let version = ScribeDraftVersion(
             id: UUID(), ordinal: 0, text: initialDraft,
-            source: .originalGeneration, revisionInstruction: nil
+            source: transcriptOnly ? .originalTranscript : .originalGeneration, revisionInstruction: nil
         )
         let session = ScribeDraftRevisionSession(
             id: UUID(), origin: origin, originalSpokenRequest: originalSpokenRequest,
