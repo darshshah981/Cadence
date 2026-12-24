@@ -805,3 +805,16 @@ pruning, a second inspection shows the surviving fact. Session preference
 changes leave this saved notice alone. Saved memory invalidation clears it
 synchronously. This covers state transitions with a running process. It
 does not exercise window animations, system sleep or real store maintenance.
+
+
+### Recovering speech after a rejected draft
+
+Run the headless runner with
+`--no-parallel --filter 'oversizedRequestRetainsSpeechAndNeverDispatchesOrFlashesGenerating|actionCapabilityOverrideBlocksBeforeProviderDispatch|droppedRecipientRestrictionCannotBecomeAnInsertionReadyDraft'`.
+The first check recovers the full transcript and shortens it locally with
+one simulated recording and zero writing requests. The second retries the
+same unavailable configuration, then exercises both the obsolete and current
+review controls. The third rejects an incomplete model answer and recovers
+the speaker’s restriction without a second writing request. None inserts
+text. The production notch binds its action to the failed generation.
+These service checks do not exercise the live button or speech recognition.

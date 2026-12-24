@@ -1266,13 +1266,24 @@ final class ScribeCoordinator {
 
     var canReviewLiteralAfterFailure: Bool {
         switch failure {
-        case .provider, .captureInterrupted, .spokenCorrectionMismatch: break
+        case .provider, .capability, .recipientRestriction, .literalRepair,
+             .captureInterrupted, .spokenCorrectionMismatch: break
         default: return false
         }
-        guard case .failed = state,
+        guard case let .failed(id, _) = state, let id, id == activeRequestID,
               !isRefining, reviewedResult == nil, activeCapture != nil,
+              !insertionOutcomeUncertain, !insertionCompleted,
               literalRecoveryTranscript?.isEmpty == false else { return false }
         return true
+    }
+
+    // Retry keeps the request ID but advances generation before it suspends.
+    // A late click must never discard a new attempt or a different recording.
+    var literalFailureGeneration: Int? { canReviewLiteralAfterFailure ? generation : nil }
+
+    func reviewFailedRecording(generation displayed: Int) {
+        guard displayed == literalFailureGeneration else { return }
+        useLiteralTranscript()
     }
 
     func useLiteralTranscript() {

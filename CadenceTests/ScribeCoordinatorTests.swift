@@ -2637,6 +2637,7 @@ struct ScribeCoordinatorTests {
         #expect(await provider.requests.isEmpty)
         #expect(fixture.coordinator.literalRecoveryTranscript == nil)
         #expect(!fixture.coordinator.canRetryGeneration)
+        #expect(fixture.coordinator.literalFailureGeneration == nil)
         await fixture.coordinator.cancel()
     }
 
@@ -4245,6 +4246,11 @@ struct ScribeCoordinatorTests {
         await #expect(throws: ScribeCoordinatorError.invalidState) {
             try await fixture.coordinator.insertReviewedResult()
         }
+        let offer = try #require(fixture.coordinator.literalFailureGeneration)
+        fixture.coordinator.reviewFailedRecording(generation: offer)
+        #expect(fixture.coordinator.reviewedResult?.text == spoken)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
     }
 
     @Test
@@ -4448,6 +4454,15 @@ struct ScribeCoordinatorTests {
         #expect(fixture.context.insertedTexts.isEmpty)
         #expect(!fixture.coordinator.canRetryGeneration)
         #expect(!states.contains { if case .generating = $0 { return true }; return false })
+        let offer = try #require(fixture.coordinator.literalFailureGeneration)
+        fixture.coordinator.reviewFailedRecording(generation: offer)
+        let original = try #require(fixture.coordinator.editableDraft)
+        #expect(original.text.utf8.elementsEqual(spoken.utf8))
+        try fixture.coordinator.editReviewedDraft("Alex, please review the details.", baseVersionID: original.id)
+        #expect(fixture.coordinator.reviewedResult?.text == "Alex, please review the details.")
+        #expect(fixture.coordinator.isTranscriptOnly && fixture.coordinator.activeProviderKind == nil)
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.audio.startCount == 1 && fixture.context.insertedTexts.isEmpty)
     }
 
     @Test
@@ -4462,6 +4477,15 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.finishRecording()
         #expect(fixture.coordinator.failure == .capability(.unavailable))
         #expect(fixture.coordinator.literalTranscript == "Spoken request")
+        #expect(await provider.requests.isEmpty)
+        let first = try #require(fixture.coordinator.literalFailureGeneration)
+        await fixture.coordinator.retryGeneration()
+        let second = try #require(fixture.coordinator.literalFailureGeneration)
+        #expect(second != first)
+        fixture.coordinator.reviewFailedRecording(generation: first)
+        #expect(fixture.coordinator.reviewedResult == nil)
+        fixture.coordinator.reviewFailedRecording(generation: second)
+        #expect(fixture.coordinator.reviewedResult?.text == "Spoken request")
         #expect(await provider.requests.isEmpty)
     }
 
@@ -5304,6 +5328,7 @@ struct ScribeCoordinatorTests {
 
         #expect(fixture.coordinator.failure == .literalRepair)
         #expect(await provider.requests.isEmpty)
+        #expect(fixture.coordinator.canReviewLiteralAfterFailure)
     }
 
     @Test

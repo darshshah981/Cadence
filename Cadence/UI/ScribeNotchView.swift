@@ -186,7 +186,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRetryRefinement: ((UUID) -> Void)?
     var onCancelRefinement: (() -> Void)?
     var onLocalRecording: ((_ startupID: UUID, _ memoryOnly: Bool) -> Void)?
-    var onReviewTranscript: (() -> Void)?
+    var onReviewTranscript: ((Int) -> Void)?
     var onStopDrafting: ((UUID) -> Void)?
     var onConfigureProvider: (() -> Void)?
     var onReturnToTargetApp: (() -> Void)?
@@ -1285,12 +1285,12 @@ struct ScribeNotchView: View {
                 Spacer(minLength: 0)
                 if let recovery = model.unsentRecovery {
                     ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
-                } else if model.presentation.offersLiteralReview {
+                } else if let generation = model.presentation.literalFailureGeneration {
                     recoveryButton(
                         "Use my words",
                         help: "Review your transcript without asking the writing provider again",
                         accessibilityIdentifier: "scribe-notch-review-transcript"
-                    ) { model.onReviewTranscript?() }
+                    ) { model.onReviewTranscript?(generation) }
                 }
                 switch model.failureRecovery {
                 case let .providerStartup(offer):

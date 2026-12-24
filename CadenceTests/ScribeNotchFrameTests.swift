@@ -28,7 +28,7 @@ struct ScribeNotchFrameTests {
                 literalTranscript: "Please move the review to Friday.",
                 failureMessage: ScribeProviderError.offline.userMessage,
                 failureRecovery: fixture.hasPrefix("offline-") ? .retryGeneration : .reviewProvider,
-                offersLiteralReview: true
+                literalFailureGeneration: 7
             ))
         } else if fixture.hasPrefix("record-locally-") {
             model.apply(.project(

@@ -102,9 +102,14 @@ model is still required. The next normal Compose recording uses your usual
 provider settings.
 
 While Compose is writing a first draft from your current recording, **Use my words** stops
-waiting and opens the processed speech transcript for review. It also works
-after eligible provider failures. Cadence cancels the pending operation and
-ignores late results. This action makes no new provider request and does not
+waiting and opens the speech transcript for review. The same action is
+available if the provider is unavailable, cannot handle the request or
+rejects its size. You can also review the recording if Cadence cannot parse
+a spoken literal or rejects a draft that dropped a recipient restriction.
+For example, you can shorten a long transcript in the local editor without
+recording again. The rejected model output stays out of the editor. Retrying
+the request invalidates the previous review button. Cadence cancels pending
+generation when you choose your words and ignores late results. This action makes no new provider request and does not
 copy or insert anything automatically. A provider may still finish processing
 a request it already received. The action cannot recall anything already sent.
 If a local draft used document facts, Cadence drops the draft and its fact

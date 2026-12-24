@@ -4705,7 +4705,7 @@ final class AppModel: ObservableObject {
             failureRecovery: failureRecoveryOverride
                 ?? .providerRecovery(for: scribeCoordinator.providerFailure),
             transcriptOnly: scribeCoordinator.isTranscriptOnly,
-            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterFailure,
+            literalFailureGeneration: scribeCoordinator.literalFailureGeneration,
             literalReviewAttemptID: scribeCoordinator.literalReviewAttemptID
         )
         scribePanelWindowController.viewModel.literalReviewAttemptID = presentation.literalReviewAttemptID
@@ -4964,9 +4964,9 @@ final class AppModel: ObservableObject {
         notchViewModel.onRestoreRevision = viewModel.onRestoreRevision
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         notchViewModel.onStopDrafting = viewModel.onStopDrafting
-        notchViewModel.onReviewTranscript = { [weak self] in
-            guard let self, self.scribeCoordinator.canReviewLiteralAfterFailure else { return }
-            self.scribeCoordinator.useLiteralTranscript()
+        notchViewModel.onReviewTranscript = { [weak self] generation in
+            guard let self, self.activeScribeTriggerMode == nil else { return }
+            self.scribeCoordinator.reviewFailedRecording(generation: generation)
         }
         notchViewModel.onLocalRecording = { [weak self] id, memoryOnly in
             guard let self, case .failed(nil, _) = self.scribeState,

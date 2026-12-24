@@ -155,7 +155,7 @@ struct ScribeNotchPresentation: Equatable, Sendable {
     let content: ScribeNotchContent
     let pill: ScribePillPresentation
     var isTranscriptOnly = false
-    var offersLiteralReview = false
+    var literalFailureGeneration: Int?
     var literalReviewAttemptID: UUID?
 
     var allowsReviewActions: Bool {
@@ -181,7 +181,7 @@ struct ScribeNotchPresentation: Equatable, Sendable {
         canRetryGeneration: Bool = false,
         failureRecovery: ScribeNotchFailureRecovery? = nil,
         transcriptOnly: Bool = false,
-        offersLiteralReview: Bool = false,
+        literalFailureGeneration: Int? = nil,
         literalReviewAttemptID: UUID? = nil
     ) -> Self {
         let literal = literalTranscript?
@@ -240,7 +240,7 @@ struct ScribeNotchPresentation: Equatable, Sendable {
                         ?? (canRetryGeneration ? .retryGeneration : .none)
                 ),
                 pill: .failed,
-                offersLiteralReview: offersLiteralReview && literal?.isEmpty == false
+                literalFailureGeneration: literal?.isEmpty == false ? literalFailureGeneration : nil
             )
         }
     }

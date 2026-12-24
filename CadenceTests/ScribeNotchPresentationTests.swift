@@ -60,14 +60,14 @@ struct ScribeNotchPresentationTests {
         let failure = ScribeNotchPresentation.project(
             state: .failed(requestID: requestID, error: .offline),
             literalTranscript: result.text, failureMessage: "Offline",
-            canRetryGeneration: true, offersLiteralReview: true
+            canRetryGeneration: true, literalFailureGeneration: 7
         )
-        #expect(failure.offersLiteralReview)
+        #expect(failure.literalFailureGeneration == 7)
         let missing = ScribeNotchPresentation.project(
             state: .failed(requestID: requestID, error: .offline),
-            literalTranscript: nil, failureMessage: "Offline", offersLiteralReview: true
+            literalTranscript: nil, failureMessage: "Offline", literalFailureGeneration: 7
         )
-        #expect(!missing.offersLiteralReview)
+        #expect(missing.literalFailureGeneration == nil)
         let ready = ScribeNotchPresentation.project(
             state: .reviewing(result), literalTranscript: result.text, failureMessage: nil, transcriptOnly: true
         )
