@@ -251,7 +251,7 @@ final class ScribeCoordinator {
     var refinementUnavailableReason: String? {
         if usesSelectedTextContext { return "To revise selected text again, select it and start a new Compose request." }
         if activeMemoryDraftFacts != nil {
-            return "To revise a draft that used session facts, start a new Compose request."
+            return "Use Edit to change this draft locally. Voice refinement is unavailable for session facts."
         }
         return activeProviderAction?.destination == .legacyLocal ? nil : ScribeDraftRefinementPolicy.localOnlyMessage
     }
@@ -1417,11 +1417,22 @@ final class ScribeCoordinator {
         guard case .reviewing(let result) = state, result == reviewedResult,
               !isStarting, !isRefining, !insertionOutcomeUncertain,
               !isSelectedTextRewriteAction, !usesSelectedTextContext, !isPersistentMemoryCommandAction,
-              activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
               let session = draftRevisionSession, session.origin.actionID == result.requestID,
               session.origin.captureID == activeCapture?.id,
               session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
         return session.currentVersion
+    }
+
+    /// Check the pinned document and the complete fact snapshot before a
+    /// second, editable copy is created. Save validates the origin again.
+    func authorizeDraftEdit(baseVersionID: UUID) -> Bool {
+        guard editableDraft?.id == baseVersionID, let session = draftRevisionSession else { return false }
+        do {
+            try validateRevisionOrigin(session.origin)
+            return true
+        } catch {
+            return false
+        }
     }
 
     /// A user edit is an explicit local revision. It has no spoken instruction

@@ -835,6 +835,55 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func localFactEditPreservesProvenanceAndRechecksConsentAtSave() async throws {
+        let provider = CapturingScribeProvider(resultText: "Nila, the pilot is confirmed for Friday.")
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: StubScribeTranscriptionEngine(text: "Draft an update for the client."))
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila and the pilot is tentative.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let initial = try #require(coordinator.editableDraft)
+        let source = try #require(coordinator.sessionFactsReviewSource)
+        let model = ScribeNotchViewModel()
+        model.setReducedMotion(true)
+        model.updateSessionFactsReviewSource(source)
+        model.updateEditableDraft(initial)
+        model.apply(.project(state: coordinator.state, literalTranscript: coordinator.literalTranscript, failureMessage: nil))
+        model.beginEditing(initial.id)
+        #expect(model.editingID == nil)
+        model.onBeginEdit = { coordinator.authorizeDraftEdit(baseVersionID: $0) }
+        model.onSaveEdit = { id, text in
+            do {
+                try coordinator.editReviewedDraft(text, baseVersionID: id)
+                return true
+            } catch { return false }
+        }
+        model.beginEditing(initial.id)
+        #expect(!model.permitsReviewedInsertion)
+        let edited = "Nila, we’re tentatively planning the pilot for Friday."
+        try #require(model.saveEdit(edited, id: initial.id))
+        #expect(coordinator.reviewedResult?.text == edited)
+        #expect(coordinator.sessionFactsReviewSource?.recordIDs == source.recordIDs)
+        #expect(coordinator.sessionFactsReviewSource?.tentativeFactIndices.isEmpty == true)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        coordinator.undoRefinement()
+        #expect(coordinator.sessionFactsReviewSource == source)
+        model.beginEditing(initial.id)
+        try #require(model.editingID == initial.id)
+        memory.permitsLocalDraftUse = false
+        #expect(!model.saveEdit(edited, id: initial.id))
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.takeReviewedDraftForCopy() == nil)
+        #expect(coordinator.draftRevisionSession == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.count == 1)
+    }
+
+    @Test
     func savedFactCertaintyCueFollowsRefinementAndUndo() async throws {
         let provider = RefinementSequenceProvider(outputs: [
             "Nila, the pilot is confirmed for Friday.", "Nila, the pilot might start Friday."

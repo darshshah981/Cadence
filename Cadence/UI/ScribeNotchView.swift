@@ -94,9 +94,9 @@ final class ScribeNotchViewModel: ObservableObject {
               active.source == displayed.source, editableDraft?.id == active.versionID,
               comparisonOptions?.allows(active.source) == true,
               let proposed = active.restoring(selection) else { return }
-        proposedEdit = proposed
-        beginEditing(active.versionID)
+        beginEditing(active.versionID, proposal: proposed)
     }
+    var onBeginEdit: ((UUID) -> Bool)?
     var onSaveEdit: ((UUID, String) -> Bool)?
 
     func updateEditableDraft(_ version: ScribeDraftVersion?) {
@@ -104,8 +104,11 @@ final class ScribeNotchViewModel: ObservableObject {
         editableDraft = version
     }
 
-    func beginEditing(_ id: UUID) {
-        guard !isInspectingContext, showsDraftActions, editableDraft?.id == id else { return }
+    func beginEditing(_ id: UUID, proposal: String? = nil) {
+        guard !isInspectingContext, showsDraftActions, editableDraft?.id == id,
+              onBeginEdit?(id) ?? (sessionFactsReviewSource == nil && sessionMemoryContextStatus == nil)
+        else { return }
+        proposedEdit = proposal
         editingID = id
         onInteractionAvailabilityChanged?(allowsInteraction)
     }
@@ -678,14 +681,17 @@ struct ScribeChangePicker: View {
 
 private struct ScribeInlineDraftEditor: View {
     let version: ScribeDraftVersion
+    let usesFacts: Bool
     let onSave: (String) -> Bool
     let onCancel: () -> Void
     @State private var text: String
     @State private var failed = false
     @FocusState private var focused: Bool
 
-    init(version: ScribeDraftVersion, proposedEdit: String?, onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
+    init(version: ScribeDraftVersion, proposedEdit: String?, usesFacts: Bool,
+         onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
         self.version = version
+        self.usesFacts = usesFacts
         self.onSave = onSave
         self.onCancel = onCancel
         _text = State(initialValue: proposedEdit ?? version.text)
@@ -705,10 +711,18 @@ private struct ScribeInlineDraftEditor: View {
         }
     }
 
+    @ViewBuilder private var editor: some View {
+        if #available(macOS 15, *), usesFacts {
+            TextEditor(text: $text).writingToolsBehavior(.disabled)
+        } else {
+            TextEditor(text: $text)
+        }
+    }
+
     var body: some View {
         let warning = validationMessage
         VStack(spacing: 6) {
-            TextEditor(text: $text)
+            editor
                 .font(.system(size: 13))
                 .foregroundStyle(FlowTheme.textPrimary)
                 .scrollContentBackground(.hidden)
@@ -719,7 +733,7 @@ private struct ScribeInlineDraftEditor: View {
                 .accessibilityLabel("Edit Compose draft")
                 .accessibilityIdentifier("scribe-inline-editor")
             HStack(spacing: 10) {
-                Text(warning ?? "Local edit")
+                Text(warning ?? (usesFacts ? "Local edit · Excluded from history" : "Local edit"))
                     .foregroundStyle(FlowTheme.textSecondary)
                     .lineLimit(2)
                 Spacer(minLength: 0)
@@ -841,7 +855,10 @@ struct ScribeNotchView: View {
                         .accessibilityHidden(true)
                 }
                 if let version = model.editableDraft, model.editingID == version.id {
-                    ScribeInlineDraftEditor(version: version, proposedEdit: model.proposedEdit) { text in
+                    ScribeInlineDraftEditor(
+                        version: version, proposedEdit: model.proposedEdit,
+                        usesFacts: model.sessionFactsReviewSource != nil
+                    ) { text in
                         model.saveEdit(text, id: version.id)
                     } onCancel: {
                         model.endEditing(version.id)

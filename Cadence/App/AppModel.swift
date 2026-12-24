@@ -4859,6 +4859,9 @@ final class AppModel: ObservableObject {
         }
 
         let notchViewModel = scribeNotchWindowController.viewModel
+        notchViewModel.onBeginEdit = { [weak self] id in
+            self?.scribeCoordinator.authorizeDraftEdit(baseVersionID: id) == true
+        }
         notchViewModel.onSaveEdit = { [weak self] id, text in
             guard let self else { return false }
             do {

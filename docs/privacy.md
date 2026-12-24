@@ -272,6 +272,14 @@ No active provider path receives screen pixels, app identity, saved history, or
 cross-session conversation memory. A fact-backed draft is excluded from ordinary
 Compose history and is invalidated if its source fact changes or access is
 revoked before Copy or Insert.
+
+Choosing **Edit** on a draft that used document facts rechecks the original
+document, permission and facts before opening the editor and again on **Save edit**.
+The edit stays in the current review session. It does not update the source facts,
+enter Compose history, call a writing model or insert text. The same restrictions
+apply after Undo and Redo. On macOS 15 and later, Cadence disables system Writing
+Tools in this editor for drafts that used facts.
+
 From that draft's fact inspector, an explicit **Regenerate without facts**
 action discards the old draft and makes a new local request from the same
 speech without reading or sending session facts. Retry of that new request
