@@ -1,10 +1,33 @@
 # Cadence development evidence
 
-This review covers `820cb704..798c0874` on `codex/cadence-document-memory`.
+This review covers `820cb704..ad4c208d` on `codex/cadence-document-memory`.
 The [development mandate](research/wispr-flow/README.md) defines the targets.
-The branch built in Debug. The latest changes have no signed application,
-installation, notarization or release verification. The installed Release
-remains separate. The examples below use synthetic material.
+The branch built in Debug and in the unsigned Release configuration.
+The installed app remains separate. The examples below use synthetic material.
+
+## Optimized build
+
+At `ad4c208d`, Xcode produced a 54 MiB app on disk containing both arm64
+and x86_64 executable slices. The [read-only identity check](../scripts/verify_release_identity.sh)
+accepted the full development commit and rejected the GitHub baseline.
+The property list had the same SHA-256 before and after both calls.
+The build emitted deprecation and unused-mutation warnings. No signing,
+launch, installation, notarization or distribution was attempted.
+
+To repeat this check on a new candidate, run the following in a clean
+checkout containing the packaging scripts. Use a Mac with the pinned
+packages available and a separate build folder.
+
+```sh
+revision="$(git rev-parse HEAD)"
+derived="$(mktemp -d /tmp/cadence-optimized.XXXXXX)"
+nice -n 18 xcodebuild build -jobs 2 -project Cadence.xcodeproj -scheme Cadence \
+  -configuration Release -destination 'platform=macOS' -derivedDataPath "$derived" \
+  -disableAutomaticPackageResolution CODE_SIGNING_ALLOWED=NO CADENCE_SOURCE_COMMIT="$revision"
+app="$derived/Build/Products/Release/Cadence.app"
+lipo -archs "$app/Contents/MacOS/Cadence"
+scripts/verify_release_identity.sh "$app" "$revision"
+```
 
 ## Finish interrupted dictation
 
@@ -17,6 +40,29 @@ editable copy. The missing audio cannot be reconstructed.
 The [coordinator checks](../CadenceTests/DictationCoordinatorTests.swift)
 use simulated audio. They cover recovery and cancellation without measuring
 how often a real microphone session encounters an interruption.
+
+## When only the beginning reached the editor
+
+A recording can be complete even though insertion stopped. For example,
+Cadence tried to type “Meet Jo at noon.” but the editor shows only “Meet Jo”.
+Open **Find where typing stopped** in the saved or temporary result and
+enter “Meet Jo”. Preview and copy “ at noon.”, including the first space.
+The search stays within that transcript. If the phrase repeats, include
+more of the preceding words. This action never types or sends anything.
+
+The [delivery checks](../tools/ComposeHeadless/README.md#focus-changes-during-cursor-reads)
+also simulated a cursor reply from an editor that lost focus during the
+read. Dictation withheld the next batch. Compose with original-cursor
+protection blocked the first write into a different field in the same app.
+A late switch after validation can still race with queued keystrokes.
+
+## When a supporting fact expires
+
+A fact can expire while the local provider is writing. Cadence now checks
+the deadline before dispatch and requests cancellation at the earliest
+included expiry. In a simulated delayed response, review cleared before
+the provider returned. Its late answer never reached the editor. The
+[privacy guide](privacy.md) describes remaining scheduling limits.
 
 ## One rewrite with less context
 

@@ -29,11 +29,28 @@ scripts/package_release.sh
 The script must:
 
 - Archive the Release configuration.
-- Export `Cadence.app`.
+- Verify the exact app identity and source commit in the archive before export.
+- Export `Cadence.app` and repeat that read-only check before packaging.
 - Sign with `Developer ID Application`.
 - Submit to Apple notarization.
 - Staple the notarization ticket.
 - Verify Gatekeeper acceptance for the DMG.
+
+## Inspect a local build without launching it
+
+Use the full source commit recorded at build time. The app must have the
+Release name, identifier, executable and package type. A missing or unknown
+commit fails the check. Rebuild a mismatched candidate from the intended
+clean checkout. Editing a signed app's property list can invalidate the
+signature and cannot establish which source produced its executable.
+
+```zsh
+scripts/verify_release_identity.sh "$APP_PATH" "$EXPECTED_COMMIT"
+```
+
+This command reads the bundle without launching, signing or installing it.
+An unsigned optimized build can pass this check. Distribution still requires
+the separate signing, notarization and Gatekeeper checks above.
 
 ## Release Notes
 

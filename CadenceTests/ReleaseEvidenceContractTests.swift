@@ -13,7 +13,9 @@ struct ReleaseEvidenceContractTests {
         #expect(script.contains("CADENCE_SOURCE_COMMIT"))
         #expect(script.contains("git rev-parse HEAD"))
         #expect(script.contains("dirty worktree"))
-        #expect(script.contains("CadenceSourceCommit"))
+        #expect(script.components(separatedBy: "verify_release_identity.sh").count == 3)
+        #expect(!script.contains("Set :CadenceSourceCommit"))
+        #expect(!script.contains("Add :CadenceSourceCommit"))
         #expect(script.contains("Refusing to package a debug build") || script.contains("debug build"))
 
         let info = try String(
@@ -40,6 +42,8 @@ struct ReleaseEvidenceContractTests {
         #expect(collector.contains("verify_scribe_real_apps.sh"))
         #expect(collector.contains("schemaVersion\": 2") || collector.contains("\"schemaVersion\": 2"))
         #expect(collector.contains("embeddedSourceCommit"))
+        #expect(collector.contains("verify_release_identity.sh"))
+        #expect(collector.contains("codesign --verify --deep --strict"))
         #expect(collector.contains("Refusing to overwrite finalized manifest"))
         #expect(collector.contains("liveOpenAIDirectGate"))
         #expect(collector.contains("liveOpenRouterGate"))
@@ -102,6 +106,7 @@ struct ReleaseEvidenceContractTests {
             "scripts/verify_live_scribe_providers.sh",
             "scripts/verify_scribe_real_apps.sh",
             "scripts/collect_adaptive_scribe_evidence.sh",
+            "scripts/verify_release_identity.sh",
             "scripts/package_release.sh"
         ] {
             let url = repositoryRoot.appendingPathComponent(relative)

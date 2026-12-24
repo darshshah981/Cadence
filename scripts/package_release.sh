@@ -123,6 +123,11 @@ EOF
   fi
 }
 
+if [[ "$CONFIGURATION" != Release ]]; then
+  echo "Refusing to package a debug build or other non-Release configuration." >&2
+  exit 1
+fi
+
 require_developer_id_certificate
 require_notary_profile
 
@@ -186,6 +191,10 @@ run_xcodebuild_redacted archive \
   -archivePath "$ARCHIVE_PATH" \
   -xcconfig "$SENSITIVE_XCCONFIG"
 
+# Check substitution before export. Never patch a signed bundle to match HEAD.
+"$ROOT_DIR/scripts/verify_release_identity.sh" \
+  "$ARCHIVE_PATH/Products/Applications/Cadence.app" "$CADENCE_SOURCE_COMMIT" >/dev/null
+
 echo "Exporting Developer ID app..."
 xcodebuild -exportArchive \
   -archivePath "$ARCHIVE_PATH" \
@@ -193,42 +202,10 @@ xcodebuild -exportArchive \
   -exportOptionsPlist "$EXPORT_OPTIONS_PLIST"
 
 APP_PATH="$EXPORT_PATH/Cadence.app"
-if [[ ! -d "$APP_PATH" ]]; then
-  echo "Exported app not found at $APP_PATH" >&2
-  exit 1
-fi
-
-# Belt-and-suspenders: ensure the embedded commit matches the packaging tree
-# even if Info.plist substitution was skipped by a stale project file.
-/usr/libexec/PlistBuddy -c "Set :CadenceSourceCommit $CADENCE_SOURCE_COMMIT" \
-  "$APP_PATH/Contents/Info.plist" 2>/dev/null \
-  || /usr/libexec/PlistBuddy -c "Add :CadenceSourceCommit string $CADENCE_SOURCE_COMMIT" \
-    "$APP_PATH/Contents/Info.plist"
-
-DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-EXECUTABLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-EMBEDDED_COMMIT="$(/usr/libexec/PlistBuddy -c 'Print :CadenceSourceCommit' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
+"$ROOT_DIR/scripts/verify_release_identity.sh" "$APP_PATH" "$CADENCE_SOURCE_COMMIT" >/dev/null
 EMBEDDED_GOOGLE_OAUTH_CLIENT_ID="$(
   /usr/libexec/PlistBuddy -c 'Print :CadenceGoogleOAuthClientID' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true
 )"
-
-if [[ "$DISPLAY_NAME" == *Debug* || "$BUNDLE_ID" == *debug* || "$EXECUTABLE_NAME" == *Debug* ]]; then
-  cat >&2 <<EOF
-Refusing to package a debug build:
-  Display name: $DISPLAY_NAME
-  Bundle ID: $BUNDLE_ID
-  Executable: $EXECUTABLE_NAME
-
-GitHub releases must ship Cadence.app from the Release configuration.
-EOF
-  exit 1
-fi
-
-if [[ "$EMBEDDED_COMMIT" != "$CADENCE_SOURCE_COMMIT" ]]; then
-  echo "Embedded CadenceSourceCommit ($EMBEDDED_COMMIT) does not match packaging commit ($CADENCE_SOURCE_COMMIT)." >&2
-  exit 1
-fi
 
 if [[ -z "$EMBEDDED_GOOGLE_OAUTH_CLIENT_ID" ]]; then
   echo "Exported Release app is missing CadenceGoogleOAuthClientID." >&2

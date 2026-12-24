@@ -74,6 +74,32 @@ if [[ "$MODE" == "check" ]]; then
   bash -n "$ROOT_DIR/scripts/verify_live_scribe_providers.sh"
   bash -n "$ROOT_DIR/scripts/verify_scribe_real_apps.sh"
   bash -n "$ROOT_DIR/scripts/package_release.sh"
+  bash -n "$ROOT_DIR/scripts/verify_release_identity.sh"
+  # A disposable bundle exercises the read-only check. No signing,
+  # installation, app launch, mounted image or credential is involved.
+  python3 - "$ROOT_DIR/scripts/verify_release_identity.sh" <<'PYTHON'
+import pathlib, plistlib, subprocess, sys, tempfile
+
+with tempfile.TemporaryDirectory() as work:
+    app = pathlib.Path(work) / "Cadence.app"
+    binary = app / "Contents/MacOS/Cadence"
+    binary.parent.mkdir(parents=True)
+    binary.touch(mode=0o700)
+    plist = app / "Contents/Info.plist"
+    expected = "a" * 40
+    metadata = dict(CFBundleDisplayName="Cadence", CFBundleIdentifier="com.darshshah.Cadence",
+                    CFBundleExecutable="Cadence", CFBundlePackageType="APPL")
+    for commit in (None, "unknown", "b" * 40, expected):
+        if commit is not None:
+            metadata["CadenceSourceCommit"] = commit
+        original = plistlib.dumps(metadata, fmt=plistlib.FMT_BINARY)
+        plist.write_bytes(original)
+        result = subprocess.run([sys.argv[1], str(app), expected], capture_output=True, text=True)
+        if plist.read_bytes() != original or result.returncode != (0 if commit == expected else 1):
+            raise SystemExit("Release identity check changed its input or misclassified the fixture")
+        if commit == expected and result.stdout.strip() != expected:
+            raise SystemExit("Release identity check did not return the verified commit")
+PYTHON
   "$ROOT_DIR/scripts/verify_live_scribe_providers.sh" --check
   "$ROOT_DIR/scripts/verify_scribe_real_apps.sh" --check
   echo "Adaptive Scribe evidence tooling check passed. No release gate was marked complete."
@@ -120,22 +146,8 @@ if ! hdiutil attach "$DMG_PATH" -readonly -nobrowse -mountpoint "$MOUNT_DIR" >/d
   exit 1
 fi
 APP_PATH="$MOUNT_DIR/Cadence.app"
-if [[ ! -d "$APP_PATH" ]]; then
-  echo "Refusing a DMG without Cadence.app at its root." >&2
-  exit 1
-fi
-DISPLAY_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDisplayName' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-BUNDLE_ID="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-EXECUTABLE_NAME="$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-EMBEDDED_COMMIT="$(/usr/libexec/PlistBuddy -c 'Print :CadenceSourceCommit' "$APP_PATH/Contents/Info.plist" 2>/dev/null || true)"
-if [[ "$DISPLAY_NAME" != "Cadence" || "$BUNDLE_ID" != "com.darshshah.Cadence" || "$EXECUTABLE_NAME" != "Cadence" ]]; then
-  echo "Refusing a non-Release app identity inside the DMG." >&2
-  exit 1
-fi
-if [[ -n "$EMBEDDED_COMMIT" && "$EMBEDDED_COMMIT" != "unknown" && "$EMBEDDED_COMMIT" != "$CURRENT_COMMIT" ]]; then
-  echo "Embedded CadenceSourceCommit ($EMBEDDED_COMMIT) does not match collection commit ($CURRENT_COMMIT)." >&2
-  exit 1
-fi
+EMBEDDED_COMMIT="$("$ROOT_DIR/scripts/verify_release_identity.sh" "$APP_PATH" "$CURRENT_COMMIT")"
+codesign --verify --deep --strict "$APP_PATH"
 hdiutil detach "$MOUNT_DIR" >/dev/null
 rmdir "$MOUNT_DIR"
 trap - EXIT
@@ -157,7 +169,7 @@ GENERATED_AT="$(date -u +%Y-%m-%dT%H:%M:00Z)"
 
 mkdir -p "$OUTPUT_DIR"
 MANIFEST_PATH="$OUTPUT_DIR/manifest.json"
-python3 - "$MANIFEST_PATH" "$CURRENT_COMMIT" "$DMG_SHA" "$CORPUS_SHA" "$GENERATED_AT" "${EMBEDDED_COMMIT:-}" "${EVIDENCE_ARTIFACTS[@]}" <<'PY'
+python3 - "$MANIFEST_PATH" "$CURRENT_COMMIT" "$DMG_SHA" "$CORPUS_SHA" "$GENERATED_AT" "$EMBEDDED_COMMIT" "${EVIDENCE_ARTIFACTS[@]}" <<'PY'
 import hashlib
 import json
 import os
@@ -225,7 +237,7 @@ manifest = {
     "schemaVersion": 2,
     "generatedAtMinuteUTC": generated_at,
     "commit": commit,
-    "embeddedSourceCommit": embedded_commit or None,
+    "embeddedSourceCommit": embedded_commit,
     "releaseDMGSHA256": dmg_sha,
     "qualityCorpusSHA256": corpus_sha,
     "schemaRevision": "2",

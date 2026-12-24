@@ -14,7 +14,7 @@ Record:
 - minimum macOS 14 build and current stable macOS build.
 - DeepSeek, Slack, and Claude Desktop versions plus source-review dates.
 
-Run `scripts/collect_adaptive_scribe_evidence.sh` only from the clean candidate commit. The collector refuses a dirty tree, a SHA mismatch, a missing Release DMG, or a mounted app whose display name, bundle ID, or executable is not the canonical Release identity. Attach each credential-free result with repeatable `--artifact label=path` arguments; the manifest hashes files or directory trees without copying their content.
+Run `scripts/collect_adaptive_scribe_evidence.sh` only from the clean candidate commit. The collector refuses a dirty tree, a SHA mismatch, a missing Release DMG, a mounted app with a missing or unknown source commit, a noncanonical Release identity, or a failed code signature check. Attach each credential-free result with repeatable `--artifact label=path` arguments; the manifest hashes files or directory trees without copying their content.
 
 ## Deterministic Pull-Request Evidence
 
