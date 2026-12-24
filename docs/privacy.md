@@ -33,6 +33,10 @@ retaining its words. If the result changes or expires, reopen the control.
 In the Compose notch, choose **Show changes** or select an earlier draft
 under **Earlier drafts**. When the numbers can be matched, **Review earlier
 numbers** opens a local edit with the earlier figures and current wording.
+If several sentences have changed numbers, expand **Choose numbers by
+sentence**. Select the price, for instance, to keep the latest seat count
+in another sentence. **Review selected numbers** opens the combined draft.
+Numbers within a single sentence stay together.
 This works on editable drafts from cloud providers too. No new writing
 request is sent. Choose **Save edit** to keep the preview or **Cancel** to
 discard it. The original transcript is excluded from this shortcut.

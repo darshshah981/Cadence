@@ -863,7 +863,7 @@ struct ScribeRevisionReview: View {
 
     var editableID: UUID? = nil
     var onReview: ((Set<Int>, ScribeDraftComparison) -> Void)? = nil
-    var onReviewFigures: ((ScribeDraftComparison) -> Void)? = nil
+    var onReviewFigures: ((ScribeDraftComparison, Set<Int>?) -> Void)? = nil
 
     private var active: ScribeDraftComparison? {
         guard let comparison, comparison.versionID == options.versionID,
@@ -951,7 +951,7 @@ struct ScribeRevisionReview: View {
                 }
                 if active.versionID == editableID, active.canRestoreFigures, let onReviewFigures {
                     Button {
-                        onReviewFigures(active)
+                        onReviewFigures(active, nil)
                     } label: {
                         Label("Review earlier numbers", systemImage: "number")
                             .font(.caption.weight(.semibold))
@@ -961,6 +961,11 @@ struct ScribeRevisionReview: View {
                     .help("Preview this draft with the numbers from the compared draft. Other wording stays the same.")
                     .accessibilityHint("Opens a local preview. Save edit to keep the earlier numbers.")
                     .accessibilityIdentifier("scribe-review-earlier-numbers")
+                    if active.figureChoices.count > 1 {
+                        ScribeFigurePicker(choices: active.figureChoices) { onReviewFigures(active, $0) }
+                            .id(active.versionID)
+                            .id(active.source)
+                    }
                 }
                 if active.versionID == editableID, !active.changes.isEmpty, let onReview {
                     ScribeChangePicker(comparison: active) { onReview($0, active) }
@@ -1004,5 +1009,39 @@ struct ScribeRevisionReview: View {
             .textSelection(.enabled)
             .accessibilityLabel(Text(verbatim: spoken))
             .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
+private struct ScribeFigurePicker: View {
+    let choices: [ScribeFigureRestoration.Choice]
+    let review: (Set<Int>) -> Void
+    @State private var selected: Set<Int> = []
+
+    var body: some View {
+        DisclosureGroup("Choose numbers by sentence") {
+            LazyVStack(alignment: .leading, spacing: 8) {
+                ForEach(choices) { choice in
+                    Toggle(isOn: Binding(get: { selected.contains(choice.id) }, set: { include in
+                        if include { selected.insert(choice.id) } else { selected.remove(choice.id) }
+                    })) {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(verbatim: "Current: " + choice.current).foregroundStyle(FlowTheme.textSecondary)
+                            Text(verbatim: "Restore: " + choice.earlier)
+                        }
+                        .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .toggleStyle(.checkbox)
+                    .accessibilityIdentifier("scribe-figure-choice-\(choice.id)")
+                }
+                Button("Review selected numbers") { review(selected) }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(FlowTheme.accent)
+                    .disabled(selected.isEmpty)
+                    .accessibilityHint("Opens an editable preview with the earlier numbers in selected sentences.")
+                    .accessibilityIdentifier("scribe-review-selected-numbers")
+            }
+            .padding(.top, 5)
+        }
+        .font(.caption)
     }
 }

@@ -70,8 +70,10 @@ action. For the headless replay, use
 `--no-parallel --filter cloudDraftReviewsEarlierNumbersLocallyAcrossReorderedSentences`.
 It uses a simulated OpenAI destination and the production review model.
 No app, credentials or network access are needed. The replay checks that
-the price and seat count follow their labels across reordered sentences,
-that Undo recovers the complete latest draft and that a stale comparison
+the price and seat count follow their labels across reordered sentences.
+A price-only preview restores $1,250.50 while keeping eight seats. Closing
+the preview leaves the draft intact. Empty and unknown selections fail.
+The replay then restores both figures, checks that Undo recovers the complete latest draft and that a stale comparison
 cannot open an edit after switching to the transcript.
 
 In a local draft with two accepted versions, choose Refine and say “Keep the exact numbers from the last version, use the shorter opening, and show me what changed.” A shorter form is “Restore the figures from the previous draft.” The result opens in comparison view. It still needs review before insertion. Undo returns to the exact version immediately preceding the merge.

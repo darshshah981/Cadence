@@ -115,15 +115,14 @@ struct ScribeDraftComparison: Equatable, Sendable {
     let previous: [Run]
     let current: [Run]
     let highlightsChanges: Bool
-    let canRestoreFigures: Bool
+    let figureChoices: [ScribeFigureRestoration.Choice]
+    var canRestoreFigures: Bool { !figureChoices.isEmpty }
 
-    // Cache availability only. Build the editable text from the active
-    // comparison on demand, without retaining another copy in review.
-    func restoringFigures() -> String? {
+    func restoringFigures(selection: Set<Int>? = nil) -> String? {
         guard canRestoreFigures else { return nil }
-        return ScribeFigureRestoration.previous(shorterOpening: false).merge(
-            previous: previous.map(\.text).joined(), current: current.map(\.text).joined()
-        )
+        return ScribeFigureRestoration.previous(shorterOpening: false).proposal(
+            previous: previous.map(\.text).joined(), current: current.map(\.text).joined(), selection: selection
+        )?.text
     }
 
     struct Change: Equatable, Identifiable, Sendable {
@@ -178,10 +177,10 @@ struct ScribeDraftComparison: Equatable, Sendable {
         self.source = source
         if source != .transcript, old.utf8.count <= 8192, new.utf8.count <= 8192,
            old.contains(where: \.isNumber), new.contains(where: \.isNumber),
-           let merged = ScribeFigureRestoration.previous(shorterOpening: false).merge(previous: old, current: new) {
-            canRestoreFigures = !merged.utf8.elementsEqual(new.utf8)
+           let proposal = ScribeFigureRestoration.previous(shorterOpening: false).proposal(previous: old, current: new) {
+            figureChoices = proposal.choices
         } else {
-            canRestoreFigures = false
+            figureChoices = []
         }
         // Keep interactive costs bounded even for completely unrelated versions.
         guard let left = Self.tokens(old), let right = Self.tokens(new),

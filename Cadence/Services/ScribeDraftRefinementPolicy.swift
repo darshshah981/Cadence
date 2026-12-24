@@ -527,7 +527,21 @@ enum ScribeFigureRestoration: Equatable {
         return source.substring(with: match.range(at: 1)).lowercased()
     }
 
+    struct Choice: Equatable, Identifiable, Sendable {
+        let id: Int
+        let current: String
+        let earlier: String
+    }
+
     func merge(previous: String, current: String) -> String? {
+        proposal(previous: previous, current: current)?.text
+    }
+
+    // Keep related numbers in one sentence together. Even a partial
+    // restore must pass the same one-to-one checks as the voice command.
+    func proposal(previous: String, current: String, selection: Set<Int>? = nil)
+        -> (text: String, choices: [Choice])? {
+        var choices: [Choice] = []
         let shorterOpening: Bool
         switch self {
         case let .previous(shorter), let .numbered(_, shorter): shorterOpening = shorter
@@ -562,11 +576,17 @@ enum ScribeFigureRestoration: Equatable {
             }
             if let key = sentence.key {
                 guard let original = figures.removeValue(forKey: key) else { return nil }
-                text = original
+                if !original.utf8.elementsEqual(text.utf8) {
+                    choices.append(Choice(id: index, current: text, earlier: original))
+                    if selection?.contains(index) != false { text = original }
+                }
             }
             output += text + sentence.separator
         }
         guard figures.isEmpty else { return nil }
-        return output
+        if let selection {
+            guard !selection.isEmpty, selection.isSubset(of: Set(choices.map(\.id))) else { return nil }
+        }
+        return (output, choices)
     }
 }

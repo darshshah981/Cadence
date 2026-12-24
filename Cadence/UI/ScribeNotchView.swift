@@ -105,9 +105,9 @@ final class ScribeNotchViewModel: ObservableObject {
         beginEditing(active.versionID, proposal: proposed)
     }
 
-    func reviewFigures(from displayed: ScribeDraftComparison) {
+    func reviewFigures(from displayed: ScribeDraftComparison, selection: Set<Int>? = nil) {
         guard let active = activeComparison(for: displayed),
-              let proposed = active.restoringFigures() else { return }
+              let proposed = active.restoringFigures(selection: selection) else { return }
         beginEditing(active.versionID, proposal: proposed)
     }
     var onBeginEdit: ((UUID) -> Bool)?
