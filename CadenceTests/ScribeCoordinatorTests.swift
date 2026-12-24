@@ -5,6 +5,123 @@ import Testing
 @MainActor
 struct ScribeCoordinatorTests {
     @Test
+    func confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        func savedDocument(_ project: String) throws -> URL {
+            let folder = directory.appendingPathComponent(project)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let file = folder.appendingPathComponent("Update.txt")
+            try Data().write(to: file)
+            return file
+        }
+        let first = try savedDocument("A")
+        let second = try savedDocument("B")
+        let reader = SavedDocumentReader()
+        reader.url = first
+        let fact = "The client is Nila and the pilot is tentative."
+        let corrected = "The client is Neela and the pilot is tentative."
+        let request = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
+        let provider = RefinementSequenceProvider(outputs: [
+            "Nila, we’re tentatively planning the pilot for Friday.", "Friday is tentative.",
+            "Neela, Friday is tentative.", "Friday is tentative."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
+            "Cadence, remember for later that " + fact, request, request,
+            "Cadence, correct saved memory The client is Nila and the pilot is tentative should be " + corrected,
+            request, "Cadence, forget saved facts for this document.", request
+        ]))
+        let coordinator = fixture.coordinator
+        var preferences = ComposePersistentMemoryPreferences(
+            isEnabled: true, textEditAllowed: true,
+            acceptedDisclosureRevision: ComposePersistentMemoryPreferences.currentDisclosureRevision
+        )
+        preferences.useFactsInLocalDrafts = true
+        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let backend = DomainKeyBackend()
+        func makeRuntime() throws -> ComposePersistentMemoryRuntime {
+            try ComposePersistentMemoryRuntime(
+                consent: ComposePersistentMemoryConsentController(
+                    preferences: preferences, enabled: { true }, now: { now }
+                ),
+                domainStore: ScribePersistentMemoryDomainStore(
+                    directoryURL: directory.appendingPathComponent("Memory", isDirectory: true),
+                    applicationBundleIdentifier: "com.example.CadenceTests"
+                ),
+                adapter: ScribeTextEditDocumentIdentityAdapter(reader: reader),
+                enabled: { true }, permissions: { .init(accessibility: true, screenRecording: false) },
+                actionIsCurrent: { [weak coordinator] in coordinator?.activeRequestID == $0 },
+                targetIsCurrent: { _ in true }, now: { now },
+                onInvalidated: { [weak coordinator] in coordinator?.persistentMemoryDidInvalidate() },
+                securityBackend: backend
+            )
+        }
+        let runtime = try makeRuntime()
+        try runtime.activate(authority: .confirmedByUser)
+        coordinator.installPersistentMemoryContext(runtime)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryProposal(proposal) = coordinator.state else {
+            Issue.record("Expected a save proposal before local generation")
+            return
+        }
+        #expect(proposal.fact == fact)
+        #expect(await provider.requests.isEmpty)
+        try #require(coordinator.confirmPersistentMemoryProposal(id: proposal.proposalID))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        await coordinator.cancel()
+        reader.url = second
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource == nil)
+        let requests = await provider.requests
+        try #require(requests.count == 2)
+        #expect(requests[0].input.userMessage.contains(fact))
+        #expect(!requests[1].input.userMessage.contains("Nila"))
+        #expect(!requests[1].input.systemMessage.contains("Nila"))
+        #expect(!requests[1].input.userMessage.contains("pilot"))
+        await coordinator.cancel()
+
+        reader.url = first
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryProposal(correction) = coordinator.state else {
+            Issue.record("Expected a correction tied to the first document")
+            return
+        }
+        #expect(correction.replacingFact == fact)
+        #expect(correction.fact == corrected)
+        try #require(coordinator.confirmPersistentMemoryProposal(id: correction.proposalID))
+        runtime.updatePreferences(.init())
+        let reopened = try makeRuntime()
+        try #require(try reopened.openExisting())
+        coordinator.installPersistentMemoryContext(reopened)
+        reader.url = first
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource?.facts == [corrected])
+        await coordinator.cancel()
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryForgetProposal(forget) = coordinator.state else {
+            Issue.record("Expected a scoped forget proposal")
+            return
+        }
+        try #require(coordinator.confirmPersistentMemoryForgetProposal(id: forget.proposalID))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource == nil)
+        let all = await provider.requests
+        try #require(all.count == 4)
+        #expect(all[2].input.userMessage.contains(corrected))
+        #expect(!all[2].input.userMessage.contains("Nila"))
+        #expect(all[3].input == all[1].input)
+    }
+
+    @Test
     func durableVoiceFactRequiresVisibleCurrentActionConfirmation() async throws {
         let provider = CapturingScribeProvider(resultText: "Must not generate")
         let fixture = ScribeCoordinatorFixture(
@@ -219,7 +336,119 @@ struct ScribeCoordinatorTests {
         #expect(fixture.coordinator.sessionFactsReviewSource?.kind == .saved)
         #expect(fixture.coordinator.sessionFactsReviewSource?.facts == ["The SwiftUI project is on track."])
         #expect(fixture.coordinator.reviewedHistoryDraft() == nil)
-        #expect(!fixture.coordinator.canRefineReviewedDraft)
+        #expect(fixture.coordinator.canRefineReviewedDraft)
+    }
+
+    @Test
+    func savedFactDraftCanBeShortenedAndUndoneWithoutLosingProvenance() async throws {
+        let original = "Nila, we’re tentatively planning the pilot for Friday."
+        let shorter = "Nila, Friday is tentative."
+        let provider = RefinementSequenceProvider(outputs: [original, shorter])
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: RefinementSequenceEngine(texts: ["Draft a short update for the client.", "Shorter."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        let fact = "The client is Nila and the pilot is tentative."
+        memory.seedSavedFact(fact)
+        fixture.coordinator.installPersistentMemoryContext(memory)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == shorter)
+        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == original)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        let requests = await provider.requests
+        try #require(requests.count == 2)
+        #expect(requests[0].input.userMessage.contains(fact))
+        #expect(requests[1].input.userMessage.contains(original))
+        #expect(!requests[1].input.userMessage.contains(fact))
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == [original])
+    }
+
+    @Test
+    func savedFactRevocationStopsRefinementCaptureAndDiscardsAllVersions() async throws {
+        let fixture = ScribeCoordinatorFixture(
+            provider: RefinementSequenceProvider(outputs: ["Nila, Friday is tentative."]),
+            engine: RefinementSequenceEngine(texts: ["Draft an update for the client."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try await coordinator.beginRefinement()
+        #expect(fixture.audio.isCapturing)
+        memory.permitsLocalDraftUse = false
+        coordinator.persistentMemoryDidInvalidate()
+        #expect(!fixture.audio.isCapturing)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.draftRevisionSession == nil)
+        #expect(coordinator.failure == .memoryUnavailable)
+        for _ in 0..<100 where fixture.arbiter.activeKind != nil { await Task.yield() }
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func changedSavedFactDuringRefinementAuthorizationBlocksDispatch() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Nila, Friday is tentative."])
+        let gate = RefinementDispatchGate()
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, providerDispatchAuthorization: { _ in await gate.authorize() },
+            engine: RefinementSequenceEngine(texts: ["Draft an update for the client.", "Shorter."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try await coordinator.beginRefinement()
+        let finish = Task { await coordinator.finishRecording() }
+        await gate.waitUntilSuspended()
+        memory.savedFacts.removeAll()
+        await gate.resume()
+        await finish.value
+        #expect(await provider.requests.count == 1)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.failure == .memoryUnavailable)
+    }
+
+    @Test
+    func forgottenFactCannotReturnThroughLateRefinement() async throws {
+        let provider = SuspendedRefinementProvider()
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: RefinementSequenceEngine(texts: ["Draft an update for the client.", "Shorter."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try await coordinator.beginRefinement()
+        let finish = Task { await coordinator.finishRecording() }
+        await provider.waitForSuspendedRequest()
+        memory.savedFacts.removeAll()
+        await provider.completeSuspendedRequest()
+        await finish.value
+        #expect(coordinator.failure == .memoryUnavailable)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.draftRevisionSession == nil)
+        #expect(coordinator.takeReviewedDraftForCopy() == nil)
     }
 
     @Test
@@ -2997,6 +3226,25 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func disabledSpokenShortcutDoesNotExpandIntoComposeProviderInput() async throws {
+        let suite = "ScribeShortcuts.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        try store.save(PersonalizationLibrary(shortcuts: [
+            PersonalShortcut(trigger: "Spoken request", template: "Private expansion")
+        ], styleProfiles: []))
+        store.setSpokenShortcutsEnabled(false)
+        let provider = CapturingScribeProvider(resultText: "Result")
+        let fixture = ScribeCoordinatorFixture(provider: provider, personalizationStore: store)
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        let request = try #require(await provider.requests.first)
+        #expect(request.input.userMessage.contains("Spoken request"))
+        #expect(!request.input.userMessage.contains("Private expansion"))
+    }
+
+    @Test
     func requestAppliesLocalShortcutButDoesNotMapLegacyStyleIntoEnvironment() async throws {
         let suiteName = "ScribePersonalization.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suiteName))
@@ -4319,5 +4567,28 @@ private actor RefinementDispatchGate {
     func resume() {
         continuation?.resume()
         continuation = nil
+    }
+}
+
+/// Only the Accessibility observation is simulated. The file identity, adapter,
+/// encrypted store, consent checks and request compiler are production code.
+@MainActor
+private final class SavedDocumentReader: ScribeTextEditDocumentIdentityReading {
+    var url: URL? {
+        didSet { window = UUID() }
+    }
+    private var window = UUID()
+    private let revision = UUID()
+
+    func capture(process: ApplicationProcessIdentity) -> ScribeTextEditDocumentObservation? {
+        guard let url, let id = SystemScribeTextEditDocumentIdentityReader.stableDocumentID(
+            documentURLString: url.absoluteString
+        ) else { return nil }
+        return .init(process: process, windowIncarnation: window,
+                     navigationRevision: revision, documentID: id)
+    }
+
+    func refresh(for binding: ScribeConversationActionBinding) -> ScribeTextEditDocumentObservation? {
+        capture(process: binding.process)
     }
 }

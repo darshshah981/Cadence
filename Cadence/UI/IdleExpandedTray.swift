@@ -54,13 +54,20 @@ struct IdleExpandedTray: View {
 
     @ViewBuilder
     private var dictionaryButton: some View {
-        Button(action: model.requestAddToDictionary) {
+        Button(action: { model.requestAddToDictionary() }) {
             dictionaryButtonContent
         }
         .buttonStyle(HUDControlButtonStyle())
         .disabled(model.dictionaryFeedback == .capturing)
         .accessibilityLabel("Add selected text to dictionary")
-        .accessibilityHint("Captures the selected text in the frontmost app and adds it to vocabulary")
+        .accessibilityHint("Adds the current selection. Use the actions menu to add copied text instead.")
+        .help("Add selected text to dictionary. Right-click to add copied text.")
+        .contextMenu {
+            Button("Add Clipboard Text to Dictionary") { model.requestAddToDictionary(from: .clipboard) }
+        }
+        .accessibilityAction(named: "Add clipboard text to dictionary") {
+            model.requestAddToDictionary(from: .clipboard)
+        }
     }
 
     @ViewBuilder

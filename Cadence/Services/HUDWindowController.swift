@@ -738,7 +738,7 @@ final class HUDWindowController {
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onCopyLast: (() -> Void)?
-    var onAddToDictionary: (() -> Void)?
+    var onAddToDictionary: ((SelectionCaptureSource) -> Void)?
     var onHide: ((HUDHideDuration) -> Void)?
 
     init(
@@ -755,7 +755,7 @@ final class HUDWindowController {
             self?.handleExpandedChanged(expanded, startWidth: startWidth)
         }
         viewModel.onCopyLast = { [weak self] in self?.onCopyLast?() }
-        viewModel.onAddToDictionary = { [weak self] in self?.onAddToDictionary?() }
+        viewModel.onAddToDictionary = { [weak self] source in self?.onAddToDictionary?(source) }
         viewModel.onHide = { [weak self] duration in self?.onHide?(duration) }
         viewModel.onMoveRequested = { [weak self] position in self?.move(to: position, announce: true) }
         viewModel.onAnimationRequested = { [weak self] in
@@ -1647,7 +1647,7 @@ final class HUDViewModel: ObservableObject {
     var onLogoInteraction: ((HUDLogoInteractionEvent) -> Void)?
     var onExpandToggle: ((Bool, CGFloat) -> Void)?
     var onCopyLast: (() -> Void)?
-    var onAddToDictionary: (() -> Void)?
+    var onAddToDictionary: ((SelectionCaptureSource) -> Void)?
     var onHide: ((HUDHideDuration) -> Void)?
     var onAnimationRequested: (() -> Void)?
     var onReducedMotionChanged: ((Bool) -> Void)?
@@ -1709,9 +1709,9 @@ final class HUDViewModel: ObservableObject {
         onCopyLast?()
     }
 
-    func requestAddToDictionary() {
+    func requestAddToDictionary(from source: SelectionCaptureSource = .accessibility) {
         guard dictionaryFeedback != .capturing else { return }
-        onAddToDictionary?()
+        onAddToDictionary?(source)
     }
 
     func requestHide(_ duration: HUDHideDuration) {

@@ -93,3 +93,22 @@ excludes negative drafts, protected opening text, existing greetings, and
 explicit no-greeting requests. Three of eight requests still returned an
 unchanged draft, so the semantic quality gate remains open. See
 `Build/ComposeRoadmap/U7-warm-refinement-production/`.
+
+
+## Saved document drafts
+
+The default-off saved-memory preview supports Refine and Undo on local drafts
+backed solely by saved facts. The original document and approved records remain
+pinned across versions. Refinement passes the current draft and revision
+instruction to the local model without appending a second copy of the facts.
+Changing or forgetting a fact invalidates every dependent version. Revocation
+during recording stops capture and clears the draft. No version enters ordinary
+history. Selected text, session-only facts, mixed facts and cloud drafts remain
+outside this path.
+
+The coordinator tests use synthetic speech, temporary same-named files, the
+production identity adapter with simulated Accessibility observations, a
+temporary encrypted store, an in-memory key backend and a capturing provider.
+They cover save, isolation, correction, reopen, forget, delayed replies,
+revocation, refinement, Undo and insertion. They do not certify installed
+microphone capture, Keychain access or generated prose.

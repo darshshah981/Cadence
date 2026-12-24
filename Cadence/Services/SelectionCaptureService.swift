@@ -77,24 +77,19 @@ final class SelectionCaptureService {
         self.clipboardReader = clipboardReader
     }
 
-    func capture() throws -> SelectionCapture? {
+    /// The tray's default action is selection-only. A clipboard read always
+    /// requires a separate, explicit command, even when Accessibility fails.
+    func capture(from source: SelectionCaptureSource = .accessibility) throws -> SelectionCapture? {
         do {
-            if let text = Self.normalized(try accessibilityReader.selectedText()) {
-                selectionLogger.debug("Selection captured source=accessibility")
-                return SelectionCapture(text: text, source: .accessibility)
+            let value: String?
+            switch source {
+            case .accessibility: value = try accessibilityReader.selectedText()
+            case .clipboard: value = try clipboardReader.clipboardText()
             }
+            guard let text = Self.normalized(value) else { return nil }
+            return SelectionCapture(text: text, source: source)
         } catch {
-            selectionLogger.debug("Accessibility selection unavailable; checking clipboard")
-        }
-
-        do {
-            if let text = Self.normalized(try clipboardReader.clipboardText()) {
-                selectionLogger.debug("Selection captured source=clipboard")
-                return SelectionCapture(text: text, source: .clipboard)
-            }
-            return nil
-        } catch {
-            selectionLogger.error("Selection capture unavailable")
+            selectionLogger.error("Dictionary capture unavailable")
             throw SelectionCaptureError.unavailable
         }
     }

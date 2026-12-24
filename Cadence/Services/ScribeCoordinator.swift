@@ -198,8 +198,7 @@ final class ScribeCoordinator {
               reviewedResult != nil, activeRequest != nil, draftRevisionSession != nil,
               activeProviderAction?.destination == .legacyLocal,
               activeSelectedTextSnapshot == nil,
-              activeMemoryDraftFacts == nil,
-              activePersistentDraftFacts == nil else { return false }
+              activeMemoryDraftFacts == nil else { return false }
         return true
     }
     var canUndoRefinement: Bool {
@@ -210,9 +209,6 @@ final class ScribeCoordinator {
         if usesSelectedTextContext { return "To revise selected text again, select it and start a new Compose request." }
         if activeMemoryDraftFacts != nil {
             return "To revise a draft that used session facts, start a new Compose request."
-        }
-        if activePersistentDraftFacts != nil {
-            return "To revise a draft that used saved facts, start a new Compose request."
         }
         return activeProviderAction?.destination == .legacyLocal ? nil : ScribeDraftRefinementPolicy.localOnlyMessage
     }
@@ -623,7 +619,6 @@ final class ScribeCoordinator {
             }
 
             literalTranscript = transcript
-            let personalization = personalizationStore.load()
             let vocabularyProcessed = VocabularyPostProcessor.apply(
                 to: transcript,
                 configuration: localTextConfiguration
@@ -732,7 +727,8 @@ final class ScribeCoordinator {
             let expandedTranscript = ShortcutExpansionService.expand(
                 normalized.text,
                 bundleIdentifier: capture.target.bundleIdentifier,
-                shortcuts: personalization.shortcuts,
+                shortcuts: personalizationStore.areSpokenShortcutsEnabled()
+                    ? personalizationStore.load().shortcuts : [],
                 protectedValues: normalized.exactLiterals.map(\.value)
             )
             let writing = ScribeWritingDirectionParser.parse(
@@ -1233,7 +1229,7 @@ final class ScribeCoordinator {
     }
 
     func undoRefinement() {
-        guard canUndoRefinement, let session = draftRevisionSession,
+        guard canUndoRefinement, ensureMemoryDraftAuthorization(), let session = draftRevisionSession,
               let restored = try? draftRevisionStore.undo(sessionID: session.id, origin: session.origin) else { return }
         cancelOutstandingGeneration()
         draftRevisionSession = restored
@@ -1416,6 +1412,7 @@ final class ScribeCoordinator {
     }
 
     private func finishRefinement(failure: ScribeSessionFailure?) {
+        guard ensureMemoryDraftAuthorization() else { return }
         if let token = refinementAction?.token { _ = try? draftRevisionStore.discardRevision(token) }
         refinementAction = nil
         activeProviderRequest = nil
@@ -1426,6 +1423,7 @@ final class ScribeCoordinator {
     }
 
     private func validateRevisionOrigin(_ origin: ScribeDraftRevisionOrigin) throws {
+        guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
         guard let capture = activeCapture, origin.actionID == activeRequestID,
               origin.captureID == capture.id, origin.target == capture.target,
               origin.providerActionIdentity == activeProviderAction?.actionIdentity,
@@ -2234,6 +2232,22 @@ final class ScribeCoordinator {
 
     private func invalidateMemoryBackedDraft(requestID: UUID?) {
         cancelOutstandingGeneration()
+        // Revocation can interrupt a recording. Stop synchronously, then hold
+        // this lease until its own ingestion and engine have drained.
+        if isRefining, let lease = voiceLease {
+            if case .listening = state { _ = audioCaptureService.stopCapture() }
+            audioContinuation?.finish()
+            audioContinuation = nil
+            let ingestion = audioIngestionTask
+            ingestion?.cancel()
+            audioIngestionTask = nil
+            voiceLease = nil
+            Task { [transcriptionEngine, sessionArbiter] in
+                await ingestion?.value
+                await transcriptionEngine.cancelSession()
+                sessionArbiter.release(lease)
+            }
+        }
         clearContext()
         clearContent()
         failure = .memoryUnavailable

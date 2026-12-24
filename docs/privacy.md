@@ -243,8 +243,8 @@ confirmation. These commands do not contact a writing provider, insert their
 spoken text, or enter Compose history. A forget confirmation is rejected if
 saved facts change after its review. A separate default-off control can allow
 relevant saved facts from that same verified document into an Apple Intelligence
-draft. Cloud writing providers never receive them. Draft review, Copy, and
-Insert recheck the exact local fact set; a changed or forgotten fact invalidates
+draft. Cloud writing providers never receive them. Local voice refinement uses the reviewed draft without appending the saved records again.
+Review, refinement, Undo, Copy, and Insert recheck the exact local fact set; a changed or forgotten fact invalidates
 the draft. Turning the preview
 off stops access without erasing
 records. A separately confirmed Forget all action removes Cadence's current
@@ -270,3 +270,12 @@ only their compiled writing guidance to the selected provider under its existing
 setup boundary. They do not activate screen capture, memory, or cloud providers.
 Malformed or newer records are preserved and not applied; an explicit recovery
 action can remove the unreadable global-default record.
+
+
+### Dictionary input
+
+The dictionary button reads the current selection only. If there is no selection
+or Accessibility cannot read it, Cadence leaves the dictionary unchanged.
+To import copied text, choose **Add Clipboard Text to Dictionary** from the
+button’s context menu or VoiceOver actions. This explicit command reads the
+current clipboard text and adds it to vocabulary.

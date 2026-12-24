@@ -2625,10 +2625,10 @@ final class AppModel: ObservableObject {
         hudController.viewModel.canCopyLast = !transcriptHistory.isEmpty
     }
 
-    private func captureSelectedTextForDictionary() {
+    private func captureDictionaryTerm(from source: SelectionCaptureSource) {
         hudController.viewModel.dictionaryFeedback = .capturing
         do {
-            guard let capture = try selectionCaptureService.capture() else {
+            guard let capture = try selectionCaptureService.capture(from: source) else {
                 finishDictionaryCapture(.nothingSelected)
                 return
             }
@@ -2786,9 +2786,9 @@ final class AppModel: ObservableObject {
             }
         }
 
-        hudController.onAddToDictionary = { [weak self] in
+        hudController.onAddToDictionary = { [weak self] source in
             guard let self else { return }
-            self.captureSelectedTextForDictionary()
+            self.captureDictionaryTerm(from: source)
         }
 
         hudController.onHide = { [weak self] duration in
@@ -4224,6 +4224,10 @@ final class AppModel: ObservableObject {
     private func presentScribeRefinementFailure(_ message: String) {
         activeScribeTriggerMode = nil
         scribeShortcutReleasePending = false
+        if scribeCoordinator.failure == .memoryUnavailable {
+            updateScribePresentation(scribeState)
+            return
+        }
         lastError = message
         updateScribePresentation(scribeState, failureMessageOverride: message)
     }
@@ -4335,7 +4339,7 @@ final class AppModel: ObservableObject {
         case .transcription:
             return "Cadence could not transcribe that request. Try again or use Dictation."
         case .memoryUnavailable:
-            return "Session memory is unavailable or changed for this document. Start a new Compose request. Cadence did not insert this result."
+            return "Memory for this document changed or is unavailable. Start a new Compose request. Cadence did not insert this result."
         case .memoryAmbiguous:
             return "This document has several saved facts. Say which issue you want an update on, then try again. No new draft was generated."
         case .persistentMemoryUnavailable:

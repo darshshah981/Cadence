@@ -62,7 +62,7 @@ struct SelectionCaptureServiceTests {
 
     @Test
     @MainActor
-    func clipboardFallbackIsUsedWhenAccessibilityIsEmptyOrUnavailable() throws {
+    func selectionOnlyCaptureNeverImportsUnrelatedClipboardContent() throws {
         let emptyService = SelectionCaptureService(
             accessibilityReader: StubAccessibilitySelectionReader(value: " \n"),
             clipboardReader: StubClipboardTextReader(value: " Clipboard term ")
@@ -72,8 +72,18 @@ struct SelectionCaptureServiceTests {
             clipboardReader: StubClipboardTextReader(value: "Fallback")
         )
 
-        #expect(try emptyService.capture() == SelectionCapture(text: "Clipboard term", source: .clipboard))
-        #expect(try failedService.capture() == SelectionCapture(text: "Fallback", source: .clipboard))
+        #expect(try emptyService.capture() == nil)
+        #expect(throws: SelectionCaptureError.unavailable) { try failedService.capture() }
+    }
+
+    @Test
+    @MainActor
+    func explicitClipboardCaptureIgnoresSelectionAndTrimsCopiedText() throws {
+        let service = SelectionCaptureService(
+            accessibilityReader: StubAccessibilitySelectionReader(value: "Unrelated selection"),
+            clipboardReader: StubClipboardTextReader(value: "  Copied term  ")
+        )
+        #expect(try service.capture(from: .clipboard) == SelectionCapture(text: "Copied term", source: .clipboard))
     }
 
     @Test
@@ -85,6 +95,7 @@ struct SelectionCaptureServiceTests {
         )
 
         #expect(try service.capture() == nil)
+        #expect(try service.capture(from: .clipboard) == nil)
     }
 
     @Test
@@ -1546,7 +1557,7 @@ struct HUDReleaseHardeningTests {
         var dictionaryCount = 0
         var hideDurations: [HUDHideDuration] = []
         model.onCopyLast = { copyCount += 1 }
-        model.onAddToDictionary = { dictionaryCount += 1 }
+        model.onAddToDictionary = { _ in dictionaryCount += 1 }
         model.onHide = { hideDurations.append($0) }
 
         model.requestCopyLast()
@@ -1572,7 +1583,7 @@ struct HUDReleaseHardeningTests {
         var copyCount = 0
         var dictionaryCount = 0
         model.onCopyLast = { copyCount += 1 }
-        model.onAddToDictionary = { dictionaryCount += 1 }
+        model.onAddToDictionary = { _ in dictionaryCount += 1 }
         model.canCopyLast = false
         model.dictionaryFeedback = .capturing
 
