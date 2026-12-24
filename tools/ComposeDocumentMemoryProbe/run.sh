@@ -18,7 +18,7 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   tools/ComposeDocumentMemoryProbe/main.swift \
   "$library" -o "$output/probe"
 if [[ "${1:-}" == "--mlx-writing" ]]; then
-  "${MLX_PYTHON:-python3}" -I tools/ComposeDocumentMemoryProbe/compare_mlx.py "$output/probe" "${2:?Pass a local MLX model directory}"
+  "${MLX_PYTHON:-python3}" -I tools/ComposeDocumentMemoryProbe/compare_mlx.py "$output/probe" "${2:?Pass a local MLX model directory}" "${@:3}"
 else
   "$output/probe" "$@"
 fi

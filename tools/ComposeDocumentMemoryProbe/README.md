@@ -276,3 +276,34 @@ cover the provider call, including the MLX pipe and chat template, and exclude
 prompt compilation, the separate MLX load, audio and insertion. The comparison
 does not establish a general accuracy ranking or a sustained latency advantage.
 Keep Llama experimental until it can preserve the original meaning reliably.
+
+### Compact prompt experiment
+
+Append `--compact-writing` to the MLX command above to replay the
+experimental prompt. The same option is available with
+`--correction-pairs --writing-smoke` on Apple. The experiment is confined
+to the two synthetic samples. No installed provider or default is changed.
+
+The regular compiler can show the model a resolved message with two days
+and then repeat only the corrected day in a separate reminder. The compact
+variant supplies the resolved request once, separates background as JSON,
+and puts the editing directions in the system message. The two prompts vary
+in several ways, so this comparison cannot isolate the effect of repetition.
+
+On the same Mac and cached weights, the first compact version preserved
+both scheduling dates but invented a Friday discussion and added a signature
+placeholder. Both outputs passed automated validation. The revised minimal
+editing prompt reduced the pilot input from 1,464 to 596 UTF-8 bytes and the
+scheduling input from 1,503 to 564. After 1,513 ms of model loading, the
+two responses were
+
+| Sample | Provider time | Synthetic output |
+| --- | ---: | --- |
+| Pilot | 970 ms | Nila, The pilot's tentative status remains unchanged as of Friday. |
+| Schedule | 829 ms | Caleb, The briefing is confirmed for Tuesday, and the inspection might move to Friday. |
+
+The scheduling draft preserves the two events and their certainty. The
+pilot draft still changes the meaning. Friday becomes the reporting date,
+and “unchanged” assumes a prior status. Both passed the automated checks.
+For this reason the compact prompt remains an experiment. A zero exit code
+only establishes that the existing validators accepted the outputs.

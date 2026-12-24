@@ -10,7 +10,9 @@ os.environ.update(HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1", HF_HUB_DISABLE_T
 
 
 def main():
-    probe, directory = sys.argv[1:]
+    probe, directory, *options = sys.argv[1:]
+    if options not in ([], ["--compact-writing"]):
+        raise SystemExit("Expected only an optional --compact-writing flag.")
     model_path = Path(directory).resolve(strict=True)
     config = json.loads((model_path / "config.json").read_text())
     if (config.get("model_type"), config.get("num_hidden_layers"),
@@ -27,7 +29,7 @@ def main():
                             trust_remote_code=False)
     print(f"MLX load_ms={round(1000 * (time.monotonic() - start))}", flush=True)
     seen = []
-    with subprocess.Popen([probe, "--correction-pairs", "--mlx-stdio", "--show-synthetic"],
+    with subprocess.Popen([probe, "--correction-pairs", "--mlx-stdio", "--show-synthetic", *options],
                           text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE) as child:
         try:
             for line in child.stdout:
