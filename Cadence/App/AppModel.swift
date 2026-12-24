@@ -4060,6 +4060,23 @@ final class AppModel: ObservableObject {
         scribePersistentMemoryStatus = nil
     }
 
+    func retryOpeningSavedMemory() {
+        guard featureFlags.composePersistentMemoryEnabled,
+              scribePersistentMemoryPreferences.permitsTextEditRetention,
+              let runtime = scribePersistentMemoryRuntime, !runtime.isOpen else { return }
+        do {
+            scribePersistentMemoryStatus = try runtime.openExisting()
+                ? nil : "No existing saved-memory store was found. Nothing was created."
+        } catch {
+            scribePersistentMemoryStatus = "Saved memory is unavailable. Check access to your Keychain and local files, then retry."
+        }
+    }
+
+    var canRetryOpeningSavedMemory: Bool {
+        featureFlags.composePersistentMemoryEnabled && scribePersistentMemoryPreferences.permitsTextEditRetention
+            && scribePersistentMemoryRuntime != nil && !scribePersistentMemoryAvailable
+    }
+
     func disableScribePersistentMemory() {
         var preferences = scribePersistentMemoryPreferences
         preferences.isEnabled = false
@@ -4085,9 +4102,20 @@ final class AppModel: ObservableObject {
         guard let scribePersistentMemoryRuntime else {
             throw ComposePersistentMemoryRuntimeError.unavailable
         }
-        let didHaveStore = try scribePersistentMemoryRuntime.forgetAll(authority: .confirmedByUser)
-        scribePersistentMemoryStatus = nil
-        return didHaveStore
+        do {
+            let didHaveStore = try scribePersistentMemoryRuntime.forgetAll(authority: .confirmedByUser)
+            if canRetryOpeningSavedMemory {
+                scribePersistentMemoryStatus = didHaveStore
+                    ? "Saved facts were removed. The empty store could not be reopened. Retry opening saved memory."
+                    : "No existing saved-memory store was found. Nothing was created."
+            } else {
+                scribePersistentMemoryStatus = nil
+            }
+            return didHaveStore
+        } catch {
+            scribePersistentMemoryStatus = "Cadence could not confirm deletion. Saved facts may remain on this Mac."
+            throw error
+        }
     }
 
     private func persistScribePersistentMemoryPreferences(_ preferences: ComposePersistentMemoryPreferences) {
@@ -5309,6 +5337,9 @@ final class AppModel: ObservableObject {
         }
         coordinator.onScribeDoublePressed = { [weak self] in
             self?.handleScribeShortcutDoublePress()
+        }
+        scribePersistentMemoryRuntime?.onMaintenanceUnavailable = { [weak self] in
+            self?.scribePersistentMemoryStatus = "Saved memory stopped because Cadence could not maintain the local store. Retry opening saved memory."
         }
         scribePersistentMemoryRuntime?.onPausedDraftChange = { [weak self] in self?.pausedDraftHandle = $0 }
         scribeCoordinator.onStateChange = { [weak self] state in

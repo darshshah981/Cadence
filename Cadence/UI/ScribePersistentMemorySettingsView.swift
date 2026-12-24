@@ -25,9 +25,17 @@ struct ScribePersistentMemorySettingsView: View {
             if appModel.scribePersistentMemoryPreferences.isEnabled {
                 Text(appModel.scribePersistentMemoryAvailable
                     ? "In a saved TextEdit document, choose Record saved memory command in the menu bar and say “Cadence, remember for later that …” and review the exact fact before saving. You can also say “Cadence, what do you remember for this document?”, “Cadence, correct saved memory Nila should be Neela” for a name that appears once, “Cadence, forget saved fact [complete fact]” for one fact, or “Cadence, forget saved facts for this document” for all of them. Corrections and forgetting require review."
-                    : "Saved memory is currently unavailable. Existing encrypted records are preserved.")
+                    : "Saved memory is currently unavailable.")
                     .font(.system(size: 12))
                     .foregroundStyle(FlowTheme.textSecondary)
+                if appModel.canRetryOpeningSavedMemory {
+                    Button("Retry opening saved memory") {
+                        operationMessage = nil
+                        appModel.retryOpeningSavedMemory()
+                    }
+                    .help("Opens existing storage using the current Keychain item. No new key or store is created.")
+                    .accessibilityIdentifier("scribe-persistent-memory-reopen")
+                }
                 Button("Turn off saved memory") {
                     appModel.disableScribePersistentMemory()
                     operationMessage = nil
@@ -54,10 +62,10 @@ struct ScribePersistentMemorySettingsView: View {
                 }
                 .accessibilityIdentifier("scribe-persistent-memory-forget-all")
             }
-            if let message = operationMessage ?? appModel.scribePersistentMemoryStatus {
+            if let message = appModel.scribePersistentMemoryStatus ?? operationMessage {
                 Text(message)
                     .font(.system(size: 12))
-                    .foregroundStyle(operationMessage != nil && operationSucceeded
+                    .foregroundStyle(appModel.scribePersistentMemoryStatus == nil && operationMessage != nil && operationSucceeded
                         ? FlowTheme.success : FlowTheme.error)
                     .accessibilityIdentifier("scribe-persistent-memory-status")
             }
@@ -93,7 +101,7 @@ struct ScribePersistentMemorySettingsView: View {
                         : "No saved-memory store was present."
                 } catch {
                     operationSucceeded = false
-                    operationMessage = "Saved facts could not be removed. Existing data was preserved."
+                    operationMessage = "Cadence could not confirm deletion. Saved facts may remain on this Mac."
                 }
             }
         } message: {

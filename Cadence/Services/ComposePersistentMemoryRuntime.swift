@@ -136,6 +136,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     private var maintenance: ScribePersistentMemoryMaintenance?
     private var activeActionID: UUID?
     var onPausedDraftChange: ((PausedDraftHandle?) -> Void)?
+    var onMaintenanceUnavailable: (() -> Void)?
     var pausedDraft: PausedDraftHandle? {
         held.map { PausedDraftHandle(id: $0.draft.request.id, expiresAt: $0.until) }
     }
@@ -430,20 +431,26 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard authority == .confirmedByUser else {
             throw ComposePersistentMemoryRuntimeError.confirmationRequired
         }
+        // Retire the old read authority before touching the disk or Keychain.
+        // Even a missing domain or a failed deletion must not leave a paused
+        // result or pending proposal available under the previous generation.
+        discardHeldDraft()
+        clear()
+        let driverWillInvalidate = maintenance?.isRunning == true
+        stopMaintenance()
+        store = nil
+        if !driverWillInvalidate { onInvalidated() }
         guard let domain = try domainStore.load() else { return false }
         let keys = try domainStore.makeKeyStore(for: domain, backend: securityBackend)
         _ = try keys.keyData()
-        clear()
-        stopMaintenance()
-        store?.invalidateOperations()
         let deletionStore = makeStore(domain: domain, keys: keys)
         try deletionStore.forgetAll()
+        // The deletion has committed. Reopening is a separate operation and
+        // its failure must never prompt the user to repeat the deletion.
         if consent.policy.isEnabled {
-            try openStore(domain: domain, keys: keys)
-        } else {
-            store = nil
+            do { try openStore(domain: domain, keys: keys) }
+            catch { store = nil }
         }
-        onInvalidated()
         return true
     }
 
@@ -505,8 +512,12 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
                 self?.consent.policy.isEnabled == true && self?.store === newStore
             },
             onInvalidated: { [weak self] in
-                self?.discardHeldDraft()
-                self?.onInvalidated()
+                guard let self, self.store === newStore else { return }
+                self.discardHeldDraft()
+                self.onInvalidated()
+                if self.maintenance?.lastFailure == .unavailable {
+                    self.onMaintenanceUnavailable?()
+                }
             }
         )
         maintenance = driver
