@@ -282,3 +282,100 @@ enum MeetingMarkdownFormatter {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
+
+/// An ephemeral, verbatim source for one follow-up. This never consumes the
+/// generated summary, nearby speech, user notes or another recording's draft.
+struct MeetingFollowUpSource: Sendable {
+    let noteID: UUID
+    let segmentID: UUID
+    let passages: [String]
+    let citation: String
+    private let segment: TranscriptSegment
+
+    init?(note: MeetingNote, segmentID: UUID) {
+        guard let segment = Self.uniqueSegment(in: note, id: segmentID),
+              let citation = Self.citation(for: segment, in: note) else { return nil }
+        var passages = [String]()
+        segment.text.enumerateSubstrings(in: segment.text.startIndex..., options: .bySentences) { sentence, _, _, _ in
+            guard let sentence else { return }
+            for line in sentence.split(whereSeparator: \.isNewline) {
+                let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !text.isEmpty { passages.append(text) }
+            }
+        }
+        guard !passages.isEmpty else { return nil }
+        self.noteID = note.id
+        self.segmentID = segmentID
+        self.segment = segment
+        self.passages = passages
+        self.citation = citation
+    }
+
+    private static func uniqueSegment(in note: MeetingNote, id: UUID) -> TranscriptSegment? {
+        let matches = note.transcriptSegments.lazy.filter { $0.id == id }.prefix(2)
+        return matches.count == 1 ? matches.first : nil
+    }
+
+    private static func citation(for segment: TranscriptSegment, in note: MeetingNote) -> String? {
+        guard segment.startTime.isFinite, segment.endTime.isFinite, segment.startTime >= 0,
+              segment.endTime >= segment.startTime, segment.endTime < Double(Int32.max) else { return nil }
+        func time(_ seconds: TimeInterval) -> String {
+            let total = Int(seconds)
+            return String(format: "%02d:%02d", total / 60, total % 60)
+        }
+        let start = time(segment.startTime.rounded(.down))
+        let end = time(segment.endTime.rounded(.up))
+        var parts = [String]()
+        if let id = segment.recordingID {
+            let recordings = note.effectiveAudioRecordings
+            guard let index = recordings.firstIndex(where: { $0.id == id }),
+                  recordings.lastIndex(where: { $0.id == id }) == index else { return nil }
+            parts.append("Recording \(index + 1)")
+            if note.retainedLiveDraftByRecording?[id.uuidString] != nil {
+                parts.append("transcript versions differ")
+            }
+        } else {
+            parts.append("Transcript block \((note.transcriptSegments.firstIndex { $0.id == segment.id } ?? 0) + 1)")
+        }
+        parts.append("block \(start)–\(end)")
+        if segment.origin == .liveDraft { parts.append("live draft") }
+        if let id = segment.speakerID {
+            let matches = note.effectiveSpeakers.filter { $0.id == id }
+            if matches.count == 1 {
+                let name = matches[0].displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+                if !name.isEmpty, !name.contains(where: \.isNewline) {
+                    parts.append("labeled \(name)")
+                    return parts.joined(separator: " · ")
+                }
+            }
+        }
+        parts.append("speaker unconfirmed")
+        return parts.joined(separator: " · ")
+    }
+
+    func isCurrent(in note: MeetingNote) -> Bool {
+        guard note.id == noteID, let current = Self.uniqueSegment(in: note, id: segmentID),
+              current == segment, current.text.utf8.elementsEqual(segment.text.utf8),
+              let latest = Self.citation(for: current, in: note) else { return false }
+        return citation.utf8.elementsEqual(latest.utf8)
+    }
+
+    func passageIndices(matching search: String) -> [Int] {
+        let query = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !query.isEmpty else { return Array(passages.indices) }
+        let matches = passages.indices.filter { passages[$0].localizedCaseInsensitiveContains(query) }
+        // The transcript search can also have matched a speaker or source.
+        return matches.isEmpty ? Array(passages.indices) : matches
+    }
+
+    func draft(at index: Int, in note: MeetingNote) -> String? {
+        guard passages.indices.contains(index), isCurrent(in: note) else { return nil }
+        return """
+        Could you confirm where we landed on this point and whether anything is still open?
+
+        “\(passages[index])”
+
+        \(citation)
+        """
+    }
+}

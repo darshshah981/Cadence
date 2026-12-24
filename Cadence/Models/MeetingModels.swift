@@ -522,7 +522,18 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     /// Applies a successful final pass, retaining the prior live draft only when
     /// the final text differs from it — so an unchanged final pass shows no
     /// lineage chrome. Idempotent (delegates to `replaceSegmentsForRecording`).
-    mutating func applyFinalSegments(_ segments: [TranscriptSegment], forRecording recordingID: UUID) {
+    @discardableResult
+    mutating func applyFinalSegments(_ segments: [TranscriptSegment], forRecording recordingID: UUID) -> Bool {
+        // Validate the complete batch before touching the live draft or its
+        // retained snapshot. A retry may never import another recording.
+        let ids = Set(segments.map(\.id))
+        guard !segments.isEmpty, ids.count == segments.count,
+              segments.allSatisfy({
+                  $0.recordingID == recordingID && $0.effectiveOrigin == .final &&
+                  !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+              }),
+              !transcriptSegments.contains(where: { $0.recordingID != recordingID && ids.contains($0.id) })
+        else { return false }
         let key = recordingID.uuidString
         let visibleDraftText = transcriptSegments
             .filter { $0.recordingID == recordingID && $0.effectiveOrigin == .liveDraft }
@@ -539,6 +550,7 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
             retainedLiveDraftByRecording?.removeValue(forKey: key)
             if retainedLiveDraftByRecording?.isEmpty ?? true { retainedLiveDraftByRecording = nil }
         }
+        return true
     }
 
     /// Restores the retained live-draft segments for `recordingID`, discarding

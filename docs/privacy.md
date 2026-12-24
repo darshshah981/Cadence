@@ -372,3 +372,13 @@ It does not send the partial request to a writing provider or apply memory
 commands. An interrupted spoken revision leaves the previous draft intact.
 Audio queue overflow is handled separately because missing internal samples
 can change the meaning of a sentence. Cadence discards that recording.
+
+### Meeting follow-up previews
+
+In the optional meeting workspace, **Draft follow-up** builds a confirmation
+question on this Mac from a selected transcript passage. The preview is
+temporary. It does not generate a new stored summary, call a writing provider,
+add to Compose memory, or send a message. **Copy draft** places the question,
+quote, source block range and available attribution on the system clipboard.
+A speaker label comes from the meeting's editable speaker list. A microphone
+or system audio label alone does not identify who spoke.

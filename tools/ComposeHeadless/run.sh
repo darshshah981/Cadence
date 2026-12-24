@@ -18,11 +18,15 @@ if [[ ! -f "$library" ]] || [[ -n "$(find Cadence -name '*.swift' -newer "$libra
 fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-headless.XXXXXX")"
 trap 'rm -f "$work/runner" "$work/results.log"; rmdir "$work"' EXIT
-if [[ "${1:-}" == "--dictation-only" ]]; then
+if [[ "${1:-}" == "--meeting-only" ]]; then
+  suites=(CadenceTests/MeetingFollowUpTests.swift)
+  shift
+elif [[ "${1:-}" == "--dictation-only" ]]; then
   suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/TextInsertionCapabilityTests.swift)
   shift
 else
   suites=(
+    CadenceTests/MeetingFollowUpTests.swift
     CadenceTests/ScribeDraftRefinementPolicyTests.swift
     CadenceTests/DictationCoordinatorTests.swift
     CadenceTests/TextInsertionCapabilityTests.swift

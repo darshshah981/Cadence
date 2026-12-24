@@ -162,3 +162,34 @@ Matching the values cannot prove their roles, polarity, or factual accuracy.
 Use fresh human-graded examples to evaluate those separately. Synthetic
 outputs measure the decision to accept a response, not speech recognition or
 the frequency of mistakes from a live model.
+
+## Meeting follow-up from a selected transcript passage
+
+Run `bash tools/ComposeHeadless/run.sh --meeting-only --no-parallel` with
+the same derived-data setting as above. These tests use value types in
+memory. They need no recordings, microphone, model, clipboard or windows.
+
+In the optional meeting workspace, search the Transcript tab for “Friday”.
+Choose **Draft follow-up** under a block and select “We might pilot on
+Friday.” A preview asks what was decided and what remains open. It quotes
+the sentence exactly, cites the recording and block range, and identifies
+a user-applied speaker label or marks the speaker unconfirmed. Check the
+quote before choosing **Copy draft**. This does not send a message.
+
+A whole-meeting summary can lose the connection between an individual
+claim and its source. This flow starts at a transcript block and only
+includes the chosen passage. The current final transcriber can return a
+single block covering the entire recording. The range describes that block,
+without an invented time for the sentence. Live drafts and conflicting
+versions are marked. A collapsed run refers to its first source segment.
+Sentence boundaries may be imperfect, particularly in unpunctuated speech.
+Use **Show all** to inspect other passages when search filters the choices.
+
+The source is checked again against the selected note when copying. Tests
+exercise speaker edits, identical text in another meeting, repeated IDs,
+Unicode changes, recording replacement, reversion, missing metadata,
+JSON round-trip and preservation after an invalid final pass. No new fields
+are persisted. Revert this change to remove the preview and restore the
+previous final-pass checks. The meeting feature stays disabled by default.
+Window layout, keyboard navigation, VoiceOver and clipboard integration
+still need a separately authorized interactive session.

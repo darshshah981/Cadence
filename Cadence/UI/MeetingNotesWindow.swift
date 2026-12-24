@@ -131,6 +131,7 @@ struct MeetingNotesView: View {
             if let selectedNote {
                 MeetingNoteEditor(
                     note: selectedNote,
+                    currentNote: { appModel.selectedMeetingNote },
                     permissions: appModel.permissions,
                     captureState: appModel.systemAudioCaptureState,
                     captureSource: appModel.meetingCaptureSource,
@@ -549,6 +550,7 @@ private enum MeetingReportTemplate: String, CaseIterable, Identifiable {
 
 private struct MeetingNoteEditor: View {
     let note: MeetingNote
+    let currentNote: () -> MeetingNote?
     let permissions: PermissionsSnapshot
     let captureState: SystemAudioCaptureState
     let captureSource: MeetingCaptureSource
@@ -577,6 +579,8 @@ private struct MeetingNoteEditor: View {
     @State private var selectedMode: MeetingWorkspaceMode = .notes
     @State private var selectedReportTemplate: MeetingReportTemplate = .standard
     @State private var transcriptSearchText = ""
+    @State private var followUp: MeetingFollowUpSource?
+    @State private var unavailableFollowUpID: UUID?
     @State private var askQuestion = ""
     @State private var askAnswer: MeetingAskAnswer?
     @State private var isTranscriptSourceExpanded = false
@@ -627,6 +631,8 @@ private struct MeetingNoteEditor: View {
         }
         .background(FlowTheme.background)
         .onChange(of: note.id) {
+            followUp = nil
+            unavailableFollowUpID = nil
             transcriptSearchText = ""
             askQuestion = ""
             askAnswer = nil
@@ -1142,18 +1148,43 @@ private struct MeetingNoteEditor: View {
             } else {
                 LazyVStack(spacing: 8) {
                     ForEach(filteredTranscriptRuns) { run in
-                        TranscriptRunRow(
-                            run: run,
-                            speakers: note.effectiveSpeakers,
-                            highlight: transcriptSearchText,
-                            onRename: { requestRenameSpeaker(for: run) },
-                            onMerge: { targetID in
-                                guard let sourceID = run.speakerID else { return }
-                                onMergeSpeakers(sourceID, targetID)
-                            },
-                            onSplit: { requestSplitSpeaker(for: run) },
-                            onAssign: { requestAssignSpeaker(for: run) }
-                        )
+                        VStack(alignment: run.isUserSpeaker ? .trailing : .leading, spacing: 5) {
+                            TranscriptRunRow(
+                                run: run,
+                                speakers: note.effectiveSpeakers,
+                                highlight: transcriptSearchText,
+                                onRename: { requestRenameSpeaker(for: run) },
+                                onMerge: { targetID in
+                                    guard let sourceID = run.speakerID else { return }
+                                    onMergeSpeakers(sourceID, targetID)
+                                },
+                                onSplit: { requestSplitSpeaker(for: run) },
+                                onAssign: { requestAssignSpeaker(for: run) }
+                            )
+                            if let followUp, followUp.noteID == note.id, followUp.segmentID == run.id {
+                                MeetingFollowUpPanel(source: followUp, note: note, currentNote: currentNote,
+                                                     search: transcriptSearchText) {
+                                    self.followUp = nil
+                                }
+                                .id(run.id)
+                            } else {
+                                Button {
+                                    followUp = MeetingFollowUpSource(note: note, segmentID: run.id)
+                                    unavailableFollowUpID = followUp == nil ? run.id : nil
+                                } label: {
+                                    Label("Draft follow-up", systemImage: "text.quote")
+                                        .font(.system(size: 12, weight: .medium))
+                                }
+                                .buttonStyle(.borderless)
+                                .accessibilityLabel("Draft follow-up from transcript at \(run.timeDescription)")
+                                .accessibilityIdentifier("meeting-follow-up-\(run.id.uuidString)")
+                                if unavailableFollowUpID == run.id {
+                                    Text("This transcript block has no verifiable source. Choose another block.")
+                                        .font(.caption)
+                                        .foregroundStyle(FlowTheme.textSecondary)
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -2394,6 +2425,89 @@ private struct TranscriptRun: Identifiable, Equatable {
     private static func timestamp(_ seconds: TimeInterval) -> String {
         let totalSeconds = max(Int(seconds.rounded()), 0)
         return String(format: "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
+    }
+}
+
+private struct MeetingFollowUpPanel: View {
+    let source: MeetingFollowUpSource
+    let note: MeetingNote
+    let currentNote: () -> MeetingNote?
+    let search: String
+    let onClose: () -> Void
+    @State private var showAll = false
+    @State private var selected: Int?
+    @State private var feedback: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack {
+                Label("Confirm a decision", systemImage: "text.quote")
+                    .font(.headline)
+                Spacer()
+                Button("Close", action: onClose)
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Close follow-up")
+            }
+            if !source.isCurrent(in: note) {
+                Text("The transcript or speaker changed. Close this draft and select the passage again.")
+            } else if let index = selected ?? (source.passages.count == 1 ? 0 : nil),
+                      let draft = source.draft(at: index, in: note) {
+                Text(verbatim: draft)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("meeting-follow-up-preview")
+                Text("Times cover the source block. Check the quote and speaker before sharing.")
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                HStack {
+                    if source.passages.count > 1 {
+                        Button("Change passage") { selected = nil; feedback = nil }
+                            .buttonStyle(.borderless)
+                    }
+                    Spacer()
+                    MeetingInlineButton(title: "Copy draft", systemImage: "doc.on.doc", isPrimary: true,
+                                        accessibilityIdentifier: "meeting-follow-up-copy") {
+                        guard let latest = currentNote(), let verified = source.draft(at: index, in: latest) else {
+                            feedback = "Source changed. Nothing copied."
+                            return
+                        }
+                        let board = NSPasteboard.general
+                        board.clearContents()
+                        feedback = board.setString(verified, forType: .string) ? "Draft copied." : "Copy failed."
+                    }
+                }
+                if let feedback { Text(feedback).font(.caption) }
+            } else {
+                let indices = source.passageIndices(matching: showAll ? "" : search)
+                Text("Choose the passage to quote. Only that passage and its source will be included.")
+                    .font(.subheadline)
+                if indices.count < source.passages.count {
+                    Button("Show all \(source.passages.count) passages") { showAll = true }
+                        .buttonStyle(.borderless)
+                }
+                ScrollView {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        ForEach(indices, id: \.self) { index in
+                            Button { selected = index } label: {
+                                Text(verbatim: source.passages[index])
+                                    .multilineTextAlignment(.leading)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                    .padding(8)
+                                    .background(FlowTheme.background, in: RoundedRectangle(cornerRadius: 6))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityHint("Use this passage in the follow-up")
+                        }
+                    }
+                }
+                .frame(height: 180)
+            }
+        }
+        .onChange(of: search) { showAll = false }
+        .padding(14)
+        .frame(maxWidth: 580, alignment: .leading)
+        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).stroke(FlowTheme.border, lineWidth: 1))
     }
 }
 

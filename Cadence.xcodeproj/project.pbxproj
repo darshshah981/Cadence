@@ -187,6 +187,7 @@
 		8DEF97FE2B416F9A957793B6 /* refinement-independent-2026-09-30-a.json in Resources */ = {isa = PBXBuildFile; fileRef = FF934D70D2AABE188117FDFE /* refinement-independent-2026-09-30-a.json */; };
 		8F0A5AA30294845EFFCC62FE /* ScribeConversationIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA7CD8B37BBF9A612FBD69CC /* ScribeConversationIdentityTests.swift */; };
 		8F1BAB560C5A77905EA789C7 /* ScribeSelectedTextContextSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7EA58939CD54B33C040F45A /* ScribeSelectedTextContextSettingsView.swift */; };
+		8F73E197542106A1A04D9789 /* MeetingFollowUpTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3884600BBD32A66099644283 /* MeetingFollowUpTests.swift */; };
 		901C53807999651D72B0D192 /* ComposePreferenceResolverTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41CED54CB6042B37180471C4 /* ComposePreferenceResolverTests.swift */; };
 		92EA3B2209595358CCA55497 /* ComposeSelectedTextContextController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4E56E9DB1447817414531A9 /* ComposeSelectedTextContextController.swift */; };
 		92FC15C8C81AF3196473B914 /* VoiceSessionArbiter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 033B2CF865C8DF76F736802F /* VoiceSessionArbiter.swift */; };
@@ -428,6 +429,7 @@
 		360E4FE3C28269F98D58F40F /* ScribeConversationIdentityResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeConversationIdentityResolver.swift; sourceTree = "<group>"; };
 		36DCCAD2BECF88FDCBA8B4D3 /* HotkeyService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HotkeyService.swift; sourceTree = "<group>"; };
 		37031AF8A914D482FABFFD6B /* PermissionsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PermissionsService.swift; sourceTree = "<group>"; };
+		3884600BBD32A66099644283 /* MeetingFollowUpTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingFollowUpTests.swift; sourceTree = "<group>"; };
 		38903CEFC746CA9498A73960 /* ComposeSelectedTextContextTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeSelectedTextContextTests.swift; sourceTree = "<group>"; };
 		391D64621013AA39CD12A09C /* openai-independent-2026-10-02-d.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "openai-independent-2026-10-02-d.json"; sourceTree = "<group>"; };
 		3930EEBEA410BBC0249A684C /* ComposeSessionMemoryPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeSessionMemoryPreferences.swift; sourceTree = "<group>"; };
@@ -804,6 +806,7 @@
 				04BAB7FFC900DC645E0206F3 /* FoundationModelsScribeRecoveryTests.swift */,
 				7C4E7B75CF2690446DD7057A /* HUDServicesTests.swift */,
 				51D8EC088DD170378EAA03FD /* InstalledApplicationCatalogTests.swift */,
+				3884600BBD32A66099644283 /* MeetingFollowUpTests.swift */,
 				393D34EA2315483D46C808AC /* OnboardingTests.swift */,
 				04049B3A70636B3C7A88DE75 /* OnDeviceScribeGenerationTests.swift */,
 				013378DEEBCB9C96B1ED1074 /* PermissionFlowGuidanceTests.swift */,
@@ -1544,6 +1547,7 @@
 				6667621100BCD67C747ED70B /* FoundationModelsScribeRecoveryTests.swift in Sources */,
 				DAE77FD0811C32B029EEC678 /* HUDServicesTests.swift in Sources */,
 				F0B09129DE4578A72441D412 /* InstalledApplicationCatalogTests.swift in Sources */,
+				8F73E197542106A1A04D9789 /* MeetingFollowUpTests.swift in Sources */,
 				8400A573061AD8D2732981DC /* OnDeviceScribeGenerationTests.swift in Sources */,
 				8C3A810CDD019ABE9195E199 /* OnboardingTests.swift in Sources */,
 				1C8971956411096DAF40A666 /* PermissionFlowGuidanceTests.swift in Sources */,

@@ -5358,10 +5358,9 @@ final class AppModel: ObservableObject {
                 recording: recording,
                 configuration: Self.meetingCaptureTranscriptionConfiguration(from: transcriptionConfiguration)
             )
-            guard !finalSegments.isEmpty else {
+            guard applyFinalTranscriptSegments(finalSegments, noteID: noteID, recordingID: recording.id) else {
                 throw WhisperEngineError.noTranscript
             }
-            applyFinalTranscriptSegments(finalSegments, noteID: noteID, recordingID: recording.id)
             generateSummary(for: noteID, preserveSelection: true)
             analytics.track("meeting_final_transcription_completed")
         } catch {
@@ -5380,9 +5379,10 @@ final class AppModel: ObservableObject {
         _ segments: [TranscriptSegment],
         noteID: UUID,
         recordingID: UUID
-    ) {
-        guard let index = meetingNotes.firstIndex(where: { $0.id == noteID }) else { return }
-        meetingNotes[index].applyFinalSegments(segments, forRecording: recordingID)
+    ) -> Bool {
+        guard let index = meetingNotes.firstIndex(where: { $0.id == noteID }),
+              meetingNotes[index].effectiveAudioRecordings.contains(where: { $0.id == recordingID }),
+              meetingNotes[index].applyFinalSegments(segments, forRecording: recordingID) else { return false }
         if var recordings = meetingNotes[index].audioRecordings,
            let recordingIndex = recordings.firstIndex(where: { $0.id == recordingID }) {
             recordings[recordingIndex].state = .final
@@ -5395,6 +5395,7 @@ final class AppModel: ObservableObject {
         meetingNotes.remove(at: index)
         meetingNotes.insert(updatedNote, at: 0)
         persistMeetingNote(updatedNote)
+        return true
     }
 
     private func makeMeetingCaptureChunkHandler(
