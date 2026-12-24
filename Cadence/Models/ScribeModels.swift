@@ -7,6 +7,7 @@ struct ComposeHistoryDraft: Equatable, Sendable {
     /// Compose result.
     let composedText: String?
     var historyPermit: UUID? = nil
+    var isManualEdit = false
 
     var finalText: String {
         composedText ?? originalText
@@ -275,10 +276,19 @@ enum ScribeOutputPolicy {
     static func normalizedOutput(_ text: String) throws -> String {
         // Preserve the original Unicode representation: normalizing a path or
         // identifier can change its bytes even when it looks identical.
-        let normalized = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalized.isEmpty else {
+        try validatedText(text.trimmingCharacters(in: .whitespacesAndNewlines))
+    }
+
+    /// Preserve indentation and terminal newlines entered by the user.
+    static func validatedManualEdit(_ text: String) throws -> String {
+        guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
             throw ScribeProviderError.emptyResult
         }
+        return try validatedText(text)
+    }
+
+    private static func validatedText(_ normalized: String) throws -> String {
+        guard !normalized.isEmpty else { throw ScribeProviderError.emptyResult }
         guard normalized.utf8.count <= maximumUTF8Bytes else {
             throw ScribeProviderError.resultTooLarge
         }

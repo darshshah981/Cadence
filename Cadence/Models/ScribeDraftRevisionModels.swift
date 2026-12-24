@@ -13,6 +13,7 @@ struct ScribeDraftRevisionOrigin: Equatable, Sendable {
 enum ScribeDraftRevisionSource: Equatable, Sendable {
     case originalGeneration
     case voiceRefinement
+    case manualEdit
 }
 
 /// A revision utterance is deliberately distinct from the original spoken

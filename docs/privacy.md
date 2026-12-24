@@ -18,6 +18,10 @@ When an editor exposes its selection range, Cadence checks the original field an
 
 **Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
 
+## Editing a Compose draft
+
+**Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. An explicit voice refinement can use the edited text in the local drafting model.
+
 ## Pausing dictation history
 
 **Settings → Privacy → Save dictation history** starts on to preserve existing behavior. Switch it off to stop adding Dictation and ordinary Compose results to the saved archive. Prior history remains visible, searchable and exportable. Turning saving off also clears the temporary original words from the last saved dictation. Enabling saving again applies to new recordings. An action started while saving was off, or interrupted by switching saving off, cannot become eligible through retry, refinement or a later change of preference.

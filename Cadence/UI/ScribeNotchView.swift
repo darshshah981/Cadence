@@ -84,8 +84,35 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var screenDraftPhase: ComposeScreenDraftReviewPhase = .idle
     @Published private(set) var isInspectingSource = false
     @Published private(set) var isInspectingFacts = false
+    @Published private(set) var editableDraft: ScribeDraftVersion?
+    @Published private(set) var editingID: UUID?
+    var onSaveEdit: ((UUID, String) -> Bool)?
+
+    func updateEditableDraft(_ version: ScribeDraftVersion?) {
+        if let id = editingID, id != version?.id { endEditing(id) }
+        editableDraft = version
+    }
+
+    func beginEditing(_ id: UUID) {
+        guard !isInspectingContext, showsRefinementActions, editableDraft?.id == id else { return }
+        editingID = id
+        onInteractionAvailabilityChanged?(allowsInteraction)
+    }
+
+    func endEditing(_ id: UUID) {
+        guard editingID == id else { return }
+        editingID = nil
+        onInteractionAvailabilityChanged?(allowsInteraction)
+    }
+
+    func saveEdit(_ text: String, id: UUID) -> Bool {
+        guard editingID == id, editableDraft?.id == id, onSaveEdit?(id, text) == true else { return false }
+        endEditing(id)
+        return true
+    }
+
     var isInspectingContext: Bool {
-        isInspectingSource || isInspectingFacts || screenDraftPhase != .idle
+        editingID != nil || isInspectingSource || isInspectingFacts || screenDraftPhase != .idle
     }
     var permitsReviewedInsertion: Bool {
         !insertionOutcomeUncertain
@@ -291,6 +318,7 @@ final class ScribeNotchViewModel: ObservableObject {
         guard next != presentation else { return }
         transitionTask?.cancel()
         transitionTask = nil
+        if next.content == .hidden { updateEditableDraft(nil) }
         if next.pill == .listening {
             feedbackTask?.cancel()
             feedbackTask = nil
@@ -345,6 +373,7 @@ final class ScribeNotchViewModel: ObservableObject {
         feedbackTask = nil
         presentation = ScribeNotchPresentation(content: .hidden, pill: .hidden)
         completedResult = nil
+        updateEditableDraft(nil)
         isRefining = false
         onInteractionAvailabilityChanged?(false)
         surfaceSize = collapsedSize
@@ -583,6 +612,73 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 }
 
+private struct ScribeInlineDraftEditor: View {
+    let version: ScribeDraftVersion
+    let onSave: (String) -> Bool
+    let onCancel: () -> Void
+    @State private var text: String
+    @State private var failed = false
+    @FocusState private var focused: Bool
+
+    init(version: ScribeDraftVersion, onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
+        self.version = version
+        self.onSave = onSave
+        self.onCancel = onCancel
+        _text = State(initialValue: version.text)
+    }
+
+    private var validationMessage: String? {
+        if failed { return "Draft changed. Cancel and reopen." }
+        do {
+            _ = try ScribeOutputPolicy.validatedManualEdit(text)
+            return nil
+        } catch ScribeProviderError.emptyResult {
+            return "Enter some text"
+        } catch ScribeProviderError.resultTooLarge {
+            return "Shorten to 64 KB"
+        } catch {
+            return "Remove control characters"
+        }
+    }
+
+    var body: some View {
+        let warning = validationMessage
+        VStack(spacing: 6) {
+            TextEditor(text: $text)
+                .font(.system(size: 13))
+                .foregroundStyle(FlowTheme.textPrimary)
+                .scrollContentBackground(.hidden)
+                .autocorrectionDisabled()
+                .focused($focused)
+                .padding(4)
+                .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
+                .accessibilityLabel("Edit Compose draft")
+                .accessibilityIdentifier("scribe-inline-editor")
+            HStack(spacing: 10) {
+                Text(warning ?? "Local edit")
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .lineLimit(2)
+                Spacer(minLength: 0)
+                Button("Cancel", action: onCancel)
+                    .accessibilityIdentifier("scribe-cancel-edit")
+                Button("Save edit") { failed = !onSave(text) }
+                    .fontWeight(.semibold)
+                    .foregroundStyle(FlowTheme.accent)
+                    .disabled(warning != nil)
+                    .accessibilityHint("Return to review without inserting")
+                    .accessibilityIdentifier("scribe-save-edit")
+            }
+            .font(.system(size: 11))
+            .buttonStyle(.plain)
+            .frame(minHeight: 26)
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 9)
+        .onAppear { focused = true }
+        .onExitCommand(perform: onCancel)
+    }
+}
+
 struct ScribeNotchView: View {
     @ObservedObject var model: ScribeNotchViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -680,7 +776,14 @@ struct ScribeNotchView: View {
                         .frame(height: ScribeNotchGeometry.hardwareNotchContentInset)
                         .accessibilityHidden(true)
                 }
-                if model.screenDraftPhase != .idle {
+                if let version = model.editableDraft, model.editingID == version.id {
+                    ScribeInlineDraftEditor(version: version) { text in
+                        model.saveEdit(text, id: version.id)
+                    } onCancel: {
+                        model.endEditing(version.id)
+                    }
+                    .id(version.id)
+                } else if model.screenDraftPhase != .idle {
                     screenDraftCanvas
                 } else if case .transcribing = model.presentation.content {
                     transcribingCanvas
@@ -828,6 +931,16 @@ struct ScribeNotchView: View {
                 .id(model.statusText)
                 .transition(.opacity.combined(with: .scale(scale: 0.96)))
             Spacer(minLength: 8)
+            if model.showsRefinementActions, let version = model.editableDraft {
+                Button { model.beginEditing(version.id) } label: {
+                    Label("Edit", systemImage: "pencil")
+                        .font(.system(size: 11, weight: .semibold))
+                        .frame(height: 28)
+                }
+                .buttonStyle(.plain)
+                .help("Edit this draft locally without generating it again")
+                .accessibilityIdentifier("scribe-edit-draft")
+            }
             if model.canUseScreenContext {
                 Button("Use screen") { model.onBeginScreenDraft?() }
                     .font(.system(size: 10, weight: .medium))

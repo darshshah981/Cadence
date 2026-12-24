@@ -1406,6 +1406,35 @@ final class ScribeCoordinator {
         }
     }
 
+    var editableDraft: ScribeDraftVersion? {
+        guard case .reviewing(let result) = state, result == reviewedResult,
+              !isStarting, !isRefining, !isTranscriptOnly, !insertionOutcomeUncertain,
+              !isSelectedTextRewriteAction, !usesSelectedTextContext, !isPersistentMemoryCommandAction,
+              activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
+              let session = draftRevisionSession, session.origin.actionID == result.requestID,
+              session.origin.captureID == activeCapture?.id,
+              session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
+        return session.currentVersion
+    }
+
+    /// A user edit is an explicit local revision. It has no spoken instruction
+    /// or provider binding, and grants no insertion or transmission authority.
+    func editReviewedDraft(_ text: String, baseVersionID: UUID) throws {
+        guard editableDraft?.id == baseVersionID, let session = draftRevisionSession else {
+            throw ScribeDraftRevisionError.staleCompletion
+        }
+        try validateRevisionOrigin(session.origin)
+        let updated = try draftRevisionStore.edit(text, in: session, baseVersionID: baseVersionID)
+        guard updated.currentVersion.id != baseVersionID else { return }
+        cancelOutstandingGeneration()
+        comparison = nil
+        lastRefinementInstruction = nil
+        applyRevision(updated, literals: exactLiterals, binding: nil)
+        failure = nil
+        providerFailure = nil
+        if let reviewedResult { state = .reviewing(reviewedResult) }
+    }
+
     func undoRefinement() {
         guard canUndoRefinement, ensureMemoryDraftAuthorization(), let session = draftRevisionSession,
               let restored = try? draftRevisionStore.undo(sessionID: session.id, origin: session.origin) else { return }
@@ -1667,15 +1696,21 @@ final class ScribeCoordinator {
                                 binding: ScribeProviderResultBinding?, compare: Bool = false) throws {
         let validated = try ScribeDraftRefinementPolicy.validateOutput(output, for: request)
         let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
+        applyRevision(session, literals: request.exactLiterals, binding: binding)
+        if compare { comparison = ScribeDraftComparison(session: session, versionID: session.currentVersion.id) }
+        finishRefinement(failure: nil)
+    }
+
+    private func applyRevision(_ session: ScribeDraftRevisionSession, literals: [ScribeExactLiteral],
+                               binding: ScribeProviderResultBinding?) {
         draftRevisionSession = session
-        let outputBytes = Data(validated.utf8)
-        exactLiterals = request.exactLiterals.filter { outputBytes.range(of: Data($0.value.utf8)) != nil }
+        let text = session.currentVersion.text
+        let outputBytes = Data(text.utf8)
+        exactLiterals = literals.filter { outputBytes.range(of: Data($0.value.utf8)) != nil }
         revisionLiterals[session.currentVersion.id] = exactLiterals
         let retainedVersions = Set(session.versions.map(\.id))
         revisionLiterals = revisionLiterals.filter { retainedVersions.contains($0.key) }
-        reviewedResult = ScribeResult(requestID: session.origin.actionID, text: validated, binding: binding)
-        if compare { comparison = ScribeDraftComparison(session: session, versionID: session.currentVersion.id) }
-        finishRefinement(failure: nil)
+        reviewedResult = ScribeResult(requestID: session.origin.actionID, text: text, binding: binding)
     }
 
     private func handleRefinementFailure(_ error: Error) {
@@ -1916,7 +1951,8 @@ final class ScribeCoordinator {
             requestID: reviewedResult.requestID,
             originalText: literalTranscript,
             composedText: isTranscriptOnly ? nil : reviewedResult.text,
-            historyPermit: recordingHistoryPermit
+            historyPermit: recordingHistoryPermit,
+            isManualEdit: draftRevisionSession?.currentVersion.source == .manualEdit
         )
     }
 

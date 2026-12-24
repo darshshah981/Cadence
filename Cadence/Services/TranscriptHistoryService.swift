@@ -137,9 +137,9 @@ enum TranscriptHistoryPolicy {
         existing history: [TranscriptHistoryItem],
         createdAt: Date = .now
     ) -> TranscriptHistoryItem? {
-        let finalText = draft.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let finalText = draft.isManualEdit ? draft.finalText : draft.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
         let originalText = draft.originalText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !finalText.isEmpty, !originalText.isEmpty else { return nil }
+        guard !finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !originalText.isEmpty else { return nil }
 
         return TranscriptHistoryItem(
             id: draft.requestID,

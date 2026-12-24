@@ -4594,6 +4594,7 @@ final class AppModel: ObservableObject {
             reviewNotice = nil
         }
         updateScribeComparison()
+        scribeNotchWindowController.viewModel.updateEditableDraft(scribeCoordinator.editableDraft)
         scribeNotchWindowController.viewModel.updateRefinement(
             canRefineReviewedDraft: scribeCoordinator.canRefineReviewedDraft,
             canUndoRefinement: scribeCoordinator.canUndoRefinement,
@@ -4803,6 +4804,15 @@ final class AppModel: ObservableObject {
         }
 
         let notchViewModel = scribeNotchWindowController.viewModel
+        notchViewModel.onSaveEdit = { [weak self] id, text in
+            guard let self else { return false }
+            do {
+                try self.scribeCoordinator.editReviewedDraft(text, baseVersionID: id)
+                return true
+            } catch {
+                return false
+            }
+        }
         notchViewModel.onBeginScreenDraft = { [weak self] in
             guard let self,
                   let candidate = self.scribeCoordinator.screenContextReviewCandidate,

@@ -72,10 +72,23 @@ final class ScribeDraftRevisionStore {
             throw ScribeDraftRevisionError.staleCompletion
         }
 
+        return append(to: session, text: refinedDraft, source: .voiceRefinement, instruction: token.instruction)
+    }
+
+    func edit(_ text: String, in session: ScribeDraftRevisionSession, baseVersionID: UUID) throws -> ScribeDraftRevisionSession {
+        let current = try self.session(id: session.id, origin: session.origin)
+        guard current.currentVersion.id == baseVersionID else { throw ScribeDraftRevisionError.staleCompletion }
+        let validated = try ScribeOutputPolicy.validatedManualEdit(text)
+        guard !validated.utf8.elementsEqual(current.currentVersion.text.utf8) else { return current }
+        return append(to: current, text: validated, source: .manualEdit, instruction: nil)
+    }
+
+    private func append(to session: ScribeDraftRevisionSession, text: String, source: ScribeDraftRevisionSource,
+                        instruction: ScribeDraftRevisionInstruction?) -> ScribeDraftRevisionSession {
         var versions = Array(session.versions.prefix(session.currentVersionIndex + 1))
         versions.append(.init(
-            id: UUID(), ordinal: versions.last!.ordinal + 1, text: refinedDraft,
-            source: .voiceRefinement, revisionInstruction: token.instruction
+            id: UUID(), ordinal: versions.last!.ordinal + 1, text: text,
+            source: source, revisionInstruction: instruction
         ))
         if versions.count > maximumVersionsPerSession {
             versions.removeFirst(versions.count - maximumVersionsPerSession)

@@ -3161,6 +3161,52 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func inlineCorrectionIsLocalVersionedAndNeverInsertsDuringEditing() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
+        let engine = RefinementSequenceEngine(texts: ["Tell Maya the preview is ready."])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let initial = try #require(coordinator.editableDraft)
+        let model = ScribeNotchViewModel()
+        model.setReducedMotion(true)
+        model.updateEditableDraft(initial)
+        model.apply(.project(state: coordinator.state, literalTranscript: coordinator.literalTranscript, failureMessage: nil))
+        model.onSaveEdit = { id, text in
+            do {
+                try coordinator.editReviewedDraft(text, baseVersionID: id)
+                return true
+            } catch { return false }
+        }
+        model.beginEditing(initial.id)
+        #expect(!model.permitsReviewedInsertion)
+        #expect(ScribeReviewKeyboardPolicy.commands(for: model.presentation.content,
+                                                   isInspectingSource: model.isInspectingContext).isEmpty)
+        let corrected = "  Maya, the revised preview is ready.\n"
+        let saved = model.saveEdit(corrected, id: initial.id)
+        #expect(saved && model.editingID == nil)
+        let edited = try #require(coordinator.editableDraft)
+        #expect(edited.source == .manualEdit && edited.revisionInstruction == nil)
+        #expect(coordinator.reviewedHistoryDraft()?.originalText == "Tell Maya the preview is ready.")
+        let history = try #require(coordinator.reviewedHistoryDraft())
+        #expect(TranscriptHistoryPolicy.historyItem(for: history, existing: [])?.text == corrected)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(throws: ScribeDraftRevisionError.staleCompletion) {
+            try coordinator.editReviewedDraft("Stale", baseVersionID: initial.id)
+        }
+        coordinator.toggleComparison(versionID: edited.id)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == initial.text)
+        coordinator.undoRefinement()
+        #expect(coordinator.takeReviewedDraftForCopy() == initial.text)
+        try coordinator.editReviewedDraft(corrected, baseVersionID: initial.id)
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == [corrected])
+        #expect(await provider.requests.count == 1)
+        model.resetImmediately()
+    }
+
+    @Test
     func voiceRefinementUsesPinnedVersionAndKeepsOriginalSpeechInHistory() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready.", "Hi Maya, the preview is ready whenever you have a moment."])
         let engine = RefinementSequenceEngine(texts: ["Tell Maya the preview is ready.", "Make that warmer."])
