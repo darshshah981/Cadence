@@ -115,6 +115,16 @@ struct ScribeDraftComparison: Equatable, Sendable {
     let previous: [Run]
     let current: [Run]
     let highlightsChanges: Bool
+    let canRestoreFigures: Bool
+
+    // Cache availability only. Build the editable text from the active
+    // comparison on demand, without retaining another copy in review.
+    func restoringFigures() -> String? {
+        guard canRestoreFigures else { return nil }
+        return ScribeFigureRestoration.previous(shorterOpening: false).merge(
+            previous: previous.map(\.text).joined(), current: current.map(\.text).joined()
+        )
+    }
 
     struct Change: Equatable, Identifiable, Sendable {
         let id: Int
@@ -166,6 +176,13 @@ struct ScribeDraftComparison: Equatable, Sendable {
     private init(versionID: UUID, source: Source, earlier old: String, current new: String) {
         self.versionID = versionID
         self.source = source
+        if source != .transcript, old.utf8.count <= 8192, new.utf8.count <= 8192,
+           old.contains(where: \.isNumber), new.contains(where: \.isNumber),
+           let merged = ScribeFigureRestoration.previous(shorterOpening: false).merge(previous: old, current: new) {
+            canRestoreFigures = !merged.utf8.elementsEqual(new.utf8)
+        } else {
+            canRestoreFigures = false
+        }
         // Keep interactive costs bounded even for completely unrelated versions.
         guard let left = Self.tokens(old), let right = Self.tokens(new),
               let edits = Self.edits(left, right) else {

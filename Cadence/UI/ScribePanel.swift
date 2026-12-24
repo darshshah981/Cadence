@@ -863,6 +863,7 @@ struct ScribeRevisionReview: View {
 
     var editableID: UUID? = nil
     var onReview: ((Set<Int>, ScribeDraftComparison) -> Void)? = nil
+    var onReviewFigures: ((ScribeDraftComparison) -> Void)? = nil
 
     private var active: ScribeDraftComparison? {
         guard let comparison, comparison.versionID == options.versionID,
@@ -947,6 +948,19 @@ struct ScribeRevisionReview: View {
                     Button("Hide comparison") { onToggle?(options.versionID, active.source) }
                         .buttonStyle(.plain)
                         .font(.caption.weight(.semibold))
+                }
+                if active.versionID == editableID, active.canRestoreFigures, let onReviewFigures {
+                    Button {
+                        onReviewFigures(active)
+                    } label: {
+                        Label("Review earlier numbers", systemImage: "number")
+                            .font(.caption.weight(.semibold))
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(FlowTheme.accent)
+                    .help("Preview this draft with the numbers from the compared draft. Other wording stays the same.")
+                    .accessibilityHint("Opens a local preview. Save edit to keep the earlier numbers.")
+                    .accessibilityIdentifier("scribe-review-earlier-numbers")
                 }
                 if active.versionID == editableID, !active.changes.isEmpty, let onReview {
                     ScribeChangePicker(comparison: active) { onReview($0, active) }

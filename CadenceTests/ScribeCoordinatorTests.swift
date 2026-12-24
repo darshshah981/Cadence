@@ -3574,6 +3574,52 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func cloudDraftReviewsEarlierNumbersLocallyAcrossReorderedSentences() async throws {
+        let first = "Hi Jo. Seats: 12. Price: $1,250.50. Thanks."
+        let current = "Hi Jo. Price: $900. Seats: 8. Please reply."
+        let merged = "Hi Jo. Price: $1,250.50. Seats: 12. Please reply."
+        let provider = RefinementSequenceProvider(outputs: [first])
+        let action = ScribeProviderActionSnapshot(provider: provider, destination: .openAIDirect)
+        let fixture = ScribeCoordinatorFixture(providerActionResolver: { action })
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let initial = try #require(coordinator.editableDraft)
+        try coordinator.editReviewedDraft(current, baseVersionID: initial.id)
+        let edited = try #require(coordinator.editableDraft)
+        #expect(!coordinator.canRefineReviewedDraft)
+        coordinator.toggleComparison(versionID: edited.id)
+        let comparison = try #require(coordinator.comparison)
+        let model = ScribeNotchViewModel()
+        model.setReducedMotion(true)
+        model.onBeginEdit = { coordinator.authorizeDraftEdit(baseVersionID: $0) }
+        model.onSaveEdit = { id, text in
+            do { try coordinator.editReviewedDraft(text, baseVersionID: id); return true }
+            catch { return false }
+        }
+        model.updateEditableDraft(edited)
+        model.apply(.project(state: coordinator.state, literalTranscript: coordinator.literalTranscript, failureMessage: nil))
+        model.updateComparison(options: coordinator.comparisonOptions, comparison: comparison)
+        model.reviewFigures(from: comparison)
+        let proposal = try #require(model.proposedEdit)
+        #expect(proposal == merged && !model.permitsReviewedInsertion)
+        #expect(coordinator.reviewedResult?.text == current)
+        #expect(model.saveEdit(proposal, id: edited.id))
+        #expect(coordinator.reviewedResult?.text == merged)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == current)
+        coordinator.toggleComparison(versionID: edited.id, source: .transcript)
+        let transcript = try #require(coordinator.comparison)
+        #expect(!transcript.canRestoreFigures)
+        model.updateComparison(options: coordinator.comparisonOptions, comparison: transcript)
+        model.reviewFigures(from: comparison)
+        #expect(model.editingID == nil && model.proposedEdit == nil)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        model.resetImmediately()
+    }
+
+    @Test
     func restoreSelectedChangesPreviewsOnlyTheRequestedAmount() async throws {
         let first = "Hi Maya, the budget is $42.50 for Friday."
         let current = "Hello Maya, the budget is $76.25 for Monday."

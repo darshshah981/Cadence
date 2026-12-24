@@ -62,6 +62,18 @@ The headless cases cover speech routing, stale controls, cancellations, undo, co
 
 ## Restore figures across revisions
 
+The Compose notch offers **Review earlier numbers** in an editable draft
+comparison when a matching set of figures differs. The action opens an
+inline preview. Saving it creates a manual revision. Cancel leaves the
+review intact. A comparison against the raw transcript never offers this
+action. For the headless replay, use
+`--no-parallel --filter cloudDraftReviewsEarlierNumbersLocallyAcrossReorderedSentences`.
+It uses a simulated OpenAI destination and the production review model.
+No app, credentials or network access are needed. The replay checks that
+the price and seat count follow their labels across reordered sentences,
+that Undo recovers the complete latest draft and that a stale comparison
+cannot open an edit after switching to the transcript.
+
 In a local draft with two accepted versions, choose Refine and say “Keep the exact numbers from the last version, use the shorter opening, and show me what changed.” A shorter form is “Restore the figures from the previous draft.” The result opens in comparison view. It still needs review before insertion. Undo returns to the exact version immediately preceding the merge.
 
 | Version | Synthetic example |

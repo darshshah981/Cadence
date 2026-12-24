@@ -22,6 +22,13 @@ When an editor exposes its selection range, Cadence checks the original field an
 
 **Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. An explicit voice refinement can use the edited text in the local drafting model.
 
+In the Compose notch, choose **Show changes** or select an earlier draft
+under **Earlier drafts**. When the numbers can be matched, **Review earlier
+numbers** opens a local edit with the earlier figures and current wording.
+This works on editable drafts from cloud providers too. No new writing
+request is sent. Choose **Save edit** to keep the preview or **Cancel** to
+discard it. The original transcript is excluded from this shortcut.
+
 When local voice refinement is available, say “Restore figures from draft
 two” to bring back the numbers from an earlier draft while keeping newer
 wording. Cadence matches sentences by the text around the numbers. Each

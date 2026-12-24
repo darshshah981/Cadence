@@ -91,12 +91,23 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var editingID: UUID?
     private(set) var proposedEdit: String?
 
-    func reviewChanges(_ selection: Set<Int>, from displayed: ScribeDraftComparison) {
+    private func activeComparison(for displayed: ScribeDraftComparison) -> ScribeDraftComparison? {
         guard !isInspectingContext, showsDraftActions,
               let active = comparison, active.versionID == displayed.versionID,
               active.source == displayed.source, editableDraft?.id == active.versionID,
-              comparisonOptions?.allows(active.source) == true,
+              comparisonOptions?.allows(active.source) == true else { return nil }
+        return active
+    }
+
+    func reviewChanges(_ selection: Set<Int>, from displayed: ScribeDraftComparison) {
+        guard let active = activeComparison(for: displayed),
               let proposed = active.restoring(selection) else { return }
+        beginEditing(active.versionID, proposal: proposed)
+    }
+
+    func reviewFigures(from displayed: ScribeDraftComparison) {
+        guard let active = activeComparison(for: displayed),
+              let proposed = active.restoringFigures() else { return }
         beginEditing(active.versionID, proposal: proposed)
     }
     var onBeginEdit: ((UUID) -> Bool)?
@@ -1184,7 +1195,8 @@ struct ScribeNotchView: View {
                         if let options = model.comparisonOptions, model.showsDraftActions {
                             ScribeRevisionReview(options: options, comparison: model.comparison,
                                                  text: model.displayedResult, onToggle: model.onToggleComparison,
-                                                 editableID: model.editableDraft?.id, onReview: model.reviewChanges)
+                                                 editableID: model.editableDraft?.id, onReview: model.reviewChanges,
+                                                 onReviewFigures: model.reviewFigures)
                         } else {
                             Text(model.displayedResult)
                         }
