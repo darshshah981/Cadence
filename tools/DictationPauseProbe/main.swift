@@ -21,6 +21,8 @@ struct DictationPauseProbe {
             }
         }
         let first = try samples("start.pcm") + [Float](repeating: 0, count: 8_000)
+        let long = CommandLine.arguments.last == "long"
+        if long && !(192_001...480_000).contains(first.count) { exit(2) }
         let last = try samples("end.pcm")
         let engine = WhisperKitTranscriptionEngine()
         let clock = ContinuousClock()
@@ -65,7 +67,9 @@ struct DictationPauseProbe {
                         if result.reusedPreview { hits += 1 }
                     }
                 }
-                if pair[0] != pair[1] || (correction && !pair[0].lowercased().contains("friday")) { mismatches += 1 }
+                let text = pair[0].lowercased()
+                if pair[0] != pair[1] || (correction && !text.contains("friday"))
+                    || (long && (!text.contains("budget") || !text.contains("thursday"))) { mismatches += 1 }
             }
             for index in 0...1 {
                 let sorted = timings[index].sorted()

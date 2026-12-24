@@ -6,7 +6,13 @@ products="$derived/Build/Products/Debug"
 work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-pause.XXXXXX")"
 model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whisperkit-coreml/openai_whisper-base.en"
 [[ -d "$model/TextDecoder.mlmodelc" ]] || { echo "Install the Base English model in Cadence first." >&2; exit 2; }
-say -o "$work/start.wav" --data-format=LEI16@16000 "Please schedule the project review for Thursday afternoon."
+phrase="Please schedule the project review for Thursday afternoon."
+case "${2:-short}" in
+  long) phrase="Before we invite the whole team, I would like to review the budget with Maya and confirm the launch date. The updated schedule should leave enough time for accessibility testing. $phrase" ;;
+  short) ;;
+  *) echo "Choose short or long." >&2; exit 2 ;;
+esac
+say -o "$work/start.wav" --data-format=LEI16@16000 "$phrase"
 say -o "$work/end.wav" --data-format=LEI16@16000 "Actually, make that Friday morning."
 python3 - "$work" <<'PY'
 from pathlib import Path
@@ -24,4 +30,4 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   tools/DictationPauseProbe/main.swift \
   "$products/Cadence Debug.app/Contents/MacOS/Cadence Debug.debug.dylib" -o "$work/probe"
-"$work/probe" "$work" "${1:-100}"
+"$work/probe" "$work" "${1:-100}" "${2:-short}"

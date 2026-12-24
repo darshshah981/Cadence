@@ -22,6 +22,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private struct EarlyDecode {
         let id = UUID()
         let audio: [Float]
+        let inputCount: Int
+        let leadingFrames: Int
         let configuration: TranscriptionConfiguration
         let task: Task<String, Error>
     }
@@ -152,9 +154,18 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     func previewTranscript() async -> PreviewTranscript? {
         // Never start a model download or repeatedly decode an unbounded
         // recording for an optional preview. Decode only on a warm pipeline.
-        guard configuration.livePreviewEnabled, (8_000...192_000).contains(samples.count),
+        let rate = Int(WhisperKit.sampleRate)
+        guard configuration.livePreviewEnabled, !includeAudioWindows,
+              (rate / 2...rate * 30).contains(samples.count),
               injectedDecode != nil || pipeline != nil, !Task.isCancelled else { return nil }
-        let audio = TranscriptionAudioPreprocessor.preprocess(samples, configuration: configuration)
+        // Beyond twelve seconds, allow at most one pass per five seconds
+        // of new audio. Never substitute a tail-only decode for the full clip.
+        if samples.count > rate * 12, let existing = earlyDecode,
+           existing.configuration == configuration, samples.count != existing.inputCount,
+           samples.count - existing.inputCount < rate * 5 { return nil }
+        let (audio, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            samples, configuration: configuration
+        )
         guard !audio.isEmpty else { return nil }
         let owner = sessionID
         let candidate: EarlyDecode
@@ -171,7 +182,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 guard let self else { throw CancellationError() }
                 return try await self.decode(audio, settings: settings).text
             }
-            candidate = EarlyDecode(audio: audio, configuration: settings, task: task)
+            candidate = EarlyDecode(audio: audio, inputCount: samples.count, leadingFrames: leadingFrames,
+                                    configuration: settings, task: task)
             earlyDecode = candidate
         }
         guard let text = try? await candidate.task.value, !text.isEmpty,
@@ -227,9 +239,20 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             : metrics.duration
 
         let preprocessStartedAt = Date()
-        let (processedSamples, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
-            samples, configuration: configuration
-        )
+        let processedSamples: [Float]
+        let leadingFrames: Int
+        if let candidate, candidate.configuration == configuration,
+           TranscriptionAudioPreprocessor.preservesTrimmedInput(
+               samples, originalCount: candidate.inputCount,
+               retainedEnd: candidate.leadingFrames + candidate.audio.count
+           ) {
+            processedSamples = candidate.audio
+            leadingFrames = candidate.leadingFrames
+        } else {
+            (processedSamples, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
+                samples, configuration: configuration
+            )
+        }
         let preprocessElapsed = Date().timeIntervalSince(preprocessStartedAt)
         guard !processedSamples.isEmpty else {
             throw WhisperEngineError.emptyAudio

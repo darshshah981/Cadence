@@ -26,26 +26,37 @@ enum TranscriptionAudioPreprocessor {
         return (processed, leadingFrames)
     }
 
+    /// The capture buffer is append-only within a session. When trimming
+    /// already removed the end (including its padding), extending a fully
+    /// zero trailing window with zeros leaves both trim scans and gain intact.
+    static func preservesTrimmedInput(
+        _ samples: [Float], originalCount: Int, retainedEnd: Int
+    ) -> Bool {
+        if samples.count == originalCount { return true }
+        guard originalCount >= silenceWindowSize, originalCount < samples.count,
+              retainedEnd < originalCount else { return false }
+        return samples[(originalCount - silenceWindowSize)...].allSatisfy { $0 == 0 }
+    }
+
     private static func trimSilence(in samples: [Float], leadingFrames: inout Int) -> [Float] {
         guard samples.count > silenceWindowSize else { return samples }
 
-        let amplitudes = samples.map { abs($0) }
         var startIndex = 0
         var endIndex = samples.count
 
-        var leadingWindowSum: Float = amplitudes.prefix(silenceWindowSize).reduce(0, +)
+        var leadingWindowSum: Float = samples.prefix(silenceWindowSize).reduce(0) { $0 + abs($1) }
         var index = 0
-        while index + silenceWindowSize <= amplitudes.count {
+        while index + silenceWindowSize <= samples.count {
             let average = leadingWindowSum / Float(silenceWindowSize)
             if average >= silenceThreshold {
                 startIndex = max(0, index - trimPaddingSamples)
                 break
             }
 
-            let outgoing = amplitudes[index]
+            let outgoing = abs(samples[index])
             let incomingIndex = index + silenceWindowSize
-            if incomingIndex < amplitudes.count {
-                leadingWindowSum += amplitudes[incomingIndex] - outgoing
+            if incomingIndex < samples.count {
+                leadingWindowSum += abs(samples[incomingIndex]) - outgoing
             }
             index += 1
             startIndex = samples.count
@@ -55,8 +66,8 @@ enum TranscriptionAudioPreprocessor {
             return samples
         }
 
-        var trailingWindowSum: Float = amplitudes.suffix(silenceWindowSize).reduce(0, +)
-        index = amplitudes.count - silenceWindowSize
+        var trailingWindowSum: Float = samples.suffix(silenceWindowSize).reduce(0) { $0 + abs($1) }
+        index = samples.count - silenceWindowSize
         while index >= 0 {
             let average = trailingWindowSum / Float(silenceWindowSize)
             if average >= silenceThreshold {
@@ -65,7 +76,7 @@ enum TranscriptionAudioPreprocessor {
             }
 
             if index > 0 {
-                trailingWindowSum += amplitudes[index - 1] - amplitudes[index + silenceWindowSize - 1]
+                trailingWindowSum += abs(samples[index - 1]) - abs(samples[index + silenceWindowSize - 1])
             }
             index -= 1
             endIndex = 0
@@ -80,7 +91,8 @@ enum TranscriptionAudioPreprocessor {
     }
 
     private static func normalizeAudio(_ samples: [Float]) -> [Float] {
-        guard let peak = samples.map({ abs($0) }).max(), peak > 0.0001 else {
+        let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
+        guard peak > 0.0001 else {
             return samples
         }
 

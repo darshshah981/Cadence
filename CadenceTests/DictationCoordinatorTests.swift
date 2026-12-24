@@ -1498,6 +1498,71 @@ struct DictationEarlyDecodeTests {
         duration: 1, frameCount: 16_000, sampleRate: 16_000, speechDetected: true,
         speechFrameCount: 12_000, peakLevel: 0.5
     )
+    @Test
+    func appendedSilenceRequiresTrimPaddingAndAnUnchangedTrailingWindow() {
+        let prefix = [Float](repeating: 0.3, count: 12_000)
+        let settings = TranscriptionConfiguration()
+        for padding in [0, 159, 160, 2_399, 2_400, 2_560, 4_000] {
+            let samples = prefix + [Float](repeating: 0, count: padding)
+            let prior = TranscriptionAudioPreprocessor.preprocessWithOffset(samples, configuration: settings)
+            let end = prior.leadingFrames + prior.samples.count
+            let extended = samples + [Float](repeating: 0, count: 800)
+            let reusable = TranscriptionAudioPreprocessor.preservesTrimmedInput(
+                extended, originalCount: samples.count, retainedEnd: end)
+            if reusable {
+                let full = TranscriptionAudioPreprocessor.preprocessWithOffset(extended, configuration: settings)
+                #expect(prior.samples == full.samples)
+                #expect(prior.leadingFrames == full.leadingFrames)
+            }
+            if padding == 4_000 { #expect(reusable) }
+            if padding < 2_400 { #expect(!reusable) }
+            #expect(!TranscriptionAudioPreprocessor.preservesTrimmedInput(
+                extended + [0.00001], originalCount: samples.count, retainedEnd: end))
+            #expect(!TranscriptionAudioPreprocessor.preservesTrimmedInput(
+                extended, originalCount: samples.count, retainedEnd: samples.count))
+        }
+    }
+
+    @Test
+    func longPauseWorkIsPacedAndCannotDiscardNewAudio() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        func append(_ seconds: Int, _ level: Float) async {
+            let count = seconds * 16_000
+            await engine.appendAudio(.init(samples: Array(repeating: level, count: count),
+                                           frameCount: count, sampleRate: 16_000))
+        }
+        await append(13, 0.2)
+        #expect(await engine.previewTranscript()?.composedText == "Early draft")
+        await append(1, 0.4)
+        #expect(await engine.previewTranscript() == nil)
+        await append(5, 0.6)
+        #expect(await engine.previewTranscript()?.composedText == "Final correction")
+        await append(12, 0.8)
+        #expect(await engine.previewTranscript() == nil)
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(!result.reusedPreview)
+        #expect(await spy.count == 3)
+    }
+
+    @Test(arguments: [false, true])
+    func longPauseMayReuseOnlyTheCompleteRecording(correction: Bool) async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        let audio = [Float](repeating: 0.4, count: 312_000) + [Float](repeating: 0, count: 8_000)
+        await engine.appendAudio(.init(samples: audio, frameCount: audio.count, sampleRate: 16_000))
+        #expect(await engine.previewTranscript() != nil)
+        await engine.appendAudio(.init(samples: [Float](repeating: correction ? 0.5 : 0, count: 320),
+                                       frameCount: 320, sampleRate: 16_000))
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(result.reusedPreview == !correction)
+        #expect(await spy.count == (correction ? 2 : 1))
+    }
+
     private let speech = AudioChunk(
         samples: Array(repeating: 0.4, count: 12_000) + Array(repeating: 0, count: 4_000),
         frameCount: 16_000, sampleRate: 16_000
