@@ -57,13 +57,16 @@ transcription after an explicit click. It skips writing providers, selection,
 fact retrieval, commands and shortcut expansion. The local speech model must
 already be available for disconnected use.
 
-While Compose is writing an ordinary first draft, **Use my words** stops
+While Compose is writing a first draft from your current recording, **Use my words** stops
 waiting and opens the processed speech transcript for review. It also works
 after eligible provider failures. Cadence cancels the pending operation and
 ignores late results. This action makes no new provider request and does not
 copy or insert anything automatically. A provider may still finish processing
-a request it already received. The action cannot recall anything already sent. Selection rewrite instructions and saved-memory commands are
-ineligible. Both routes require an explicit Copy or Insert before saving the
+a request it already received. The action cannot recall anything already sent.
+If a local draft used document facts, Cadence drops the draft and its fact
+references from the review session. Only your recording’s transcript is
+available for editing. The source facts remain saved. Selection rewrite
+instructions, memory commands and recovered recordings are ineligible. Both routes require an explicit Copy or Insert before saving the
 words as ordinary dictation. Record Again preserves this choice. A separate
 Compose invocation uses the configured provider.
 
@@ -338,7 +341,9 @@ Return to the saved document and say “Cadence, recover my draft” in Compose.
 This local command checks the document identity, permissions, consent revision
 and exact facts again before restoring review. A different document receives
 no draft or source details. Recovery consumes the temporary copy and binds
-review to the new capture. Insert still requires a separate action. Leaving
+review to the new capture. Regenerating without facts keeps the prior recording
+out of transcript recovery, screen context and history. You can still review
+and explicitly copy or insert the regenerated draft. Leaving
 the notice allows time to return. Disabling saved-fact use, forgetting the
 facts, quitting or reaching the time limit ends recovery.
 

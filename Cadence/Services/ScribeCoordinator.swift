@@ -423,7 +423,7 @@ final class ScribeCoordinator {
         guard eligibleReviewState, !isStarting, !isRefining,
               !insertionCompleted, insertionAttemptID == nil,
               !insertionOutcomeUncertain,
-              activeSelectedTextSnapshot == nil,
+              activeSelectedTextSnapshot == nil, !isPersistentMemoryCommandAction,
               activeMemoryDraftFacts == nil,
               activePersistentDraftFacts == nil,
               let request = activeRequest,
@@ -1095,7 +1095,8 @@ final class ScribeCoordinator {
         }
         guard id == activeRequestID, activeCapture != nil, reviewedResult == nil,
               !isRefining, !usesSelectedTextContext, !isTranscriptOnly,
-              activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
+              // Only the current recording is eligible. The local fallback
+              // discards the fact snapshots and the entire provider request.
               literalRecoveryTranscript?.isEmpty == false else { return nil }
         return activeAttemptID
     }
@@ -1298,6 +1299,9 @@ final class ScribeCoordinator {
                   ensureMemoryDraftAuthorization() else { return false }
         } catch { return false }
 
+        // Excluding facts changes the request ID, not the origin of the speech.
+        // A recovered draft still refers to an earlier recording.
+        let recoveredFromMemory = isPersistentMemoryCommandAction
         let originalTranscript = literalTranscript
         cancelOutstandingGeneration()
         let newGeneration = generation
@@ -1325,6 +1329,7 @@ final class ScribeCoordinator {
         resolvedGuidance = oldRequest.resolvedGuidance
         exactLiterals = oldRequest.exactLiterals
         activeWritingDefaults = oldRequest.writingDefaults
+        isPersistentMemoryCommandAction = recoveredFromMemory
         memoryExcludedActionID = requestID
         memoryExclusionBaseline = fullSession
         persistentExclusionBaseline = fullSaved
@@ -1952,7 +1957,8 @@ final class ScribeCoordinator {
     }
 
     private func recordReviewedDraftChoice(_ selection: ScribeSessionMemoryDraftSelection, result: ScribeResult) {
-        guard !isSelectedTextRewriteAction, activeSelectedTextSnapshot == nil,
+        guard !isSelectedTextRewriteAction, !isPersistentMemoryCommandAction,
+              activeSelectedTextSnapshot == nil,
               activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
               activeRequestID == result.requestID, reviewedResult == result,
               let capture = activeCapture,
@@ -1973,8 +1979,7 @@ final class ScribeCoordinator {
         guard ensureSelectedTextAuthorization(), ensureMemoryDraftAuthorization(),
               activeMemoryDraftFacts == nil,
               activePersistentDraftFacts == nil,
-              !isSelectedTextRewriteAction, let reviewedResult,
-              let literalTranscript,
+              let reviewedResult, let literalTranscript = literalRecoveryTranscript,
               !literalTranscript.isEmpty else { return nil }
         let manual = draftRevisionSession?.currentVersion.source == .manualEdit
         return ComposeHistoryDraft(

@@ -2655,6 +2655,55 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func useMyWordsDropsDocumentContextBeforeLateCompletion() async throws {
+        let speech = "Draft an update for the client."
+        let provider = SuspendedSelectedRewriteProvider()
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: StubScribeTranscriptionEngine(text: speech), generationTimeout: .seconds(2))
+        let coordinator = fixture.coordinator
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation(historyPermit: UUID())
+        let pending = Task { await coordinator.finishRecording() }
+        await provider.waitForRequest()
+        let attempt = coordinator.literalReviewAttemptID
+        let usedFact = await provider.pendingMessageContains("The client is Nila.")
+        if let attempt { coordinator.stopDraftingAndReviewWords(attemptID: attempt) }
+        let immediate = coordinator.reviewedResult?.text
+        await provider.complete()
+        await pending.value
+        #expect(usedFact && immediate == speech)
+        #expect(coordinator.isTranscriptOnly && coordinator.reviewedResult?.text == speech)
+        #expect(coordinator.sessionFactsReviewSource == nil && memory.boundActionID == nil)
+        #expect(coordinator.reviewedHistoryDraft()?.finalText == speech)
+        #expect(coordinator.editableDraft?.source == .originalTranscript)
+        #expect(!coordinator.canRetryGeneration && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func excludingFactsFromRecoveredDraftNeverReclassifiesPriorSpeech() async throws {
+        let fixture = ScribeCoordinatorFixture(provider: CapturingScribeProvider(resultText: "Please share an update."),
+            engine: StubScribeTranscriptionEngine(text: "Cadence, recover my draft."))
+        let memory = RecoverableMemorySpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation(historyPermit: UUID())
+        await coordinator.finishRecording()
+        let source = try #require(coordinator.sessionFactsReviewSource)
+        try #require(await coordinator.regenerateWithoutSessionFacts(id: source.id))
+        #expect(coordinator.reviewedResult?.text == "Please share an update.")
+        #expect(coordinator.sessionFactsReviewSource == nil)
+        #expect(coordinator.literalRecoveryTranscript == nil)
+        #expect(coordinator.reviewedHistoryDraft() == nil && coordinator.unpolishedHistoryDraft() == nil)
+        #expect(coordinator.takeUnpolishedDraftForCopy() == nil)
+        #expect(coordinator.screenContextReviewCandidate == nil)
+    }
+
+    @Test
     func useMyWordsWhileDraftingIgnoresLateResultsAndStaleButtons() async throws {
         let provider = SuspendedSelectedRewriteProvider()
         let fixture = ScribeCoordinatorFixture(provider: provider, generationTimeout: .seconds(2))
@@ -5048,7 +5097,20 @@ struct ScribeCoordinatorTests {
 }
 
 @MainActor
-private final class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServing {
+private final class RecoverableMemorySpy: PersistentMemoryLifecycleSpy, InterruptedDocumentDraftServing {
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool { false }
+
+    func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {
+        let speech = "Draft an update for the client."
+        guard let facts = try? draftFacts(for: speech, actionID: actionID, capture: capture,
+                                          destination: .legacyLocal) else { return nil }
+        return .init(request: .directDictation(processedDictation: speech),
+                     text: "Nila, can you share an update?", facts: facts)
+    }
+}
+
+@MainActor
+private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServing {
     private let audio: StubAudioCaptureService
     var acceptsExplicitSaves = true
     private(set) var microphoneWasLiveAtBegin = false
@@ -5657,6 +5719,10 @@ private actor SuspendedDispatchAuthorization {
 }
 
 private actor SuspendedSelectedRewriteProvider: ScribeProvider {
+    func pendingMessageContains(_ phrase: String) -> Bool {
+        pending?.0.input.userMessage.contains(phrase) == true
+    }
+
     nonisolated let capabilities = ScribeProviderCapabilities.mock
     private var pending: (ScribeProviderRequest, CheckedContinuation<ScribeResult, Never>)?
     func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {

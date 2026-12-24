@@ -451,9 +451,11 @@ The app stages the new archive and checks preferences readback before updating t
 
 ### Switch to the transcript during generation
 
-While the first ordinary Compose draft is being written, choose **Use my words** in the header. The transcript becomes a reviewable result immediately. Choose **Edit** to fix it locally, including when recording without a writing provider. Undo restores the exact transcript and Redo restores the correction. Neither action reactivates generation. Copy or Insert remains a separate choice. The control is unavailable for refinement, selected-text instructions, drafts with retrieved facts and memory commands. A matching generation attempt is required, including after a provider retry. The keyboard policy stays unchanged during generation.
+While the first ordinary Compose draft is being written, choose **Use my words** in the header. The transcript becomes a reviewable result immediately. Choose **Edit** to fix it locally, including when recording without a writing provider. Undo restores the exact transcript and Redo restores the correction. Neither action reactivates generation. Copy or Insert remains a separate choice. When a local draft uses document facts, the switch drops the active fact references and keeps only the current recording. The control is unavailable for refinement, selected-text instructions, recovered drafts and memory commands. A matching generation attempt is required, including after a provider retry. The keyboard policy stays unchanged during generation.
 
 Run the headless runner with `--no-parallel --filter useMyWordsWhileDraftingIgnoresLateResultsAndStaleButtons`. The synthetic provider holds its response until after the review switch. The check verifies that the original words are available before the response, no automatic write occurs, a late bound response cannot replace them, and a stale button cannot cancel the next request. The test uses simulated insertion. It does not certify live provider cancellation, visual layout or pointer behavior.
+
+The headless filter `useMyWordsDropsDocumentContextBeforeLateCompletion` checks that a synthetic fact reached the pending local request, then verifies that only the fresh transcript survives the switch and late result. `excludingFactsFromRecoveredDraftNeverReclassifiesPriorSpeech` checks the opposite case. The older recording stays unavailable as a transcript even after explicitly regenerating without facts.
 
 ### Correct a draft by typing
 
