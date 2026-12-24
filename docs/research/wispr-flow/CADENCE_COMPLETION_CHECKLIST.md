@@ -6,7 +6,7 @@
 
 ## Astra handoff
 
-Continue on `codex/cadence-document-memory`. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. This checklist is the next commit. The branch is separate from main. The implementation has not been installed or released by this effort.
+Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
 
 **Current instruction from Darsh** — Keep tests paused until explicitly requested. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
 
@@ -41,7 +41,7 @@ Start with the [development prompt](README.md) and its three reports, then read 
 ## 1 · Preserve and integrate the candidate — background first
 
 - [ ] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
-- [ ] Verify that a fresh checkout of the published development branch can recover the work before cleaning up any local worktree.
+- [ ] Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
 - [ ] Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
 - [ ] Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
 - [ ] Reconcile older roadmap claims with current source and observed behavior. Identify which promised features still lack a usable entry point.
@@ -50,8 +50,8 @@ Start with the [development prompt](README.md) and its three reports, then read 
 - [ ] Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
 - [ ] Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings.
 - [ ] Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
-- [ ] Prepare a reviewable branch summary, disclose failures and exclusions, and attach sanitized evidence. Open a review of the published branch when authorized.
-- [ ] Resolve review findings, merge the approved changes and verify the resulting commit. Repeat affected checks when the candidate changes.
+- [ ] Review the integrated changes on `main`, disclose failures and exclusions, and attach sanitized evidence.
+- [ ] Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.
 
 ## 2 · Prove the two-document workflow — highest product priority
 

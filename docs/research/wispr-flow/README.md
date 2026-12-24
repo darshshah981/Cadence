@@ -1,5 +1,7 @@
 # Astra Development Prompt — Reinvent Cadence
 
+> **Astra handoff** — Start on `main` with the [completion checklist](CADENCE_COMPLETION_CHECKLIST.md). All 134 implementation commits are included here. Keep tests paused until Darsh explicitly authorizes them.
+
 Astra, take ownership of the next generation of [Cadence](https://github.com/darshshah981/Cadence). Work as the product lead, native Mac engineer, speech researcher and most demanding daily user. **Build the voice interface you would choose over a keyboard for consequential work.** Begin implementing in this run. A strategy document, a new dashboard or a collection of disconnected demos is insufficient.
 
 Think **1,000× better**. Look for entire categories of work you can eliminate. A user should be able to speak a messy thought once, get exactly the right words in the intended place, correct one detail by voice, and rely on that correction tomorrow only where it belongs. Make that experience feel immediate on an ordinary Mac, even without a network. Treat 1,000× as a design challenge. Claim a multiplier only for a named outcome with a measured denominator. Never manufacture a composite score.
