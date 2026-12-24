@@ -204,7 +204,7 @@ actor ScribeProviderV2ConnectionManager {
     private let inheritedAccessibilityAccepted: Bool
     private let publisher: LibraryPublisher
     private let committedFallbackPublisher: CommittedFallbackPublisher
-    private let mutex = ScribeProviderTransactionMutex()
+    private var mutex: ScribeProviderTransactionMutex { reconciler.transactionMutex }
     private var currentAttempt: UUID?
     private(set) var publishedLibrary: ScribeProviderLibrary?
 
@@ -234,13 +234,18 @@ actor ScribeProviderV2ConnectionManager {
         attemptFence: @escaping @Sendable () async -> Bool,
         consumeProof: @escaping @Sendable () async -> Bool
     ) async throws -> ScribeProviderLibraryConfiguration {
+        try Task.checkCancellation()
+        let attempt = UUID()
+        currentAttempt = attempt
+        defer { if currentAttempt == attempt { currentAttempt = nil } }
         guard candidate.kind == .openAIDirect || candidate.kind == .openRouter,
               proof.matches(candidate, setupRevision: setupRevision),
-              await attemptFence(),
+              await attemptFence(), currentAttempt == attempt, !Task.isCancelled,
               await consumeProof() else {
             throw ScribeProviderConnectionError.validationFailed
         }
         return try await connectCore(
+            attempt: attempt,
             candidate: candidate,
             credential: credential,
             attemptFence: attemptFence,
@@ -257,7 +262,12 @@ actor ScribeProviderV2ConnectionManager {
         guard candidate.kind != .openAIDirect && candidate.kind != .openRouter else {
             throw ScribeProviderConnectionError.validationFailed
         }
+        try Task.checkCancellation()
+        let attempt = UUID()
+        currentAttempt = attempt
+        defer { if currentAttempt == attempt { currentAttempt = nil } }
         return try await connectCore(
+            attempt: attempt,
             candidate: candidate,
             credential: credential,
             attemptFence: attemptFence,
@@ -266,6 +276,7 @@ actor ScribeProviderV2ConnectionManager {
     }
 
     private func connectCore(
+        attempt: UUID,
         candidate: ScribeProviderConnectionCandidate,
         credential: String,
         attemptFence: @escaping @Sendable () async -> Bool,
@@ -278,21 +289,24 @@ actor ScribeProviderV2ConnectionManager {
               candidate.hasValidMaterialConsent else {
             throw ScribeProviderConnectionError.consentRequired
         }
-        let attempt = UUID()
-        currentAttempt = attempt
-        guard await attemptFence() else { throw ScribeProviderConnectionError.staleAttempt }
+        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
+            throw ScribeProviderConnectionError.staleAttempt
+        }
+        let expectedLibrary = libraryStore.load()
+        if case .rejected = expectedLibrary { throw ScribeProviderConnectionError.retainedStoreUnreadable }
         if let validate { try await validate(candidate, credential) }
         try Task.checkCancellation()
-        guard currentAttempt == attempt, await attemptFence() else {
+        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
             throw ScribeProviderConnectionError.staleAttempt
         }
 
         try await mutex.lock()
         do {
             try Task.checkCancellation()
-            guard currentAttempt == attempt, await attemptFence() else {
+            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
                 throw ScribeProviderConnectionError.staleAttempt
             }
+            guard libraryStore.load() == expectedLibrary else { throw ScribeProviderConnectionError.staleAttempt }
             let result = try await commitLocked(
                 attempt: attempt,
                 candidate: candidate,
@@ -319,16 +333,19 @@ actor ScribeProviderV2ConnectionManager {
         attemptFence: @escaping @Sendable () async -> Bool
     ) async throws -> ScribeProviderLibraryConfiguration {
         try Task.checkCancellation()
-        guard currentAttempt == attempt, await attemptFence() else {
+        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
             throw ScribeProviderConnectionError.staleAttempt
         }
         guard case .available = await reconciler.protectedReferences() else {
             throw ScribeProviderConnectionError.retainedStoreUnreadable
         }
+        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
+            throw ScribeProviderConnectionError.staleAttempt
+        }
         let staged = try await vault.stageCandidate(credential)
         do {
             try Task.checkCancellation()
-            guard currentAttempt == attempt, await attemptFence() else {
+            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
                 throw ScribeProviderConnectionError.staleAttempt
             }
             let previous: ScribeProviderLibrary
@@ -342,24 +359,30 @@ actor ScribeProviderV2ConnectionManager {
                 throw ScribeProviderConnectionError.validationFailed
             }
             let replaced = previous.configurations.filter { $0.kind != candidate.kind }
+            guard previous.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
             let candidateLibrary = ScribeProviderLibrary(
                 revision: previous.revision + 1,
                 configurations: replaced + [connected],
                 activeConfigurationID: connected.id
             )
             try Task.checkCancellation()
-            guard currentAttempt == attempt, await attemptFence() else {
+            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
                 throw ScribeProviderConnectionError.staleAttempt
+            }
+            // Re-read after the final suspension. A validation result cannot
+            // overwrite a different saved configuration.
+            switch libraryStore.load() {
+            case .absent where previous.revision == 0 && previous.configurations.isEmpty: break
+            case let .valid(current) where current.semanticallyEquals(previous): break
+            default: throw ScribeProviderConnectionError.staleAttempt
             }
             try libraryStore.save(candidateLibrary)
             guard case let .valid(reloaded) = libraryStore.load(),
                   reloaded.semanticallyEquals(candidateLibrary) else {
                 throw ScribeProviderConnectionError.persistenceFailed
             }
-            try Task.checkCancellation()
-            guard currentAttempt == attempt, await attemptFence() else {
-                throw ScribeProviderConnectionError.staleAttempt
-            }
+            // The durable save is the commit point. Finish publication even
+            // if the sheet closes. Never report a committed key as cancelled.
             try await publisher(reloaded)
             publishedLibrary = reloaded
             if !(await consentAuthority.commit(candidate.consentReceipt)) {
@@ -368,7 +391,6 @@ actor ScribeProviderV2ConnectionManager {
                     throw ScribeProviderConnectionError.publicationFailed
                 }
             }
-            currentAttempt = nil
             for old in previous.configurations.map(\.storedCredentialReference)
                 where !reloaded.configurations.map(\.storedCredentialReference).contains(old) {
                 try await reconciler.deleteIfUnreferenced(old)
@@ -376,17 +398,20 @@ actor ScribeProviderV2ConnectionManager {
             try await reconciler.reconcile()
             return connected
         } catch {
-            if case .valid = libraryStore.load() {
-                // A committed candidate must retain its key; reload is the publication fallback.
-                if case let .valid(reloaded) = libraryStore.load(),
-                   reloaded.configurations.contains(where: { $0.storedCredentialReference == staged }) {
-                    publishedLibrary = reloaded
-                    await consentAuthority.bootstrap(from: reloaded)
-                    await committedFallbackPublisher(reloaded)
-                    throw error
-                }
+            switch libraryStore.load() {
+            case .rejected:
+                // The write may have reached disk. Defer deletion until
+                // reconciliation can prove which references are unowned.
+                throw ScribeProviderConnectionError.retainedStoreUnreadable
+            case let .valid(reloaded) where reloaded.configurations.contains(where: {
+                $0.storedCredentialReference == staged
+            }):
+                publishedLibrary = reloaded
+                await consentAuthority.bootstrap(from: reloaded)
+                await committedFallbackPublisher(reloaded)
+            default:
+                try await reconciler.deleteIfUnreferenced(staged)
             }
-            try? await vault.delete(staged)
             throw error
         }
     }

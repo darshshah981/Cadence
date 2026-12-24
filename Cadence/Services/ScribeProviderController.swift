@@ -310,6 +310,18 @@ final class ScribeProviderController {
     }
 }
 
+// Presentation data only. Never expose Keychain references, receipts or
+// credentials to the management view.
+struct ScribeSavedProvider: Identifiable, Equatable {
+    let id: UUID
+    let revision: Int
+    let kind: ScribeProviderKind
+    let model: String
+    let recipient: String
+    let isActive: Bool
+    let isEnabled: Bool
+}
+
 @MainActor
 final class ScribeProviderV2Controller {
     private(set) var readiness: ScribeProviderReadiness = .setupRequired
@@ -336,34 +348,67 @@ final class ScribeProviderV2Controller {
         self.legacyLocalProvider = legacyLocalProvider
     }
 
+    var savedProviders: [ScribeSavedProvider] {
+        guard case let .valid(library) = libraryStore.load() else { return [] }
+        return library.configurations.map {
+            ScribeSavedProvider(id: $0.id, revision: library.revision, kind: $0.kind,
+                                model: $0.selectedModelID, recipient: $0.normalizedOrigin,
+                                isActive: $0.id == library.activeConfigurationID, isEnabled: $0.isEnabled)
+        }.sorted { $0.kind.displayName < $1.kind.displayName }
+    }
+
+    private func withTransaction<T>(_ operation: @MainActor () async throws -> T) async throws -> T {
+        let mutex = reconciler.transactionMutex
+        try await mutex.lock()
+        do {
+            try Task.checkCancellation()
+            let result = try await operation()
+            await mutex.unlock()
+            return result
+        } catch {
+            await mutex.unlock()
+            throw error
+        }
+    }
+
+    private var readinessRequest = UUID()
+
     func reloadReadiness() async {
-        switch libraryStore.load() {
-        case .absent: readiness = .setupRequired
-        case .rejected: readiness = .configurationInvalid
+        let request = UUID()
+        readinessRequest = request
+        let snapshot = libraryStore.load()
+        let result = await evaluateReadiness(snapshot)
+        guard request == readinessRequest, snapshot == libraryStore.load() else { return }
+        readiness = result
+    }
+
+    private func evaluateReadiness(_ snapshot: ScribeProviderLibraryLoadResult) async -> ScribeProviderReadiness {
+        switch snapshot {
+        case .absent: return .setupRequired
+        case .rejected: return .configurationInvalid
         case let .valid(library):
             guard let configuration = library.configurations.first(where: {
                 $0.id == library.activeConfigurationID
-            }) else { readiness = .setupRequired; return }
-            guard configuration.isEnabled else { readiness = .disabled; return }
+            }) else { return .setupRequired }
+            guard configuration.isEnabled else { return .disabled }
             if configuration.kind == .legacyLocal,
                legacyLocalProvider?.capabilities.contains(.semanticGeneration) != true {
-                readiness = .temporarilyUnavailable(.legacyLocal)
-                return
+                return .temporarilyUnavailable(.legacyLocal)
             }
             if configuration.kind != .legacyLocal {
                 guard let receipt = configuration.consentReceipt,
                       receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
                       receipt.materiallyMatches(configuration),
                       await consentAuthority.verify(receipt) else {
-                    readiness = .needsAttention(configuration.kind); return
+                    return .needsAttention(configuration.kind)
                 }
                 do {
                     guard try await vault.load(configuration.storedCredentialReference) != nil else {
-                        readiness = .needsAttention(configuration.kind); return
+                        return .needsAttention(configuration.kind)
                     }
-                } catch { readiness = .needsAttention(configuration.kind); return }
+                } catch { return .needsAttention(configuration.kind) }
             }
-            readiness = .ready(configuration.kind)
+            return .ready(configuration.kind)
         }
     }
 
@@ -438,7 +483,8 @@ final class ScribeProviderV2Controller {
               await consentAuthority.verify(receipt) else {
             throw failure(.configurationInvalid, .reconnect)
         }
-        guard let credential = try await vault.load(configuration.storedCredentialReference) else {
+        guard let credential = try await vault.load(configuration.storedCredentialReference),
+              !Task.isCancelled, libraryStore.load() == .valid(library) else {
             throw failure(.configurationInvalid, .reconnect)
         }
         return try makeAction(
@@ -467,39 +513,48 @@ final class ScribeProviderV2Controller {
               receipt.id == identity.consentReceiptID,
               receipt.materiallyMatches(configuration),
               await consentAuthority.verify(receipt) else { return false }
-        return (try? await vault.load(configuration.storedCredentialReference)) != nil
+        guard (try? await vault.load(configuration.storedCredentialReference)) != nil else { return false }
+        return !Task.isCancelled && libraryStore.load() == .valid(library)
     }
 
     /// Explicit selection uses the same active-action boundary as cloud setup,
     /// but requires neither consent to remote transfer nor a credential.
-    func selectOnDevice(activeAction: ScribeProviderActionIdentity?) async throws {
+    func selectOnDevice(activeAction: ScribeProviderActionIdentity?,
+                        mayCommit: @MainActor () -> Bool = { true }) async throws {
         guard activeAction == nil else {
             throw ScribeProviderConnectionError.activeActionConfirmationRequired
         }
         guard legacyLocalProvider?.capabilities.contains(.semanticGeneration) == true else {
             throw failure(.providerUnavailable, .changeConfiguration)
         }
-        let library: ScribeProviderLibrary
-        switch libraryStore.load() {
-        case let .valid(value): library = value
-        case .absent: library = .init(revision: 0, configurations: [], activeConfigurationID: nil)
-        case .rejected: throw failure(.configurationInvalid, .changeConfiguration)
+        let expected = libraryStore.load()
+        return try await withTransaction {
+            guard mayCommit(), libraryStore.load() == expected else {
+                throw ScribeProviderConnectionError.staleAttempt
+            }
+            let library: ScribeProviderLibrary
+            switch libraryStore.load() {
+            case let .valid(value): library = value
+            case .absent: library = .init(revision: 0, configurations: [], activeConfigurationID: nil)
+            case .rejected: throw failure(.configurationInvalid, .changeConfiguration)
+            }
+            guard library.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
+            var configurations = library.configurations
+            let local: ScribeProviderLibraryConfiguration
+            if let index = configurations.firstIndex(where: { $0.kind == .legacyLocal }) {
+                local = configurations[index].withEnabled(true)
+                configurations[index] = local
+            } else {
+                local = try .onDevice()
+                configurations.append(local)
+            }
+            let updated = ScribeProviderLibrary(
+                revision: library.revision + 1, configurations: configurations,
+                activeConfigurationID: local.id
+            )
+            try libraryStore.save(updated)
+            try await publishCommittedLibrary(updated)
         }
-        var configurations = library.configurations
-        let local: ScribeProviderLibraryConfiguration
-        if let index = configurations.firstIndex(where: { $0.kind == .legacyLocal }) {
-            local = configurations[index].withEnabled(true)
-            configurations[index] = local
-        } else {
-            local = try .onDevice()
-            configurations.append(local)
-        }
-        let updated = ScribeProviderLibrary(
-            revision: library.revision + 1, configurations: configurations,
-            activeConfigurationID: local.id
-        )
-        try libraryStore.save(updated)
-        try await publishCommittedLibrary(updated)
     }
 
     func setEnabled(
@@ -507,37 +562,55 @@ final class ScribeProviderV2Controller {
         enabled: Bool,
         activeAction: ScribeProviderActionIdentity?,
         confirmed: Bool,
+        expectedRevision: Int? = nil,
+        mayCommit: @MainActor () -> Bool = { true },
         cancelActiveAction: @MainActor () async -> Void
     ) async throws -> ScribeProviderMutationDecision {
-        let decision = ScribeProviderMutationPolicy.decision(
+        let decision = enabled ? ScribeProviderMutationPolicy.activationDecision(activeAction: activeAction)
+            : ScribeProviderMutationPolicy.decision(
             activeAction: activeAction,
             mutatingConfigurationID: configurationID
         )
         guard decision == .allowed || confirmed else { return .confirmationRequired }
         if decision == .confirmationRequired { await cancelActiveAction() }
-        guard case let .valid(library) = libraryStore.load(),
-              let index = library.configurations.firstIndex(where: { $0.id == configurationID })
-        else { throw failure(.configurationInvalid, .reconnect) }
-        var configurations = library.configurations
-        configurations[index] = configurations[index].withEnabled(enabled)
-        try libraryStore.save(ScribeProviderLibrary(
-            revision: library.revision + 1,
-            configurations: configurations,
-            activeConfigurationID: enabled ? configurationID
-                : (library.activeConfigurationID == configurationID ? nil : library.activeConfigurationID)
-        ))
-        guard case let .valid(committed) = libraryStore.load() else {
-            await reloadReadiness()
-            throw ScribeProviderConnectionError.persistenceFailed
+        return try await withTransaction {
+            guard mayCommit(), case let .valid(library) = libraryStore.load(),
+                  expectedRevision == nil || expectedRevision == library.revision,
+                  let index = library.configurations.firstIndex(where: { $0.id == configurationID })
+            else { throw failure(.configurationInvalid, .reconnect) }
+            guard library.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
+            var configurations = library.configurations
+            configurations[index] = configurations[index].withEnabled(enabled)
+            let updated = ScribeProviderLibrary(
+                revision: library.revision + 1,
+                configurations: configurations,
+                activeConfigurationID: enabled ? configurationID
+                    : (library.activeConfigurationID == configurationID ? nil : library.activeConfigurationID)
+            )
+            if enabled {
+                // Check saved consent and credential availability without a
+                // network request or changing the previous selection.
+                guard case .ready = await evaluateReadiness(.valid(updated)),
+                      !Task.isCancelled, mayCommit(), libraryStore.load() == .valid(library) else {
+                    throw failure(.configurationInvalid, .reconnect)
+                }
+            }
+            try libraryStore.save(updated)
+            guard case let .valid(committed) = libraryStore.load(), committed.semanticallyEquals(updated) else {
+                await reloadReadiness()
+                throw ScribeProviderConnectionError.persistenceFailed
+            }
+            try await publishCommittedLibrary(committed)
+            return .allowed
         }
-        try await publishCommittedLibrary(committed)
-        return .allowed
     }
 
     func remove(
         configurationID: UUID,
         activeAction: ScribeProviderActionIdentity?,
         confirmed: Bool,
+        expectedRevision: Int? = nil,
+        mayCommit: @MainActor () -> Bool = { true },
         cancelActiveAction: @MainActor () async -> Void
     ) async throws -> ScribeProviderMutationDecision {
         let decision = ScribeProviderMutationPolicy.decision(
@@ -546,35 +619,42 @@ final class ScribeProviderV2Controller {
         )
         guard decision == .allowed || confirmed else { return .confirmationRequired }
         if decision == .confirmationRequired { await cancelActiveAction() }
-        guard case let .valid(library) = libraryStore.load(),
-              let removed = library.configurations.first(where: { $0.id == configurationID })
-        else { throw failure(.configurationInvalid, .reconnect) }
-        let remaining = library.configurations.filter { $0.id != configurationID }
-        try libraryStore.save(ScribeProviderLibrary(
-            revision: library.revision + 1,
-            configurations: remaining,
-            activeConfigurationID: library.activeConfigurationID == configurationID
-                ? nil : library.activeConfigurationID
-        ))
-        guard case let .valid(committed) = libraryStore.load() else {
+        return try await withTransaction {
+            guard mayCommit(), case let .valid(library) = libraryStore.load(),
+                  expectedRevision == nil || expectedRevision == library.revision,
+                  let removed = library.configurations.first(where: { $0.id == configurationID })
+            else { throw failure(.configurationInvalid, .reconnect) }
+            guard library.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
+            let remaining = library.configurations.filter { $0.id != configurationID }
+            let updated = ScribeProviderLibrary(
+                revision: library.revision + 1,
+                configurations: remaining,
+                activeConfigurationID: library.activeConfigurationID == configurationID
+                    ? nil : library.activeConfigurationID
+            )
+            try libraryStore.save(updated)
+            guard case let .valid(committed) = libraryStore.load(), committed.semanticallyEquals(updated) else {
+                await reloadReadiness()
+                throw ScribeProviderConnectionError.persistenceFailed
+            }
+            try await publishCommittedLibrary(committed)
+            if let receipt = removed.consentReceipt { await consentAuthority.revoke(receipt.id) }
+            if removed.kind != .legacyLocal {
+                try await reconciler.deleteIfUnreferenced(removed.storedCredentialReference)
+            }
             await reloadReadiness()
-            throw ScribeProviderConnectionError.persistenceFailed
+            return .allowed
         }
-        try await publishCommittedLibrary(committed)
-        if let receipt = removed.consentReceipt { await consentAuthority.revoke(receipt.id) }
-        if removed.kind != .legacyLocal {
-            try await reconciler.deleteIfUnreferenced(removed.storedCredentialReference)
-        }
-        await reloadReadiness()
-        return .allowed
     }
 
     func reconcileAtStartup() async throws {
-        try await reconciler.reconcile()
-        if case let .valid(library) = libraryStore.load() {
-            await consentAuthority.bootstrap(from: library)
+        return try await withTransaction {
+            try await reconciler.reconcile()
+            if case let .valid(library) = libraryStore.load() {
+                await consentAuthority.bootstrap(from: library)
+            }
+            await reloadReadiness()
         }
-        await reloadReadiness()
     }
 
     private func makeAction(

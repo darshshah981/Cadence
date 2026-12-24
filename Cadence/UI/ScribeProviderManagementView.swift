@@ -2,10 +2,12 @@ import SwiftUI
 
 struct ScribeProviderManagementView: View {
     @ObservedObject var appModel: AppModel
-    @State private var confirmsRemoval = false
+    @State private var pendingRemoval: ScribeSavedProvider?
+    @State private var pendingActivation: ScribeSavedProvider?
     @State private var showsManagement = false
 
     var body: some View {
+        let choices = appModel.savedScribeProviders
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center, spacing: 10) {
                 Group {
@@ -33,15 +35,16 @@ struct ScribeProviderManagementView: View {
             }
             .padding(12)
 
-            if let kind = appModel.configuredScribeProviderKind {
+            if let active = choices.first(where: { $0.isActive }) {
+                let kind = active.kind
                 insetDivider
 
                 SettingsToggleRow(
                     title: "Use \(kind.displayName)",
                     description: "Use this provider for new Compose drafts.",
                     isOn: Binding(
-                        get: { appModel.configuredScribeProviderIsEnabled },
-                        set: { appModel.setConfiguredScribeProviderEnabled($0) }
+                        get: { active.isEnabled },
+                        set: { appModel.updateSavedProvider(active, enabled: $0) }
                     )
                 )
 
@@ -81,7 +84,7 @@ struct ScribeProviderManagementView: View {
                             }
                             Spacer(minLength: 0)
                             CadenceActionButton(title: "Remove", role: .destructive) {
-                                confirmsRemoval = true
+                                pendingRemoval = active
                             }
                             .accessibilityIdentifier("scribe-provider-remove")
                         }
@@ -94,23 +97,66 @@ struct ScribeProviderManagementView: View {
                         .foregroundStyle(FlowTheme.textPrimary)
                 }
                 .padding(12)
-                .confirmationDialog(
-                    "Remove \(kind.displayName) from Cadence",
-                    isPresented: $confirmsRemoval,
-                    titleVisibility: .visible
-                ) {
-                    Button("Remove \(kind.displayName) from Cadence", role: .destructive) {
-                        appModel.removeConfiguredScribeProvider()
-                    }
-                    Button("Cancel", role: .cancel) {}
-                } message: {
-                    Text(kind == .legacyLocal
-                        ? "Compose will need a provider selected again. Removing this choice does not change your Mac's Apple Intelligence settings."
-                        : ScribeProviderDisclosure.removal(provider: kind.displayName))
-                }
             }
 
+            ForEach(choices.filter { !$0.isActive }) { choice in
+                insetDivider
+                VStack(alignment: .leading, spacing: 7) {
+                    Text(choice.kind.displayName).font(.headline)
+                    Text(choice.isEnabled ? "Saved · Inactive" : "Saved · Disabled")
+                        .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    Text(details(choice))
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    HStack {
+                        Button("Use provider") { pendingActivation = choice }
+                            .accessibilityLabel("Use \(choice.kind.displayName) for new drafts")
+                        Spacer()
+                        Button("Remove", role: .destructive) { pendingRemoval = choice }
+                            .accessibilityLabel("Remove saved \(choice.kind.displayName)")
+                    }
+                }
+                .padding(12)
+            }
+            if let notice = appModel.savedProviderNotice {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12)
+            }
         }
+        .disabled(appModel.isUpdatingSavedProvider)
+        .confirmationDialog("Use this provider for new drafts?",
+                            isPresented: isPresented($pendingActivation), titleVisibility: .visible,
+                            presenting: pendingActivation) { choice in
+            Button("Use \(choice.kind.displayName)") { appModel.updateSavedProvider(choice, enabled: true) }
+            Button("Cancel", role: .cancel) {}
+        } message: { choice in
+            Text(details(choice) + (choice.kind == .legacyLocal
+                ? "\nNew drafts use Apple Intelligence on this Mac."
+                : "\n" + ScribeProviderDisclosure.directDictationSummary))
+        }
+        .confirmationDialog("Remove saved provider?",
+                            isPresented: isPresented($pendingRemoval), titleVisibility: .visible,
+                            presenting: pendingRemoval) { choice in
+            Button("Remove \(choice.kind.displayName) from Cadence", role: .destructive) {
+                appModel.updateSavedProvider(choice, enabled: nil)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { choice in
+            Text(details(choice) + "\n" + (choice.kind == .legacyLocal
+                ? "Removing this choice leaves your Mac’s Apple Intelligence settings unchanged."
+                : ScribeProviderDisclosure.removal(provider: choice.kind.displayName)))
+        }
+    }
+
+    private func details(_ choice: ScribeSavedProvider) -> String {
+        choice.kind == .legacyLocal ? "On this Mac" : "\(choice.recipient)\n\(choice.model)"
+    }
+
+    private func isPresented(_ choice: Binding<ScribeSavedProvider?>) -> Binding<Bool> {
+        Binding(get: { choice.wrappedValue != nil },
+                set: { if !$0 { choice.wrappedValue = nil } })
     }
 
     private var setupButton: some View {

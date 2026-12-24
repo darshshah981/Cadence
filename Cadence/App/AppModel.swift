@@ -3402,9 +3402,9 @@ final class AppModel: ObservableObject {
         scribeProviderV2Controller.configuredRecipient
     }
 
-    private var activeConfiguredScribeConfigurationID: UUID? {
-        scribeProviderV2Controller.activeConfigurationID
-    }
+    var savedScribeProviders: [ScribeSavedProvider] { scribeProviderV2Controller.savedProviders }
+    @Published private(set) var isUpdatingSavedProvider = false
+    @Published private(set) var savedProviderNotice: String?
 
     var onDeviceScribeUnavailableReason: String? {
         OnDeviceScribeService.unavailableReason
@@ -3412,7 +3412,8 @@ final class AppModel: ObservableObject {
 
     func selectOnDeviceScribeProvider() async throws {
         try await scribeProviderV2Controller.selectOnDevice(
-            activeAction: scribeCoordinator.activeProviderActionIdentity
+            activeAction: scribeCoordinator.activeProviderActionIdentity,
+            mayCommit: { self.scribeCoordinator.activeProviderActionIdentity == nil }
         )
         scribeProviderReadiness = scribeProviderV2Controller.readiness
     }
@@ -3748,54 +3749,59 @@ final class AppModel: ObservableObject {
         )
     }
 
-    func setConfiguredScribeProviderEnabled(_ enabled: Bool, confirmed: Bool = false) {
-        guard let configurationID = activeConfiguredScribeConfigurationID else { return }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            do {
-                let decision = try await self.scribeProviderV2Controller.setEnabled(
-                    configurationID: configurationID,
-                    enabled: enabled,
-                    activeAction: self.scribeCoordinator.activeProviderActionIdentity,
-                    confirmed: confirmed,
-                    cancelActiveAction: { await self.scribeCoordinator.cancel() }
-                )
-                if decision == .confirmationRequired {
-                    self.lastError = "Cancel the active Compose action before changing its provider."
-                }
-                self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
-            } catch {
-                self.lastError = "Cadence could not update the Compose provider state."
-            }
+    func updateSavedProvider(_ choice: ScribeSavedProvider, enabled: Bool?) {
+        guard !isUpdatingSavedProvider else { return }
+        guard savedScribeProviders.contains(choice) else {
+            savedProviderNotice = "Provider settings changed. Review the current choices."
+            return
         }
-    }
-
-    func removeConfiguredScribeProvider(confirmed: Bool = false) {
-        guard let configurationID = activeConfiguredScribeConfigurationID else { return }
+        // Even removing an inactive entry changes the library revision
+        // pinned by a draft. Never silently invalidate that draft.
+        guard scribeCoordinator.activeProviderActionIdentity == nil else {
+            savedProviderNotice = "Finish or cancel the current Compose action before changing providers."
+            return
+        }
+        savedProviderNotice = nil
+        isUpdatingSavedProvider = true
         Task { @MainActor [weak self] in
             guard let self else { return }
-            do {
-                let decision = try await self.scribeProviderV2Controller.remove(
-                    configurationID: configurationID,
-                    activeAction: self.scribeCoordinator.activeProviderActionIdentity,
-                    confirmed: confirmed,
-                    cancelActiveAction: { await self.scribeCoordinator.cancel() }
-                )
-                guard decision == .allowed else {
-                    self.lastError = "Cancel the active Compose action before removing its provider."
-                    return
-                }
+            defer {
                 self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
-            Task { [scribeDiagnosticsService] in
-                await scribeDiagnosticsService.record(ScribeDiagnosticEvent(
-                    kind: .providerRemoved,
-                    phase: .readiness,
-                    provider: .none,
-                    outcome: .success
-                ))
+                self.isUpdatingSavedProvider = false
             }
+            let mayCommit: @MainActor () -> Bool = {
+                self.scribeCoordinator.activeProviderActionIdentity == nil
+            }
+            do {
+                let controller = self.scribeProviderV2Controller
+                let decision: ScribeProviderMutationDecision
+                if let enabled {
+                    decision = try await controller.setEnabled(
+                        configurationID: choice.id, enabled: enabled,
+                        activeAction: nil, confirmed: false, expectedRevision: choice.revision,
+                        mayCommit: mayCommit, cancelActiveAction: {}
+                    )
+                } else {
+                    decision = try await controller.remove(
+                        configurationID: choice.id, activeAction: nil, confirmed: false,
+                        expectedRevision: choice.revision, mayCommit: mayCommit, cancelActiveAction: {}
+                    )
+                }
+                guard decision == .allowed else { throw ScribeProviderConnectionError.staleAttempt }
+                if enabled == nil {
+                    await self.scribeDiagnosticsService.record(ScribeDiagnosticEvent(
+                        kind: .providerRemoved, phase: .readiness, provider: .none, outcome: .success
+                    ))
+                }
             } catch {
-                self.lastError = "Cadence could not remove the Compose provider from this Mac."
+                await self.scribeProviderV2Controller.reloadReadiness()
+                if enabled == nil, !self.savedScribeProviders.contains(where: { $0.id == choice.id }) {
+                    self.savedProviderNotice = "The entry is no longer visible. Credential cleanup could not be confirmed."
+                } else if enabled == true {
+                    self.savedProviderNotice = "Could not activate this provider. Finish any current draft and check the saved connection."
+                } else {
+                    self.savedProviderNotice = "Could not confirm the change. Review the current provider settings."
+                }
             }
         }
     }

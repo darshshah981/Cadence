@@ -6,6 +6,9 @@ enum ScribeProtectedCredentialReferences: Equatable, Sendable {
 }
 
 actor ScribeCredentialReconciler {
+    // Setup, startup cleanup and Settings must not race a staged key.
+    // Cleanup called from inside a transaction already owns this mutex.
+    nonisolated let transactionMutex = ScribeProviderTransactionMutex()
     private let libraryStore: any ScribeProviderLibraryPersisting
     private let legacyStore: any ScribeProviderConfigurationPersisting
     private let ledgerStore: any ScribeCredentialCleanupLedgerPersisting
@@ -73,6 +76,7 @@ actor ScribeCredentialReconciler {
         case let .valid(ledger): current = ledger
         case .rejected: throw ScribeProviderConnectionError.retainedStoreUnreadable
         }
+        guard current.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
         var references = current.references
         references.insert(reference)
         try ledgerStore.save(ScribeCredentialCleanupLedger(
@@ -105,6 +109,7 @@ actor ScribeCredentialReconciler {
         case let .valid(ledger): current = ledger
         case .rejected: throw ScribeProviderConnectionError.retainedStoreUnreadable
         }
+        guard current.revision < Int.max else { throw ScribeProviderConnectionError.persistenceFailed }
         var references = current.references
         guard references.remove(reference) != nil else { return }
         try ledgerStore.save(references.isEmpty ? nil : ScribeCredentialCleanupLedger(
