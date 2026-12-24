@@ -1,6 +1,20 @@
 # Cadence development evidence
 
-This review covers `820cb704..ad4c208d` on `codex/cadence-document-memory`.
+## Source changes after the main handoff
+
+Development resumed on main at `1a60cbe4`. The candidate through `52cdebf` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+
+| Source commit | What changed | Evidence still needed |
+| --- | --- | --- |
+| `6627813` | App-only insertion skips redundant activation and refuses to take focus from another app. The final check covers even one-character drafts. Abandoned process captures are released. | Independent focus and exact text readback, including Unicode, partial delivery and a replaced target. |
+| `d064a08` | Accepted draft versions retain which style fields speech overrode. Undo restores the selected branch. The prompt compiler reuses parsed directions. | Try a saved formal style, request warmth, shorten, undo and compare. Check the actual request and the result separately. |
+| `52cdebf` | Project styles, memory expiry on wake and clock changes, provider cancellation, recording indicators and in-memory timing rows. Settings avoid premature release claims. | Check that labels stay local, expiry survives pause and recovery, late results cannot write, and visible indicators match hardware state. |
+
+See the [capability matrix](cadence-capabilities.md), [ownership and rollback notes](cadence-session-ownership.md) and [completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md). All commands below are deferred.
+
+## Historical development branch
+
+The earlier review covers `820cb704..ad4c208d` on `codex/cadence-document-memory`.
 The [development mandate](research/wispr-flow/README.md) defines the targets.
 The branch built in Debug and in the unsigned Release configuration.
 The installed app remains separate. The examples below use synthetic material.

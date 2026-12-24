@@ -2,6 +2,12 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Project styles and draft expiry
+
+A project style is an optional local preference. Its name is visible in Settings and the menu bar and stored in ordinary app preferences. Avoid sensitive labels. Cadence passes only typed tone and length choices into that recording. It skips automatic app guidance, selected-text capture, screen drafting and document memory for the action. Normal speech, shortcut expansion, provider and History rules still apply. Removing a style does not delete earlier drafts. A new recording starts with ordinary settings unless you explicitly choose a project again.
+
+Active memory-backed work uses the earlier of the calendar deadline and a continuous timer that includes time asleep. Cadence reschedules on wake and system clock changes. The timer applies to the running process. A device restart still requires store and permission checks against recorded dates. An already dispatched request or posted keystroke cannot be recalled.
+
 ## Spoken shortcuts and memory commands
 
 Dictation and Compose match shortcut triggers before dictionary corrections and filler removal. Speaking “quick um note” can become the text “quick note” without expanding a shortcut named “quick note”. Dictionary corrections do not rewrite the contents of a shortcut template. Enabled shortcut expansions can still be included in Compose requests when the trigger is spoken.

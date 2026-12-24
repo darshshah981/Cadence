@@ -1,12 +1,12 @@
 # Cadence current development status
 
-For the current development branch, see [Cadence development evidence](cadence-development-evidence.md). It includes a reproducible Compose example, local model results and unresolved desktop failures.
+For work on main, see the [source capability matrix](cadence-capabilities.md), [completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [Cadence development evidence](cadence-development-evidence.md). It includes a reproducible Compose example, local model results and unresolved desktop failures.
 
 ## October 2, 2026 consolidation baseline
 
 The sections below describe the earlier checkpoint. The [full roadmap](plans/2026-09-22-0042-feat-compose-feature-roadmap-plan.md) describes future scope; [archived evidence](archive/compose-roadmap-history-2026-10-02.md) records historical checks and failures.
 
-## Authoritative workspace
+## Historical consolidation workspace
 
 Develop in `/Users/darshshah/Documents/My Projects/Coding Projects/Cadence`. The consolidated work is published through `codex/stabilize-cadence`; after its PR is merged, use `main` as the shared baseline and create a `codex/` branch for each new bounded goal. The recovery clone at `/tmp/cadence-compose-git-recovery/Cadence` is an archived, non-development copy.
 

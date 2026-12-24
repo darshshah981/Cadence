@@ -1,6 +1,6 @@
 # Cadence Completion Checklist
 
-**Checkpoint · 24 December 2026 · Goal paused**
+**Implementation active on main · Verification paused**
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
@@ -8,24 +8,34 @@
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
 
-**Current instruction from Darsh** — Keep tests paused until explicitly requested. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
+**Current instruction from Darsh** — Do not run tests, benchmarks, builds or desktop automation, or launch applications, until explicitly authorized. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
 
-Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The most recent change prevents a cancelled Compose startup from opening the microphone after a late reply. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. The first work that can proceed without tests is the source and integration review in section 1.
+Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The last change before the handoff prevents a cancelled Compose startup from opening the microphone after a late reply. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. Use the implementation log below to continue the source review.
 
 **How to use this note** — Check a box only when the specific result has evidence. Open boxes include work that may already exist in code but lacks proof at the stated level. Record the candidate commit, result, evidence location and any exclusions. One fast component cannot establish an overall 1,000× improvement.
 
 | Work setting | What belongs there |
 | --- | --- |
-| Background | Source review, build, simulated requests and editors, synthetic audio replay, evidence analysis |
+| Background during this pause | Source review, implementation, documentation and review of existing evidence |
 | Dedicated Mac session | Real keystrokes, editor focus, clipboard, microphone, speakers, permission changes and signed-app checks. Keep these off the occupied desktop. |
 | Separate authorization | Provider traffic, expanded data access, installing a candidate, publishing code or distributing a release. Use existing permissions only within their scope. |
 
-## 0 · Completed checkpoints
+## Implementation resumed on main
+
+The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e1d430a5fb27d4d3`. The working tree was clean. The document-memory and calendar worktrees were left in place. The following changes are source work only. No builds, tests, benchmarks, desktop automation, launches, installation or provider comparisons were performed for this candidate.
+
+- [x] `6627813` — Reject contradictory app and field identities. Restrict app reactivation to the Cadence handoff, check foreground ownership before and after posting, and release abandoned process references.
+- [x] `d064a08` — Keep spoken style overrides on their accepted revision branch. Reuse parsed directions during writing request preparation.
+- [x] `52cdebf` — Add Settings and menu controls for explicit project styles. Add continuous deadlines to active memory, recording indicators for microphone checks and ending repair, waveform timing and cancellation guards.
+- [x] Document [platform and editor capabilities](../../cadence-capabilities.md) and the [session ownership decision](../../cadence-session-ownership.md).
+- [ ] After authorization, compile and evaluate the integrated source. Include a clock change while a fact-backed draft is paused, a profile change followed by Shorter and Undo, and a switch to another foreground app before insertion. Leave any test that needs the occupied desktop for a dedicated session.
+
+## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
 - [x] Review the four documents, prior Codex work, existing architecture and recorded failures.
 - [x] Keep development on a dedicated branch, separate from the daily-use app and calendar work.
-- [x] Build Debug at the latest checkpoint. Four focused startup and menu checks passed. This was a limited run.
+- [x] Build Debug at the pre-handoff checkpoint. Four focused startup and menu checks passed. This was a limited run.
 - [x] Build an unsigned optimized app at the earlier revision `ad4c208d` for Apple silicon and Intel. Verify that its embedded commit matches and a stale commit is rejected.
 - [x] Implement shared writing instructions across supported writing paths. Keep separate document-fact instructions after observed meaning errors.
 - [x] Compare local Apple and MLX Llama 3.2 3B Instruct on two synthetic messages. Apple preserved both meanings. Llama was faster and changed both. A shorter prompt still missed one.
@@ -40,7 +50,7 @@ Start with the [development prompt](README.md) and its three reports, then read 
 
 ## 1 · Preserve and integrate the candidate — background first
 
-- [ ] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
+- [x] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
 - [ ] Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
 - [ ] Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
 - [ ] Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
@@ -87,7 +97,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
 - [ ] Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
 - [ ] Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
-- [ ] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
+- [x] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
 - [ ] Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
 - [ ] Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
 - [ ] Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
@@ -134,9 +144,9 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
 - [ ] Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
 - [ ] Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
-- [ ] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity.
+- [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.
 - [ ] Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
-- [ ] Ensure profile, application and global style choices have clear precedence. Show why a profile applied and make it reversible.
+- [ ] Confirm profile, application and global style precedence in the running app. Check spoken overrides, source notices, removal and Undo.
 - [ ] Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
 - [ ] Demonstrate an original multi-version workflow such as keeping prior figures while shortening the opening. Show the exact changes and handle ambiguous references without guessing.
 - [ ] Compare the multi-version workflow with manual editing on time, corrections and user trust. Retain it only if it improves the task.
@@ -152,7 +162,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] Verify speaker correction, unresolved decisions, summaries, multi-passage selection, custom introduction, reorder and copy. Every attributed claim must trace to the right meeting and time.
 - [ ] Confirm ordinary dictation works with meeting storage unavailable. Verify meeting, dictation, microphone check and Compose cannot take each other’s audio sessions.
 - [ ] Check calendar sign-in, reconnect, disconnection, updates and deep links where supported. Avoid external sends or real meeting joins during testing.
-- [ ] Publish a platform capability matrix covering local and cloud behavior, app integrations, settings, permissions, offline support and unsupported platforms. Treat competitor-only features as research leads, not automatic shipping obligations.
+- [x] Publish a platform capability matrix covering local and cloud behavior, app integrations, settings, permissions, offline support and unsupported platforms. Treat competitor-only features as research leads, not automatic shipping obligations.
 
 ## 8 · User experience and accessibility
 
@@ -225,6 +235,8 @@ The repository requires these before declaring the corresponding public release 
 - [ ] Record a final product decision and a separate release decision. Keep the goal open where required evidence remains missing.
 
 ## Evidence and related notes
+
+- [Platform and editor matrix](../../cadence-capabilities.md) · [Session ownership and rollback](../../cadence-session-ownership.md)
 
 - [Astra development prompt](README.md)
 - [WISPR_FULL_REA](WISPR_FULL_REA.md) · [WISPR_REA_COMPLETE](WISPR_REA_COMPLETE.md) · [WISPR_UI_UX_REA](WISPR_UI_UX_REA.md)

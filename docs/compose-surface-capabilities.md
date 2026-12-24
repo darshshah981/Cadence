@@ -1,4 +1,6 @@
-# Compose surface capability record
+# Historical Compose surface capability record
+
+**Evidence boundary.** The 18/18 result below belongs to an earlier controlled run. The [later desktop record](../tools/ComposeHeadless/README.md) reports 13/18 and a separate partial TextEdit write. Use the [current source matrix](cadence-capabilities.md) for coverage and limits.
 
 This record separates generic Compose behavior from verified app-specific
 context. An app name or window title never grants conversation memory. The
