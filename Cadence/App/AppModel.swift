@@ -1377,6 +1377,10 @@ final class AppModel: ObservableObject {
             )
         }
 
+        if lowercasedSummary.contains("speech model unavailable") {
+            return ModelReadinessSummary(title: "Speech model needed", detail: backendDescription, tone: .attention)
+        }
+
         if lowercasedSummary.contains("unavailable") {
             return ModelReadinessSummary(
                 title: "Model setup needs attention",
@@ -1395,7 +1399,7 @@ final class AppModel: ObservableObject {
 
         return ModelReadinessSummary(
             title: "\(presetName) is ready",
-            detail: "Using \(transcriptionConfiguration.model.shortLabel) for \(primaryTriggerMode.shortDescription.lowercased())",
+            detail: "Using \(transcriptionConfiguration.model.recognitionModel.shortLabel) for \(primaryTriggerMode.shortDescription.lowercased())",
             tone: .ready
         )
     }
@@ -4642,7 +4646,8 @@ final class AppModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
-                self.presentScribeStartFailure("Compose could not start recording. Try again.")
+                self.presentScribeStartFailure((error as? SpeechModelSetupError)?.localizedDescription
+                    ?? "Compose could not start recording. Try again.")
             }
         }
         scribeStartup = (startupID, startupTask)
@@ -4858,7 +4863,9 @@ final class AppModel: ObservableObject {
             } catch let error as ScribeContextError {
                 self.presentScribeRefinementFailure("\(error.userMessage) Your previous draft is still here.")
             } catch {
-                self.presentScribeRefinementFailure("Refinement could not start recording. Your previous draft is still here. Try again.")
+                let detail = (error as? SpeechModelSetupError)?.localizedDescription
+                    ?? "Refinement could not start recording. Try again."
+                self.presentScribeRefinementFailure("\(detail) Your previous draft is still here.")
             }
         }
     }

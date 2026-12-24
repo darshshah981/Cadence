@@ -185,6 +185,7 @@ struct OnboardingView: View {
             featureRows(personalizationFeatures)
         case .ready:
             featureRows(readyFeatures)
+            SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
         }
     }
 
@@ -368,7 +369,7 @@ struct OnboardingView: View {
         case .dictation: return "Speak anywhere"
         case .scribe: return "Draft with Compose"
         case .personalization: return "Make it sound like you"
-        case .ready: return "You are ready"
+        case .ready: return "Review your setup"
         }
     }
 
@@ -392,9 +393,7 @@ struct OnboardingView: View {
         case .scribe: return "Turn spoken intent into a reviewable draft, separate from fast Dictation."
         case .personalization: return "Keep reusable language and writing preferences locally on this Mac."
         case .ready:
-            return appModel.featureFlags.scribeEnabled
-                ? "Review your setup, then start with Dictation or Compose from any app."
-                : "Review your setup, then start dictating from any app."
+            return "You can finish setup later in Settings. Recording needs a local speech model and microphone access."
         }
     }
 
@@ -407,7 +406,7 @@ struct OnboardingView: View {
         case .dictation: return .system(CadenceIconography.dictation)
         case .scribe: return .compose
         case .personalization: return .system("person.crop.circle.badge.checkmark")
-        case .ready: return .system("checkmark.circle.fill")
+        case .ready: return .system("checklist")
         }
     }
 }
