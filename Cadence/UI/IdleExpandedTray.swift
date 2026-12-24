@@ -5,7 +5,11 @@ struct IdleExpandedTray: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            copyButton
+            if let id = model.recoveryID {
+                recoveryMenu(id: id)
+            } else {
+                copyButton
+            }
             dictionaryButton
             DividerView()
             visibilityMenu
@@ -30,6 +34,26 @@ struct IdleExpandedTray: View {
         .frame(height: HUDMetrics.panelHeight)
     }
 
+    private func recoveryMenu(id: UUID) -> some View {
+        Menu {
+            Text("Check the editor before pasting")
+            Button("Copy unsent text") { model.requestRecoveryCopy(.unsent, id: id) }
+            Button("Copy full transcript") { model.requestRecoveryCopy(.full, id: id) }
+        } label: {
+            Image(systemName: model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle")
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(model.showCopyConfirmation ? FlowTheme.success : FlowTheme.accent)
+                .frame(width: 28, height: 28)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .frame(width: 28, height: 28)
+        .help("Typing stopped. Choose the unsent text or the full transcript.")
+        .accessibilityLabel("Recover interrupted dictation")
+        .accessibilityHint("Check the editor before pasting. Choose unsent text or the full transcript.")
+        .accessibilityIdentifier("hud-recover-dictation")
+    }
+
     private var copyButton: some View {
         Button(action: model.requestCopyLast) {
             Group {
@@ -48,6 +72,7 @@ struct IdleExpandedTray: View {
         .buttonStyle(HUDControlButtonStyle())
         .disabled(!model.canCopyLast)
         .opacity(model.canCopyLast ? 1.0 : 0.4)
+        .help("Copy last transcription")
         .accessibilityLabel("Copy last transcription")
         .accessibilityHint(model.canCopyLast ? "Copies the most recent transcript to clipboard" : "No transcripts available")
     }

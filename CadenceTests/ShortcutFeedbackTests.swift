@@ -5,6 +5,33 @@ import Testing
 @MainActor
 struct ShortcutFeedbackTests {
     @Test
+    func interruptedDictationMenuPinsBothChoicesToTheDisplayedResult() {
+        let model = HUDViewModel()
+        model.reduceMotionProvider = { true }
+        model.apply(.logoIdle)
+        let first = UUID(), second = UUID()
+        var copies: [HUDViewModel.RecoveryCopy] = []
+        var ordinaryCopies = 0
+        model.onCopyLast = { ordinaryCopies += 1 }
+        model.onCopyRecovery = { _, choice in copies.append(choice) }
+        model.updateCopyTarget(id: first, hasUnsentText: true)
+        model.requestCopyLast()
+        model.requestRecoveryCopy(.unsent, id: first)
+        model.requestRecoveryCopy(.full, id: first)
+        #expect(copies == [.unsent, .full] && ordinaryCopies == 0)
+        model.showCopyConfirmation = true
+        model.updateCopyTarget(id: second, hasUnsentText: true)
+        #expect(!model.showCopyConfirmation)
+        model.requestRecoveryCopy(.full, id: first)
+        model.updateCopyTarget(id: nil, hasUnsentText: false)
+        model.requestRecoveryCopy(.unsent, id: second)
+        #expect(copies.count == 2 && !model.canCopyLast)
+        model.updateCopyTarget(id: UUID(), hasUnsentText: false)
+        model.requestCopyLast()
+        #expect(ordinaryCopies == 1 && model.recoveryID == nil)
+    }
+
+    @Test
     func statusReplacementNeverDipsBetweenLabels() {
         for step in 0...140 {
             let elapsed = Double(step) / 1_000

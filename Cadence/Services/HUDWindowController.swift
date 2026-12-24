@@ -1539,10 +1539,13 @@ final class HUDWindowController {
         pillPanel.orderFrontRegardless()
     }
 
+    private var copyConfirmationTask: Task<Void, Never>?
+
     func showCopyConfirmation() {
+        copyConfirmationTask?.cancel()
         viewModel.showCopyConfirmation = true
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(1.2))
+        copyConfirmationTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
             self?.viewModel.showCopyConfirmation = false
         }
     }
@@ -1635,7 +1638,24 @@ final class HUDViewModel: ObservableObject {
     @Published private(set) var displayBars = Array(repeating: 0.0, count: 16)
     @Published var position: HUDPosition = .bottomCenter
     @Published var isExpanded = false
+    enum RecoveryCopy { case unsent, full }
     @Published var canCopyLast = false
+    @Published private(set) var recoveryID: UUID?
+    private var latestCopyID: UUID?
+    var onCopyRecovery: ((UUID, RecoveryCopy) -> Void)?
+
+    func updateCopyTarget(id: UUID?, hasUnsentText: Bool) {
+        if latestCopyID != id { showCopyConfirmation = false }
+        latestCopyID = id
+        canCopyLast = id != nil
+        recoveryID = hasUnsentText ? id : nil
+    }
+
+    func requestRecoveryCopy(_ choice: RecoveryCopy, id: UUID) {
+        guard canCopyLast, recoveryID == id, state.visualState == .idle else { return }
+        onCopyRecovery?(id, choice)
+    }
+
     @Published var showCopyConfirmation = false
     @Published var dictionaryFeedback: DictionaryFeedback = .idle
     @Published private(set) var morphProgress = 1.0
@@ -1706,7 +1726,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     func requestCopyLast() {
-        guard canCopyLast else { return }
+        guard canCopyLast, recoveryID == nil else { return }
         onCopyLast?()
     }
 

@@ -2732,8 +2732,14 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshHUDCanCopyLast() {
-        hudController.viewModel.canCopyLast = historyRetention.usesArchive
-            ? !transcriptHistory.isEmpty : temporaryTranscriptID != nil
+        let model = hudController.viewModel
+        if historyRetention.usesArchive {
+            let item = transcriptHistory.first
+            model.updateCopyTarget(id: item?.id, hasUnsentText: item?.unsentText != nil)
+        } else {
+            let id = temporaryTranscriptID
+            model.updateCopyTarget(id: id, hasUnsentText: id.flatMap(temporaryUnsentText) != nil)
+        }
     }
 
     private func captureDictionaryTerm(from source: SelectionCaptureSource) {
@@ -2877,6 +2883,7 @@ final class AppModel: ObservableObject {
             // The transcript is saved before insertion. Only annotate that
             // recording, even if another entry appeared or history was cleared.
             guard let self else { return }
+            defer { self.refreshHUDCanCopyLast() }
             if self.historyRetention.annotateTemporary(session: sessionID, notice: notice, stoppedAfterUTF16: stoppedAfter) { return }
             guard let index = self.transcriptHistory.firstIndex(where: {
                 $0.analyticsSessionID == sessionID && !$0.isComposeResult
@@ -2915,6 +2922,19 @@ final class AppModel: ObservableObject {
                 copied = self.copyTemporaryTranscript(id)
             } else {
                 return
+            }
+            if copied { self.hudController.showCopyConfirmation() }
+        }
+
+        hudController.viewModel.onCopyRecovery = { [weak self] id, choice in
+            guard let self else { return }
+            let copied: Bool
+            if self.historyRetention.usesArchive {
+                guard let item = self.transcriptHistory.first, item.id == id, item.unsentText != nil else { return }
+                copied = choice == .unsent ? self.copyUnsentText(item) : self.copyTranscript(item)
+            } else {
+                guard self.temporaryUnsentText(id) != nil else { return }
+                copied = choice == .unsent ? self.copyTemporaryUnsentText(id) : self.copyTemporaryTranscript(id)
             }
             if copied { self.hudController.showCopyConfirmation() }
         }

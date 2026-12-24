@@ -494,3 +494,9 @@ When a target check stops typing between batches, open the history entry or choo
 The stored marker is a UTF-16 offset into the existing transcript. It contains no editor contents. The offset is retained only when the continuation check fails before the next batch, the posted and retained text align, and the split falls between whole characters. A failure in the event poster or an unconfirmed final caret leaves no reliable split. The normal delivery warning and complete transcript remain available in those cases. Temporary recovery uses the same deadline and recording identity as the full text.
 
 The headless interruption check above compares the attempted prefix plus the unsent suffix byte for byte with the original. It checks an in-memory archive round trip, the temporary deadline and Unicode boundaries. Its simulated event poster cannot prove how much a live editor accepted.
+
+### Copy interrupted dictation from the floating bar
+
+Expand the idle bar after an interrupted insertion. When Cadence knows that some text was never sent, the warning triangle offers **Copy unsent text** and **Copy full transcript** in the usual Copy Last position. Check what reached the editor first. The menu contains no dictated words. For a preview, open the saved entry or review the temporary result. Neither choice sends keystrokes. Ordinary results retain one-click Copy Last.
+
+The headless filter `interruptedDictationMenuPinsBothChoicesToTheDisplayedResult` checks the view model with callback spies. A stale action cannot copy a replacement recording or act after expiry. An ordinary copy request cannot bypass the choice while recovery is available. Run alongside `longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery` to check the simulated interruption that produces the boundary. These checks do not open the floating bar or change the system clipboard.
