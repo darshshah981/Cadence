@@ -816,6 +816,16 @@ final class ScribeCoordinator {
                             ))
                         }
                     }
+                } catch let error as ComposePersistentMemoryRuntimeError
+                    where error == .ambiguousFact || error == .factNotFound {
+                    clearContext()
+                    clearContent()
+                    state = .memoryNotice(.init(
+                        requestID: requestID, title: "No saved fact changed",
+                        detail: error == .ambiguousFact
+                            ? "Those words occur more than once. Repeat the correction with a longer phrase."
+                            : "I couldn’t find those words. Ask what’s saved for this document and try again."
+                    ))
                 } catch {
                     failPersistentMemoryAction(requestID: requestID)
                 }

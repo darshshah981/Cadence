@@ -361,6 +361,17 @@ saved facts change after its review. A separate default-off control can allow
 relevant saved facts from that same verified document into an Apple Intelligence
 draft. Cloud writing providers never receive them. Local voice refinement uses the reviewed draft without appending the saved records again.
 Review, refinement, Undo, Copy and Insert recheck the exact local fact set.
+
+For a short correction, say “Cadence, correct saved memory Nila should be
+Neela.” Cadence searches the current verified document’s explicit saved
+facts locally. It proposes a replacement only if the words match one whole
+fact or one isolated phrase in one fact. It shows the complete old and new
+facts before saving. If the phrase is repeated, use more of the sentence.
+Partial matches are case-insensitive and preserve surrounding punctuation.
+Check names, numbers and abbreviations in the preview. The recognizer can
+mishear spelling or supply sentence punctuation. Until you confirm, the old
+fact stays active. A confirmed replacement starts a new retention period.
+
 A changed or forgotten fact invalidates the draft. While typing a draft based on
 session or saved facts, Cadence checks those facts before each new batch of
 keyboard events and again before reporting success. If access changes, Cadence

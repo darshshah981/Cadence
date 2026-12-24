@@ -410,8 +410,17 @@ struct ScribeCoordinatorTests {
         case uninterrupted, switched, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
     }
 
-    @Test(arguments: ReturnScenario.allCases)
+    @Test
+    func shortSavedCorrectionSurvivesReopeningAndForgetting() async throws {
+        try await exerciseDocumentFact(scenario: .uninterrupted)
+    }
+
+    @Test(arguments: ReturnScenario.allCases.filter { $0 != .uninterrupted })
     func confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest(scenario: ReturnScenario) async throws {
+        try await exerciseDocumentFact(scenario: scenario)
+    }
+
+    private func exerciseDocumentFact(scenario: ReturnScenario) async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
         func savedDocument(_ project: String) throws -> URL {
@@ -430,7 +439,8 @@ struct ScribeCoordinatorTests {
         let request = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
         let provider = RefinementSequenceProvider(outputs: [
             "Nila, we’re tentatively planning the pilot for Friday.", "Friday is tentative.",
-            scenario == .switched ? "Nila, Friday is tentative." : "Neela, Friday is tentative.", "Friday is tentative."
+            scenario == .switched ? "Nila, Friday is tentative." : "Neela, Friday is tentative.", "Friday is tentative.",
+            "Friday is tentative."
         ])
         let recover = "Cadence, recover my draft."
         let interrupted = scenario != .uninterrupted
@@ -450,8 +460,8 @@ struct ScribeCoordinatorTests {
         let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
             "Cadence, remember for later that " + fact, request
         ] + commands + [
-            "Cadence, correct saved memory The client is Nila and the pilot is tentative should be " + corrected,
-            request, "Cadence, forget saved facts for this document.", request
+            "Cadence, correct saved memory Nila should be Neela.",
+            request, request, "Cadence, forget saved facts for this document.", request
         ]))
         let coordinator = fixture.coordinator
         var preferences = ComposePersistentMemoryPreferences(
@@ -599,6 +609,12 @@ struct ScribeCoordinatorTests {
         await coordinator.finishRecording()
         #expect(coordinator.sessionFactsReviewSource?.facts == [corrected])
         await coordinator.cancel()
+        reader.url = second
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.sessionFactsReviewSource == nil)
+        await coordinator.cancel()
+        reader.url = first
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         guard case let .persistentMemoryForgetProposal(forget) = coordinator.state else {
@@ -610,10 +626,31 @@ struct ScribeCoordinatorTests {
         await coordinator.finishRecording()
         #expect(coordinator.sessionFactsReviewSource == nil)
         let all = await provider.requests
-        try #require(all.count == 4)
+        try #require(all.count == 5)
         #expect(all[2].input.userMessage.contains(corrected))
         #expect(!all[2].input.userMessage.contains("Nila"))
         #expect(all[3].input == all[1].input)
+        #expect(all[4].input == all[1].input)
+    }
+
+    @Test
+    func savedPhraseCorrectionRequiresOneCompleteOccurrence() throws {
+        let fact = "Ask Nila about the pilot."
+        for facts in [[fact, "Nila is the reviewer."], ["Ask Nila to call Nila."]] {
+            #expect(throws: ComposePersistentMemoryRuntimeError.ambiguousFact) {
+                try ComposeMemoryFactMatch.correction(old: "Nila", new: "Neela.", facts: facts)
+            }
+        }
+        #expect(throws: ComposePersistentMemoryRuntimeError.factNotFound) {
+            try ComposeMemoryFactMatch.correction(old: "Nila", new: "Neela.", facts: ["Ask Nilam.", "Email Nila@example.org."])
+        }
+        #expect(throws: ComposePersistentMemoryRuntimeError.factNotFound) {
+            try ComposeMemoryFactMatch.correction(old: ".5", new: ".6", facts: ["Order 5 units."])
+        }
+        let spelling = try ComposeMemoryFactMatch.correction(old: "acme", new: "ACME.", facts: ["Ask Acme."])
+        #expect(spelling.text == "Ask ACME.")
+        let whole = try ComposeMemoryFactMatch.correction(old: "ask nila about the pilot", new: "Ask Mira.", facts: [fact])
+        #expect(whole.text == "Ask Mira.")
     }
 
     @Test

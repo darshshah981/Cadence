@@ -696,3 +696,23 @@ by the preview. It rejects a changed entry with the same identifier, a
 stale selection and the two-minute deadline. No real clipboard is used.
 The comparison is only offered while the latest saved original is available.
 The temporary history-off path continues to retain only the final words.
+
+
+### Correct one phrase in a saved document fact
+
+Run the full runner with
+`--no-parallel --filter 'shortSavedCorrectionSurvivesReopeningAndForgetting|savedPhraseCorrectionRequiresOneCompleteOccurrence'`.
+The first check uses two temporary documents named Update.txt, an injected
+identity reader, the production saved-memory runtime and encrypted store,
+a test key backend and a recording provider stub. Previously “Nila should
+be Neela” could not match the longer fact. Now the proposal replaces only
+the name in “The client is Nila and the pilot is tentative.” The check
+confirms it, opens a fresh runtime on the same data, verifies the corrected
+provider input, forgets the fact and checks the next request against the
+other document’s input. The second check covers ambiguity and boundaries.
+The interrupted paths remain in
+`confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest`.
+
+This demonstrates same-process reopening with synthetic identity and
+provider output. It cannot certify a signed app relaunch, Keychain access,
+voice recognition or the writing quality of an actual model.

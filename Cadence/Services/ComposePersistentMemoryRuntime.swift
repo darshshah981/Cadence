@@ -236,24 +236,14 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         oldFact: String, newFact: String,
         actionID: UUID, capture: ScribeContextSnapshot
     ) throws -> (previous: ScribeSessionMemoryRecord, proposal: ScribePersistentMemorySaveProposal) {
-        let oldKey = ComposeMemoryFactMatch.key(oldFact)
-        let newKey = ComposeMemoryFactMatch.key(newFact)
-        let replacement = newFact.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !oldKey.isEmpty, !newKey.isEmpty, oldKey != newKey,
-              oldFact.utf8.count <= 4_096, replacement.utf8.count <= 4_096 else {
-            throw ComposePersistentMemoryRuntimeError.invalidFact
-        }
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
         let read = try store.read(for: access)
         defer { store.releaseRead(read) }
         try store.revalidateRead(read, for: access)
-        let matches = read.records.filter {
-            $0.kind == .explicitUserFact && ComposeMemoryFactMatch.key($0.text) == oldKey
-        }
-        guard !matches.isEmpty else { throw ComposePersistentMemoryRuntimeError.factNotFound }
-        guard matches.count == 1, let previous = matches.first else {
-            throw ComposePersistentMemoryRuntimeError.ambiguousFact
-        }
+        let facts = read.records.filter { $0.kind == .explicitUserFact }
+        let correction = try ComposeMemoryFactMatch.correction(old: oldFact, new: newFact, facts: facts.map(\.text))
+        let previous = facts[correction.index]
+        let replacement = correction.text
         let createdAt = now()
         let record = ScribeSessionMemoryRecord(
             id: UUID(), scopeKey: access.conversation.memoryKey, text: replacement,

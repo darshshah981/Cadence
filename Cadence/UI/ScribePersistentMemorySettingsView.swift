@@ -24,7 +24,7 @@ struct ScribePersistentMemorySettingsView: View {
 
             if appModel.scribePersistentMemoryPreferences.isEnabled {
                 Text(appModel.scribePersistentMemoryAvailable
-                    ? "In a saved TextEdit document, use Compose to say “Cadence, remember for later that …” and review the exact fact before saving. You can also say “Cadence, what do you remember for this document?”, “Cadence, correct saved memory [old fact] should be [new fact]”, or “Cadence, forget saved facts for this document”. Corrections and forgetting require review."
+                    ? "In a saved TextEdit document, use Compose to say “Cadence, remember for later that …” and review the exact fact before saving. You can also say “Cadence, what do you remember for this document?”, “Cadence, correct saved memory Nila should be Neela” for a name that appears once, or “Cadence, forget saved facts for this document”. Corrections and forgetting require review."
                     : "Saved memory is currently unavailable. Existing encrypted records are preserved.")
                     .font(.system(size: 12))
                     .foregroundStyle(FlowTheme.textSecondary)
