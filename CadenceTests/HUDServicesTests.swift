@@ -1464,7 +1464,7 @@ struct HUDReleaseHardeningTests {
         let older = TranscriptHistoryItem(text: "synthetic older")
         var copiedID: UUID?
 
-        let shouldConfirm = HUDCopyLastAction.perform(history: [latest, older]) { item in
+        let shouldConfirm = HUDCopyLastAction.perform(history: [latest, older], displayedID: latest.id) { item in
             TranscriptCopyCommit.perform(item.text, using: pasteboard) {
                 copiedID = item.id
             }
@@ -1479,7 +1479,7 @@ struct HUDReleaseHardeningTests {
     @Test
     func copyLastEmptyHistoryDoesNothingAndDoesNotConfirm() {
         var copyCount = 0
-        let shouldConfirm = HUDCopyLastAction.perform(history: []) { _ in
+        let shouldConfirm = HUDCopyLastAction.perform(history: [], displayedID: UUID()) { _ in
             copyCount += 1
             return true
         }
@@ -1513,7 +1513,7 @@ struct HUDReleaseHardeningTests {
         var copiedStateID: UUID?
         var successAnalyticsCount = 0
 
-        let shouldConfirm = HUDCopyLastAction.perform(history: [item]) { latest in
+        let shouldConfirm = HUDCopyLastAction.perform(history: [item], displayedID: item.id) { latest in
             TranscriptCopyCommit.perform(latest.text, using: pasteboard) {
                 copiedStateID = latest.id
                 successAnalyticsCount += 1
@@ -1552,15 +1552,15 @@ struct HUDReleaseHardeningTests {
         let model = HUDViewModel()
         model.apply(.logoIdle)
         model.setExpanded(true)
-        model.canCopyLast = true
+        model.updateCopyTarget(id: UUID(), hasUnsentText: false)
         var copyCount = 0
         var dictionaryCount = 0
         var hideDurations: [HUDHideDuration] = []
-        model.onCopyLast = { copyCount += 1 }
+        model.onCopyRecovery = { _, _ in copyCount += 1 }
         model.onAddToDictionary = { _ in dictionaryCount += 1 }
         model.onHide = { hideDurations.append($0) }
 
-        model.requestCopyLast()
+        model.requestCopy(.full, from: model.copyTarget)
         model.requestAddToDictionary()
         model.requestHide(.tenMinutes)
 
@@ -1582,12 +1582,12 @@ struct HUDReleaseHardeningTests {
         let model = HUDViewModel()
         var copyCount = 0
         var dictionaryCount = 0
-        model.onCopyLast = { copyCount += 1 }
+        model.onCopyRecovery = { _, _ in copyCount += 1 }
         model.onAddToDictionary = { _ in dictionaryCount += 1 }
-        model.canCopyLast = false
+        model.updateCopyTarget(id: nil, hasUnsentText: false)
         model.dictionaryFeedback = .capturing
 
-        model.requestCopyLast()
+        model.requestCopy(.full, from: model.copyTarget)
         model.requestAddToDictionary()
 
         #expect(copyCount == 0)

@@ -18,6 +18,14 @@ When an editor exposes its selection range, Cadence checks the original field an
 
 **Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
 
+In the expanded idle bar, a warning triangle replaces Copy Last when
+delivery is uncertain or Return was skipped. Check the original field
+before pasting. **Copy full transcript** copies everything. **Copy unsent
+text** appears only when Cadence knows where it stopped typing. Neither
+action presses Return. If nothing was inserted, Copy Last stays one click
+away. The control holds a reference to the displayed result without
+retaining its words. If the result changes or expires, reopen the control.
+
 ## Editing a Compose draft
 
 **Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. An explicit voice refinement can use the edited text in the local drafting model.

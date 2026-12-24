@@ -1611,7 +1611,12 @@ struct DictationCoordinatorTests {
         #expect(restored.text == original.text)
         #expect(restored.deliveryNotice == .notInserted)
         #expect(fixture.pasteboard.changeCount == 0)
-        let copied = HUDCopyLastAction.perform(history: [restored]) {
+        let newer = TranscriptHistoryItem(text: "Newer recording")
+        let stale = HUDCopyLastAction.perform(history: [newer, restored], displayedID: restored.id) {
+            TranscriptCopyCommit.perform($0.text, using: fixture.pasteboard) {}
+        }
+        #expect(!stale && fixture.pasteboard.changeCount == 0)
+        let copied = HUDCopyLastAction.perform(history: [restored], displayedID: restored.id) {
             TranscriptCopyCommit.perform($0.text, using: fixture.pasteboard) {}
         }
         #expect(copied)

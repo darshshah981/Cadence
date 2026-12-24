@@ -739,7 +739,6 @@ final class HUDWindowController {
 
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
-    var onCopyLast: (() -> Void)?
     var onAddToDictionary: ((SelectionCaptureSource) -> Void)?
     var onHide: ((HUDHideDuration) -> Void)?
 
@@ -756,7 +755,6 @@ final class HUDWindowController {
         viewModel.onExpandToggle = { [weak self] expanded, startWidth in
             self?.handleExpandedChanged(expanded, startWidth: startWidth)
         }
-        viewModel.onCopyLast = { [weak self] in self?.onCopyLast?() }
         viewModel.onAddToDictionary = { [weak self] source in self?.onAddToDictionary?(source) }
         viewModel.onHide = { [weak self] duration in self?.onHide?(duration) }
         viewModel.onMoveRequested = { [weak self] position in self?.move(to: position, announce: true) }
@@ -1655,21 +1653,39 @@ final class HUDViewModel: ObservableObject {
     @Published var position: HUDPosition = .bottomCenter
     @Published var isExpanded = false
     enum RecoveryCopy { case unsent, full }
-    @Published var canCopyLast = false
-    @Published private(set) var recoveryID: UUID?
-    private var latestCopyID: UUID?
-    var onCopyRecovery: ((UUID, RecoveryCopy) -> Void)?
+    struct CopyTarget {
+        let id: UUID
+        // A Compose edit or delivery update can reuse the same history ID.
+        let revision = UUID()
+        let notice: DictationDeliveryNotice?
+        let hasUnsentText: Bool
 
-    func updateCopyTarget(id: UUID?, hasUnsentText: Bool) {
-        if latestCopyID != id { showCopyConfirmation = false }
-        latestCopyID = id
-        canCopyLast = id != nil
-        recoveryID = hasUnsentText ? id : nil
+        var requiresReview: Bool {
+            hasUnsentText || notice == .checkEditor || notice == .returnSkipped
+        }
+
+        var copyLabel: String {
+            switch notice {
+            case .interrupted: return "Copy partial transcript"
+            case .notInserted: return "Copy transcript that wasn’t inserted"
+            default: return "Copy last transcription"
+            }
+        }
     }
 
-    func requestRecoveryCopy(_ choice: RecoveryCopy, id: UUID) {
-        guard canCopyLast, recoveryID == id, state.visualState == .idle else { return }
-        onCopyRecovery?(id, choice)
+    @Published private(set) var copyTarget: CopyTarget?
+    var canCopyLast: Bool { copyTarget != nil }
+    var onCopyRecovery: ((UUID, RecoveryCopy) -> Void)?
+
+    func updateCopyTarget(id: UUID?, hasUnsentText: Bool, notice: DictationDeliveryNotice? = nil) {
+        showCopyConfirmation = false
+        copyTarget = id.map { CopyTarget(id: $0, notice: notice, hasUnsentText: hasUnsentText) }
+    }
+
+    func requestCopy(_ choice: RecoveryCopy, from displayed: CopyTarget?) {
+        guard let displayed, let current = copyTarget, displayed.revision == current.revision,
+              state.visualState == .idle, choice != .unsent || current.hasUnsentText else { return }
+        onCopyRecovery?(current.id, choice)
     }
 
     @Published var showCopyConfirmation = false
@@ -1683,7 +1699,6 @@ final class HUDViewModel: ObservableObject {
 
     var onLogoInteraction: ((HUDLogoInteractionEvent) -> Void)?
     var onExpandToggle: ((Bool, CGFloat) -> Void)?
-    var onCopyLast: (() -> Void)?
     var onAddToDictionary: ((SelectionCaptureSource) -> Void)?
     var onHide: ((HUDHideDuration) -> Void)?
     var onAnimationRequested: (() -> Void)?
@@ -1739,11 +1754,6 @@ final class HUDViewModel: ObservableObject {
     func handleTrayBackgroundTap() {
         guard state.visualState == .idle, isExpanded else { return }
         setExpanded(false)
-    }
-
-    func requestCopyLast() {
-        guard canCopyLast, recoveryID == nil else { return }
-        onCopyLast?()
     }
 
     func requestAddToDictionary(from source: SelectionCaptureSource = .accessibility) {

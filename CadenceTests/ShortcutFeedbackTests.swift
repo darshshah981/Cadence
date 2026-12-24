@@ -5,30 +5,37 @@ import Testing
 @MainActor
 struct ShortcutFeedbackTests {
     @Test
-    func interruptedDictationMenuPinsBothChoicesToTheDisplayedResult() {
+    func interruptedDictationMenuPinsBothChoicesToTheDisplayedResult() throws {
         let model = HUDViewModel()
         model.reduceMotionProvider = { true }
         model.apply(.logoIdle)
-        let first = UUID(), second = UUID()
+        let id = UUID()
         var copies: [HUDViewModel.RecoveryCopy] = []
-        var ordinaryCopies = 0
-        model.onCopyLast = { ordinaryCopies += 1 }
         model.onCopyRecovery = { _, choice in copies.append(choice) }
-        model.updateCopyTarget(id: first, hasUnsentText: true)
-        model.requestCopyLast()
-        model.requestRecoveryCopy(.unsent, id: first)
-        model.requestRecoveryCopy(.full, id: first)
-        #expect(copies == [.unsent, .full] && ordinaryCopies == 0)
+        model.updateCopyTarget(id: id, hasUnsentText: false)
+        let ordinary = try #require(model.copyTarget)
+        #expect(!ordinary.requiresReview)
+        model.requestCopy(.full, from: ordinary)
         model.showCopyConfirmation = true
-        model.updateCopyTarget(id: second, hasUnsentText: true)
-        #expect(!model.showCopyConfirmation)
-        model.requestRecoveryCopy(.full, id: first)
+        model.updateCopyTarget(id: id, hasUnsentText: false, notice: .checkEditor)
+        let uncertain = try #require(model.copyTarget)
+        #expect(!model.showCopyConfirmation && uncertain.requiresReview)
+        model.requestCopy(.full, from: ordinary)
+        model.requestCopy(.unsent, from: uncertain)
+        #expect(copies == [.full])
+        model.requestCopy(.full, from: uncertain)
+        model.updateCopyTarget(id: id, hasUnsentText: true, notice: .checkEditor)
+        let partial = try #require(model.copyTarget)
+        model.requestCopy(.unsent, from: partial)
+        model.requestCopy(.full, from: partial)
+        #expect(copies == [.full, .full, .unsent, .full])
+        model.updateCopyTarget(id: UUID(), hasUnsentText: false, notice: .notInserted)
+        let moved = try #require(model.copyTarget)
+        #expect(!moved.requiresReview)
+        model.requestCopy(.full, from: partial)
         model.updateCopyTarget(id: nil, hasUnsentText: false)
-        model.requestRecoveryCopy(.unsent, id: second)
-        #expect(copies.count == 2 && !model.canCopyLast)
-        model.updateCopyTarget(id: UUID(), hasUnsentText: false)
-        model.requestCopyLast()
-        #expect(ordinaryCopies == 1 && model.recoveryID == nil)
+        model.requestCopy(.full, from: moved)
+        #expect(copies.count == 4 && !model.canCopyLast)
     }
 
     @Test

@@ -73,10 +73,10 @@ enum ComposeCopyCommit {
 enum HUDCopyLastAction {
     @discardableResult
     static func perform(
-        history: [TranscriptHistoryItem],
+        history: [TranscriptHistoryItem], displayedID: UUID,
         copy: (TranscriptHistoryItem) -> Bool
     ) -> Bool {
-        guard let latest = history.first else { return false }
+        guard let latest = history.first, latest.id == displayedID else { return false }
         return copy(latest)
     }
 }

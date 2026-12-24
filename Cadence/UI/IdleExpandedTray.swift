@@ -5,10 +5,10 @@ struct IdleExpandedTray: View {
 
     var body: some View {
         HStack(spacing: 6) {
-            if let id = model.recoveryID {
-                recoveryMenu(id: id)
+            if let target = model.copyTarget, target.requiresReview {
+                recoveryMenu(target)
             } else {
-                copyButton
+                copyButton(model.copyTarget)
             }
             dictionaryButton
             DividerView()
@@ -34,11 +34,16 @@ struct IdleExpandedTray: View {
         .frame(height: HUDMetrics.panelHeight)
     }
 
-    private func recoveryMenu(id: UUID) -> some View {
-        Menu {
-            Text("Check the editor before pasting")
-            Button("Copy unsent text") { model.requestRecoveryCopy(.unsent, id: id) }
-            Button("Copy full transcript") { model.requestRecoveryCopy(.full, id: id) }
+    private func recoveryMenu(_ target: HUDViewModel.CopyTarget) -> some View {
+        let warning = target.notice == .returnSkipped
+            ? "Return skipped. Check the original field before pasting."
+            : "Typing may be incomplete. Check the editor before pasting."
+        return Menu {
+            Text(warning)
+            if target.hasUnsentText {
+                Button("Copy unsent text") { model.requestCopy(.unsent, from: target) }
+            }
+            Button("Copy full transcript") { model.requestCopy(.full, from: target) }
         } label: {
             Image(systemName: model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle")
                 .font(.system(size: 13, weight: .medium))
@@ -48,14 +53,15 @@ struct IdleExpandedTray: View {
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 28, height: 28)
-        .help("Typing stopped. Choose the unsent text or the full transcript.")
+        .help(warning)
         .accessibilityLabel("Recover interrupted dictation")
-        .accessibilityHint("Check the editor before pasting. Choose unsent text or the full transcript.")
+        .accessibilityHint(Text(warning))
         .accessibilityIdentifier("hud-recover-dictation")
     }
 
-    private var copyButton: some View {
-        Button(action: model.requestCopyLast) {
+    private func copyButton(_ target: HUDViewModel.CopyTarget?) -> some View {
+        let label = target?.copyLabel ?? "Copy last transcription"
+        return Button(action: { model.requestCopy(.full, from: target) }) {
             Group {
                 if model.showCopyConfirmation {
                     Image(systemName: "checkmark")
@@ -72,8 +78,8 @@ struct IdleExpandedTray: View {
         .buttonStyle(HUDControlButtonStyle())
         .disabled(!model.canCopyLast)
         .opacity(model.canCopyLast ? 1.0 : 0.4)
-        .help("Copy last transcription")
-        .accessibilityLabel("Copy last transcription")
+        .help(label)
+        .accessibilityLabel(Text(label))
         .accessibilityHint(model.canCopyLast ? "Copies the most recent transcript to clipboard" : "No transcripts available")
     }
 
