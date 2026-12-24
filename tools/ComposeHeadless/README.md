@@ -156,6 +156,23 @@ alone. A mismatch offers retry or local review of the original words.
 Selected-source rewrites, dictation, stored facts and spoken revisions have
 independent rules. Reverting this change requires no data migration.
 
+At `87c5087`, retrying a rejected correction sent identical writing input,
+including the superseded weekdays and price. Run
+`--filter 'correctionRetryCompilesOnlyFinalTermsAndNeverReplaysRejectedText|correctionRetryChangesOnlyTheRepairedSpans'`.
+An explicit retry after a correction mismatch now recompiles a temporary
+copy of the spoken request with each recognized repair chain collapsed to
+its final value. “Tuesday, actually Wednesday, sorry Friday” becomes
+“Friday”. “At most $500, actually $650” becomes “at most $650”.
+The same word elsewhere stays intact. The original transcription remains
+available for recovery and still governs validation, permissions and
+document fact selection. Rejected output never supplies retry instructions.
+Selection rewrites and ordinary retries retain their existing paths.
+
+The simulated provider demonstrates changed request contents, a fresh
+attempt binding, one recording and no automatic insertion. Whether this
+improves real model success requires a matched evaluation. The user must
+choose Retry, and another rejected result still offers original words.
+
 At `4e9d45e`, correcting only the weekday allowed a $55 fee to become $550
 in review. Five additional synthetic responses passed with an omitted or
 changed tax, a changed hour, swapped prices or an extra price. Run

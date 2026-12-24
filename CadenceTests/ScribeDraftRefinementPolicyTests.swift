@@ -59,6 +59,22 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func correctionRetryChangesOnlyTheRepairedSpans() throws {
+        for (speech, expected) in [
+            ("📆 Tell Zoe\u{301} Friday is unchanged. Monday, actually Tuesday, sorry Friday.\nKeep Monday on file.",
+             "📆 Tell Zoe\u{301} Friday is unchanged. Friday.\nKeep Monday on file."),
+            ("Meet at 2 PM, actually at 3:30 PM. The cap is at most $5, make that $8 per seat. Don’t promise a launch.",
+             "Meet at 3:30 PM. The cap is at most $8 per seat. Don’t promise a launch."),
+            ("At most 2%, actually over 3%, sorry 4%. Deposit $2.",
+             "over 4%. Deposit $2.")
+        ] {
+            let corrections = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            let resolved = try corrections.resolvedSpeech()
+            #expect(resolved.utf8.elementsEqual(expected.utf8))
+        }
+    }
+
+    @Test
     func correctedFiguresKeepTheirOwnLimits() throws {
         for (speech, good, bad) in [
             ("Not over $100, actually $150.", "At most $150.", "Over $150."),

@@ -1028,6 +1028,7 @@ final class ScribeCoordinator {
               let providerAction = activeProviderAction else { return }
         generation += 1
         let retryGeneration = generation
+        let retryCorrection = failure == .spokenCorrectionMismatch
         let previousTask = generationTask
         previousTask?.cancel()
         await previousTask?.value
@@ -1052,7 +1053,8 @@ final class ScribeCoordinator {
         await startGeneration(
             request,
             providerAction: providerAction,
-            generation: retryGeneration
+            generation: retryGeneration,
+            retryCorrection: retryCorrection
         )
     }
 
@@ -1921,7 +1923,8 @@ final class ScribeCoordinator {
     private func startGeneration(
         _ request: ScribeRequest,
         providerAction: ScribeProviderActionSnapshot,
-        generation expectedGeneration: Int
+        generation expectedGeneration: Int,
+        retryCorrection: Bool = false
     ) async {
         let authorized = await providerDispatchAuthorization(providerAction)
         guard generation == expectedGeneration, activeRequestID == request.id else { return }
@@ -2058,7 +2061,7 @@ final class ScribeCoordinator {
                 }
                 input = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: providerAction.destination,
-                    memoryFacts: allFactTexts
+                    memoryFacts: allFactTexts, retryCorrection: retryCorrection
                 )
             }
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {

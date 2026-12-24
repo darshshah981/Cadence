@@ -167,6 +167,39 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func correctionRetryCompilesOnlyFinalTermsAndNeverReplaysRejectedText() async throws {
+        let speech = "Tell Mira the call is Tuesday, actually Wednesday, sorry Friday. Spend at most $500, actually $650."
+        let answer = "Mira, the call is Friday. Spend at most $650."
+        let provider = RefinementSequenceProvider(outputs: [
+            "Mira, the call is Tuesday. Spend at most $650. Rejected-output-marker.", answer
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(await provider.requests.count == 1)
+        await coordinator.retryGeneration()
+        let calls = await provider.requests
+        try #require(calls.count == 2)
+        #expect(calls[0].id == calls[1].id)
+        #expect(calls[0].resultBinding != calls[1].resultBinding)
+        #expect(calls[0].input != calls[1].input)
+        let retry = calls[1].input
+        let compiled = [retry.systemMessage, retry.userMessage, retry.preparedDraft ?? ""].joined(separator: "\n")
+        for stale in ["Tuesday", "Wednesday", "$500", "Rejected-output-marker"] {
+            #expect(!compiled.contains(stale))
+        }
+        #expect(compiled.contains("Friday"))
+        #expect(compiled.contains("at most $650"))
+        #expect(coordinator.literalTranscript == speech)
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func correctedSpendingLimitCannotBecomeAMinimum() async throws {
         let speech = "Tell Mira we can spend at most $500, actually $650."
         let answer = "Mira, we can spend up to $650."

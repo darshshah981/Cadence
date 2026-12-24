@@ -85,8 +85,30 @@ enum ScribeRequestPolicy {
     static func providerSafeInput(
         for request: ScribeRequest,
         destination: ScribeEgressDestination,
-        memoryFacts: [String] = []
+        memoryFacts: [String] = [],
+        retryCorrection: Bool = false
     ) throws -> ProviderSafeScribeInput {
+        if retryCorrection, let corrections = ScribeSpokenCorrections(
+            request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+        ) {
+            // Change only this attempt's writing input. Scope, validation,
+            // literal recovery and future actions stay bound to the original.
+            try validateEgress(request, destination: destination)
+            let retry = ScribeRequest(
+                id: request.id, intent: request.intent, spokenTranscript: try corrections.resolvedSpeech(),
+                context: request.context, style: request.style, resolvedEnvironment: request.resolvedEnvironment,
+                resolvedGuidance: request.resolvedGuidance, exactLiterals: request.exactLiterals,
+                writingDefaults: request.writingDefaults
+            )
+            let input = try compileDirectInput(for: retry, destination: destination, memoryFacts: memoryFacts)
+            guard input.preparedDraft == nil else { return input }
+            var message = input.userMessage
+            if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
+                message += "\n\n" + reminder
+            }
+            return ProviderSafeScribeInput(systemMessage: input.systemMessage,
+                userMessage: message + "\n\n" + corrections.reminder)
+        }
         let input = try compileDirectInput(for: request, destination: destination, memoryFacts: memoryFacts)
         guard input.preparedDraft == nil,
               let corrections = ScribeSpokenCorrections(
@@ -1116,7 +1138,7 @@ struct ScribeSpokenCorrections {
     struct Mismatch: Error {}
     private struct Value {
         let text: String
-        let range: NSRange
+        var range: NSRange
         let family: String
         let key: String
         var limit: String?
@@ -1276,6 +1298,7 @@ struct ScribeSpokenCorrections {
         }
     }
 
+    private let speech: String
     private let required: [Value]
     private let revised: [Value]
 
@@ -1305,13 +1328,29 @@ struct ScribeSpokenCorrections {
             // A bare replacement changes only the figure. An explicit limit
             // replaces the previous one, including in multi-step corrections.
             if tokens[i].limit == nil { tokens[i].limit = tokens[i - 1].limit }
+            tokens[i].range = NSUnionRange(tokens[i - 1].range, tokens[i].range)
             removed.insert(i - 1)
         }
         guard !removed.isEmpty else { return nil }
         let finals = tokens.indices.filter { !removed.contains($0) && removed.contains($0 - 1) }
+        self.speech = speech
         revised = finals.map { tokens[$0] }
         required = tokens.indices.filter { !removed.contains($0) }
             .map { tokens[$0] }
+    }
+
+    /// Apply only the recognized repair spans, right to left so UTF-16
+    /// offsets remain valid even after a shorter replacement. Never splice
+    /// provider output into the user's next request.
+    func resolvedSpeech() throws -> String {
+        let result = NSMutableString(string: speech)
+        for value in revised.reversed() {
+            guard Range(value.range, in: speech) != nil else { throw ScribeProviderError.invalidResult }
+            result.replaceCharacters(in: value.range, with: value.reminderText)
+        }
+        let resolved = result as String
+        do { try validate(resolved) } catch { throw ScribeProviderError.invalidResult }
+        return resolved
     }
 
     var reminder: String {
