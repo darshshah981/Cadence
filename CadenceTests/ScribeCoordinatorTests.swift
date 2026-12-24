@@ -167,6 +167,27 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func correctedSpendingLimitCannotBecomeAMinimum() async throws {
+        let speech = "Tell Mira we can spend at most $500, actually $650."
+        let answer = "Mira, we can spend up to $650."
+        let provider = RefinementSequenceProvider(outputs: ["Mira, we can spend at least $650.", answer])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let input = try #require(await provider.requests.first?.input)
+        #expect(input.userMessage.contains("Final corrected values: at most $650."))
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.literalRecoveryTranscript == speech)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func correctedBudgetCannotLoseItsMagnitudeOrBillingInterval() async throws {
         let speech = "Tell Mira the budget is $1 million, actually $2 million per year."
         let answer = "Mira, the budget is $2,000,000/year."

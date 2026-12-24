@@ -1119,6 +1119,10 @@ struct ScribeSpokenCorrections {
         let range: NSRange
         let family: String
         let key: String
+        var limit: String?
+
+        var reminderText: String { limit.map { $0 + " " + text } ?? text }
+        var comparisonKey: String { (limit ?? "") + "|" + key }
 
         // Repairs require the same currency. At review, however, two prices
         // in different currencies must still retain their relative order.
@@ -1136,19 +1140,31 @@ struct ScribeSpokenCorrections {
         (?<![\p{L}\p{N}_./+−-])
         (?:
             (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)
-          | (?<currency>[$€£¥])\h*
-            (?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)
-            (?:\h*(?<scale>thousand|million|billion|trillion|bn|[kmb])\b)?
-            (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
-                (?<basis>user|seat|person|license|item|unit|project)\b)?
-            (?:
-                (?:\h*/\h*|\h+(?:per|an?)\h+)
-                (?<unit>minute|hour|day|week|month|quarter|year)\b
-              | \h+(?<frequency>hourly|daily|weekly|monthly|quarterly|yearly|annually)\b
-            )?
-            (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
-                (?<after>user|seat|person|license|item|unit|project)\b)?
-          | (?<percent>[0-9]+(?:\.[0-9]+)?%)
+          | (?:
+                (?<limit>
+                    (?:not\h+)?
+                    (?:
+                        (?:(?:no\h+)?(?:more|less|higher|lower)\h+than|at\h+(?:least|most)|up\h+to|
+                           under|over|above|below|about|around|approximately|exactly)\h+
+                      | (?:[<>]=?|[≤≥])\h*
+                    )
+                )?
+                (?<figure>
+                    (?<currency>[$€£¥])\h*
+                    (?<amount>(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?)
+                    (?:\h*(?<scale>thousand|million|billion|trillion|bn|[kmb])\b)?
+                    (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
+                        (?<basis>user|seat|person|license|item|unit|project)\b)?
+                    (?:
+                        (?:\h*/\h*|\h+(?:per|an?)\h+)
+                        (?<unit>minute|hour|day|week|month|quarter|year)\b
+                      | \h+(?<frequency>hourly|daily|weekly|monthly|quarterly|yearly|annually)\b
+                    )?
+                    (?:(?:\h*/\h*|\h+(?:per|an?)\h+)
+                        (?<after>user|seat|person|license|item|unit|project)\b)?
+                  | (?<percent>[0-9]+(?:\.[0-9]+)?%)
+                )
+            )
           | (?<![0-9]:)
             (?:
                 (?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\h*[ap]\.?m\.?
@@ -1167,6 +1183,20 @@ struct ScribeSpokenCorrections {
         pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
         options: .caseInsensitive
     )
+    private static func normalizedLimit(_ text: String) -> String {
+        let words = text.lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        switch words {
+        case "≤", "<=", "up to", "no more than", "not more than", "no higher than",
+             "not higher than", "not over", "not above": return "at most"
+        case "≥", ">=", "no less than", "not less than", "no lower than",
+             "not lower than", "not under", "not below": return "at least"
+        case "<", "below", "less than", "lower than": return "under"
+        case ">", "above", "more than", "higher than": return "over"
+        case "around", "approximately": return "about"
+        default: return words
+        }
+    }
+
     // Compare exact decimal digits and a power of ten. Converting a large
     // budget through floating point can silently erase a small correction.
     private static func priceKey(_ match: NSTextCheckingResult, in source: NSString) -> String {
@@ -1225,7 +1255,10 @@ struct ScribeSpokenCorrections {
     private static func values(in text: String) -> [Value] {
         let source = text as NSString
         return value.matches(in: text, range: NSRange(location: 0, length: source.length)).map { match in
-            let raw = source.substring(with: match.range)
+            let figure = match.range(withName: "figure")
+            let raw = source.substring(with: figure.location == NSNotFound ? match.range : figure)
+            let prefix = match.range(withName: "limit")
+            let limit = prefix.location == NSNotFound ? nil : normalizedLimit(source.substring(with: prefix))
             let family: String
             var key = raw.lowercased().replacingOccurrences(of: ",", with: "")
             if match.range(at: 1).location != NSNotFound {
@@ -1239,7 +1272,7 @@ struct ScribeSpokenCorrections {
                 family = "clock"
                 key = clockKey(raw)
             }
-            return Value(text: raw, range: match.range, family: family, key: key)
+            return Value(text: raw, range: match.range, family: family, key: key, limit: limit)
         }
     }
 
@@ -1252,7 +1285,7 @@ struct ScribeSpokenCorrections {
                            options: [.regularExpression, .caseInsensitive]) != nil,
               Self.literalOrContrast.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)) == nil
         else { return nil }
-        let tokens = Self.values(in: speech)
+        var tokens = Self.values(in: speech)
         guard (2...32).contains(tokens.count) else { return nil }
         let source = speech as NSString
         let nonClockContext = speech.range(
@@ -1269,6 +1302,9 @@ struct ScribeSpokenCorrections {
             guard gap.length <= 48,
                   Self.repair.firstMatch(in: source.substring(with: gap),
                                          range: NSRange(location: 0, length: gap.length)) != nil else { continue }
+            // A bare replacement changes only the figure. An explicit limit
+            // replaces the previous one, including in multi-step corrections.
+            if tokens[i].limit == nil { tokens[i].limit = tokens[i - 1].limit }
             removed.insert(i - 1)
         }
         guard !removed.isEmpty else { return nil }
@@ -1279,7 +1315,7 @@ struct ScribeSpokenCorrections {
     }
 
     var reminder: String {
-        "Final corrected values: " + revised.map(\.text).joined(separator: ", ") +
+        "Final corrected values: " + revised.map(\.reminderText).joined(separator: ", ") +
             ". Use these in place of the superseded values. Preserve unrelated facts and uncertainty."
     }
 
@@ -1288,7 +1324,7 @@ struct ScribeSpokenCorrections {
         // correction. Unspoken groups may come from authorized document facts.
         let actual = Dictionary(grouping: Self.values(in: output), by: \.comparisonGroup)
         for (group, expected) in Dictionary(grouping: required, by: \.comparisonGroup) {
-            guard actual[group]?.map(\.key) == expected.map(\.key) else { throw Mismatch() }
+            guard actual[group]?.map(\.comparisonKey) == expected.map(\.comparisonKey) else { throw Mismatch() }
         }
     }
 }

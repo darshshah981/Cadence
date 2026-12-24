@@ -59,6 +59,29 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func correctedFiguresKeepTheirOwnLimits() throws {
+        for (speech, good, bad) in [
+            ("Not over $100, actually $150.", "At most $150.", "Over $150."),
+            ("No lower than 4%, actually 5%.", "At least 5%.", "Lower than 5%."),
+            ("At most $500, actually $650.", "Up to $650.", "At least $650."),
+            ("At least £500, actually £550.", "No less than £550.", "£550."),
+            ("Under €90, sorry €80.", "Less than €80.", "At most €80."),
+            ("Over 2%, actually 3%.", ">3%.", "≥3%."),
+            ("No more than 5%, actually 6%.", "≤6%.", "6%."),
+            ("About $8, actually $9.", "Approximately $9.", "$9."),
+            ("$5, actually at least $7.", ">= $7.", "Up to $7."),
+            ("At most $1M, actually over $2M, sorry $3M.", "More than $3 million.", "At most $3M."),
+            ("Monday, actually Friday. At least $5 and under $10.", "Friday. ≥$5 and <$10.", "Friday. <$5 and ≥$10."),
+            ("$100, sorry $150.", "$150.", "Under $150."),
+            ("No more than $5 per seat, actually $8 per seat.", "At most $8/seat.", "More than $8/seat.")
+        ] {
+            let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try check.validate(good)
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(bad) }
+        }
+    }
+
+    @Test
     func correctedPricesProtectMagnitudeAndRate() throws {
         for (speech, good, bad) in [
             ("Budget $1 million, actually $2 million.", "$2,000,000.", "$2."),

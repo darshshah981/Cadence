@@ -179,6 +179,20 @@ K, M, B and bn suffixes, and requires a currency symbol on each price.
 It does not infer exchange rates, unstated units, or equivalence between
 different billing periods.
 
+At `716e7ad`, “at most $500, actually $650” let “at least $650”
+reach review. Replay with
+`--filter 'correctedFiguresKeepTheirOwnLimits|correctedSpendingLimitCannotBecomeAMinimum'`.
+A bare replacement inherits the preceding price or percentage limit. An
+explicit replacement limit wins and carries through further corrections.
+The provider reminder includes the final limit. The local check keeps strict
+and inclusive comparisons distinct, so “under” cannot become “at most”.
+A mismatch offers the original words and retry without recording again.
+
+This check covers nearby English prefixes and comparison symbols. It can
+reject a valid paraphrase that moves the limit after the amount. It cannot
+infer conditions elsewhere in a sentence or prove that the speaker's
+intent was correctly transcribed.
+
 The three clock cases can be replayed with
 `--filter 'correctedClockTimesKeepMinutesAndDayPeriod|clockRepairsRejectMalformedOrEmbeddedTimes|correctedAfternoonAppointmentCanRetryWithoutRecording'`.
 At `85ed860`, a correction from 14:00 to 15:30 let 3:30 AM through to
