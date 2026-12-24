@@ -32,6 +32,10 @@ struct ComposeTextEditSurfaceProbe {
 
     @MainActor
     static func main() async {
+        guard ProcessInfo.processInfo.environment["CADENCE_ALLOW_TEXTEDIT_FOCUS"] == "1" else {
+            print("status=blocked reason=desktop_focus_not_authorized")
+            exit(2)
+        }
         guard CommandLine.arguments.count == 2 || (CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "--words") else {
             print("status=invalid_arguments")
             exit(2)

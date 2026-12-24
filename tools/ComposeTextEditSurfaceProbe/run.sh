@@ -2,10 +2,16 @@
 # Current-source TextEdit identity and insertion proof using a synthetic file.
 set -euo pipefail
 
-if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" && "$1" != "--words" ) ]]; then
-  echo 'Usage: bash tools/ComposeTextEditSurfaceProbe/run.sh --check|--run|--words' >&2
-  exit 2
-fi
+case "${1:-}" in
+  --check) [[ $# -eq 1 ]] || exit 2 ;;
+  --run|--words)
+    if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
+      echo 'Stopped before build. This opens two TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
+      exit 2
+    fi
+    ;;
+  *) echo 'Usage: run.sh --check | (--run|--words) --allow-desktop-focus' >&2; exit 2 ;;
+esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
@@ -53,14 +59,14 @@ with wave.open(str(root / "speech.wav")) as audio:
     (root / "speech.pcm").write_bytes(audio.readframes(audio.getnframes()))
 PYTHON
   # Restrict only this child, leaving the Mac and other apps connected.
-  /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
     "$binary" "$fixture_dir/Synthetic.txt" --words | tee "$run_dir/words.log"
   grep -Fxq 'status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true' "$run_dir/words.log"
   "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
   exit 0
 fi
 set +e
-probe_output="$("$binary" "$fixture_dir/Synthetic.txt" 2>/dev/null)"
+probe_output="$(CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" 2>/dev/null)"
 probe_status=$?
 set -e
 

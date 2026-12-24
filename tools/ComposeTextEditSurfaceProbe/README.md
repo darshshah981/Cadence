@@ -6,12 +6,21 @@ adapter, encrypted store, recovery service, insertion and selection replacement.
 It uses a fixed synthetic draft and one temporary key in RAM. The probe never
 opens the user's memory store or Keychain and needs no microphone or model.
 
-From the repository root:
+For a background build, run this from the repository root.
 
 ```sh
 bash tools/ComposeTextEditSurfaceProbe/run.sh --check
-bash tools/ComposeTextEditSurfaceProbe/run.sh --run
-bash tools/ComposeTextEditSurfaceProbe/run.sh --words
+```
+
+Both live modes take keyboard focus and open two documents per invocation.
+Ask the person using the Mac for explicit permission before each live run.
+Choose one mode for the agreed session. Never retry automatically.
+Use [the headless suites](../ComposeHeadless/README.md) during ordinary work.
+
+```sh
+bash tools/ComposeTextEditSurfaceProbe/run.sh --run --allow-desktop-focus
+# Or for the spoken words check
+bash tools/ComposeTextEditSurfaceProbe/run.sh --words --allow-desktop-focus
 ```
 
 `--check` builds the current Debug module and probe without opening an app.
