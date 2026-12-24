@@ -407,7 +407,7 @@ struct ScribeCoordinatorTests {
     }
 
     enum ReturnScenario: CaseIterable {
-        case uninterrupted, switched, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
+        case uninterrupted, switched, memoryOnly, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
     }
 
     @Test
@@ -472,7 +472,7 @@ struct ScribeCoordinatorTests {
             acceptedDisclosureRevision: ComposePersistentMemoryPreferences.currentDisclosureRevision
         )
         preferences.useFactsInLocalDrafts = true
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = Date.now
         let backend = DomainKeyBackend()
         func makeRuntime() throws -> ComposePersistentMemoryRuntime {
             try ComposePersistentMemoryRuntime(
@@ -521,7 +521,7 @@ struct ScribeCoordinatorTests {
             reader.focused = true
             reader.trusted = true
             reader.url = second
-            try await coordinator.beginDirectDictation()
+            try await coordinator.beginDirectDictation(mode: scenario == .memoryOnly ? .savedMemory : .writing)
             await coordinator.finishRecording()
             #expect(coordinator.reviewedResult == nil)
             #expect(coordinator.sessionFactsReviewSource == nil)
@@ -565,10 +565,20 @@ struct ScribeCoordinatorTests {
                 runtime.updatePreferences(changed)
                 runtime.updatePreferences(preferences)
             }
-            try await coordinator.beginDirectDictation()
+            try await coordinator.beginDirectDictation(mode: scenario == .memoryOnly ? .savedMemory : .writing)
             await coordinator.finishRecording()
             #expect(await provider.requests.count == 2)
-            if scenario == .switched {
+            if scenario == .memoryOnly {
+                #expect(coordinator.activeProviderKind == nil && coordinator.literalTranscript == nil)
+                let source = try #require(coordinator.sessionFactsReviewSource)
+                #expect(source.facts == [fact] && !source.allowsRegeneration)
+                #expect(!coordinator.canRefineReviewedDraft && coordinator.literalRecoveryTranscript == nil)
+                #expect(coordinator.reviewedHistoryDraft() == nil && coordinator.screenContextReviewCandidate == nil)
+                #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
+                #expect(fixture.context.insertedTexts.isEmpty)
+                try await coordinator.insertReviewedResult()
+                #expect(fixture.context.insertedTexts == ["Nila, we’re tentatively planning the pilot for Friday."])
+            } else if scenario == .switched {
                 #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
                 #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
                 #expect(coordinator.reviewedHistoryDraft() == nil)
@@ -587,7 +597,7 @@ struct ScribeCoordinatorTests {
                 #expect(fixture.context.insertedTexts.isEmpty)
             }
             await coordinator.cancel()
-            try await coordinator.beginDirectDictation()
+            try await coordinator.beginDirectDictation(mode: scenario == .memoryOnly ? .savedMemory : .writing)
             await coordinator.finishRecording()
             #expect(coordinator.reviewedResult == nil)
             #expect(await provider.requests.count == (scenario == .switched ? 3 : 2))

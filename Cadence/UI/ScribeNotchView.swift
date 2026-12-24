@@ -1304,7 +1304,7 @@ struct ScribeNotchView: View {
                     if offer.allowsMemory {
                         recoveryButton(
                             "Memory only",
-                            help: "Record a saved memory command on this Mac. Press the Compose shortcut to stop.",
+                            help: "Manage saved facts or say “Cadence, recover my draft” in the original document. Press the Compose shortcut to stop.",
                             accessibilityIdentifier: "scribe-notch-record-memory"
                         ) { model.onLocalRecording?(offer.id, true) }
                     }

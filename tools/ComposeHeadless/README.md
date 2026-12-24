@@ -798,6 +798,15 @@ inserting automatically. The two-document replay uses Memory only for the
 additional save, selective removal, inspection and document forget steps
 against the reopened encrypted store.
 
+Run `--no-parallel --filter confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest`
+to include the memory-only recovery scenario. A simulated document switch
+interrupts a validated local draft. The second identically named document
+cannot recover it. Back in the original, Memory only opens the existing
+result with no active writing provider. The check verifies the fact source,
+no rewrite controls, no literal fallback or history, one explicit simulated
+insertion and no second recovery. The only two generation calls belong to
+the original writing requests in the two documents.
+
 This exercises the coordinator directly with synthetic speech. The startup
 recovery button, actual model availability, microphone and verified TextEdit
 focus still need a supervised app session. The saved-memory rollout gate

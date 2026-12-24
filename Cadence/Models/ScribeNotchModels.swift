@@ -28,6 +28,7 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
         guard allowsRegeneration, facts.indices.contains(index) else { return [] }
         return Set(facts.indices.filter { facts[$0] == facts[index] }.map { recordIDs[$0] })
     }
+    private let providerAvailable: Bool
     private let details: [UUID: ComposeSessionMemoryDraftFacts.Detail]
 
     func detail(at index: Int) -> ComposeSessionMemoryDraftFacts.Detail? {
@@ -37,8 +38,10 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
 
     init(
         id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
-        reviewedText: String? = nil, versionID: UUID? = nil, details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
+        reviewedText: String? = nil, versionID: UUID? = nil, providerAvailable: Bool = true,
+        details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
     ) {
+        self.providerAvailable = providerAvailable
         self.details = details
         self.versionID = versionID
         tentativeFactIndices = reviewedText.map {
@@ -60,7 +63,7 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
         }
     }
 
-    var allowsRegeneration: Bool { !facts.isEmpty && recordIDs.count == facts.count }
+    var allowsRegeneration: Bool { providerAvailable && !facts.isEmpty && recordIDs.count == facts.count }
 }
 
 enum ScribeNotchContent: Equatable, Sendable {

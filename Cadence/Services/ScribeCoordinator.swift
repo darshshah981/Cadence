@@ -175,6 +175,7 @@ final class ScribeCoordinator {
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
             kind: kind, reviewedText: reviewedResult.text, versionID: draftRevisionSession?.currentVersion.id,
+            providerAvailable: activeProviderAction != nil,
             details: (session?.details ?? [:]).merging(saved?.details ?? [:]) { first, _ in first }
         )
     }
@@ -271,6 +272,9 @@ final class ScribeCoordinator {
     }
 
     var refinementUnavailableReason: String? {
+        if recordingMode == .savedMemory {
+            return "Recovered locally. You can copy or insert this draft without a writing model."
+        }
         if usesSelectedTextContext { return "To revise selected text again, select it and start a new Compose request." }
         if activeMemoryDraftFacts != nil {
             return "Use Edit to change this draft locally. Voice refinement is unavailable for session facts."
@@ -777,7 +781,7 @@ final class ScribeCoordinator {
             }
             // Only recognized words authorize memory operations and their payloads.
             let memoryCommand = ComposePersistentMemoryCommand.parse(transcript)
-            if recordingMode == .savedMemory, memoryCommand == nil || memoryCommand == .recoverDraft {
+            if recordingMode == .savedMemory, memoryCommand == nil {
                 clearContext()
                 clearContent()
                 state = .memoryNotice(.init(
@@ -1107,7 +1111,7 @@ final class ScribeCoordinator {
     }
 
     private func recoverInterruptedDraft(requestID: UUID, capture: ScribeContextSnapshot) {
-        guard activeProviderAction?.destination == .legacyLocal,
+        guard recordingMode == .savedMemory || activeProviderAction?.destination == .legacyLocal,
               let recovery = persistentMemoryContext as? any InterruptedDocumentDraftServing,
               let draft = recovery.recover(actionID: requestID, capture: capture) else {
             clearContext()
@@ -1132,7 +1136,9 @@ final class ScribeCoordinator {
         memoryDraftSnapshotResolved = true
         // Keep command status so the recovered request cannot be copied,
         // inserted or saved to history via the unpolished speech fallback.
-        literalTranscript = original.spokenTranscript
+        // Memory-only recovery needs the prior request for authorization,
+        // but never exposes either recording as editable or fallback speech.
+        if recordingMode != .savedMemory { literalTranscript = original.spokenTranscript }
         exactLiterals = original.exactLiterals
         resolvedEnvironment = original.resolvedEnvironment
         resolvedGuidance = original.resolvedGuidance
@@ -2894,8 +2900,12 @@ final class ScribeCoordinator {
 
     private func ensureMemoryDraftAuthorization() -> Bool {
         guard activeMemoryDraftFacts != nil || activePersistentDraftFacts != nil else { return true }
-        guard let request = activeRequest,
-              let destination = activeProviderAction?.destination,
+        // A paused local result can be reviewed without acquiring a provider.
+        // Only a captured memory command with saved facts can use this path.
+        let localRecovery = recordingMode == .savedMemory && isPersistentMemoryCommandAction
+            && activeProviderAction == nil && activePersistentDraftFacts != nil && activeMemoryDraftFacts == nil
+        let destination: ScribeEgressDestination? = localRecovery ? .legacyLocal : activeProviderAction?.destination
+        guard let request = activeRequest, let destination,
               memoryDraftFactsStillCurrent(for: request, destination: destination) else {
             invalidateMemoryBackedDraft(requestID: activeRequestID)
             return false

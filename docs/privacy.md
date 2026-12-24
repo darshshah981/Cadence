@@ -117,8 +117,15 @@ the Compose shortcut to finish. This mode accepts saved fact commands for
 the verified TextEdit document. You can inspect, save, correct or forget
 facts. Changes still require confirmation. It skips writing provider
 selection, writing defaults, selected text and shortcut expansion. Ordinary
-speech, interrupted commands and draft recovery requests cannot become
-drafts, history entries or insertion text through this mode. A local speech
+speech and interrupted commands cannot become drafts, history entries
+or insertion text through this mode.
+
+If a draft was paused, return to the original saved document before the
+deadline and say “Cadence, recover my draft” in **Memory only**. The same
+document, permission and fact checks apply. You can inspect the saved
+facts and explicitly copy or insert the existing draft. Neither recording
+appears as an alternate draft. Recovery makes no generation request and
+does not enable rewriting, screen context or history. A local speech
 model is still required. The next normal Compose recording uses your usual
 provider settings.
 
