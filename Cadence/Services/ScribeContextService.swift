@@ -85,8 +85,20 @@ extension ScribeAccessibilityReading {
     func restorePinnedTargetFocus(processIdentifier _: pid_t) throws {}
 }
 
+enum ScribeCursorCopyReason {
+    case missingRange, settingChanged
+
+    var message: String {
+        switch self {
+        case .missingRange: return "Copy only. The editor didn’t provide a cursor position."
+        case .settingChanged: return "Copy only. Cursor protection changed after recording began."
+        }
+    }
+}
+
 @MainActor
 protocol ScribeContextServing: AnyObject {
+    func cursorCopyReason(for capture: ScribeContextSnapshot) -> ScribeCursorCopyReason?
     func prepareTarget() async throws
     func capture() throws -> ScribeContextSnapshot
     func verifyTarget(for capture: ScribeContextSnapshot) throws -> Bool
@@ -102,6 +114,8 @@ protocol ScribeContextServing: AnyObject {
 }
 
 extension ScribeContextServing {
+    func cursorCopyReason(for _: ScribeContextSnapshot) -> ScribeCursorCopyReason? { nil }
+
     func insert(_ text: String, for capture: ScribeContextSnapshot,
                 selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool {
         try await insert(text, for: capture, selectedTextPreflight: selectedTextPreflight, checkingProgress: nil)
@@ -458,6 +472,17 @@ final class ScribeContextService: ScribeContextServing {
         try await insert(text, for: capture, preflight: selectedTextPreflight, checkingProgress: checkingProgress)
     }
 
+    // Presentation uses captured metadata only. Live validation stays at the posting boundary.
+    func cursorCopyReason(for capture: ScribeContextSnapshot) -> ScribeCursorCopyReason? {
+        guard let active = activeCaptures[capture.id] else { return nil }
+        return cursorCopyReason(for: active)
+    }
+
+    private func cursorCopyReason(for active: ActiveCapture) -> ScribeCursorCopyReason? {
+        if active.cursorPolicyID != cursorPolicyID { return .settingChanged }
+        return requiresOriginalCursor && active.cursor == nil ? .missingRange : nil
+    }
+
     private func insert(_ text: String, for capture: ScribeContextSnapshot,
                         preflight: (@MainActor () async -> Bool)?,
                         checkingProgress: (@MainActor (Int) async -> Bool)? = nil) async throws -> Bool {
@@ -468,8 +493,7 @@ final class ScribeContextService: ScribeContextServing {
               !insertionsAttempted.contains(capture.id) else {
             throw ScribeContextError.insertionUnconfirmed
         }
-        guard activeCapture.cursorPolicyID == cursorPolicyID,
-              !requiresOriginalCursor || activeCapture.cursor != nil else {
+        guard cursorCopyReason(for: activeCapture) == nil else {
             throw ScribeContextError.cursorUnverified
         }
         insertionsInFlight.insert(capture.id)

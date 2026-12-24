@@ -613,6 +613,9 @@ cannot report a range is eligible for drafting and copying only. Capture of
 the cursor position and selection length stays separate from selection text
 and the provider request. Changing the switch invalidates the existing
 permission to insert. Start another recording to use the new setting.
+The protection check also simulates an editor without range support and
+checks that the notch disables insertion. It distinguishes this from a
+setting change without querying the field during review.
 
 Run the headless filter `composeCursorGuard|composeCursorProtection` with
 `--no-parallel`. The fake Accessibility reader counts range reads with the

@@ -89,9 +89,11 @@ captures its destination, before microphone startup. The check reads no
 editor text. The two numbers stay in the insertion service for the action
 and are excluded from model requests, history, logs and analytics.
 
-If the field does not provide a range, or the range changes before insertion,
-use Copy. A change to the setting clears the stored position and prevents
-insertion from a draft captured under the previous setting. While typing,
+If the field does not provide a range, review shows **Copy only** and
+explains why. Changing the setting clears the stored position and makes
+the current draft copy-only too. This notice uses capture metadata without
+querying the editor again. A cursor move after capture is checked when you
+try to insert. If it moved, use Copy. While typing,
 Cadence checks progress between batches and at the end. A mismatch may mean
 some text already reached the editor. Inspect it before pasting. A matching
 position cannot prove text equality or detect a change that was reversed

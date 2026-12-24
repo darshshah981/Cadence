@@ -26,6 +26,7 @@ final class ScribePanelViewModel: ObservableObject {
     @Published private(set) var selectedTextReviewSource: ScribeSelectedTextReviewSource?
     @Published private(set) var insertionOutcomeUncertain = false
     @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
+    @Published var cursorCopyReason: ScribeCursorCopyReason?
     var onCopyUnsent: ((UUID) -> Void)?
     @Published private(set) var isInspectingSource = false
     @Published private(set) var isInspectingFacts = false
@@ -563,6 +564,13 @@ struct ScribePanelView: View {
                 }
             }
         } else {
+            if let reason = model.cursorCopyReason {
+                Text(reason.message)
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("scribe-panel-cursor-notice")
+            }
             standardActionGroup
         }
     }
@@ -574,7 +582,7 @@ struct ScribePanelView: View {
             canRetryGeneration: model.canRetryGeneration,
             targetDisplayName: model.targetDisplayName
         ).filter { action in
-            (!model.insertionOutcomeUncertain
+            (!model.insertionOutcomeUncertain && model.cursorCopyReason == nil
              && model.selectedTextReviewSource?.isExcluded != true
              && model.selectedTextReviewSource?.isUnchanged != true)
                 || (action.route != .insert && action.route != .insertUnpolished)

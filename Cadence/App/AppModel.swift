@@ -3470,6 +3470,13 @@ final class AppModel: ObservableObject {
         scribeContextService.requiresOriginalCursor = enabled
         requireComposeCursor = enabled
         defaults.set(enabled, forKey: PreferenceKey.requireComposeCursor)
+        updateComposeCursorAvailability()
+    }
+
+    private func updateComposeCursorAvailability() {
+        let reason = scribeCoordinator.cursorCopyReason
+        scribeNotchWindowController.viewModel.cursorCopyReason = reason
+        scribePanelWindowController.viewModel.cursorCopyReason = reason
     }
 
     func setScribeAppAdaptationEnabled(_ enabled: Bool) {
@@ -4652,6 +4659,7 @@ final class AppModel: ObservableObject {
         scribePanelWindowController.viewModel.updateSelectedTextReviewSource(reviewSource)
         scribeNotchWindowController.viewModel.unsentRecovery = scribeCoordinator.unsentRecovery
         scribePanelWindowController.viewModel.unsentRecovery = scribeCoordinator.unsentRecovery
+        updateComposeCursorAvailability()
         let insertionOutcomeUncertain = scribeCoordinator.insertionOutcomeUncertain
         scribeNotchWindowController.viewModel.updateInsertionOutcomeUncertain(insertionOutcomeUncertain)
         scribePanelWindowController.viewModel.updateInsertionOutcomeUncertain(insertionOutcomeUncertain)

@@ -675,12 +675,14 @@ struct ScribeContextServiceTests {
         var selection = NSRange(location: 9, length: 4)
         reader.cursorReader = { reads += 1; return selection }
         let ordinary = try service.capture()
+        #expect(service.cursorCopyReason(for: ordinary) == nil)
         #expect(try await service.insert("Ordinary", for: ordinary))
         #expect(reads == 0)
         service.clear(ordinary)
 
         service.requiresOriginalCursor = true
         let capture = try service.capture()
+        #expect(service.cursorCopyReason(for: capture) == nil)
         #expect(capture.selectionIdentity == nil && capture.selectedText.isEmpty && reads == 1)
         selection = NSRange(location: 9, length: 0)
         await #expect(throws: ScribeContextError.cursorUnverified) {
@@ -689,10 +691,18 @@ struct ScribeContextServiceTests {
         service.requiresOriginalCursor = false
         service.requiresOriginalCursor = true
         let priorReads = reads
+        #expect(service.cursorCopyReason(for: capture) == .settingChanged)
         await #expect(throws: ScribeContextError.cursorUnverified) {
             try await service.insert("Revoked", for: capture)
         }
         #expect(reads == priorReads)
+        service.clear(capture)
+        reader.cursorReader = nil
+        let unsupported = try service.capture()
+        #expect(service.cursorCopyReason(for: unsupported) == .missingRange)
+        let notch = ScribeNotchViewModel()
+        notch.cursorCopyReason = service.cursorCopyReason(for: unsupported)
+        #expect(!notch.permitsReviewedInsertion)
         #expect(insertion.insertedTexts == ["Ordinary"])
     }
 

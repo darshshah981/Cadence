@@ -139,6 +139,15 @@ final class ScribeCoordinator {
         }
     }
     var targetDisplayName: String? { activeCapture?.applicationTarget.displayName }
+    var cursorCopyReason: ScribeCursorCopyReason? {
+        guard let activeCapture, !insertionOutcomeUncertain else { return nil }
+        switch state {
+        case .reviewing, .insertionRecovery: break
+        case .failed where literalRecoveryTranscript?.isEmpty == false: break
+        default: return nil
+        }
+        return contextService.cursorCopyReason(for: activeCapture)
+    }
     var usesSelectedTextContext: Bool { activeSelectedTextSnapshot != nil }
     var sessionMemoryReviewStatus: String? {
         sessionFactsReviewSource?.status

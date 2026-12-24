@@ -81,6 +81,7 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var selectedTextReviewSource: ScribeSelectedTextReviewSource?
     @Published private(set) var insertionOutcomeUncertain = false
     @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
+    @Published var cursorCopyReason: ScribeCursorCopyReason?
     var onCopyUnsent: ((UUID) -> Void)?
     @Published private(set) var canUseScreenContext = false
     @Published private(set) var screenDraftPhase: ComposeScreenDraftReviewPhase = .idle
@@ -132,7 +133,7 @@ final class ScribeNotchViewModel: ObservableObject {
         editingID != nil || isInspectingSource || isInspectingFacts || screenDraftPhase != .idle
     }
     var permitsReviewedInsertion: Bool {
-        !insertionOutcomeUncertain
+        !insertionOutcomeUncertain && cursorCopyReason == nil
             && selectedTextReviewSource?.isExcluded != true
             && selectedTextReviewSource?.isUnchanged != true
             && !isInspectingContext
@@ -421,6 +422,7 @@ final class ScribeNotchViewModel: ObservableObject {
         sessionMemoryContextStatus = nil
         sessionFactsReviewSource = nil
         unsentRecovery = nil
+        cursorCopyReason = nil
         selectedTextReviewSource = nil
         isInspectingSource = false
         isInspectingFacts = false
@@ -1136,6 +1138,11 @@ struct ScribeNotchView: View {
     private var textViewport: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 8) {
+                if model.showsDraftActions, let reason = model.cursorCopyReason {
+                    Text(reason.message)
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .accessibilityIdentifier("scribe-notch-cursor-notice")
+                }
                 if model.showsRefinementActions, let reviewNotice = model.reviewNotice {
                     Text(reviewNotice)
                         .foregroundStyle(FlowTheme.textSecondary)
@@ -1361,6 +1368,12 @@ struct ScribeNotchView: View {
                 Spacer(minLength: 0)
                 if let recovery = model.unsentRecovery, case .insertionRecovery = model.presentation.content {
                     ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
+                } else if let reason = model.cursorCopyReason {
+                    Text("Copy only")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .help(reason.message)
+                        .accessibilityLabel(reason.message)
                 } else {
                     ScribeInsertActionButton(
                         emphasisRevision: model.insertEmphasisRevision
