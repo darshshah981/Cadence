@@ -358,6 +358,19 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func historySpellingPreviewLeavesSavedWordsAndLiteralSpansAlone() throws {
+        let original = "Um, Nila will ask Nina. Remind Nila. Keep “Nila” and https://example.test/Nila."
+        let item = TranscriptHistoryItem(text: original)
+        let archive = TranscriptHistoryArchive(items: [item])
+        let result = try HistorySpellingPreview(item: item, spelling: "Neela", spoken: "Nila")
+        let preview = try #require(result)
+        #expect(preview.text == "Um, Neela will ask Nina. Remind Neela. Keep “Nila” and https://example.test/Nila.")
+        #expect(archive.items.first?.text == original)
+        let deleted = try #require(archive.removing(item))
+        #expect(!deleted.containsCurrent(preview.item))
+    }
+
+    @Test
     func historySpellingKeepsTheActualSearchHitAndRespectsAppScope() throws {
         let item = TranscriptHistoryItem(text: "Please ask Níla to review this with Nina.")
         func candidate(_ query: String, in entry: TranscriptHistoryItem) -> String? {

@@ -1413,6 +1413,9 @@ struct SettingsView: View {
 struct DictionarySpellingForm: View {
     @ObservedObject var appModel: AppModel
     var historySpelling: String? = nil
+    var historyItem: TranscriptHistoryItem? = nil
+    @State private var preview: HistorySpellingPreview?
+    @State private var copied = false
     @State private var expanded = false
     @State private var choosingApp = false
     @State private var destination: InstalledApplicationDescriptor?
@@ -1426,7 +1429,7 @@ struct DictionarySpellingForm: View {
             if expanded {
                 Text(historySpelling == nil ? "Add a spelling" : "Teach Cadence a spelling").font(.headline)
                 if historySpelling != nil {
-                    Text("This saves a dictionary rule for future recordings. The history entry stays unchanged. Deleting it won’t remove the rule.")
+                    Text("Preview and copy a correction once, or save a spelling for future recordings. History stays unchanged. Deleting a recording won’t remove a saved spelling.")
                         .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
@@ -1436,6 +1439,30 @@ struct DictionarySpellingForm: View {
                 TextField(historySpelling == nil ? "What you say, e.g. sea shell (optional)" : "What Cadence wrote", text: $spoken)
                     .accessibilityLabel(historySpelling == nil ? "Spoken form, optional" : "What Cadence wrote")
                     .accessibilityIdentifier("dictionary-spoken-form")
+                if let historyItem {
+                    if let preview, preview.item == historyItem {
+                        Text("Full corrected transcript").font(.subheadline.bold())
+                        Text(verbatim: preview.text).textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if historyItem.deliveryNotice != nil {
+                            Text("Check the original delivery status before pasting the full copy.").font(.caption)
+                        }
+                        Button(copied ? "Copied" : "Copy corrected text") {
+                            copied = appModel.copySpellingPreview(preview)
+                            error = copied ? nil : "Couldn’t copy. Reopen the recording and try again."
+                        }
+                    } else {
+                        Button("Preview correction") {
+                            do {
+                                preview = try HistorySpellingPreview(item: historyItem, spelling: spelling, spoken: spoken)
+                                error = preview == nil ? "No changes to preview. Check the wording and length." : nil
+                            } catch { self.error = error.localizedDescription }
+                        }
+                        .disabled([spelling, spoken].contains { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+                    }
+                    Divider()
+                    Text("For future recordings").font(.subheadline.bold())
+                }
                 HStack {
                     Button { choosingApp = true } label: {
                         Label(destination?.displayName ?? "Choose one app", systemImage: "app")
@@ -1480,8 +1507,9 @@ struct DictionarySpellingForm: View {
         }
         .textFieldStyle(.roundedBorder)
         .padding(12)
-        .onChange(of: spelling) { _, _ in error = nil }
-        .onChange(of: spoken) { _, _ in error = nil }
+        .onChange(of: spelling) { _, _ in clearPreview() }
+        .onChange(of: spoken) { _, _ in clearPreview() }
+        .onChange(of: historyItem) { _, _ in reset() }
         .onChange(of: destination) { _, _ in error = nil }
         .sheet(isPresented: $choosingApp) {
             InstalledApplicationPickerSheet(
@@ -1504,7 +1532,14 @@ struct DictionarySpellingForm: View {
         } catch { self.error = error.localizedDescription }
     }
 
+    private func clearPreview() {
+        preview = nil
+        copied = false
+        error = nil
+    }
+
     private func reset() {
+        clearPreview()
         spelling = ""
         spoken = ""
         destination = nil

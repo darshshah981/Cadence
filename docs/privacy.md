@@ -676,3 +676,10 @@ in place. To remove it, edit Settings → Dictation → Dictionary.
 Cadence does not infer an app from history or provide these spellings as
 decoder hints. Future corrected text can be included in a writing request
 under the existing provider settings.
+
+**Preview correction** applies only the proposed spelling locally to the
+full saved dictation. It skips protected passages such as links and quoted
+text. It accepts transcripts up to 32,768 UTF-8 bytes and spelling fields
+up to 256 bytes each. **Copy corrected text** checks that the recording is
+still current before replacing the clipboard. It neither edits the original
+destination nor saves the spelling. Check for partial delivery before pasting.

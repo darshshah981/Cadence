@@ -1675,7 +1675,7 @@ private struct TranscriptHistoryDetailView: View {
                         historySection(section)
                     }
                     if !item.isComposeResult {
-                        DictionarySpellingForm(appModel: appModel, historySpelling: search.spellingCandidate(in: item) ?? "")
+                        DictionarySpellingForm(appModel: appModel, historySpelling: search.spellingCandidate(in: item) ?? "", historyItem: item)
                             .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
                     }
                 }

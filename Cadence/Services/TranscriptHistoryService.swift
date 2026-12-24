@@ -1,5 +1,24 @@
 import Foundation
 
+/// A one-time copy uses only the proposed spelling, never the saved dictionary.
+struct HistorySpellingPreview {
+    let item: TranscriptHistoryItem
+    let text: String
+
+    init?(item: TranscriptHistoryItem, spelling: String, spoken: String) throws {
+        guard !item.isComposeResult, item.text.utf8.count <= 32_768,
+              !spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+              spoken.utf8.count <= 256, spelling.utf8.count <= 256 else { return nil }
+        let rule = try VocabularyEntry.adding(spelling: spelling, spoken: spoken, applicationID: nil, to: "")
+        let corrected = VocabularyPostProcessor.apply(
+            to: item.text, configuration: TranscriptionConfiguration(vocabularyText: rule)
+        )
+        guard corrected.utf8.count <= 65_536, !corrected.utf8.elementsEqual(item.text.utf8) else { return nil }
+        self.item = item
+        text = corrected
+    }
+}
+
 /// Keeps the existing JSON array format. Only bytes from a successfully
 /// decoded array or our own encoder can become the unchanged suffix.
 struct TranscriptHistoryArchive {

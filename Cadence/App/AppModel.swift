@@ -5476,6 +5476,11 @@ final class AppModel: ObservableObject {
         return dictationOriginal?.comparison(for: item)
     }
 
+    func copySpellingPreview(_ preview: HistorySpellingPreview) -> Bool {
+        guard historyArchive.containsCurrent(preview.item) else { return false }
+        return TranscriptCopyCommit.perform(preview.text, onSuccess: {})
+    }
+
     func copyRestoredDictation(for id: UUID, selection: Set<Int>) -> Bool {
         guard let item = transcriptHistory.first, item.id == id,
               let words = dictationOriginal?.restoredText(for: item, selection: selection) else { return false }
