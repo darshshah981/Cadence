@@ -7,6 +7,7 @@ enum ComposePersistentMemoryCommand: Equatable, Sendable {
     case correct(oldFact: String, newFact: String)
     case inspectCurrentDocument
     case forgetCurrentDocument
+    case forgetFact(String)
     case recoverDraft
 
     static func parse(_ speech: String) -> Self? {
@@ -33,6 +34,14 @@ enum ComposePersistentMemoryCommand: Equatable, Sendable {
             guard !old.isEmpty, !new.isEmpty,
                   old.utf8.count <= 4_096, new.utf8.count <= 4_096 else { return nil }
             return .correct(oldFact: old, newFact: new)
+        }
+        if let prefix = text.range(
+            of: #"^cadence[, ]+forget saved fact[:,]?\s+"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) {
+            let fact = String(text[prefix.upperBound...]).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !fact.isEmpty, fact.utf8.count <= 4_096 else { return nil }
+            return .forgetFact(fact)
         }
         let normalized = text.trimmingCharacters(
             in: .whitespacesAndNewlines.union(.init(charactersIn: ".!?"))
@@ -65,4 +74,14 @@ struct ComposePersistentMemoryForgetReview: Equatable, Sendable {
     let requestID: UUID
     let proposalID: UUID
     let factCount: Int
+    var selectedFact: String? = nil
+
+    var title: String { selectedFact == nil ? "Forget saved facts?" : "Forget this saved fact?" }
+    var confirmLabel: String { selectedFact == nil ? "Forget facts" : "Forget fact" }
+    var detail: String {
+        if let selectedFact {
+            return "Remove this fact and its earlier versions from this document’s saved memory? Other facts will stay.\n\n" + selectedFact
+        }
+        return "Remove \(factCount) saved \(factCount == 1 ? "fact" : "facts") for this document from this Mac?"
+    }
 }

@@ -461,7 +461,10 @@ struct ScribeCoordinatorTests {
             "Cadence, remember for later that " + fact, request
         ] + commands + [
             "Cadence, correct saved memory Nila should be Neela.",
-            request, request, "Cadence, forget saved facts for this document.", request
+            request, request, "Cadence, remember for later that the tooling uses SwiftUI.",
+            "Cadence, forget saved fact Neela.", "Cadence, forget saved fact " + corrected,
+            "Cadence, what do you remember for this document?",
+            "Cadence, forget saved facts for this document.", request
         ]))
         let coordinator = fixture.coordinator
         var preferences = ComposePersistentMemoryPreferences(
@@ -617,10 +620,43 @@ struct ScribeCoordinatorTests {
         reader.url = first
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
+        guard case let .persistentMemoryProposal(extra) = coordinator.state else {
+            Issue.record("Expected unrelated fact review")
+            return
+        }
+        try #require(coordinator.confirmPersistentMemoryProposal(id: extra.proposalID))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(noMatch) = coordinator.state else {
+            Issue.record("A partial name cannot authorize forgetting")
+            return
+        }
+        #expect(noMatch.title == "No saved fact changed")
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryForgetProposal(single) = coordinator.state else {
+            Issue.record("Expected one fact for review")
+            return
+        }
+        #expect(single.factCount == 1 && single.selectedFact == corrected)
+        #expect(!single.detail.contains("SwiftUI"))
+        #expect(!coordinator.confirmPersistentMemoryForgetProposal(id: UUID()))
+        try #require(coordinator.confirmPersistentMemoryForgetProposal(id: single.proposalID))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(remaining) = coordinator.state else {
+            Issue.record("Expected remaining document facts")
+            return
+        }
+        #expect(remaining.detail.contains("SwiftUI"))
+        #expect(!remaining.detail.contains("Nila") && !remaining.detail.contains("Neela"))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
         guard case let .persistentMemoryForgetProposal(forget) = coordinator.state else {
             Issue.record("Expected a scoped forget proposal")
             return
         }
+        #expect(forget.factCount == 1 && forget.selectedFact == nil)
         try #require(coordinator.confirmPersistentMemoryForgetProposal(id: forget.proposalID))
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
@@ -5386,9 +5422,9 @@ private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServin
     }
 
     func prepareForgetCurrentDocument(
-        actionID: UUID, capture: ScribeContextSnapshot
+        matching fact: String?, actionID: UUID, capture: ScribeContextSnapshot
     ) throws -> ScribePersistentMemoryForgetProposal {
-        guard acceptsExplicitSaves else { throw ComposePersistentMemoryRuntimeError.unavailable }
+        guard acceptsExplicitSaves, fact == nil else { throw ComposePersistentMemoryRuntimeError.unavailable }
         return .init(token: .init(
             id: UUID(), storeID: UUID(), storeIncarnation: UUID(), revision: 0,
             scopeKey: ScribeConversationMemoryKey(opaqueValue: "synthetic-memory-scope")

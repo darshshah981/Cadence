@@ -796,10 +796,15 @@ final class ScribeCoordinator {
                         clearContext()
                         clearContent()
                         state = .memoryNotice(notice)
-                    case .forgetCurrentDocument:
+                    case .forgetCurrentDocument, .forgetFact:
+                        let requested: String?
+                        if case let .forgetFact(fact) = command { requested = fact } else { requested = nil }
                         let proposal = try memory.prepareForgetCurrentDocument(
-                            actionID: requestID, capture: capture
+                            matching: requested, actionID: requestID, capture: capture
                         )
+                        guard (requested == nil) == (proposal.selectedRecord == nil) else {
+                            throw ComposePersistentMemoryRuntimeError.unavailable
+                        }
                         if proposal.activeFactCount == 0 {
                             clearContext()
                             clearContent()
@@ -812,7 +817,7 @@ final class ScribeCoordinator {
                             state = .persistentMemoryForgetProposal(.init(
                                 requestID: requestID,
                                 proposalID: proposal.token.id,
-                                factCount: proposal.activeFactCount
+                                factCount: proposal.activeFactCount, selectedFact: proposal.selectedRecord?.text
                             ))
                         }
                     }
@@ -820,11 +825,18 @@ final class ScribeCoordinator {
                     where error == .ambiguousFact || error == .factNotFound {
                     clearContext()
                     clearContent()
-                    state = .memoryNotice(.init(
-                        requestID: requestID, title: "No saved fact changed",
-                        detail: error == .ambiguousFact
+                    let detail: String
+                    if case .forgetFact = command {
+                        detail = error == .ambiguousFact
+                            ? "More than one saved fact matches. Nothing was removed."
+                            : "Say the complete saved fact. You can ask what’s saved for this document first."
+                    } else {
+                        detail = error == .ambiguousFact
                             ? "Those words occur more than once. Repeat the correction with a longer phrase."
                             : "I couldn’t find those words. Ask what’s saved for this document and try again."
+                    }
+                    state = .memoryNotice(.init(
+                        requestID: requestID, title: "No saved fact changed", detail: detail
                     ))
                 } catch {
                     failPersistentMemoryAction(requestID: requestID)
@@ -1027,7 +1039,7 @@ final class ScribeCoordinator {
               review.requestID == activeRequestID,
               let capture = activeCapture,
               let proposal = activePersistentForgetProposal,
-              proposal.token.id == id,
+              proposal.token.id == id, proposal.selectedRecord?.text == review.selectedFact,
               let memory = persistentMemoryContext else { return false }
         do {
             try memory.confirmForgetCurrentDocument(
@@ -1035,8 +1047,10 @@ final class ScribeCoordinator {
             )
             let notice = ComposeSessionMemoryNotice(
                 requestID: review.requestID,
-                title: "Forgot saved facts for this document",
-                detail: "The saved facts for this document were removed from Cadence."
+                title: review.selectedFact == nil ? "Forgot saved facts for this document" : "Forgot saved fact",
+                detail: review.selectedFact == nil
+                    ? "The saved facts for this document were removed from Cadence."
+                    : "The selected fact was removed. Other saved facts are unchanged."
             )
             clearContext()
             clearContent()

@@ -372,6 +372,16 @@ Check names, numbers and abbreviations in the preview. The recognizer can
 mishear spelling or supply sentence punctuation. Until you confirm, the old
 fact stays active. A confirmed replacement starts a new retention period.
 
+To remove one fact, say “Cadence, forget saved fact the client is Neela
+and the pilot is tentative.” Use the entire current fact. Cadence ignores
+case, surrounding sentence punctuation and repeated spaces. A name or
+fragment alone cannot select a longer fact. Missing or duplicate matches
+leave the document unchanged. Review the displayed fact before choosing
+**Forget fact**. The encrypted store removes that fact and its linked
+earlier corrections together. The separate **Forget facts** confirmation
+removes all saved facts for the document. Neither operation erases backups
+or recalls copies outside Cadence.
+
 A changed or forgotten fact invalidates the draft. While typing a draft based on
 session or saved facts, Cadence checks those facts before each new batch of
 keyboard events and again before reporting success. If access changes, Cadence

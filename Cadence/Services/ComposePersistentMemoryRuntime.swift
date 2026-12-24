@@ -44,7 +44,7 @@ protocol ComposePersistentMemoryContextServing: AnyObject {
         destination: ScribeEgressDestination
     ) throws -> ComposeSessionMemoryDraftFacts?
     func prepareForgetCurrentDocument(
-        actionID: UUID, capture: ScribeContextSnapshot
+        matching fact: String?, actionID: UUID, capture: ScribeContextSnapshot
     ) throws -> ScribePersistentMemoryForgetProposal
     func confirmForgetCurrentDocument(
         _ proposal: ScribePersistentMemoryForgetProposal,
@@ -303,12 +303,22 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     }
 
     func prepareForgetCurrentDocument(
-        actionID: UUID, capture: ScribeContextSnapshot
+        matching fact: String?, actionID: UUID, capture: ScribeContextSnapshot
     ) throws -> ScribePersistentMemoryForgetProposal {
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
         let read = try store.read(for: access)
         defer { store.releaseRead(read) }
         try store.revalidateRead(read, for: access)
+        if let fact {
+            let key = ComposeMemoryFactMatch.key(fact)
+            guard !key.isEmpty else { throw ComposePersistentMemoryRuntimeError.factNotFound }
+            let matches = read.records.filter {
+                $0.kind == .explicitUserFact && ComposeMemoryFactMatch.key($0.text) == key
+            }
+            guard let record = matches.first else { throw ComposePersistentMemoryRuntimeError.factNotFound }
+            guard matches.count == 1 else { throw ComposePersistentMemoryRuntimeError.ambiguousFact }
+            return .init(token: read.token, activeFactCount: 1, selectedRecord: record)
+        }
         return .init(token: read.token, activeFactCount: read.records.count)
     }
 
@@ -320,9 +330,11 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard proposal.token.scopeKey == access.conversation.memoryKey else {
             throw ScribePersistentMemoryError.scopeMismatch
         }
-        try store.forget(
-            scopeKey: access.conversation.memoryKey, expectedRevision: proposal.token
-        )
+        if let selected = proposal.selectedRecord {
+            try store.forgetFact(selected, expectedRevision: proposal.token)
+        } else {
+            try store.forget(scopeKey: access.conversation.memoryKey, expectedRevision: proposal.token)
+        }
         if held?.key == access.conversation.memoryKey { discardHeldDraft() }
         clear(actionID: actionID)
     }

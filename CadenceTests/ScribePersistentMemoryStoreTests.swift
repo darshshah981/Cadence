@@ -309,6 +309,29 @@ struct ScribePersistentMemoryStoreTests {
     }
 
     @Test
+    func forgetOneFactRemovesOnlyItsCorrectionChainAndRejectsStaleReview() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let access = try fixture.access()
+        let store = fixture.makeStore()
+        let old = fixture.record("Nila", for: access)
+        try fixture.save(old, using: store, for: access)
+        let corrected = fixture.record("Neela", for: access, supersedes: old.id)
+        try fixture.save(corrected, using: store, for: access)
+        let stale = try store.read(for: access)
+        let unrelated = fixture.record("Keep this", for: access)
+        try fixture.save(unrelated, using: store, for: access)
+        #expect(throws: ScribePersistentMemoryError.staleToken) {
+            try store.forgetFact(corrected, expectedRevision: stale.token)
+        }
+        let reviewed = try store.read(for: access)
+        try store.forgetFact(corrected, expectedRevision: reviewed.token)
+        let reopened = try fixture.makeStore().read(for: access)
+        #expect(reopened.records == [unrelated])
+        #expect(reopened.supersededLineage.isEmpty)
+    }
+
+    @Test
     func correctionPreservesLineageAndExpiredCorrectionCannotReviveOldFact() throws {
         let fixture = PersistentMemoryFixture()
         defer { fixture.removeFiles() }

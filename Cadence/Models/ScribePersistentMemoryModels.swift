@@ -24,6 +24,7 @@ struct ScribePersistentMemorySaveProposal: Equatable, Sendable {
 struct ScribePersistentMemoryForgetProposal: Equatable, Sendable {
     let token: ScribePersistentMemoryRevisionToken
     let activeFactCount: Int
+    var selectedRecord: ScribeSessionMemoryRecord? = nil
 }
 
 /// The caller obtains this decision for the concrete proposal. There is no

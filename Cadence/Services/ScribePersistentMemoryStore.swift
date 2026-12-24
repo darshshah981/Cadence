@@ -219,6 +219,40 @@ final class ScribePersistentMemoryStore {
         }
     }
 
+    /// A selected deletion always requires a reviewed, current record.
+    /// Missing or expired targets never broaden the operation to the scope.
+    func forgetFact(_ record: ScribeSessionMemoryRecord,
+                    expectedRevision: ScribePersistentMemoryRevisionToken) throws {
+        guard record.scopeKey == expectedRevision.scopeKey, record.kind == .explicitUserFact else {
+            throw ScribePersistentMemoryError.scopeMismatch
+        }
+        let now = try currentEnvironment().now
+        invalidateOperations()
+        try files.withExclusiveLock(at: url) {
+            var (manifest, key) = try loadManifest()
+            try validate(expectedRevision, against: manifest)
+            let records = Dictionary(uniqueKeysWithValues: manifest.records.map { ($0.id, $0) })
+            guard let current = records[record.id], current == record,
+                  current.text.utf8.elementsEqual(record.text.utf8),
+                  current.createdAt <= now, current.expiresAt > now,
+                  !manifest.supersededRecordIDs.contains(current.id) else {
+                throw ScribePersistentMemoryError.staleToken
+            }
+            var removed: Set<UUID> = [current.id]
+            var ancestor = current.supersedesRecordID
+            while let id = ancestor, let prior = records[id] {
+                guard prior.scopeKey == current.scopeKey, removed.insert(id).inserted else {
+                    throw ScribePersistentMemoryError.unreadable
+                }
+                ancestor = prior.supersedesRecordID
+            }
+            manifest.records.removeAll { removed.contains($0.id) }
+            manifest.supersededRecordIDs.subtract(removed)
+            try advanceRevision(&manifest)
+            try writeManifest(manifest, key: key)
+        }
+    }
+
     func forgetAll() throws {
         invalidateOperations()
         try files.withExclusiveLock(at: url) {

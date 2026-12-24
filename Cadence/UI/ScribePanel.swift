@@ -320,15 +320,19 @@ struct ScribePanelView: View {
             }
         case let .persistentMemoryForgetProposal(proposal):
             VStack(alignment: .leading, spacing: 12) {
-                Text("Forget saved facts for this document?")
+                Text(proposal.title)
                     .font(.headline)
-                Text("Remove \(proposal.factCount) saved \(proposal.factCount == 1 ? "fact" : "facts") for this document from this Mac?")
-                    .foregroundStyle(FlowTheme.textSecondary)
+                ScrollView {
+                    Text(verbatim: proposal.detail)
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(maxHeight: 160)
                 HStack {
                     Button("Keep facts") { model.onCancel?() }
                         .keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button("Forget facts") {
+                    Button(proposal.confirmLabel) {
                         model.onConfirmPersistentMemoryForget?(proposal.proposalID)
                     }
                     .accessibilityIdentifier("scribe-memory-forget-confirm")

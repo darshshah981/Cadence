@@ -514,9 +514,9 @@ final class ScribeNotchViewModel: ObservableObject {
                 actionsOpacity = 1
             }
         case let .persistentMemoryForgetProposal(proposal):
-            statusText = "Forget saved facts?"
+            statusText = proposal.title
             displayedSource = ""
-            displayedResult = "Remove \(proposal.factCount) saved \(proposal.factCount == 1 ? "fact" : "facts") for this document from this Mac?"
+            displayedResult = proposal.detail
             sourceOpacity = 0
             resultOpacity = 1
             withAnimation(reducedMotion ? nil : ScribeNotchMotion.content) {
@@ -1229,7 +1229,7 @@ struct ScribeNotchView: View {
                 ) { model.onDiscard?() }
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
-                Button("Forget facts") {
+                Button(proposal.confirmLabel) {
                     model.onConfirmPersistentMemoryForget?(proposal.proposalID)
                 }
                 .font(.system(size: 11, weight: .semibold))

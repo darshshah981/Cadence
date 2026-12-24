@@ -716,3 +716,20 @@ The interrupted paths remain in
 This demonstrates same-process reopening with synthetic identity and
 provider output. It cannot certify a signed app relaunch, Keychain access,
 voice recognition or the writing quality of an actual model.
+
+
+### Forget a single saved fact
+
+Run the full runner with
+`--no-parallel --filter 'shortSavedCorrectionSurvivesReopeningAndForgetting|forgetOneFactRemovesOnlyItsCorrectionChainAndRejectsStaleReview|cancelledDurableForgetCannotDeleteLater'`.
+In the two-document replay, save a second fact about SwiftUI. “Cadence,
+forget saved fact Neela” must leave the longer client fact alone. Repeat
+the command with the complete fact and confirm the single-fact review.
+Inspection must show only the SwiftUI fact. The document-wide operation
+then removes the remaining fact. No memory command adds a provider request.
+
+The store check also makes an intervening write before confirmation. The
+stale review must fail. A fresh confirmation removes the corrected record
+and its linked predecessor in one write. A newly opened store must contain
+the unrelated record and no prior correction in its superseded records.
+This uses temporary files and a test key backend. No migration is needed.
