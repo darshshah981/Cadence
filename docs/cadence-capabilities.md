@@ -1,6 +1,6 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `52cdebf` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `546bf5f` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## What runs where
 
@@ -22,6 +22,12 @@ This is a source inventory through `52cdebf` on main. No build, installed-app ch
 | Calendar | Optional Google Calendar connection uses separately configured desktop OAuth and network access. | A missing OAuth configuration must not block local dictation. Offline use cannot refresh remote events or complete sign-in. |
 | Diagnostics | Local timing rows report stage counts. Optional analytics are separate. The first waveform endpoint is a UI update, before physical rendering. | No performance claim from source. Timing samples lack draft text and audio. Provider event categories alone cannot establish a specific model or payload. |
 | Other platforms and experiments | This repository targets native macOS. Prior universal binaries do not certify the new source on either architecture. | No shipped Windows, Linux, browser extension or mobile client here. The MLX Llama comparison, simulated editors, fixture screens and evaluation tools are development work. Muse editor evidence does not establish a packaged Muse model. |
+
+## Reading older roadmaps
+
+The [Compose milestones](compose-current-status.md) and older probe results cover individual development checkpoints. The matrix above describes the entry points available in this source. A probe that compiles requests for simulated documents cannot establish a supported integration. There is no general conversation picker, project-wide fact store, cloud voice refinement, automatic meeting send or supported Llama switch. A project style affects one recording. Real editor delivery and Claude Code recognition remain uncertified.
+
+History export can include or omit separate Compose originals. Experimental Meetings adds Cancel during startup, a warning for incomplete recordings and Retry saving changes for in-memory edits. An incomplete file inventory can suspend audio recovery. See [candidate notes](cadence-candidate-notes.md) for user actions.
 
 ## Editor delivery
 

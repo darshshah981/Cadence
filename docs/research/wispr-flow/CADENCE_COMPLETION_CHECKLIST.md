@@ -30,6 +30,20 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 - [x] Document [platform and editor capabilities](../../cadence-capabilities.md) and the [session ownership decision](../../cadence-session-ownership.md).
 - [ ] After authorization, compile and evaluate the integrated source. Include a clock change while a fact-backed draft is paused, a profile change followed by Shorter and Undo, and a switch to another foreground app before insertion. Leave any test that needs the occupied desktop for a dedicated session.
 
+### Follow-up since publication
+
+- [x] Publish the five requested commits through `d24ddbca`, including the checklist, on GitHub main. The empty [CI skip marker](https://github.com/darshshah981/Cadence/commit/91985a9037ca1dcd822f7c57dbae280e55ff41f1) preserved their original IDs.
+- [x] `829b4b91` — Bind queued Compose actions to the displayed revision, retire the originating microphone lease and offer History export without separate originals. Order live captions and guard startup, stop and interrupted final reads.
+- [x] `ab0d2b4e` and `882b2de7` — Save recording ownership before capture. Preserve unavailable and newer notes, pause orphan cleanup across quarantine restarts and let users retry current unsaved edits.
+- [x] `b1d13fd9` and `546bf5fb` — Bound pending audio writes, stop on overflow, mark gaps after draining the admitted prefix and keep transcription errors out of attributed passages.
+- [x] `1e65f15c` — Remove recursive output-folder deletion from packaging and guard against source changes during packaging.
+- [x] Update [candidate notes](../../cadence-candidate-notes.md), [privacy guidance](../../privacy.md), [storage and rollback decisions](../../cadence-session-ownership.md) and the [source evidence table](../../cadence-development-evidence.md).
+- [ ] Exercise the failure paths in the source evidence table after authorization. Include delayed disk writes, slow recognition, stopped startup, stale version actions, unsaved edits, interrupted exports and a changed checkout during packaging.
+
+**Product decision** — Keep the existing model defaults and preview gates. The [paired memory probe](../../../tools/ComposeDocumentMemoryProbe/README.md) recorded a refusal on the forced retry of a tentative pilot and a wrong speaker role on both monthly-limit drafts. The retry instruction subsequently changed. Keep these exposed examples as regressions. Independently author and freeze unseen cases before changing prompts or selecting a model. Capture the actual request and route for each arm when authorized.
+
+**Release decision** — Hold. No integrated build or signed result covers this source. The known editor failures remain open. No installation, notarization or distribution is implied by publication of source.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
@@ -204,6 +218,20 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [ ] Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
 - [ ] Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
 - [ ] Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.
+
+### Next experiments after authorization
+
+These are plans for the open targets above. No current measurements are available. Pair against `1a60cbe4` and identify the exact candidate and environment in each result.
+
+| Target | First experiment and decision if it misses |
+| --- | --- |
+| Acknowledgement and waveform | Align physical key-down and screen frames with internal event, first sample and UI publication times. Separate shortcut dispatch delay from rendering delay before changing either. |
+| Release to insertion | Compare full recognition with pause reuse on identical audio, using independent editor readback. Reject faster runs that lose an ending or repeat a phrase. |
+| Time to usable text and corrections | Randomize matched tasks across both versions. Track acceptance, edits, recovery time and abandonment. Split errors by speech recognition, drafting and delivery before optimizing the largest cost. |
+| First-attempt delivery and safety | First resolve the 18 recorded cases and partial TextEdit write. Then stratify the stable-target study by app and role. Run focus, selection, cancellation and permission changes separately. Disable a failing automatic path pending diagnosis. |
+| Critical meaning and usefulness | Have independent reviewers score blinded pairs including refusals, original requests and retries. Isolate retrieval, prepared templates, generated text and final edits. Preserve every failed arm. |
+| Resource cost and lost audio | Compare idle, cold, warm and sustained capture on the same route. Stall recognition and disk separately. Inspect the saved prefix, queue depth, peak memory, energy, bytes and billable attempts per accepted task before adjusting limits. |
+| Comparison claims | Match permissions, source material and completion criteria. Exclude unavailable tasks explicitly and report sample uncertainty. Leave the 1,000× ambition unscored without a reproducible ratio. |
 
 ## 11 · Release-only gates — separate from implementation
 

@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Unreleased source through 52cdebf.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 546bf5f.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## What changes for writers
 
@@ -9,6 +9,10 @@
 - If an editor loses focus, check the original document before adding more text. Cadence now checks foreground ownership at both ends of a Compose write. An editor can still drop or transform keystrokes.
 - The menu icon also reflects microphone checks and recording a missing ending. Compose timings distinguish listening, arrival of live audio and a waveform update. These timings do not measure physical key-down or the rendered screen.
 - Where saved memory is enabled, use **Record saved memory command** to inspect or correct a fact without a writing provider. Recovery requires the original saved TextEdit document and an unexpired draft. The active timer includes time asleep.
+
+- History export offers **Saved results only** and **Include original Compose dictation**. If the archive changes while you choose a filename, review it and export again.
+- In Meetings, you can cancel startup. If a save fails, keep Cadence open, free space or restore folder access, then choose **Retry saving changes**. Copy unsaved edits before quitting if the warning persists. A paused recovery scan means Cadence cannot account for every saved note. Preserve the Quarantine folder and audio while resolving it.
+- Slow live captions can stop before recording ends. A final pass can still use the saved file. When audio saving itself fails, check the retained draft and recording for missing speech. Earlier builds may ignore this warning on downgrade.
 
 ## Requirements and permissions
 

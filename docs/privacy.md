@@ -84,6 +84,10 @@ notice with the unsent portion. Interrupted recordings and target changes
 detected before typing also carry their status on the first save. Normal
 preferences submission does not guarantee a disk flush during a crash.
 
+## Exporting dictation history
+
+Both Markdown export choices contain saved results for the archive, including sensitive details that occur in the finished text. **Saved results only** omits the separate original Compose dictation. **Include original Compose dictation** adds it where available. Neither option redacts the result. If the archive changes while the save panel is open, Cadence asks you to start the export again. Choose a private folder. A sync service can copy an exported file, and deleting history in Cadence leaves exported copies in place.
+
 ## Pausing dictation history
 
 **Settings → Privacy → Save dictation history** starts on to preserve existing behavior. Switch it off to stop adding Dictation and ordinary Compose results to the saved archive. Prior history remains visible, searchable and exportable. Turning saving off also clears the temporary original words from the last saved dictation. Enabling saving again applies to new recordings. An action started while saving was off, or interrupted by switching saving off, cannot become eligible through retry, refinement or a later change of preference.

@@ -2,13 +2,17 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `52cdebf` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `546bf5f` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
 | `6627813` | App-only insertion skips redundant activation and refuses to take focus from another app. The final check covers even one-character drafts. Abandoned process captures are released. | Independent focus and exact text readback, including Unicode, partial delivery and a replaced target. |
 | `d064a08` | Accepted draft versions retain which style fields speech overrode. Undo restores the selected branch. The prompt compiler reuses parsed directions. | Try a saved formal style, request warmth, shorten, undo and compare. Check the actual request and the result separately. |
 | `52cdebf` | Project styles, memory expiry on wake and clock changes, provider cancellation, recording indicators and in-memory timing rows. Settings avoid premature release claims. | Check that labels stay local, expiry survives pause and recovery, late results cannot write, and visible indicators match hardware state. |
+| `829b4b91` | Compose review revisions and lease retirement, History export scope, ordered live meeting transcription, cancellable capture startup and partial-file handling. | Reorder actions, cancel during startup, change history in the save panel, stall recognition and truncate a disposable recording. |
+| `ab0d2b4e` and `882b2de7` | Deferred meeting storage, saved recording ownership, file revision checks, quarantine protection and retry of current edits. | Deny storage, restore access, edit again, replace a file, then relaunch with a quarantined owner. Check every retained file. |
+| `b1d13fd9` and `546bf5f` | Bound pending writes, request stop on the first overflow, preserve a continuous prefix and keep decoder errors out of attributed speech. | Stall the writer separately from the decoder, race Stop with overflow and inspect timestamps, resident memory, recording state and summary sources. |
+| `1e65f15c` | Retain previous standard packages, decline occupied custom destinations, recheck source identity and print the final SHA-256. | Rehearse with disposable outputs, source drift and both archive and export identities. No distribution authorized. |
 
 See the [capability matrix](cadence-capabilities.md), [ownership and rollback notes](cadence-session-ownership.md) and [completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md). All commands below are deferred.
 
