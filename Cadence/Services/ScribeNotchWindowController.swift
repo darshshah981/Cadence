@@ -378,7 +378,8 @@ final class ScribeNotchWindowController {
 
         let panel = makePanelIfNeeded()
         position(panel)
-        panel.ignoresMouseEvents = !(presentation.allowsReviewActions || viewModel.isRefining)
+        panel.ignoresMouseEvents = !(presentation.allowsReviewActions || viewModel.isRefining
+                                     || presentation.literalReviewAttemptID != nil)
         panel.orderFrontRegardless()
         let presentationChanged = viewModel.presentation != presentation
         viewModel.apply(presentation)
@@ -408,7 +409,7 @@ final class ScribeNotchWindowController {
         dismissalTask?.cancel()
         let panel = makePanelIfNeeded()
         position(panel)
-        panel.ignoresMouseEvents = !viewModel.showsReviewActions
+        panel.ignoresMouseEvents = !viewModel.allowsInteraction
         panel.orderFrontRegardless()
         viewModel.showFeedback(message)
         startOutsideClickDismissalMonitoring()
@@ -416,7 +417,7 @@ final class ScribeNotchWindowController {
             try? await Task.sleep(for: .milliseconds(1_300))
             guard let self, !Task.isCancelled else { return }
             guard self.viewModel.presentation.content == .hidden else {
-                self.panel?.ignoresMouseEvents = !self.viewModel.showsReviewActions
+                self.panel?.ignoresMouseEvents = !self.viewModel.allowsInteraction
                 return
             }
             self.panel?.orderOut(nil)

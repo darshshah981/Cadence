@@ -107,6 +107,7 @@ struct ScribeNotchPresentation: Equatable, Sendable {
     let pill: ScribePillPresentation
     var isTranscriptOnly = false
     var offersLiteralReview = false
+    var literalReviewAttemptID: UUID?
 
     var allowsReviewActions: Bool {
         switch content {
@@ -131,7 +132,8 @@ struct ScribeNotchPresentation: Equatable, Sendable {
         canRetryGeneration: Bool = false,
         failureRecovery: ScribeNotchFailureRecovery? = nil,
         transcriptOnly: Bool = false,
-        offersLiteralReview: Bool = false
+        offersLiteralReview: Bool = false,
+        literalReviewAttemptID: UUID? = nil
     ) -> Self {
         let literal = literalTranscript?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -146,12 +148,14 @@ struct ScribeNotchPresentation: Equatable, Sendable {
         case .generating:
             return Self(
                 content: literal.map { .typingTranscript($0, isSlow: false) } ?? .transcribing,
-                pill: .transcribing
+                pill: .transcribing,
+                literalReviewAttemptID: literal?.isEmpty == false ? literalReviewAttemptID : nil
             )
         case .generatingSlow:
             return Self(
                 content: literal.map { .typingTranscript($0, isSlow: true) } ?? .transcribing,
-                pill: .transcribing
+                pill: .transcribing,
+                literalReviewAttemptID: literal?.isEmpty == false ? literalReviewAttemptID : nil
             )
         case let .reviewing(result):
             if transcriptOnly {

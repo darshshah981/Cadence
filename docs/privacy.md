@@ -51,10 +51,14 @@ With history saving enabled, Cadence stores dictation transcripts locally on you
 If Apple Intelligence cannot start, **Record words only** starts a new local
 transcription after an explicit click. It skips writing providers, selection,
 fact retrieval, commands and shortcut expansion. The local speech model must
-already be available for disconnected use. A provider failure after recording
-may instead offer **Use my words**. This releases the failed provider request
-and shows the original transcription for review. It cannot recall anything
-already sent. Selection rewrite instructions and saved-memory commands are
+already be available for disconnected use.
+
+While Compose is writing an ordinary first draft, **Use my words** stops
+waiting and opens the processed speech transcript for review. It also works
+after eligible provider failures. Cadence cancels the pending operation and
+ignores late results. This action makes no new provider request and does not
+copy or insert anything automatically. A provider may still finish processing
+a request it already received. The action cannot recall anything already sent. Selection rewrite instructions and saved-memory commands are
 ineligible. Both routes require an explicit Copy or Insert before saving the
 words as ordinary dictation. Record Again preserves this choice. A separate
 Compose invocation uses the configured provider.

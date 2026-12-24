@@ -129,6 +129,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onCancelRefinement: (() -> Void)?
     var onRecordLocally: (() -> Void)?
     var onReviewTranscript: (() -> Void)?
+    var onStopDrafting: ((UUID) -> Void)?
     var onConfigureProvider: (() -> Void)?
     var onReturnToTargetApp: (() -> Void)?
     var onOpenPermissions: (() -> Void)?
@@ -149,7 +150,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     var allowsInteraction: Bool {
-        showsReviewActions || (isRefining && isVisible)
+        showsReviewActions || (isRefining && isVisible) || presentation.literalReviewAttemptID != nil
     }
 
     var showsRefinementActions: Bool {
@@ -867,6 +868,15 @@ struct ScribeNotchView: View {
             }
             if model.isRefining {
                 cancelRefinementButton
+            } else if let attemptID = model.presentation.literalReviewAttemptID {
+                Button("Use my words") { model.onStopDrafting?(attemptID) }
+                    .font(.system(size: 11, weight: .semibold))
+                    .buttonStyle(.plain)
+                    .foregroundStyle(FlowTheme.accent)
+                    .frame(height: 28)
+                    .help("Stop waiting and review the transcript before inserting")
+                    .accessibilityHint("Stops drafting and opens your transcript for review")
+                    .accessibilityIdentifier("scribe-notch-stop-drafting")
             }
         }
         .padding(.horizontal, 12)

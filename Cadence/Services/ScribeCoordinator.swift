@@ -1079,6 +1079,27 @@ final class ScribeCoordinator {
         )
     }
 
+    /// Only a first draft can be replaced with the original speech. A retry
+    /// may keep its request ID, so each displayed control pins the attempt.
+    var literalReviewAttemptID: UUID? {
+        let id: UUID
+        switch state {
+        case .generating(let requestID), .generatingSlow(let requestID): id = requestID
+        default: return nil
+        }
+        guard id == activeRequestID, activeCapture != nil, reviewedResult == nil,
+              !isRefining, !usesSelectedTextContext, !isTranscriptOnly,
+              activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
+              literalRecoveryTranscript?.isEmpty == false else { return nil }
+        return activeAttemptID
+    }
+
+    func stopDraftingAndReviewWords(attemptID: UUID) {
+        guard attemptID == literalReviewAttemptID, let requestID = activeRequestID,
+              let words = literalRecoveryTranscript else { return }
+        reviewOriginalLocally(words, requestID: requestID)
+    }
+
     var canReviewLiteralAfterFailure: Bool {
         switch failure {
         case .provider, .captureInterrupted, .spokenCorrectionMismatch: break
@@ -2122,13 +2143,14 @@ final class ScribeCoordinator {
         // than publishing a one-frame composing state for an immediate result.
         let immediateLocalDraft = providerRequest.input.preparedDraft != nil
             && { if case .transcribing = state { return true }; return false }()
-        if !immediateLocalDraft {
-            state = .generating(requestID: request.id)
-        }
-        performanceRecorder?.mark(.generationStarted, actionID: request.id)
         activeProviderRequest = providerRequest
         let attemptID = UUID()
         activeAttemptID = attemptID
+        if !immediateLocalDraft {
+            state = .generating(requestID: request.id)
+            guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
+        }
+        performanceRecorder?.mark(.generationStarted, actionID: request.id)
         let recipientRestrictions = ScribeRecipientRestrictionPolicy.extract(from: selectedSource?.selectedText ?? request.spokenTranscript)
         let requiredLiterals = selectedSource.map { ComposeSelectedTextRewritePolicy.protectedLiterals(in: $0.selectedText) } ?? request.exactLiterals
         softWaitTask?.cancel()
@@ -2278,9 +2300,9 @@ final class ScribeCoordinator {
         }
         generationTask = task
         await task.value
-        softWaitTask?.cancel()
-        softWaitTask = nil
         if generation == expectedGeneration {
+            softWaitTask?.cancel()
+            softWaitTask = nil
             generationTask = nil
         }
     }

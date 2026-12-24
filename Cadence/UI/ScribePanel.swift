@@ -46,6 +46,8 @@ final class ScribePanelViewModel: ObservableObject {
 
     var onCancelRefinement: (() -> Void)?
     var onUseLiteral: (() -> Void)?
+    @Published var literalReviewAttemptID: UUID?
+    var onStopDrafting: ((UUID) -> Void)?
     var onInsert: (() -> Void)?
     var onExcludeSelectedTextSource: ((UUID) -> Void)?
     var onInspectSelectedTextSource: ((UUID) -> Bool)?
@@ -481,6 +483,11 @@ struct ScribePanelView: View {
                 detail: detail,
                 accessibilityIdentifier: "scribe-loading-status"
             )
+            if let attemptID = model.literalReviewAttemptID {
+                Button("Use my words") { model.onStopDrafting?(attemptID) }
+                    .help("Stop waiting and review the transcript before inserting")
+                    .accessibilityIdentifier("scribe-stop-drafting")
+            }
             actionGroup
         }
     }

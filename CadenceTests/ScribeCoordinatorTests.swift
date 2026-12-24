@@ -2574,6 +2574,45 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func useMyWordsWhileDraftingIgnoresLateResultsAndStaleButtons() async throws {
+        let provider = SuspendedSelectedRewriteProvider()
+        let fixture = ScribeCoordinatorFixture(provider: provider, generationTimeout: .seconds(2))
+        let coordinator = fixture.coordinator
+        let permit = UUID()
+        try await coordinator.beginDirectDictation(historyPermit: permit)
+        let first = Task { await coordinator.finishRecording() }
+        await provider.waitForRequest()
+        let id = try #require(coordinator.literalReviewAttemptID)
+        let projected = ScribeNotchPresentation.project(
+            state: coordinator.state, literalTranscript: coordinator.literalRecoveryTranscript,
+            failureMessage: nil, literalReviewAttemptID: id
+        )
+        #expect(projected.literalReviewAttemptID == id)
+        #expect(!projected.allowsReviewActions)
+        coordinator.stopDraftingAndReviewWords(attemptID: id)
+        #expect(coordinator.reviewedResult?.text == "Spoken request")
+        #expect(coordinator.isTranscriptOnly)
+        #expect(coordinator.reviewedHistoryDraft()?.historyPermit == permit)
+        #expect(coordinator.activeProviderKind == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await provider.complete()
+        await first.value
+        #expect(coordinator.takeReviewedDraftForCopy() == "Spoken request")
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == ["Spoken request"])
+
+        try await coordinator.beginDirectDictation()
+        let second = Task { await coordinator.finishRecording() }
+        await provider.waitForRequest()
+        let current = try #require(coordinator.literalReviewAttemptID)
+        coordinator.stopDraftingAndReviewWords(attemptID: id)
+        #expect(current != id && coordinator.literalReviewAttemptID == current)
+        await provider.complete()
+        await second.value
+        #expect(coordinator.reviewedResult?.text == "Shorter draft.")
+    }
+
+    @Test
     func ordinaryComposeFailureStillOffersExplicitLiteralRecovery() async throws {
         let fixture = ScribeCoordinatorFixture(providerResponses: [.failure(.invalidResult)])
         try await fixture.coordinator.beginDirectDictation()

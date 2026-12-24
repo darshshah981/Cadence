@@ -4624,8 +4624,10 @@ final class AppModel: ObservableObject {
             failureRecovery: failureRecoveryOverride
                 ?? .providerRecovery(for: scribeCoordinator.providerFailure),
             transcriptOnly: scribeCoordinator.isTranscriptOnly,
-            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterFailure
+            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterFailure,
+            literalReviewAttemptID: scribeCoordinator.literalReviewAttemptID
         )
+        scribePanelWindowController.viewModel.literalReviewAttemptID = presentation.literalReviewAttemptID
 
         #if DEBUG
         if ScribeLaunchFixtures.current != nil,
@@ -4771,6 +4773,9 @@ final class AppModel: ObservableObject {
         viewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         viewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         viewModel.onUseLiteral = { [weak self] in self?.scribeCoordinator.useLiteralTranscript() }
+        viewModel.onStopDrafting = { [weak self] id in
+            self?.scribeCoordinator.stopDraftingAndReviewWords(attemptID: id)
+        }
         viewModel.onInsert = { [weak self] in self?.insertScribeResult() }
         viewModel.onExcludeSelectedTextSource = { [weak self] in self?.scribeCoordinator.excludeSelectedTextSource(id: $0) }
         viewModel.onInspectSelectedTextSource = { [weak self] in self?.scribeCoordinator.canInspectSelectedTextSource(id: $0) ?? false }
@@ -4855,6 +4860,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
+        notchViewModel.onStopDrafting = viewModel.onStopDrafting
         notchViewModel.onReviewTranscript = { [weak self] in
             guard let self, self.scribeCoordinator.canReviewLiteralAfterFailure else { return }
             self.scribeCoordinator.useLiteralTranscript()
