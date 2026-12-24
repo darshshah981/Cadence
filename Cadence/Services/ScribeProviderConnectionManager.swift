@@ -342,6 +342,7 @@ actor ScribeProviderV2ConnectionManager {
         guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
             throw ScribeProviderConnectionError.staleAttempt
         }
+        _ = try ScribeValidationBudget.remaining()
         let staged = try await vault.stageCandidate(credential)
         do {
             try Task.checkCancellation()
@@ -376,6 +377,7 @@ actor ScribeProviderV2ConnectionManager {
             case let .valid(current) where current.semanticallyEquals(previous): break
             default: throw ScribeProviderConnectionError.staleAttempt
             }
+            _ = try ScribeValidationBudget.remaining()
             try libraryStore.save(candidateLibrary)
             guard case let .valid(reloaded) = libraryStore.load(),
                   reloaded.semanticallyEquals(candidateLibrary) else {

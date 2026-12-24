@@ -14,6 +14,20 @@ enum ScribeHTTPTransportError: Error, Equatable, Sendable {
     case url(URLError.Code)
 }
 
+/// One monotonic budget for the selected action, including model discovery,
+/// eligibility queries and the synthetic compatibility check.
+enum ScribeValidationBudget {
+    @TaskLocal static var deadline: ContinuousClock.Instant?
+
+    static func remaining() throws -> Duration {
+        try Task.checkCancellation()
+        guard let deadline else { return .seconds(15) }
+        let left = ContinuousClock().now.duration(to: deadline)
+        guard left > .zero else { throw ScribeHTTPTransportError.timedOut }
+        return min(.seconds(15), left)
+    }
+}
+
 protocol ScribeHTTPTransporting: Sendable {
     func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse
 }
@@ -23,11 +37,17 @@ final class ScribeHTTPTransport: ScribeHTTPTransporting, @unchecked Sendable {
 
     private let delegate: ScribeHTTPTransportDelegate
     private let configuration: URLSessionConfiguration
-    private lazy var session = URLSession(
-        configuration: configuration,
-        delegate: delegate,
-        delegateQueue: nil
-    )
+    private let sessionLock = NSLock()
+    private var retainedSession: URLSession?
+
+    private var session: URLSession {
+        sessionLock.withLock {
+            if let retainedSession { return retainedSession }
+            let created = URLSession(configuration: configuration, delegate: delegate, delegateQueue: nil)
+            retainedSession = created
+            return created
+        }
+    }
 
     init(
         configuration: URLSessionConfiguration = ScribeHTTPTransport.ephemeralConfiguration(),
@@ -37,18 +57,23 @@ final class ScribeHTTPTransport: ScribeHTTPTransporting, @unchecked Sendable {
         self.delegate = ScribeHTTPTransportDelegate(maximumResponseBytes: maximumResponseBytes)
     }
 
+    deinit { retainedSession?.invalidateAndCancel() }
+
     func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse {
+        try Task.checkCancellation()
+        guard deadline > .zero else { throw ScribeHTTPTransportError.timedOut }
+        let expires = ContinuousClock().now.advanced(by: deadline)
         let task = session.dataTask(with: request)
-        return try await withTaskCancellationHandler {
+        let response: ScribeHTTPResponse = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                delegate.register(task: task, deadline: deadline, continuation: continuation)
-                if Task.isCancelled {
-                    delegate.cancel(task: task, error: .cancelled)
-                }
+                delegate.register(task: task, expires: expires, continuation: continuation)
             }
         } onCancel: {
             self.delegate.cancel(task: task, error: .cancelled)
         }
+        try Task.checkCancellation()
+        guard ContinuousClock().now < expires else { throw ScribeHTTPTransportError.timedOut }
+        return response
     }
 
     static func ephemeralConfiguration() -> URLSessionConfiguration {
@@ -87,21 +112,32 @@ private final class ScribeHTTPTransportDelegate: NSObject, URLSessionDataDelegat
 
     func register(
         task: URLSessionDataTask,
-        deadline: Duration,
+        expires: ContinuousClock.Instant,
         continuation: CheckedContinuation<ScribeHTTPResponse, Error>
     ) {
         let item = Pending(continuation: continuation)
-        lock.withLock { pending[task.taskIdentifier] = item }
-        item.deadlineTask = Task { [weak self, weak task] in
-            do {
-                try await Task.sleep(for: deadline)
-            } catch {
-                return
+        // Install the timeout and the continuation together. If cancellation
+        // ran before registration, the task must never be resumed.
+        let rejection: ScribeHTTPTransportError? = lock.withLock {
+            guard !Task.isCancelled else { return .cancelled }
+            guard ContinuousClock().now < expires else { return .timedOut }
+            item.deadlineTask = Task { [weak self, weak task] in
+                do { try await ContinuousClock().sleep(until: expires) }
+                catch { return }
+                guard let self, let task else { return }
+                self.cancel(task: task, error: .timedOut)
             }
-            guard let self, let task else { return }
-            self.cancel(task: task, error: .timedOut)
+            pending[task.taskIdentifier] = item
+            return nil
         }
-        task.resume()
+        if let rejection {
+            task.cancel()
+            continuation.resume(throwing: rejection)
+        } else if Task.isCancelled {
+            cancel(task: task, error: .cancelled)
+        } else {
+            task.resume()
+        }
     }
 
     func cancel(task: URLSessionTask, error: ScribeHTTPTransportError) {
@@ -133,8 +169,17 @@ private final class ScribeHTTPTransportDelegate: NSObject, URLSessionDataDelegat
             cancel(task: dataTask, error: .invalidResponse)
             return
         }
-        lock.withLock { pending[dataTask.taskIdentifier]?.response = response }
-        completionHandler(.allow)
+        guard response.expectedContentLength <= Int64(maximumResponseBytes) else {
+            cancel(task: dataTask, error: .bodyTooLarge)
+            completionHandler(.cancel)
+            return
+        }
+        let accepted = lock.withLock {
+            guard let item = pending[dataTask.taskIdentifier] else { return false }
+            item.response = response
+            return true
+        }
+        completionHandler(accepted ? .allow : .cancel)
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {

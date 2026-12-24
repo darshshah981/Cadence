@@ -376,7 +376,7 @@ struct ScribeProviderSetupView: View {
     private var validating: some View {
         CadenceLoadingRow(
             title: "Validating compatibility…",
-            detail: "Cadence will stop safely after 15 seconds and will not retry automatically.",
+            detail: "Network checks share a 15-second limit. Cadence won’t retry automatically.",
             accessibilityIdentifier: "scribe-provider-loading"
         )
     }
@@ -517,12 +517,13 @@ struct ScribeProviderSetupView: View {
         validationTask = nil
     }
 
-    private func runOperation(_ work: @escaping @MainActor () async -> Void) {
+    private func runOperation(validation: Bool = false, _ work: @escaping @MainActor () async -> Void) {
         retireOperation()
         let id = operationID
+        let deadline = validation ? ContinuousClock().now.advanced(by: .seconds(15)) : nil
         validationTask = Task { @MainActor in
             guard !Task.isCancelled, operationID == id else { return }
-            await work()
+            await ScribeValidationBudget.$deadline.withValue(deadline) { await work() }
             if operationID == id { validationTask = nil }
         }
     }
@@ -545,7 +546,7 @@ struct ScribeProviderSetupView: View {
     private func connect() {
         guard model.beginValidation(), let choice = model.choice else { return }
         let key = model.credential
-        runOperation {
+        runOperation(validation: true) {
             do {
                 switch choice {
                 case .deepSeek:
@@ -595,7 +596,7 @@ struct ScribeProviderSetupView: View {
         guard let provider: ScribeProviderKind = model.choice == .openAI ? .openAIDirect : (model.choice == .openRouter ? .openRouter : nil) else { return }
         let credential = model.credential
         model.resetDiscovery()
-        runOperation {
+        runOperation(validation: true) {
             let entries = await onDiscoverModels(provider, credential, model.disclosureAccepted, model.modelSearchQuery)
             guard !Task.isCancelled else { return }
             model.setDiscoveredModels(entries)

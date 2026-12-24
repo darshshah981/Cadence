@@ -156,8 +156,10 @@ struct ScribeChatCompletionClient: Sendable {
         do {
             response = try await transport.send(
                 request,
-                deadline: phase == .validation ? .seconds(15) : .seconds(30)
+                deadline: phase == .validation ? try ScribeValidationBudget.remaining() : .seconds(30)
             )
+            try Task.checkCancellation()
+            if phase == .validation { _ = try ScribeValidationBudget.remaining() }
         } catch let error as ScribeHTTPTransportError {
             throw mapTransport(error, phase: phase)
         } catch is CancellationError {
