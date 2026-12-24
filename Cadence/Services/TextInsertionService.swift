@@ -467,22 +467,33 @@ final class TextInsertionService: TextInsertionServing {
         var previousWasLineBreak = false
         var checkpoint: Int?
         do {
-            for scalar in text.unicodeScalars {
-                // Give focus changes and cancellation a chance to arrive.
-                // A newline can also move focus before the next line starts.
-                if posted > 0 && (posted.isMultiple(of: 16) || previousWasLineBreak) {
-                    await Task.yield()
+            let batchLimit = 16
+            var batchCount = 0
+            for character in text {
+                // Stop before a character that would straddle the next focus
+                // check. A failed check can then leave a copyable suffix.
+                // Keep the hard bound even for arbitrarily long combining
+                // sequences, and still check between CR and LF.
+                let scalars = character.unicodeScalars
+                var startNewBatch = batchCount > 0 && scalars.count > batchLimit - batchCount
+                for scalar in scalars {
+                    if startNewBatch || batchCount == batchLimit || previousWasLineBreak {
+                        await Task.yield()
+                        try Task.checkCancellation()
+                        guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+                        checkpoint = postedUTF16Count
+                        try await checkingContinuation(postedUTF16Count)
+                        checkpoint = nil
+                        batchCount = 0
+                        startNewBatch = false
+                    }
                     try Task.checkCancellation()
-                    guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                    checkpoint = postedUTF16Count
-                    try await checkingContinuation(postedUTF16Count)
-                    checkpoint = nil
+                    try poster.post(scalar)
+                    posted += 1
+                    batchCount += 1
+                    postedUTF16Count += scalar.utf16.count
+                    previousWasLineBreak = scalar == "\n" || scalar == "\r"
                 }
-                try Task.checkCancellation()
-                try poster.post(scalar)
-                posted += 1
-                postedUTF16Count += scalar.utf16.count
-                previousWasLineBreak = scalar == "\n" || scalar == "\r"
             }
         } catch {
             if let checkpoint { throw GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: checkpoint) }

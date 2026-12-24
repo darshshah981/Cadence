@@ -4,6 +4,20 @@ import Testing
 
 struct TextInsertionCapabilityTests {
     @MainActor @Test
+    func interruptedBatchKeepsJoinedEmojiInTheRecoverableSuffix() async throws {
+        let poster = FailingUnicodeScalarPoster(failOnCall: Int.max)
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let prefix = String(repeating: "a", count: 15)
+        let suffix = "👩🏽‍💻 review"
+        let text = prefix + suffix
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 15)) {
+            try await service.insert(text) { _ in throw CadenceError.selectionMoved }
+        }
+        let count = poster.posted.reduce(0) { $0 + $1.utf16.count }
+        #expect(DictationUnsentText(text: text, postedUTF16: count)?.remainder == suffix)
+    }
+
+    @MainActor @Test
     func stableCheckpointsPreserveUnicodeAndRecheckBeforeEachNewLine() async throws {
         let poster = FailingUnicodeScalarPoster(failOnCall: Int.max)
         let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
@@ -14,7 +28,8 @@ struct TextInsertionCapabilityTests {
             #expect(units == poster.posted.reduce(0) { $0 + $1.utf16.count })
         }
         #expect(poster.posted == Array(text.unicodeScalars))
-        #expect(checks == [6, 16, 32, 48, 52])
+        // The old offset 16 split an e from its combining accent.
+        #expect(checks == [6, 21, 36, 52])
     }
 
     @MainActor @Test

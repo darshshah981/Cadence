@@ -853,3 +853,14 @@ Return, before completion feedback. Model readiness is sampled after the
 audio queue drains. It does not establish a warm model at physical key-up.
 The report combines audio routes, models and editors. These synthetic
 checks cannot certify real editor latency or the 300 ms target.
+
+### Recovering joined characters after a focus change
+
+Use the dictation-only runner with
+`--filter 'interruptedBatchKeepsJoinedEmoji|stableCheckpointsPreserveUnicode|permissionRevocationStopsAnInFlightPost'`.
+The fake poster receives 15 ASCII letters followed by a joined emoji and
+a word. A simulated focus failure previously stopped at UTF-16 offset 17,
+inside the emoji, leaving no recoverable suffix. The new check stops at 15
+and the remainder begins with the entire emoji. The uninterrupted example
+also checks exact scalar order across combining accents and line breaks.
+These are event boundaries. They do not measure what a live editor accepted.
