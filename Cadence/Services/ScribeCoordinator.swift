@@ -440,7 +440,14 @@ final class ScribeCoordinator {
     private var activeCapture: ScribeContextSnapshot?
     private var activeSelectedTextSnapshot: ComposeContextSnapshot?
     private var activeSelectedTextCompilation: ComposeGroundedCompilation?
-    private var activeRequest: ScribeRequest?
+    // Once a draft fails the correction check, a network failure on the
+    // repair attempt must not send the next retry back to superseded terms.
+    // Store only the policy choice, never the rejected model output.
+    private var needsCorrectionRepair = false
+    private var retryPreparation: Int?
+    private var activeRequest: ScribeRequest? {
+        didSet { needsCorrectionRepair = false }
+    }
     private var activeProviderRequest: ScribeProviderRequest?
     private var activeProviderAction: ScribeProviderActionSnapshot?
     private var displayBudget: ComposeMemoryDeadline?
@@ -1446,16 +1453,26 @@ final class ScribeCoordinator {
     func retryGeneration() async {
         // A failed revision must be recovered explicitly. Retrying the original
         // speech would silently replace the accepted version with an old draft.
-        guard canRetryGeneration else { return }
+        switch state {
+        case .failed, .reviewing, .insertionRecovery: break
+        default: return
+        }
+        guard canRetryGeneration, retryPreparation != generation else { return }
         guard let request = activeRequest,
               let providerAction = activeProviderAction else { return }
         generation += 1
         let retryGeneration = generation
-        let retryCorrection = failure == .spokenCorrectionMismatch
+        retryPreparation = retryGeneration
+        defer {
+            if retryPreparation == retryGeneration { retryPreparation = nil }
+        }
+        let revision = presentationRevision
+        let retryCorrection = needsCorrectionRepair || failure == .spokenCorrectionMismatch
         let previousTask = generationTask
         previousTask?.cancel()
         await previousTask?.value
-        guard generation == retryGeneration else { return }
+        guard generation == retryGeneration, presentationRevision == revision,
+              activeRequestID == request.id, !Task.isCancelled else { return }
         do {
             if let activeCapture {
                 guard try contextService.verifyTarget(for: activeCapture) else {
@@ -2515,8 +2532,13 @@ final class ScribeCoordinator {
         generation expectedGeneration: Int,
         retryCorrection: Bool = false, manualRetry: Bool = false
     ) async {
+        let dispatchRevision = presentationRevision
         let authorized = await providerDispatchAuthorization(providerAction)
         guard generation == expectedGeneration, activeRequestID == request.id else { return }
+        if manualRetry {
+            guard !Task.isCancelled, presentationRevision == dispatchRevision else { return }
+            retryPreparation = nil
+        }
         guard authorized else {
             // Authorization is a narrow egress gate.  A denial must not
             // destructively cancel a previously reviewed draft or clear its
@@ -2802,6 +2824,7 @@ final class ScribeCoordinator {
                 await MainActor.run { [weak self] in
                     guard let self, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID else { return }
+                    self.needsCorrectionRepair = true
                     self.retainReviewedDraftOrFail(.spokenCorrectionMismatch, requestID: request.id)
                 }
             } catch is ScribeRecipientRestrictionValidationError {
