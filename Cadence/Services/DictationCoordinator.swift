@@ -72,6 +72,7 @@ final class DictationCoordinator {
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
     var onTranscript: ((String, String?, String?) -> Void)?
+    var onDeliveryNotice: ((String, DictationDeliveryNotice) -> Void)?
     var onPreviewTranscript: ((PreviewTranscript) -> Void)?
     var onError: ((String) -> Void)?
 
@@ -571,6 +572,7 @@ final class DictationCoordinator {
         stopPreviewLoop()
 
         var pendingTranscript: (text: String, recognized: String)?
+        var failureNotice: DictationDeliveryNotice?
         let ingestion = audioStream?.close(cancel: false)
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
@@ -615,6 +617,7 @@ final class DictationCoordinator {
             if interrupted {
                 let words = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
+                failureNotice = .interrupted
                 onTranscript?(words, activeSessionID, nil)
                 throw CadenceError.partialDictation
             }
@@ -650,6 +653,7 @@ final class DictationCoordinator {
             let wordCount = Self.wordCount(in: finalText)
 
             pendingTranscript = (finalText, transcript.cleanedText)
+            failureNotice = .notInserted
 
             var copiesToClipboard = isClipboardOnlySession
             var targetAssessment: DictationTargetCapabilityAssessment?
@@ -699,6 +703,8 @@ final class DictationCoordinator {
                         guard let capture = activeTargetCapture else {
                             throw ApplicationTargetAuthorityError.noExternalTarget
                         }
+                        // From this point even a thrown error may follow a partial write.
+                        failureNotice = .checkEditor
                         try await textInsertionService.insert(insertionText) { [self] posted in
                             try await targetAuthority.verify(capture)
                             guard activeTargetCapture?.id == capture.id,
@@ -743,6 +749,7 @@ final class DictationCoordinator {
                               selectionPin?.matchesInsertion(of: insertionText) != false else {
                             throw CadenceError.returnSkipped
                         }
+                        failureNotice = .checkEditor
                         try await textInsertionService.pressReturn()
                     }
                 }
@@ -759,6 +766,8 @@ final class DictationCoordinator {
                 throw error
             }
             let delivery: HUDVisualState = copiesToClipboard ? .copied : (selectionPin == nil ? .unverified : .success)
+            if copiesToClipboard { onDeliveryNotice?(sessionID, .clipboardOnly) }
+            else if selectionPin == nil { onDeliveryNotice?(sessionID, .checkEditor) }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
             let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
@@ -808,6 +817,10 @@ final class DictationCoordinator {
             guard activeSessionID == sessionID else { return }
             // A failed target check still leaves Copy Last available.
             if let pendingTranscript { onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized) }
+            if let failureNotice {
+                let skipped = (error as? CadenceError) == .returnSkipped
+                onDeliveryNotice?(sessionID, skipped ? .returnSkipped : failureNotice)
+            }
             dictationLogger.error(
                 "Cadence timing finalize failed total=\(Self.formatSeconds(Date().timeIntervalSince(finalizeStartedAt)), privacy: .public)s reason=\(Self.analyticsErrorReason(for: error), privacy: .public)"
             )

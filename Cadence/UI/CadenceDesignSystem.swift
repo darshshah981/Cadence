@@ -82,6 +82,18 @@ struct CadenceComposeIcon: View {
     }
 }
 
+struct DictationDeliveryLabel: View {
+    let notice: DictationDeliveryNotice
+
+    var body: some View {
+        Label(notice.title, systemImage: notice == .clipboardOnly ? "doc.on.clipboard" : "exclamationmark.triangle")
+            .font(.caption.weight(.medium))
+            .foregroundStyle(FlowTheme.textSecondary)
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal: false, vertical: true)
+    }
+}
+
 struct CadenceComposeLabel: View {
     var body: some View {
         HStack(spacing: 4) {

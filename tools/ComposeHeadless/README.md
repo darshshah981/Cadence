@@ -370,6 +370,14 @@ The dictation-only runner includes the HUD state model and timing tests. These u
 
 An editor with no initial range receives a single delivery attempt and a neutral **Check text** indicator. A previously observable range that fails verification suppresses the completion cue and shows a warning. Both preserve Copy Last. Equal-length substitutions remain undetectable. Verify actual character equality separately with disposable synthetic content in an authorized interactive session. No editor value readback is enabled by this change.
 
+### Recovery after the HUD disappears
+
+History now preserves a notice for an interrupted recording, a blocked write, a clipboard-only result, an uncertain insertion or a skipped Return. A blocked write can be copied directly. When insertion is uncertain, check the original editor before pasting to avoid duplicating a prefix. The notice describes the original attempt and does not assert that the clipboard still holds the text. A missing notice on an older entry says nothing about delivery.
+
+The coordinator still saves words before attempting insertion. A subsequent notice updates only the matching session in existing history. Deleted rows stay deleted. The optional code adds no editor text or target identity. Markdown exports retain the warning and Copy Last uses only the transcript. Earlier builds ignore the extra field. Unknown future codes do not prevent opening the history.
+
+Run the dictation-only suite with `--filter 'interruptedSpeechIsRecovered|externalAppWithoutEditableFocus|unknownCustomEditorBacksUp|focusSwitchBlocksInsertion'` for the simulated recovery paths. These checks use a fake clipboard and no editor windows.
+
 ### Cursor movement during a long write
 
 Run the dictation-only suite with `--filter 'streamingDictationCannotFollow|editorCannotRewind|stableCheckpoints'`. The simulated poster moves the cursor after a 16-scalar prefix beginning with an emoji. That prefix occupies 17 UTF-16 units. Before the fix the remaining words were posted in all five unsafe cases. Now a cursor jump, a new selection, a missing range or stalled progress stops the remainder. Stable and delayed updates finish. A separate replay rejects movement behind an already observed position within the same batch and across batches.

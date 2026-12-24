@@ -690,6 +690,21 @@ struct DictationOriginal {
     }
 }
 
+/// Historical delivery information only. Copy always uses the unchanged text.
+enum DictationDeliveryNotice: String, Codable, Sendable {
+    case interrupted, notInserted, checkEditor, clipboardOnly, returnSkipped
+
+    var title: String {
+        switch self {
+        case .interrupted: return "Recording interrupted · Review partial transcript"
+        case .notInserted: return "Not inserted"
+        case .checkEditor: return "Insertion uncertain · Check before pasting"
+        case .clipboardOnly: return "Copied to clipboard only"
+        case .returnSkipped: return "Return skipped · Check the original field"
+        }
+    }
+}
+
 struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let text: String
@@ -698,6 +713,13 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     /// Present only when `text` is the final Compose result. Optionality keeps
     /// history written by earlier Cadence builds backward-compatible.
     let composeOriginalText: String?
+    // Preserve unknown status values when opening history from a newer build.
+    // Decoding an unfamiliar enum case must never invalidate the entire list.
+    private var deliveryNoticeCode: String?
+    var deliveryNotice: DictationDeliveryNotice? {
+        get { deliveryNoticeCode.flatMap(DictationDeliveryNotice.init(rawValue:)) }
+        set { deliveryNoticeCode = newValue?.rawValue }
+    }
 
     init(
         id: UUID = UUID(),

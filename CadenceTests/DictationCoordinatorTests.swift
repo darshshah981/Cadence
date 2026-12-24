@@ -534,6 +534,8 @@ struct DictationCoordinatorTests {
         var warning: String?
         fixture.coordinator.onTranscript = { text, _, _ in recovered.append(text) }
         fixture.coordinator.onError = { warning = $0 }
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
         await fixture.coordinator.startDictation()
         let interrupt = try #require(fixture.audio.interrupt)
         fixture.audio.emit(7)
@@ -543,6 +545,7 @@ struct DictationCoordinatorTests {
         if releaseImmediately { await fixture.coordinator.finishDictation() }
         let deadline = ContinuousClock.now + .seconds(2)
         while warning == nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(notices == [.interrupted])
         #expect(warning == CadenceError.partialDictation.localizedDescription)
         #expect(fixture.audio.stopCount == 1)
         #expect(fixture.engine.finishedSamples == [7, 9])
@@ -1150,9 +1153,12 @@ struct DictationCoordinatorTests {
         var visualStates: [HUDVisualState] = []
         fixture.coordinator.onHUDChange = { visualStates.append($0.visualState) }
 
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
+        #expect(notices == [.clipboardOnly])
         #expect(fixture.pasteboard.value?.trimmingCharacters(in: .whitespacesAndNewlines)
             == "Keep this transcript")
         #expect(fixture.insertion.events.isEmpty)
@@ -1194,9 +1200,12 @@ struct DictationCoordinatorTests {
             targetAssessment: .unknown(.focusedElementUnavailable)
         )
 
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
+        #expect(notices == [.checkEditor])
         #expect(fixture.pasteboard.value?.trimmingCharacters(in: .whitespacesAndNewlines)
             == "Keep this transcript")
         #expect(fixture.insertion.values.map {
@@ -1271,15 +1280,34 @@ struct DictationCoordinatorTests {
     }
 
     @Test
-    func focusSwitchBlocksInsertionWithoutRedirectAndPreservesProcessedTranscript() async {
+    func focusSwitchBlocksInsertionWithoutRedirectAndPreservesProcessedTranscript() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
         var transcripts: [String] = []
         fixture.coordinator.onTranscript = { text, _, _ in transcripts.append(text) }
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice in notices.append(notice) }
         await fixture.coordinator.startDictation()
         fixture.authority.verifyError = .targetChanged
         await fixture.coordinator.finishDictation()
 
+        #expect(notices == [.notInserted])
         #expect(transcripts == ["Keep this transcript"])
+        let original = TranscriptHistoryItem(text: try #require(transcripts.first))
+        let oldData = try JSONEncoder().encode(original)
+        var item = try JSONDecoder().decode(TranscriptHistoryItem.self, from: oldData)
+        #expect(item.deliveryNotice == nil)
+        item.deliveryNotice = notices.first
+        let saved = try JSONEncoder().encode(item)
+        let restored = try JSONDecoder().decode(TranscriptHistoryItem.self, from: saved)
+        #expect(restored.text == original.text)
+        #expect(restored.deliveryNotice == .notInserted)
+        #expect(fixture.pasteboard.changeCount == 0)
+        let copied = HUDCopyLastAction.perform(history: [restored]) {
+            TranscriptCopyCommit.perform($0.text, using: fixture.pasteboard) {}
+        }
+        #expect(copied)
+        #expect(fixture.pasteboard.value == original.text)
+        #expect(TranscriptHistoryMarkdownFormatter.markdown(for: [restored]).contains("**Not inserted**"))
         #expect(fixture.insertion.values.isEmpty)
         #expect(fixture.authority.verifyCount == 1)
     }

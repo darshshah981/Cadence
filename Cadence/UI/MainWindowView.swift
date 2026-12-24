@@ -1286,7 +1286,7 @@ private struct StenoTranscriptHistoryRow: View {
                     .contentShape(Rectangle())
                 }
                 .accessibilityLabel(isCopied ? "Copied" : "Copy transcript from \(timeLabel)")
-                .accessibilityValue(item.text)
+                .accessibilityValue([item.deliveryNotice?.title, item.text].compactMap { $0 }.joined(separator: ". "))
                 .accessibilityIdentifier("speech-history-row-\(item.id.uuidString)")
             }
         }
@@ -1314,6 +1314,7 @@ private struct StenoTranscriptHistoryRow: View {
 
             VStack(alignment: .leading, spacing: 5) {
                 if item.isComposeResult { CadenceComposeLabel() }
+                if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
                 Text(item.text)
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(FlowTheme.textPrimary)
@@ -1364,6 +1365,8 @@ private struct StenoLatestTranscriptCard: View {
                 )
                 .accessibilityLabel(isCopied ? "Copied" : "Copy latest transcript")
             }
+
+            if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
 
             if item.isComposeResult {
                 Button(action: onOpen) {
@@ -2015,7 +2018,9 @@ private struct RecentWorkPanel: View {
                         ForEach(transcripts) { transcript in
                             RecentRow(
                                 title: transcript.text,
-                                detail: transcript.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()),
+                                detail: [transcript.deliveryNotice?.title,
+                                         transcript.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())]
+                                    .compactMap { $0 }.joined(separator: " · "),
                                 systemImage: "quote.bubble"
                             ) {
                                 onCopy(transcript)

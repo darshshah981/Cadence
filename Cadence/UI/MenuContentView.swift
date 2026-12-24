@@ -871,6 +871,7 @@ private struct TranscriptCardView: View {
                 if item.isComposeResult {
                     CadenceComposeLabel()
                 }
+                if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
 
                 Button(action: onToggleExpanded) {
                     VStack(alignment: .leading, spacing: 10) {

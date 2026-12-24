@@ -2772,6 +2772,16 @@ final class AppModel: ObservableObject {
             self?.livePreviewUnconfirmedText = ""
         }
 
+        coordinator.onDeliveryNotice = { [weak self] sessionID, notice in
+            // The transcript is saved before insertion. Only annotate that
+            // recording, even if another entry appeared or history was cleared.
+            guard let self, let index = self.transcriptHistory.firstIndex(where: {
+                $0.analyticsSessionID == sessionID && !$0.isComposeResult
+            }) else { return }
+            self.transcriptHistory[index].deliveryNotice = notice
+            self.persistTranscriptHistory()
+        }
+
         coordinator.onPreviewTranscript = { [weak self] preview in
             if !preview.confirmedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
                 !preview.unconfirmedText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {

@@ -63,6 +63,9 @@ enum TranscriptHistoryMarkdownFormatter {
 
         for item in history {
             sections.append(contentsOf: ["", "## \(timestampFormatter.string(from: item.createdAt))", ""])
+            if let notice = item.deliveryNotice {
+                sections.append(contentsOf: ["**\(notice.title)**", ""])
+            }
             if let originalText = item.composeOriginalText {
                 sections.append(contentsOf: [
                     "**Compose result**",
