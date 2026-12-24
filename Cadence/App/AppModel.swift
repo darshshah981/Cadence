@@ -102,8 +102,6 @@ final class AppModel: ObservableObject {
         static let appearancePreference = "Cadence.appearancePreference"
         static let firstSuccessfulDictationTracked = "Cadence.firstSuccessfulDictationTracked"
         static let didMigrateToFastDefaults = "FlowState.didMigrateToFastDefaults"
-        static let didMigrateToLivePreviewDefault = "FlowState.didMigrateToLivePreviewDefault"
-        static let didMigrateToLivePreviewDefaultV2 = "FlowState.didMigrateToLivePreviewDefault.v2"
         static let didUndoLivePreviewDefault = "FlowState.didUndoLivePreviewDefault.v1"
         static let hudPosition = "Cadence.hudPosition"
     }
@@ -1363,18 +1361,15 @@ final class AppModel: ObservableObject {
         if backendDescription.hasPrefix("Set up ") {
             return ModelReadinessSummary(title: "Speech model needed", detail: backendDescription, tone: .attention)
         }
-        if let error = userFacingErrorMessage {
-            return ModelReadinessSummary(
-                title: "Model setup needs attention",
-                detail: error,
-                tone: .attention
-            )
-        }
 
         let lowercasedSummary = backendDescription.lowercased()
         let presetName = dictationQualityPreset.displayName
 
-        if lowercasedSummary.contains("ready to load") || lowercasedSummary.contains("loading transcription backend") {
+        if lowercasedSummary.contains("loading transcription backend") {
+            return ModelReadinessSummary(title: "Checking speech model", detail: "Looking for files on this Mac.", tone: .working)
+        }
+
+        if lowercasedSummary.contains("ready to load") {
             return ModelReadinessSummary(
                 title: "\(presetName) is ready when you are",
                 detail: "Cadence will finish loading this model the first time you dictate.",
@@ -2832,13 +2827,11 @@ final class AppModel: ObservableObject {
     }
 
     func resetToRecommendedPreset() {
-        clearVocabularyUndo()
         analytics.track("recommended_preset_reset")
-        transcriptionConfiguration = TranscriptionConfiguration()
-        persist(configuration: transcriptionConfiguration)
-
-        Task {
-            await applyTranscriptionConfiguration(prewarm: true)
+        let recommended = TranscriptionConfiguration()
+        updateTranscriptionConfiguration {
+            $0.model = recommended.model
+            $0.decodingMode = recommended.decodingMode
         }
     }
 
@@ -3312,7 +3305,8 @@ final class AppModel: ObservableObject {
         }
 
         coordinator.onBackendStatus = { [weak self] summary in
-            self?.backendDescription = summary
+            guard let self, self.coordinator.currentSpeechModel == self.transcriptionConfiguration.model else { return }
+            self.backendDescription = summary
         }
 
         hudController.viewModel.onCopyRecovery = { [weak self] id, choice in
@@ -6564,15 +6558,19 @@ final class AppModel: ObservableObject {
     }
 
     private func updateTranscriptionConfiguration(_ mutate: (inout TranscriptionConfiguration) -> Void) {
-        var next = transcriptionConfiguration
+        let previous = transcriptionConfiguration
+        var next = previous
         mutate(&next)
-        guard next != transcriptionConfiguration else { return }
+        guard next != previous || !next.vocabularyText.utf8.elementsEqual(previous.vocabularyText.utf8) else { return }
 
         let shouldPrewarm = next.model != transcriptionConfiguration.model
+        if shouldPrewarm {
+            backendDescription = "Loading transcription backend"
+            if lastError == SpeechModelSetupError(model: previous.model).localizedDescription { lastError = nil }
+        }
         transcriptionConfiguration = next
         scribeCoordinator.updateLocalTextConfiguration(next)
-        persist(configuration: next)
-        lastError = nil
+        persist(configuration: next, replacing: previous)
 
         transcriptionConfigurationTask?.cancel()
         transcriptionConfigurationTask = Task { @MainActor [weak self] in
@@ -6581,15 +6579,18 @@ final class AppModel: ObservableObject {
     }
 
     private func applyTranscriptionConfiguration(prewarm: Bool) async {
+        guard !Task.isCancelled else { return }
+        let requested = transcriptionConfiguration
         do {
-            let summary = try await coordinator.updateTranscriptionConfiguration(transcriptionConfiguration)
-            lastError = nil
+            let summary = try await coordinator.updateTranscriptionConfiguration(requested)
+            guard !Task.isCancelled, requested == transcriptionConfiguration else { return }
             backendDescription = summary
             if prewarm {
                 await warmBackend()
             }
         } catch {
-            guard !Self.isBenignModelLoadCancellation(error) else {
+            guard !Task.isCancelled, requested == transcriptionConfiguration,
+                  !Self.isBenignModelLoadCancellation(error) else {
                 preferencesLogger.info("Ignored canceled transcription configuration apply")
                 return
             }
@@ -6792,20 +6793,48 @@ final class AppModel: ObservableObject {
         return arguments[resultIndex]
     }
 
-    private func persist(configuration: TranscriptionConfiguration) {
-        defaults.set(configuration.model.rawValue, forKey: PreferenceKey.whisperModel)
-        defaults.set(configuration.decodingMode.rawValue, forKey: PreferenceKey.decodingMode)
-        defaults.set(configuration.fillerWordPolicy.rawValue, forKey: PreferenceKey.fillerWordPolicy)
-        defaults.set(configuration.keepContext, forKey: PreferenceKey.keepContext)
-        defaults.set(configuration.trimSilence, forKey: PreferenceKey.trimSilence)
-        defaults.set(configuration.normalizeAudio, forKey: PreferenceKey.normalizeAudio)
-        defaults.set(configuration.livePreviewEnabled, forKey: PreferenceKey.livePreviewEnabled)
-        defaults.set(configuration.tapStopsOnNextKeyPress, forKey: PreferenceKey.tapStopsOnNextKeyPress)
-        defaults.set(configuration.appAwarePolishingEnabled, forKey: PreferenceKey.appAwarePolishingEnabled)
-        defaults.set(configuration.resolveSpokenCorrections, forKey: PreferenceKey.resolveSpokenCorrections)
-        defaults.set(configuration.pressEnterCommandEnabled, forKey: PreferenceKey.pressEnterCommandEnabled)
-        defaults.set(configuration.pressEnterCommandPhrase, forKey: PreferenceKey.pressEnterCommandPhrase)
-        defaults.set(configuration.vocabularyText, forKey: PreferenceKey.vocabularyText)
+    // Preserve unknown values written by a newer version and avoid rewriting
+    // the full vocabulary when an unrelated switch changes.
+    private func persist(configuration: TranscriptionConfiguration, replacing previous: TranscriptionConfiguration) {
+        if configuration.model != previous.model {
+            defaults.set(configuration.model.rawValue, forKey: PreferenceKey.whisperModel)
+        }
+        if configuration.decodingMode != previous.decodingMode {
+            defaults.set(configuration.decodingMode.rawValue, forKey: PreferenceKey.decodingMode)
+        }
+        if configuration.fillerWordPolicy != previous.fillerWordPolicy {
+            defaults.set(configuration.fillerWordPolicy.rawValue, forKey: PreferenceKey.fillerWordPolicy)
+        }
+        if configuration.keepContext != previous.keepContext {
+            defaults.set(configuration.keepContext, forKey: PreferenceKey.keepContext)
+        }
+        if configuration.trimSilence != previous.trimSilence {
+            defaults.set(configuration.trimSilence, forKey: PreferenceKey.trimSilence)
+        }
+        if configuration.normalizeAudio != previous.normalizeAudio {
+            defaults.set(configuration.normalizeAudio, forKey: PreferenceKey.normalizeAudio)
+        }
+        if configuration.livePreviewEnabled != previous.livePreviewEnabled {
+            defaults.set(configuration.livePreviewEnabled, forKey: PreferenceKey.livePreviewEnabled)
+        }
+        if configuration.tapStopsOnNextKeyPress != previous.tapStopsOnNextKeyPress {
+            defaults.set(configuration.tapStopsOnNextKeyPress, forKey: PreferenceKey.tapStopsOnNextKeyPress)
+        }
+        if configuration.appAwarePolishingEnabled != previous.appAwarePolishingEnabled {
+            defaults.set(configuration.appAwarePolishingEnabled, forKey: PreferenceKey.appAwarePolishingEnabled)
+        }
+        if configuration.resolveSpokenCorrections != previous.resolveSpokenCorrections {
+            defaults.set(configuration.resolveSpokenCorrections, forKey: PreferenceKey.resolveSpokenCorrections)
+        }
+        if configuration.pressEnterCommandEnabled != previous.pressEnterCommandEnabled {
+            defaults.set(configuration.pressEnterCommandEnabled, forKey: PreferenceKey.pressEnterCommandEnabled)
+        }
+        if configuration.pressEnterCommandPhrase != previous.pressEnterCommandPhrase {
+            defaults.set(configuration.pressEnterCommandPhrase, forKey: PreferenceKey.pressEnterCommandPhrase)
+        }
+        if !configuration.vocabularyText.utf8.elementsEqual(previous.vocabularyText.utf8) {
+            defaults.set(configuration.vocabularyText, forKey: PreferenceKey.vocabularyText)
+        }
     }
 
     private func persist(binding: HotkeyBinding) {
@@ -6884,27 +6913,13 @@ final class AppModel: ObservableObject {
             configuration.vocabularyText = vocabularyText
         }
 
+        // Missing migration flags also occur when preferences are restored
+        // selectively. Let the initializer supply defaults only for absent
+        // values. Never override a stored choice or rewrite unknown values.
         if !defaults.bool(forKey: PreferenceKey.didMigrateToFastDefaults) {
-            configuration.model = .baseEnglish
-            configuration.decodingMode = .greedy
-            configuration.livePreviewEnabled = false
             defaults.set(true, forKey: PreferenceKey.didMigrateToFastDefaults)
-            defaults.set(configuration.model.rawValue, forKey: PreferenceKey.whisperModel)
-            defaults.set(configuration.decodingMode.rawValue, forKey: PreferenceKey.decodingMode)
-            defaults.set(configuration.livePreviewEnabled, forKey: PreferenceKey.livePreviewEnabled)
         }
-
         if !defaults.bool(forKey: PreferenceKey.didUndoLivePreviewDefault) {
-            let hasStaleLivePreviewMigration =
-                defaults.bool(forKey: PreferenceKey.didMigrateToLivePreviewDefault) ||
-                defaults.bool(forKey: PreferenceKey.didMigrateToLivePreviewDefaultV2)
-
-            if hasStaleLivePreviewMigration {
-                configuration.livePreviewEnabled = false
-                defaults.set(false, forKey: PreferenceKey.livePreviewEnabled)
-                preferencesLogger.info("Reset stale live preview default from earlier migration")
-            }
-
             defaults.set(true, forKey: PreferenceKey.didUndoLivePreviewDefault)
         }
 

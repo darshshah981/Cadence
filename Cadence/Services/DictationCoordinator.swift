@@ -105,6 +105,8 @@ final class DictationCoordinator {
     private let personalizationStore: PersonalizationStore
     private let targetAuthority: any ApplicationTargetAuthorizing
     private var transcriptionConfiguration = TranscriptionConfiguration()
+    private var configurationRevision: UInt64 = 0
+    var currentSpeechModel: WhisperModelOption { transcriptionConfiguration.model }
     private var activeTriggerMode: DictationTriggerMode?
     private var stopTapDictationOnNextKeyPress = false
     private var startingMode: DictationTriggerMode?
@@ -237,6 +239,9 @@ final class DictationCoordinator {
     }
 
     func updateTranscriptionConfiguration(_ configuration: TranscriptionConfiguration) async throws -> String {
+        try Task.checkCancellation()
+        configurationRevision &+= 1
+        let revision = configurationRevision
         let editorChanged = transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
             !transcriptionConfiguration.vocabularyText.utf8.elementsEqual(configuration.vocabularyText.utf8)
         if editorChanged {
@@ -261,14 +266,22 @@ final class DictationCoordinator {
         }
         stopTapDictationOnNextKeyPress = configuration.tapStopsOnNextKeyPress
         try await transcriptionEngine.updateConfiguration(configuration)
+        try Task.checkCancellation()
+        guard revision == configurationRevision else { throw CancellationError() }
         let summary = await transcriptionEngine.statusSummary()
+        try Task.checkCancellation()
+        guard revision == configurationRevision else { throw CancellationError() }
         onBackendStatus?(summary)
         return summary
     }
 
     func prewarmBackend() async throws -> String {
+        try Task.checkCancellation()
+        let model = currentSpeechModel
         try await transcriptionEngine.prepare()
+        try Task.checkCancellation()
         let summary = await transcriptionEngine.statusSummary()
+        guard !Task.isCancelled, model == currentSpeechModel else { throw CancellationError() }
         onBackendStatus?(summary)
         return summary
     }
