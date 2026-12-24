@@ -2576,7 +2576,8 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func copyTranscript(_ item: TranscriptHistoryItem) -> Bool {
-        TranscriptCopyCommit.perform(item.text) { [self] in
+        guard historyArchive.containsCurrent(item) else { return false }
+        return TranscriptCopyCommit.perform(item.text) { [self] in
             if !item.isComposeResult {
                 let wordCount = Self.wordCount(in: item.text)
                 analytics.track(
@@ -2612,6 +2613,29 @@ final class AppModel: ObservableObject {
                 self?.transcriptCopyFeedback.expire(expiry)
             }
         }
+    }
+
+    func deleteHistoryEntry(_ snapshot: TranscriptHistoryItem) -> Bool {
+        guard let next = historyArchive.removing(snapshot) else { return false }
+        if let data = next.data {
+            defaults.set(data, forKey: PreferenceKey.transcriptHistory)
+            guard defaults.data(forKey: PreferenceKey.transcriptHistory) == data else { return false }
+        }
+        let wasLatest = transcriptHistory.first?.id == snapshot.id
+        historyArchive = next
+        historyRetention.removed(snapshot.id, wasLatest: wasLatest)
+        if temporaryTranscriptID == nil {
+            temporaryExpiry?.cancel()
+            temporaryExpiry = nil
+        }
+        forgetOriginalWords(for: snapshot.id)
+        if copiedTranscriptID == snapshot.id {
+            transcriptCopyFeedbackTask?.cancel()
+            transcriptCopyFeedbackTask = nil
+            transcriptCopyFeedback = TranscriptCopyFeedback()
+        }
+        refreshHUDCanCopyLast()
+        return true
     }
 
     func exportTranscriptHistory() {
@@ -2670,10 +2694,10 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(text, onSuccess: {})
     }
 
-    private func shouldArchive(_ text: String, permit: UUID?) -> Bool {
+    private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil) -> Bool {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
-        guard !historyRetention.route(text, permit: permit) else { return true }
+        guard !historyRetention.route(text, permit: permit, sourceID: sourceID) else { return true }
         replaceOriginalWords(with: nil)
         if let entry = historyRetention.temporary {
             let id = entry.id
@@ -5396,7 +5420,8 @@ final class AppModel: ObservableObject {
             for: draft,
             existing: transcriptHistory
         ) else { return }
-        guard shouldArchive(item.text, permit: draft.historyPermit) else { return }
+        guard !historyArchive.wasRemoved(item.id),
+              shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id) else { return }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory()

@@ -26,6 +26,14 @@ For results that would otherwise enter history, Copy Last keeps only the latest 
 
 This setting controls the history archive. It does not clear an editor or system clipboard, change provider requests, disable separately enabled Compose memory or affect meeting storage. It does not change the exclusions for selected text and memory-backed drafts.
 
+## Removing a saved entry
+
+Open a transcript in Dictation history, select the trash button and confirm **Delete entry**. This removes the selected entry from the local archive, search results and future exports. For Compose, it removes the stored draft and its original dictation together. If the entry changed while confirmation was open, review the new version before trying again.
+
+Cadence also clears any temporary original or recovery copy tied to that entry. Removing the latest saved entry disables archive-based Copy Last for the rest of this session until another eligible result arrives. You can still copy older entries directly. A pending completion from the same Compose request cannot add the entry back.
+
+This action leaves the active Compose editor, separate memory settings and saved facts, system clipboard, destination apps, earlier exports, backups and any provider records unchanged. It does not guarantee secure erasure from the underlying storage.
+
 ## Original words after dictation
 
 When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.

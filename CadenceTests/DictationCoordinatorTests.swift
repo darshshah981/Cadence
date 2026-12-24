@@ -5,6 +5,41 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func deletingReviewedHistoryRemovesBothTextsAndRejectsLateComposeWrites() throws {
+        let keep = TranscriptHistoryItem(text: "Unrelated note")
+        let draft = TranscriptHistoryItem(text: "Old draft", composeOriginalText: "Spoken source")
+        let updated = TranscriptHistoryItem(id: draft.id, text: "Revised draft",
+                                            createdAt: draft.createdAt, composeOriginalText: draft.composeOriginalText)
+        var archive = TranscriptHistoryArchive(items: [keep])
+        archive.upsert(draft)
+        archive.upsert(updated)
+        #expect(archive.removing(draft) == nil)
+        var deleted = try #require(archive.removing(updated))
+        #expect(!deleted.containsCurrent(updated))
+        deleted.upsert(updated)
+        let savedBytes = try #require(deleted.data)
+        let reopened = TranscriptHistoryArchive(data: savedBytes)
+        #expect(reopened.items == [keep])
+        let exported = TranscriptHistoryMarkdownFormatter.markdown(for: reopened.items)
+        #expect(!exported.contains("Spoken source") && !exported.contains("Revised draft"))
+        let lookup = TranscriptHistorySearch(text: "Spoken source", scope: .all, revision: UUID())
+        let results = try lookup.find(in: reopened.items)
+        #expect(results.isEmpty)
+        var retention = TranscriptHistoryRetention(enabled: true)
+        retention.removed(updated.id, wasLatest: true)
+        #expect(!retention.usesArchive)
+        let permit = retention.permit
+        let save = retention.route("Next recording", permit: permit)
+        #expect(save && retention.usesArchive)
+        retention.setEnabled(false)
+        _ = retention.route(updated.text, permit: nil, sourceID: updated.id)
+        retention.removed(keep.id, wasLatest: false)
+        #expect(retention.temporary != nil)
+        retention.removed(updated.id, wasLatest: true)
+        #expect(retention.temporary == nil)
+    }
+
+    @Test
     func incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates() throws {
         let encoder = JSONEncoder()
         let decoder = JSONDecoder()

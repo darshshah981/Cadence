@@ -977,7 +977,8 @@ private struct StenoSpeechHistoryContent: View {
                 if let selected {
                     TranscriptHistoryDetailView(
                         item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
-                        onBack: onBack, onCopy: { appModel.copyTranscript(selected) }
+                        onBack: onBack, onCopy: { appModel.copyTranscript(selected) },
+                        onDelete: appModel.deleteHistoryEntry
                     )
                     .id(selected.id)
                 }
@@ -1522,6 +1523,9 @@ private struct TranscriptHistoryDetailView: View {
     let isCopied: Bool
     let onBack: () -> Void
     let onCopy: () -> Void
+    let onDelete: (TranscriptHistoryItem) -> Bool
+    @State private var pendingDeletion: TranscriptHistoryItem?
+    @State private var deletionFailed = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -1536,6 +1540,30 @@ private struct TranscriptHistoryDetailView: View {
                 .accessibilityLabel("Back to dictation history")
                 .accessibilityIdentifier("dictation-history-back")
                 Spacer()
+                Button {
+                    pendingDeletion = item
+                } label: {
+                    Image(systemName: "trash")
+                        .frame(width: 28, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help("Delete from dictation history")
+                .accessibilityLabel("Delete from dictation history")
+                .accessibilityIdentifier("dictation-history-delete")
+                .confirmationDialog("Delete this entry from history?", isPresented: Binding(
+                    get: { pendingDeletion != nil },
+                    set: { if !$0 { pendingDeletion = nil } }
+                ), titleVisibility: .visible, presenting: pendingDeletion) { snapshot in
+                    Button("Delete entry", role: .destructive) {
+                        if onDelete(snapshot) { onBack() } else { deletionFailed = true }
+                    }
+                    Button("Cancel", role: .cancel) {}
+                } message: { snapshot in
+                    Text(snapshot.isComposeResult
+                         ? "This removes both the saved draft and original dictation. Your clipboard, editor and previous exports stay unchanged."
+                         : "This removes the saved transcript. Your clipboard, editor and previous exports stay unchanged.")
+                }
                 CadenceActionButton(
                     title: isCopied ? "Copied" : (item.isComposeResult ? "Copy composed text" : "Copy transcript"),
                     role: .secondary,
@@ -1564,6 +1592,10 @@ private struct TranscriptHistoryDetailView: View {
                                 .font(.system(size: 12))
                                 .foregroundStyle(FlowTheme.textSecondary)
                         }
+                    }
+                    if deletionFailed {
+                        Text("Could not delete this version. Check the current entry and try again.")
+                            .font(.callout)
                     }
                     if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
                     ForEach(search.sections(for: item)) { section in

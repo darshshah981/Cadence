@@ -7,6 +7,37 @@ struct TranscriptHistoryArchive {
     private(set) var data: Data?
     let unreadable: Bool
     private var headEnd: Int?
+    // Compose may still finish an insertion after its saved copy was removed.
+    // Only identifiers live here, and only for this process.
+    private var removedIDs = Set<UUID>()
+
+    func wasRemoved(_ id: UUID) -> Bool { removedIDs.contains(id) }
+
+    private func currentIndex(for snapshot: TranscriptHistoryItem) -> Int? {
+        guard let index = items.firstIndex(where: { $0.id == snapshot.id }) else { return nil }
+        let current = items[index]
+        guard current == snapshot, current.text.utf8.elementsEqual(snapshot.text.utf8),
+              (current.composeOriginalText ?? "").utf8.elementsEqual((snapshot.composeOriginalText ?? "").utf8)
+        else { return nil }
+        return index
+    }
+
+    func containsCurrent(_ snapshot: TranscriptHistoryItem) -> Bool {
+        currentIndex(for: snapshot) != nil
+    }
+
+    /// Stage an exact deletion before changing the published list. A stale
+    /// confirmation must not remove a revised draft or a different recording.
+    func removing(_ snapshot: TranscriptHistoryItem) -> Self? {
+        guard let index = currentIndex(for: snapshot),
+              !items.dropFirst(index + 1).contains(where: { $0.id == snapshot.id }) else { return nil }
+        var next = self
+        next.items.remove(at: index)
+        next.removedIDs.insert(snapshot.id)
+        next.rebuild()
+        guard next.unreadable || next.data != nil else { return nil }
+        return next
+    }
 
     init(data: Data?) {
         guard let data else {
@@ -27,6 +58,7 @@ struct TranscriptHistoryArchive {
     }
 
     mutating func prepend(_ item: TranscriptHistoryItem) {
+        guard !wasRemoved(item.id) else { return }
         items.insert(item, at: 0)
         encodeHead(replacing: false)
     }
@@ -252,6 +284,7 @@ struct TranscriptHistoryRetention {
         let id = UUID()
         let deadline: ContinuousClock.Instant
         fileprivate let text: String
+        fileprivate let sourceID: UUID?
     }
 
     private(set) var permit: UUID?
@@ -271,15 +304,21 @@ struct TranscriptHistoryRetention {
     }
 
     /// False means no archive mutation or persistent history side effects.
-    mutating func route(_ text: String, permit captured: UUID?, now: ContinuousClock.Instant = .now) -> Bool {
+    mutating func route(_ text: String, permit captured: UUID?, sourceID: UUID? = nil,
+                        now: ContinuousClock.Instant = .now) -> Bool {
         usesArchive = captured != nil && captured == permit
-        temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text)
+        temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text, sourceID: sourceID)
         return usesArchive
     }
 
     func words(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {
         guard let temporary, temporary.id == id, now < temporary.deadline else { return nil }
         return temporary.text
+    }
+
+    mutating func removed(_ id: UUID, wasLatest: Bool) {
+        if temporary?.sourceID == id { temporary = nil }
+        if wasLatest { usesArchive = false }
     }
 
     mutating func forget(_ id: UUID) {

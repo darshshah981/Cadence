@@ -439,3 +439,10 @@ These timings exclude preferences writes, disk flush, SwiftUI updates and text i
 Use `--no-parallel --filter pausedHistoryCannotBeReauthorizedByTogglingDuringCompose` with the full headless runner. The injected speech and provider sequence revises a draft while retention is paused. The test checks the original recording permission survives the revision, re-enabling cannot authorize the old result, the two-minute deadline works without waiting on a timer, and stale Forget actions cannot remove newer words.
 
 An in-memory permission identifier changes when saving resumes. Dictation associates it with the starting session and Compose passes it with the eligible history draft, including across asynchronous insertion. The final archive check requires the current nonempty identifier. Reading only the latest value of the toggle would permit a recording begun while saving was paused. The temporary recovery slot has no archive encoder and copying checks the deadline again. This is independent of provider and document-memory authorizations. No existing entries are migrated or deleted.
+
+
+### Removing an individual history entry
+
+The dictation-only filter `deletingReviewedHistoryRemovesBothTextsAndRejectsLateComposeWrites` exercises an updated Compose entry next to an unrelated recording. It rejects an obsolete confirmation, deletes the latest saved version, attempts a late update, reopens the encoded archive, searches and exports it, and checks temporary recovery ownership. This test uses synthetic values in memory. It neither launches a window nor modifies the system clipboard or the user's saved history.
+
+The app stages the new archive and checks preferences readback before updating the list. Deletion is confirmed against the exact item, including both texts. The process retains a set of removed identifiers to prevent a pending Compose completion from restoring those entries. This set contains no transcript text. Preferences readback does not verify a disk flush. Confirmation UI and relaunch behavior require a separate disposable app session.
