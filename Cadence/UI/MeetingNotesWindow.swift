@@ -145,6 +145,8 @@ struct MeetingNotesView: View {
             if !appModel.recoverableOrphanedRecordings.isEmpty {
                 MeetingRecoverySection(
                     recordings: appModel.recoverableOrphanedRecordings,
+                    reviewedFile: appModel.reviewedRecording,
+                    notice: appModel.recordingRecoveryNotice,
                     onKeep: appModel.keepOrphanedRecording,
                     onDiscard: appModel.discardOrphanedRecording
                 )
@@ -295,52 +297,70 @@ private struct EmptyMeetingSelectionView: View {
 
 private struct MeetingRecoverySection: View {
     let recordings: [OrphanedMeetingRecording]
+    let reviewedFile: (OrphanedMeetingRecording) -> MeetingAudioStore.RecoveryFile?
+    let notice: String?
     let onKeep: (OrphanedMeetingRecording) -> Void
     let onDiscard: (OrphanedMeetingRecording) -> Void
+    @State private var pending: MeetingAudioStore.RecoveryFile?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .top, spacing: 10) {
-                Image(systemName: "waveform.badge.exclamationmark")
-                    .foregroundStyle(FlowTheme.accent)
-                    .accessibilityHidden(true)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Recording recovery")
-                        .font(.system(size: 13, weight: .semibold))
-                    Text("Cadence found an interrupted recording file that is not attached to a meeting note. Keep it on this Mac or discard it.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(FlowTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 8) {
+            Label("Recording recovery", systemImage: "waveform.badge.exclamationmark").font(.headline)
+            Text("These files have no matching note. Keep dismisses the reminder and leaves the audio on this Mac.")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if let notice { Text(notice).font(.callout).foregroundStyle(FlowTheme.error) }
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    ForEach(recordings, id: \.fileName) { recording in
+                        let file = reviewedFile(recording)
+                        VStack(alignment: .leading, spacing: 4) {
+                            if let file {
+                                Text(description(file)).font(.callout.weight(.medium))
+                            } else {
+                                Text("File details unavailable. Removal is disabled.").font(.callout)
+                            }
+                            Text(verbatim: recording.fileName)
+                                .font(.caption.monospaced()).textSelection(.enabled)
+                                .fixedSize(horizontal: false, vertical: true)
+                            HStack {
+                                Button("Keep") { onKeep(recording) }
+                                    .accessibilityIdentifier("meeting-recovery-keep-\(recording.id.uuidString)")
+                                Button("Move to Trash…", role: .destructive) { pending = file }
+                                    .disabled(file == nil)
+                                    .accessibilityIdentifier("meeting-recovery-discard-\(recording.id.uuidString)")
+                            }
+                            .controlSize(.small)
+                        }
+                        .accessibilityElement(children: .contain)
+                    }
                 }
             }
-
-            ForEach(Array(recordings.enumerated()), id: \.element.id) { index, recording in
-                HStack(spacing: 10) {
-                    Text(recordings.count == 1 ? "Interrupted recording" : "Interrupted recording \(index + 1)")
-                        .font(.system(size: 12, weight: .medium))
-
-                    Spacer()
-
-                    CadenceActionButton(title: "Keep", role: .secondary, accessibilityIdentifier: "meeting-recovery-keep-\(recording.id.uuidString)") {
-                        onKeep(recording)
-                    }
-                    .controlSize(.small)
-
-                    CadenceActionButton(title: "Discard", role: .destructive, accessibilityIdentifier: "meeting-recovery-discard-\(recording.id.uuidString)") {
-                        onDiscard(recording)
-                    }
-                    .controlSize(.small)
-                }
+            .frame(maxHeight: 170)
+            .scrollBounceBehavior(.basedOnSize)
+        }
+        .confirmationDialog("Move this recording to Trash?", isPresented: Binding(
+            get: { pending != nil }, set: { if !$0 { pending = nil } }
+        ), titleVisibility: .visible, presenting: pending) { file in
+            Button("Move to Trash", role: .destructive) {
+                guard reviewedFile(file.recording) == file else { return }
+                onDiscard(file.recording)
             }
+            Button("Cancel", role: .cancel) {}
+        } message: { file in
+            Text(description(file) + "\n" + file.recording.fileName + "\nYou can restore the audio from Trash until it is emptied.")
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 14)
         .background(FlowTheme.elevated)
-        .overlay(alignment: .bottom) {
-            Divider()
-        }
+        .overlay(alignment: .bottom) { Divider() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meeting-recovery-section")
+    }
+
+    private func description(_ file: MeetingAudioStore.RecoveryFile) -> String {
+        let date = file.modified.formatted(date: .abbreviated, time: .standard)
+        let size = ByteCountFormatter.string(fromByteCount: file.bytes, countStyle: .file)
+        return "Modified \(date) · \(size)"
     }
 }
 

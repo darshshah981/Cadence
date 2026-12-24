@@ -148,6 +148,25 @@ final class MeetingStore {
         let id: UUID?
     }
 
+    /// Read-only preflight before removing audio. Do not reload, migrate,
+    /// quarantine or refresh write baselines as a side effect of this check.
+    func inventoryIsCurrent() -> Bool {
+        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil)
+        else { return false }
+        let notes = files.filter { $0.pathExtension.lowercased() == "json" }
+        guard notes.count == knownFiles.count else { return false }
+        for file in notes {
+            guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
+                  file.lastPathComponent == fileURL(for: id).lastPathComponent,
+                  let known = knownFiles[id], (try? revision(of: file)) == known else { return false }
+        }
+        if let quarantine = files.first(where: { $0.lastPathComponent == "Quarantine" }) {
+            guard let entries = try? fileManager.contentsOfDirectory(atPath: quarantine.path),
+                  !entries.contains(where: { $0.lowercased().hasSuffix(".json") }) else { return false }
+        }
+        return true
+    }
+
     private func checkExistingFile(_ url: URL, id: UUID) throws {
         if let known = knownFiles[id] {
             guard try revision(of: url) == known else { throw MeetingStoreError.incompatibleNote }

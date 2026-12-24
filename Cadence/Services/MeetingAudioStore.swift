@@ -216,6 +216,34 @@ final class MeetingAudioStore {
         )
     }
 
+    struct RecoveryFile: Equatable {
+        let recording: OrphanedMeetingRecording
+        let volume: UInt64
+        let inode: UInt64
+        let bytes: Int64
+        let modified: Date
+    }
+
+    func recoveryFile(for orphan: OrphanedMeetingRecording) -> RecoveryFile? {
+        guard Self.parseRecordingFileName(orphan.fileName) == orphan,
+              let url = regularAudioURL(fileName: orphan.fileName),
+              let attributes = try? fileManager.attributesOfItem(atPath: url.path),
+              attributes[.type] as? FileAttributeType == .typeRegular,
+              let volume = attributes[.systemNumber] as? NSNumber,
+              let inode = attributes[.systemFileNumber] as? NSNumber,
+              let bytes = attributes[.size] as? NSNumber,
+              let modified = attributes[.modificationDate] as? Date else { return nil }
+        return RecoveryFile(recording: orphan, volume: volume.uint64Value, inode: inode.uint64Value,
+                            bytes: bytes.int64Value, modified: modified)
+    }
+
+    func trashReviewedRecording(_ file: RecoveryFile) throws {
+        guard let url = regularAudioURL(fileName: file.recording.fileName),
+              recoveryFile(for: file.recording) == file else { throw MeetingAudioStoreError.incompleteRecording }
+        // A volume without Trash support must never fall back to permanent removal.
+        try fileManager.trashItem(at: url, resultingItemURL: nil)
+    }
+
     @discardableResult
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) -> Bool {
         guard Self.parseRecordingFileName(orphan.fileName) == orphan else { return false }

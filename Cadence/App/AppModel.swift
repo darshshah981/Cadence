@@ -217,6 +217,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
+    private var reviewedRecoveryFiles: [String: MeetingAudioStore.RecoveryFile] = [:]
+    @Published private(set) var recordingRecoveryNotice: String?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
     @Published private(set) var systemAudioCaptureState: SystemAudioCaptureState = .idle
     @Published private(set) var systemAudioCaptureLevel = 0.0
@@ -494,6 +496,9 @@ final class AppModel: ObservableObject {
         self.meetingNotes = loadedMeetingNotes
         self.selectedMeetingNoteID = loadedMeetingNotes.first?.id
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
+        self.reviewedRecoveryFiles = Dictionary(uniqueKeysWithValues: visibleRecoverableOrphans.compactMap { orphan in
+            meetingAudioStore.recoveryFile(for: orphan).map { (orphan.fileName, $0) }
+        })
         self.systemAudioCaptureService = SystemAudioCaptureService()
         self.meetingMicrophoneCaptureService = AudioCaptureService()
         self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
@@ -1664,31 +1669,43 @@ final class AppModel: ObservableObject {
         showMeetingNotesWindow()
     }
 
-    /// Dismisses a recovery item while preserving its audio on disk.
+    func reviewedRecording(_ orphan: OrphanedMeetingRecording) -> MeetingAudioStore.RecoveryFile? {
+        guard recoverableOrphanedRecordings.contains(orphan) else { return nil }
+        return reviewedRecoveryFiles[orphan.fileName]
+    }
+
     func keepOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
+        guard recoverableOrphanedRecordings.contains(orphan) else { return }
         var acknowledged = OrphanRecordingAcknowledgements.load(
             defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
         )
-        acknowledged.insert(orphan.id)
-        defaults.set(acknowledged.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-        recoverableOrphanedRecordings.removeAll { $0.id == orphan.id }
+        // Legacy acknowledgements are keyed by UUID. A collision must not
+        // dismiss both files on the next launch.
+        if recoverableOrphanedRecordings.filter({ $0.id == orphan.id }).count == 1 {
+            acknowledged.insert(orphan.id)
+            defaults.set(acknowledged.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
+        }
+        recordingRecoveryNotice = nil
+        reviewedRecoveryFiles.removeValue(forKey: orphan.fileName)
+        recoverableOrphanedRecordings.removeAll { $0 == orphan }
     }
 
-    /// User-triggered discard of an unrecoverable orphaned recording.
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
-        guard recoverableOrphanedRecordings.contains(orphan), activeMeetingRecordingID != orphan.id,
+        guard let file = reviewedRecording(orphan), activeMeetingRecordingID != orphan.id,
+              meetingStorageNotice == nil, unsavedMeetingNoteIDs.isEmpty,
               !meetingNotes.contains(where: { note in
                   note.effectiveAudioRecordings.contains { $0.id == orphan.id || $0.fileName == orphan.fileName }
-              }) else { return }
-        if meetingAudioStore.discardOrphanedRecording(orphan) {
-            var acknowledged = OrphanRecordingAcknowledgements.load(
-                defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-            )
-            acknowledged.remove(orphan.id)
-            defaults.set(acknowledged.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-            recoverableOrphanedRecordings.removeAll { $0.id == orphan.id }
-        } else {
-            lastError = "Cadence could not discard that recovered recording."
+              }), meetingStore.inventoryIsCurrent() else {
+            recordingRecoveryNotice = "Cadence couldn’t confirm that this audio is unattached. Save pending edits and reopen Cadence to refresh recovery."
+            return
+        }
+        do {
+            try meetingAudioStore.trashReviewedRecording(file)
+            recordingRecoveryNotice = nil
+            reviewedRecoveryFiles.removeValue(forKey: orphan.fileName)
+            recoverableOrphanedRecordings.removeAll { $0 == orphan }
+        } catch {
+            recordingRecoveryNotice = "The file changed or could not be moved to Trash. Reopen Cadence to review it again."
         }
     }
 
@@ -1731,6 +1748,7 @@ final class AppModel: ObservableObject {
         unsavedMeetingNoteIDs.remove(id)
         let referenced = Set(meetingNotes.flatMap { $0.effectiveAudioRecordings.map(\.fileName) })
         let removed = meetingStorageNotice == nil && unsavedMeetingNoteIDs.isEmpty
+            && meetingStore.inventoryIsCurrent()
             && meetingAudioStore.deleteRecordings(for: note, preserving: referenced)
         lastError = removed ? nil : "The note was deleted, but some audio remains. Review recovered recordings on the next launch."
 
