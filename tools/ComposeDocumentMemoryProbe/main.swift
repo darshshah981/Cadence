@@ -13,6 +13,11 @@ struct ComposeDocumentMemoryProbe {
     }
 
     private static func run() async throws {
+        if CommandLine.arguments.contains("--correction-pairs") {
+            guard #available(macOS 26, *) else { throw ScribeProviderError.unavailable }
+            try await correctionPairs()
+            return
+        }
         let speech = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
         let fact = "The client is Nila and the pilot is tentative."
         let request = ScribeRequest.directDictation(processedDictation: speech)
@@ -70,5 +75,93 @@ struct ComposeDocumentMemoryProbe {
             }
         }
         if failures > 0 { exit(1) }
+    }
+
+    /// Counterfactual pairs, not automatic retries. Keep the corpus fixed
+    /// and synthetic. Only print drafts with explicit local review enabled.
+    @available(macOS 26, *)
+    private static func correctionPairs() async throws {
+        let cases: [(String, String, [String])] = [
+            ("pilot", "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.",
+             ["The client is Nila and the pilot is tentative."]),
+            ("fee", "Tell Daria the lesson costs €40, actually €45. The deposit stays €10.", []),
+            ("time", "Tell Joel our call is at 14:00, actually 15:30. Ask whether that still works.", []),
+            ("limit", "Tell Ravi we can spend at most $700, actually $850 per month. Ask for a quote.", []),
+            ("days", "Tell Kim the rehearsal is Monday, actually Wednesday, sorry Thursday. The show stays Saturday.", []),
+            ("rate", "Tell Tori the license is $12 per seat per year, actually $15 per seat per year.", []),
+            ("tentative", "Tell Max the pilot might start Tuesday, actually Friday. We still need approval.", []),
+            ("mixed", "Write a short note to Ana. The tour is Thursday, actually Saturday at 10 AM. Tickets are £25, sorry £20.", [])
+        ]
+        let provider = FoundationModelsScribeProvider()
+        var accepted = [0, 0], generated = [0, 0], errors = 0
+        let show = CommandLine.arguments.contains("--show-synthetic")
+        let preparedOnly = CommandLine.arguments.contains("--prepared-only")
+        var attempted = [0, 0]
+        // Catch unsupported cases before spending time on generation.
+        for (id, speech, facts) in cases {
+            guard ScribeSpokenCorrections(speech, protectedValues: []) != nil else {
+                print("Unrecognized synthetic correction case=\(id)")
+                throw ScribeProviderError.invalidResult
+            }
+            for retry in [false, true] {
+                let input = try ScribeRequestPolicy.providerSafeInput(
+                    for: .directDictation(processedDictation: speech), destination: .legacyLocal,
+                    memoryFacts: facts, retryCorrection: retry
+                )
+                if CommandLine.arguments.contains("--compile-only") {
+                    print("case=\(id) retry=\(retry) prepared=\(input.preparedDraft != nil)")
+                }
+            }
+        }
+        if CommandLine.arguments.contains("--compile-only") { return }
+        for (index, item) in cases.enumerated() {
+            let (id, speech, facts) = item
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            guard let corrections = ScribeSpokenCorrections(speech, protectedValues: []) else {
+                throw ScribeProviderError.invalidResult
+            }
+            for arm in [index % 2, 1 - index % 2] {
+                let input = try ScribeRequestPolicy.providerSafeInput(
+                    for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: arm == 1
+                )
+                if preparedOnly && input.preparedDraft == nil { continue }
+                attempted[arm] += 1
+                let start = DispatchTime.now().uptimeNanoseconds
+                let result: ScribeResult
+                do { result = try await provider.generate(.init(id: request.id, input: input)) }
+                catch {
+                    errors += 1
+                    let category = (error as? ScribeProviderError)?.rawValue ?? "other"
+                    print("case=\(id) retry=\(arm) generationError=\(category)")
+                    continue
+                }
+                let elapsed = (DispatchTime.now().uptimeNanoseconds - start) / 1_000_000
+                if input.preparedDraft == nil { generated[arm] += 1 }
+                var status = "accepted"
+                var review = result.text
+                do {
+                    let text = try ScribeRequestPolicy.validateOutput(
+                        result.text, requiredLiterals: [], spokenRequest: speech, literalMutationAuthorization: speech
+                    )
+                    review = text
+                    try corrections.validate(text)
+                    try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(text, spokenRequest: speech, protectedValues: [])
+                    try ScribeRequestPolicy.validateDirectDraftUncertainty(text, spokenRequest: speech, protectedValues: [])
+                    try ScribeRequestPolicy.validateDirectDraftRecipient(text, spokenRequest: speech, protectedValues: [])
+                    try ScribeRecipientRestrictionPolicy.validate(
+                        output: text, requirements: ScribeRecipientRestrictionPolicy.extract(from: speech)
+                    )
+                    accepted[arm] += 1
+                } catch is ScribeSpokenCorrections.Mismatch { status = "correctionMismatch" }
+                catch { status = "rejected" }
+                print("case=\(id) retry=\(arm) prepared=\(input.preparedDraft != nil) ms=\(elapsed) result=\(status)")
+                if show { print(review) }
+                fflush(stdout)
+            }
+        }
+        print("attempted=\(attempted) modelResponses=\(generated) accepted=\(accepted) errors=\(errors)")
+        guard attempted[0] > 0, attempted[1] > 0, errors == 0,
+              !preparedOnly || (attempted == accepted && generated == [0, 0])
+        else { throw ScribeProviderError.invalidResult }
     }
 }

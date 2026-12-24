@@ -4,6 +4,57 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func appointmentChecksAddressTheRecipientAndKeepTheQuestion() throws {
+        for (speech, expected) in [
+            ("Tell Joel our call is at 14:00, actually 15:30. Ask whether that still works.",
+             "Joel, our call is at 15:30. Does that still work for you?"),
+            ("Tell Amélie the meeting is at 2 PM, sorry 4:30 PM. Ask if it works.",
+             "Amélie, the meeting is at 4:30 PM. Does that work for you?")
+        ] {
+            for retry in [false, true] {
+                let input = try ScribeRequestPolicy.providerSafeInput(
+                    for: .directDictation(processedDictation: speech), destination: .legacyLocal,
+                    retryCorrection: retry
+                )
+                #expect(input.preparedDraft == expected)
+            }
+            try ScribeRequestPolicy.validateDirectDraftRecipient(expected, spokenRequest: speech, protectedValues: [])
+        }
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try ScribeRequestPolicy.validateDirectDraftRecipient("Call Joel at 15:30.",
+                spokenRequest: "Tell Joel our call is at 14:00, actually 15:30. Ask whether that still works.",
+                protectedValues: [])
+        }
+        for speech in [
+            "Tell Joel our call might be at 15:30. Ask whether that still works.",
+            "Tell Joel our call is at 15:30. Ask whether that still works for Maya.",
+            "Tell Joel our call is at 25:30. Ask whether that still works."
+        ] {
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: .directDictation(processedDictation: speech), destination: .legacyLocal
+            )
+            #expect(input.preparedDraft == nil)
+        }
+    }
+
+    @Test
+    func askingForAPriceQuoteDoesNotSuppressTheSpendingLimit() throws {
+        let speech = "Tell Ravi we can spend at most $700, actually $850 per month. Ask for a quote."
+        let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+        for retry in [false, true] {
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: .directDictation(processedDictation: speech), destination: .legacyLocal, retryCorrection: retry
+            )
+            #expect(input.preparedDraft == "Ravi, we can spend at most $850 per month. Could you send a quote?")
+        }
+        try check.validate("Ravi, can you quote up to $850/month?")
+        #expect(throws: ScribeSpokenCorrections.Mismatch.self) {
+            try check.validate("Ravi, please quote at least $850/month.")
+        }
+        #expect(ScribeSpokenCorrections("Quote the words Tuesday, actually Friday.", protectedValues: []) == nil)
+    }
+
+    @Test
     func inlineRepairsKeepTheFinalValueAndUnrelatedFacts() throws {
         for (speech, good, bad) in [
             ("The launch was Tuesday, actually Thursday, but rehearsal remains Monday.",

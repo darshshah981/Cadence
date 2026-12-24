@@ -43,6 +43,7 @@ enum ScribeDirectDraftPolicy {
         if let decline = preparesPrivateMatterDecline(request) { return decline }
         if let correction = preparesCorrectedDayConfirmation(request) { return correction }
         if let correction = preparesCorrectedHourConfirmation(request) { return correction }
+        if let appointment = preparesRecipientQuestion(request) { return appointment }
         if let inspection = preservesQuotedCodingInspection(request) { return inspection }
         if let imperative = preservesCodingInstruction(request) { return imperative }
         if let complete = preservesConstraintHeavyNamedMessage(request) { return complete }
@@ -270,6 +271,51 @@ enum ScribeDirectDraftPolicy {
             source.substring(with: match.range(at: 3)),
             source.substring(with: match.range(at: 4))
         )
+    }
+
+    // A meeting notice plus a question is a message to the named person.
+    // Copying “Call <name>” changes the task into a reminder for the speaker.
+    private static let appointmentQuestion = try! NSRegularExpression(
+        pattern: #"^(?i:tell)\h+(\p{Lu}[\p{L}\p{M}'’-]{0,39})\h+((?i:our|the)\h+(?i:call|meeting|appointment|demo|review|interview))\h+(?i:is\h+at)\h+([0-9:apmAPM. ]{2,16}?)[.!]\s+(?i:ask\h+(?:if|whether)\h+(?:that|it)\h+(still\h+)?works)[.?!]?$"#
+    )
+
+    private static let priceQuestion = try! NSRegularExpression(
+        pattern: #"^(?i:tell)\h+(\p{Lu}[\p{L}\p{M}'’-]{0,39})\h+((?i:we|I)\h+(?i:can\h+spend|can\h+pay|have\h+budgeted))\h+([^\n]{1,96}?)[.!]\s+(?i:ask\h+for\h+(a\h+quote|an\h+estimate|a\h+proposal|pricing))[.?!]?$"#
+    )
+
+    static func appointmentRecipient(in speech: String) -> String? {
+        guard speech.utf8.count <= 512 else { return nil }
+        let resolved = (try? ScribeSpokenCorrections(speech, protectedValues: [])?.resolvedSpeech()) ?? speech
+        let source = resolved as NSString
+        guard let match = appointmentQuestion.firstMatch(in: resolved, range: NSRange(location: 0, length: source.length)),
+              ScribeSpokenCorrections.isClockValue(source.substring(with: match.range(at: 3))) else { return nil }
+        return source.substring(with: match.range(at: 1))
+    }
+
+    private static func preparesRecipientQuestion(_ request: ScribeWritingRequest) -> String? {
+        guard request.writingDirections.isEmpty, request.unresolvedReferences.isEmpty,
+              request.message == request.originalTranscript, request.protectedSpans.isEmpty,
+              request.message.utf8.count <= 512,
+              request.message.lowercased().hasPrefix("tell ") else { return nil }
+        let speech: String
+        if let repair = ScribeSpokenCorrections(request.message, protectedValues: []) {
+            guard let resolved = try? repair.resolvedSpeech() else { return nil }
+            speech = resolved
+        } else { speech = request.message }
+        let source = speech as NSString
+        let range = NSRange(location: 0, length: source.length)
+        if let price = priceQuestion.firstMatch(in: speech, range: range) {
+            let amount = source.substring(with: price.range(at: 3))
+            guard ScribeSpokenCorrections.isPriceValue(amount) else { return nil }
+            let terms = source.substring(with: price.range(at: 2))
+            let deliverable = source.substring(with: price.range(at: 4)).lowercased()
+            return "\(source.substring(with: price.range(at: 1))), \(terms) \(amount). Could you send \(deliverable)?"
+        }
+        guard let match = appointmentQuestion.firstMatch(in: speech, range: range) else { return nil }
+        let time = source.substring(with: match.range(at: 3))
+        guard ScribeSpokenCorrections.isClockValue(time) else { return nil }
+        let still = match.range(at: 4).location == NSNotFound ? "" : "still "
+        return "\(source.substring(with: match.range(at: 1))), \(source.substring(with: match.range(at: 2))) is at \(time). Does that \(still)work for you?"
     }
 
     /// The time correction precedes a trailing delivery instruction. Keep

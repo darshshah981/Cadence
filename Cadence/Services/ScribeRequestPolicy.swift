@@ -920,6 +920,14 @@ enum ScribeRequestPolicy {
         spokenRequest: String,
         protectedValues: [String]
     ) throws {
+        // A trailing question can keep the parser from assigning a recipient
+        // frame. Check the explicit addressee before relying on that frame.
+        if protectedValues.isEmpty, output.lowercased().hasPrefix("call"),
+           let name = ScribeDirectDraftPolicy.appointmentRecipient(in: spokenRequest),
+           output.range(of: #"^call\h+"# + NSRegularExpression.escapedPattern(for: name) + #"\b"#,
+                        options: [.regularExpression, .caseInsensitive]) != nil {
+            throw ScribeProviderError.invalidResult
+        }
         let parsed = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
         if let recipient = parsed.request.recipientFrame?.recipient,
            case .named(let name) = recipient,
@@ -1202,7 +1210,7 @@ struct ScribeSpokenCorrections {
         options: .caseInsensitive
     )
     private static let literalOrContrast = try! NSRegularExpression(
-        pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
+        pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|(?<!ask for a )quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
         options: .caseInsensitive
     )
     private static func normalizedLimit(_ text: String) -> String {
@@ -1255,6 +1263,17 @@ struct ScribeSpokenCorrections {
         let normalized = digits.isEmpty ? "0" : "\(digits)e\(exponent)"
         let basis = [field("basis"), field("after")].filter { !$0.isEmpty }.joined(separator: "/")
         return field("currency") + normalized + "/" + basis + "/" + unit
+    }
+
+    static func isPriceValue(_ text: String) -> Bool {
+        let tokens = values(in: text)
+        return tokens.count == 1 && tokens[0].comparisonGroup == "money"
+            && tokens[0].range == NSRange(text.startIndex..., in: text)
+    }
+
+    static func isClockValue(_ text: String) -> Bool {
+        let tokens = values(in: text)
+        return tokens.count == 1 && tokens[0].family == "clock" && tokens[0].text == text
     }
 
     private static func clockKey(_ raw: String) -> String {

@@ -78,3 +78,61 @@ cannot establish a speedup. Warm compilation alone measured 0.491 ms median
 and 0.619 ms p95 without the fact, and 0.197 ms median and 0.273 ms p95 with
 the fact. The paths have different parsing work. These measurements say nothing
 about microphone-to-insertion latency.
+
+## Correction pairs
+
+Use the same Debug build and DerivedData variable as above. These commands
+use only the eight synthetic examples embedded in the probe.
+
+```sh
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --compile-only
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --prepared-only --show-synthetic
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --show-synthetic
+```
+
+The last command runs the on-device provider serially. Omit `--show-synthetic`
+to hide the drafts. Both arms use the original speech for validation.
+Arm 0 compiles the original request and arm 1 compiles the explicit
+correction retry. The order alternates by example. This exercises both
+possibilities even when normal operation would never offer a retry.
+Generation errors produce a nonzero exit. A correction rejection is an
+observed result and is counted separately from a generation error.
+Inspect the wording separately from the acceptance counts.
+
+### Development observation on macOS 26.6.2, build 25G83
+
+A first run at the production baseline `21b5ec4` stopped before the fourth
+pair because the noun “quote” disabled the correction detector. It also
+exposed a sendability error. “Tell Joel our call is at 14:00, actually
+15:30. Ask whether that still works.” became “Call Joel at 15:30.”
+The retry added “Ask if that still works.” Both passed the original checks.
+The probe now checks the corpus before starting generation.
+
+After fixing the appointment and price-quote recognition, the following
+paired run used the local Apple model except for the prepared appointment.
+The model declined one counterfactual retry. The run exited nonzero.
+
+| Synthetic case | Original | Correction retry |
+| --- | --- | --- |
+| Tentative pilot with a saved fact | Accepted | Provider declined |
+| Lesson fee and deposit | Accepted | Accepted |
+| Appointment question | Prepared, accepted | Prepared, accepted |
+| Monthly spending limit | Accepted, wrong speaker role | Accepted, wrong speaker role |
+| Rehearsal and show | Rejected | Accepted |
+| Annual seat price | Accepted | Accepted |
+| Pending approval | Rejected | Accepted |
+| Tour day and ticket price | Rejected | Accepted |
+
+All three rejected initial drafts retained discarded values. Each retry
+preserved the final terms. The day-chain retry kept the show on Saturday,
+the pending pilot kept the word “might” and the need for approval, and
+the tour retained Saturday, 10 AM and £20. These are exposed development
+examples, with one sample per arm. They do not measure general success rates.
+
+Both spending-limit drafts told Ravi to ask for a quote. After adding
+the local question formatter, the prepared-only replay returned “Ravi,
+we can spend at most $850 per month. Could you send a quote?” and
+“Joel, our call is at 15:30. Does that still work for you?” in both arms.
+All four passed validation without model generation. The first provider
+call took 13 ms and the other three took under 1 ms each, excluding request
+compilation. The probe does not capture audio or perform insertion.
