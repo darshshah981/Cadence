@@ -4,6 +4,44 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func previousFiguresMatchUniqueSentencesAcrossReordering() throws {
+        let operation = try #require(ScribeFigureRestoration.parse("Restore the figures from the previous draft."))
+        let previous = "Seats: 12. Price: €1,020.75. Delivery in 5 days."
+        let current = "New terms. Price: €990.00. Delivery in 3 days.\nSeats: 9."
+        #expect(operation.merge(previous: previous, current: current) ==
+                "New terms. Price: €1,020.75. Delivery in 5 days.\nSeats: 12.")
+        let shorter = ScribeFigureRestoration.previous(shorterOpening: true)
+        #expect(shorter.merge(previous: "Hi Jo. Fees are $20.", current: "Hello Jo, here is the update. Fees are $15. Thanks.") ==
+                "Hi Jo. Fees are $20. Thanks.")
+        #expect(operation.merge(previous: "利益は５０円。", current: "利益は７０円。") == nil)
+    }
+
+    @Test
+    func ambiguousFigureRequestsAndMismatchedScopesRefuseWithoutGuessing() {
+        let operation = ScribeFigureRestoration.previous(shorterOpening: false)
+        for (before, after) in [
+            ("The price is $10.", "The price is €20."),
+            ("Allow at least 10 days.", "Allow at most 8 days."),
+            ("Hi Ana. Seats: 12.", "Hi Bo. Seats: 9."),
+            ("Seats: 12. Seats: 18.", "Seats: 1. Seats: 2."),
+            ("Seats: 12. Fee: 8.", "Seats: 1. Seats: 2."),
+            ("Seats: 12.", "Seats: 1. Fee: 2."),
+            ("Seats: 12. Fee: 8.", "Seats: 1."),
+            ("Visit https://example.test/12.", "Visit https://example.test/18."),
+            ("Use build_v2.", "Use build_v3."),
+            ("The cap is −8%.", "The cap is 4%."),
+            ("No figures here.", "None here either."),
+            ("Use “12” for review.", "Use “10” for review.")
+        ] {
+            #expect(operation.merge(previous: before, current: after) == nil)
+        }
+        #expect(ScribeFigureRestoration.parse("Restore numbers from version two.") == .ambiguous)
+        #expect(ScribeFigureRestoration.parse("Restore numbers from the other version.") == .ambiguous)
+        #expect(ScribeFigureRestoration.parse("Tell Sam to restore numbers from the previous draft.") == nil)
+        #expect(ScribeFigureRestoration.parse("Keep the numbers from the last version and double them.") == .ambiguous)
+    }
+
+    @Test
     func styleEditsCannotChangeQuantitiesOrReverseCommitments() throws {
         let changes = [
             ("The cap is $1,250.50 per month.", "Cap is $12,500.50 per month."),

@@ -2340,6 +2340,69 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
     @Test
+    func missingOrMismatchedPriorFiguresNeverReachTheProviderOrAlterHistory() async throws {
+        let first = "The cap is $100 per week."
+        let second = "The cap is $300 per month."
+        let provider = RefinementSequenceProvider(outputs: [first, second, "Unexpected draft."])
+        let engine = RefinementSequenceEngine(texts: [
+            "Draft a budget note.", "Restore the figures from the previous draft.",
+            "Change the cap to $300 per month.", "Use numbers from the previous version.",
+            "Keep the exact numbers from the other version."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        for step in 1...4 {
+            let before = try #require(coordinator.draftRevisionSession)
+            try await coordinator.beginRefinement()
+            await coordinator.finishRecording()
+            if step == 2 {
+                #expect(coordinator.reviewedResult?.text == second)
+            } else {
+                #expect(coordinator.failure == .figuresUnavailable)
+                #expect(coordinator.draftRevisionSession == before)
+                #expect(coordinator.takeReviewedDraftForCopy() == before.currentVersion.text)
+                #expect(coordinator.comparison == nil)
+            }
+        }
+        #expect(await provider.requests.count == 2)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
+    func restorePreviousFiguresKeepsShorterOpeningAndCurrentClosingLocally() async throws {
+        let original = "Hello Maya, here is the latest update. The cap is $1,250.50 per month. We need 12 seats. Thanks."
+        let revised = "Hi Maya. The cap is $900 per month. We need 8 seats. Please reply."
+        let merged = "Hi Maya. The cap is $1,250.50 per month. We need 12 seats. Please reply."
+        let provider = RefinementSequenceProvider(outputs: [original, revised, "Unexpected provider response."])
+        let engine = RefinementSequenceEngine(texts: [
+            "Draft an update for Maya.", "Change the cap to $900 and seats to 8. Use a shorter greeting and ask for a reply.",
+            "Keep the exact numbers from the last version, use the shorter opening, and show me what changed."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        for _ in 0..<2 {
+            try await coordinator.beginRefinement()
+            await coordinator.finishRecording()
+        }
+        #expect(await provider.requests.count == 2)
+        #expect(coordinator.reviewedResult?.text == merged)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == revised)
+        #expect(coordinator.comparison?.current.map(\.text).joined() == merged)
+        #expect(coordinator.draftRevisionSession?.versions.count == 3)
+        #expect(coordinator.takeReviewedDraftForCopy() == merged)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == revised)
+        #expect(coordinator.comparison == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func spokenComparisonNeverDispatchesOrCreatesAnotherVersion() async throws {
         let provider = RefinementSequenceProvider(outputs: ["The cap is $500.", "The cap is $650.", "Wrong draft."])
         let engine = RefinementSequenceEngine(texts: [

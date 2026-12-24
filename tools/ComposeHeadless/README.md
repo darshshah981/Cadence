@@ -39,3 +39,19 @@ After accepting a voice refinement, choose **Show changes** in Compose review or
 The prototype compares the underlying UTF-8 of word and punctuation tokens while keeping extended grapheme clusters intact. This avoids asking a model to describe its own edits. A minimal edit script can cost quadratic time for two unrelated drafts, so the detailed view is limited to 256 tokens and 8,192 UTF-8 bytes per side. Longer drafts show both complete texts. The last two accepted versions are the only supported pair. Undo changes that pair and invalidates clicks for the superseded version. A comparison cannot recover a discarded session.
 
 The headless cases cover speech routing, stale controls, cancellations, undo, copy source, insertion, diacritics, emoji, CJK text and the large-input fallback. For a future supervised usability trial, alternate the comparison view and manual review of the same synthetic edits in counterbalanced order. Include inserted negation, punctuation, a changed amount, a removed sentence and an unchanged control. Measure time to identify the edit, missed changes, accidental insertions, and reviewer confidence. Check the smallest notch and panel sizes, keyboard access and VoiceOver. This trial requires a dedicated desktop session. Keep the feature experimental until it shows a reliable benefit. Reverting the comparison commit restores the prior review controls without a migration.
+
+## Restore figures across revisions
+
+In a local draft with two accepted versions, choose Refine and say “Keep the exact numbers from the last version, use the shorter opening, and show me what changed.” A shorter form is “Restore the figures from the previous draft.” The result opens in comparison view. It still needs review before insertion. Undo returns to the exact version immediately preceding the merge.
+
+| Version | Synthetic example |
+| --- | --- |
+| Earlier | Hello Maya, here is the latest update. The cap is $1,250.50 per month. We need 12 seats. Thanks. |
+| Current | Hi Maya. The cap is $900 per month. We need 8 seats. Please reply. |
+| Merged | Hi Maya. The cap is $1,250.50 per month. We need 12 seats. Please reply. |
+
+The earlier version means the immediate predecessor of the current version in this session, including after undo. Each numbered sentence must have a unique counterpart with identical nonnumeric bytes. This permits reordering while keeping each value with its label. A positional substitution could swap the seat count and price. Asking the writing model to combine drafts would expose the prior version to another generation and make exact reproduction uncertain.
+
+The command is deliberately conservative. Reworded labels, changed units, missing or duplicate numeric sentences, links, common code identifiers and ambiguous requests can require a direct correction. Only the first sentence is considered for the shorter opening. An older opening can replace the current one only for a matching simple greeting. The check is English-oriented and limited to 8 KiB per version. Review the result carefully, particularly if the surrounding context has changed. The comparison does not establish that an old amount is still appropriate.
+
+The coordinator tests use synthetic speech and a provider double. The first two generations create the versions. The local merge must make zero additional provider calls, add exactly one undoable revision and leave the editor untouched. A refusal must retain the existing history. No persistent data changes are required to revert this increment.

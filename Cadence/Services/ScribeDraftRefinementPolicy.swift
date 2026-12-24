@@ -352,3 +352,119 @@ private enum RevisionFactGuard {
             && signals(in: base, matching: qualification) == signals(in: output, matching: qualification)
     }
 }
+
+/// A local revision operation. Match by the exact nonnumeric text of each
+/// sentence, never by the position of an amount in a list of amounts.
+enum ScribeFigureRestoration: Equatable {
+    case previous(shorterOpening: Bool)
+    case ambiguous
+
+    private static let command = try! NSRegularExpression(
+        pattern: #"^(?:keep|use|restore|bring back) (?:the )?(?:exact )?(?:numbers|figures|amounts) from (?:the )?(?:last|previous) (?:version|draft)( (?:and )?(?:use|keep) the shorter opening)?(?: (?:and )?(?:show me what changed|show changes|show the changes))?$"#
+    )
+
+    static func parse(_ instruction: String) -> Self? {
+        let words = instruction.lowercased().split { $0.isWhitespace || ",.!?;".contains($0) }
+        let normalized = words.joined(separator: " ")
+        if let match = command.firstMatch(in: normalized, range: NSRange(normalized.startIndex..., in: normalized)) {
+            return .previous(shorterOpening: match.range(at: 1).location != NSNotFound)
+        }
+        // Don't guess which prior version a direct but unsupported request
+        // means. Recipient instructions and quoted examples remain ordinary text.
+        if normalized.range(of: #"^(?:keep|use|restore|bring back) (?:the )?(?:exact )?(?:numbers|figures|amounts) from .*\b(?:version|draft)\b"#,
+                            options: .regularExpression) != nil { return .ambiguous }
+        return nil
+    }
+
+    private static let boundary = try! NSRegularExpression(pattern: #"(?<=[.!?])\s+|[\r\n]+"#)
+    private static let number = try! NSRegularExpression(pattern: #"\p{Nd}+(?:[.,]\p{Nd}+)*"#)
+
+    private struct Sentence {
+        let text: String
+        let separator: String
+        // Separate byte slices prevent normalization and placeholder collisions.
+        let key: [Data]?
+    }
+
+    private static func sentences(_ text: String) -> [Sentence]? {
+        guard text.utf8.count <= 8192 else { return nil }
+        let source = text as NSString
+        let full = NSRange(location: 0, length: source.length)
+        let separators = boundary.matches(in: text, range: full).map(\.range)
+        var result: [Sentence] = []
+        var start = 0
+        for separator in separators + [NSRange(location: source.length, length: 0)] {
+            let sentence = source.substring(with: NSRange(location: start, length: separator.location - start))
+            let string = sentence as NSString
+            let matches = number.matches(in: sentence, range: NSRange(location: 0, length: string.length))
+            var key: [Data]?
+            if !matches.isEmpty {
+                // Don't transplant part of a link, identifier, command or quote.
+                guard sentence.range(of: #"[\\/@_`“”\"]|\p{L}\p{Nd}|\p{Nd}\p{L}|--"#,
+                                     options: .regularExpression) == nil else { return nil }
+                var parts: [Data] = []
+                var cursor = 0
+                for match in matches {
+                    let gap = NSRange(location: cursor, length: match.range.location - cursor)
+                    parts.append(Data(string.substring(with: gap).utf8))
+                    cursor = NSMaxRange(match.range)
+                }
+                parts.append(Data(string.substring(from: cursor).utf8))
+                key = parts
+            }
+            result.append(.init(text: sentence, separator: source.substring(with: separator), key: key))
+            start = NSMaxRange(separator)
+        }
+        return result
+    }
+
+    private static let greeting = try! NSRegularExpression(
+        pattern: #"(?i)^(?:hi|hello|hey|dear)\h+([\p{L}\p{M}’' -]+?)(?:,|[.!?]|$)"#
+    )
+
+    private static func addressee(_ opening: String) -> String? {
+        let source = opening as NSString
+        guard let match = greeting.firstMatch(in: opening, range: NSRange(location: 0, length: source.length))
+        else { return nil }
+        return source.substring(with: match.range(at: 1)).lowercased()
+    }
+
+    func merge(previous: String, current: String) -> String? {
+        guard case let .previous(shorterOpening) = self,
+              let before = Self.sentences(previous), let after = Self.sentences(current) else { return nil }
+        guard let first = before.first, let latest = after.first,
+              Self.addressee(first.text) == Self.addressee(latest.text) else { return nil }
+        var figures: [[Data]: String] = [:]
+        for sentence in before {
+            guard let key = sentence.key else { continue }
+            guard figures.updateValue(sentence.text, forKey: key) == nil else { return nil }
+        }
+        guard !figures.isEmpty else { return nil }
+        var output = ""
+        for (index, sentence) in after.enumerated() {
+            var text = sentence.text
+            if index == 0, shorterOpening {
+                guard let opening = before.first, opening.key == nil, sentence.key == nil,
+                      !opening.text.isEmpty, !text.isEmpty else { return nil }
+                if !opening.text.utf8.elementsEqual(text.utf8) {
+                    guard opening.text.count != text.count,
+                          RevisionFactGuard.preservesFacts(in: opening.text, output: text) else { return nil }
+                    if opening.text.count < text.count {
+                        // Only transplant a prior salutation, never revive a
+                        // discarded claim or decision from an earlier opening.
+                        guard Self.addressee(opening.text) != nil,
+                              !opening.text.contains(",") else { return nil }
+                        text = opening.text
+                    }
+                }
+            }
+            if let key = sentence.key {
+                guard let original = figures.removeValue(forKey: key) else { return nil }
+                text = original
+            }
+            output += text + sentence.separator
+        }
+        guard figures.isEmpty else { return nil }
+        return output
+    }
+}

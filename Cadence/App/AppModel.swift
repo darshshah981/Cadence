@@ -4384,6 +4384,8 @@ final class AppModel: ObservableObject {
                 return "The rewrite may have dropped a restriction in the selection. Try again or cancel. Compose has not changed your selected text."
             }
             return "The draft may have dropped a restriction you gave the recipient. Try again or use your original words."
+        case .figuresUnavailable:
+            return "I couldn’t match the numbers to the previous draft. Your draft is unchanged. Say which value to change."
         case .comparisonUnavailable:
             return "I can only compare the current draft with its previous version. Your draft is unchanged."
         case .refinementFactsChanged:
@@ -4618,11 +4620,11 @@ final class AppModel: ObservableObject {
                 self.playScribeProcessingFeedback()
             }
             self.updateScribePresentation(state)
-            // A spoken comparison returns to review without generation.
+            // Local version commands return to review without generation.
             // Classify it synchronously before another action can start.
             if case .reviewing = state,
                let instruction = self.scribeCoordinator.lastRefinementInstruction,
-               ScribeDraftRefinementPolicy.comparisonCommand(instruction) != nil { return }
+               ScribeDraftRefinementPolicy.comparisonCommand(instruction) != nil || ScribeFigureRestoration.parse(instruction) != nil { return }
             Task { @MainActor [weak self] in
                 await self?.recordScribeState(state)
             }
@@ -4972,7 +4974,7 @@ final class AppModel: ObservableObject {
         case .provider(.timedOut): return .timedOut
         case .provider(.cancelled): return .cancelled
         case .provider: return .providerUnavailable
-        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .selectedTextUnchanged, nil: return .otherSafeCategory
+        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .figuresUnavailable, .selectedTextUnchanged, nil: return .otherSafeCategory
         }
     }
 

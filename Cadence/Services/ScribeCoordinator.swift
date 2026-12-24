@@ -80,6 +80,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case refinementUnchanged
     case refinementFactsChanged
     case comparisonUnavailable
+    case figuresUnavailable
     case selectedTextUnchanged
     case memoryUnavailable
     case memoryAmbiguous
@@ -1354,6 +1355,10 @@ final class ScribeCoordinator {
                 return
             }
             lastRefinementInstruction = instruction
+            if let restoration = ScribeFigureRestoration.parse(instruction) {
+                restoreFigures(restoration, instruction: instruction, action: action)
+                return
+            }
             if let command = ScribeDraftRefinementPolicy.comparisonCommand(instruction) {
                 guard ensureMemoryDraftAuthorization() else { return }
                 if command == .previous {
@@ -1454,16 +1459,7 @@ final class ScribeCoordinator {
                         self.finishRefinement(failure: .refinementUnchanged)
                         return
                     }
-                    let validated = try ScribeDraftRefinementPolicy.validateOutput(normalizedOutput, for: request)
-                    let session = try self.draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
-                    self.draftRevisionSession = session
-                    let outputBytes = Data(validated.utf8)
-                    self.exactLiterals = request.exactLiterals.filter { outputBytes.range(of: Data($0.value.utf8)) != nil }
-                    self.revisionLiterals[session.currentVersion.id] = self.exactLiterals
-                    let retainedVersions = Set(session.versions.map(\.id))
-                    self.revisionLiterals = self.revisionLiterals.filter { retainedVersions.contains($0.key) }
-                    self.reviewedResult = ScribeResult(requestID: session.origin.actionID, text: validated, binding: result.binding)
-                    self.finishRefinement(failure: nil)
+                    try self.acceptRevision(normalizedOutput, request: request, binding: result.binding)
                 } catch {
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
@@ -1480,6 +1476,60 @@ final class ScribeCoordinator {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
             handleRefinementFailure(error)
         }
+    }
+
+    private func restoreFigures(_ restoration: ScribeFigureRestoration, instruction: String, action: RefinementAction) {
+        let session = action.session
+        guard ensureMemoryDraftAuthorization() else { return }
+        guard session.currentVersionIndex > 0, let original = activeRequest,
+              let capture = activeCapture else {
+            finishRefinement(failure: .figuresUnavailable)
+            return
+        }
+        let previous = session.versions[session.currentVersionIndex - 1]
+        do {
+            try validateRevisionOrigin(session.origin)
+            guard try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }
+            guard let merged = restoration.merge(previous: previous.text, current: session.currentVersion.text) else {
+                finishRefinement(failure: .figuresUnavailable)
+                return
+            }
+            guard !merged.utf8.elementsEqual(session.currentVersion.text.utf8) else {
+                finishRefinement(failure: .refinementUnchanged)
+                return
+            }
+            let token = try draftRevisionStore.beginRevision(
+                sessionID: session.id, origin: session.origin,
+                baseVersionID: session.currentVersion.id, revisionUtterance: instruction
+            )
+            refinementAction?.token = token
+            let restoredLiterals = (revisionLiterals[previous.id] ?? []).filter {
+                Data(merged.utf8).range(of: Data($0.value.utf8)) != nil
+            }
+            let request = try ScribeDraftRefinementPolicy.request(
+                token: token, session: session, originalRequest: original,
+                instructionLiterals: exactLiterals + restoredLiterals
+            )
+            try acceptRevision(merged, request: request, binding: nil, compare: true)
+        } catch {
+            guard refinementAction?.id == action.id else { return }
+            handleRefinementFailure(error)
+        }
+    }
+
+    private func acceptRevision(_ output: String, request: ScribeDraftRefinementRequest,
+                                binding: ScribeProviderResultBinding?, compare: Bool = false) throws {
+        let validated = try ScribeDraftRefinementPolicy.validateOutput(output, for: request)
+        let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
+        draftRevisionSession = session
+        let outputBytes = Data(validated.utf8)
+        exactLiterals = request.exactLiterals.filter { outputBytes.range(of: Data($0.value.utf8)) != nil }
+        revisionLiterals[session.currentVersion.id] = exactLiterals
+        let retainedVersions = Set(session.versions.map(\.id))
+        revisionLiterals = revisionLiterals.filter { retainedVersions.contains($0.key) }
+        reviewedResult = ScribeResult(requestID: session.origin.actionID, text: validated, binding: binding)
+        if compare { comparison = ScribeDraftComparison(session: session, versionID: session.currentVersion.id) }
+        finishRefinement(failure: nil)
     }
 
     private func handleRefinementFailure(_ error: Error) {
