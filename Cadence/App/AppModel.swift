@@ -4597,7 +4597,7 @@ final class AppModel: ObservableObject {
         case let .voiceSessionBusy(kind):
             return "Stop the active \(kind.displayName) session before starting Compose."
         case .captureInterrupted:
-            return "Microphone interrupted. Check for missing words or record again."
+            return "Recording interrupted. Check for missing words or record again."
         case .transcriptionEmpty:
             return "Cadence did not hear a request. Record the request again or use Dictation."
         case .transcription:

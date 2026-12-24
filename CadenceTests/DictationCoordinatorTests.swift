@@ -1358,14 +1358,32 @@ struct DictationCoordinatorTests {
         #expect(fixture.arbiter.activeKind == nil)
     }
 
-    @Test
-    func overloadedCaptureCannotInsertATruncatedTranscript() async {
-        let fixture = DictationCoordinatorFixture(target: Self.capture())
+    @Test(arguments: [false, true])
+    func overloadedCaptureCannotInsertATruncatedTranscript(manualStop: Bool) async throws {
+        let words = "Call Nila press enter"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: words)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(.init(pressEnterCommandEnabled: true))
+        var recovered = [String]()
+        var notices = [DictationDeliveryNotice]()
+        fixture.coordinator.onTranscript = { text, _, _, notice in
+            recovered.append(text)
+            if let notice { notices.append(notice) }
+        }
         await fixture.coordinator.startDictation()
         for index in 0..<512 { fixture.audio.emit(Float(index)) }
-        await fixture.coordinator.finishDictation()
-        #expect(fixture.insertion.values.isEmpty)
-        #expect(fixture.engine.cancelCount == 1)
+        if manualStop { await fixture.coordinator.finishDictation() }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while recovered.isEmpty, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(fixture.audio.stopCount == 1)
+        let prefix = fixture.engine.finishedSamples
+        // A waiting consumer can take one frame before the queue fills.
+        #expect((256...257).contains(prefix.count))
+        #expect(prefix == (0..<prefix.count).map(Float.init))
+        #expect(recovered == [words])
+        #expect(notices == [.interrupted])
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        fixture.engine.transcript = "Fresh start"
         #expect(fixture.arbiter.activeKind == nil)
         await fixture.coordinator.startDictation()
         fixture.audio.emit(17)

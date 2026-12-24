@@ -201,6 +201,20 @@ private final class SpeechInterruption: @unchecked Sendable {
     private var interrupted = false
     private var closed = false
 
+    enum Submission { case accepted, overflow, stopped }
+
+    /// Stop and a full queue must agree about the last accepted buffer.
+    /// Hold the existing interruption lock only for the nonblocking yield.
+    /// Never call the engine, UI or capture service under this lock.
+    func submit(_ enqueue: () -> Bool) -> Submission {
+        lock.withLock {
+            guard !closed, !interrupted else { return .stopped }
+            if enqueue() { return .accepted }
+            interrupted = true
+            return .overflow
+        }
+    }
+
     func signal() -> Bool {
         lock.withLock {
             guard !closed, !interrupted else { return false }
@@ -233,7 +247,7 @@ final class SpeechAudioStream {
         var errorDescription: String? { "Audio capture fell behind. Please record again." }
     }
 
-    private let continuation: AsyncThrowingStream<Frame, Error>.Continuation
+    private let continuation: AsyncStream<Frame>.Continuation
     private let consumer: Task<Bool, Never>
     private let meter: AsyncStream<Frame>.Continuation
     private let meterConsumer: Task<Void, Never>
@@ -243,7 +257,7 @@ final class SpeechAudioStream {
         onIngestedLevel: (@MainActor (Double) -> Void)? = nil,
         onFrame: @escaping @MainActor (AudioChunk, Double) -> Void
     ) {
-        let (stream, continuation) = AsyncThrowingStream.makeStream(
+        let (stream, continuation) = AsyncStream.makeStream(
             of: Frame.self, bufferingPolicy: .bufferingOldest(256)
         )
         self.continuation = continuation
@@ -257,18 +271,14 @@ final class SpeechAudioStream {
             }
         }
         consumer = Task {
-            do {
-                for try await frame in stream {
-                    guard !Task.isCancelled else { return false }
-                    await engine.appendAudio(frame.chunk)
-                    // Pause detection must see even a short syllable that
-                    // was replaced by a quieter frame in the meter queue.
-                    if !Task.isCancelled, !frame.chunk.isPreroll { onIngestedLevel?(frame.level) }
-                }
-                return !Task.isCancelled
-            } catch {
-                return false
+            for await frame in stream {
+                guard !Task.isCancelled else { return false }
+                await engine.appendAudio(frame.chunk)
+                // Pause detection must see even a short syllable that
+                // was replaced by a quieter frame in the meter queue.
+                if !Task.isCancelled, !frame.chunk.isPreroll { onIngestedLevel?(frame.level) }
             }
+            return !Task.isCancelled
         }
     }
 
@@ -279,28 +289,32 @@ final class SpeechAudioStream {
         _ capture: any AudioCaptureServing,
         onInterruption: @escaping @MainActor (SpeechAudioStream) async -> Void
     ) throws {
-        try capture.startCapture { [continuation, meter] chunk, level in
-            let frame = Frame(chunk: chunk, level: level)
-            switch continuation.yield(frame) {
-            case .enqueued:
-                if !chunk.isPreroll { meter.yield(frame) }
-            case .dropped:
-                // Never finalize incomplete speech. A missing word may invert
-                // meaning or turn the end of a sentence into a voice command.
-                continuation.finish(throwing: Failure.overflow)
-                meter.finish()
-            case .terminated: break
-            @unknown default:
-                continuation.finish(throwing: Failure.overflow)
-                meter.finish()
-            }
-        }
-        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [weak self, interruption] in
-            guard interruption.signal() else { return }
+        let requestStop: @Sendable () -> Void = { [weak self] in
             Task { @MainActor [weak self] in
                 guard let self else { return }
                 await onInterruption(self)
             }
+        }
+        try capture.startCapture { [continuation, meter, interruption] chunk, level in
+            let frame = Frame(chunk: chunk, level: level)
+            let result = interruption.submit {
+                if case .enqueued = continuation.yield(frame) { return true }
+                return false
+            }
+            switch result {
+            case .accepted:
+                if !chunk.isPreroll { meter.yield(frame) }
+            case .overflow:
+                // Seal the contiguous prefix. Interruption is already latched,
+                // even if a manual Stop wins the race with requestStop.
+                continuation.finish()
+                meter.finish()
+                requestStop()
+            case .stopped: break
+            }
+        }
+        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [interruption] in
+            if interruption.signal() { requestStop() }
         }
     }
 

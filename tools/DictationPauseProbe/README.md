@@ -25,7 +25,7 @@ Each row covers 100 measured runs. Times are milliseconds. Total starts before a
 
 All 200 measured pairs agreed. These are repetitions of two synthetic inputs. Real background noise can change the normalized samples and prevent reuse. A late correction costs another pass. Keep the feature off by default pending varied speech, end-to-end timing and energy measurements.
 
-Previously the coordinator could finalize preview text based on its word count. Now the engine accepts prior work only for identical processed samples and settings in the same session. Dictation and Compose drain accepted frames in order before finalizing. If the bounded queue overflows, the user must record again. Disabling the switch retains these correctness fixes.
+Previously the coordinator could finalize preview text based on its word count. Now the engine accepts prior work only for identical processed samples and settings in the same session. Dictation and Compose drain accepted frames in order before finalizing. If the bounded queue overflows, only the accepted prefix is eligible for local review. Disabling the switch retains these correctness fixes.
 
 ## Model setup and session isolation
 
@@ -268,7 +268,7 @@ priority would leave the dependency intact. Spawning an independent task
 for each level would allow old levels to pile up.
 
 Dictation and Compose now share two bounded streams per recording. Audio
-keeps its ordered 256-buffer queue and overflow failure. The meter holds
+keeps its ordered 256-buffer queue and stops on overflow. The meter holds
 only the newest pending live frame and shares its sample storage with the
 audio queue. At Stop, the meter is cancelled immediately while audio drains.
 Dictation tracks speech activity on the ordered path too, so a quiet update
@@ -292,3 +292,26 @@ nice -n 15 bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel \
 For rollback, restore the single stream consumer and its coordinator
 callback from `264185f`. This keeps the quiet lead-in fix and startup
 measurements while restoring the dependency on engine progress.
+
+### Recovering an overloaded recording
+
+A full queue used to fail ingestion, cancel recognition and lose the entire
+utterance. Enlarging the queue would only postpone that failure. The current
+design seals the queue at the first dropped frame and requests Stop once.
+The existing interruption lock covers a single nonblocking stream yield
+and the decision to stop accepting audio. Closing the stream observes the
+same decision even when the user releases the shortcut immediately. No
+engine calls, UI work or asynchronous waits occur under that lock.
+
+Only the continuous prefix is eligible for interrupted-recording review.
+No later samples can be joined across a gap. Cancellation still discards
+the queue. Dictation follows the existing history preference. Compose
+requires explicit local review and never generates from the partial request.
+The cost is a short critical section per audio callback. Hardware contention
+and accuracy near a cutoff remain unmeasured. Reverting the recovery change
+restores the discard-on-overflow behavior without migrating stored data.
+
+```sh
+nice -n 15 bash tools/ComposeHeadless/run.sh --no-parallel \
+  --filter 'overloadedCaptureCannotInsertATruncatedTranscript|overloadedComposeCaptureNeverDispatchesPartialSpeech'
+```

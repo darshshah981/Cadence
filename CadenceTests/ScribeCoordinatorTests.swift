@@ -401,8 +401,14 @@ struct ScribeCoordinatorTests {
         try await fixture.coordinator.beginDirectDictation()
         await fixture.coordinator.finishRecording()
         #expect(await provider.requests.isEmpty)
-        #expect(fixture.coordinator.failure == .transcription)
+        #expect(fixture.coordinator.failure == .captureInterrupted)
         #expect(fixture.coordinator.reviewedResult == nil)
+        #expect(!fixture.coordinator.canRetryGeneration)
+        #expect(!fixture.audio.isCapturing)
+        fixture.coordinator.useLiteralTranscript()
+        #expect(fixture.coordinator.reviewedResult?.text == "Spoken request")
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.isEmpty)
         #expect(fixture.arbiter.activeKind == nil)
     }
 

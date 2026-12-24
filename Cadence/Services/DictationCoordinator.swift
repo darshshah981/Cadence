@@ -38,7 +38,7 @@ enum CadenceError: LocalizedError {
         case .selectionMoved:
             return "Cursor or selection changed — use Copy Last"
         case .partialDictation:
-            return "Mic interrupted — use Copy Last to review"
+            return "Recording interrupted — use Copy Last to review"
         case .insertionInterrupted:
             return "Some text may be missing — check before pasting"
         case .returnSkipped:

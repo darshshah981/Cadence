@@ -634,8 +634,14 @@ Cadence skips automatic typing, clipboard writes and spoken Return. Compose
 keeps recoverable words in the local session for explicit review or copying.
 It does not send the partial request to a writing provider or apply memory
 commands. An interrupted spoken revision leaves the previous draft intact.
-Audio queue overflow is handled separately because missing internal samples
-can change the meaning of a sentence. Cadence discards that recording.
+
+If the recognition queue fills, Cadence stops the recording at the first
+buffer it cannot accept. It transcribes only the continuous audio already
+accepted, using the same interrupted-recording safeguards. Later audio is
+excluded even if space becomes available. Review the ending carefully.
+Words after the cutoff can be missing, including a correction or negation.
+If the local decoder cannot produce text, you will need to record again.
+This path adds no audio file or second archive.
 
 ### Meeting follow-up previews
 
