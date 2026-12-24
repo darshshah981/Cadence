@@ -72,6 +72,45 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         )
     }
 
+    /// Explicit dictionary action only. A read-only surface can supply a
+    /// selection. No Compose action, insertion target or provider is created.
+    static func dictionarySelection(in app: NSRunningApplication) throws -> String? {
+        guard AXIsProcessTrusted() else { throw SelectionCaptureError.unavailable }
+        let budget = ComposeContentCaptureBudget(maximumUTF8Bytes: VocabularyTextAppender.maximumBytes,
+                                                 timeoutMilliseconds: 100, maximumMetadataNodes: 16)
+        let limiter = AttributeBudget(budget)
+        let pid = app.processIdentifier
+        let application = AXUIElementCreateApplication(pid)
+        func focused() throws -> (field: AXUIElement, window: AXUIElement, range: ComposeSelectedTextRange) {
+            guard !app.isTerminated, app.isActive else { throw SelectionCaptureError.unavailable }
+            let field = try elementAttribute(kAXFocusedUIElementAttribute as CFString, from: application, limiter: limiter)
+            var owner: pid_t = 0
+            guard AXUIElementGetPid(field, &owner) == .success, owner == pid else {
+                throw SelectionCaptureError.unavailable
+            }
+            let window = try elementAttribute(kAXWindowAttribute as CFString, from: field, limiter: limiter)
+            _ = try inspectMetadata(from: field, limiter: limiter, dictionaryOnly: true)
+            let range = try selectedRange(from: field, limiter: limiter)
+            guard range.isValid, range.length <= budget.maximumUTF8Bytes else {
+                throw SelectionCaptureError.unavailable
+            }
+            return (field, window, range)
+        }
+        let before = try focused()
+        guard before.range.length > 0 else { return nil }
+        guard app.isActive, let text = try attribute(kAXSelectedTextAttribute as CFString,
+            from: before.field, limiter: limiter) as? String,
+            text.utf8.count <= budget.maximumUTF8Bytes, text.utf16.count == before.range.length else {
+            throw SelectionCaptureError.unavailable
+        }
+        let after = try focused()
+        guard app.isActive, !app.isTerminated, CFEqual(before.field, after.field),
+              CFEqual(before.window, after.window), before.range == after.range else {
+            throw SelectionCaptureError.unavailable
+        }
+        return text
+    }
+
     private struct InspectedTarget {
         let identity: ComposeContentSourceIdentity
         let element: AXUIElement
@@ -117,12 +156,13 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
     }
 
     private static func inspectMetadata(
-        from element: AXUIElement, limiter: AttributeBudget
+        from element: AXUIElement, limiter: AttributeBudget, dictionaryOnly: Bool = false
     ) throws -> TargetRecognitionSignature {
         let role = try stringAttribute(kAXRoleAttribute as CFString, from: element, limiter: limiter)
         let subrole = try stringAttribute(kAXSubroleAttribute as CFString, from: element, limiter: limiter, optional: true)
         try rejectSecure(role: role, subrole: subrole)
-        guard ["AXTextField", "AXTextArea", "AXComboBox"].contains(role ?? "") else {
+        guard role?.isEmpty == false,
+              dictionaryOnly || ["AXTextField", "AXTextArea", "AXComboBox"].contains(role ?? "") else {
             throw ComposeContentCaptureFailure.unsupportedSurface
         }
         if let editableValue = try attribute("AXEditableAncestor" as CFString, from: element, limiter: limiter, optional: true) {
@@ -147,7 +187,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
             let ancestorRole = try stringAttribute(kAXRoleAttribute as CFString, from: current, limiter: limiter)
             let ancestorSubrole = try stringAttribute(kAXSubroleAttribute as CFString, from: current, limiter: limiter, optional: true)
             try rejectSecure(role: ancestorRole, subrole: ancestorSubrole)
-            if index < 6,
+            if !dictionaryOnly, index < 6,
                let identifier = try stringAttribute(kAXIdentifierAttribute as CFString, from: current, limiter: limiter, optional: true),
                !identifier.isEmpty {
                 identifiers.append(identifier)

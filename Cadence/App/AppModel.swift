@@ -273,6 +273,7 @@ final class AppModel: ObservableObject {
     private let applicationIconResolver: ApplicationIconResolver
     private let applicationPresentationArbiter: ApplicationPresentationArbiter
     private let selectionCaptureService: SelectionCaptureService
+    private var dictionaryFeedbackTask: Task<Void, Never>?
     private let feedbackService: SoundFeedbackService
     private let analytics: AnalyticsService
     private let mainWindowController = MainWindowController()
@@ -2743,6 +2744,7 @@ final class AppModel: ObservableObject {
     }
 
     private func captureDictionaryTerm(from source: SelectionCaptureSource) {
+        dictionaryFeedbackTask?.cancel()
         hudController.viewModel.dictionaryFeedback = .capturing
         do {
             guard let capture = try selectionCaptureService.capture(from: source) else {
@@ -2751,9 +2753,10 @@ final class AppModel: ObservableObject {
             }
             guard let updatedVocabulary = VocabularyTextAppender.appending(
                 capture.text,
-                to: transcriptionConfiguration.vocabularyText
+                to: transcriptionConfiguration.vocabularyText,
+                applicationID: capture.applicationID
             ) else {
-                finishDictionaryCapture(.nothingSelected)
+                finishDictionaryCapture(.failed)
                 return
             }
             setVocabularyText(updatedVocabulary)
@@ -2772,8 +2775,8 @@ final class AppModel: ObservableObject {
         case .failed:
             hudController.viewModel.dictionaryFeedback = .failed
         }
-        Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .seconds(1.5))
+        dictionaryFeedbackTask = Task { @MainActor [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
             self?.hudController.viewModel.dictionaryFeedback = .idle
         }
         analytics.track("dictionary_capture_completed", properties: outcome.analyticsProperties)

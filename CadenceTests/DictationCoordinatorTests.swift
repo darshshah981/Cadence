@@ -861,6 +861,25 @@ struct DictationCoordinatorTests {
         let failed = SelectionCaptureService(accessibilityReader: EmptyReader(fails: true), clipboardReader: clipboard)
         #expect(try empty.capture() == nil)
         #expect(throws: SelectionCaptureError.unavailable) { try failed.capture() }
+        #expect(throws: SelectionCaptureError.unavailable) { try failed.capture(from: .currentApp) }
+        struct AppReader: AccessibilitySelectionReading {
+            func selectedText() throws -> String? { throw SelectionCaptureError.unavailable }
+            func scopedSelection() throws -> (text: String?, applicationID: String) {
+                ("  SwiftUI  ", "com.example.Editor")
+            }
+        }
+        let scoped = SelectionCaptureService(accessibilityReader: AppReader(), clipboardReader: clipboard)
+        let capture = try #require(try scoped.capture(from: .currentApp))
+        let updated = try #require(VocabularyTextAppender.appending(capture.text, to: "Existing",
+                                                                      applicationID: capture.applicationID))
+        #expect(updated == "Existing\n[app=com.example.Editor] SwiftUI")
+        let settings = TranscriptionConfiguration(vocabularyText: updated)
+        #expect(VocabularyPostProcessor.apply(to: "swiftui", configuration: settings,
+                                              bundleIdentifier: "com.example.Editor") == "SwiftUI")
+        #expect(VocabularyPostProcessor.apply(to: "swiftui", configuration: settings) == "swiftui")
+        #expect(VocabularyTextAppender.appending("First\nSecond", to: updated) == nil)
+        #expect(VocabularyTextAppender.appending("Alias: extra", to: updated) == nil)
+        #expect(VocabularyTextAppender.appending("[app=com.example.Editor] Other", to: updated) == nil)
         #expect(clipboard.reads == 0)
         #expect(try empty.capture(from: .clipboard)?.text == "Unrelated")
         #expect(clipboard.reads == 1)

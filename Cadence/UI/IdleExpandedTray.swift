@@ -85,13 +85,29 @@ struct IdleExpandedTray: View {
         .buttonStyle(HUDControlButtonStyle())
         .disabled(model.dictionaryFeedback == .capturing)
         .accessibilityLabel("Add selected text to dictionary")
-        .accessibilityHint("Adds the current selection. Use the actions menu to add copied text instead.")
-        .help("Add selected text to dictionary. Right-click to add copied text.")
+        .accessibilityHint(dictionaryHelp)
+        .help(dictionaryHelp)
         .contextMenu {
+            Button("Add Selection for This App Only") { model.requestAddToDictionary(from: .currentApp) }
+            Button("Add Selection for All Apps") { model.requestAddToDictionary() }
+            Divider()
             Button("Add Clipboard Text to Dictionary") { model.requestAddToDictionary(from: .clipboard) }
+        }
+        .accessibilityAction(named: "Add selection for this app only") {
+            model.requestAddToDictionary(from: .currentApp)
         }
         .accessibilityAction(named: "Add clipboard text to dictionary") {
             model.requestAddToDictionary(from: .clipboard)
+        }
+    }
+
+    private var dictionaryHelp: String {
+        switch model.dictionaryFeedback {
+        case .idle: return "Add a selected spelling for all apps. Right-click for this app only or to use copied text."
+        case .capturing: return "Checking selection"
+        case .added: return "Spelling saved"
+        case .nothingSelected: return "Select a word or phrase first."
+        case .failed: return "Couldn’t add this spelling. Check the selection or edit the dictionary in Settings."
         }
     }
 

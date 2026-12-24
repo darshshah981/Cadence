@@ -9,16 +9,25 @@ private let selectionLogger = Logger(
 
 enum SelectionCaptureSource: String, Equatable, Sendable {
     case accessibility
+    case currentApp
     case clipboard
 }
 
 struct SelectionCapture: Equatable, Sendable {
     let text: String
     let source: SelectionCaptureSource
+    var applicationID: String? = nil
 }
 
 protocol AccessibilitySelectionReading {
     func selectedText() throws -> String?
+    func scopedSelection() throws -> (text: String?, applicationID: String)
+}
+
+extension AccessibilitySelectionReading {
+    func scopedSelection() throws -> (text: String?, applicationID: String) {
+        throw SelectionCaptureError.unavailable
+    }
 }
 
 protocol ClipboardTextReading {
@@ -34,27 +43,15 @@ struct SystemAccessibilitySelectionReader: AccessibilitySelectionReading {
         guard let application = NSWorkspace.shared.frontmostApplication else {
             throw SelectionCaptureError.unavailable
         }
-        let appElement = AXUIElementCreateApplication(application.processIdentifier)
-        var focusedValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            appElement,
-            kAXFocusedUIElementAttribute as CFString,
-            &focusedValue
-        ) == .success,
-        let focusedValue else {
-            throw SelectionCaptureError.unavailable
-        }
+        return try SystemComposeSelectedTextReader.dictionarySelection(in: application)
+    }
 
-        let focusedElement = focusedValue as! AXUIElement
-        var selectionValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            focusedElement,
-            kAXSelectedTextAttribute as CFString,
-            &selectionValue
-        ) == .success else {
+    func scopedSelection() throws -> (text: String?, applicationID: String) {
+        guard let application = NSWorkspace.shared.frontmostApplication,
+              let id = application.bundleIdentifier, !id.isEmpty, id != Bundle.main.bundleIdentifier else {
             throw SelectionCaptureError.unavailable
         }
-        return selectionValue as? String
+        return (try SystemComposeSelectedTextReader.dictionarySelection(in: application), id)
     }
 }
 
@@ -84,6 +81,11 @@ final class SelectionCaptureService {
             let value: String?
             switch source {
             case .accessibility: value = try accessibilityReader.selectedText()
+            case .currentApp:
+                let selection = try accessibilityReader.scopedSelection()
+                guard !selection.applicationID.isEmpty else { throw SelectionCaptureError.unavailable }
+                guard let text = Self.normalized(selection.text) else { return nil }
+                return SelectionCapture(text: text, source: source, applicationID: selection.applicationID)
             case .clipboard: value = try clipboardReader.clipboardText()
             }
             guard let text = Self.normalized(value) else { return nil }
@@ -102,13 +104,12 @@ final class SelectionCaptureService {
 }
 
 enum VocabularyTextAppender {
-    static func appending(_ term: String, to vocabulary: String) -> String? {
-        let normalizedTerm = term.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !normalizedTerm.isEmpty else { return nil }
-        let normalizedVocabulary = vocabulary.trimmingCharacters(in: .whitespacesAndNewlines)
-        return normalizedVocabulary.isEmpty
-            ? normalizedTerm
-            : normalizedVocabulary + "\n" + normalizedTerm
+    static let maximumBytes = 512
+
+    static func appending(_ term: String, to vocabulary: String, applicationID: String? = nil) -> String? {
+        guard term.utf8.count <= maximumBytes else { return nil }
+        let existing = vocabulary.allSatisfy(\.isWhitespace) ? "" : vocabulary
+        return try? VocabularyEntry.adding(spelling: term, spoken: "", applicationID: applicationID, to: existing)
     }
 }
 
