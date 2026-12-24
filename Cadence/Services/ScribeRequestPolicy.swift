@@ -548,15 +548,28 @@ enum ScribeRequestPolicy {
     private static func isUnrequestedCodingCompletionClaim(
         _ output: String, spokenRequest: String
     ) -> Bool {
-        guard spokenRequest.range(of: codingDelegationPattern, options: [.regularExpression, .caseInsensitive]) != nil,
-              let claim = output.range(of: codingCompletionClaimPattern, options: [.regularExpression, .caseInsensitive]) else {
-            return false
+        guard isExplicitCodingRequest(spokenRequest) ||
+                spokenRequest.range(of: codingDelegationPattern, options: [.regularExpression, .caseInsensitive]) != nil
+        else { return false }
+
+        // A valid opening instruction must not conceal a later invented
+        // status report. Match whole first-person claims, including when a
+        // writer repeats a claim once for each item in a list.
+        func verbs(in text: String) -> [String] {
+            let source = text as NSString
+            return codingCompletionClaims.matches(in: text, range: NSRange(location: 0, length: source.length))
+                .map { source.substring(with: $0.range(at: 1)).lowercased() }
         }
-        let verb = String(output[claim]).split(whereSeparator: { $0.isWhitespace }).last.map(String.init) ?? ""
-        guard !verb.isEmpty else { return false }
-        let permittedClaim = #"\bI(?:['’]ve| have| had)?\s+"#
-            + NSRegularExpression.escapedPattern(for: verb) + #"\b"#
-        return spokenRequest.range(of: permittedClaim, options: [.regularExpression, .caseInsensitive]) == nil
+        let claims = verbs(in: output)
+        guard !claims.isEmpty else { return false }
+        var remaining = verbs(in: spokenRequest).reduce(into: [String: Int]()) { counts, verb in
+            counts[verb, default: 0] += 1
+        }
+        for verb in claims {
+            guard let count = remaining[verb], count > 0 else { return true }
+            remaining[verb] = count - 1
+        }
+        return false
     }
 
     /// A local model can return an assistant identity and refusal in place of
@@ -765,9 +778,11 @@ enum ScribeRequestPolicy {
     )
 
     private static let codingDelegationPattern =
-        #"^\s*(?:ask\s+(?:Codex|Claude|(?:the\s+)?(?:coding\s+)?(?:agent|assistant))\s+to|draft\s+a\s+(?:short\s+)?request\s+to)\s+(?:inspect|investigate|review|check|locate|find|fix|change|update|modify)\b"#
-    private static let codingCompletionClaimPattern =
-        #"^\s*(?:(?:sure|done)[,!]?\s+)?I(?:['’]ve| have| had)?\s+(?:fixed|changed|modified|updated|investigated|reviewed|checked|located|found)\b"#
+        #"^\s*(?:please\s+)?draft\s+a\s+(?:short\s+)?request\s+to\s+(?:inspect|investigate|review|check|locate|find|fix|change|update|modify)\b"#
+    private static let codingCompletionClaims = try! NSRegularExpression(
+        pattern: #"\bI(?:['’]ve|\s+have|\s+had)?\s+(?:already\s+)?(fixed|changed|modified|updated|investigated|reviewed|checked|located|found|tested|built|committed|pushed|merged|deployed|verified|implemented|deleted|installed|ran)\b"#,
+        options: .caseInsensitive
+    )
 
     /// The parser recognizes only standalone edge commands. If one was
     /// consumed as a writer direction, reproducing that same command in the
