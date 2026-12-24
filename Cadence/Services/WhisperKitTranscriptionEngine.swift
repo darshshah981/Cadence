@@ -212,6 +212,19 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
+        ingest(chunk)
+    }
+
+    // One actor hop for a backlog. Keep the original audio boundaries for
+    // silence detection, pause scheduling and capture-time model loading.
+    func appendQueuedAudio(_ chunks: [AudioChunk]) async {
+        for chunk in chunks {
+            guard !Task.isCancelled else { return }
+            ingest(chunk)
+        }
+    }
+
+    private func ingest(_ chunk: AudioChunk) {
         if samples.isEmpty, !chunk.samples.isEmpty { beginCaptureLoad() }
         samples.append(contentsOf: chunk.samples)
         let rate = Int(WhisperKit.sampleRate)

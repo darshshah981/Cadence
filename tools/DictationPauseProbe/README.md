@@ -298,8 +298,8 @@ measurements while restoring the dependency on engine progress.
 A full queue used to fail ingestion, cancel recognition and lose the entire
 utterance. Enlarging the queue would only postpone that failure. The current
 design seals the queue at the first dropped frame and requests Stop once.
-The existing interruption lock covers a single nonblocking stream yield
-and the decision to stop accepting audio. Closing the stream observes the
+The queue lock covers admission of a frame and the decision to stop
+accepting audio. Closing the stream observes the
 same decision even when the user releases the shortcut immediately. No
 engine calls, UI work or asynchronous waits occur under that lock.
 
@@ -315,3 +315,42 @@ restores the discard-on-overflow behavior without migrating stored data.
 nice -n 15 bash tools/ComposeHeadless/run.sh --no-parallel \
   --filter 'overloadedCaptureCannotInsertATruncatedTranscript|overloadedComposeCaptureNeverDispatchesPartialSpeech'
 ```
+
+### Draining a backlog after a stall
+
+The queue at `1a3bf427` awaited the recognizer for every buffer. A longer
+queue would cost memory without reducing those waits. Instead, a fixed
+256-slot ring wakes the consumer on the first pending frame. The consumer
+takes up to 16 existing buffers in one call to the WhisperKit actor. It
+never waits to fill a batch. Keeping the original chunk boundaries lets
+Compose count quiet samples just as it does on a single append. Meter updates
+remain independent. A full queue still seals the prefix for local review.
+
+After building Debug, run the following with the same DerivedData path.
+
+```sh
+CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData nice -n 15 bash tools/DictationPauseProbe/queue.sh
+```
+
+The probe compares the prior stream extracted from Git with the current
+stream using the same Debug engine and a synthetic decoder. It submits
+20 ms buffers at 16 kHz as an immediate burst. The timer runs from queue
+creation through Stop and completion of ingestion. It excludes session
+startup, decoding, display and insertion. Every run checks the complete
+decoder input against the expected samples with trimming and normalization
+off. One warm-up pair per size precedes 100 alternating pairs on an M1 Pro.
+
+| Buffers | Previous median | Current median | Previous p95 | Current p95 |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 49.2 µs | 56.1 µs | 84.8 µs | 93.3 µs |
+| 32 | 630.7 µs | 143.5 µs | 816.4 µs | 195.1 µs |
+| 192 | 3566.7 µs | 595.1 µs | 3943.4 µs | 697.4 µs |
+
+All 300 measured pairs matched. A single-buffer recording paid a small setup
+penalty. The 192-buffer burst drained about six times faster at the median.
+These results do not estimate the rate of real capture interruptions or
+interactive transcription speed. The separate headless check
+`releaseDrainsEveryAudioChunkInOrderAndRejectsStaleCallbacks` checks 383
+ordered samples across a ring wrap and a late callback after restart.
+To roll back batching, restore the queue, engine protocol and WhisperKit
+implementation from `1a3bf427`. No persisted audio format changes.

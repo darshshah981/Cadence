@@ -1346,9 +1346,16 @@ struct DictationCoordinatorTests {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
         await fixture.coordinator.startDictation()
         let oldCapture = try #require(fixture.audio.handler)
-        for index in 0..<32 { fixture.audio.emit(Float(index)) }
+        // Drain a partial batch, then cross the end of the 256-slot ring.
+        let drained = AsyncStream.makeStream(of: Void.self)
+        fixture.engine.afterAppend = { count in
+            if count == 191 { drained.continuation.finish() }
+        }
+        for index in 0..<191 { fixture.audio.emit(Float(index)) }
+        for await _ in drained.stream {}
+        for index in 191..<383 { fixture.audio.emit(Float(index)) }
         await fixture.coordinator.finishDictation()
-        #expect(fixture.engine.finishedSamples == (0..<32).map(Float.init))
+        #expect(fixture.engine.finishedSamples == (0..<383).map(Float.init))
 
         await fixture.coordinator.startDictation()
         oldCapture(.init(samples: [-1], frameCount: 1, sampleRate: 16_000), 0.1)
@@ -2168,10 +2175,12 @@ private final class DictationEngineFake: TranscriptionEngine {
         if suspendStart { await withCheckedContinuation { startContinuation = $0 } }
     }
     var beforeAppend: (@Sendable () async -> Void)?
+    var afterAppend: (@Sendable (Int) -> Void)?
     func appendAudio(_ chunk: AudioChunk) async {
         await beforeAppend?()
         await Task.yield()
         samples.append(contentsOf: chunk.samples)
+        afterAppend?(samples.count)
     }
     var preview: PreviewTranscript?
     func previewTranscript() async -> PreviewTranscript? { preview }

@@ -6,10 +6,20 @@ protocol TranscriptionEngine: AnyObject {
     func prepare() async throws
     func startSession() async throws
     func appendAudio(_ chunk: AudioChunk) async
+    func appendQueuedAudio(_ chunks: [AudioChunk]) async
     func previewTranscript() async -> PreviewTranscript?
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript
     func cancelSession() async
     func statusSummary() async -> String
+}
+
+extension TranscriptionEngine {
+    func appendQueuedAudio(_ chunks: [AudioChunk]) async {
+        for chunk in chunks {
+            guard !Task.isCancelled else { return }
+            await appendAudio(chunk)
+        }
+    }
 }
 
 enum WhisperEngineError: LocalizedError {

@@ -194,25 +194,65 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
     }
 }
 
-// The engine posts on an internal queue. Record the interruption synchronously
-// so a key release already waiting on MainActor cannot commit partial speech.
-private final class SpeechInterruption: @unchecked Sendable {
+/// Each capture owns a fixed ring. Wake on the first pending frame, never
+/// wait to fill a batch. Stop and the first rejected frame share one lock.
+private final class SpeechAudioQueue: @unchecked Sendable {
+    struct Frame: Sendable {
+        let chunk: AudioChunk
+        let level: Double
+    }
+
+    enum Submission { case accepted, overflow, stopped }
     private let lock = NSLock()
     private var interrupted = false
     private var closed = false
+    private var slots = [Frame?](repeating: nil, count: 256)
+    private var head = 0
+    private var count = 0
+    private let wake: AsyncStream<Void>.Continuation
 
-    enum Submission { case accepted, overflow, stopped }
+    init(wake: AsyncStream<Void>.Continuation) { self.wake = wake }
 
-    /// Stop and a full queue must agree about the last accepted buffer.
-    /// Hold the existing interruption lock only for the nonblocking yield.
-    /// Never call the engine, UI or capture service under this lock.
-    func submit(_ enqueue: () -> Bool) -> Submission {
+    func submit(_ frame: Frame) -> Submission {
         lock.withLock {
             guard !closed, !interrupted else { return .stopped }
-            if enqueue() { return .accepted }
-            interrupted = true
-            return .overflow
+            guard count < slots.count else {
+                interrupted = true
+                return .overflow
+            }
+            slots[(head + count) % slots.count] = frame
+            count += 1
+            if count == 1 { wake.yield(()) }
+            return .accepted
         }
+    }
+
+    /// The consumer owns the scratch array. Release prior samples outside
+    /// the lock and take at most sixteen references from the producer.
+    func take(into frames: inout [Frame]) -> Bool {
+        frames.removeAll(keepingCapacity: true)
+        return lock.withLock {
+            guard count > 0 else { return false }
+            for _ in 0..<min(16, count) {
+                frames.append(slots[head]!)
+                slots[head] = nil
+                head = (head + 1) % slots.count
+                count -= 1
+            }
+            return true
+        }
+    }
+
+    func releaseBuffers() {
+        // A capture service can retain a callback after cancellation.
+        // Detach the storage under lock, then release its samples outside.
+        var released = [Frame?]()
+        lock.withLock {
+            closed = true
+            count = 0
+            swap(&released, &slots)
+        }
+        withExtendedLifetime(released) {}
     }
 
     func signal() -> Bool {
@@ -236,10 +276,7 @@ private final class SpeechInterruption: @unchecked Sendable {
 /// stale level can never discard a word from the recognition queue.
 @MainActor
 final class SpeechAudioStream {
-    private struct Frame: Sendable {
-        let chunk: AudioChunk
-        let level: Double
-    }
+    private typealias Frame = SpeechAudioQueue.Frame
 
     enum Failure: LocalizedError {
         case overflow
@@ -247,7 +284,8 @@ final class SpeechAudioStream {
         var errorDescription: String? { "Audio capture fell behind. Please record again." }
     }
 
-    private let continuation: AsyncStream<Frame>.Continuation
+    private let queue: SpeechAudioQueue
+    private let continuation: AsyncStream<Void>.Continuation
     private let consumer: Task<Bool, Never>
     private let meter: AsyncStream<Frame>.Continuation
     private let meterConsumer: Task<Void, Never>
@@ -257,10 +295,10 @@ final class SpeechAudioStream {
         onIngestedLevel: (@MainActor (Double) -> Void)? = nil,
         onFrame: @escaping @MainActor (AudioChunk, Double) -> Void
     ) {
-        let (stream, continuation) = AsyncStream.makeStream(
-            of: Frame.self, bufferingPolicy: .bufferingOldest(256)
-        )
+        let (stream, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
         self.continuation = continuation
+        let queue = SpeechAudioQueue(wake: continuation)
+        self.queue = queue
         let levels = AsyncStream.makeStream(of: Frame.self, bufferingPolicy: .bufferingNewest(1))
         meter = levels.continuation
         let levelStream = levels.stream
@@ -271,18 +309,26 @@ final class SpeechAudioStream {
             }
         }
         consumer = Task {
-            for await frame in stream {
-                guard !Task.isCancelled else { return false }
-                await engine.appendAudio(frame.chunk)
-                // Pause detection must see even a short syllable that
-                // was replaced by a quieter frame in the meter queue.
-                if !Task.isCancelled, !frame.chunk.isPreroll { onIngestedLevel?(frame.level) }
+            defer { queue.releaseBuffers() }
+            var batch = [Frame]()
+            batch.reserveCapacity(16)
+            for await _ in stream {
+                while !Task.isCancelled, queue.take(into: &batch) {
+                    if batch.count == 1 {
+                        await engine.appendAudio(batch[0].chunk)
+                    } else {
+                        await engine.appendQueuedAudio(batch.map(\.chunk))
+                    }
+                    guard !Task.isCancelled else { return false }
+                    if let onIngestedLevel {
+                        for frame in batch where !frame.chunk.isPreroll { onIngestedLevel(frame.level) }
+                    }
+                }
             }
             return !Task.isCancelled
         }
     }
 
-    private let interruption = SpeechInterruption()
     private(set) var wasInterrupted = false
 
     func start(
@@ -295,13 +341,9 @@ final class SpeechAudioStream {
                 await onInterruption(self)
             }
         }
-        try capture.startCapture { [continuation, meter, interruption] chunk, level in
+        try capture.startCapture { [continuation, meter, queue] chunk, level in
             let frame = Frame(chunk: chunk, level: level)
-            let result = interruption.submit {
-                if case .enqueued = continuation.yield(frame) { return true }
-                return false
-            }
-            switch result {
+            switch queue.submit(frame) {
             case .accepted:
                 if !chunk.isPreroll { meter.yield(frame) }
             case .overflow:
@@ -313,13 +355,13 @@ final class SpeechAudioStream {
             case .stopped: break
             }
         }
-        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [interruption] in
-            if interruption.signal() { requestStop() }
+        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [queue] in
+            if queue.signal() { requestStop() }
         }
     }
 
     func close(cancel: Bool) -> Task<Bool, Never> {
-        wasInterrupted = interruption.close()
+        wasInterrupted = queue.close()
         meterConsumer.cancel()
         meter.finish()
         continuation.finish()
@@ -328,6 +370,7 @@ final class SpeechAudioStream {
     }
 
     deinit {
+        _ = queue.close()
         meterConsumer.cancel()
         meter.finish()
         continuation.finish()
