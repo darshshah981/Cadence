@@ -44,6 +44,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private let isComposeEngine: Bool
     private var lastVoicedFrame: Int?
     private var lastPauseAttempt: Int?
+    private var lastExcerptEnd: Int?
     private let includeAudioWindows: Bool
     private struct DecodeResult: Sendable {
         let text: String
@@ -222,12 +223,40 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func previewTranscript() async -> PreviewTranscript? {
+        if samples.count > Int(WhisperKit.sampleRate) * 30 {
+            return await previewRecentSpeech()
+        }
         let owner = sessionID
         guard let candidate = beginEarlyDecode(),
               let text = try? await candidate.task.value, !text.isEmpty,
               !Task.isCancelled, sessionID == owner, earlyDecode?.id == candidate.id,
               configuration == candidate.configuration else { return nil }
         return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
+    }
+
+    /// Display only. Excerpts are never placed in earlyDecode, even if all
+    /// preceding audio was quiet. Finalization always has the full buffer.
+    private func previewRecentSpeech() async -> PreviewTranscript? {
+        guard configuration.livePreviewEnabled, !isComposeEngine, !includeAudioWindows,
+              !decoderBusy, !Task.isCancelled, injectedDecode != nil || pipeline != nil else { return nil }
+        let rate = Int(WhisperKit.sampleRate)
+        let end = samples.count
+        if let prior = lastExcerptEnd ?? earlyDecode?.inputCount, end - prior < rate * 5 { return nil }
+        lastExcerptEnd = end
+        earlyDecode?.task.cancel()
+        earlyDecode = nil
+        let owner = sessionID
+        let settings = configuration
+        // A bounded copy avoids retaining the growing capture buffer while
+        // the decoder is suspended. Never splice a partial word into the draft.
+        let recent = Array(samples.suffix(rate * 12))
+        let audio = TranscriptionAudioPreprocessor.preprocess(recent, configuration: settings)
+        guard !audio.isEmpty, let result = try? await decode(audio, settings: settings),
+              !Task.isCancelled, sessionID == owner, lastExcerptEnd == end,
+              configuration == settings else { return nil }
+        let text = Self.normalizeWhitespace(in: result.text)
+        guard !text.isEmpty else { return nil }
+        return PreviewTranscript(confirmedText: "", unconfirmedText: text, isExcerpt: true)
     }
 
     private func beginEarlyDecode() -> EarlyDecode? {
@@ -297,6 +326,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
         let owner = sessionID
         let candidate = earlyDecode
+        lastExcerptEnd = nil
         earlyDecode = nil
         defer {
             if sessionID == owner { samples.removeAll(keepingCapacity: true) }
@@ -382,6 +412,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         cancelCaptureLoad()
         lastVoicedFrame = nil
         lastPauseAttempt = nil
+        lastExcerptEnd = nil
         let previous = earlyDecode?.task
         earlyDecode = nil
         previous?.cancel()

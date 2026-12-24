@@ -1949,6 +1949,11 @@ struct HUDSubtitleView: View, Equatable {
     let text: String
     let preview: PreviewTranscript?
 
+    private var spokenCaption: String {
+        guard let preview else { return text }
+        return (preview.isExcerpt ? "Recent dictation preview, " : "Dictation preview, ") + text
+    }
+
     private var caption: Text {
         guard let preview, !preview.confirmedText.isEmpty else { return Text(verbatim: text) }
         let separator = preview.unconfirmedText.isEmpty ? "" : " "
@@ -1967,7 +1972,7 @@ struct HUDSubtitleView: View, Equatable {
             .foregroundStyle(FlowTheme.textSecondary)
             .lineLimit(1)
             .truncationMode(preview == nil ? .tail : .head)
-            .accessibilityLabel(Text(verbatim: preview == nil ? text : "Dictation preview, " + text))
+            .accessibilityLabel(Text(verbatim: spokenCaption))
             .privacySensitive(preview != nil)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)

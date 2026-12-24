@@ -1854,10 +1854,17 @@ struct DictationEarlyDecodeTests {
         await append(5, 0.6)
         #expect(await engine.previewTranscript()?.composedText == "Final correction")
         await append(12, 0.8)
+        let excerpt = await engine.previewTranscript()
+        #expect(excerpt?.isExcerpt == true && excerpt?.confirmedText == "")
+        await append(1, 0.3)
         #expect(await engine.previewTranscript() == nil)
+        await append(4, 0.4)
+        #expect(await engine.previewTranscript()?.isExcerpt == true)
+        await append(1, 0.7)
         let result = try await engine.finishSession(metrics: metrics)
         #expect(!result.reusedPreview)
-        #expect(await spy.count == 3)
+        let lengths = await spy.sampleCounts
+        #expect(lengths == [13, 19, 12, 12, 37].map { $0 * 16_000 })
     }
 
     @Test(arguments: [false, true])
@@ -1995,10 +2002,12 @@ struct DictationEarlyDecodeTests {
     }
 
     private actor DecodeSpy {
+        private(set) var sampleCounts: [Int] = []
         private(set) var count = 0
         let failFirst: Bool
         init(failFirst: Bool = false) { self.failFirst = failFirst }
         func decode(_ samples: [Float]) throws -> String {
+            sampleCounts.append(samples.count)
             count += 1
             if failFirst && count == 1 { throw WhisperEngineError.noTranscript }
             return count == 1 ? "Early draft" : "Final correction"

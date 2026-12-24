@@ -35,7 +35,7 @@ After serialization, five additional measured pairs per case agreed and reused e
 
 ## Longer recordings
 
-The optional pass now accepts up to 30 seconds of captured audio. Beyond 12 seconds it waits for five seconds of new audio between attempts. A prior pass covers the complete prefix, never just the most recent words. Once the window closes, Cadence continues recording and checks the entire input at release. Meeting decoders that need citation timing skip speculative transcription.
+The optional pass eligible for reuse accepts up to 30 seconds of captured audio. Beyond 12 seconds it waits for five seconds of new audio between attempts. A reusable pass covers the complete prefix. For longer dictation, recent-speech previews are display only. Cadence continues recording and checks the entire input at release. Meeting decoders that need citation timing skip speculative transcription.
 
 To reproduce the longer case on an existing Debug build, run
 
@@ -97,3 +97,12 @@ With **Transcribe during pauses** enabled, the floating caption keeps the newest
 Cadence applies vocabulary to each complete preview before comparing it with the prior one. The caption keeps a separate view and measured size so waveform changes alone do not remeasure text. Turning the switch off while speaking clears the preview without stopping recording. Enabling it again starts with no prior wording.
 
 The headless filter `provisionalPreviewCannotReplaceTheFinalCorrection` simulates two pauses, checks agreement and revision of the opening, disables the preview while recording, and checks that a later correction survives finalization. The simulated HUD receives presentation values only. This does not measure live rendering or legibility.
+
+
+## Longer live captions
+
+With pause transcription enabled, after 30 seconds of ordinary dictation a pause can produce a preview of the last 12 seconds of audio. An ellipsis and the VoiceOver label “Recent dictation preview” indicate an excerpt. Its beginning can fall inside a word. Each excerpt replaces the previous caption. No text is stitched together. Compose and timestamped meeting transcription do not run these excerpts.
+
+The recognizer requires at least five seconds of new audio between long-recording attempts and skips a busy decoder. The excerpt is never placed in the reusable transcript cache. Release still processes the complete captured buffer. An in-progress excerpt can delay final decoding while the recognizer becomes available. This option remains off by default.
+
+The headless filter `longPauseWorkIsPacedAndCannotDiscardNewAudio` feeds 37 seconds of synthetic samples into an injected decoder. The first two calls cover 13 and 19 seconds, the next two cover 12 seconds apiece, and the final call covers all 37 seconds including the last second after the preview. This measures input coverage and pacing. It does not establish recognition quality, rendering latency or energy use.

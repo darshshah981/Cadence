@@ -953,7 +953,7 @@ struct SettingsView: View {
             insetDivider
             SettingsToggleRow(
                 title: "Transcribe during pauses",
-                description: "Start local transcription during pauses in the first 30 seconds of Dictation and Compose. Compose requires silence trimming. May use more battery.",
+                description: "Preview dictation during pauses. After 30 seconds, previews show recent speech. Compose works ahead for the first 30 seconds with silence trimming on. May use more battery.",
                 isOn: Binding(
                     get: { appModel.transcriptionConfiguration.livePreviewEnabled },
                     set: { appModel.setLivePreviewEnabled($0) }

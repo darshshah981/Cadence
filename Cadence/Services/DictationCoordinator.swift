@@ -989,7 +989,11 @@ final class DictationCoordinator {
                     // Apply vocabulary once across the whole phrase. Splitting
                     // first can break a name or shortcut across the boundary.
                     let text = self.applyPostProcessing(to: preview.composedText)
-                    let correctedPreview = self.latestPreview.updating(with: text)
+                    // A sliding excerpt has a different starting point each
+                    // time, so repeated words cannot establish prefix agreement.
+                    let correctedPreview = preview.isExcerpt && !text.isEmpty
+                        ? PreviewTranscript(confirmedText: "", unconfirmedText: "… " + text, isExcerpt: true)
+                        : self.latestPreview.updating(with: text)
                     if !self.firstPreviewTracked, !correctedPreview.composedText.isEmpty, let sessionStartedAt = self.sessionStartedAt {
                         self.firstPreviewTracked = true
                         self.analytics.track(

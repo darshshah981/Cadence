@@ -664,7 +664,10 @@ struct PreviewTranscript: Sendable, Equatable {
     // This value is read for every level update but changes only at a pause.
     let composedText: String
 
-    init(confirmedText: String, unconfirmedText: String) {
+    let isExcerpt: Bool
+
+    init(confirmedText: String, unconfirmedText: String, isExcerpt: Bool = false) {
+        self.isExcerpt = isExcerpt
         self.confirmedText = confirmedText
         self.unconfirmedText = unconfirmedText
         composedText = confirmedText.isEmpty ? unconfirmedText :
