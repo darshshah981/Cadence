@@ -2927,6 +2927,32 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func pausedDraftUsesFactDeadlineAndOnlyItsOwnDiscardAction() async throws {
+        let fixture = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write an update about the SwiftUI project."))
+        let memory = RecoverableMemorySpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.simulateInterruption = true
+        memory.seedSavedFact("The SwiftUI project is delayed.", lifetime: 30)
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .memoryNotice(notice) = coordinator.state else {
+            Issue.record("Expected interrupted draft notice")
+            return
+        }
+        #expect(notice.isPausedDraft && notice.lifetime?.expiresAt == memory.savedFacts.first?.expiresAt)
+        #expect(!notice.detail.contains("SwiftUI"))
+        coordinator.discardPausedDraft(requestID: UUID())
+        #expect(memory.heldID == notice.requestID && coordinator.state == .memoryNotice(notice))
+        coordinator.discardPausedDraft(requestID: notice.requestID)
+        #expect(memory.heldID == nil && coordinator.state == .idle)
+        #expect(memory.savedFacts.count == 1 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func excludingFactsFromRecoveredDraftNeverReclassifiesPriorSpeech() async throws {
         let fixture = ScribeCoordinatorFixture(provider: CapturingScribeProvider(resultText: "Please share an update."),
             engine: StubScribeTranscriptionEngine(text: "Cadence, recover my draft."))
@@ -5588,7 +5614,17 @@ struct ScribeCoordinatorTests {
 
 @MainActor
 private final class RecoverableMemorySpy: PersistentMemoryLifecycleSpy, InterruptedDocumentDraftServing {
-    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool { false }
+    var simulateInterruption = false
+    private(set) var heldID: UUID?
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Date? {
+        guard simulateInterruption, let deadline = draft.recoveryDeadline(at: .now) else { return nil }
+        heldID = draft.request.id
+        return deadline
+    }
+
+    func discardPausedDraft(requestID: UUID) {
+        if heldID == requestID { heldID = nil }
+    }
 
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {
         let speech = "Draft an update for the client."

@@ -240,7 +240,7 @@ struct ComposeTextEditSurfaceProbe {
         let otherEditor = try await waitForOwnedEditor(app: app, document: sibling)
         let draft = InterruptedDocumentDraft(request: request, text: insertedText, facts: facts)
         guard (try? service.verifyTarget(for: first)) != true,
-              runtime.holdIfInterrupted(draft, capture: first) else { throw Failure.heldDraft }
+              runtime.holdIfInterrupted(draft, capture: first) != nil else { throw Failure.heldDraft }
         runtime.clear(actionID: action)
         service.clear(first)
         action = UUID()

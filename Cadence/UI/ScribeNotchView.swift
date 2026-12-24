@@ -167,6 +167,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
     var onSavePersistentMemory: ((UUID) -> Void)?
     var onConfirmPersistentMemoryForget: ((UUID) -> Void)?
+    var onDiscardPausedDraft: ((UUID) -> Void)?
     var onCopy: (() -> Void)?
     var onDiscard: (() -> Void)?
     var onRetry: (() -> Void)?
@@ -1127,8 +1128,8 @@ struct ScribeNotchView: View {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(FlowTheme.textPrimary)
-                } else if case .memoryNotice = model.presentation.content {
-                    Image(systemName: "checkmark")
+                } else if case let .memoryNotice(notice) = model.presentation.content {
+                    Image(systemName: notice.isPausedDraft ? "pause.circle" : "checkmark")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(FlowTheme.textPrimary)
                 } else if case .persistentMemoryProposal = model.presentation.content {
@@ -1256,9 +1257,15 @@ struct ScribeNotchView: View {
                 .padding(.horizontal, 8)
                 .accessibilityIdentifier("scribe-notch-memory-forget-confirm")
                 .keyboardShortcut(.defaultAction)
-            } else if case .memoryNotice = model.presentation.content {
+            } else if case let .memoryNotice(notice) = model.presentation.content {
+                if notice.isPausedDraft {
+                    Button("Discard draft") { model.onDiscardPausedDraft?(notice.requestID) }
+                        .font(.system(size: 11, weight: .semibold))
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("scribe-notch-discard-paused-draft")
+                }
                 Spacer(minLength: 0)
-                Button("Done") { model.onDiscard?() }
+                Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onDiscard?() }
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)
                     .buttonStyle(.plain)

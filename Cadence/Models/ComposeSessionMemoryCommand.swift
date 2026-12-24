@@ -49,7 +49,8 @@ struct ComposeSessionMemoryNotice: Equatable, Sendable {
     let requestID: UUID
     let title: String
     let detail: String
-    enum Source: Sendable { case session, saved }
+    enum Source: Sendable { case session, saved, pausedDraft }
+    var isPausedDraft: Bool { lifetime?.source == .pausedDraft }
     struct Lifetime: Equatable, Sendable {
         let source: Source
         let expiresAt: Date

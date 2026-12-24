@@ -47,7 +47,7 @@ the installed daily-use app alone.
    files and history. In a second run, switch to B during generation. Confirm
    neither document changes without a deliberate insertion. Try a new request
    in B. It must have no source from A. Say “Cadence, recover my draft” in B
-   and verify that no draft or facts appear. Within two minutes, return to A,
+   and verify that no draft or facts appear. Before the displayed deadline, return to A,
    repeat the recovery command and check the original draft and provenance.
    Shorten it, undo, insert once, then check that recovery cannot repeat.
 4. Return to A and correct the full fact using “Cadence, correct saved memory

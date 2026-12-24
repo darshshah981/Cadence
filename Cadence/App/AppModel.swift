@@ -4864,6 +4864,7 @@ final class AppModel: ObservableObject {
         viewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }
+        viewModel.onDiscardPausedDraft = { [weak self] in self?.scribeCoordinator.discardPausedDraft(requestID: $0) }
         viewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
         }
@@ -4934,6 +4935,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onSavePersistentMemory = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryProposal(id: $0)
         }
+        notchViewModel.onDiscardPausedDraft = viewModel.onDiscardPausedDraft
         notchViewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
         }

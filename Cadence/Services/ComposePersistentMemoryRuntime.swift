@@ -59,11 +59,23 @@ struct InterruptedDocumentDraft {
     let request: ScribeRequest
     let text: String
     let facts: ComposeSessionMemoryDraftFacts
+
+    func recoveryDeadline(at now: Date) -> Date? {
+        guard !facts.recordIDs.isEmpty else { return nil }
+        var deadline = now.addingTimeInterval(120)
+        for id in facts.recordIDs {
+            guard let detail = facts.details[id], detail.kind == .saved,
+                  detail.expiresAt > now else { return nil }
+            deadline = min(deadline, detail.expiresAt)
+        }
+        return deadline
+    }
 }
 
 @MainActor
 protocol InterruptedDocumentDraftServing: AnyObject {
-    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Date?
+    func discardPausedDraft(requestID: UUID)
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft?
 }
 
@@ -93,20 +105,29 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         held = nil
     }
 
-    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Bool {
+    func discardPausedDraft(requestID: UUID) {
+        guard held?.draft.request.id == requestID else { return }
+        discardHeldDraft()
+    }
+
+    func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Date? {
         guard permitsLocalDraftUse, draft.request.context == nil,
-              draft.request.intent == .compose, !draft.facts.recordIDs.isEmpty,
+              draft.request.intent == .compose,
               draft.facts.localUseRevision == consent.localUseRevision,
               let key = scope.interruptedDocumentKey(actionID: draft.request.id, capture: capture)
-        else { return false }
+        else { return nil }
+        let start = now()
+        guard let deadline = draft.recoveryDeadline(at: start) else { return nil }
         discardHeldDraft()
-        held = (key, draft, now().addingTimeInterval(120))
+        held = (key, draft, deadline)
+        let id = draft.request.id
+        let expires = ContinuousClock.now.advanced(by: .seconds(deadline.timeIntervalSince(start)))
         expiry = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(120)) } catch { return }
+            do { try await ContinuousClock().sleep(until: expires) } catch { return }
             guard !Task.isCancelled else { return }
-            self?.discardHeldDraft()
+            self?.discardPausedDraft(requestID: id)
         }
-        return true
+        return deadline
     }
 
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {

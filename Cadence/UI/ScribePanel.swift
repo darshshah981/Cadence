@@ -62,6 +62,7 @@ final class ScribePanelViewModel: ObservableObject {
     var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
     var onSavePersistentMemory: ((UUID) -> Void)?
     var onConfirmPersistentMemoryForget: ((UUID) -> Void)?
+    var onDiscardPausedDraft: ((UUID) -> Void)?
     var onInsertUnpolished: (() -> Void)?
     var onCopyPolished: (() -> Void)?
     var onCopyUnpolished: (() -> Void)?
@@ -339,9 +340,16 @@ struct ScribePanelView: View {
             }
         case let .memoryNotice(notice):
             VStack(alignment: .leading, spacing: 12) {
-                statusView(icon: "checkmark.circle", title: notice.title, detail: notice.detail)
-                Button("Done") { model.onClose?() }
-                    .accessibilityIdentifier("scribe-memory-done")
+                statusView(icon: notice.isPausedDraft ? "pause.circle" : "checkmark.circle",
+                           title: notice.title, detail: notice.detail)
+                HStack {
+                    if notice.isPausedDraft {
+                        Button("Discard draft") { model.onDiscardPausedDraft?(notice.requestID) }
+                            .accessibilityIdentifier("scribe-discard-paused-draft")
+                    }
+                    Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onClose?() }
+                        .accessibilityIdentifier("scribe-memory-done")
+                }
             }
         case let .insertionRecovery(result):
             ScrollView {

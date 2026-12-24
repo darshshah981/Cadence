@@ -880,3 +880,14 @@ inside the emoji, leaving no recoverable suffix. The new check stops at 15
 and the remainder begins with the entire emoji. The uninterrupted example
 also checks exact scalar order across combining accents and line breaks.
 These are event boundaries. They do not measure what a live editor accepted.
+
+### Paused draft ownership
+
+Run the headless runner with
+`--no-parallel --filter 'pausedDraftUsesFactDeadline|excludingFactsFromRecoveredDraft|savedInspectionClosesOnFirstExpiry'`.
+The interruption is injected. The production deadline calculation receives
+a synthetic fact with 30 seconds left. The notice must carry the fact’s
+expiry and omit its text. A mismatched discard request leaves recovery
+available. The matching request clears the paused draft and notice while
+keeping the fact and sending no text to the editor. This does not exercise
+real document identity or window switching.

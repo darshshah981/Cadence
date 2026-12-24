@@ -1152,8 +1152,9 @@ final class ScribeCoordinator {
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
             guard !Task.isCancelled, let self, self.state.requestID == requestID else { return }
             switch self.state {
-            case .memoryNotice:
-                self.state = .idle
+            case let .memoryNotice(notice):
+                if notice.isPausedDraft { self.discardPausedDraft(requestID: requestID) }
+                else { self.state = .idle }
             case .persistentMemoryProposal, .persistentMemoryForgetProposal:
                 self.failPersistentMemoryAction(requestID: requestID)
             default:
@@ -1170,8 +1171,17 @@ final class ScribeCoordinator {
         }
     }
 
+    func discardPausedDraft(requestID: UUID) {
+        guard case let .memoryNotice(notice) = state, notice.isPausedDraft,
+              notice.requestID == requestID else { return }
+        (persistentMemoryContext as? any InterruptedDocumentDraftServing)?.discardPausedDraft(requestID: requestID)
+        state = .idle
+    }
+
     func persistentMemoryDidInvalidate() {
-        if case let .memoryNotice(notice) = state, notice.lifetime?.source == .saved {
+        if case let .memoryNotice(notice) = state, notice.isPausedDraft {
+            discardPausedDraft(requestID: notice.requestID)
+        } else if case let .memoryNotice(notice) = state, notice.lifetime?.source == .saved {
             state = .idle
         } else if activePersistentDraftFacts != nil {
             invalidateMemoryBackedDraft(requestID: activeRequestID)
@@ -2518,14 +2528,15 @@ final class ScribeCoordinator {
                        self.activeMemoryDraftFacts == nil, self.memoryExcludedActionID == nil,
                        let facts = self.activePersistentDraftFacts, let capture = self.activeCapture,
                        let recovery = self.persistentMemoryContext as? any InterruptedDocumentDraftServing,
-                       recovery.holdIfInterrupted(
+                       let deadline = recovery.holdIfInterrupted(
                            .init(request: request, text: validatedResult.text, facts: facts), capture: capture
                        ) {
                         self.clearContext()
                         self.clearContent()
                         self.state = .memoryNotice(.init(
                             requestID: request.id, title: "Draft paused",
-                            detail: "Return to the original document within two minutes and say “Cadence, recover my draft” in Compose. Nothing was inserted."
+                            detail: "Nothing was inserted. Before \(deadline.formatted(date: .omitted, time: .standard)), return to the original document and say “Cadence, recover my draft” in Compose.",
+                            lifetime: .init(source: .pausedDraft, expiresAt: deadline)
                         ))
                         return
                     }
