@@ -159,6 +159,8 @@ final class AppModel: ObservableObject {
     @Published var isScribeProviderSetupPresented = false
     @Published private(set) var hudState = HUDState.idle
     @Published private(set) var lastTranscript = ""
+    @Published private var dictationOriginal: DictationOriginal?
+    private var originalExpiry: Task<Void, Never>?
     @Published private(set) var transcriptHistory: [TranscriptHistoryItem]
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
@@ -2762,10 +2764,10 @@ final class AppModel: ObservableObject {
             self.restoreInterruptedScribeRefinementIfReady()
         }
 
-        coordinator.onTranscript = { [weak self] transcript, sessionID in
+        coordinator.onTranscript = { [weak self] transcript, sessionID, recognized in
             self?.clearTransientCaptureErrorIfNeeded()
             self?.lastTranscript = transcript
-            self?.appendTranscriptToHistory(transcript, sessionID: sessionID)
+            self?.appendTranscriptToHistory(transcript, sessionID: sessionID, recognized: recognized)
             self?.livePreviewConfirmedText = ""
             self?.livePreviewUnconfirmedText = ""
         }
@@ -5246,7 +5248,42 @@ final class AppModel: ObservableObject {
         self.meetingVoiceSessionLease = nil
     }
 
-    private func appendTranscriptToHistory(_ transcript: String, sessionID: String?) {
+    var originalDictationID: UUID? {
+        guard let id = transcriptHistory.first?.id, originalWords(for: id) != nil else { return nil }
+        return id
+    }
+
+    func originalWords(for id: UUID) -> String? {
+        guard transcriptHistory.first?.id == id else { return nil }
+        return dictationOriginal?.read(for: id)
+    }
+
+    func copyOriginalWords(for id: UUID) -> Bool {
+        guard let words = originalWords(for: id) else { return false }
+        return TranscriptCopyCommit.perform(words, onSuccess: {})
+    }
+
+    func forgetOriginalWords(for id: UUID) {
+        guard dictationOriginal?.itemID == id else { return }
+        originalExpiry?.cancel()
+        originalExpiry = nil
+        dictationOriginal = nil
+    }
+
+    private func replaceOriginalWords(with original: DictationOriginal?) {
+        originalExpiry?.cancel()
+        originalExpiry = nil
+        dictationOriginal = original
+        guard let original else { return }
+        let id = original.itemID
+        let deadline = original.deadline
+        originalExpiry = Task { [weak self] in
+            do { try await ContinuousClock().sleep(until: deadline) } catch { return }
+            self?.forgetOriginalWords(for: id)
+        }
+    }
+
+    private func appendTranscriptToHistory(_ transcript: String, sessionID: String?, recognized: String?) {
         let cleaned = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
         let wordCount = Self.wordCount(in: cleaned)
@@ -5263,6 +5300,7 @@ final class AppModel: ObservableObject {
         )
         trackFirstSuccessfulDictationIfNeeded(item: item, wordCount: wordCount)
         transcriptHistory = TranscriptHistoryPolicy.inserting(item, into: transcriptHistory)
+        replaceOriginalWords(with: DictationOriginal(recognized: recognized, item: item))
         lastTrackedCorrectionTranscriptID = nil
         lastTrackedCorrectionSessionID = nil
         persistTranscriptHistory()
@@ -5275,6 +5313,7 @@ final class AppModel: ObservableObject {
             existing: transcriptHistory
         ) else { return }
         transcriptHistory = TranscriptHistoryPolicy.upserting(item, into: transcriptHistory)
+        if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory()
         refreshHUDCanCopyLast()
     }

@@ -578,6 +578,8 @@ private struct HomeDashboardView: View {
                 }
             }
 
+            DictationOriginalReview(appModel: appModel)
+
             TranscriptListView(
                 transcriptHistory: transcriptHistory,
                 copiedTranscriptID: copiedTranscriptID,
@@ -1000,5 +1002,60 @@ private struct MenuTabButton: View {
             .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
+    }
+}
+
+/// Replacing the latest item must also collapse any previously open disclosure.
+struct DictationOriginalReview: View {
+    @ObservedObject var appModel: AppModel
+
+    var body: some View {
+        if let id = appModel.originalDictationID {
+            OriginalWordsDisclosure(appModel: appModel, itemID: id)
+                .id(id)
+        }
+    }
+}
+
+private struct OriginalWordsDisclosure: View {
+    @ObservedObject var appModel: AppModel
+    let itemID: UUID
+    @State private var expanded = false
+    @State private var copySucceeded: Bool?
+
+    var body: some View {
+        DisclosureGroup(isExpanded: $expanded) {
+            if expanded, let words = appModel.originalWords(for: itemID) {
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Before formatting and shortcuts. Available for two minutes after dictation.")
+                        .font(.caption)
+                        .foregroundStyle(FlowTheme.textSecondary)
+                    ScrollView {
+                        Text(verbatim: words)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    .frame(maxHeight: 136)
+                    HStack {
+                        Button("Copy original") {
+                            copySucceeded = appModel.copyOriginalWords(for: itemID)
+                        }
+                        .accessibilityIdentifier("dictation-copy-original")
+                        Button("Forget") { appModel.forgetOriginalWords(for: itemID) }
+                            .accessibilityLabel("Forget original words")
+                    }
+                    if let copySucceeded {
+                        Text(copySucceeded ? "Original copied" : "Couldn’t copy original")
+                            .font(.caption)
+                    }
+                }
+                .padding(.top, 6)
+            }
+        } label: {
+            Text("Original words from last dictation")
+                .font(.system(size: 12, weight: .medium))
+        }
+        .padding(10)
+        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
     }
 }

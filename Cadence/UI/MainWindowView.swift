@@ -527,6 +527,7 @@ private struct StenoHomeContent: View {
                     .padding(.top, appModel.featureFlags.granolaEnabled ? 38 : 0)
                     .padding(.bottom, 8)
 
+                DictationOriginalReview(appModel: appModel)
                 recentDictationRows
             }
             .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .topLeading)
@@ -941,6 +942,7 @@ private struct StenoSpeechHistoryContent: View {
                 }
                 .padding(.bottom, 18)
 
+                DictationOriginalReview(appModel: appModel)
                 if let latest = visibleTranscripts.first {
                     StenoLatestTranscriptCard(
                         item: latest,

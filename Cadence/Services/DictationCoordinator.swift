@@ -71,7 +71,7 @@ final class DictationCoordinator {
     var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
-    var onTranscript: ((String, String?) -> Void)?
+    var onTranscript: ((String, String?, String?) -> Void)?
     var onPreviewTranscript: ((PreviewTranscript) -> Void)?
     var onError: ((String) -> Void)?
 
@@ -570,7 +570,7 @@ final class DictationCoordinator {
         )
         stopPreviewLoop()
 
-        var pendingTranscript: String?
+        var pendingTranscript: (text: String, recognized: String)?
         let ingestion = audioStream?.close(cancel: false)
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
@@ -616,7 +616,7 @@ final class DictationCoordinator {
             if interrupted {
                 let words = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
                 guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
-                onTranscript?(words, activeSessionID)
+                onTranscript?(words, activeSessionID, nil)
                 throw CadenceError.partialDictation
             }
             // Only the transcript can authorize Return. Saved macros and
@@ -647,7 +647,7 @@ final class DictationCoordinator {
             let finalTranscriptLatency = Date().timeIntervalSince(transcriptReadyStartedAt)
             let wordCount = Self.wordCount(in: finalText)
 
-            pendingTranscript = finalText
+            pendingTranscript = (finalText, transcript.cleanedText)
 
             var copiesToClipboard = isClipboardOnlySession
             var targetAssessment: DictationTargetCapabilityAssessment?
@@ -670,7 +670,7 @@ final class DictationCoordinator {
             }
             state = .inserting
             pendingTranscript = nil
-            onTranscript?(finalText, sessionID)
+            onTranscript?(finalText, sessionID, transcript.cleanedText)
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
             // Text insertion is normally shorter than a HUD content
@@ -787,7 +787,7 @@ final class DictationCoordinator {
         } catch {
             guard activeSessionID == sessionID else { return }
             // A failed target check still leaves Copy Last available.
-            if let pendingTranscript { onTranscript?(pendingTranscript, sessionID) }
+            if let pendingTranscript { onTranscript?(pendingTranscript.text, sessionID, pendingTranscript.recognized) }
             dictationLogger.error(
                 "Cadence timing finalize failed total=\(Self.formatSeconds(Date().timeIntervalSince(finalizeStartedAt)), privacy: .public)s reason=\(Self.analyticsErrorReason(for: error), privacy: .public)"
             )

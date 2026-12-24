@@ -4,6 +4,55 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: [false, true])
+    func originalWordsSurviveExpansionAndFailedDelivery(targetChanges: Bool) async throws {
+        let spoken = "Quick note, send now!"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: spoken)
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "Quick note", template: "Ready for review")
+        ], styleProfiles: []))
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        config.pressEnterCommandPhrase = "send now"
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        var results: [(String, String?)] = []
+        fixture.coordinator.onTranscript = { text, _, original in results.append((text, original)) }
+        await fixture.coordinator.startDictation()
+        if targetChanges { fixture.authority.verifyError = .targetChanged }
+        await fixture.coordinator.finishDictation()
+        #expect(results.count == 1)
+        let result = try #require(results.first)
+        #expect(result.0 == "Ready for review")
+        #expect(result.1 == spoken)
+        let item = TranscriptHistoryItem(text: result.0)
+        let now = ContinuousClock.now
+        let recovery = try #require(DictationOriginal(recognized: result.1, item: item, now: now))
+        #expect(recovery.read(for: item.id, now: now + .seconds(119)) == spoken)
+        #expect(recovery.read(for: item.id, now: now + .seconds(120)) == nil)
+        #expect(recovery.read(for: UUID(), now: now) == nil)
+        let encoded = try JSONEncoder().encode([item])
+        #expect(!String(decoding: encoded, as: UTF8.self).contains(spoken))
+        let exported = TranscriptHistoryMarkdownFormatter.markdown(for: [item])
+        #expect(!exported.contains(spoken))
+        #expect(exported.contains(result.0))
+        #expect(fixture.pasteboard.changeCount == 0)
+        if targetChanges {
+            #expect(fixture.insertion.events.isEmpty)
+        } else {
+            #expect(fixture.insertion.events == [.insert(result.0), .pressReturn])
+        }
+    }
+
+    @Test
+    func originalWordsExcludeComposeEmptyAndUnchangedResults() {
+        let item = TranscriptHistoryItem(text: "Ready")
+        #expect(DictationOriginal(recognized: "  Ready  ", item: item) == nil)
+        #expect(DictationOriginal(recognized: nil, item: item) == nil)
+        #expect(DictationOriginal(recognized: "  ", item: item) == nil)
+        let compose = TranscriptHistoryItem(text: "Ready", composeOriginalText: "Try this")
+        #expect(DictationOriginal(recognized: "Try this", item: compose) == nil)
+    }
+
     @Test(arguments: [false, true], DictationTriggerMode.allCases)
     func nextKeyDuringStartupHonorsTogglePreference(enabled: Bool, mode: DictationTriggerMode) async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
@@ -88,7 +137,7 @@ struct DictationCoordinatorTests {
         let fixture = DictationCoordinatorFixture(target: stage == "clipboard" ? nil : Self.capture())
         let coordinator = fixture.coordinator
         var history: [String] = []
-        coordinator.onTranscript = { text, _ in history.append(text) }
+        coordinator.onTranscript = { text, _, _ in history.append(text) }
         await coordinator.startDictation()
         let id = try #require(coordinator.cancellableSessionID)
         fixture.engine.suspendFinish = stage != "verify"
@@ -191,7 +240,7 @@ struct DictationCoordinatorTests {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), targetAssessment: .unknown(.roleUnavailable))
         fixture.targetCapability.selection = NSRange(location: 7, length: 0)
         var retained: String?
-        fixture.coordinator.onTranscript = { text, _ in retained = text }
+        fixture.coordinator.onTranscript = { text, _, _ in retained = text }
         await fixture.coordinator.startDictation()
         fixture.targetCapability.selection = current
         await fixture.coordinator.finishDictation()
@@ -290,7 +339,7 @@ struct DictationCoordinatorTests {
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
         var recovered: [String] = []
         var warning: String?
-        fixture.coordinator.onTranscript = { text, _ in recovered.append(text) }
+        fixture.coordinator.onTranscript = { text, _, _ in recovered.append(text) }
         fixture.coordinator.onError = { warning = $0 }
         await fixture.coordinator.startDictation()
         let interrupt = try #require(fixture.audio.interrupt)
@@ -330,7 +379,7 @@ struct DictationCoordinatorTests {
         var message: String?
         var transcript: String?
         fixture.coordinator.onError = { message = $0 }
-        fixture.coordinator.onTranscript = { transcript = $0; _ = $1 }
+        fixture.coordinator.onTranscript = { text, _, _ in transcript = text }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
         #expect(poster.posted == String(text.prefix(16)))
@@ -364,7 +413,7 @@ struct DictationCoordinatorTests {
         )
         var retained: String?
         var error: String?
-        fixture.coordinator.onTranscript = { text, _ in retained = text }
+        fixture.coordinator.onTranscript = { text, _, _ in retained = text }
         fixture.coordinator.onError = { error = $0 }
         await fixture.coordinator.startDictation()
         fixture.pasteboard.externalCopy("New clipboard owner")
@@ -762,7 +811,7 @@ struct DictationCoordinatorTests {
     func switchingEditableFieldsWhileSpeakingNeverRedirectsText() async {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
         var recovered: String?
-        fixture.coordinator.onTranscript = { text, _ in recovered = text }
+        fixture.coordinator.onTranscript = { text, _, _ in recovered = text }
         await fixture.coordinator.startDictation()
         fixture.targetCapability.fieldID = UUID()
         await fixture.coordinator.finishDictation()
@@ -974,7 +1023,7 @@ struct DictationCoordinatorTests {
         var retainedTranscript: String?
         var displayedError: String?
         var states: [HUDVisualState] = []
-        fixture.coordinator.onTranscript = { text, _ in retainedTranscript = text }
+        fixture.coordinator.onTranscript = { text, _, _ in retainedTranscript = text }
         fixture.coordinator.onError = { displayedError = $0 }
         fixture.coordinator.onHUDChange = { states.append($0.visualState) }
 
@@ -1030,7 +1079,7 @@ struct DictationCoordinatorTests {
     func focusSwitchBlocksInsertionWithoutRedirectAndPreservesProcessedTranscript() async {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
         var transcripts: [String] = []
-        fixture.coordinator.onTranscript = { text, _ in transcripts.append(text) }
+        fixture.coordinator.onTranscript = { text, _, _ in transcripts.append(text) }
         await fixture.coordinator.startDictation()
         fixture.authority.verifyError = .targetChanged
         await fixture.coordinator.finishDictation()

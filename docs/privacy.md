@@ -2,6 +2,12 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Original words after dictation
+
+When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.
+
+Cadence holds one changed original in memory for up to two minutes. Forget removes that copy sooner. Replacing the latest history entry or quitting the app also removes access. The extra version stays out of saved history, Markdown exports, analytics and provider requests. The usual finished transcript remains in local history. Forget does not clear text you already copied to the system clipboard.
+
 ## Audio
 
 Cadence records audio only while you are using Dictation, Compose voice capture, or meeting capture. Audio is processed locally for transcription. Cadence does not send audio to a Compose provider or analytics.

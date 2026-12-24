@@ -668,6 +668,28 @@ struct PreviewTranscript: Sendable, Equatable {
     }
 }
 
+/// Deliberately separate from Codable history, exports and provider context.
+struct DictationOriginal {
+    static let lifetime: Duration = .seconds(120)
+    let itemID: UUID
+    let deadline: ContinuousClock.Instant
+    private let words: String
+
+    init?(recognized: String?, item: TranscriptHistoryItem, now: ContinuousClock.Instant = .now) {
+        guard !item.isComposeResult,
+              let words = recognized?.trimmingCharacters(in: .whitespacesAndNewlines),
+              !words.isEmpty, words != item.text else { return nil }
+        self.words = words
+        itemID = item.id
+        deadline = now + Self.lifetime
+    }
+
+    func read(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {
+        guard id == itemID, now < deadline else { return nil }
+        return words
+    }
+}
+
 struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     let id: UUID
     let text: String
