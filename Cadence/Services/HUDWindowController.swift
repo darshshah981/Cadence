@@ -589,6 +589,7 @@ final class HUDWindowController {
     private var pillHostingView: NSHostingView<HUDView>?
     private var lockIndicatorHostingView: NSHostingView<HUDLockIndicatorView>?
     private var subtitleHostingView: NSHostingView<HUDSubtitleView>?
+    private var subtitleSize = HUDMetrics.subtitleSize
     let viewModel = HUDViewModel()
     private let dropZoneViewModel = HUDDropZoneViewModel()
     private let positionStore: HUDPositionStore
@@ -810,7 +811,7 @@ final class HUDWindowController {
         } else if viewModel.state.visualState == .idle {
             pillPanel?.orderOut(nil)
             lockIndicatorPanel?.orderOut(nil)
-            subtitlePanel?.orderOut(nil)
+            hideSubtitle()
         }
     }
 
@@ -872,7 +873,7 @@ final class HUDWindowController {
             viewModel.finishMorph()
             pillPanel?.orderOut(nil)
             lockIndicatorPanel?.orderOut(nil)
-            subtitlePanel?.orderOut(nil)
+            hideSubtitle()
             return
         }
 
@@ -930,8 +931,15 @@ final class HUDWindowController {
 
         if state.showsSubtitle, !state.subtitle.isEmpty {
             let subtitlePanel = makeSubtitlePanelIfNeeded()
-            if subtitleHostingView == nil {
-                let hostingView = NSHostingView(rootView: HUDSubtitleView(model: viewModel))
+            let content = HUDSubtitleView(text: state.subtitle, preview: state.dictationPreview)
+            if let hostingView = subtitleHostingView {
+                if hostingView.rootView != content {
+                    hostingView.rootView = content
+                    subtitleSize = HUDSubtitleView.contentSize(for: state.subtitle)
+                }
+            } else {
+                subtitleSize = HUDSubtitleView.contentSize(for: state.subtitle)
+                let hostingView = NSHostingView(rootView: content)
                 hostingView.sizingOptions = []
                 hostingView.frame = subtitlePanel.contentView?.bounds ?? .zero
                 hostingView.autoresizingMask = [.width, .height]
@@ -942,9 +950,16 @@ final class HUDWindowController {
             }
 
             position(subtitlePanel: subtitlePanel, relativeTo: pillPanel)
-            subtitlePanel.orderFrontRegardless()
+            if !subtitlePanel.isVisible { subtitlePanel.orderFrontRegardless() }
         } else {
-            subtitlePanel?.orderOut(nil)
+            hideSubtitle()
+        }
+    }
+
+    private func hideSubtitle() {
+        if subtitlePanel?.isVisible == true { subtitlePanel?.orderOut(nil) }
+        if let host = subtitleHostingView, !host.rootView.text.isEmpty {
+            host.rootView = HUDSubtitleView(text: "", preview: nil)
         }
     }
 
@@ -1046,14 +1061,15 @@ final class HUDWindowController {
     }
 
     private func position(subtitlePanel: NSPanel, relativeTo pillPanel: NSPanel) {
-        let size = HUDSubtitleView.contentSize(for: viewModel.state.subtitle)
+        let size = subtitleSize
         let origin = HUDPanelLayout.subtitleOrigin(
                 position: viewModel.position,
                 pillFrame: pillPanel.frame,
                 subtitleSize: size,
                 visibleFrame: screen(for: pillPanel)?.visibleFrame
             )
-        subtitlePanel.setFrame(NSRect(origin: origin, size: size), display: true)
+        let frame = NSRect(origin: origin, size: size)
+        if subtitlePanel.frame != frame { subtitlePanel.setFrame(frame, display: true) }
     }
 
     private func position(lockIndicatorPanel: NSPanel, relativeTo pillPanel: NSPanel) {
@@ -1929,8 +1945,16 @@ final class HUDViewModel: ObservableObject {
     }
 }
 
-struct HUDSubtitleView: View {
-    @ObservedObject var model: HUDViewModel
+struct HUDSubtitleView: View, Equatable {
+    let text: String
+    let preview: PreviewTranscript?
+
+    private var caption: Text {
+        guard let preview, !preview.confirmedText.isEmpty else { return Text(verbatim: text) }
+        let separator = preview.unconfirmedText.isEmpty ? "" : " "
+        return Text(verbatim: preview.confirmedText).foregroundColor(FlowTheme.textPrimary)
+            + Text(verbatim: separator + preview.unconfirmedText)
+    }
 
     static func contentSize(for text: String) -> NSSize {
         let width = (text as NSString).size(withAttributes: [.font: NSFont.systemFont(ofSize: 11)]).width
@@ -1938,11 +1962,13 @@ struct HUDSubtitleView: View {
     }
 
     var body: some View {
-        Text(model.state.subtitle)
+        caption
             .font(.system(size: 11))
             .foregroundStyle(FlowTheme.textSecondary)
             .lineLimit(1)
-            .truncationMode(.tail)
+            .truncationMode(preview == nil ? .tail : .head)
+            .accessibilityLabel(Text(verbatim: preview == nil ? text : "Dictation preview, " + text))
+            .privacySensitive(preview != nil)
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .center)

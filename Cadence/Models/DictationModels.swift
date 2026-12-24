@@ -661,10 +661,31 @@ struct PreviewTranscript: Sendable, Equatable {
     let confirmedText: String
     let unconfirmedText: String
 
-    var composedText: String {
-        [confirmedText, unconfirmedText]
-            .filter { !$0.isEmpty }
-            .joined(separator: confirmedText.isEmpty || unconfirmedText.isEmpty ? "" : " ")
+    // This value is read for every level update but changes only at a pause.
+    let composedText: String
+
+    init(confirmedText: String, unconfirmedText: String) {
+        self.confirmedText = confirmedText
+        self.unconfirmedText = unconfirmedText
+        composedText = confirmedText.isEmpty ? unconfirmedText :
+            (unconfirmedText.isEmpty ? confirmedText : confirmedText + " " + unconfirmedText)
+    }
+
+    /// Display agreement only. Each new hypothesis replaces the whole previous
+    /// one, including any formerly stable words that the decoder has revised.
+    func updating(with text: String) -> Self {
+        let previous = composedText.split(separator: " ", omittingEmptySubsequences: false)
+        let latest = text.split(separator: " ", omittingEmptySubsequences: false)
+        var shared = 0
+        for (old, new) in zip(previous, latest) {
+            guard !new.isEmpty, old.utf8.elementsEqual(new.utf8) else { break }
+            shared += 1
+        }
+        guard shared > 0 else { return Self(confirmedText: "", unconfirmedText: text) }
+        let prefix = latest.prefix(shared).joined(separator: " ")
+        let tail = latest.dropFirst(shared).joined(separator: " ")
+        if tail.isEmpty && shared < latest.count { return Self(confirmedText: "", unconfirmedText: text) }
+        return Self(confirmedText: prefix, unconfirmedText: tail)
     }
 }
 
@@ -1402,6 +1423,7 @@ struct HUDState: Equatable {
     let waveformLevels: [Double]
     let isVisible: Bool
     let showsSubtitle: Bool
+    var dictationPreview: PreviewTranscript? = nil
 
     var showsControls: Bool {
         return false

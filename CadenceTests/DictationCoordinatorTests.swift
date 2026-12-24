@@ -877,15 +877,34 @@ struct DictationCoordinatorTests {
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
         fixture.engine.preview = PreviewTranscript(confirmedText: "", unconfirmedText: "Meet on Thursday.")
         var displayed = false
+        var lastHUD: HUDState?
+        fixture.coordinator.onHUDChange = { lastHUD = $0 }
         fixture.coordinator.onPreviewTranscript = { if $0.composedText == "Meet on Thursday." { displayed = true } }
         await fixture.coordinator.startDictation()
         fixture.audio.emit(1)
         let deadline = ContinuousClock.now + .seconds(3)
         while !displayed, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
         #expect(displayed)
+        #expect(lastHUD?.dictationPreview?.confirmedText == "")
+        fixture.engine.preview = PreviewTranscript(confirmedText: "", unconfirmedText: "Meet on Thursday morning.")
         fixture.audio.emit(2)
+        let nextPause = ContinuousClock.now + .seconds(3)
+        while lastHUD?.subtitle != "Meet on Thursday morning.", ContinuousClock.now < nextPause {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let preview = try #require(lastHUD?.dictationPreview)
+        #expect(preview.confirmedText == "Meet on")
+        #expect(preview.unconfirmedText == "Thursday morning.")
+        #expect(preview.composedText == lastHUD?.subtitle)
+        let revision = preview.updating(with: "Call on Friday.")
+        #expect(revision.confirmedText.isEmpty && revision.composedText == "Call on Friday.")
+        config.livePreviewEnabled = false
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        #expect(lastHUD?.showsSubtitle == false && lastHUD?.dictationPreview == nil)
+        #expect(fixture.audio.startCount == 1 && fixture.audio.stopCount == 0)
+        fixture.audio.emit(3)
         await fixture.coordinator.finishDictation()
-        #expect(fixture.engine.finishedSamples == [1, 2])
+        #expect(fixture.engine.finishedSamples == [1, 2, 3])
         #expect(fixture.insertion.values.first?.contains("Friday") == true)
     }
 

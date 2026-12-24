@@ -219,7 +219,16 @@ final class DictationCoordinator {
     }
 
     func updateTranscriptionConfiguration(_ configuration: TranscriptionConfiguration) async throws -> String {
+        let previewChanged = transcriptionConfiguration.livePreviewEnabled != configuration.livePreviewEnabled
         transcriptionConfiguration = configuration
+        if previewChanged, state == .listening {
+            stopPreviewLoop(resetWaveform: false)
+            let mode = activeTriggerMode ?? .holdToTalk
+            publishHUD(visualState: .recording(triggerMode: mode, showsHint: shouldShowHoldHint(for: mode)),
+                       subtitle: "", level: latestAudioLevel, waveformLevels: latestWaveformLevels,
+                       showsSubtitle: false)
+            if configuration.livePreviewEnabled { schedulePreviews() }
+        }
         stopTapDictationOnNextKeyPress = configuration.tapStopsOnNextKeyPress
         try await transcriptionEngine.updateConfiguration(configuration)
         let summary = await transcriptionEngine.statusSummary()
@@ -878,7 +887,7 @@ final class DictationCoordinator {
         waveformLevels: [Double],
         showsSubtitle: Bool
     ) {
-        let hudState = HUDState(
+        var hudState = HUDState(
             visualState: visualState,
             subtitle: subtitle,
             level: level,
@@ -886,6 +895,9 @@ final class DictationCoordinator {
             isVisible: true,
             showsSubtitle: showsSubtitle
         )
+        if case .recording = visualState, showsSubtitle, !latestPreview.composedText.isEmpty {
+            hudState.dictationPreview = latestPreview
+        }
         onHUDChange?(hudState)
         hudController.update(with: hudState)
     }
@@ -945,15 +957,15 @@ final class DictationCoordinator {
 
     private func startPreviewLoop() {
         stopPreviewLoop()
-        let previewSessionID = activeSessionID
-        latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
         latestAudioLevel = 0
-        latestWaveformLevels = Array(repeating: 0, count: 16)
+        schedulePreviews()
+    }
+
+    private func schedulePreviews() {
+        guard transcriptionConfiguration.livePreviewEnabled else { return }
+        let previewSessionID = activeSessionID
         lastSpeechTimestamp = Date()
         lastPreviewTimestamp = .distantPast
-        onPreviewTranscript?(latestPreview)
-
-        guard transcriptionConfiguration.livePreviewEnabled else { return }
         previewTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: PreviewTuning.pauseInterval)
@@ -974,10 +986,10 @@ final class DictationCoordinator {
                           self.transcriptionConfiguration.livePreviewEnabled else {
                         continue
                     }
-                    let correctedPreview = PreviewTranscript(
-                        confirmedText: self.applyPostProcessing(to: preview.confirmedText),
-                        unconfirmedText: self.applyPostProcessing(to: preview.unconfirmedText)
-                    )
+                    // Apply vocabulary once across the whole phrase. Splitting
+                    // first can break a name or shortcut across the boundary.
+                    let text = self.applyPostProcessing(to: preview.composedText)
+                    let correctedPreview = self.latestPreview.updating(with: text)
                     if !self.firstPreviewTracked, !correctedPreview.composedText.isEmpty, let sessionStartedAt = self.sessionStartedAt {
                         self.firstPreviewTracked = true
                         self.analytics.track(
@@ -1006,11 +1018,11 @@ final class DictationCoordinator {
         }
     }
 
-    private func stopPreviewLoop() {
+    private func stopPreviewLoop(resetWaveform: Bool = true) {
         previewTask?.cancel()
         previewTask = nil
         latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
-        latestWaveformLevels = Array(repeating: 0, count: 16)
+        if resetWaveform { latestWaveformLevels = Array(repeating: 0, count: 16) }
         onPreviewTranscript?(latestPreview)
     }
 
