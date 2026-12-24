@@ -558,12 +558,30 @@ struct ScribeCoordinatorTests {
                 #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
                 #expect(coordinator.activeProviderKind == nil && coordinator.reviewedHistoryDraft() == nil)
                 #expect(coordinator.literalTranscript == nil && !coordinator.canRefineReviewedDraft)
+                let original = try #require(coordinator.editableDraft)
+                #expect(coordinator.authorizeDraftEdit(baseVersionID: original.id))
+                #expect(coordinator.draftRevisionSession?.originalSpokenRequest.isEmpty == true)
+                let correction = "Nila, Friday is tentative for the pilot."
+                try coordinator.editReviewedDraft(correction, baseVersionID: original.id)
+                let edited = try #require(coordinator.editableDraft)
+                #expect(coordinator.comparisonOptions?.hasTranscript == false)
+                coordinator.toggleComparison(versionID: edited.id, source: .transcript)
+                #expect(coordinator.comparison == nil)
+                coordinator.toggleComparison(versionID: edited.id)
+                #expect(coordinator.comparison?.previous.map(\.text).joined() == recovered.text)
+                #expect(coordinator.comparison?.current.map(\.text).joined() == correction)
+                coordinator.undoRefinement()
+                #expect(coordinator.takeReviewedDraftForCopy() == recovered.text)
+                coordinator.restoreRevision(from: original.id, to: edited.id)
+                #expect(coordinator.takeReviewedDraftForCopy() == correction)
+                #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+                #expect(coordinator.reviewedHistoryDraft() == nil && coordinator.takeUnpolishedDraftForCopy() == nil)
                 // Only the intervening words-only note needed another recording.
                 #expect(fixture.context.captureCount == captures + 3 && fixture.audio.startCount == starts + 1)
                 #expect(await provider.requests.count == 1)
                 #expect(fixture.context.insertedTexts == ["Separate note."])
                 try await coordinator.insertReviewedResult()
-                #expect(fixture.context.insertedTexts == ["Separate note.", recovered.text])
+                #expect(fixture.context.insertedTexts == ["Separate note.", correction])
                 await coordinator.cancel()
                 return
             }
@@ -3006,6 +3024,26 @@ struct ScribeCoordinatorTests {
         coordinator.discardPausedDraft(requestID: notice.requestID)
         #expect(memory.heldID == nil && coordinator.state == .idle)
         #expect(memory.savedFacts.count == 1 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func recoveredEditCannotOutliveItsDocumentFacts() async throws {
+        let fixture = ScribeCoordinatorFixture(engine: StubScribeTranscriptionEngine(text: "Cadence, recover my draft."))
+        let memory = RecoverableMemorySpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation(mode: .savedMemory)
+        await coordinator.finishRecording()
+        let version = try #require(coordinator.editableDraft)
+        #expect(coordinator.authorizeDraftEdit(baseVersionID: version.id))
+        memory.savedFacts.removeAll()
+        #expect(throws: ScribeContextError.captureCleared) {
+            try coordinator.editReviewedDraft("Nila, please send an update.", baseVersionID: version.id)
+        }
+        #expect(coordinator.draftRevisionSession == nil && coordinator.takeReviewedDraftForCopy() == nil)
+        #expect(coordinator.failure == .memoryUnavailable && fixture.context.insertedTexts.isEmpty)
     }
 
     @Test

@@ -914,5 +914,11 @@ cannot open review. An intervening words-only note in the second document
 must insert once without consuming the paused draft. The menu action back
 in the original document must
 create a fresh capture, consume the menu entry and open review without
-another microphone start or writing request. Only an explicit Insert may deliver text. This does not verify live
+another microphone start or writing request. The recovered session begins
+with no transcript to compare. After an edit, the comparison must show the
+recovered draft and the corrected version. Undo and Redo must preserve the
+fact source. Only an explicit Insert may deliver the corrected version.
+Include `recoveredEditCannotOutliveItsDocumentFacts` in the filter to
+check that withdrawing a supporting fact between Edit and Save clears
+both versions and rejects the edit. This does not verify live
 window focus, button layout or physical microphone access.

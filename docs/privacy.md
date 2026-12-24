@@ -123,9 +123,10 @@ or insertion text through this mode.
 If a draft was paused, return to the original saved document before the
 deadline and say “Cadence, recover my draft” in **Memory only**. The same
 document, permission and fact checks apply. You can inspect the saved
-facts and explicitly copy or insert the existing draft. Neither recording
-appears as an alternate draft. Recovery makes no generation request and
-does not enable rewriting, screen context or history. A local speech
+facts, edit the recovered text locally and explicitly copy or insert the
+version you choose. Neither recording appears as an alternate draft.
+Recovery makes no generation request and does not enable voice refinement,
+screen context or history. A local speech
 model is still required. The next normal Compose recording uses your usual
 provider settings.
 
@@ -507,7 +508,10 @@ You can also say “Cadence, recover my draft” in Compose. All recovery paths
 check document identity, permissions, consent revision and exact facts again
 before restoring review. A different document receives
 no draft or source details. Recovery consumes the temporary copy and binds
-review to the new capture. Regenerating without facts keeps the prior recording
+review to the new capture. In the Compose notch, **Edit** creates a local
+version. **Show changes**, Undo and Redo work with the recovered draft and
+its edits. Saving checks the document and supporting facts again. Editing
+a name in the draft leaves the saved fact unchanged. Regenerating without facts keeps the prior recording
 out of transcript recovery, screen context and history. You can still review
 and explicitly copy or insert the regenerated draft. Disabling saved-fact
 use, forgetting the facts, quitting or reaching the time limit ends recovery.

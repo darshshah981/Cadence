@@ -241,9 +241,17 @@ final class ScribeCoordinator {
     }
     var canUndoRefinement: Bool { revisionNavigation?.previous != nil }
     private(set) var comparison: ScribeDraftComparison?
+    // A recovered result may be edited like a draft. Its original recording
+    // and recovery command must never become selectable versions.
+    private var permitsVersionReview: Bool {
+        !isPersistentMemoryCommandAction || (activeRequest?.intent == .compose
+            && activeRequest?.id == reviewedResult?.requestID
+            && draftRevisionSession?.originalSpokenRequest.isEmpty == true)
+    }
+
     var comparisonOptions: ScribeDraftComparison.Options? {
         guard case .reviewing(let result) = state, !isRefining, !insertionOutcomeUncertain,
-              !usesSelectedTextContext, !isPersistentMemoryCommandAction,
+              !usesSelectedTextContext, permitsVersionReview,
               let session = draftRevisionSession, session.origin.actionID == result.requestID,
               session.origin.captureID == activeCapture?.id,
               session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
@@ -273,7 +281,7 @@ final class ScribeCoordinator {
 
     var refinementUnavailableReason: String? {
         if recordingMode == .savedMemory {
-            return "Recovered locally. You can copy or insert this draft without a writing model."
+            return "Recovered locally. You can edit, copy or insert this draft without a writing model."
         }
         if usesSelectedTextContext { return "To revise selected text again, select it and start a new Compose request." }
         if activeMemoryDraftFacts != nil {
@@ -1681,7 +1689,7 @@ final class ScribeCoordinator {
     var editableDraft: ScribeDraftVersion? {
         guard case .reviewing(let result) = state, result == reviewedResult,
               !isStarting, !isRefining, !insertionOutcomeUncertain,
-              !isSelectedTextRewriteAction, !usesSelectedTextContext, !isPersistentMemoryCommandAction,
+              !isSelectedTextRewriteAction, !usesSelectedTextContext, permitsVersionReview,
               let session = draftRevisionSession, session.origin.actionID == result.requestID,
               session.origin.captureID == activeCapture?.id,
               session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
@@ -2075,14 +2083,22 @@ final class ScribeCoordinator {
     }
 
     private func startDraftRevisionSession(_ result: ScribeResult) {
-        guard let capture = activeCapture, let literalTranscript else { return }
+        guard let capture = activeCapture else { return }
+        let transcript: String
+        if isPersistentMemoryCommandAction {
+            guard activeRequest?.intent == .compose, activeRequest?.id == result.requestID else { return }
+            transcript = ""
+        } else {
+            guard let literalTranscript else { return }
+            transcript = literalTranscript
+        }
         draftRevisionStore = ScribeDraftRevisionStore()
         draftRevisionSession = draftRevisionStore.start(
             origin: .init(
                 actionID: result.requestID, captureID: capture.id, target: capture.target,
                 providerActionIdentity: activeProviderAction?.actionIdentity
             ),
-            originalSpokenRequest: literalTranscript, initialDraft: result.text,
+            originalSpokenRequest: transcript, initialDraft: result.text,
             transcriptOnly: isTranscriptOnly
         )
         revisionLiterals = draftRevisionSession.map { [$0.currentVersion.id: exactLiterals] } ?? [:]
