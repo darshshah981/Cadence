@@ -198,6 +198,7 @@ final class DomainKeyBackend: ScribePersistentMemorySecurityBackend, @unchecked 
     private var items: [String: Data] = [:]
     private var callCount = 0
     var calls: Int { lock.withLock { callCount } }
+    func simulateExternalKeyLoss() { lock.withLock { items.removeAll() } }
     private func identity(_ values: [String: Any]) -> String {
         (values[kSecAttrService as String] as? String ?? "") + ":" + (values[kSecAttrAccount as String] as? String ?? "")
     }

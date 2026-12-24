@@ -296,10 +296,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard let (store, access) = try? currentStoreAndAccess(
             actionID: actionID, capture: capture
         ) else { return nil }
-        let read = try store.read(for: access)
-        defer { store.releaseRead(read) }
-        try store.revalidateRead(read, for: access)
-        let facts = read.records.filter { $0.kind == .explicitUserFact }
+        let facts = try store.currentRecords(for: access).filter { $0.kind == .explicitUserFact }
         if ComposeSessionMemoryRelevance.needsClarification(facts, for: spokenRequest) {
             throw ComposeSessionMemoryContextError.ambiguousFollowUp
         }

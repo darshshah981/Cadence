@@ -316,3 +316,14 @@ The coordinator replay covers delayed progress, a jump and a rewind. There are e
 Run the headless suite with `--no-parallel --filter 'factBackedDeliveryCannotOutlive|persistentRevocationCallback|factForgottenDuringInsertionPreflight'`. The coordinator replay uses injected memory and a simulated posting adapter. It forgets a session fact or replaces a saved record with identical words and a new ID after the first batch or immediately after the final write. The previous coordinator reported success in all four changed cases. The revised coordinator stops further posting, disallows copying the invalid draft and avoids recording a successful choice. The active attempt owns the warning, so revocation before authorization can be distinguished from possible partial delivery.
 
 Production checks resolve the same permitted facts as review. This can require additional encrypted store reads for a long saved-fact draft. The simulation does not measure disk, Keychain or editor latency. The checks cannot retract events that already reached another app.
+
+### Saved facts during insertion
+
+Run `bash tools/ComposeHeadless/run.sh --memory-only --no-parallel` against a current Debug build. The two suites use temporary files, synthetic records and injected key providers. The paired measurement alternates order, discards one warmup pair and checks identical records on every call. Times below are microseconds from 40 pairs per size on one local Debug run.
+
+| Records | Existing leased median / p95 | Synchronous median / p95 |
+| ---: | ---: | ---: |
+| 1 | 484 / 551 | 444 / 506 |
+| 32 | 2272 / 2575 | 1673 / 1852 |
+
+The synchronous draft lookup authenticates and validates the manifest once per checkpoint. It rechecks policy, identity, retention, time and the key, then compares all encrypted bytes under the second file lock. Replacing the file even at the same revision rejects the read. No bytes are cached across checkpoints. Deferred consumers keep full manifest revalidation. These timings exclude production Keychain and editor access, relevance ranking and text delivery. They measure store overhead only.

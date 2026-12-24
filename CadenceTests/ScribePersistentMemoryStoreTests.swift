@@ -7,6 +7,66 @@ import Testing
 @MainActor
 struct ScribePersistentMemoryStoreTests {
     @Test
+    func immediateRecordsRejectConcurrentReplacementAndRevocation() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let files = PersistentMemoryTestFiles()
+        let store = fixture.makeStore(files: files)
+        let access = try fixture.access()
+        let record = fixture.record(for: access, expiresAt: fixture.now + 5)
+        try fixture.save(record, using: store, for: access)
+        let before = files.readCount
+        files.afterNextRead = {
+            // Re-encode the exact same valid manifest at the same revision.
+            let replacement = try fixture.rewriteManifest(Data(contentsOf: fixture.url)) { _ in }
+            try replacement.write(to: fixture.url, options: .atomic)
+        }
+        #expect(throws: ScribePersistentMemoryError.staleToken) { try store.currentRecords(for: access) }
+        #expect(files.readCount == before + 2)
+        #expect(try store.currentRecords(for: access) == [record])
+        files.afterNextRead = { fixture.policy.isEnabled = false }
+        #expect(throws: ScribePersistentMemoryError.staleToken) { try store.currentRecords(for: access) }
+        fixture.policy.isEnabled = true
+        files.afterNextRead = { fixture.now += 6 }
+        #expect(throws: ScribePersistentMemoryError.staleToken) { try store.currentRecords(for: access) }
+        #expect(try store.currentRecords(for: access).isEmpty)
+    }
+
+    @Test
+    func immediateRecordsMatchLeasedReadsAcrossInsertionCheckpoints() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let store = fixture.makeStore()
+        let access = try fixture.access()
+        func leased() throws -> [ScribeSessionMemoryRecord] {
+            let read = try store.read(for: access)
+            defer { store.releaseRead(read) }
+            try store.revalidateRead(read, for: access)
+            return read.records
+        }
+        for count in 1...32 {
+            try fixture.save(fixture.record("Synthetic fact number \(count)", for: access), using: store, for: access)
+            guard count == 1 || count == 32 else { continue }
+            let expected = try leased()
+            #expect(expected.count == count)
+            var samples = [[UInt64](), [UInt64]()]
+            for iteration in 0..<41 {
+                for index in [iteration % 2, 1 - iteration % 2] {
+                    let start = DispatchTime.now().uptimeNanoseconds
+                    let actual = try index == 0 ? leased() : store.currentRecords(for: access)
+                    let elapsed = DispatchTime.now().uptimeNanoseconds - start
+                    #expect(actual == expected)
+                    if iteration > 0 { samples[index].append(elapsed / 1_000) }
+                }
+            }
+            for (index, name) in ["leased", "immediate"].enumerated() {
+                let times = samples[index].sorted()
+                print("memory-check records=\(count) mode=\(name) median_us=\(times[19]) p95_us=\(times[37])")
+            }
+        }
+    }
+
+    @Test
     func maintenanceActivationPurgesExpiredCiphertextAndInvalidatesPendingWork() async throws {
         let fixture = PersistentMemoryFixture()
         defer { fixture.removeFiles() }
@@ -58,12 +118,17 @@ struct ScribePersistentMemoryStoreTests {
         #expect(reopenedDomain == domain)
         #expect(try reopenedOwner.create(authority: .confirmedByUser) == domain)
         let reopenedKeys = try reopenedOwner.makeKeyStore(for: reopenedDomain, backend: backend)
+        let files = PersistentMemoryTestFiles()
         let reopenedStore = ScribePersistentMemoryStore(url: reopenedDomain.storeURL, keyProvider: reopenedKeys,
             identityResolver: fixture.resolver, policy: { fixture.policy },
-            permissions: { fixture.permissions }, clock: { fixture.now })
+            permissions: { fixture.permissions }, clock: { fixture.now }, fileAccess: files)
         #expect(try reopenedStore.read(for: access).records == [record])
         #expect(try Data(contentsOf: domain.storeURL) == bytes)
         #expect(try Data(contentsOf: owner.namespaceURL) == namespaceBytes)
+        files.afterNextRead = { backend.simulateExternalKeyLoss() }
+        #expect(throws: ScribePersistentMemoryError.keyUnavailable) {
+            try reopenedStore.currentRecords(for: access)
+        }
         fixture.policy.isEnabled = false
         let callsBeforeDeniedRead = backend.calls
         #expect(throws: ScribeContextPolicyRejection.disabled) { try reopenedStore.read(for: access) }
@@ -523,12 +588,17 @@ private struct PersistentMemoryTestKey: ScribePersistentMemoryKeyProviding {
 private final class PersistentMemoryTestFiles: ScribePersistentMemoryFileAccess {
     let system = SystemScribePersistentMemoryFileAccess()
     var failWrite = false
+    var afterNextRead: (() throws -> Void)?
     var readCount = 0
     var writeCount = 0
     func withExclusiveLock<T>(at url: URL, _ operation: () throws -> T) throws -> T { try system.withExclusiveLock(at: url, operation) }
     func read(at url: URL, maximumBytes: Int) throws -> Data? {
         readCount += 1
-        return try system.read(at: url, maximumBytes: maximumBytes)
+        let data = try system.read(at: url, maximumBytes: maximumBytes)
+        let callback = afterNextRead
+        afterNextRead = nil
+        try callback?()
+        return data
     }
     func writeAtomically(_ data: Data, to url: URL) throws {
         writeCount += 1

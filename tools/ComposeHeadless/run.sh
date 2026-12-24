@@ -18,7 +18,10 @@ if [[ ! -f "$library" ]] || [[ -n "$(find Cadence -name '*.swift' -newer "$libra
 fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-headless.XXXXXX")"
 trap 'rm -f "$work/runner" "$work/results.log"; rmdir "$work"' EXIT
-if [[ "${1:-}" == "--meeting-only" ]]; then
+if [[ "${1:-}" == "--memory-only" ]]; then
+  suites=(CadenceTests/ScribePersistentMemoryDomainStoreTests.swift CadenceTests/ScribePersistentMemoryStoreTests.swift)
+  shift
+elif [[ "${1:-}" == "--meeting-only" ]]; then
   suites=(CadenceTests/MeetingFollowUpTests.swift)
   shift
 elif [[ "${1:-}" == "--dictation-only" ]]; then
@@ -35,6 +38,7 @@ else
     CadenceTests/ComposeSelectedTextContextTests.swift
     CadenceTests/ScribeCoordinatorTests.swift
     CadenceTests/ScribePersistentMemoryDomainStoreTests.swift
+    CadenceTests/ScribePersistentMemoryStoreTests.swift
     CadenceTests/FixedOriginScribeProviderTests.swift
     CadenceTests/ScribeProviderConnectionManagerTests.swift
     CadenceTests/U5TestFixtures.swift

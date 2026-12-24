@@ -129,12 +129,26 @@ final class ScribePersistentMemoryStore {
     /// Returns only the verified scope. The receipt must be revalidated before
     /// values are consumed at a later async boundary; egress needs its own grant.
     func read(for access: ScribeSessionMemoryAccess) throws -> ScribePersistentMemoryRead {
+        try readSnapshot(for: access).result
+    }
+
+    /// Only synchronous consumers may reuse the authenticated envelope. Never
+    /// keep file bytes in a lease, across a suspension, or between insertion batches.
+    func currentRecords(for access: ScribeSessionMemoryAccess) throws -> [ScribeSessionMemoryRecord] {
+        let snapshot = try readSnapshot(for: access)
+        defer { releaseRead(snapshot.result) }
+        try revalidateRead(snapshot.result, for: access, authenticatedBytes: snapshot.bytes)
+        return snapshot.result.records
+    }
+
+    private func readSnapshot(for access: ScribeSessionMemoryAccess) throws
+        -> (result: ScribePersistentMemoryRead, bytes: Data?) {
         let environment = try currentEnvironment()
         try validate(access)
         try checkPendingCapacity()
         let authorization = try authorize(.init(action: access.contextAction, operation: .capture(.persistentMemory)), environment)
         return try files.withExclusiveLock(at: url) {
-            let (manifest, key) = try loadManifest()
+            let (manifest, key, bytes) = try loadSnapshot()
             let matching = manifest.records.filter {
                 $0.scopeKey == access.conversation.memoryKey && $0.createdAt <= environment.now && $0.expiresAt > environment.now
             }.sorted { $0.createdAt == $1.createdAt ? $0.id.uuidString < $1.id.uuidString : $0.createdAt > $1.createdAt }
@@ -147,11 +161,16 @@ final class ScribePersistentMemoryStore {
             readLeases[result.token.id] = .init(result: result, access: access, authorization: authorization,
                                                keyFingerprint: fingerprint(key),
                                                deadline: environment.now.addingTimeInterval(limits.operationLifetime))
-            return result
+            return (result, bytes)
         }
     }
 
     func revalidateRead(_ result: ScribePersistentMemoryRead, for access: ScribeSessionMemoryAccess) throws {
+        try revalidateRead(result, for: access, authenticatedBytes: nil)
+    }
+
+    private func revalidateRead(_ result: ScribePersistentMemoryRead, for access: ScribeSessionMemoryAccess,
+                                authenticatedBytes: Data?) throws {
         let environment = try currentEnvironment()
         guard let lease = readLeases[result.token.id], lease.result == result, lease.access == access,
               result.token.storeIncarnation == incarnation else { throw ScribePersistentMemoryError.staleToken }
@@ -162,6 +181,14 @@ final class ScribePersistentMemoryStore {
             _ = try retentionAuthorization(record, access: access, environment: environment)
         }
         try files.withExclusiveLock(at: url) {
+            if let authenticatedBytes {
+                // Same key and exact bytes imply the same verified store ID and
+                // revision. Reject even a replacement with an equal revision.
+                guard try fingerprint(key()) == lease.keyFingerprint,
+                      try files.read(at: url, maximumBytes: limits.maximumFileBytes) == authenticatedBytes
+                else { throw ScribePersistentMemoryError.staleToken }
+                return
+            }
             let (manifest, key) = try loadManifest()
             guard fingerprint(key) == lease.keyFingerprint else { throw ScribePersistentMemoryError.staleToken }
             try validate(result.token, against: manifest)
@@ -297,10 +324,15 @@ final class ScribePersistentMemoryStore {
     /// Validate the full existing file before every mutation. Corruption or an
     /// unavailable key never falls back to replacing the store with empty data.
     private func loadManifest() throws -> (Manifest, SymmetricKey) {
+        let (manifest, key, _) = try loadSnapshot()
+        return (manifest, key)
+    }
+
+    private func loadSnapshot() throws -> (Manifest, SymmetricKey, Data?) {
         let key = try key()
         guard let data = try files.read(at: url, maximumBytes: limits.maximumFileBytes) else {
             guard !hasObservedFile else { throw ScribePersistentMemoryError.staleToken }
-            return (.init(schemaVersion: Self.schema, storeID: emptyStoreID, revision: 0, records: [], supersededRecordIDs: []), key)
+            return (.init(schemaVersion: Self.schema, storeID: emptyStoreID, revision: 0, records: [], supersededRecordIDs: []), key, nil)
         }
         let envelope: ScribePersistentMemoryEnvelope
         do { envelope = try JSONDecoder().decode(ScribePersistentMemoryEnvelope.self, from: data) }
@@ -318,7 +350,7 @@ final class ScribePersistentMemoryStore {
         guard manifest.schemaVersion == Self.schema else { throw ScribePersistentMemoryError.unknownSchema }
         try validateManifest(manifest)
         hasObservedFile = true
-        return (manifest, key)
+        return (manifest, key, data)
     }
 
     private func validateManifest(_ manifest: Manifest) throws {
