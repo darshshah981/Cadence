@@ -5,11 +5,14 @@ import Foundation
 enum MeetingAudioStoreError: LocalizedError {
     case missingRecording(String)
     case unsupportedAudioFormat
+    case incompleteRecording
 
     var errorDescription: String? {
         switch self {
         case .missingRecording:
             return "Cadence could not find the saved meeting audio."
+        case .incompleteRecording:
+            return "The saved audio appears incomplete. Cadence kept the existing transcript and audio."
         case .unsupportedAudioFormat:
             return "Cadence could not read the saved meeting audio."
         }
@@ -24,9 +27,25 @@ struct MeetingRecoveryScanResult: Equatable, Sendable {
 final class MeetingCaptureChunkQueue: @unchecked Sendable {
     private let lock = NSLock()
     private var tail: Task<Void, Never>?
+    private var sealed = false
+
+    // The writer yields in file order. If recognition falls behind, keep
+    // a continuous prefix and leave the complete file for the final pass.
+    struct LiveChunk: Sendable { let audio: AudioChunk; let level: Double }
+    private let live = AsyncStream.makeStream(of: LiveChunk.self, bufferingPolicy: .bufferingOldest(256))
+    var liveChunks: AsyncStream<LiveChunk> { live.stream }
+
+    func offerForTranscription(_ audio: AudioChunk, level: Double) -> Bool {
+        if case .dropped = live.continuation.yield(.init(audio: audio, level: level)) {
+            live.continuation.finish()
+            return false
+        }
+        return true
+    }
 
     func enqueue(_ operation: @escaping @Sendable () async -> Void) {
         lock.withLock {
+            guard !sealed else { return }
             let previous = tail
             tail = Task {
                 await previous?.value
@@ -36,8 +55,12 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
     }
 
     func drain() async {
-        let pending = lock.withLock { tail }
+        let pending = lock.withLock {
+            sealed = true
+            return tail
+        }
         await pending?.value
+        live.continuation.finish()
     }
 }
 
@@ -77,6 +100,17 @@ final class MeetingAudioStore {
         directoryURL.appendingPathComponent(recording.fileName, isDirectory: false)
     }
 
+    // Metadata can outlive a move or restore. Never follow a link or accept
+    // a nested path when opening or deleting a saved recording.
+    func regularAudioURL(fileName: String) -> URL? {
+        guard !fileName.isEmpty, fileName == (fileName as NSString).lastPathComponent,
+              (fileName as NSString).pathExtension.lowercased() == "caf" else { return nil }
+        let url = directoryURL.appendingPathComponent(fileName, isDirectory: false)
+        guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
+              values.isRegularFile == true, values.isSymbolicLink == false else { return nil }
+        return url
+    }
+
     func hasUsableAudio(for recording: MeetingAudioRecordingMetadata) -> Bool {
         hasUsableAudio(fileName: recording.fileName)
     }
@@ -86,8 +120,8 @@ final class MeetingAudioStore {
     }
 
     private func hasUsableAudio(fileName: String) -> Bool {
-        let url = directoryURL.appendingPathComponent(fileName, isDirectory: false)
-        guard let audioFile = try? AVAudioFile(forReading: url) else { return false }
+        guard let url = regularAudioURL(fileName: fileName),
+              let audioFile = try? AVAudioFile(forReading: url) else { return false }
         return audioFile.length > 0
     }
 
@@ -139,7 +173,9 @@ final class MeetingAudioStore {
 
     @discardableResult
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) -> Bool {
+        guard Self.parseRecordingFileName(orphan.fileName) == orphan else { return false }
         let url = directoryURL.appendingPathComponent(orphan.fileName, isDirectory: false)
+        if fileManager.fileExists(atPath: url.path), regularAudioURL(fileName: orphan.fileName) == nil { return false }
         do {
             try fileManager.removeItem(at: url)
             return true
@@ -154,6 +190,7 @@ final class MeetingAudioStore {
     /// UUID strings are 36 characters, so the stem is exactly 73 characters
     /// (36 + "-" + 36); positions are fixed rather than split on "-".
     static func parseRecordingFileName(_ fileName: String) -> OrphanedMeetingRecording? {
+        guard fileName.hasSuffix(".caf"), fileName == (fileName as NSString).lastPathComponent else { return nil }
         let stem = (fileName as NSString).deletingPathExtension
         guard stem.count == 73 else { return nil }
         let noteIDString = String(stem.prefix(36))
@@ -169,7 +206,10 @@ final class MeetingAudioStore {
 
     func deleteRecordings(for note: MeetingNote) {
         for recording in note.effectiveAudioRecordings {
-            try? fileManager.removeItem(at: fileURL(for: recording))
+            guard let descriptor = Self.parseRecordingFileName(recording.fileName),
+                  descriptor.noteID == note.id, descriptor.recordingID == recording.id,
+                  let url = regularAudioURL(fileName: recording.fileName) else { continue }
+            try? fileManager.removeItem(at: url)
         }
     }
 
@@ -209,6 +249,7 @@ actor MeetingAudioRecorder {
     private var speechDetected = false
     private var peakLevel = 0.0
     private var didFinish = false
+    private var interruptedWrite = false
     private let removeFile: @Sendable (URL) throws -> Void
 
     init(
@@ -230,15 +271,17 @@ actor MeetingAudioRecorder {
     }
 
     func append(_ chunk: AudioChunk, level: Double) throws {
-        guard !didFinish, let audioFile else { return }
-        let frameCount = min(chunk.frameCount, chunk.samples.count)
-        guard frameCount > 0,
+        guard !didFinish, !interruptedWrite, let audioFile, chunk.frameCount > 0 else { return }
+        let frameCount = chunk.frameCount
+        guard frameCount <= chunk.samples.count, frameCount <= Int(UInt32.max),
+              chunk.sampleRate == format.sampleRate,
               let buffer = AVAudioPCMBuffer(
                 pcmFormat: format,
                 frameCapacity: AVAudioFrameCount(frameCount)
               ),
               let channelData = buffer.floatChannelData?[0] else {
-            return
+            interruptedWrite = true
+            throw MeetingAudioStoreError.incompleteRecording
         }
 
         buffer.frameLength = AVAudioFrameCount(frameCount)
@@ -246,7 +289,12 @@ actor MeetingAudioRecorder {
             guard let baseAddress = samples.baseAddress else { return }
             channelData.update(from: baseAddress, count: frameCount)
         }
-        try audioFile.write(from: buffer)
+        do { try audioFile.write(from: buffer) }
+        catch {
+            // Do not bridge a gap and silently shift all subsequent citations.
+            interruptedWrite = true
+            throw MeetingAudioStoreError.incompleteRecording
+        }
 
         self.frameCount += frameCount
         peakLevel = max(peakLevel, level)
@@ -259,7 +307,15 @@ actor MeetingAudioRecorder {
     func finish(fallbackMetrics: AudioCaptureSessionMetrics?) -> MeetingAudioRecordingMetadata {
         didFinish = true
         audioFile = nil
-        return makeMetadata(fallbackMetrics: fallbackMetrics)
+        var result = makeMetadata(fallbackMetrics: fallbackMetrics)
+        if interruptedWrite {
+            result.state = .finalizationFailed
+            result.hasAudioWriteGap = true
+            result.frameCount = frameCount
+            result.duration = Double(frameCount) / format.sampleRate
+            result.speechFrameCount = min(result.speechFrameCount, frameCount)
+        }
+        return result
     }
 
     /// Closes a recorder after capture startup failed. Any frames already written
@@ -269,6 +325,7 @@ actor MeetingAudioRecorder {
     func finishAfterCaptureStartFailure() throws -> MeetingAudioRecordingMetadata? {
         didFinish = true
         audioFile = nil
+        if interruptedWrite { return finish(fallbackMetrics: nil) }
         guard frameCount > 0 else {
             try removeFile(fileURL)
             return nil

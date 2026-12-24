@@ -332,13 +332,15 @@ final class AppModel: ObservableObject {
     private var transcriptionConfigurationTask: Task<Void, Never>?
     private var lastTrackedCorrectionTranscriptID: UUID?
     private var lastTrackedCorrectionSessionID: String?
-    private var meetingMicrophoneCaptureActive = false
-    private var meetingSystemAudioCaptureActive = false
+    @Published private var meetingMicrophoneCaptureActive = false
+    @Published private var meetingSystemAudioCaptureActive = false
     private var activeMeetingCaptureNoteID: UUID?
     private var activeMeetingRecordingID: UUID?
     private var activeMeetingAudioRecorder: MeetingAudioRecorder?
     private var activeMeetingCaptureChunkQueue: MeetingCaptureChunkQueue?
     @Published private var activeMeetingCaptureStartedAt: Date?
+    private var meetingLiveWorker: Task<Void, Never>?
+    private var meetingCaptureStartTask: Task<Void, Never>?
     private var meetingCaptureStopTask: Task<Void, Never>?
     private var meetingVoiceSessionLease: VoiceSessionLease?
     private var calendarDetectionTimer: Timer?
@@ -1069,7 +1071,7 @@ final class AppModel: ObservableObject {
     }
 
     var isActivelyRecording: Bool {
-        if checkingMicrophone || endingRecordingID != nil { return true }
+        if checkingMicrophone || endingRecordingID != nil || meetingMicrophoneCaptureActive || meetingSystemAudioCaptureActive { return true }
         if case .listening = scribeState { return true }
         return state == .listening || meetingCaptureSession?.phase == .recording
     }
@@ -1638,6 +1640,10 @@ final class AppModel: ObservableObject {
 
     /// User-triggered discard of an unrecoverable orphaned recording.
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
+        guard recoverableOrphanedRecordings.contains(orphan), activeMeetingRecordingID != orphan.id,
+              !meetingNotes.contains(where: { note in
+                  note.effectiveAudioRecordings.contains { $0.id == orphan.id || $0.fileName == orphan.fileName }
+              }) else { return }
         if meetingAudioStore.discardOrphanedRecording(orphan) {
             var acknowledged = OrphanRecordingAcknowledgements.load(
                 defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
@@ -1979,7 +1985,7 @@ final class AppModel: ObservableObject {
     }
 
     func setMeetingCaptureSource(_ source: MeetingCaptureSource) {
-        guard meetingCaptureSource != source else { return }
+        guard meetingCaptureSource != source, activeMeetingRecordingID == nil else { return }
         guard !systemAudioCaptureState.isCaptureBusy else { return }
         meetingCaptureSource = source
         defaults.set(source.rawValue, forKey: PreferenceKey.meetingCaptureSource)
@@ -2000,10 +2006,8 @@ final class AppModel: ObservableObject {
     }
 
     func toggleMeetingCaptureForSelectedMeeting() {
-        if systemAudioCaptureState.isCapturing || systemAudioCaptureState == .stopping {
+        if activeMeetingRecordingID != nil || systemAudioCaptureState.isCaptureBusy {
             stopMeetingCapture()
-        } else if systemAudioCaptureState == .starting {
-            return
         } else {
             startMeetingCaptureForSelectedMeeting()
         }
@@ -2020,8 +2024,8 @@ final class AppModel: ObservableObject {
 
     func startMeetingCaptureForSelectedMeeting() {
         guard featureFlags.granolaEnabled else { return }
-        guard meetingCaptureStopTask == nil else { return }
-        guard !systemAudioCaptureState.isCaptureBusy else { return }
+        guard meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
+              activeMeetingRecordingID == nil, !systemAudioCaptureState.isCaptureBusy else { return }
         if selectedMeetingNoteID == nil {
             _ = createMeetingNote(openWindow: false)
         }
@@ -2092,36 +2096,60 @@ final class AppModel: ObservableObject {
             state: .liveDraft,
             message: "Recording live draft"
         )
+        let liveChunks = chunkQueue.liveChunks
+        let liveWorker = Task { @MainActor [weak self] in
+            for await frame in liveChunks {
+                guard !Task.isCancelled else { return }
+                do {
+                    let segments = try await transcriptionService.append(frame.audio, level: frame.level)
+                    guard !Task.isCancelled else { return }
+                    self?.appendMeetingTranscriptSegments(
+                        segments, noteID: targetNoteID, source: captureSource,
+                        origin: .liveDraft, recordingID: recordingID
+                    )
+                } catch {
+                    guard !Task.isCancelled else { return }
+                    self?.handleMeetingTranscriptionError(error)
+                }
+            }
+        }
+        meetingLiveWorker = liveWorker
         let chunkHandler = makeMeetingCaptureChunkHandler(
             noteID: targetNoteID,
-            source: captureSource,
-            service: transcriptionService,
             recorder: audioRecorder,
             recordingID: recordingID,
             queue: chunkQueue
         )
         analytics.track("meeting_capture_started", properties: ["source": .string(meetingCaptureSource.rawValue)])
 
-        Task { @MainActor [weak self] in
+        meetingCaptureStartTask = Task { @MainActor [weak self] in
             guard let self else { return }
+            defer { self.meetingCaptureStartTask = nil }
             do {
-                try await self.meetingTranscriptionService.start(
+                try Task.checkCancellation()
+                try await transcriptionService.start(
                     configuration: Self.meetingCaptureTranscriptionConfiguration(from: self.transcriptionConfiguration)
                 )
-                if self.meetingCaptureSource.requiresMicrophone {
+                try Task.checkCancellation()
+                if captureSource.requiresMicrophone {
                     try self.meetingMicrophoneCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingMicrophoneCaptureActive = true
                 }
-
-                if self.meetingCaptureSource.requiresScreenRecording {
+                if captureSource.requiresScreenRecording {
                     try await self.systemAudioCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingSystemAudioCaptureActive = true
                 }
+                try Task.checkCancellation()
                 self.systemAudioCaptureState = .capturing
                 self.lastError = nil
             } catch {
+                // Stop owns the only teardown once it has claimed this start.
+                guard !Task.isCancelled else { return }
                 _ = await self.stopActiveMeetingCaptureServices()
                 await chunkQueue.drain()
+                liveWorker.cancel()
+                self.meetingLiveWorker = nil
+                self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
                 await transcriptionService.cancel()
                 do {
                     let preservedRecording = try await audioRecorder.finishAfterCaptureStartFailure()
@@ -2175,16 +2203,27 @@ final class AppModel: ObservableObject {
             activeMeetingCaptureNoteID != nil ||
             meetingMicrophoneCaptureActive ||
             meetingSystemAudioCaptureActive else { return }
+        let starting = meetingCaptureStartTask
+        starting?.cancel()
+        // Stop the mic immediately even if ScreenCaptureKit is still starting.
+        if starting != nil, meetingMicrophoneCaptureActive {
+            _ = meetingMicrophoneCaptureService.stopCapture()
+            meetingMicrophoneCaptureActive = false
+        }
         systemAudioCaptureState = .stopping
         systemAudioCaptureLevel = 0
         analytics.track("meeting_capture_stopped", properties: ["source": .string(meetingCaptureSource.rawValue)])
         meetingCaptureStopTask = Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.meetingCaptureStopTask = nil }
+            await starting?.value
+            guard self.activeMeetingRecordingID != nil else { return }
             let noteID = self.activeMeetingCaptureNoteID
             let recordingID = self.activeMeetingRecordingID
             let recorder = self.activeMeetingAudioRecorder
             let chunkQueue = self.activeMeetingCaptureChunkQueue
+            let liveWorker = self.meetingLiveWorker
+            self.meetingLiveWorker = nil
             let source = self.meetingCaptureSource
             let service = self.meetingTranscriptionService
             self.systemAudioCaptureLevel = 0
@@ -2193,7 +2232,19 @@ final class AppModel: ObservableObject {
             await chunkQueue?.drain()
             self.systemAudioCapturedFrameCount = metrics.frameCount
             var recording = await recorder?.finish(fallbackMetrics: metrics)
-            recording?.state = .recorded
+            if recording?.state != .finalizationFailed { recording?.state = .recorded }
+            if starting != nil, let recorder, let noteID, let recordingID,
+               recording?.frameCount == 0 {
+                do {
+                    recording = try await recorder.finishAfterCaptureStartFailure()
+                    if recording == nil {
+                        self.removeEmptyMeetingRecordingLedger(recordingID: recordingID, noteID: noteID)
+                    }
+                } catch {
+                    self.lastError = "The empty recording could not be removed. Its recovery information was kept."
+                    recording?.state = .finalizationFailed
+                }
+            }
 
             if self.meetingTranscriptionService === service {
                 self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
@@ -2205,24 +2256,32 @@ final class AppModel: ObservableObject {
             self.activeMeetingCaptureStartedAt = nil
             self.systemAudioCaptureState = .idle
 
-            if let noteID, let recording {
+            if let noteID, var recording {
+                let interrupted = recording.state == .finalizationFailed
+                if !interrupted { recording.state = .finalizing }
                 self.appendMeetingAudioRecording(recording, noteID: noteID)
                 self.updateMeetingTranscriptState(
                     noteID: noteID,
-                    state: .finalizing,
-                    message: "Creating final transcript from saved audio"
+                    state: interrupted ? .finalizationFailed : .finalizing,
+                    message: interrupted ? "Audio saving was interrupted. Check the live draft before using it."
+                        : "Creating final transcript from saved audio"
                 )
             }
 
+            if recording == nil {
+                liveWorker?.cancel()
+                await service.cancel()
+                return
+            }
             _ = await self.finalizeMeetingTranscription(
-                for: noteID,
+                for: noteID, liveWorker: liveWorker,
                 source: source,
                 service: service,
                 recordingID: recordingID,
                 origin: .liveDraft
             )
 
-            if let noteID, let recording {
+            if let noteID, let recording, recording.state != .finalizationFailed {
                 await self.runFinalTranscriptionPass(
                     noteID: noteID,
                     recording: recording
@@ -2241,7 +2300,8 @@ final class AppModel: ObservableObject {
     func retryFinalTranscriptionPass(noteID: UUID, recordingID: UUID) {
         guard let note = meetingNotes.first(where: { $0.id == noteID }),
               let recording = note.effectiveAudioRecordings.first(where: { $0.id == recordingID }),
-              recording.effectiveState != .finalizing else {
+              recording.hasAudioWriteGap != true, recording.effectiveState != .recording, recording.effectiveState != .finalizing,
+              activeMeetingRecordingID != recordingID, meetingCaptureStopTask == nil else {
             return
         }
         setMeetingRecordingState(.finalizing, recordingID: recordingID, noteID: noteID)
@@ -2780,21 +2840,28 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    func exportTranscriptHistory() {
+    func exportTranscriptHistory(includeOriginals: Bool = true) {
         guard !transcriptHistory.isEmpty else { return }
+        let revision = transcriptHistoryRevision
 
         let panel = NSSavePanel()
         if let markdownType = UTType(filenameExtension: "md") {
             panel.allowedContentTypes = [markdownType]
         }
         panel.nameFieldStringValue = "Cadence-Dictation-History.md"
-        panel.message = "This export is saved only where you choose. Cadence does not upload it."
+        panel.message = includeOriginals
+            ? "Includes original Compose dictation and final text. Choose a private location."
+            : "Includes saved results without separate Compose originals. Choose a private location."
         panel.canCreateDirectories = true
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
+        guard revision == transcriptHistoryRevision else {
+            lastError = "History changed while the save panel was open. Review the current entries and export again."
+            return
+        }
         do {
-            try TranscriptHistoryMarkdownFormatter.markdown(for: transcriptHistory)
+            try TranscriptHistoryMarkdownFormatter.markdown(for: transcriptHistory, includeOriginals: includeOriginals)
                 .write(to: url, atomically: true, encoding: .utf8)
             lastError = nil
         } catch {
@@ -4442,10 +4509,12 @@ final class AppModel: ObservableObject {
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.scribeCoordinator.cancel()
+            let cancelledRevision = self.scribeCoordinator.presentationRevision
             try? await Task.sleep(for: .milliseconds(500))
+            guard self.scribeCoordinator.presentationRevision == cancelledRevision,
+                  case .cancelled = self.scribeState else { return }
             let discardedComposedDraft = self.hidesHUDForComposedDraftDiscard
             self.hidesHUDForComposedDraftDiscard = false
-            guard case .cancelled = self.scribeState else { return }
             self.scribeState = .idle
             self.scribePanelWindowController.close()
             self.scribeNotchWindowController.close()
@@ -4460,14 +4529,18 @@ final class AppModel: ObservableObject {
             showScribe()
             return
         }
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            await self?.scribeCoordinator.retryGeneration()
+            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
+            await self.scribeCoordinator.retryGeneration()
         }
     }
 
     private func insertScribeResult() {
+        let requestID = scribeCoordinator.activeRequestID
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
             let historyDraft = self.scribeCoordinator.reviewedHistoryDraft()
             do {
                 try await self.scribeCoordinator.insertReviewedResult()
@@ -4475,20 +4548,24 @@ final class AppModel: ObservableObject {
                     self.appendComposeDraftToHistory(historyDraft)
                 }
             } catch let error as ScribeContextError {
+                guard self.scribeCoordinator.activeRequestID == requestID else { return }
                 self.updateScribePresentation(
                     self.scribeState,
                     failureMessageOverride: self.scribeCoordinator.failure == .memoryUnavailable
                         ? nil : error.userMessage
                 )
             } catch {
+                guard self.scribeCoordinator.activeRequestID == requestID else { return }
                 self.lastError = "Cadence could not safely insert that draft. Copy it instead."
             }
         }
     }
 
     private func insertUnpolishedScribeResult() {
+        let requestID = scribeCoordinator.activeRequestID
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
             let historyDraft = self.scribeCoordinator.unpolishedHistoryDraft()
             do {
                 try await self.scribeCoordinator.insertUnpolishedResult()
@@ -4496,11 +4573,13 @@ final class AppModel: ObservableObject {
                     self.appendComposeDraftToHistory(historyDraft)
                 }
             } catch let error as ScribeContextError {
+                guard self.scribeCoordinator.activeRequestID == requestID else { return }
                 self.updateScribePresentation(
                     self.scribeState,
                     failureMessageOverride: error.userMessage
                 )
             } catch {
+                guard self.scribeCoordinator.activeRequestID == requestID else { return }
                 self.lastError = "Cadence could not safely insert the unpolished dictation. Copy it instead."
             }
         }
@@ -4528,9 +4607,11 @@ final class AppModel: ObservableObject {
         }
         let historyPermit = historyRetention.permit
         isScribeReRecording = true
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
             guard let self else { return }
             defer { self.isScribeReRecording = false }
+            guard self.scribeCoordinator.presentationRevision == revision else { return }
             self.activeScribeTriggerMode = .tapToStartStop
             self.scribeShortcutReleasePending = false
             do {
@@ -4562,20 +4643,24 @@ final class AppModel: ObservableObject {
 
     private func refineScribeDraft() {
         guard scribeCoordinator.canRefineReviewedDraft else { return }
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
             let currentPermissions = await ScribePermissionGate.evaluate(using: self.permissionsService)
+            guard self.scribeCoordinator.presentationRevision == revision else { return }
             if self.permissions != currentPermissions {
                 self.permissions = currentPermissions
             }
-            guard self.scribeCoordinator.canRefineReviewedDraft else { return }
+            guard self.scribeCoordinator.presentationRevision == revision,
+                  self.scribeCoordinator.canRefineReviewedDraft else { return }
             guard currentPermissions.microphoneGranted else {
                 self.presentScribeRefinementFailure("Allow microphone access in Cadence settings to refine this draft. Your previous draft is still here.")
                 return
             }
             do {
                 try await self.scribeTranscriptionEngine.updateConfiguration(self.transcriptionConfiguration)
-                guard self.scribeCoordinator.canRefineReviewedDraft else { return }
+                guard self.scribeCoordinator.presentationRevision == revision,
+                  self.scribeCoordinator.canRefineReviewedDraft else { return }
                 self.activeScribeTriggerMode = .tapToStartStop
                 self.scribeShortcutReleasePending = false
                 try await self.scribeCoordinator.beginRefinement()
@@ -4610,8 +4695,10 @@ final class AppModel: ObservableObject {
         guard scribeCoordinator.isRefining else { return }
         activeScribeTriggerMode = nil
         scribeShortcutReleasePending = false
+        let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            await self?.scribeCoordinator.cancelRefinement()
+            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
+            await self.scribeCoordinator.cancelRefinement()
         }
     }
 
@@ -5891,18 +5978,32 @@ final class AppModel: ObservableObject {
         noteID: UUID,
         recording: MeetingAudioRecordingMetadata
     ) async {
+        func stillOwnsRecording() -> Bool {
+            guard let note = meetingNotes.first(where: { $0.id == noteID }) else { return false }
+            let matches = note.effectiveAudioRecordings.filter { $0.id == recording.id }
+            guard matches.count == 1, let current = matches.first else { return false }
+            return current.fileName == recording.fileName && current.createdAt == recording.createdAt
+                && current.source == recording.source && current.effectiveState == .finalizing
+        }
         setMeetingRecordingState(.finalizing, recordingID: recording.id, noteID: noteID)
+        guard stillOwnsRecording() else { return }
         do {
+            if let descriptor = MeetingAudioStore.parseRecordingFileName(recording.fileName),
+               descriptor.noteID != noteID || descriptor.recordingID != recording.id {
+                throw MeetingAudioStoreError.unsupportedAudioFormat
+            }
             let finalSegments = try await meetingFinalTranscriptionService.transcribe(
                 recording: recording,
                 configuration: Self.meetingCaptureTranscriptionConfiguration(from: transcriptionConfiguration)
             )
+            guard stillOwnsRecording() else { return }
             guard applyFinalTranscriptSegments(finalSegments, noteID: noteID, recordingID: recording.id) else {
                 throw WhisperEngineError.noTranscript
             }
             generateSummary(for: noteID, preserveSelection: true)
             analytics.track("meeting_final_transcription_completed")
         } catch {
+            guard stillOwnsRecording() else { return }
             setMeetingRecordingState(.finalizationFailed, recordingID: recording.id, noteID: noteID)
             updateMeetingTranscriptState(
                 noteID: noteID,
@@ -5939,41 +6040,33 @@ final class AppModel: ObservableObject {
 
     private func makeMeetingCaptureChunkHandler(
         noteID: UUID,
-        source: MeetingCaptureSource,
-        service: MeetingRollingTranscriptionService,
         recorder: MeetingAudioRecorder,
         recordingID: UUID,
         queue: MeetingCaptureChunkQueue
     ) -> @Sendable (AudioChunk, Double) -> Void {
-        { [weak self, service, recorder, queue] chunk, level in
-            queue.enqueue { [weak self, recorder] in
-                await self?.recordMeetingCaptureProgress(chunk, level: level, noteID: noteID)
+        { [weak self, recorder, queue] chunk, level in
+            queue.enqueue { [weak self, recorder, weak queue] in
                 do {
                     try await recorder.append(chunk, level: level)
                 } catch {
                     await self?.handleMeetingAudioRecordingError(error, noteID: noteID)
                 }
-            }
-
-            Task { [weak self, service] in
-                do {
-                    let segments = try await service.append(chunk, level: level)
-                    await self?.appendMeetingTranscriptSegments(
-                        segments,
-                        noteID: noteID,
-                        source: source,
-                        origin: .liveDraft,
-                        recordingID: recordingID
-                    )
-                } catch {
-                    await self?.handleMeetingTranscriptionError(error)
-                }
+                let overflow = queue?.offerForTranscription(chunk, level: level) == false
+                await self?.recordMeetingCaptureProgress(
+                    chunk, level: level, noteID: noteID, recordingID: recordingID, overflow: overflow
+                )
             }
         }
     }
 
-    private func recordMeetingCaptureProgress(_ chunk: AudioChunk, level: Double, noteID: UUID) {
-        guard activeMeetingCaptureNoteID == noteID || systemAudioCaptureState == .stopping else { return }
+    private func recordMeetingCaptureProgress(
+        _ chunk: AudioChunk, level: Double, noteID: UUID, recordingID: UUID, overflow: Bool
+    ) {
+        guard activeMeetingCaptureNoteID == noteID, activeMeetingRecordingID == recordingID else { return }
+        if overflow {
+            updateMeetingTranscriptState(noteID: noteID, state: .liveDraft,
+                message: "Live transcription fell behind. Recording continues. The final pass will use the saved audio.")
+        }
         systemAudioCaptureLevel = max(systemAudioCaptureLevel * 0.72, level)
         systemAudioCapturedFrameCount += chunk.frameCount
     }
@@ -5985,7 +6078,10 @@ final class AppModel: ObservableObject {
         origin: TranscriptSegmentOrigin,
         recordingID: UUID?
     ) {
-        guard !segments.isEmpty else { return }
+        guard !segments.isEmpty, !Task.isCancelled,
+              let recordingID, let note = meetingNotes.first(where: { $0.id == noteID }),
+              let current = note.effectiveAudioRecordings.first(where: { $0.id == recordingID }),
+              current.effectiveState != .final else { return }
         for segment in segments {
             appendTranscriptSegment(
                 labeledMeetingSegment(segment, source: source)
@@ -5996,6 +6092,8 @@ final class AppModel: ObservableObject {
     }
 
     private func handleMeetingAudioRecordingError(_ error: Error, noteID: UUID) {
+        guard activeMeetingCaptureNoteID == noteID else { return }
+        stopMeetingCapture()
         updateMeetingTranscriptState(
             noteID: noteID,
             state: .finalizationFailed,
@@ -6006,14 +6104,12 @@ final class AppModel: ObservableObject {
 
     private func handleMeetingTranscriptionError(_ error: Error) {
         guard !Self.isBenignMeetingTranscriptionError(error) else { return }
-        if systemAudioCaptureState.isCaptureBusy {
-            systemAudioCaptureState = .failed(error.localizedDescription)
-        }
-        lastError = error.localizedDescription
+        // A decoder error does not stop the recorder. Keep Stop reachable.
+        lastError = "Live transcription was interrupted. Check the saved audio after recording."
     }
 
     private func finalizeMeetingTranscription(
-        for noteID: UUID?,
+        for noteID: UUID?, liveWorker: Task<Void, Never>?,
         source: MeetingCaptureSource,
         service: MeetingRollingTranscriptionService,
         recordingID: UUID?,
@@ -6021,7 +6117,7 @@ final class AppModel: ObservableObject {
     ) async -> Bool {
         switch await MeetingTranscriptionFinalizer.finish(
             service: service,
-            timeout: MeetingTranscriptionTuning.finalizationTimeout
+            timeout: MeetingTranscriptionTuning.finalizationTimeout, liveWorker: liveWorker
         ) {
         case .completed(let segments):
             for segment in segments {
@@ -6173,8 +6269,8 @@ final class AppModel: ObservableObject {
         }
 
         if meetingSystemAudioCaptureActive {
-            metrics.append(await systemAudioCaptureService.stopCapture())
             meetingSystemAudioCaptureActive = false
+            metrics.append(await systemAudioCaptureService.stopCapture())
         }
 
         guard !metrics.isEmpty else {

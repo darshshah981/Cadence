@@ -1318,10 +1318,12 @@ private struct StenoSpeechHistoryContent: View {
                         .padding(.top, 20)
                     }
                     if !request.isActive, !appModel.transcriptHistory.isEmpty {
-                        CadenceActionButton(title: "Export all history", role: .secondary,
-                                            accessibilityIdentifier: "dictation-history-export") {
-                            appModel.exportTranscriptHistory()
+                        Menu("Export history") {
+                            Button("Saved results only…") { appModel.exportTranscriptHistory(includeOriginals: false) }
+                            Button("Include original Compose dictation…") { appModel.exportTranscriptHistory() }
                         }
+                        .fixedSize()
+                        .accessibilityIdentifier("dictation-history-export")
                         .padding(.top, 16)
                     }
                 }

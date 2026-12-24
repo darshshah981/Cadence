@@ -131,6 +131,9 @@ struct MeetingAudioRecordingMetadata: Codable, Equatable, Identifiable, Sendable
     var speechFrameCount: Int
     var peakLevel: Double
     var state: MeetingRecordingState?
+    // Absent for legacy recordings. A known write gap makes a full
+    // replacement unsafe even if the prefix remains readable.
+    var hasAudioWriteGap: Bool?
 
     var effectiveState: MeetingRecordingState {
         state ?? .final

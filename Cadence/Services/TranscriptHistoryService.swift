@@ -289,7 +289,7 @@ enum TranscriptHistoryPolicy {
 enum TranscriptHistoryMarkdownFormatter {
     static func markdown(
         for history: [TranscriptHistoryItem],
-        exportedAt: Date = .now
+        exportedAt: Date = .now, includeOriginals: Bool = true
     ) -> String {
         let timestampFormatter = ISO8601DateFormatter()
         timestampFormatter.formatOptions = [.withInternetDateTime]
@@ -307,7 +307,7 @@ enum TranscriptHistoryMarkdownFormatter {
             if let notice = item.deliveryNotice {
                 sections.append(contentsOf: ["**\(notice.title)**", ""])
             }
-            if let originalText = item.composeOriginalText {
+            if includeOriginals, let originalText = item.composeOriginalText {
                 sections.append(contentsOf: [
                     "**Compose result**",
                     "",

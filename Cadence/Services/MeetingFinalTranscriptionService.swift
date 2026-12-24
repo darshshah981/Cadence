@@ -20,8 +20,9 @@ final class MeetingFinalTranscriptionService {
         recording: MeetingAudioRecordingMetadata,
         configuration: TranscriptionConfiguration
     ) async throws -> [TranscriptSegment] {
-        let fileURL = audioStore.fileURL(for: recording)
-        guard FileManager.default.fileExists(atPath: fileURL.path) else {
+        try Task.checkCancellation()
+        guard recording.hasAudioWriteGap != true else { throw MeetingAudioStoreError.incompleteRecording }
+        guard let fileURL = audioStore.regularAudioURL(fileName: recording.fileName) else {
             throw MeetingAudioStoreError.missingRecording(recording.fileName)
         }
 
@@ -29,13 +30,17 @@ final class MeetingFinalTranscriptionService {
         try await engine.updateConfiguration(configuration)
         try await engine.startSession()
 
-        let metrics = try await appendRecordingAudio(
-            fileURL: fileURL,
-            recording: recording,
-            engine: engine
-        )
-
-        let transcript = try await engine.finishSession(metrics: metrics)
+        let metrics: AudioCaptureSessionMetrics
+        let transcript: FinalTranscript
+        do {
+            metrics = try await appendRecordingAudio(fileURL: fileURL, recording: recording, engine: engine)
+            try Task.checkCancellation()
+            transcript = try await engine.finishSession(metrics: metrics)
+            try Task.checkCancellation()
+        } catch {
+            await engine.cancelSession()
+            throw error
+        }
         let text = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
 
@@ -60,31 +65,42 @@ final class MeetingFinalTranscriptionService {
         let audioFile = try AVAudioFile(forReading: fileURL)
         let format = audioFile.processingFormat
 
+        let expected = audioFile.length
+        guard format.channelCount == 1, format.sampleRate == 16_000, readChunkFrames > 0 else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        guard expected > 0, expected >= Int64(recording.frameCount) else {
+            throw MeetingAudioStoreError.incompleteRecording
+        }
+        let capacity = AVAudioFrameCount(min(expected, Int64(readChunkFrames)))
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: capacity) else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
         var totalFrames = 0
-        while audioFile.framePosition < audioFile.length {
-            let remainingFrames = AVAudioFrameCount(audioFile.length - audioFile.framePosition)
-            let framesToRead = min(readChunkFrames, remainingFrames)
-            guard framesToRead > 0,
-                  let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: framesToRead) else {
-                break
-            }
-
+        while audioFile.framePosition < expected {
+            try Task.checkCancellation()
+            let position = audioFile.framePosition
+            let framesToRead = AVAudioFrameCount(min(Int64(capacity), expected - position))
             try audioFile.read(into: buffer, frameCount: framesToRead)
             guard let channelData = buffer.floatChannelData?[0] else {
                 throw MeetingAudioStoreError.unsupportedAudioFormat
             }
-
             let frameLength = Int(buffer.frameLength)
-            guard frameLength > 0 else { continue }
+            guard frameLength > 0, audioFile.framePosition == position + Int64(frameLength) else {
+                throw MeetingAudioStoreError.incompleteRecording
+            }
             let samples = Array(UnsafeBufferPointer(start: channelData, count: frameLength))
             await engine.appendAudio(AudioChunk(samples: samples, frameCount: frameLength, sampleRate: format.sampleRate))
             totalFrames += frameLength
         }
 
-        let duration = Double(totalFrames) / max(format.sampleRate, 1)
+        guard Int64(totalFrames) == expected, audioFile.length == expected else {
+            throw MeetingAudioStoreError.incompleteRecording
+        }
+        let duration = Double(totalFrames) / format.sampleRate
         return AudioCaptureSessionMetrics(
-            duration: max(recording.duration, duration),
-            frameCount: max(recording.frameCount, totalFrames),
+            duration: duration,
+            frameCount: totalFrames,
             sampleRate: format.sampleRate,
             speechDetected: recording.speechDetected || totalFrames > 0,
             speechFrameCount: max(recording.speechFrameCount, totalFrames),

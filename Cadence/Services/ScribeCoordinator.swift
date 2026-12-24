@@ -116,8 +116,12 @@ final class ScribeCoordinator {
     var onStateChange: ((ScribeSessionState) -> Void)?
     var onAudioLevel: ((Double) -> Void)?
 
+    // One request can publish many review versions, including an Undo to
+    // identical text. Queue UI actions against a publication, never its text.
+    private(set) var presentationRevision: UInt64 = 0
     private(set) var state = ScribeSessionState.idle {
         didSet {
+            presentationRevision &+= 1
             memoryDisplayExpiry?.cancel()
             memoryDisplayExpiry = nil
             displayBudget = nil
@@ -236,7 +240,7 @@ final class ScribeCoordinator {
     }
     var isRefining: Bool { refinementAction != nil }
     var canRefineReviewedDraft: Bool {
-        guard isReviewingDraft, !isStarting, !isRefining,
+        guard retiringRecording == nil, isReviewingDraft, !isStarting, !isRefining,
               !insertionOutcomeUncertain,
               reviewedResult != nil, activeRequest != nil, draftRevisionSession != nil,
               activeProviderAction?.destination == .legacyLocal,
@@ -590,7 +594,7 @@ final class ScribeCoordinator {
     }
 
     private func prepareRecordingTarget() async throws -> Int {
-        guard !isPreparingPausedReview, state == .idle || isTerminalState else {
+        guard retiringRecording == nil, !isPreparingPausedReview, state == .idle || isTerminalState else {
             throw ScribeCoordinatorError.invalidState
         }
         try Task.checkCancellation()
@@ -777,9 +781,9 @@ final class ScribeCoordinator {
                 )
             }
         } catch {
-            await finishAudioIngestion(cancel: true)
-            await transcriptionEngine.cancelSession()
-            releaseVoiceLease()
+            guard beginGeneration == generation else { throw CancellationError() }
+            await retireRecording()
+            guard beginGeneration == generation else { throw CancellationError() }
             clearContext()
             guard beginGeneration == generation, !Task.isCancelled else { throw CancellationError() }
             if let error = error as? ScribeContextError {
@@ -818,9 +822,9 @@ final class ScribeCoordinator {
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
                 .cleanedText
                 .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             performanceRecorder?.mark(.transcriptionFinished, actionID: requestID)
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             guard !transcript.isEmpty else {
                 await finishEmptyRecording(requestID: requestID, expectedGeneration: runGeneration)
                 return
@@ -1101,24 +1105,24 @@ final class ScribeCoordinator {
                 generation: runGeneration
             )
         } catch WhisperEngineError.emptyAudio, WhisperEngineError.noTranscript {
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             await finishEmptyRecording(requestID: requestID, expectedGeneration: runGeneration)
         } catch let error as ScribeContextError {
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             retainReviewedDraftOrFail(.context(error), requestID: requestID)
         } catch let error as ScribeProviderFailure {
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             setProviderFailure(error, requestID: requestID)
         } catch let error as ScribeProviderError {
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             setProviderFailure(error, requestID: requestID)
         } catch {
+            guard runGeneration == generation, activeRequestID == requestID else { return }
             releaseVoiceLease()
-            guard runGeneration == generation else { return }
             retainReviewedDraftOrFail(.transcription, requestID: requestID)
             scribeLogger.error("Compose transcription failed category=transcription")
         }
@@ -1756,8 +1760,11 @@ final class ScribeCoordinator {
             }
             // The engine can suspend while the saved document changes.
             guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
+            let refinementID = action.id
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
-                self?.onAudioLevel?(level)
+                guard let self, self.generation == expectedGeneration,
+                      self.refinementAction?.id == refinementID else { return }
+                self.onAudioLevel?(level)
             }
             audioStream = audio
             try audio.start(audioCaptureService) { [weak self] stream in
@@ -1767,9 +1774,8 @@ final class ScribeCoordinator {
             state = .listening(requestID: session.origin.actionID)
         } catch {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { throw error }
-            await finishAudioIngestion(cancel: true)
-            await transcriptionEngine.cancelSession()
-            releaseVoiceLease()
+            await retireRecording()
+            guard generation == expectedGeneration, refinementAction?.id == action.id else { throw CancellationError() }
             if let contextError = error as? ScribeContextError {
                 finishRefinement(failure: .context(contextError))
             } else if let arbiterError = error as? VoiceSessionArbiterError,
@@ -1845,14 +1851,11 @@ final class ScribeCoordinator {
     }
 
     func cancelRefinement() async {
-        guard isRefining else { return }
+        guard let id = refinementAction?.id else { return }
         cancelOutstandingGeneration()
-        if voiceLease != nil {
-            if case .listening = state { _ = audioCaptureService.stopCapture() }
-            await finishAudioIngestion(cancel: true)
-            await transcriptionEngine.cancelSession()
-            releaseVoiceLease()
-        }
+        let owner = generation
+        await retireRecording()
+        guard owner == generation, refinementAction?.id == id else { return }
         finishRefinement(failure: nil)
     }
 
@@ -2439,12 +2442,9 @@ final class ScribeCoordinator {
         selectedTextContext?.clear(actionID: nil)
         if isSelectedTextRewriteAction { clearContent() }
 
-        if case .listening = state {
-            _ = audioCaptureService.stopCapture()
-        }
-        await finishAudioIngestion(cancel: true)
-        await transcriptionEngine.cancelSession()
-        releaseVoiceLease()
+        let owner = generation
+        await retireRecording()
+        guard generation == owner else { return }
         if activeCapture == nil {
             contextService.discardPreparedTarget()
         }
@@ -2455,6 +2455,7 @@ final class ScribeCoordinator {
 
     func dismissPanel() async {
         await cancel()
+        guard case .cancelled = state else { return }
         state = .idle
     }
 
@@ -2918,6 +2919,35 @@ final class ScribeCoordinator {
         }
     }
 
+    // Detach ownership synchronously. If cancel and startup failure race,
+    // both wait on the same drain. Neither can stop a successor's engine.
+    private var retiringRecording: Task<Void, Never>?
+    private var drainingAudio: (id: UUID, task: Task<Bool, Never>)?
+
+    @discardableResult
+    private func startRecordingRetirement() -> Task<Void, Never>? {
+        if let retiringRecording { return retiringRecording }
+        guard let lease = voiceLease else { return nil }
+        voiceLease = nil
+        if case .listening = state { _ = audioCaptureService.stopCapture() }
+        let ingestion = audioStream?.close(cancel: true) ?? drainingAudio?.task
+        audioStream = nil
+        drainingAudio = nil
+        ingestion?.cancel()
+        let task = Task { @MainActor [weak self, transcriptionEngine, sessionArbiter] in
+            _ = await ingestion?.value
+            await transcriptionEngine.cancelSession()
+            self?.retiringRecording = nil
+            sessionArbiter.release(lease)
+        }
+        retiringRecording = task
+        return task
+    }
+
+    private func retireRecording() async {
+        await startRecordingRetirement()?.value
+    }
+
     private func releaseVoiceLease() {
         guard let voiceLease else { return }
         sessionArbiter.release(voiceLease)
@@ -3135,17 +3165,7 @@ final class ScribeCoordinator {
         cancelOutstandingGeneration()
         // Revocation can interrupt a recording. Stop synchronously, then hold
         // this lease until its own ingestion and engine have drained.
-        if isRefining, let lease = voiceLease {
-            if case .listening = state { _ = audioCaptureService.stopCapture() }
-            let ingestion = audioStream?.close(cancel: true)
-            audioStream = nil
-            voiceLease = nil
-            Task { [transcriptionEngine, sessionArbiter] in
-                _ = await ingestion?.value
-                await transcriptionEngine.cancelSession()
-                sessionArbiter.release(lease)
-            }
-        }
+        if isRefining { startRecordingRetirement() }
         clearContext()
         clearContent()
         failure = .memoryUnavailable
@@ -3165,9 +3185,12 @@ final class ScribeCoordinator {
 
     @discardableResult
     private func finishAudioIngestion(cancel: Bool) async -> Bool {
-        let task = audioStream?.close(cancel: cancel)
+        guard let stream = audioStream, let lease = voiceLease else { return false }
+        let task = stream.close(cancel: cancel)
         audioStream = nil
-        return await task?.value ?? false
+        drainingAudio = (lease.id, task)
+        defer { if drainingAudio?.id == lease.id { drainingAudio = nil } }
+        return await task.value
     }
 
     private var isTerminalState: Bool {

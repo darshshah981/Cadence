@@ -1013,12 +1013,12 @@ private struct MeetingNoteEditor: View {
 
     private var captureBar: some View {
         HStack(alignment: .center, spacing: 9) {
-            if selectedSourcePermissionsGranted {
+            if selectedSourcePermissionsGranted || captureState.isCaptureBusy {
                 MeetingInlineButton(
                     title: capturePrimaryButtonTitle,
                     systemImage: capturePrimarySystemImage,
                     isPrimary: true,
-                    isDisabled: captureState == .starting || captureState == .stopping,
+                    isDisabled: captureState == .stopping,
                     accessibilityIdentifier: "meeting-recording-toggle"
                 ) {
                     onToggleSystemAudioCapture()
@@ -1203,7 +1203,10 @@ private struct MeetingNoteEditor: View {
     }
 
     private func finalPassChallengeRow(_ challenge: MeetingFinalPassChallenge) -> some View {
-        HStack(alignment: .top, spacing: 10) {
+        let incomplete = note.effectiveAudioRecordings.contains {
+            $0.id == challenge.recordingID && $0.hasAudioWriteGap == true
+        }
+        return HStack(alignment: .top, spacing: 10) {
             Image(systemName: challenge.kind == .failure ? "exclamationmark.arrow.triangle.2.circlepath" : "arrow.triangle.2.circlepath")
                 .foregroundStyle(.secondary)
 
@@ -1213,7 +1216,10 @@ private struct MeetingNoteEditor: View {
                     : "Final transcript replaced your draft.")
                     .font(.system(size: 12, weight: .semibold))
 
-                if let peek = challenge.draftPeek {
+                if incomplete {
+                    Text("The audio file is incomplete. The live draft is preserved, and a partial recording cannot replace it.")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                } else if let peek = challenge.draftPeek {
                     Text("Draft: \(peek)")
                         .font(.system(size: 11.5))
                         .foregroundStyle(FlowTheme.textTertiary)
@@ -1227,12 +1233,14 @@ private struct MeetingNoteEditor: View {
 
             Spacer()
 
-            Button("Retry") {
-                onRetryFinalTranscription(challenge.recordingID)
+            if !incomplete {
+                Button("Retry") {
+                    onRetryFinalTranscription(challenge.recordingID)
+                }
+                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                .controlSize(.small)
+                .accessibilityIdentifier("final-pass-retry-\(challenge.recordingID.uuidString)")
             }
-            .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-            .controlSize(.small)
-            .accessibilityIdentifier("final-pass-retry-\(challenge.recordingID.uuidString)")
 
             if challenge.allowsRevertToDraft {
                 Button("Revert") {
@@ -1610,7 +1618,7 @@ private struct MeetingNoteEditor: View {
     private var captureButtonTitle: String {
         switch captureState {
         case .starting:
-            return "Starting"
+            return "Cancel start"
         case .capturing:
             return "Stop"
         case .stopping:
@@ -1623,7 +1631,7 @@ private struct MeetingNoteEditor: View {
     private var capturePrimaryButtonTitle: String {
         switch captureState {
         case .starting:
-            return "Starting"
+            return "Cancel start"
         case .capturing:
             return "Stop"
         case .stopping:
@@ -1638,7 +1646,7 @@ private struct MeetingNoteEditor: View {
         case .capturing:
             return "stop.fill"
         case .starting:
-            return "dot.radiowaves.left.and.right"
+            return "xmark.circle"
         case .stopping:
             return "text.bubble"
         default:

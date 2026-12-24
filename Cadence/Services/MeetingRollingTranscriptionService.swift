@@ -9,12 +9,14 @@ enum MeetingTranscriptionFinalizationResult: Equatable, Sendable {
 enum MeetingTranscriptionFinalizer {
     static func finish(
         service: MeetingRollingTranscriptionService,
-        timeout: Duration
+        timeout: Duration, liveWorker: Task<Void, Never>? = nil
     ) async -> MeetingTranscriptionFinalizationResult {
         await withCheckedContinuation { continuation in
             let gate = MeetingTranscriptionFinalizationGate()
             let finalizeTask = Task {
                 do {
+                    await liveWorker?.value
+                    try Task.checkCancellation()
                     let segments = try await service.finish()
                     gate.resume(continuation, with: .completed(segments))
                 } catch {
@@ -24,8 +26,10 @@ enum MeetingTranscriptionFinalizer {
 
             Task {
                 try? await Task.sleep(for: timeout)
-                finalizeTask.cancel()
-                gate.resume(continuation, with: .timedOut)
+                if gate.resume(continuation, with: .timedOut) {
+                    liveWorker?.cancel()
+                    finalizeTask.cancel()
+                }
             }
         }
     }
@@ -35,15 +39,17 @@ private final class MeetingTranscriptionFinalizationGate: @unchecked Sendable {
     private let lock = NSLock()
     private var didResume = false
 
+    @discardableResult
     func resume(
         _ continuation: CheckedContinuation<MeetingTranscriptionFinalizationResult, Never>,
         with result: MeetingTranscriptionFinalizationResult
-    ) {
+    ) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        guard !didResume else { return }
+        guard !didResume else { return false }
         didResume = true
         continuation.resume(returning: result)
+        return true
     }
 }
 
