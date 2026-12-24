@@ -18,11 +18,53 @@ extension TextInsertionServing {
     }
 }
 
-/// Ephemeral AX identity only. Never reads editor values or selection text.
+/// Ephemeral AX identity and range metadata. Never reads editor values or selection text.
 enum DictationFieldInspection {
     case secure
     case unavailable
-    case pinned(@MainActor () -> Bool)
+    case pinned(isCurrent: @MainActor () -> Bool, readRange: @MainActor () -> NSRange?)
+}
+
+/// Only use a range if the editor exposed it when recording started.
+/// Once pinned, a missing range is a failed check, not a weaker fallback.
+@MainActor
+struct DictationSelectionPin {
+    let original: NSRange
+    let readRange: @MainActor () -> NSRange?
+
+    init?(readRange: @escaping @MainActor () -> NSRange?) {
+        guard let range = readRange(), range.location >= 0, range.location != NSNotFound,
+              range.length >= 0, range.length <= Int.max - range.location else { return nil }
+        self.original = range
+        self.readRange = readRange
+    }
+
+    var isUnchanged: Bool { readRange() == original }
+
+    private func expectedCaret(after text: String) -> Int? {
+        let length = text.utf16.count
+        guard length < Int.max - original.location, length > 0 || original.length == 0 else { return nil }
+        return original.location + length
+    }
+
+    func matchesInsertion(of text: String) -> Bool {
+        guard let expected = expectedCaret(after: text) else { return false }
+        return readRange() == NSRange(location: expected, length: 0)
+    }
+
+    /// Posted events may still be queued. Wait only for evidence consistent
+    /// with a pending replacement, then recheck the destination before Return.
+    func awaitInsertion(of text: String, fieldIsCurrent: @MainActor () -> Bool) async -> Bool {
+        guard let expected = expectedCaret(after: text) else { return false }
+        let deadline = ContinuousClock.now + .milliseconds(80)
+        repeat {
+            guard !Task.isCancelled, fieldIsCurrent(), let range = readRange() else { return false }
+            if range.length == 0, range.location == expected { return true }
+            guard range == original || (range.length == 0 && (original.location..<expected).contains(range.location)),
+                  ContinuousClock.now < deadline else { return false }
+            do { try await Task.sleep(for: .milliseconds(8)) } catch { return false }
+        } while true
+    }
 }
 
 @MainActor
@@ -150,7 +192,7 @@ enum DictationTargetCapabilityPolicy {
 
 @MainActor
 final class SystemDictationTargetCapabilityService: DictationTargetCapabilityServing {
-    // Keep the pre-recording path limited to role metadata. Only set timeouts
+    // Keep the pre-recording path limited to non-content metadata. Only set timeouts
     // on these local AX references, never on the system-wide object.
     func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
         guard AXIsProcessTrusted() else { return .unavailable }
@@ -171,7 +213,7 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
               let window = elementAttribute(kAXWindowAttribute as CFString, from: field) else {
             return .unavailable
         }
-        return .pinned { [weak self] in
+        return .pinned(isCurrent: { [weak self] in
             guard let self, AXIsProcessTrusted(),
                   let current = self.elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
                   CFEqual(field, current),
@@ -179,7 +221,17 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
                   let currentWindow = self.elementAttribute(kAXWindowAttribute as CFString, from: current),
                   CFEqual(currentWindow, window) else { return false }
             return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
-        }
+        }, readRange: {
+            guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, 0.01) == .success else { return nil }
+            var raw: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
+                  let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+            let value = unsafeDowncast(raw, to: AXValue.self)
+            var range = CFRange()
+            guard AXValueGetType(value) == .cfRange, AXValueGetValue(value, .cfRange, &range),
+                  range.location >= 0, range.length >= 0 else { return nil }
+            return NSRange(location: range.location, length: range.length)
+        })
     }
 
     func assessFocusedElement(

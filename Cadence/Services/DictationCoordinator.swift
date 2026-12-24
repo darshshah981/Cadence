@@ -19,6 +19,7 @@ enum CadenceError: LocalizedError {
     case returnSkipped
     case insertionInterrupted
     case partialDictation
+    case selectionMoved
 
     var errorDescription: String? {
         switch self {
@@ -34,6 +35,8 @@ enum CadenceError: LocalizedError {
             return "A dictation session is already in progress."
         case .clipboardChanged:
             return "Clipboard changed — use Copy Last"
+        case .selectionMoved:
+            return "Cursor or selection changed — use Copy Last"
         case .partialDictation:
             return "Mic interrupted — use Copy Last to review"
         case .insertionInterrupted:
@@ -115,6 +118,7 @@ final class DictationCoordinator {
     private var activeTargetApplication: DictationTargetApplication?
     private var activeTargetCapture: ApplicationTargetCapture?
     private var pinnedFieldIsCurrent: (@MainActor () -> Bool)?
+    private var selectionPin: DictationSelectionPin?
     private var returnPhraseAtStart: String?
     private var clipboardGenerationAtStart: Int?
     private var isClipboardOnlySession = false
@@ -370,7 +374,9 @@ final class DictationCoordinator {
                 }
                 switch targetCapability.inspectField(for: targetCapture) {
                 case .secure: throw CadenceError.secureDictationTarget
-                case let .pinned(check): pinnedFieldIsCurrent = check
+                case let .pinned(check, readRange):
+                    pinnedFieldIsCurrent = check
+                    selectionPin = DictationSelectionPin(readRange: readRange)
                 case .unavailable: break
                 }
                 activeTargetCapture = targetCapture
@@ -639,6 +645,7 @@ final class DictationCoordinator {
                 if let pinnedFieldIsCurrent, !pinnedFieldIsCurrent() {
                     throw ApplicationTargetAuthorityError.targetChanged
                 }
+                if selectionPin?.isUnchanged == false { throw CadenceError.selectionMoved }
                 if copiesToClipboard || targetAssessment?.needsClipboardBackup == true {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
@@ -669,13 +676,20 @@ final class DictationCoordinator {
                         // even to another editable control in the very same window.
                         guard let capture = activeTargetCapture,
                               let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
+                        if let selectionPin,
+                           !(await selectionPin.awaitInsertion(of: insertionText, fieldIsCurrent: pinnedFieldIsCurrent)) {
+                            throw CadenceError.returnSkipped
+                        }
                         do { try await targetAuthority.verify(capture) }
                         catch { throw CadenceError.returnSkipped }
                         guard !Task.isCancelled,
                               transcriptionConfiguration.pressEnterCommandEnabled,
                               returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                               targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
-                              pinnedFieldIsCurrent() else { throw CadenceError.returnSkipped }
+                              pinnedFieldIsCurrent(),
+                              selectionPin?.matchesInsertion(of: insertionText) != false else {
+                            throw CadenceError.returnSkipped
+                        }
                         try await textInsertionService.pressReturn()
                     }
                 }
@@ -1043,6 +1057,7 @@ final class DictationCoordinator {
 
     private func clearActiveTargetCapture() {
         pinnedFieldIsCurrent = nil
+        selectionPin = nil
         returnPhraseAtStart = nil
         clipboardGenerationAtStart = nil
         guard let capture = activeTargetCapture else { return }
@@ -1086,7 +1101,8 @@ final class DictationCoordinator {
     }
 
     private func humanizedHUDMessage(for raw: String) -> String {
-        if raw == CadenceError.partialDictation.localizedDescription ||
+        if raw == CadenceError.selectionMoved.localizedDescription ||
+            raw == CadenceError.partialDictation.localizedDescription ||
             raw == CadenceError.audioInputUnavailable.localizedDescription ||
             raw == CadenceError.insertionInterrupted.localizedDescription ||
             raw == CadenceError.returnSkipped.localizedDescription ||

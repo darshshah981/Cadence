@@ -332,7 +332,11 @@ Some apps do not expose secure field metadata. Avoid dictating passwords.
 When available, Dictation holds temporary Accessibility references to the
 focused field and its window for the current action. It compares those
 references before typing. If the field or window has changed, retrieve the
-transcript from local history. The comparison reads no editor text.
+transcript from local history. When the field exposes a cursor position and
+selection length, Cadence holds those two numbers in memory and checks
+them before typing or backing up the transcript to the clipboard. If either
+number changes or becomes unavailable, use Copy Last. The comparison
+reads no editor text. The offsets are never saved, logged or sent to a provider.
 
 The optional spoken Return command can send a message in some apps. It
 requires the same configured phrase at the beginning and end of capture.
@@ -345,8 +349,12 @@ Cadence verifies the app, window, editable field and command setting again
 after typing. If it cannot verify them, it skips Return. Check the original
 field before trying again because some or all of the text may already be
 there. A matching Accessibility reference cannot confirm the content of the
-field or guarantee a particular cursor position. Ordinary text insertion
-remains available in editors that expose only application-level identity.
+field. When the initial cursor position is available, spoken Return also
+requires the cursor to reach the expected end of the inserted text with no
+remaining selection. This cannot detect incorrect text of the same length.
+An editor that never provides a range retains the existing field checks.
+Ordinary text insertion remains available in editors that expose only
+application-level identity.
 
 ### Interrupted typing
 

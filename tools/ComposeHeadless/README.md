@@ -242,3 +242,29 @@ quote or a spoken literal cue can suppress a later shortcut in the same
 recording. Use a separate recording for a command in that case. These
 rules depend on recognized text and cannot guarantee the recognizer kept
 the cue or punctuation. They do not change the user's saved shortcuts.
+
+## Cursor movement and spoken Return
+
+In the background runner, use `--dictation-only --no-parallel`. At
+`6ccd2c6`, the same-field simulation posted the pending transcript and
+updated the clipboard after a caret move, a new selection or loss of
+range metadata. An insertion that advanced just two of eight UTF-16 units
+also posted Return. The regressions require no automatic effects after
+a range change before insertion and no Return following incomplete typing.
+The transcript remains available through Copy Last.
+
+Capturing the range after model startup would miss a selection change
+during that wait. Cadence samples the range with the original field before
+startup instead. This adds a local Accessibility lookup with a 10 ms
+messaging timeout. Only a requested Return after insertion can wait for
+a delayed caret. It polls at 8 ms intervals with an 80 ms deadline and
+revalidates after the asynchronous target check. These are provisional
+settings. The deadline does not bound time spent in a stalled system call.
+
+A pasted emoji can contain several Unicode scalars and UTF-16 units. The
+expected end uses UTF-16 length and the original selection start. An
+unchanged range does not establish text equality. No selected text is read.
+The simulation checks controller behavior, including stale ranges,
+replacement, delayed advancement and a second focus change. An authorized
+desktop session is still needed to measure device latency, platform range
+support and false skips in editors that transform text.

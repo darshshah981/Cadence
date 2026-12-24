@@ -4,6 +4,99 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: [false, true])
+    func delayedCaretMustStillMatchAfterFinalTargetVerification(moveAgain: Bool) async throws {
+        let payload = "Ready 👩🏽‍💻"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: payload + " press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        let field = fixture.targetCapability
+        field.selection = NSRange(location: 12, length: 7)
+        fixture.insertion.afterInsert = { [field] in
+            field.selection = NSRange(location: 13, length: 0)
+            field.onRangeRead = { [weak field] in
+                field?.onRangeRead = nil
+                field?.selection = NSRange(location: 12 + payload.utf16.count, length: 0)
+            }
+        }
+        fixture.authority.onVerify = { count in
+            if moveAgain && count == 2 { field.selection = NSRange(location: 1, length: 0) }
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.authority.verifyCount == 2)
+        if moveAgain {
+            #expect(fixture.insertion.events == [.insert(payload)])
+            #expect(fixture.feedback.completionCount == 0)
+        } else {
+            #expect(fixture.insertion.events == [.insert(payload), .pressReturn])
+            #expect(fixture.feedback.completionCount == 1)
+        }
+    }
+
+    @Test
+    func rangeIsCapturedBeforeModelStartupAndResetOnNextRecording() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.targetCapability.selection = NSRange(location: 0, length: 6)
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation() }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        fixture.targetCapability.selection = NSRange(location: 0, length: 0)
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events.isEmpty)
+        fixture.engine.suspendStart = false
+        fixture.targetCapability.selection = NSRange(location: 9, length: 2)
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.count == 1)
+    }
+
+    @Test
+    func rangeValidationRejectsInvalidOffsetsAndReturnOverSelectedText() async throws {
+        #expect(DictationSelectionPin { NSRange(location: NSNotFound, length: 0) } == nil)
+        #expect(DictationSelectionPin { NSRange(location: 1, length: Int.max) } == nil)
+        let pin = try #require(DictationSelectionPin { NSRange(location: 9, length: 2) })
+        #expect(!pin.matchesInsertion(of: ""))
+        #expect(!(await pin.awaitInsertion(of: "", fieldIsCurrent: { true })))
+        let nearLimit = try #require(DictationSelectionPin { NSRange(location: Int.max - 1, length: 0) })
+        #expect(!nearLimit.matchesInsertion(of: "🚀"))
+    }
+
+    @Test(arguments: [NSRange(location: 3, length: 0), NSRange(location: 7, length: 9), nil] as [NSRange?])
+    func movedSelectionCannotReceivePendingSpeech(_ current: NSRange?) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), targetAssessment: .unknown(.roleUnavailable))
+        fixture.targetCapability.selection = NSRange(location: 7, length: 0)
+        var retained: String?
+        fixture.coordinator.onTranscript = { text, _ in retained = text }
+        await fixture.coordinator.startDictation()
+        fixture.targetCapability.selection = current
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(retained == "Keep this transcript")
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func partialInsertionInSameFieldCannotTriggerSpokenReturn() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Approved press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.targetCapability.selection = NSRange(location: 8, length: 4)
+        fixture.insertion.afterInsert = { [weak fixture] in
+            fixture?.targetCapability.selection = NSRange(location: 10, length: 0)
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Approved")])
+        #expect(fixture.feedback.completionCount == 0)
+    }
+
     @Test
     func quotedVocabularyAndFillerWordsStayByteExact() {
         let settings = TranscriptionConfiguration(fillerWordPolicy: .remove, vocabularyText: "A$1: alpha")
@@ -938,6 +1031,7 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
     private var captureSuspended = false
     private var captureContinuation: CheckedContinuation<Void, Never>?
     private(set) var verifyCount = 0
+    var onVerify: ((Int) -> Void)?
     init(target: ApplicationTargetCapture?) { self.target = target }
     func capture(source: ApplicationTargetCapture.Source) async throws -> ApplicationTargetCapture {
         if suspendThenThrow {
@@ -950,6 +1044,7 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
     }
     func verify(_ capture: ApplicationTargetCapture) async throws {
         verifyCount += 1
+        onVerify?(verifyCount)
         if let verifyError { throw verifyError }
     }
     func activate(_ capture: ApplicationTargetCapture) -> Bool { true }
@@ -1052,6 +1147,8 @@ private final class DictationInsertionFake: TextInsertionServing {
 private final class DictationTargetCapabilityFake: DictationTargetCapabilityServing {
     var assessment: DictationTargetCapabilityAssessment
     var fieldID: UUID? = UUID()
+    var selection: NSRange?
+    var onRangeRead: (() -> Void)?
     var fieldStillCurrent: () -> Bool = { true }
 
     init(assessment: DictationTargetCapabilityAssessment) {
@@ -1061,7 +1158,13 @@ private final class DictationTargetCapabilityFake: DictationTargetCapabilityServ
     func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
         if assessment.reason == .secureTextRole { return .secure }
         guard let fieldID else { return .unavailable }
-        return .pinned { [weak self] in self?.fieldID == fieldID && self?.fieldStillCurrent() == true }
+        return .pinned(isCurrent: { [weak self] in
+            self?.fieldID == fieldID && self?.fieldStillCurrent() == true
+        }, readRange: { [weak self] in
+            let snapshot = self?.selection
+            self?.onRangeRead?()
+            return snapshot
+        })
     }
 
     func assessFocusedElement(for capture: ApplicationTargetCapture) -> DictationTargetCapabilityAssessment {
