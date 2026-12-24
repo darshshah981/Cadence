@@ -445,6 +445,9 @@ If local generation fails temporarily during refinement, **Retry refinement**
 reuses the current draft and edit instruction in memory. It checks the original
 target, provider authorization and any active fact permissions again. It does
 not start the microphone, include a rejected model response or retry automatically.
+
+**Retry drafting** uses the active request and its existing provider route. For a cloud route, choosing Retry can transmit the request again. A failed correction can change how the original words are presented to the model. Cadence keeps the decision to use the corrected wording in memory and excludes the rejected response from the repair prompt. A requested delay of up to 24 hours applies to that failed request. Expiry alone does not transmit content or start recording.
+
 The separately enabled TextEdit selected-text preview can send its approved
 selection to that same local model. With separate default-off controls, an
 explicitly saved fact from the same verified TextEdit document can also enter

@@ -111,6 +111,21 @@ These six source commits follow the published seven. The 13-of-18 desktop result
 
 All checkmarks above describe publication or source changes. The 13-of-18 desktop result and partial TextEdit write remain unresolved.
 
+### Compose retry and draft preservation
+
+- [x] Publish the six meeting follow-ups and checklist through [bde9eda0](https://github.com/darshshah981/Cadence/commit/bde9eda0ae8f87e4c0c28692b5124f7dad15e84d) to GitHub main.
+- [x] `93c60d3d` and `45242b92` — Preserve bounded provider delays across HTTP and structured error responses. Separate retrying generation from starting another recording. Offer account review when payment or credentials block a request.
+- [x] `1988fdba` — Retain the correction instruction after a failed repair attempt. Recheck the presented revision after waiting for authorization and prevent duplicate preparation.
+- [x] `f00af445` — Check the full coding draft for repeated or newly introduced first-person completion verbs. This limited check cannot establish whether an action actually happened.
+- [x] `37e4af29` — Offer an eligible retry on a retained draft. Preserve revision history after manual editing, voice changes and Undo.
+- [x] Trace the [prior refusal](../../../tools/ComposeDocumentMemoryProbe/README.md#development-observation-on-macos-2662-build-25g83) to the second arm of a paired comparison. The tentative pilot’s first response was accepted. The probe explicitly requested the second arm regardless of the first result.
+- [ ] Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
+- [ ] Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
+- [ ] Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
+- [ ] Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
+
+The last desktop result remains 13 of 18 with a separate partial TextEdit write. No new runtime evidence accompanies this batch.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

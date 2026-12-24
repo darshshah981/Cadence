@@ -1,6 +1,10 @@
 # Cadence candidate notes
 
-**Unreleased source through 8a451100.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 37e4af29.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## When Compose cannot finish
+
+If the provider requests a wait, Cadence shows the delay. When it ends, you decide whether to send the request again. If you see **Retry drafting** beside a retained draft, a successful retry replaces that version. Once you edit the draft, use the version controls to revisit earlier wording. **Record again** starts a new recording.
 
 ## Reviewing a meeting
 

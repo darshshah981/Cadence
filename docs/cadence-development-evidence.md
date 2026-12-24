@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `8a451100` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `37e4af29` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -31,6 +31,13 @@ Development resumed on main at `1a60cbe4`. The candidate through `8a451100` has 
 | `096a6789` | Seek within a local citation and invalidate stale playback completions. | Check the audible range, replacement, output changes and accessibility. |
 | `1247b08a` and `487ca77d` | Keep speaker edits and retained drafts tied to the reviewed recording. Compare both versions before committing a choice. | Reopen after interruption and retry with mismatched turns, late results and failed saves. |
 | `8175e56d` and `8a451100` | Review unattached audio before Trash. Preserve unreadable references and mark newly relinked sources unknown. Skip opening completed audio during recovery. | Interrupt inventory, replace files, relink concurrently and inspect startup I/O on a large library. |
+| `93c60d3d` and `45242b92` | Preserve retry delays, distinguish generation errors from setup errors and separate recording startup from drafting. | Observe supported provider responses and verify wait expiry does not start work or steal focus. |
+| `1988fdba` and `37e4af29` | Keep correction mode through transport failures. Pin retries to the current review and protect saved revisions. | Compare actual prompts after interruption. Double-click, edit, undo, dismiss and revoke access while authorization is pending. |
+| `f00af445` | Compare recognized first-person completion verbs across the entire coding request and draft. | Review conditional and quoted wording, paraphrases and repeated actions with different targets. |
+
+### What the earlier refusal showed
+
+The [document memory probe](../tools/ComposeDocumentMemoryProbe/README.md) deliberately compiled both arms for the tentative pilot. The first passed and the local model declined the second. The later first-attempt run omitted that second arm. Neither observation establishes how the current retry instruction performs. Keep the saved-fact prompt separate and compare it with the same facts and speech before changing defaults.
 
 ## Remaining work by checklist section
 
