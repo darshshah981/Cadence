@@ -590,6 +590,9 @@ private struct StenoHomeContent: View {
                 isConnecting: appModel.isConnectingGoogleCalendar,
                 onSignIn: appModel.connectGoogleCalendar
             )
+            if appModel.isConnectingGoogleCalendar {
+                Button("Cancel sign-in") { appModel.cancelGoogleCalendarSignIn() }
+            }
         } else if appModel.isRefreshingCalendar && appModel.upcomingCalendarMeetings.isEmpty {
             StenoEmptyLine(text: "Loading calendar...")
         } else {

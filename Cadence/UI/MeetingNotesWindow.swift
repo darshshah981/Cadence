@@ -92,6 +92,8 @@ struct MeetingNotesView: View {
                 state: appModel.googleCalendarConnectionState,
                 upcomingMeetings: appModel.upcomingCalendarMeetings,
                 detectedMeeting: appModel.detectedCalendarMeeting,
+                isConnecting: appModel.isConnectingGoogleCalendar,
+                onCancelSignIn: appModel.cancelGoogleCalendarSignIn,
                 onConnect: appModel.connectGoogleCalendar,
                 onRefresh: appModel.refreshUpcomingCalendarMeetingsFromUI,
                 onDisconnect: appModel.disconnectGoogleCalendar,
@@ -339,10 +341,12 @@ private struct GoogleCalendarConnectionCard: View {
     let state: GoogleCalendarConnectionState
     let upcomingMeetings: [GoogleCalendarEvent]
     let detectedMeeting: GoogleCalendarEvent?
+    let isConnecting: Bool
+    let onCancelSignIn: () -> Void
     let onConnect: () -> Void
     let onRefresh: () -> Void
     let onDisconnect: () -> Void
-    let onStartDetectedMeeting: () -> Void
+    let onStartDetectedMeeting: (GoogleCalendarEvent) -> Void
 
     private var nextMeeting: GoogleCalendarEvent? {
         detectedMeeting ?? upcomingMeetings.first { $0.isMeetingCandidate }
@@ -382,8 +386,10 @@ private struct GoogleCalendarConnectionCard: View {
             }
 
             HStack(spacing: 8) {
-                if detectedMeeting != nil {
-                    CadenceActionButton(title: "Start capture", role: .primary, action: onStartDetectedMeeting)
+                if isConnecting {
+                    Button("Cancel sign-in", action: onCancelSignIn)
+                } else if let detectedMeeting {
+                    CadenceActionButton(title: "Start capture", role: .primary, action: { onStartDetectedMeeting(detectedMeeting) })
                         .controlSize(.small)
                         .accessibilityLabel("Start capture for detected meeting")
                         .accessibilityIdentifier("calendar-detected-start-capture")

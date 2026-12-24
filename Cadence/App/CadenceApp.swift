@@ -129,12 +129,19 @@ private struct CadenceMenuBarMenu: View {
                     ForEach(groups) { group in
                         Menu(group.title) {
                             ForEach(group.events.prefix(6)) { event in
-                                Button(calendarMenuTitle(for: event)) {
+                                Menu(calendarMenuTitle(for: event)) {
                                     if event.meetingURL != nil {
-                                        _ = appModel.startCalendarEventCapture(event)
-                                    } else {
-                                        appModel.openCalendarEvent(event)
+                                        Button("Join meeting") { appModel.joinCalendarEvent(event) }
+                                        Button("Join and record") {
+                                            _ = appModel.startCalendarEventCapture(event, join: true)
+                                        }
+                                        .disabled(appModel.systemAudioCaptureState.isCaptureBusy)
                                     }
+                                    if event.calendarURL != nil {
+                                        Button("Open calendar event") { appModel.openCalendarEvent(event) }
+                                    }
+                                    Button("Start recording") { _ = appModel.startCalendarEventCapture(event) }
+                                        .disabled(appModel.systemAudioCaptureState.isCaptureBusy)
                                 }
                             }
                         }
@@ -155,6 +162,9 @@ private struct CadenceMenuBarMenu: View {
                 }
                 .disabled(appModel.isConnectingGoogleCalendar || !appModel.isGoogleCalendarSignInAvailable)
 
+                if appModel.isConnectingGoogleCalendar {
+                    Button("Cancel sign-in") { appModel.cancelGoogleCalendarSignIn() }
+                }
                 if let error = appModel.googleCalendarConnectionState.errorMessage, !error.isEmpty {
                     Text(Self.menuText(error))
                 } else if !appModel.isGoogleCalendarSignInAvailable {
@@ -179,9 +189,8 @@ private struct CadenceMenuBarMenu: View {
     }
 
     private func calendarMenuTitle(for event: GoogleCalendarEvent) -> String {
-        let action = event.meetingURL == nil ? "" : "Join "
         let time = event.startDate.formatted(.dateTime.hour().minute())
-        return Self.menuText("\(action)\(time) \(event.title)")
+        return Self.menuText("\(time) \(event.title)")
     }
 
     private func transcriptMenuTitle(for item: TranscriptHistoryItem) -> String {

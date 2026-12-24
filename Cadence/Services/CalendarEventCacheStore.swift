@@ -5,6 +5,7 @@ struct CalendarEventCache: Codable, Equatable, Sendable {
     var windowStart: Date
     var windowEnd: Date
     var events: [GoogleCalendarEvent]
+    var connectionScope: UUID?
 }
 
 final class CalendarEventCacheStore {
@@ -34,6 +35,13 @@ final class CalendarEventCacheStore {
         var cache = try decoder.decode(CalendarEventCache.self, from: data)
         cache.events.sort { $0.startDate < $1.startDate }
         return cache
+    }
+
+    func currentEvents(for connection: GoogleCalendarConnectionState, now: Date = Date()) -> [GoogleCalendarEvent]? {
+        guard connection.isConnected, let scope = connection.cacheScope,
+              let cache = try? load(), cache.connectionScope == scope,
+              cache.generatedAt <= now, cache.windowStart <= now, now < cache.windowEnd else { return nil }
+        return cache.events.filter { $0.endDate > now }
     }
 
     func save(_ cache: CalendarEventCache) throws {

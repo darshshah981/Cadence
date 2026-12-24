@@ -1129,6 +1129,9 @@ struct SettingsView: View {
                     accessibilityIdentifier: "settings-google-sign-in-button",
                     action: appModel.connectGoogleCalendar
                 )
+                if appModel.isConnectingGoogleCalendar {
+                    Button("Cancel sign-in") { appModel.cancelGoogleCalendarSignIn() }
+                }
             }
         }
         .padding(12)

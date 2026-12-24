@@ -15,6 +15,7 @@ struct GoogleCalendarConnectionState: Codable, Equatable, Sendable {
     var isConnected: Bool
     var accountEmail: String?
     var errorMessage: String?
+    var cacheScope: UUID?
 
     static let disconnected = GoogleCalendarConnectionState(
         isConfigured: false,
@@ -40,6 +41,15 @@ struct GoogleCalendarEvent: Codable, Equatable, Identifiable, Sendable {
 
     func startsWithin(_ interval: TimeInterval, from date: Date = Date()) -> Bool {
         startDate.timeIntervalSince(date) >= 0 && startDate.timeIntervalSince(date) <= interval
+    }
+
+    static func isMeetingLink(_ url: URL) -> Bool {
+        isWebLink(url) && GoogleMeetingProvider(url: url) != .other
+    }
+
+    static func isWebLink(_ url: URL) -> Bool {
+        url.scheme?.lowercased() == "https" && url.host?.isEmpty == false &&
+            url.user == nil && url.password == nil && (url.port == nil || url.port == 443)
     }
 
     var meetingProvider: GoogleMeetingProvider? {
@@ -133,6 +143,10 @@ struct GoogleCalendarTokenSet: Codable, Equatable, Sendable {
     var expiresAt: Date
     var idToken: String?
     var accountEmail: String?
+
+    // Random per successful connection. Never derive cache identity from
+    // an email address, an access token or a calendar in the returned list.
+    var cacheScope: UUID?
 
     var hasUsableAccessToken: Bool {
         expiresAt.timeIntervalSinceNow > 60 && !accessToken.isEmpty
@@ -247,6 +261,17 @@ enum GoogleCalendarError: LocalizedError, Equatable {
 }
 
 final class GoogleCalendarService: NSObject, @unchecked Sendable {
+    @MainActor private var connectionGeneration = UUID()
+
+    @MainActor
+    func invalidatePendingOperations() { connectionGeneration = UUID() }
+
+    @MainActor
+    private func requireConnection(_ generation: UUID) throws {
+        try Task.checkCancellation()
+        guard generation == connectionGeneration else { throw CancellationError() }
+    }
+
     private let tokenStore: GoogleCalendarTokenStoring
     private let urlSession: URLSession
 
@@ -269,7 +294,8 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
                 isConfigured: true,
                 isConnected: tokenSet?.hasUsableAccessToken == true || tokenSet?.refreshToken != nil,
                 accountEmail: tokenSet?.accountEmail ?? tokenSet?.idToken.flatMap(Self.accountEmail(fromIDToken:)),
-                errorMessage: nil
+                errorMessage: nil,
+                cacheScope: tokenSet?.cacheScope
             )
         } catch {
             return GoogleCalendarConnectionState(
@@ -316,7 +342,11 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
 
     @MainActor
     func signIn(configuration: GoogleCalendarOAuthConfiguration) async throws {
+        try Task.checkCancellation()
+        invalidatePendingOperations()
+        let generation = connectionGeneration
         let redirectReceiver = try GoogleOAuthLoopbackRedirectReceiver.start()
+        defer { redirectReceiver.cancel() }
         let oauthSession = try makeAuthorizationSession(
             configuration: configuration,
             redirectURI: redirectReceiver.redirectURI.absoluteString
@@ -334,15 +364,19 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
             redirectReceiver.cancel()
             throw error
         }
+        try requireConnection(generation)
         googleCalendarLogger.info("Received Google sign-in callback")
         let authorizationCode = try Self.authorizationCode(from: callbackURL, expectedState: oauthSession.state)
-        let tokenSet = try await exchangeCode(
+        var tokenSet = try await exchangeCode(
             authorizationCode,
             codeVerifier: oauthSession.codeVerifier,
             configuration: configuration,
             redirectURI: oauthSession.redirectURI
         )
+        try requireConnection(generation)
+        tokenSet.cacheScope = UUID()
         try tokenStore.saveTokenSet(tokenSet)
+        invalidatePendingOperations()
     }
 
     private static func waitForGoogleCallback(
@@ -384,16 +418,21 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         }
     }
 
+    @MainActor
     func signOut() throws {
+        invalidatePendingOperations()
         try tokenStore.deleteTokenSet()
     }
 
+    @MainActor
     func upcomingEvents(
         limit: Int = 10,
         now: Date = Date(),
         timeMax: Date? = nil,
         configuration: GoogleCalendarOAuthConfiguration? = nil
     ) async throws -> [GoogleCalendarEvent] {
+        let generation = connectionGeneration
+        try requireConnection(generation)
         guard var tokenSet = try tokenStore.loadTokenSet() else {
             return []
         }
@@ -401,7 +440,11 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         if !tokenSet.hasUsableAccessToken,
            let refreshToken = tokenSet.refreshToken,
            let configuration {
-            tokenSet = try await refreshAccessToken(refreshToken, currentTokenSet: tokenSet, configuration: configuration)
+            let original = tokenSet
+            tokenSet = try await refreshAccessToken(refreshToken, currentTokenSet: original, configuration: configuration)
+            try requireConnection(generation)
+            guard try tokenStore.loadTokenSet() == original else { throw CancellationError() }
+            tokenSet.cacheScope = original.cacheScope ?? UUID()
             try tokenStore.saveTokenSet(tokenSet)
         }
 
@@ -412,6 +455,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         var eventsByID = [String: GoogleCalendarEvent]()
 
         for calendar in calendars {
+            try requireConnection(generation)
             let payload = try await events(
                 calendarID: calendar.id,
                 limit: limit,
@@ -424,6 +468,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
             }
         }
 
+        try requireConnection(generation)
         return Array(eventsByID.values)
             .sorted { $0.startDate < $1.startDate }
             .prefix(limit)
@@ -980,12 +1025,7 @@ private extension GoogleCalendarEvent {
         return detector?
             .matches(in: text, range: range)
             .compactMap(\.url)
-            .first { url in
-                let host = url.host()?.lowercased() ?? ""
-                return host.contains("meet.google.com") ||
-                    host.contains("zoom.us") ||
-                    host.contains("teams.microsoft.com")
-            }
+            .first(where: Self.isMeetingLink)
     }
 }
 

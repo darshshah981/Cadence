@@ -346,6 +346,9 @@ final class AppModel: ObservableObject {
     private var meetingCaptureStopTask: Task<Void, Never>?
     private var meetingVoiceSessionLease: VoiceSessionLease?
     private var calendarDetectionTimer: Timer?
+    private var calendarGeneration = UUID()
+    private var calendarSignInTask: Task<Void, Never>?
+    private var calendarRefreshTask: Task<[GoogleCalendarEvent], Error>?
     private var promptedCalendarEventIDs = Set<String>()
     #if DEBUG
     private var hudMotionPreviewTask: Task<Void, Never>?
@@ -416,8 +419,10 @@ final class AppModel: ObservableObject {
         self.googleCalendarConfiguration = googleCalendarConfiguration
         self.googleCalendarService = googleCalendarService
         self.calendarEventCacheStore = calendarEventCacheStore
-        self.googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
-        self.upcomingCalendarMeetings = (try? calendarEventCacheStore.load()?.events) ?? []
+        let connection = featureFlags.granolaEnabled
+            ? googleCalendarService.connectionState(configuration: googleCalendarConfiguration) : .disconnected
+        self.googleCalendarConnectionState = connection
+        self.upcomingCalendarMeetings = calendarEventCacheStore.currentEvents(for: connection) ?? []
         self.detectedCalendarMeeting = nil
         self.analytics = AnalyticsService(isEnabled: analyticsEnabled)
         self.holdToTalkBinding = initialHoldBinding
@@ -1790,44 +1795,82 @@ final class AppModel: ObservableObject {
         }
 
         guard !isConnectingGoogleCalendar else { return }
+        retireCalendarRequests()
+        let generation = calendarGeneration
         isConnectingGoogleCalendar = true
         googleCalendarConnectionState.errorMessage = nil
         analytics.track("google_calendar_connect_clicked")
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            defer { self.isConnectingGoogleCalendar = false }
+        calendarSignInTask = Task { @MainActor [weak self] in
+            guard let self, self.calendarGeneration == generation, !Task.isCancelled else { return }
+            defer {
+                if self.calendarGeneration == generation {
+                    self.isConnectingGoogleCalendar = false
+                    self.calendarSignInTask = nil
+                }
+            }
             do {
                 try await self.googleCalendarService.signIn(configuration: googleCalendarConfiguration)
+                guard self.calendarGeneration == generation, !Task.isCancelled else { return }
+                self.clearCalendarPresentation()
                 self.googleCalendarConnectionState = self.googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
-                await self.refreshTodayTomorrowCalendarEvents()
-                self.lastError = nil
-                self.showMainWindow()
-                NSApp.activate()
+                self.isConnectingGoogleCalendar = false
                 self.analytics.track("google_calendar_connected")
+                await self.refreshTodayTomorrowCalendarEvents()
             } catch {
-                self.googleCalendarConnectionState = GoogleCalendarConnectionState(
-                    isConfigured: true,
-                    isConnected: false,
-                    accountEmail: nil,
-                    errorMessage: error.localizedDescription
-                )
+                guard self.calendarGeneration == generation, !Task.isCancelled else { return }
+                self.googleCalendarConnectionState = self.googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+                self.googleCalendarConnectionState.errorMessage = error.localizedDescription
                 self.lastError = error.localizedDescription
                 self.analytics.track("google_calendar_connect_failed")
             }
         }
     }
 
+    private func retireCalendarRequests() {
+        calendarGeneration = UUID()
+        googleCalendarService.invalidatePendingOperations()
+        calendarSignInTask?.cancel()
+        calendarSignInTask = nil
+        calendarRefreshTask?.cancel()
+        calendarRefreshTask = nil
+        isConnectingGoogleCalendar = false
+        isRefreshingCalendar = false
+    }
+
+    private func clearCalendarPresentation() {
+        upcomingCalendarMeetings = []
+        detectedCalendarMeeting = nil
+        let identifiers = promptedCalendarEventIDs.map { "calendar-meeting-" + $0 }
+        promptedCalendarEventIDs.removeAll()
+        if !identifiers.isEmpty {
+            let center = UNUserNotificationCenter.current()
+            center.removePendingNotificationRequests(withIdentifiers: identifiers)
+            center.removeDeliveredNotifications(withIdentifiers: identifiers)
+        }
+    }
+
+    func cancelGoogleCalendarSignIn() {
+        guard isConnectingGoogleCalendar else { return }
+        retireCalendarRequests()
+        googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+    }
+
     func disconnectGoogleCalendar() {
+        retireCalendarRequests()
+        clearCalendarPresentation()
         do {
             try googleCalendarService.signOut()
-            try? calendarEventCacheStore.delete()
-            upcomingCalendarMeetings = []
-            isConnectingGoogleCalendar = false
             googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
-            lastError = nil
             analytics.track("google_calendar_disconnected")
+            do { try calendarEventCacheStore.delete() }
+            catch {
+                lastError = "Signed out. Cadence could not remove the local calendar cache."
+                googleCalendarConnectionState.errorMessage = lastError
+            }
         } catch {
+            googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
             lastError = error.localizedDescription
+            googleCalendarConnectionState.errorMessage = lastError
         }
     }
 
@@ -1861,49 +1904,66 @@ final class AppModel: ObservableObject {
     }
 
     func refreshTodayTomorrowCalendarEvents() async {
-        guard featureFlags.granolaEnabled else {
-            upcomingCalendarMeetings = []
-            detectedCalendarMeeting = nil
-            isRefreshingCalendar = false
-            return
+        guard featureFlags.granolaEnabled, !isConnectingGoogleCalendar, !isRefreshingCalendar else { return }
+        let connection = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+        if !connection.isConnected || connection.cacheScope != googleCalendarConnectionState.cacheScope {
+            clearCalendarPresentation()
         }
-        googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
-        guard googleCalendarConnectionState.isConnected else {
-            isRefreshingCalendar = false
-            return
-        }
+        googleCalendarConnectionState = connection
+        guard connection.isConnected else { return }
 
+        let generation = calendarGeneration
+        let now = Date()
+        let windowEnd = CalendarEventDashboard.endOfTomorrow(now: now)
+        let request = Task { @MainActor [googleCalendarService, googleCalendarConfiguration] in
+            try await googleCalendarService.upcomingEvents(
+                limit: 30, now: now, timeMax: windowEnd, configuration: googleCalendarConfiguration
+            )
+        }
+        calendarRefreshTask = request
         isRefreshingCalendar = true
+        defer {
+            if calendarGeneration == generation {
+                calendarRefreshTask = nil
+                isRefreshingCalendar = false
+            }
+        }
         do {
-            let now = Date()
-            let windowEnd = CalendarEventDashboard.endOfTomorrow(now: now)
-            let events = try await googleCalendarService.upcomingEvents(
-                limit: 30,
-                now: now,
-                timeMax: windowEnd,
-                configuration: googleCalendarConfiguration
-            )
+            let events = try await withTaskCancellationHandler {
+                try await request.value
+            } onCancel: { request.cancel() }
+            guard calendarGeneration == generation, !Task.isCancelled else { return }
+            let current = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+            guard current.isConnected,
+                  connection.cacheScope == nil || current.cacheScope == connection.cacheScope else {
+                clearCalendarPresentation()
+                googleCalendarConnectionState = current
+                return
+            }
+            googleCalendarConnectionState = current
             upcomingCalendarMeetings = events
-            try? calendarEventCacheStore.save(
-                CalendarEventCache(
-                    generatedAt: Date(),
-                    windowStart: now,
-                    windowEnd: windowEnd,
-                    events: events
-                )
-            )
-            lastError = nil
-            analytics.track("google_calendar_events_refreshed", properties: ["count": .int(upcomingCalendarMeetings.count)])
+            if let event = detectedCalendarMeeting, !events.contains(event) { detectedCalendarMeeting = nil }
+            if let scope = current.cacheScope {
+                do {
+                    try calendarEventCacheStore.save(CalendarEventCache(
+                        generatedAt: Date(), windowStart: now, windowEnd: windowEnd,
+                        events: events, connectionScope: scope
+                    ))
+                } catch {
+                    googleCalendarConnectionState.errorMessage = "Events refreshed. Offline calendar storage is unavailable."
+                }
+            }
+            analytics.track("google_calendar_events_refreshed", properties: ["count": .int(events.count)])
             evaluateCalendarMeetingDetection()
         } catch {
-            if let cachedEvents = try? calendarEventCacheStore.load()?.events {
-                upcomingCalendarMeetings = cachedEvents
-            }
+            guard calendarGeneration == generation, !Task.isCancelled, !request.isCancelled else { return }
+            let current = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+            googleCalendarConnectionState = current
+            if !current.isConnected || current.cacheScope != connection.cacheScope { clearCalendarPresentation() }
+            if let cached = calendarEventCacheStore.currentEvents(for: current) { upcomingCalendarMeetings = cached }
             googleCalendarConnectionState.errorMessage = error.localizedDescription
-            lastError = error.localizedDescription
             analytics.track("google_calendar_events_refresh_failed")
         }
-        isRefreshingCalendar = false
     }
 
     func refreshUpcomingCalendarMeetingsFromUI() {
@@ -1919,42 +1979,42 @@ final class AppModel: ObservableObject {
         }
     }
 
-    func startDetectedCalendarMeetingCapture() {
-        guard featureFlags.granolaEnabled else { return }
-        guard let event = detectedCalendarMeeting else { return }
-        _ = startCalendarEventCapture(event)
+    private func isCurrentCalendarEvent(_ event: GoogleCalendarEvent) -> Bool {
+        featureFlags.granolaEnabled && googleCalendarConnectionState.isConnected &&
+            !isConnectingGoogleCalendar && event.endDate > Date() && upcomingCalendarMeetings.contains(event)
+    }
+
+    func startDetectedCalendarMeetingCapture(_ event: GoogleCalendarEvent) {
+        guard event == detectedCalendarMeeting, startCalendarEventCapture(event) != nil else { return }
         detectedCalendarMeeting = nil
-        analytics.track("calendar_meeting_capture_started")
     }
 
     @discardableResult
-    func startCalendarEventCapture(_ event: GoogleCalendarEvent) -> MeetingNote? {
-        guard featureFlags.granolaEnabled else { return nil }
-        guard let note = prepareMeetingNote(for: event) else { return nil }
-        selectedMeetingNoteID = note.id
-
-        if let meetingURL = event.meetingURL {
-            NSWorkspace.shared.open(meetingURL)
-        } else if let calendarURL = event.calendarURL {
-            NSWorkspace.shared.open(calendarURL)
+    func startCalendarEventCapture(_ event: GoogleCalendarEvent, join: Bool = false) -> MeetingNote? {
+        guard isCurrentCalendarEvent(event), activeMeetingRecordingID == nil,
+              meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
+              !join || event.meetingURL.map(GoogleCalendarEvent.isMeetingLink) == true,
+              let note = prepareMeetingNote(for: event) else { return nil }
+        if join, let url = event.meetingURL, !NSWorkspace.shared.open(url) {
+            lastError = "The meeting link could not open. No recording was started."
+            return nil
         }
-
+        selectedMeetingNoteID = note.id
         showMainWindow()
         startMeetingCaptureForSelectedMeeting()
-        analytics.track("calendar_event_join_record_clicked")
+        analytics.track("calendar_event_record_clicked")
         return note
     }
 
     func openCalendarEvent(_ event: GoogleCalendarEvent) {
-        if let url = event.calendarURL ?? event.meetingURL {
-            NSWorkspace.shared.open(url)
-            analytics.track("calendar_event_opened")
-        }
+        guard isCurrentCalendarEvent(event), let url = event.calendarURL,
+              GoogleCalendarEvent.isWebLink(url) else { return }
+        if NSWorkspace.shared.open(url) { analytics.track("calendar_event_opened") }
     }
 
     func joinCalendarEvent(_ event: GoogleCalendarEvent) {
-        guard let meetingURL = event.meetingURL else { return }
-        NSWorkspace.shared.open(meetingURL)
+        guard isCurrentCalendarEvent(event), let meetingURL = event.meetingURL,
+              GoogleCalendarEvent.isMeetingLink(meetingURL), NSWorkspace.shared.open(meetingURL) else { return }
         analytics.track(
             "calendar_event_join_clicked",
             properties: ["provider": .string(event.meetingProvider?.rawValue ?? GoogleMeetingProvider.other.rawValue)]
@@ -1962,8 +2022,12 @@ final class AppModel: ObservableObject {
     }
 
     private func prepareMeetingNote(for event: GoogleCalendarEvent) -> MeetingNote? {
+        // An event ID alone cannot identify the connected account. Leave
+        // unscoped historical notes intact instead of appending new audio.
+        let scope = googleCalendarConnectionState.cacheScope ?? calendarGeneration
+        let eventKey = scope.uuidString + "/" + event.id
         var note: MeetingNote
-        if let existingIndex = meetingNotes.firstIndex(where: { $0.calendarEventID == event.id }) {
+        if let existingIndex = meetingNotes.firstIndex(where: { $0.calendarEventID == eventKey }) {
             note = meetingNotes[existingIndex]
             selectedMeetingNoteID = note.id
         } else {
@@ -1977,7 +2041,7 @@ final class AppModel: ObservableObject {
         if note.userNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             note.userNotes = Self.calendarMeetingNoteTemplate(for: event)
         }
-        note.calendarEventID = event.id
+        note.calendarEventID = eventKey
         note.updatedAt = Date()
 
         if let index = meetingNotes.firstIndex(where: { $0.id == note.id }) {
@@ -1985,8 +2049,8 @@ final class AppModel: ObservableObject {
             meetingNotes.remove(at: index)
             meetingNotes.insert(note, at: 0)
             selectedMeetingNoteID = note.id
-            persistMeetingNote(note)
-        }
+            guard persistMeetingNote(note) else { return nil }
+        } else { return nil }
 
         return note
     }
@@ -3281,10 +3345,12 @@ final class AppModel: ObservableObject {
     }
 
     private func evaluateCalendarMeetingDetection(now: Date = Date()) {
-        guard featureFlags.granolaEnabled else {
+        guard featureFlags.granolaEnabled, googleCalendarConnectionState.isConnected,
+              !isConnectingGoogleCalendar else {
             detectedCalendarMeeting = nil
             return
         }
+        if let event = detectedCalendarMeeting, !isCurrentCalendarEvent(event) { detectedCalendarMeeting = nil }
         guard detectedCalendarMeeting == nil,
               let event = meetingDetectionService.nextPrompt(
                 from: upcomingCalendarMeetings,
@@ -3303,19 +3369,20 @@ final class AppModel: ObservableObject {
 
     private func deliverMeetingDetectionNotification(for event: GoogleCalendarEvent) {
         let center = UNUserNotificationCenter.current()
-        center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
+        let generation = calendarGeneration
+        center.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
             guard granted else { return }
-            let content = UNMutableNotificationContent()
-            content.title = "Meeting starting"
-            content.body = event.title
-            content.sound = .default
-
-            let request = UNNotificationRequest(
-                identifier: "calendar-meeting-\(event.id)",
-                content: content,
-                trigger: nil
-            )
-            center.add(request)
+            Task { @MainActor [weak self] in
+                guard let self, self.calendarGeneration == generation,
+                      self.detectedCalendarMeeting == event, self.isCurrentCalendarEvent(event) else { return }
+                let content = UNMutableNotificationContent()
+                content.title = "Meeting starting"
+                content.body = event.title
+                content.sound = .default
+                let request = UNNotificationRequest(identifier: "calendar-meeting-" + event.id,
+                                                    content: content, trigger: nil)
+                center.add(request, withCompletionHandler: nil)
+            }
         }
     }
 
@@ -6554,6 +6621,8 @@ final class AppModel: ObservableObject {
     }
 
     private func reloadGoogleCalendarConfiguration() {
+        retireCalendarRequests()
+        clearCalendarPresentation()
         googleCalendarConfiguration = Self.makeGoogleCalendarConfiguration(
             clientID: googleOAuthClientID,
             clientSecret: googleOAuthClientSecret,
