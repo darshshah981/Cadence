@@ -2,6 +2,7 @@ import SwiftUI
 
 struct WritingEnvironmentsView: View {
     @ObservedObject var appModel: AppModel
+    @State private var confirmProfileRemoval = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -109,7 +110,7 @@ struct WritingEnvironmentsView: View {
 
     private var legacyNotice: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("Writing environments now use release-tested Slack and Claude Code behaviors. Your previous writing profiles were kept for rollback but were not applied automatically.")
+            Text("Writing environments include Slack and Claude Code settings. Your previous writing profiles were kept for rollback but were not applied automatically.")
                 .font(.caption)
                 .foregroundStyle(FlowTheme.textSecondary)
             HStack {
@@ -118,12 +119,18 @@ struct WritingEnvironmentsView: View {
                 }
                 Spacer()
                 CadenceActionButton(title: "Remove legacy writing profiles", role: .destructive) {
-                    appModel.removeLegacyWritingProfiles()
+                    confirmProfileRemoval = true
                 }
             }
         }
         .padding(12)
         .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8))
+        .alert("Remove legacy writing profiles?", isPresented: $confirmProfileRemoval) {
+            Button("Cancel", role: .cancel) {}
+            Button("Remove profiles", role: .destructive) { appModel.removeLegacyWritingProfiles() }
+        } message: {
+            Text("This deletes the previous profiles kept for rollback. Current writing settings stay unchanged.")
+        }
     }
 
     private func preference(for id: WritingEnvironmentID) -> WritingEnvironmentPreference? {
@@ -138,7 +145,7 @@ struct WritingEnvironmentsView: View {
         case .slack:
             return "Exact Slack app identity · defaults to Neutral"
         case .claudeCode:
-            return "Certified Code prompt in Claude Desktop only · other Claude surfaces use Other apps"
+            return "Recognized Code prompt in Claude Desktop only · other Claude surfaces use Other apps"
         case .global:
             return "Total fallback for unknown, disabled, ambiguous, or unsupported targets"
         }

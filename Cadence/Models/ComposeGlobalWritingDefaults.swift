@@ -31,12 +31,41 @@ struct ComposeGlobalWritingDefaults: Codable, Equatable, Sendable {
 
 /// The first explicitly named app profile. It has no free-form prompt or
 /// inferred traits; Reset removes its two optional choices.
-struct ComposeTextEditWritingDefaults: Equatable, Sendable {
+typealias ComposeTextEditWritingDefaults = ComposeStyleChoices
+
+struct ComposeStyleChoices: Equatable, Sendable {
     var tone: ComposeGlobalWritingDefaults.Tone = .automatic
     var preferConcise = false
+
+    var summary: String {
+        [tone == .automatic ? nil : tone.title, preferConcise ? "Concise" : nil]
+            .compactMap { $0 }.joined(separator: " · ")
+    }
 
     var values: [ComposeWritingPreferenceValue] {
         (tone.value.map { [.tone($0)] } ?? [])
             + (preferConcise ? [.concise] : [])
+    }
+}
+
+/// The label is exclusively for Settings and the menu. Only the two typed
+/// choices cross the recording boundary. A style never identifies a document.
+struct ComposeProjectStyle: Codable, Identifiable, Equatable, Sendable {
+    var id = UUID()
+    var name = ""
+    var tone: ComposeGlobalWritingDefaults.Tone = .automatic
+    var preferConcise = false
+
+    var choices: ComposeStyleChoices {
+        .init(tone: tone, preferConcise: preferConcise)
+    }
+
+    var summary: String { choices.summary }
+
+    var isValid: Bool {
+        !name.isEmpty && name.count <= 40 && name.utf8.count <= 160
+            && name == name.trimmingCharacters(in: .whitespacesAndNewlines)
+            && name.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
+            && !choices.values.isEmpty
     }
 }

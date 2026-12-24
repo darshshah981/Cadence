@@ -53,6 +53,15 @@ private struct CadenceMenuBarMenu: View {
         }
         .keyboardShortcut("o")
 
+        if appModel.localRecordingActions.contains(.recordWords), !appModel.projectStyles.isEmpty {
+            Menu("Compose with project style") {
+                Text("One recording · Uses your writing provider")
+                ForEach(appModel.projectStyles) { style in
+                    Button("\(style.name) — \(style.summary)…") { appModel.recordWithProjectStyle(style) }
+                }
+            }
+        }
+
         ForEach(appModel.localRecordingActions, id: \.self) { action in
             switch action {
             case .recordWords:

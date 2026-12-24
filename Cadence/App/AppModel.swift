@@ -164,6 +164,10 @@ final class AppModel: ObservableObject {
         featureFlags.composePersistentMemoryEnabled
             && scribePersistentMemoryRuntime?.isOpen == true
     }
+    @Published private(set) var projectStyles: [ComposeProjectStyle] = []
+    @Published private(set) var projectStylesUnavailable = false
+    @Published private var endingRecordingID: UUID?
+    @Published private var checkingMicrophone = false
     @Published private(set) var scribeGlobalWritingDefaults = ComposeGlobalWritingDefaults()
     @Published private(set) var scribeGlobalWritingDefaultsUnavailable = false
     @Published private(set) var scribeTextEditWritingDefaults = ComposeTextEditWritingDefaults()
@@ -295,6 +299,7 @@ final class AppModel: ObservableObject {
     private var scribeShortcutReleasePending = false
     private var interruptedScribeRefinement: ScribeRefinementInterruption?
     private var scribeRecoveryApplication: ApplicationProcessIdentity?
+    private var awaitingScribeWaveform = false
     private var scribeAudioLevel = 0.0
     private var scribeWaveformLevels = Array(repeating: 0.0, count: 16)
     private let focusedApplicationSource: WorkspaceFocusedApplicationSource
@@ -512,6 +517,8 @@ final class AppModel: ObservableObject {
             enabled: { featureFlags.composeMemoryEnabled && featureFlags.composeAdaptersEnabled }
         )
         self.scribeSessionMemoryConsentController = sessionMemoryConsentController
+        do { self.projectStyles = try ComposeProjectStyleStore(defaults: defaults).load() }
+        catch { self.projectStylesUnavailable = true }
         do {
             self.scribeGlobalWritingDefaults = try ComposeGlobalWritingDefaultsStore(defaults: defaults, key: PreferenceKey.scribeGlobalWritingDefaults).load()
         } catch { self.scribeGlobalWritingDefaultsUnavailable = true }
@@ -980,6 +987,8 @@ final class AppModel: ObservableObject {
         bindHUDVisibility()
         bindScribeCoordinator()
         bindHotkeyDiagnostics()
+        onboardingMicrophoneMonitor.$isListening.removeDuplicates()
+            .assign(to: &$checkingMicrophone)
         bindPermissionRefresh()
         AppDelegate.openMainWindow = { [weak self] in
             #if DEBUG
@@ -1060,6 +1069,7 @@ final class AppModel: ObservableObject {
     }
 
     var isActivelyRecording: Bool {
+        if checkingMicrophone || endingRecordingID != nil { return true }
         if case .listening = scribeState { return true }
         return state == .listening || meetingCaptureSession?.phase == .recording
     }
@@ -1070,11 +1080,33 @@ final class AppModel: ObservableObject {
             in: scribeState,
             canStart: isDictationIdle && voiceSessionArbiter.activeKind == nil
                 && activeScribeTriggerMode == nil && !isScribeReRecording && !scribeCoordinator.isPreparingPausedReview,
-            localRecording: activeScribeTriggerMode == .tapToStartStop
-                && (scribeCoordinator.isTranscriptOnly || scribeCoordinator.isRecordingMemoryCommand),
+            localRecording: activeScribeTriggerMode == .tapToStartStop,
             memoryAvailable: scribePersistentMemoryAvailable,
             starting: scribeStartup?.id
         )
+    }
+
+    func saveProjectStyles(_ styles: [ComposeProjectStyle], replacing expected: [ComposeProjectStyle]) throws {
+        try ComposeProjectStyleStore(defaults: defaults).save(styles, replacing: expected)
+        projectStyles = styles
+        projectStylesUnavailable = false
+    }
+
+    func reloadProjectStyles() {
+        do {
+            projectStyles = try ComposeProjectStyleStore(defaults: defaults).load()
+            projectStylesUnavailable = false
+        } catch {
+            projectStyles = []
+            projectStylesUnavailable = true
+        }
+    }
+
+    func recordWithProjectStyle(_ style: ComposeProjectStyle) {
+        guard localRecordingActions.contains(.recordWords) else { return }
+        reloadProjectStyles()
+        guard projectStyles.contains(style) else { return }
+        beginScribe(triggerMode: .tapToStartStop, project: style.choices)
     }
 
     func performLocalRecordingAction(_ action: LocalRecordingMenuAction) {
@@ -2820,10 +2852,16 @@ final class AppModel: ObservableObject {
     }
 
     func makeEndingRecorder(for source: InterruptedDictationSource) -> DictationEndingRecorder {
-        coordinator.makeEndingRecorder { [weak self] in
+        let id = UUID()
+        let recorder = coordinator.makeEndingRecorder { [weak self] in
             guard let self else { return false }
             return source.isCurrent(archive: self.historyArchive, retention: self.historyRetention)
         }
+        recorder.onRecordingChanged = { [weak self] recording in
+            if recording { self?.endingRecordingID = id }
+            else if self?.endingRecordingID == id { self?.endingRecordingID = nil }
+        }
+        return recorder
     }
 
     func copyReviewedDictation(_ edit: String, from source: InterruptedDictationSource) -> Bool {
@@ -3083,6 +3121,15 @@ final class AppModel: ObservableObject {
     }
 
     private func bindPermissionRefresh() {
+        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
+            .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.scribePersistentMemoryRuntime?.refreshPausedDraftDeadline()
+                self?.scribeCoordinator.refreshMemoryDeadlines()
+            }
+            .store(in: &cancellables)
+
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
@@ -4223,7 +4270,10 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func beginScribe(triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing) {
+    private func beginScribe(
+        triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing,
+        project: ComposeStyleChoices? = nil
+    ) {
         guard scribeStartup == nil, activeScribeTriggerMode == nil, !isScribeReRecording,
               !scribeCoordinator.isPreparingPausedReview else { return }
         // Local modes never resolve a writing provider. Keep the separate
@@ -4285,7 +4335,7 @@ final class AppModel: ObservableObject {
                 try Task.checkCancellation()
                 self.scribePerformanceRecorder.mark(.transcriptionConfigured, actionID: startupID)
                 try await self.scribeCoordinator.beginDirectDictation(
-                    actionID: startupID, mode: mode, historyPermit: historyPermit
+                    actionID: startupID, mode: mode, historyPermit: historyPermit, project: project
                 )
                 recordingStarted = true
                 self.scribeStartup = nil
@@ -4803,7 +4853,8 @@ final class AppModel: ObservableObject {
         scribeNotchWindowController.viewModel.updateScreenDraftAvailability(canUseScreenContext)
         let reviewNotice: String?
         if case .reviewing = state {
-            reviewNotice = reviewSource?.isExcluded == true ? reviewSource?.exclusionMessage : resolvedFailureMessage
+            reviewNotice = reviewSource?.isExcluded == true ? reviewSource?.exclusionMessage
+                : (resolvedFailureMessage ?? scribeCoordinator.projectStyleNotice)
         } else {
             reviewNotice = nil
         }
@@ -4904,7 +4955,8 @@ final class AppModel: ObservableObject {
         }
 
         let localLabel = scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
-            : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac" : "")
+            : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac"
+                : (scribeCoordinator.usesProjectStyle ? "Project style · One recording" : ""))
         hudController.update(with: HUDState(
             visualState: visualState,
             subtitle: localLabel,
@@ -4916,14 +4968,21 @@ final class AppModel: ObservableObject {
     }
 
     private func updateScribeAudioLevel(_ level: Double) {
+        guard case let .listening(id) = scribeState, level.isFinite else { return }
         let normalized = max(0, min(1, level))
+        // Skip a redraw only once the entire visible waveform is unchanged.
+        // Never impose a fixed frame rate on a high-refresh display.
+        guard normalized != scribeAudioLevel || scribeWaveformLevels.contains(where: { $0 != normalized }) else { return }
         scribeAudioLevel = normalized
         if !scribeWaveformLevels.isEmpty {
             scribeWaveformLevels.removeFirst()
         }
         scribeWaveformLevels.append(normalized)
-        guard case .listening = scribeState else { return }
         updateScribeHUD(for: scribeState)
+        if awaitingScribeWaveform {
+            awaitingScribeWaveform = false
+            scribePerformanceRecorder.mark(.firstWaveformUpdate, actionID: id)
+        }
     }
 
     private func restoreIdleHUDAfterScribe(
@@ -4972,24 +5031,24 @@ final class AppModel: ObservableObject {
                 self.activeScribeTriggerMode = nil
                 self.scribeShortcutReleasePending = false
             }
+            if case .listening = state, self.scribeState != state {
+                self.awaitingScribeWaveform = !self.scribeCoordinator.isRefining
+                self.scribeAudioLevel = 0
+                self.scribeWaveformLevels = Array(repeating: 0, count: 16)
+            }
+            let previousState = self.scribeState
             self.scribeState = state
             if case .transcribing = state,
                self.interruptedScribeRefinement == nil {
                 self.playScribeProcessingFeedback()
             }
             self.updateScribePresentation(state)
-            // Local version commands return to review without generation.
-            // Classify it synchronously before another action can start.
-            if case .reviewing = state,
-               let instruction = self.scribeCoordinator.lastRefinementInstruction,
-               ScribeDraftRefinementPolicy.comparisonCommand(instruction) != nil || ScribeFigureRestoration.parse(instruction) != nil { return }
-            // Resolve attribution now, before another action can change the
-            // configured provider. A transcript review is never a generation.
-            let provider = self.scribeCoordinator.activeProviderKind
-            if provider == nil, case .reviewing = state { return }
-            let attribution = provider.map(Self.diagnosticProviderForKind) ?? .none
+            // Freeze the content-free event before another action changes
+            // the provider, failure, profile or attempt. Never enqueue a draft.
+            let provider = self.scribeCoordinator.activeProviderKind.map(Self.diagnosticProviderForKind) ?? .none
+            guard let event = self.scribeDiagnosticEvent(state, previous: previousState, provider: provider) else { return }
             Task { @MainActor [weak self] in
-                await self?.recordScribeState(state, provider: attribution)
+                await self?.scribeDiagnosticsService.record(event)
             }
         }
         scribeCoordinator.onAudioLevel = { [weak self] level in
@@ -5235,7 +5294,11 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    private func recordScribeState(_ state: ScribeSessionState, provider: ScribeDiagnosticProvider) async {
+    private func scribeDiagnosticEvent(
+        _ state: ScribeSessionState, previous: ScribeSessionState, provider: ScribeDiagnosticProvider
+    ) -> ScribeDiagnosticEvent? {
+        let adapted = provider != .none && !scribeCoordinator.usesProjectStyle && scribeAppAdaptationEnabled
+        let attempt = scribeCoordinator.diagnosticAttempt
         let event: ScribeDiagnosticEvent?
         switch state {
         case .listening:
@@ -5244,7 +5307,7 @@ final class AppModel: ObservableObject {
                 phase: .capture,
                 provider: provider,
                 outcome: .success,
-                appAdaptationEnabled: provider != .none && scribeAppAdaptationEnabled
+                appAdaptationEnabled: adapted
             )
         case .transcribing:
             event = ScribeDiagnosticEvent(
@@ -5254,23 +5317,33 @@ final class AppModel: ObservableObject {
                 outcome: .success
             )
         case .generating:
+            guard attempt != .notApplicable else { return nil }
             event = ScribeDiagnosticEvent(
                 kind: .generationStarted,
                 phase: .generation,
                 provider: provider,
                 outcome: .success,
-                attempt: .first,
-                appAdaptationEnabled: provider != .none && scribeAppAdaptationEnabled
+                attempt: attempt,
+                appAdaptationEnabled: adapted
             )
         case .generatingSlow:
             event = nil
         case .reviewing:
+            // Editing, local commands, literal recovery and prepared notes
+            // can all show review without a completed model generation.
+            guard provider != .none, attempt != .notApplicable else { return nil }
+            switch previous {
+            case .generating, .generatingSlow: break
+            default: return nil
+            }
             event = ScribeDiagnosticEvent(
                 kind: .generationCompleted,
                 phase: .generation,
                 provider: provider,
-                outcome: .success,
-                attempt: .first
+                outcome: scribeCoordinator.failure == nil ? .success : Self.diagnosticOutcome(
+                    for: scribeCoordinator.providerFailure, fallback: scribeCoordinator.failure
+                ),
+                attempt: attempt
             )
         case .insertionRecovery:
             event = ScribeDiagnosticEvent(
@@ -5295,19 +5368,24 @@ final class AppModel: ObservableObject {
                 outcome: .cancelled
             )
         case .failed:
-            event = ScribeDiagnosticEvent(
-                kind: .generationCompleted,
-                phase: .generation,
-                provider: provider,
-                outcome: Self.diagnosticOutcome(
-                    for: scribeCoordinator.providerFailure,
-                    fallback: scribeCoordinator.failure
-                )
-            )
+            let outcome = Self.diagnosticOutcome(for: scribeCoordinator.providerFailure, fallback: scribeCoordinator.failure)
+            switch previous {
+            case .generating, .generatingSlow:
+                event = ScribeDiagnosticEvent(kind: .generationCompleted, phase: .generation,
+                                              provider: provider, outcome: outcome, attempt: attempt)
+            case .transcribing:
+                event = ScribeDiagnosticEvent(kind: .transcriptionCompleted, phase: .transcription,
+                                              provider: .none, outcome: outcome)
+            case .listening:
+                event = ScribeDiagnosticEvent(kind: .captureCompleted, phase: .capture,
+                                              provider: .none, outcome: outcome)
+            default:
+                return nil
+            }
         case .idle, .inserting, .persistentMemoryProposal, .persistentMemoryForgetProposal, .memoryNotice:
             event = nil
         }
-        if let event { await scribeDiagnosticsService.record(event) }
+        return event
     }
 
     private func recordScribeDiagnostic(

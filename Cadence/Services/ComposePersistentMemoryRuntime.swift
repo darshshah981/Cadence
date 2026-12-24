@@ -5,6 +5,30 @@ private let composePersistentMemoryRuntimeLogger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "Cadence", category: "ComposePersistentMemoryRuntime"
 )
 
+/// Wall time catches forward jumps. Continuous time includes sleep and caps
+/// remaining access when the wall clock moves backwards.
+struct ComposeMemoryDeadline: Sendable {
+    let date: Date
+    let instant: ContinuousClock.Instant
+
+    init(_ date: Date, now: Date = .now, previous: Self? = nil) {
+        self.date = date
+        let candidate = ContinuousClock.now.advanced(by: .seconds(max(0, date.timeIntervalSince(now))))
+        if let previous {
+            // Excluding an earlier fact may legitimately move the deadline.
+            // Carry the previous clock basis across that transition.
+            let delta = date.timeIntervalSince(previous.date)
+            instant = min(previous.instant.advanced(by: .seconds(delta)), candidate)
+        } else {
+            instant = candidate
+        }
+    }
+
+    func expired(at now: Date = .now) -> Bool {
+        date <= now || instant <= ContinuousClock.now
+    }
+}
+
 enum ComposePersistentMemoryRuntimeError: Error, Equatable {
     case unavailable, confirmationRequired, noCurrentAction, invalidFact
     case factNotFound, ambiguousFact
@@ -59,10 +83,18 @@ struct InterruptedDocumentDraft {
     let request: ScribeRequest
     let text: String
     let facts: ComposeSessionMemoryDraftFacts
+    var factBudget: ComposeMemoryDeadline? = nil
 
     func recoveryDeadline(at now: Date) -> Date? {
         guard !facts.recordIDs.isEmpty else { return nil }
         var deadline = now.addingTimeInterval(120)
+        if let factBudget {
+            guard !factBudget.expired(at: now) else { return nil }
+            let remaining = ContinuousClock.now.duration(to: factBudget.instant).components
+            let seconds = Double(remaining.seconds) + Double(remaining.attoseconds) / 1e18
+            guard seconds > 0 else { return nil }
+            deadline = min(deadline, now.addingTimeInterval(seconds))
+        }
         for id in facts.recordIDs {
             guard let detail = facts.details[id], detail.kind == .saved,
                   detail.expiresAt > now else { return nil }
@@ -110,11 +142,13 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     private var held: (key: ScribeConversationMemoryKey, draft: InterruptedDocumentDraft, until: Date)? {
         didSet { onPausedDraftChange?(pausedDraft) }
     }
+    private var heldDeadline: ComposeMemoryDeadline?
     private var expiry: Task<Void, Never>?
 
     private func discardHeldDraft() {
         expiry?.cancel()
         expiry = nil
+        heldDeadline = nil
         held = nil
     }
 
@@ -133,19 +167,29 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard let deadline = draft.recoveryDeadline(at: start) else { return nil }
         discardHeldDraft()
         held = (key, draft, deadline)
-        let id = draft.request.id
-        let expires = ContinuousClock.now.advanced(by: .seconds(deadline.timeIntervalSince(start)))
+        refreshPausedDraftDeadline()
+        return held == nil ? nil : deadline
+    }
+
+    func refreshPausedDraftDeadline() {
+        guard let held else { return }
+        expiry?.cancel()
+        let current = now()
+        let budget = ComposeMemoryDeadline(held.until, now: current, previous: heldDeadline)
+        guard !budget.expired(at: current) else { discardHeldDraft(); return }
+        heldDeadline = budget
+        let id = held.draft.request.id
+        let expires = budget.instant
         expiry = Task { [weak self] in
             do { try await ContinuousClock().sleep(until: expires) } catch { return }
             guard !Task.isCancelled else { return }
             self?.discardPausedDraft(requestID: id)
         }
-        return deadline
     }
 
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {
         guard let held else { return nil }
-        guard permitsLocalDraftUse, permissions().accessibility, now() < held.until else {
+        guard permitsLocalDraftUse, permissions().accessibility, heldDeadline?.expired(at: now()) == false else {
             discardHeldDraft()
             return nil
         }
@@ -155,7 +199,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard let current = try? draftFacts(
             for: held.draft.request.spokenTranscript, actionID: actionID,
             capture: capture, destination: .legacyLocal
-        ), current == held.draft.facts, now() < held.until else { return nil }
+        ), current == held.draft.facts, heldDeadline?.expired(at: now()) == false else { return nil }
         return held.draft
     }
 

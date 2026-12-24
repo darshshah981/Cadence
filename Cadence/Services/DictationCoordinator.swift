@@ -1423,7 +1423,14 @@ final class DictationEndingRecorder: ObservableObject {
         case failed(String)
     }
 
-    @Published private(set) var phase: Phase = .idle
+    var onRecordingChanged: ((Bool) -> Void)?
+    @Published private(set) var phase: Phase = .idle {
+        didSet {
+            if (oldValue == .recording) != (phase == .recording) {
+                onRecordingChanged?(phase == .recording)
+            }
+        }
+    }
     private let capture: AudioCaptureServing
     private let engine: TranscriptionEngine
     private let arbiter: VoiceSessionArbiter

@@ -14,22 +14,32 @@ private final class ScribeGenerationRace: @unchecked Sendable {
     private var isResolved = false
     private var terminalResult: Result<ScribeResult, Error>?
 
-    func install(_ continuation: CheckedContinuation<ScribeResult, Error>) {
+    /// Cancellation can win before the continuation or child handles exist.
+    /// Do not start work for a caller that has already received its outcome.
+    func install(_ continuation: CheckedContinuation<ScribeResult, Error>) -> Bool {
         let completed = lock.withLock { () -> Result<ScribeResult, Error>? in
-            if let terminalResult { return terminalResult }
+            if let terminalResult {
+                self.terminalResult = nil
+                return terminalResult
+            }
             self.continuation = continuation
             return nil
         }
         if let completed {
             continuation.resume(with: completed)
+            return false
         }
+        return true
     }
+
+    var canDispatch: Bool { lock.withLock { !isResolved } }
 
     func installTasks(provider: Task<Void, Never>, timeout: Task<Void, Never>) {
         let shouldCancel = lock.withLock { () -> Bool in
+            guard !isResolved else { return true }
             providerTask = provider
             timeoutTask = timeout
-            return isResolved
+            return false
         }
         if shouldCancel {
             provider.cancel()
@@ -45,9 +55,11 @@ private final class ScribeGenerationRace: @unchecked Sendable {
         ) in
             guard !isResolved else { return (nil, nil, nil) }
             isResolved = true
-            terminalResult = result
+            if continuation == nil { terminalResult = result }
             let state = (continuation, providerTask, timeoutTask)
             continuation = nil
+            providerTask = nil
+            timeoutTask = nil
             return state
         }
         guard let continuation = state.0 else { return }
@@ -108,6 +120,7 @@ final class ScribeCoordinator {
         didSet {
             memoryDisplayExpiry?.cancel()
             memoryDisplayExpiry = nil
+            displayBudget = nil
             if case let .memoryNotice(notice) = state, let lifetime = notice.lifetime {
                 scheduleMemoryDisplayExpiry(at: lifetime.expiresAt, requestID: notice.requestID)
             }
@@ -333,6 +346,7 @@ final class ScribeCoordinator {
         comparison = nil
         failure = nil
         providerFailure = nil
+        noteGenerationAttempt(retry: true)
         state = .generating(requestID: session.origin.actionID)
         guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
         await startRefinementGeneration(request, action: action, generation: expectedGeneration, retry: true)
@@ -369,6 +383,12 @@ final class ScribeCoordinator {
     private let adaptationEnabled: () -> Bool
     private let globalWritingDefaults: () -> ComposeGlobalWritingDefaults
     private let applicationWritingDefaults: @MainActor (ApplicationTargetCapture) -> [ComposeWritingPreferenceValue]
+    private var projectChoices: ComposeStyleChoices?
+    var usesProjectStyle: Bool { projectChoices != nil }
+    var projectStyleNotice: String? {
+        guard let projectChoices else { return nil }
+        return "Project style selected · " + projectChoices.summary + " · Spoken directions take priority"
+    }
     private var activeWritingDefaults: [ComposeWritingPreferenceValue] = []
     private let providerDispatchAuthorization: @MainActor (ScribeProviderActionSnapshot) async -> Bool
     /// Optional diagnostics only. Retries do not extend a finished sample.
@@ -383,6 +403,8 @@ final class ScribeCoordinator {
     private var activeRequest: ScribeRequest?
     private var activeProviderRequest: ScribeProviderRequest?
     private var activeProviderAction: ScribeProviderActionSnapshot?
+    private var displayBudget: ComposeMemoryDeadline?
+    private var factBudget: ComposeMemoryDeadline?
     private var factExpiryCheck: Task<Void, Never>?
     private var memoryDisplayExpiry: Task<Void, Never>?
     private var activeMemoryDraftFacts: ComposeSessionMemoryDraftFacts?
@@ -404,6 +426,12 @@ final class ScribeCoordinator {
     /// unambiguous even when a transport returns an old request ID.
     private var actionRevision = 0
     private var attemptRevision = 0
+    private(set) var diagnosticAttempt: ScribeDiagnosticAttempt = .notApplicable
+
+    private func noteGenerationAttempt(retry: Bool) {
+        if !retry { diagnosticAttempt = .first }
+        else { diagnosticAttempt = diagnosticAttempt == .second || diagnosticAttempt == .thirdOrLater ? .thirdOrLater : .second }
+    }
     private(set) var activeAttemptID: UUID?
     private var insertionCompleted = false
     private var insertionAttemptID: UUID?
@@ -502,7 +530,7 @@ final class ScribeCoordinator {
         default:
             eligibleReviewState = false
         }
-        guard eligibleReviewState, !isStarting, !isRefining,
+        guard !usesProjectStyle, eligibleReviewState, !isStarting, !isRefining,
               !insertionCompleted, insertionAttemptID == nil,
               !insertionOutcomeUncertain,
               activeSelectedTextSnapshot == nil, !isPersistentMemoryCommandAction,
@@ -602,7 +630,7 @@ final class ScribeCoordinator {
 
     func beginDirectDictation(
         captureSelectedText: Bool = true, actionID: UUID = UUID(), mode: RecordingMode,
-        historyPermit: UUID? = nil
+        historyPermit: UUID? = nil, project: ComposeStyleChoices? = nil
     ) async throws {
         guard !isStarting else { throw ScribeCoordinatorError.invalidState }
         isStarting = true
@@ -613,7 +641,7 @@ final class ScribeCoordinator {
             let owner = try await prepareRecordingTarget()
             try await beginDirectDictationAfterPreparation(
                 requestID: requestID, captureSelectedText: captureSelectedText, mode: mode,
-                historyPermit: historyPermit, owner: owner
+                historyPermit: historyPermit, owner: owner, project: project
             )
         } catch {
             let cancelled = Task.isCancelled || error is CancellationError
@@ -649,7 +677,8 @@ final class ScribeCoordinator {
     }
 
     private func beginDirectDictationAfterPreparation(
-        requestID: UUID, captureSelectedText: Bool, mode: RecordingMode, historyPermit: UUID?, owner: Int
+        requestID: UUID, captureSelectedText: Bool, mode: RecordingMode, historyPermit: UUID?, owner: Int,
+        project: ComposeStyleChoices?
     ) async throws {
         guard generation == owner, state == .idle, !Task.isCancelled else {
             contextService.discardPreparedTarget()
@@ -664,7 +693,8 @@ final class ScribeCoordinator {
         recordingMode = mode
         if mode == .savedMemory { isPersistentMemoryCommandAction = true }
         if mode == .writing {
-            activeWritingDefaults = globalWritingDefaults().values
+            projectChoices = project
+            activeWritingDefaults = project?.values ?? globalWritingDefaults().values
             let action = try await providerActionResolver()
             try Task.checkCancellation()
             guard generation == beginGeneration, activeRequestID == requestID else { throw CancellationError() }
@@ -687,7 +717,7 @@ final class ScribeCoordinator {
             let applicationTarget = capture.applicationTarget
             onTargetPin?(applicationTarget, applicationTarget.displayName)
             performanceRecorder?.mark(.targetPinned, actionID: requestID)
-            if mode == .writing {
+            if mode == .writing, !usesProjectStyle {
                 let recognizedEnvironmentID = environmentRecognizer.recognize(
                     target: capture.target,
                     signature: capture.recognitionSignature
@@ -705,9 +735,14 @@ final class ScribeCoordinator {
             try await transcriptionEngine.startSession()
             try Task.checkCancellation()
             guard beginGeneration == generation else { throw CancellationError() }
+            var awaitingFirstFrame = true
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
-                self?.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
-                self?.onAudioLevel?(level)
+                guard let self, self.activeRequestID == requestID, self.generation == beginGeneration else { return }
+                if awaitingFirstFrame {
+                    awaitingFirstFrame = false
+                    self.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
+                }
+                self.onAudioLevel?(level)
             }
             audioStream = audio
             try audio.start(audioCaptureService) { [weak self] stream in
@@ -718,6 +753,9 @@ final class ScribeCoordinator {
             performanceRecorder?.mark(.listening, actionID: requestID)
             guard let providerAction = activeProviderAction, mode == .writing else { return }
             shortcutPreparation = personalizationStore.prepareShortcuts(for: capture.target.bundleIdentifier)
+            // A project supplies style only. Do not probe the editor for
+            // optional content or bind a conversation to this recording.
+            guard !usesProjectStyle else { return }
             // Style lookup happens after audio is live and is frozen for this
             // recording. A verified app choice overrides only its own fields.
             let appChoices = applicationWritingDefaults(applicationTarget)
@@ -813,6 +851,15 @@ final class ScribeCoordinator {
             }
             // Only recognized words authorize memory operations and their payloads.
             let memoryCommand = ComposePersistentMemoryCommand.parse(transcript)
+            if usesProjectStyle, memoryCommand != nil || ComposeSessionMemoryCommand.parse(transcript) != nil {
+                clearContext()
+                clearContent()
+                state = .memoryNotice(.init(
+                    requestID: requestID, title: "Project styles don’t use memory",
+                    detail: "Nothing was sent or changed. Use ordinary Compose for memory commands."
+                ))
+                return
+            }
             if recordingMode == .savedMemory, memoryCommand == nil {
                 clearContext()
                 clearContent()
@@ -1017,7 +1064,7 @@ final class ScribeCoordinator {
             activeRequest = request
             if !writing.unresolvedReferences.isEmpty {
                 let selection: ComposeContextSnapshot?
-                if ComposeSelectedTextRewritePolicy.canUseSelection(for: writing),
+                if !usesProjectStyle, ComposeSelectedTextRewritePolicy.canUseSelection(for: writing),
                    activeProviderAction?.destination == .legacyLocal {
                     selection = await selectedTextContext?.selectedText(for: requestID)
                 } else { selection = nil }
@@ -1090,6 +1137,10 @@ final class ScribeCoordinator {
               proposal.token.id == id,
               proposal.record.text == review.fact,
               let memory = persistentMemoryContext else { return false }
+        guard displayBudget?.expired() != true else {
+            failPersistentMemoryAction(requestID: review.requestID)
+            return false
+        }
         do {
             try memory.completeSave(
                 proposal, decision: .confirmedByUser,
@@ -1121,6 +1172,10 @@ final class ScribeCoordinator {
               let proposal = activePersistentForgetProposal,
               proposal.token.id == id, proposal.selectedRecord?.text == review.selectedFact,
               let memory = persistentMemoryContext else { return false }
+        guard displayBudget?.expired() != true else {
+            failPersistentMemoryAction(requestID: review.requestID)
+            return false
+        }
         do {
             try memory.confirmForgetCurrentDocument(
                 proposal, actionID: review.requestID, capture: capture
@@ -1229,6 +1284,7 @@ final class ScribeCoordinator {
             resolvedGuidance: original.resolvedGuidance, exactLiterals: original.exactLiterals,
             writingDefaults: original.writingDefaults
         )
+        factBudget = draft.factBudget
         activePersistentDraftFacts = draft.facts
         persistentDraftSnapshotResolved = true
         memoryDraftSnapshotResolved = true
@@ -1251,20 +1307,35 @@ final class ScribeCoordinator {
     // Notices intentionally release the capture and active request. Their
     // display authority belongs to the visible state, never a later recording.
     private func scheduleMemoryDisplayExpiry(at deadline: Date, requestID: UUID) {
-        let delay = max(0, deadline.timeIntervalSinceNow)
+        memoryDisplayExpiry?.cancel()
+        let budget = ComposeMemoryDeadline(deadline, previous: displayBudget)
+        displayBudget = budget
         memoryDisplayExpiry = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard !Task.isCancelled, let self, self.state.requestID == requestID else { return }
-            switch self.state {
-            case let .memoryNotice(notice):
-                if notice.isPausedDraft { self.discardPausedDraft(requestID: requestID) }
-                else { self.state = .idle }
-            case .persistentMemoryProposal, .persistentMemoryForgetProposal:
-                self.failPersistentMemoryAction(requestID: requestID)
-            default:
-                break
-            }
+            do { try await ContinuousClock().sleep(until: budget.instant) } catch { return }
+            guard !Task.isCancelled else { return }
+            self?.expireMemoryDisplay(requestID: requestID)
         }
+    }
+
+    private func expireMemoryDisplay(requestID: UUID) {
+        guard state.requestID == requestID else { return }
+        switch state {
+        case let .memoryNotice(notice):
+            if notice.isPausedDraft { discardPausedDraft(requestID: requestID) }
+            else { state = .idle }
+        case .persistentMemoryProposal, .persistentMemoryForgetProposal:
+            failPersistentMemoryAction(requestID: requestID)
+        default:
+            break
+        }
+    }
+
+    func refreshMemoryDeadlines() {
+        if let displayBudget, let id = state.requestID {
+            if displayBudget.expired() { expireMemoryDisplay(requestID: id) }
+            else { scheduleMemoryDisplayExpiry(at: displayBudget.date, requestID: id) }
+        }
+        if activeFactDeadline != nil, checkFactDeadline() { scheduleFactExpiryCheck() }
     }
 
     func sessionMemoryDidInvalidate() {
@@ -1352,7 +1423,7 @@ final class ScribeCoordinator {
             request,
             providerAction: providerAction,
             generation: retryGeneration,
-            retryCorrection: retryCorrection
+            retryCorrection: retryCorrection, manualRetry: true
         )
     }
 
@@ -1592,6 +1663,7 @@ final class ScribeCoordinator {
 
         // Excluding facts changes the request ID, not the origin of the speech.
         // A recovered draft still refers to an earlier recording.
+        let retainedBudget = factBudget
         let recoveredFromMemory = isPersistentMemoryCommandAction
         let originalTranscript = literalTranscript
         cancelOutstandingGeneration()
@@ -1621,6 +1693,7 @@ final class ScribeCoordinator {
         exactLiterals = oldRequest.exactLiterals
         activeWritingDefaults = oldRequest.writingDefaults
         isPersistentMemoryCommandAction = recoveredFromMemory
+        if retainsSession || retainsSaved { factBudget = retainedBudget }
         memoryExcludedActionID = requestID
         memoryExclusionBaseline = fullSession
         persistentExclusionBaseline = fullSaved
@@ -1917,7 +1990,10 @@ final class ScribeCoordinator {
             let attemptID = UUID()
             activeAttemptID = attemptID
             activeProviderRequest = providerRequest
-            if !retry { state = .generating(requestID: request.token.origin.actionID) }
+            if !retry {
+                noteGenerationAttempt(retry: false)
+                state = .generating(requestID: request.token.origin.actionID)
+            }
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
             softWaitTask?.cancel()
             softWaitTask = Task { @MainActor [weak self, generationSoftWait] in
@@ -1926,10 +2002,10 @@ final class ScribeCoordinator {
                       self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
                 self.state = .generatingSlow(requestID: request.token.origin.actionID)
             }
-            let task = Task { [weak self, provider = providerAction.provider, generationTimeout, factDeadline = activeFactDeadline] in
+            let task = Task { [weak self, provider = providerAction.provider, generationTimeout, factDeadline = factBudget] in
                 do {
                     let result = try await Self.generate(
-                        providerRequest, provider: provider, timeout: generationTimeout, factDeadline: factDeadline
+                        providerRequest, provider: provider, timeout: generationTimeout, factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
                     )
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID, self.refinementAction?.token == request.token,
@@ -2303,7 +2379,7 @@ final class ScribeCoordinator {
     }
 
     private func recordReviewedDraftChoice(_ selection: ScribeSessionMemoryDraftSelection, result: ScribeResult) {
-        guard !isSelectedTextRewriteAction, !isPersistentMemoryCommandAction,
+        guard !usesProjectStyle, !isSelectedTextRewriteAction, !isPersistentMemoryCommandAction,
               activeSelectedTextSnapshot == nil,
               activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
               activeRequestID == result.requestID, reviewedResult == result,
@@ -2386,7 +2462,7 @@ final class ScribeCoordinator {
         _ request: ScribeRequest,
         providerAction: ScribeProviderActionSnapshot,
         generation expectedGeneration: Int,
-        retryCorrection: Bool = false
+        retryCorrection: Bool = false, manualRetry: Bool = false
     ) async {
         let authorized = await providerDispatchAuthorization(providerAction)
         guard generation == expectedGeneration, activeRequestID == request.id else { return }
@@ -2565,6 +2641,7 @@ final class ScribeCoordinator {
         activeProviderRequest = providerRequest
         let attemptID = UUID()
         activeAttemptID = attemptID
+        noteGenerationAttempt(retry: manualRetry)
         if !immediateLocalDraft {
             state = .generating(requestID: request.id)
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
@@ -2588,12 +2665,12 @@ final class ScribeCoordinator {
             }
         }
 
-        let task = Task { [provider = providerAction.provider, generationTimeout, factDeadline = activeFactDeadline] in
+        let task = Task { [provider = providerAction.provider, generationTimeout, factDeadline = factBudget] in
             do {
                 let result = try await Self.generate(
                     providerRequest,
                     provider: provider,
-                    timeout: generationTimeout, factDeadline: factDeadline
+                    timeout: generationTimeout, factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
                 )
                 guard !Task.isCancelled else { return }
                 guard result.requestID == request.id,
@@ -2647,7 +2724,7 @@ final class ScribeCoordinator {
                        let facts = self.activePersistentDraftFacts, let capture = self.activeCapture,
                        let recovery = self.persistentMemoryContext as? any InterruptedDocumentDraftServing,
                        let deadline = recovery.holdIfInterrupted(
-                           .init(request: request, text: validatedResult.text, facts: facts), capture: capture
+                           .init(request: request, text: validatedResult.text, facts: facts, factBudget: self.factBudget), capture: capture
                        ) {
                         self.clearContext()
                         self.clearContent()
@@ -2731,17 +2808,19 @@ final class ScribeCoordinator {
         _ request: ScribeProviderRequest,
         provider: any ScribeProvider,
         timeout: Duration,
-        factDeadline: Date? = nil
+        factDeadline: Date? = nil, continuousDeadline: ContinuousClock.Instant? = nil
     ) async throws -> ScribeResult {
         try Task.checkCancellation()
         let race = ScribeGenerationRace()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
-                race.install(continuation)
+                guard race.install(continuation) else { return }
                 let providerTask = Task {
                     do {
                         try Task.checkCancellation()
                         if let factDeadline, factDeadline <= .now { throw CancellationError() }
+                        if let continuousDeadline, continuousDeadline <= ContinuousClock.now { throw CancellationError() }
+                        guard race.canDispatch else { throw CancellationError() }
                         race.resolve(.success(try await provider.generate(request)))
                     } catch {
                         race.resolve(.failure(error))
@@ -2892,6 +2971,8 @@ final class ScribeCoordinator {
         unsentRecovery = nil
         comparison = nil
         recordingMode = .writing
+        projectChoices = nil
+        diagnosticAttempt = .notApplicable
         activeWritingDefaults = []
         isSelectedTextSourceExcluded = false
         isSelectedTextRewriteAction = false
@@ -2907,6 +2988,7 @@ final class ScribeCoordinator {
         activeRequest = nil
         activeProviderRequest = nil
         activeProviderAction = nil
+        factBudget = nil
         activeMemoryDraftFacts = nil
         activePersistentDraftFacts = nil
         activePersistentMemoryProposal = nil
@@ -2971,6 +3053,7 @@ final class ScribeCoordinator {
     private func requiresMemoryRead(
         baseline: ComposeSessionMemoryDraftFacts?, for requestID: UUID
     ) -> Bool {
+        guard !usesProjectStyle else { return false }
         guard requestID == memoryExcludedActionID else { return true }
         guard let baseline else { return false }
         return baseline.recordIDs.contains { !memoryExcludedRecordIDs.contains($0) }
@@ -3003,7 +3086,10 @@ final class ScribeCoordinator {
             .compactMap { $0?.details.values.map(\.expiresAt).min() }.min()
     }
 
-    private var factsExpired: Bool { activeFactDeadline.map { $0 <= .now } ?? false }
+    private var factsExpired: Bool {
+        guard let date = activeFactDeadline else { return false }
+        return date <= .now || (factBudget?.date == date && factBudget?.expired() == true)
+    }
 
     private func checkFactDeadline() -> Bool {
         guard factsExpired else { return true }
@@ -3017,9 +3103,10 @@ final class ScribeCoordinator {
         factExpiryCheck?.cancel()
         factExpiryCheck = nil
         guard let id = activeRequestID, let deadline = activeFactDeadline else { return }
-        let delay = max(0, deadline.timeIntervalSinceNow)
+        let budget = ComposeMemoryDeadline(deadline, previous: factBudget)
+        factBudget = budget
         factExpiryCheck = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            do { try await ContinuousClock().sleep(until: budget.instant) } catch { return }
             guard !Task.isCancelled, let self, self.activeRequestID == id,
                   self.activeFactDeadline == deadline else { return }
             self.invalidateMemoryBackedDraft(requestID: id)

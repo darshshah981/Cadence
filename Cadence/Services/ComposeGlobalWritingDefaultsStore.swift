@@ -41,3 +41,39 @@ struct ComposeGlobalWritingDefaultsStore {
         throw ComposeGlobalWritingDefaultsError.staleEdit
     }
 }
+
+@MainActor
+struct ComposeProjectStyleStore {
+    private struct Archive: Codable {
+        let version: Int
+        let styles: [ComposeProjectStyle]
+    }
+
+    let defaults: UserDefaults
+    private let key = "Cadence.composeProjectStyles"
+
+    static func accepts(_ styles: [ComposeProjectStyle]) -> Bool {
+        styles.count <= 16 && styles.allSatisfy(\.isValid)
+            && Set(styles.map(\.id)).count == styles.count
+            && Set(styles.map { $0.name.lowercased() }).count == styles.count
+    }
+
+    func load() throws -> [ComposeProjectStyle] {
+        guard let object = defaults.object(forKey: key) else { return [] }
+        guard let data = object as? Data, data.count <= 16384,
+              let archive = try? JSONDecoder().decode(Archive.self, from: data),
+              archive.version == 1, Self.accepts(archive.styles)
+        else { throw ComposeGlobalWritingDefaultsError.invalidStoredDefaults }
+        return archive.styles
+    }
+
+    func save(_ styles: [ComposeProjectStyle], replacing expected: [ComposeProjectStyle]) throws {
+        guard try load() == expected else { throw ComposeGlobalWritingDefaultsError.staleEdit }
+        guard Self.accepts(styles) else { throw ComposeGlobalWritingDefaultsError.invalidStoredDefaults }
+        if styles.isEmpty {
+            defaults.removeObject(forKey: key)
+        } else {
+            defaults.set(try JSONEncoder().encode(Archive(version: 1, styles: styles)), forKey: key)
+        }
+    }
+}

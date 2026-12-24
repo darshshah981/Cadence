@@ -219,6 +219,9 @@ struct SettingsView: View {
             settingsSection(title: "My writing defaults") {
                 FlowSectionCard { ComposeGlobalWritingDefaultsView(appModel: appModel) }
             }
+            settingsSection(title: "Project styles") {
+                FlowSectionCard { ComposeProjectStylesView(appModel: appModel) }
+            }
             settingsSection(title: "TextEdit writing defaults") {
                 FlowSectionCard { ComposeTextEditWritingDefaultsView(appModel: appModel) }
             }
@@ -3014,6 +3017,7 @@ private struct ComposeTimingReport: View {
                         LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))
                     }
                     Text("Each row counts requests that reached both steps, including drafts later discarded. P95 shows the time 95% finished within, starting at 20 samples.")
+                    Text("First audio is the first live buffer received by the meter. Waveform timing ends when Cadence updates the bar. Silence can delay the first change. This excludes display rendering.")
                     Text("Stop starts the clock when Compose receives the request to finish recording. Review includes all draft types and providers. These times exclude reading and insertion.")
                     Button("Clear timings") { buffer.clear() }
                         .accessibilityIdentifier("scribe-clear-timings")
@@ -3032,6 +3036,8 @@ private struct ComposeTimingReport: View {
     private func title(_ interval: ScribePerformanceInterval) -> String {
         switch interval {
         case .startup: "Start to listening"
+        case .firstAudio: "Listening to first audio"
+        case .waveform: "First audio to waveform update"
         case .transcription: "Stop to transcript"
         case .draftPreparation: "Transcript to review"
         case .stopToReview: "Stop to review"

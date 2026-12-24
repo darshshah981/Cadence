@@ -24,7 +24,7 @@ struct ScribePersistentMemorySettingsView: View {
 
             if appModel.scribePersistentMemoryPreferences.isEnabled {
                 Text(appModel.scribePersistentMemoryAvailable
-                    ? "In a saved TextEdit document, use Compose to say “Cadence, remember for later that …” and review the exact fact before saving. You can also say “Cadence, what do you remember for this document?”, “Cadence, correct saved memory Nila should be Neela” for a name that appears once, “Cadence, forget saved fact [complete fact]” for one fact, or “Cadence, forget saved facts for this document” for all of them. Corrections and forgetting require review."
+                    ? "In a saved TextEdit document, choose Record saved memory command in the menu bar and say “Cadence, remember for later that …” and review the exact fact before saving. You can also say “Cadence, what do you remember for this document?”, “Cadence, correct saved memory Nila should be Neela” for a name that appears once, “Cadence, forget saved fact [complete fact]” for one fact, or “Cadence, forget saved facts for this document” for all of them. Corrections and forgetting require review."
                     : "Saved memory is currently unavailable. Existing encrypted records are preserved.")
                     .font(.system(size: 12))
                     .foregroundStyle(FlowTheme.textSecondary)
@@ -35,7 +35,7 @@ struct ScribePersistentMemorySettingsView: View {
                 .accessibilityIdentifier("scribe-persistent-memory-disable")
                 SettingsToggleRow(
                     title: "Use relevant saved facts in local drafts",
-                    description: "Only with Apple Intelligence in the same verified TextEdit document. Cloud writing providers never receive saved facts. If focus changes while drafting, Cadence can hold one draft in memory for two minutes. Return to the original document and say “Cadence, recover my draft” in Compose.",
+                    description: "Only with Apple Intelligence in the same verified TextEdit document. Cloud writing providers never receive saved facts. If focus changes while drafting, Cadence can hold one draft until the first fact expires or two minutes pass, whichever comes first. Return to the original document and choose Paused Compose draft in the menu bar, or record “Cadence, recover my draft” as a saved memory command.",
                     isOn: Binding(
                         get: { appModel.scribePersistentMemoryPreferences.useFactsInLocalDrafts },
                         set: { appModel.setScribePersistentMemoryUseFactsInLocalDrafts($0) }

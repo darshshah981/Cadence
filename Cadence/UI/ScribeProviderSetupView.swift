@@ -233,7 +233,7 @@ struct ScribeProviderSetupView: View {
             if let localFailure { setupError(localFailure) }
             providerCard(
                 title: "DeepSeek",
-                detail: "Release-tested DeepSeek V4 Flash profile at api.deepseek.com.",
+                detail: "DeepSeek V4 Flash at api.deepseek.com. Drafting sends text to DeepSeek.",
                 action: {
                     onSwitchProvider(.deepSeek)
                     model.choose(.deepSeek)
