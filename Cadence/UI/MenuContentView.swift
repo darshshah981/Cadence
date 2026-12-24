@@ -920,6 +920,8 @@ private struct TranscriptCardView: View {
                     .scaleEffect(isCopied ? 1.08 : 1)
                     .contentShape(Rectangle())
             }
+            .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
+            .help(item.copyActionTitle)
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)

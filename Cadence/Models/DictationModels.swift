@@ -828,6 +828,11 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
         self.composeOriginalText = composeOriginalText
     }
 
+    var copyActionTitle: String {
+        if isComposeResult { return "Copy composed text" }
+        return deliveryNotice == .interrupted ? "Copy partial transcript" : "Copy transcript"
+    }
+
     var isComposeResult: Bool {
         composeOriginalText != nil
     }

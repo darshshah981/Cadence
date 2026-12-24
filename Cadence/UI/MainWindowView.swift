@@ -951,6 +951,75 @@ private struct UnsentDictationReview: View {
     }
 }
 
+private struct InterruptedCopyEditor: View {
+    let original: String
+    let copy: (String) -> Bool
+    @State private var editing = false
+    @State private var draft = ""
+    @State private var copied: Bool?
+
+    @ViewBuilder private var editor: some View {
+        if #available(macOS 15, *) {
+            TextEditor(text: $draft).writingToolsBehavior(.disabled)
+        } else {
+            TextEditor(text: $draft)
+        }
+    }
+
+    private var warning: String? {
+        do {
+            _ = try ScribeOutputPolicy.validatedManualEdit(draft)
+            return nil
+        } catch ScribeProviderError.emptyResult { return "Enter some text." }
+        catch ScribeProviderError.resultTooLarge { return "Shorten the copy to 64 KB." }
+        catch { return "Remove unsupported control characters." }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if editing {
+                Text("Check for missing words and finish the ending. Edits disappear when you close this review.")
+                    .font(.caption).fixedSize(horizontal: false, vertical: true)
+                editor
+                    .font(.body)
+                    .foregroundStyle(FlowTheme.textPrimary)
+                    .autocorrectionDisabled()
+                    .frame(minHeight: 72, idealHeight: 108, maxHeight: 160)
+                    .accessibilityLabel("Edit a copy of the partial transcript")
+                    .accessibilityIdentifier("interrupted-copy-editor")
+                    .onChange(of: draft) { _, _ in copied = nil }
+                if let warning {
+                    Text(warning).font(.caption).foregroundStyle(FlowTheme.error)
+                } else if copied == false {
+                    Text("Couldn’t copy. Check that the recording is still available.")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                }
+                HStack {
+                    Button("Discard edits") { discard() }
+                    Spacer()
+                    Button(copied == true ? "Copied" : "Copy edited text") { copied = copy(draft) }
+                        .disabled(warning != nil)
+                        .accessibilityIdentifier("interrupted-copy-edited")
+                }
+            } else {
+                Button("Finish a copy…") {
+                    draft = original
+                    editing = true
+                }
+                .accessibilityIdentifier("interrupted-finish-copy")
+            }
+        }
+        .privacySensitive()
+        .onDisappear { discard() }
+    }
+
+    private func discard() {
+        editing = false
+        draft = ""
+        copied = nil
+    }
+}
+
 struct TemporaryTranscriptControls: View {
     @State private var revealedID: UUID?
     @ObservedObject var appModel: AppModel
@@ -986,13 +1055,17 @@ struct TemporaryTranscriptControls: View {
                     }
                     .frame(minHeight: 44, maxHeight: 156)
                     .accessibilityIdentifier("temporary-transcript-preview")
+                    if appModel.temporaryDeliveryNotice == .interrupted {
+                        InterruptedCopyEditor(original: text) { appModel.copyReviewedDictation($0, from: .temporary(id)) }
+                            .id(id)
+                    }
                 }
                 HStack(spacing: 10) {
                     Button(revealedID == id ? "Hide" : "Review") {
                         revealedID = revealedID == id ? nil : id
                     }
                     .accessibilityIdentifier("temporary-transcript-review")
-                    Button(copiedID == id ? "Copied" : "Copy last result") {
+                    Button(copiedID == id ? "Copied" : (appModel.temporaryDeliveryNotice == .interrupted ? "Copy partial" : "Copy last result")) {
                         let copied = appModel.copyTemporaryTranscript(id)
                         copiedID = copied ? id : nil
                         failedID = copied ? nil : id
@@ -1459,7 +1532,7 @@ private struct StenoTranscriptHistoryRow: View {
                 .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
 
             Button(action: onCopy) { copyLabel }
-                .accessibilityLabel(isCopied ? "Copied" : (item.isComposeResult ? "Copy composed text" : "Copy full transcript"))
+                .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
                 .accessibilityIdentifier("speech-history-copy-\(item.id.uuidString)")
         }
         .buttonStyle(.plain)
@@ -1547,7 +1620,7 @@ private struct StenoLatestTranscriptCard: View {
                     accessibilityIdentifier: "speech-latest-copy-button",
                     action: onCopy
                 )
-                .accessibilityLabel(isCopied ? "Copied" : "Copy latest saved transcript")
+                .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
             }
 
             if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
@@ -1635,7 +1708,7 @@ private struct TranscriptHistoryDetailView: View {
                          : "This removes the saved transcript. Your clipboard, editor and previous exports stay unchanged.")
                 }
                 CadenceActionButton(
-                    title: isCopied ? "Copied" : (item.isComposeResult ? "Copy composed text" : "Copy transcript"),
+                    title: isCopied ? "Copied" : item.copyActionTitle,
                     role: .secondary,
                     accessibilityIdentifier: item.isComposeResult ? "compose-history-copy-button" : "dictation-history-copy-button",
                     action: onCopy
@@ -1668,6 +1741,10 @@ private struct TranscriptHistoryDetailView: View {
                             .font(.callout)
                     }
                     if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
+                    if item.deliveryNotice == .interrupted, !item.isComposeResult {
+                        InterruptedCopyEditor(original: item.text) { appModel.copyReviewedDictation($0, from: .saved(item)) }
+                            .id(item.id)
+                    }
                     if let unsent = item.unsentText {
                         UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)
                     }

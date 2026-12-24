@@ -2783,6 +2783,11 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
     }
 
+    func copyReviewedDictation(_ edit: String, from source: InterruptedDictationSource) -> Bool {
+        guard let text = source.reviewedText(edit, archive: historyArchive, retention: historyRetention) else { return false }
+        return TranscriptCopyCommit.perform(text, onSuccess: {})
+    }
+
     func copyTemporaryTranscript(_ id: UUID) -> Bool {
         guard let text = historyRetention.words(for: id) else { return false }
         return TranscriptCopyCommit.perform(text, onSuccess: {})

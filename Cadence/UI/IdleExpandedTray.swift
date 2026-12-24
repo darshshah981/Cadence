@@ -35,15 +35,19 @@ struct IdleExpandedTray: View {
     }
 
     private func recoveryMenu(_ target: HUDViewModel.CopyTarget) -> some View {
-        let warning = target.notice == .returnSkipped
-            ? "Return skipped. Check the original field before pasting."
-            : "Typing may be incomplete. Check the editor before pasting."
+        let warning: String = switch target.notice {
+        case .interrupted: "Recording stopped early. Check for missing words before pasting."
+        case .returnSkipped: "Return skipped. Check the original field before pasting."
+        default: "Typing may be incomplete. Check the editor before pasting."
+        }
         return Menu {
             Text(warning)
             if target.hasUnsentText {
                 Button("Copy unsent text") { model.requestCopy(.unsent, from: target) }
             }
-            Button("Copy full transcript") { model.requestCopy(.full, from: target) }
+            Button(target.notice == .interrupted ? "Copy partial transcript" : "Copy full transcript") {
+                model.requestCopy(.full, from: target)
+            }
         } label: {
             Image(systemName: model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle")
                 .font(.system(size: 13, weight: .medium))

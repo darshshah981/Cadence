@@ -1,5 +1,25 @@
 import Foundation
 
+/// A repair belongs to exactly one interrupted dictation. It has no
+/// destination, provider or persistence path. Recheck at clipboard commit.
+enum InterruptedDictationSource {
+    case saved(TranscriptHistoryItem)
+    case temporary(UUID)
+
+    func reviewedText(_ edit: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                      now: ContinuousClock.Instant = .now) -> String? {
+        switch self {
+        case .saved(let item):
+            guard !item.isComposeResult, item.deliveryNotice == .interrupted,
+                  archive.containsCurrent(item) else { return nil }
+        case .temporary(let id):
+            guard retention.temporary?.notice == .interrupted,
+                  retention.words(for: id, now: now) != nil else { return nil }
+        }
+        return try? ScribeOutputPolicy.validatedManualEdit(edit)
+    }
+}
+
 /// A one-time copy uses only the proposed spelling, never the saved dictionary.
 struct HistorySpellingPreview {
     struct Mention: Identifiable {

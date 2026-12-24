@@ -5,6 +5,36 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func editedPartialCopyNeedsTheSameUnexpiredSource() throws {
+        var item = TranscriptHistoryItem(text: "We can deliver")
+        item.deliveryNotice = .interrupted
+        let archive = TranscriptHistoryArchive(items: [item])
+        var retention = TranscriptHistoryRetention(enabled: false)
+        let start = ContinuousClock.now
+        let edit = "We can deliver Friday, subject to approval.\nPlease confirm."
+        let saved = InterruptedDictationSource.saved(item)
+        #expect(item.copyActionTitle == "Copy partial transcript")
+        #expect(saved.reviewedText(edit, archive: archive, retention: retention) == edit)
+        #expect(archive.items.first?.text == "We can deliver")
+        let removed = try #require(archive.removing(item))
+        #expect(saved.reviewedText(edit, archive: removed, retention: retention) == nil)
+
+        let savedFirst = retention.route(item.text, permit: nil, notice: .interrupted, now: start)
+        #expect(!savedFirst)
+        let id = try #require(retention.temporary?.id)
+        let temporary = InterruptedDictationSource.temporary(id)
+        func copy(at seconds: Int) -> String? {
+            temporary.reviewedText(edit, archive: archive, retention: retention, now: start + .seconds(seconds))
+        }
+        #expect(copy(at: 119) == edit)
+        #expect(retention.words(for: id, now: start + .seconds(119)) == item.text)
+        #expect(copy(at: 120) == nil)
+        let savedNext = retention.route(item.text, permit: nil, notice: .interrupted, now: start + .seconds(121))
+        #expect(!savedNext)
+        #expect(copy(at: 122) == nil)
+    }
+
+    @Test
     func deletingReviewedHistoryRemovesBothTextsAndRejectsLateComposeWrites() throws {
         let keep = TranscriptHistoryItem(text: "Unrelated note")
         let draft = TranscriptHistoryItem(text: "Old draft", composeOriginalText: "Spoken source")

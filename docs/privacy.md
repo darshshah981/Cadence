@@ -643,6 +643,20 @@ Words after the cutoff can be missing, including a correction or negation.
 If the local decoder cannot produce text, you will need to record again.
 This path adds no audio file or second archive.
 
+For an interrupted dictation, the tray warns that words may be missing
+before offering **Copy partial transcript**. To finish the sentence, open
+the entry in History or choose **Review** for a temporary result. Select
+**Finish a copy…**, check the text and choose **Copy edited text**. This
+places only the reviewed version on the clipboard. The original transcript
+and the dictionary stay unchanged. Cadence does not send edits to a writing
+provider, type them into another app or run spoken commands.
+
+Edits live in that review until you discard them or leave it. Hiding the
+temporary review also clears its edits. Editing never extends the original
+two-minute deadline. Cadence rechecks the source when you copy. A deleted,
+replaced or expired source cannot authorize the copy. A copy already on the
+system clipboard stays there when the original expires.
+
 ### Meeting follow-up previews
 
 In the optional meeting workspace, **Draft follow-up** builds a confirmation
