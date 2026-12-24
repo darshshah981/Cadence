@@ -556,12 +556,12 @@ Cadence verifies the app, window, editable field and command setting again
 after typing. If it cannot verify them, it skips Return. Check the original
 field before trying again because some or all of the text may already be
 there. A matching Accessibility reference cannot confirm the content of the
-field. When the initial cursor position is available, spoken Return also
-requires the cursor to reach the expected end of the inserted text with no
-remaining selection. This cannot detect incorrect text of the same length.
-An editor that never provides a range retains the existing field checks.
-Ordinary text insertion remains available in editors that expose only
-application-level identity.
+field. Spoken Return requires an initial cursor range and a final cursor
+at the expected end of the inserted text with no remaining selection. A
+standalone command requires an unchanged, collapsed cursor. These checks
+cannot detect incorrect text of the same length. Editors without cursor
+information still support ordinary typing. Check the text and press Return
+yourself in those editors.
 
 ### Interrupted typing
 

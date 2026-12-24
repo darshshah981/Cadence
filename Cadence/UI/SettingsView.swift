@@ -553,7 +553,7 @@ struct SettingsView: View {
             FlowSectionCard {
                 SettingsToggleRow(
                     title: "Press Return with a spoken phrase",
-                    description: nil,
+                    description: "Return may send a message. If Cadence can’t confirm the cursor position, check the text and press Return yourself.",
                     isOn: pressEnterCommandBinding
                 )
                 .help("Say the phrase at the end of dictation. Return requires the original editable field and may send a message. Shortcut expansions cannot trigger it.")

@@ -364,6 +364,13 @@ the cue or punctuation. They do not change the user's saved shortcuts.
 
 ## Cursor movement and spoken Return
 
+At `8963a93`, a stable editable field without cursor metadata received both
+“Review this” and Return. The fake also observed a completion sound request.
+Reproduce with `--dictation-only --no-parallel --filter 'spokenReturnNeedsCursorEvidence|trailingPressEnterCommandIsRemoved'`.
+The corrected path posts the words once, marks Return skipped and gives no
+success cue. The second example confirms that an editor reporting the
+expected cursor still receives the requested Return.
+
 In the background runner, use `--dictation-only --no-parallel`. At
 `6ccd2c6`, the same-field simulation posted the pending transcript and
 updated the clipboard after a caret move, a new selection or loss of

@@ -777,7 +777,9 @@ final class DictationCoordinator {
                     if wantsReturn {
                         // Insertion can suspend or move focus. Never redirect Return,
                         // even to another editable control in the very same window.
-                        guard let capture = activeTargetCapture,
+                        // A field can stay focused while dropping queued text.
+                        // Without an initial cursor there is no progress evidence.
+                        guard let capture = activeTargetCapture, let selectionPin,
                               let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
                         do { try await targetAuthority.verify(capture) }
                         catch { throw CadenceError.returnSkipped }
@@ -786,7 +788,7 @@ final class DictationCoordinator {
                               returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                               targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
                               pinnedFieldIsCurrent(),
-                              selectionPin?.matchesInsertion(of: insertionText) != false else {
+                              selectionPin.matchesInsertion(of: insertionText) else {
                             throw CadenceError.returnSkipped
                         }
                         failureNotice = .checkEditor

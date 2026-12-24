@@ -485,6 +485,7 @@ struct DictationCoordinatorTests {
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
         var results: [(String, String?)] = []
         fixture.coordinator.onTranscript = { text, _, original, _ in results.append((text, original)) }
+        fixture.simulateCursorProgress()
         await fixture.coordinator.startDictation()
         if targetChanges { fixture.authority.verifyError = .targetChanged }
         await fixture.coordinator.finishDictation()
@@ -1316,7 +1317,9 @@ struct DictationCoordinatorTests {
         var config = TranscriptionConfiguration()
         config.pressEnterCommandEnabled = true
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.targetCapability.selection = NSRange(location: 0, length: 0)
         fixture.insertion.afterInsert = { [weak fixture] in
+            fixture?.targetCapability.selection = NSRange(location: "Review this".utf16.count, length: 0)
             switch change {
             case "app": fixture?.authority.verifyError = .targetChanged
             case "secure": fixture?.targetCapability.assessment = .notEditable(.secureTextRole)
@@ -1332,6 +1335,22 @@ struct DictationCoordinatorTests {
         #expect(fixture.feedback.completionCount == 0)
         #expect(error == "Return skipped — check the original field")
         #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func spokenReturnNeedsCursorEvidenceEvenWhenFieldIdentityIsStable() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review this press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Review this")])
+        #expect(notices.last == .returnSkipped)
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(fixture.pasteboard.changeCount == 0)
     }
 
     @Test
@@ -1370,6 +1389,7 @@ struct DictationCoordinatorTests {
         config.pressEnterCommandEnabled = true
         config.pressEnterCommandPhrase = "send now"
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.simulateCursorProgress()
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
         #expect(fixture.insertion.events == [.insert("Ready for review"), .pressReturn])
@@ -1414,6 +1434,7 @@ struct DictationCoordinatorTests {
         configuration.pressEnterCommandEnabled = true
         _ = try await fixture.coordinator.updateTranscriptionConfiguration(configuration)
 
+        fixture.simulateCursorProgress()
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
@@ -1764,6 +1785,14 @@ private final class DictationCoordinatorFixture {
     let coordinator: DictationCoordinator
     let personalization: PersonalizationStore
     private let suite = "DictationTests." + UUID().uuidString
+
+    func simulateCursorProgress() {
+        targetCapability.selection = NSRange(location: 0, length: 0)
+        insertion.afterInsert = { [weak self] in
+            guard let self, let text = self.insertion.values.last else { return }
+            self.targetCapability.selection = NSRange(location: text.utf16.count, length: 0)
+        }
+    }
 
     deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
