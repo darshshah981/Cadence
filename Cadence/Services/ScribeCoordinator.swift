@@ -775,19 +775,39 @@ final class ScribeCoordinator {
                 protectedValues: normalized.exactLiterals.map(\.value),
                 editProse: VocabularyPostProcessor.proseEditor(configuration: localTextConfiguration)
             )
-            if expandedTranscript != transcript,
-               ComposePersistentMemoryCommand.parse(expandedTranscript) != nil ||
-               ComposeSessionMemoryCommand.parse(expandedTranscript) != nil {
-                // A generated command is neither a memory action nor provider input.
-                reviewOriginalLocally(transcript, requestID: requestID)
-                return
+            let protectedValues = normalized.exactLiterals.map(\.value)
+            let writing: ScribeWritingDirectionParser.Result
+            let authorizedTranscript: String
+            if expandedTranscript == transcript {
+                authorizedTranscript = transcript
+                writing = ScribeWritingDirectionParser.parse(transcript, protectedValues: protectedValues)
+            } else {
+                // Capture may already be in flight under the local preview opt-in.
+                // Only speech can authorize using that source or requesting a reply.
+                let spoken = ScribeWritingDirectionParser.parse(transcript)
+                if !spoken.unresolvedReferences.isEmpty {
+                    // Preserve the original operation, even when an alias would
+                    // erase it, reverse its direction or change its source.
+                    guard normalized.text == transcript else {
+                        reviewOriginalLocally(transcript, requestID: requestID)
+                        return
+                    }
+                    authorizedTranscript = transcript
+                    writing = spoken
+                } else {
+                    let edited = ScribeWritingDirectionParser.parse(expandedTranscript, protectedValues: protectedValues)
+                    guard edited.unresolvedReferences.isEmpty,
+                          ComposePersistentMemoryCommand.parse(expandedTranscript) == nil,
+                          ComposeSessionMemoryCommand.parse(expandedTranscript) == nil else {
+                        reviewOriginalLocally(transcript, requestID: requestID)
+                        return
+                    }
+                    authorizedTranscript = expandedTranscript
+                    writing = edited
+                }
             }
-            let writing = ScribeWritingDirectionParser.parse(
-                expandedTranscript,
-                protectedValues: normalized.exactLiterals.map(\.value)
-            )
             let requestLiterals = ScribeRequestPolicy.directCodingLiterals(
-                in: expandedTranscript, existing: normalized.exactLiterals
+                in: authorizedTranscript, existing: normalized.exactLiterals
             )
             // Preserve the speaker's exact request when a reply needs a
             // source. An explicit screen-context recovery can then use this
@@ -796,7 +816,7 @@ final class ScribeCoordinator {
             let request = ScribeRequest(
                 id: requestID,
                 intent: .compose,
-                spokenTranscript: expandedTranscript,
+                spokenTranscript: authorizedTranscript,
                 context: nil,
                 style: nil,
                 resolvedEnvironment: environment,

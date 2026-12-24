@@ -4,6 +4,55 @@ import Testing
 
 @MainActor
 struct ScribeCoordinatorTests {
+    @Test(arguments: ["dictionary", "shortcut", "reply", "reversed", "replyToRewrite"])
+    func onlySpokenDirectionsCanUseSelectedText(route: String) async throws {
+        let suite = "SelectionOrigin." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        let rewrite = "Make this shorter"
+        let ordinary = "Morning update"
+        let speech = route == "reversed" ? rewrite : route == "replyToRewrite" ? "Reply to this" : ordinary
+        if route == "shortcut" {
+            try store.save(.init(shortcuts: [.init(trigger: ordinary, template: rewrite)], styleProfiles: []))
+        }
+        let reader = SelectedTextRuntimeTestReader(text: "Selected source with extra words.")
+        let context = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true),
+            reader: reader, permissions: { .init(accessibility: true) })
+        let provider = CapturingScribeProvider(resultText: "Selected source.")
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: context, personalizationStore: store,
+            engine: StubScribeTranscriptionEngine(text: speech))
+        let replacement = route == "reply" ? "Reply to this" : route == "reversed" ? ordinary : rewrite
+        if route != "shortcut" {
+            fixture.coordinator.updateLocalTextConfiguration(.init(vocabularyText: replacement + ": " + speech))
+        }
+        try await fixture.coordinator.beginDirectDictation()
+        let id = try #require(fixture.coordinator.activeRequestID)
+        await fixture.coordinator.finishRecording()
+        if route == "replyToRewrite" {
+            #expect(fixture.coordinator.failure == .missingConversationSource)
+            #expect(await provider.requests.isEmpty)
+            #expect(!fixture.coordinator.usesSelectedTextContext)
+            #expect(await context.selectedText(for: id) == nil)
+        } else if route == "reversed" {
+            let input = try #require(await provider.requests.first?.input)
+            #expect(input.userMessage.contains("Selected source with extra words."))
+            #expect(fixture.coordinator.usesSelectedTextContext)
+        } else {
+            #expect(await provider.requests.isEmpty)
+            #expect(fixture.coordinator.reviewedResult?.text == speech)
+            #expect(fixture.coordinator.isTranscriptOnly)
+            #expect(!fixture.coordinator.usesSelectedTextContext)
+            #expect(await context.selectedText(for: id) == nil)
+            #expect(fixture.coordinator.screenContextReviewCandidate == nil)
+        }
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
     @Test(arguments: ["Forget this document", "Cadence, what do you remember for this document?"])
     func manufacturedMemoryCommandOnlyReviewsOriginalWords(command: String) async throws {
         let provider = CapturingScribeProvider(resultText: "Unexpected")
