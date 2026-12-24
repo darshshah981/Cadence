@@ -1,6 +1,7 @@
 import Foundation
 import OSLog
 @preconcurrency import WhisperKit
+@preconcurrency import Tokenizers
 
 private let whisperKitLogger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "Cadence",
@@ -11,6 +12,42 @@ struct SpeechModelSetupError: LocalizedError {
     let model: WhisperModelOption
     var errorDescription: String? {
         "Set up \(model.recognitionModel.displayName) in Settings → Dictation → Writing Style before recording. Check the local files or choose Download."
+    }
+}
+
+// WhisperKit 0.18 can ask the Hub for a tokenizer even with download=false.
+// Match its local lookup order and parse the first candidate before allowing
+// the library to load it. A corrupt higher-priority file must block fallback.
+private final class CachedSpeechPipeline: WhisperKit {
+    static func tokenizerDirectory(_ variant: String, base: URL, folder: URL) -> URL? {
+        let relative = "models/openai/whisper-\(variant)"
+        let locations = [base.appendingPathComponent(relative), base, folder, folder.appendingPathComponent(relative)]
+        return locations.first {
+            FileManager.default.fileExists(atPath: $0.appendingPathComponent("tokenizer.json").path)
+        }
+    }
+
+    override func loadTokenizerIfNeeded() async throws {
+        guard tokenizer == nil else { return }
+        guard let base = tokenizerFolder, let folder = modelFolder,
+              let vocabulary = textDecoder.logitsSize, let width = audioEncoder.embedSize else {
+            throw WhisperEngineError.contextInitializationFailed
+        }
+        let model: WhisperModelOption
+        switch (vocabulary, width) {
+        case (51864, 384): model = .tinyEnglish
+        case (51864, 512): model = .baseEnglish
+        case (51864, 768): model = .smallEnglish
+        case (51866, _): model = .largeV3
+        default: throw WhisperEngineError.contextInitializationFailed
+        }
+        guard let local = Self.tokenizerDirectory(model.shortLabel, base: base, folder: folder) else {
+            throw SpeechModelSetupError(model: model)
+        }
+        try Task.checkCancellation()
+        _ = try await AutoTokenizer.from(modelFolder: local)
+        try Task.checkCancellation()
+        try await super.loadTokenizerIfNeeded()
     }
 }
 
@@ -101,7 +138,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     private static func load(_ modelName: String, base downloadBase: URL, folder: URL?) async throws -> WhisperKit {
         try Task.checkCancellation()
-        return try await WhisperKit(WhisperKitConfig(
+        let config = WhisperKitConfig(
             model: modelName,
             downloadBase: downloadBase,
             modelFolder: folder?.path,
@@ -112,7 +149,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             load: true,
             download: folder == nil,
             useBackgroundDownloadSession: false
-        ))
+        )
+        if folder != nil { return try await CachedSpeechPipeline(config) }
+        return try await WhisperKit(config)
     }
 
     /// Only the explicit Download action passes a nil folder to WhisperKit.
@@ -123,7 +162,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let name = Self.modelName(for: model)
         let installed = try await Self.load(name, base: base, folder: nil)
         try Task.checkCancellation()
-        guard Self.cachedModelFolder(for: model, in: base) != nil else {
+        guard Self.localSpeechFolder(for: model, in: base) != nil else {
             throw SpeechModelSetupError(model: model)
         }
         if Self.modelName(for: configuration.model) == name, pipeline == nil, prepareTask == nil {
@@ -134,7 +173,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     static func hasLocalFiles(for model: WhisperModelOption) async -> Bool {
         guard let base = try? modelStoreDirectory(create: false) else { return false }
-        return cachedModelFolder(for: model, in: base) != nil
+        return localSpeechFolder(for: model, in: base) != nil
     }
 
     /// Capture can only warm an existing local model.
@@ -145,7 +184,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let owner = sessionID
         captureLoad = Task.detached(priority: .utility) { [weak self] in
             guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false),
-                  let folder = Self.cachedModelFolder(for: model, in: base),
+                  let folder = Self.localSpeechFolder(for: model, in: base),
                   let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder),
                   !Task.isCancelled else { return }
             await self?.acceptCaptureLoad(loaded, model: model, owner: owner)
@@ -189,7 +228,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let startedAt = Date()
         let model = configuration.model
         let downloadBase = try Self.modelStoreDirectory(create: false)
-        guard let local = Self.cachedModelFolder(for: model, in: downloadBase) else {
+        guard let local = Self.localSpeechFolder(for: model, in: downloadBase) else {
             throw SpeechModelSetupError(model: model)
         }
         let owner = UUID()
@@ -216,6 +255,13 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         )
     }
 
+    private static func localSpeechFolder(for model: WhisperModelOption, in root: URL) -> URL? {
+        guard let folder = cachedModelFolder(for: model, in: root),
+              CachedSpeechPipeline.tokenizerDirectory(model.recognitionModel.shortLabel,
+                                                      base: root, folder: folder) != nil else { return nil }
+        return folder
+    }
+
     static func cachedModelFolder(for model: WhisperModelOption, in root: URL) -> URL? {
         let folder = root.appendingPathComponent("models/argmaxinc/whisperkit-coreml")
             .appendingPathComponent(modelName(for: model))
@@ -236,7 +282,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         try Task.checkCancellation()
         if injectedDecode == nil, pipeline == nil {
             let base = try Self.modelStoreDirectory(create: false)
-            guard Self.cachedModelFolder(for: configuration.model, in: base) != nil else {
+            guard Self.localSpeechFolder(for: configuration.model, in: base) != nil else {
                 throw SpeechModelSetupError(model: configuration.model)
             }
         }
@@ -481,7 +527,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         if let base = try? Self.modelStoreDirectory(create: false),
-           Self.cachedModelFolder(for: configuration.model, in: base) == nil {
+           Self.localSpeechFolder(for: configuration.model, in: base) == nil {
             return "Speech model unavailable · Set up \(configuration.model.recognitionModel.displayName) in Settings"
         }
         return "WhisperKit \(Self.displayModelName(for: configuration.model)) ready to load (\(modelName))"
