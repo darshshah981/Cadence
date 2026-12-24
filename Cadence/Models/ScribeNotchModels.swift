@@ -118,6 +118,7 @@ enum ScribeNotchFailureRecovery: Equatable, Sendable {
         if failure.category == .setupRequired {
             return .setUpProvider
         }
+        if failure.category == .balanceRequired { return .reviewProvider }
         switch failure.retryDisposition {
         case .reconnect, .changeConfiguration:
             return .reviewProvider

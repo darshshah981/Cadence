@@ -147,12 +147,48 @@ final class ScribeCoordinator {
     var isRecordingMemoryCommand: Bool { recordingMode == .savedMemory }
     private(set) var reviewedResult: ScribeResult?
     private(set) var failure: ScribeSessionFailure?
-    private(set) var providerFailure: ScribeProviderFailure?
+    // This delay belongs only to the failed request. Expiry updates visible
+    // controls without replaying the request or publishing a session event.
+    var onProviderRetryAvailable: (() -> Void)?
+    private var retryWake: Task<Void, Never>?
+    private(set) var providerRetryDeadline: ContinuousClock.Instant?
+    private(set) var providerFailure: ScribeProviderFailure? {
+        didSet {
+            retryWake?.cancel()
+            retryWake = nil
+            providerRetryDeadline = nil
+            guard let providerFailure, providerFailure.retryDisposition == .manualAfterWait,
+                  let delay = providerFailure.retryAfterSeconds, delay > 0 else { return }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(min(delay, 86_400)))
+            providerRetryDeadline = deadline
+            retryWake = Task { @MainActor [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) }
+                catch { return }
+                guard let self, !Task.isCancelled, self.providerRetryDeadline == deadline else { return }
+                self.providerRetryDeadline = nil
+                self.retryWake = nil
+                guard case .provider = self.failure, self.canRetryGeneration else { return }
+                self.onProviderRetryAvailable?()
+            }
+        }
+    }
+    var waitingForProviderRetry: Bool {
+        guard let providerRetryDeadline else { return false }
+        return ContinuousClock.now < providerRetryDeadline
+    }
     private(set) var activeRequestID: UUID?
     private(set) var resolvedEnvironment: ResolvedWritingEnvironment?
     private(set) var resolvedGuidance: ResolvedScribeGuidance?
     private(set) var exactLiterals: [ScribeExactLiteral] = []
     var canRetryGeneration: Bool {
+        if let providerFailure {
+            switch providerFailure.retryDisposition {
+            case .manualNow, .manualAfterWait:
+                guard !waitingForProviderRetry, providerFailure.category != .balanceRequired else { return false }
+            case .none, .reconnect, .updateCadence, .changeConfiguration:
+                return false
+            }
+        }
         guard activeRequest != nil, !isRefining, lastRefinementInstruction == nil,
               !isSelectedTextSourceExcluded, !insertionOutcomeUncertain else { return false }
         switch failure {
@@ -2878,19 +2914,6 @@ final class ScribeCoordinator {
     }
 
     private func setProviderFailure(_ error: ScribeProviderFailure, requestID: UUID) {
-        if reviewedResult != nil {
-            providerFailure = error
-            let legacyError: ScribeProviderError
-            switch error.category {
-            case .transportUnavailable: legacyError = .offline
-            case .timedOut: legacyError = .timedOut
-            case .cancelled: legacyError = .cancelled
-            case .invalidResponse: legacyError = .invalidResult
-            default: legacyError = .unavailable
-            }
-            retainReviewedDraftOrFail(.provider(legacyError), requestID: requestID)
-            return
-        }
         providerFailure = error
         let legacyError: ScribeProviderError
         switch error.category {
@@ -2905,8 +2928,7 @@ final class ScribeCoordinator {
         default:
             legacyError = .unavailable
         }
-        failure = .provider(legacyError)
-        state = .failed(requestID: requestID, error: legacyError)
+        retainReviewedDraftOrFail(.provider(legacyError), requestID: requestID)
     }
 
     /// Preserve an already reviewed draft whenever a later retry or egress

@@ -35,6 +35,13 @@ final class ScribePanelViewModel: ObservableObject {
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onRetry: (() -> Void)?
+    var onRecordAgainAfterFailure: (() -> Void)?
+
+    func enableProviderRetry(for expected: ScribeSessionState, message: String) {
+        guard state == expected else { return }
+        failureMessage = message
+        canRetryGeneration = true
+    }
     var onReRecord: (() -> Void)?
     var onRefine: (() -> Void)?
     @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
@@ -627,7 +634,9 @@ struct ScribePanelView: View {
         switch route {
         case .cancel: requestClose()
         case .stop: model.onStop?()
-        case .retry: model.onRetry?()
+        case .retry:
+            if model.canRetryGeneration { model.onRetry?() }
+            else { model.onRecordAgainAfterFailure?() }
         case .reRecord: model.onReRecord?()
         case .useLiteral: model.onUseLiteral?()
         case .insert: model.onInsert?()

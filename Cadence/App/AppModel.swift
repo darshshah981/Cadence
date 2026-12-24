@@ -4783,10 +4783,13 @@ final class AppModel: ObservableObject {
     }
 
     private func retryScribe() {
-        if !scribeCoordinator.canRetryGeneration {
+        guard scribeStartup == nil, activeScribeTriggerMode == nil else { return }
+        if case .failed(nil, _) = scribeState {
+            guard scribeNotchWindowController.viewModel.failureRecovery == .retryGeneration else { return }
             showScribe()
             return
         }
+        guard scribeState == scribeCoordinator.state, scribeCoordinator.canRetryGeneration else { return }
         let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
             guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
@@ -5066,6 +5069,18 @@ final class AppModel: ObservableObject {
                 default: return "The local model was unavailable. Retry without recording again."
                 }
             }
+            if let provider = scribeCoordinator.providerFailure {
+                let message: String
+                if scribeCoordinator.waitingForProviderRetry, let delay = provider.retryAfterSeconds {
+                    message = "The provider asked Cadence to wait \(delay) seconds. Retry becomes available afterward."
+                } else if provider.retryAfterSeconds != nil && provider.retryDisposition == .manualAfterWait {
+                    message = "The provider’s wait has ended. You can try again."
+                } else {
+                    message = provider.userMessage
+                }
+                return scribeCoordinator.usesSelectedTextContext
+                    ? message + " Your selected text is unchanged." : message
+            }
             if scribeCoordinator.usesSelectedTextContext {
                 return error.selectedTextRewriteMessage + " Compose has not changed your selected text."
             }
@@ -5235,13 +5250,16 @@ final class AppModel: ObservableObject {
             presentationTranscript = scribeCoordinator.isRefining
                 ? scribeCoordinator.lastRefinementInstruction : scribeCoordinator.literalTranscript
         }
+        var recovery = ScribeNotchFailureRecovery.providerRecovery(for: scribeCoordinator.providerFailure)
+        if recovery == .retryGeneration && !scribeCoordinator.canRetryGeneration {
+            recovery = ScribeNotchFailureRecovery.none
+        }
         let presentation = ScribeNotchPresentation.project(
             state: state,
             literalTranscript: presentationTranscript,
             failureMessage: resolvedFailureMessage,
             canRetryGeneration: scribeCoordinator.canRetryGeneration,
-            failureRecovery: failureRecoveryOverride
-                ?? .providerRecovery(for: scribeCoordinator.providerFailure),
+            failureRecovery: failureRecoveryOverride ?? recovery,
             transcriptOnly: scribeCoordinator.isTranscriptOnly,
             literalFailureGeneration: scribeCoordinator.literalFailureGeneration,
             literalReviewAttemptID: scribeCoordinator.literalReviewAttemptID
@@ -5370,6 +5388,12 @@ final class AppModel: ObservableObject {
             self?.scribePersistentMemoryStatus = "Saved memory stopped because Cadence could not maintain the local store. Retry opening saved memory."
         }
         scribePersistentMemoryRuntime?.onPausedDraftChange = { [weak self] in self?.pausedDraftHandle = $0 }
+        scribeCoordinator.onProviderRetryAvailable = { [weak self] in
+            guard let self, self.scribeState == self.scribeCoordinator.state,
+                  let message = self.scribeFailureMessage else { return }
+            self.scribeNotchWindowController.viewModel.enableProviderRetry(message: message)
+            self.scribePanelWindowController.viewModel.enableProviderRetry(for: self.scribeState, message: message)
+        }
         scribeCoordinator.onStateChange = { [weak self] state in
             guard let self else { return }
             if self.scribeCoordinator.screenContextReviewCandidate == nil {
@@ -5411,6 +5435,12 @@ final class AppModel: ObservableObject {
             self?.cancelScribe(discardsReviewedDraft: true)
         }
         viewModel.onRetry = { [weak self] in self?.retryScribe() }
+        viewModel.onRecordAgainAfterFailure = { [weak self] in
+            guard let self, case .failed = self.scribeState,
+                  self.scribeStartup == nil, self.activeScribeTriggerMode == nil,
+                  !self.scribeCoordinator.canRetryGeneration else { return }
+            self.showScribe()
+        }
         viewModel.onReRecord = { [weak self] in self?.reRecordScribe() }
         viewModel.onRetryRefinement = { [weak self] id in
             Task { @MainActor [weak self] in
@@ -5539,6 +5569,13 @@ final class AppModel: ObservableObject {
         notchViewModel.onReviewTranscript = { [weak self] generation in
             guard let self, self.activeScribeTriggerMode == nil else { return }
             self.scribeCoordinator.reviewFailedRecording(generation: generation)
+        }
+        notchViewModel.onRetryStartup = { [weak self] id in
+            guard let self, case .failed(nil, _) = self.scribeState,
+                  case let .providerStartup(offer) = self.scribeNotchWindowController.viewModel.failureRecovery,
+                  offer.id == id, offer.action == .retry, self.scribeStartup == nil,
+                  self.activeScribeTriggerMode == nil else { return }
+            self.beginScribe(triggerMode: .tapToStartStop)
         }
         notchViewModel.onLocalRecording = { [weak self] id, memoryOnly in
             guard let self, case .failed(nil, _) = self.scribeState,

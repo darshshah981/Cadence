@@ -172,6 +172,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onCopy: (() -> Void)?
     var onDiscard: (() -> Void)?
     var onRetry: (() -> Void)?
+    var onRetryStartup: ((UUID) -> Void)?
     var onRefine: (() -> Void)?
     @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
     var onRestoreRevision: ((UUID, UUID) -> Void)?
@@ -320,6 +321,21 @@ final class ScribeNotchViewModel: ObservableObject {
             return .none
         }
         return recovery
+    }
+
+    func enableProviderRetry(message: String) {
+        switch presentation.content {
+        case let .failure(_, literal, .none):
+            apply(ScribeNotchPresentation(
+                content: .failure(message: message, literalTranscript: literal, recovery: .retryGeneration),
+                pill: presentation.pill, isTranscriptOnly: presentation.isTranscriptOnly,
+                literalFailureGeneration: presentation.literalFailureGeneration,
+                literalReviewAttemptID: presentation.literalReviewAttemptID
+            ))
+        case .ready, .replacing:
+            if reviewNotice != nil, selectedTextReviewSource?.isExcluded != true { reviewNotice = message }
+        default: break
+        }
     }
 
     func configureDisplay(hasHardwareNotch: Bool) {
@@ -1322,7 +1338,7 @@ struct ScribeNotchView: View {
                             systemName: "arrow.clockwise",
                             label: "Try again",
                             accessibilityIdentifier: "scribe-notch-retry"
-                        ) { model.onRetry?() }
+                        ) { model.onRetryStartup?(offer.id) }
                     } else {
                         notchIconAction(
                             systemName: "gearshape",
