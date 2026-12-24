@@ -1,5 +1,8 @@
 # GitHub Release Checklist
 
+Packaging requires the same clean Git revision at entry, after archive, after export and before submission. The default output folder retains earlier standard artifacts in a private `Previous.*` subdirectory. Allow space for both copies. Choose unused output paths for custom or linked destinations. Record the printed source ID and final disk image SHA-256 in the candidate manifest. These safeguards still require rehearsal on disposable output directories.
+
+
 Cadence is distributed through GitHub Releases as a production macOS app.
 
 ## Artifact

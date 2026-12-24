@@ -142,19 +142,48 @@ EOF
 fi
 
 cd "$ROOT_DIR"
-if [[ -n "$(git status --porcelain)" ]]; then
-  echo "Refusing to package from a dirty worktree. Commit or stash first so CadenceSourceCommit is exact." >&2
-  exit 1
-fi
+require_unchanged_source() {
+  local status current
+  status="$(git status --porcelain --untracked-files=all --ignore-submodules=none)" || return 1
+  current="$(git rev-parse --verify HEAD)" || return 1
+  if [[ -n "$status" || "$current" != "$CADENCE_SOURCE_COMMIT" ]]; then
+    echo "Release source changed or contains uncommitted files. Packaging stopped." >&2
+    exit 1
+  fi
+}
+
 CADENCE_SOURCE_COMMIT="$(git rev-parse HEAD)"
 if [[ -z "$CADENCE_SOURCE_COMMIT" || ${#CADENCE_SOURCE_COMMIT} -ne 40 ]]; then
   echo "Could not resolve a full source commit SHA for packaging." >&2
   exit 1
 fi
+require_unchanged_source
 echo "Packaging clean source commit: $CADENCE_SOURCE_COMMIT"
 
-rm -rf "$BUILD_DIR"
-mkdir -p "$BUILD_DIR" "$EXPORT_PATH"
+# Never recursively erase a caller-supplied folder. Preserve previous
+# standard outputs together and leave unrelated files in place.
+mkdir -p "$BUILD_DIR"
+outputs=("$ARCHIVE_PATH" "$EXPORT_PATH" "$EXPORT_OPTIONS_PLIST" "$DMG_STAGING_DIR" "$FINAL_DMG")
+if [[ "$BUILD_DIR" != "$ROOT_DIR/Build/Release" || -L "$BUILD_DIR" || -L "$ROOT_DIR/Build" ||
+      "$ARCHIVE_PATH" != "$BUILD_DIR/Cadence.xcarchive" || "$EXPORT_PATH" != "$BUILD_DIR/Export" ]]; then
+  for output in "${outputs[@]}"; do
+    if [[ -e "$output" || -L "$output" ]]; then
+      echo "Choose unused custom output paths. Existing output preserved." >&2
+      exit 1
+    fi
+  done
+fi
+previous=""
+for output in "${outputs[@]}"; do
+  if [[ -e "$output" || -L "$output" ]]; then
+    if [[ -z "$previous" ]]; then
+      previous="$(mktemp -d "$BUILD_DIR/Previous.XXXXXXXX")"
+      echo "Preserving previous packaging outputs in $previous"
+    fi
+    mv "$output" "$previous/"
+  fi
+done
+mkdir -p "$EXPORT_PATH"
 
 SENSITIVE_XCCONFIG="$(mktemp "${TMPDIR:-/tmp}/cadence-release.XXXXXX")"
 chmod 600 "$SENSITIVE_XCCONFIG"
@@ -191,6 +220,7 @@ run_xcodebuild_redacted archive \
   -archivePath "$ARCHIVE_PATH" \
   -xcconfig "$SENSITIVE_XCCONFIG"
 
+require_unchanged_source
 # Check substitution before export. Never patch a signed bundle to match HEAD.
 "$ROOT_DIR/scripts/verify_release_identity.sh" \
   "$ARCHIVE_PATH/Products/Applications/Cadence.app" "$CADENCE_SOURCE_COMMIT" >/dev/null
@@ -216,9 +246,8 @@ echo "Verifying code signature..."
 codesign --verify --deep --strict --verbose=2 "$APP_PATH"
 codesign -dvvv --entitlements :- "$APP_PATH"
 
-rm -rf "$DMG_STAGING_DIR"
-rm -f "$FINAL_DMG"
-mkdir -p "$DMG_STAGING_DIR"
+require_unchanged_source
+mkdir "$DMG_STAGING_DIR"
 ditto "$APP_PATH" "$DMG_STAGING_DIR/Cadence.app"
 ln -s /Applications "$DMG_STAGING_DIR/Applications"
 
@@ -226,10 +255,10 @@ echo "Creating distribution DMG..."
 hdiutil create \
   -volname "Cadence" \
   -srcfolder "$DMG_STAGING_DIR" \
-  -ov \
   -format UDZO \
   "$FINAL_DMG"
 
+require_unchanged_source
 if [[ "$SKIP_NOTARIZATION" == "1" ]]; then
   echo "Skipping notarization. DMG created without notarization."
 else
@@ -245,6 +274,8 @@ else
   spctl -a -vv -t open "$FINAL_DMG"
 fi
 
+echo "Source commit: $CADENCE_SOURCE_COMMIT"
+shasum -a 256 "$FINAL_DMG"
 echo "Done:"
 echo "  App: $APP_PATH"
 echo "  DMG: $FINAL_DMG"
