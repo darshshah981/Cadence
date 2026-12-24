@@ -750,3 +750,16 @@ This exercises the coordinator directly with synthetic speech. The startup
 recovery button, actual model availability, microphone and verified TextEdit
 focus still need a supervised app session. The saved-memory rollout gate
 remains off by default.
+
+
+### Inspecting fact provenance and expiry
+
+Run the full runner with
+`--no-parallel --filter 'openReviewRechecksExpiringFactsWithoutCopyOrInsert|mixedSessionAndSavedFactsCanBeOmittedIndependently|shortSavedCorrectionSurvivesReopeningAndForgetting'`.
+The first check withdraws a simulated fact while the draft is open. A
+scheduled check at its expiry must remove review without any copy or
+insertion attempt. The mixed-source check excludes a saved fact, then
+verifies the session label and expiry still refer to the right record.
+The encrypted store replay checks the corrected label and retention date
+after reopening. These checks do not exercise live popovers, clock
+adjustment or wake from sleep.

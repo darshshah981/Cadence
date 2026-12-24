@@ -373,6 +373,17 @@ relevant saved facts from that same verified document into an Apple Intelligence
 draft. Cloud writing providers never receive them. Local voice refinement uses the reviewed draft without appending the saved records again.
 Review, refinement, Undo, Copy and Insert recheck the exact local fact set.
 
+Open the facts control in review to see each included fact’s source
+(Session or Saved), scheduled expiry in local time and whether it is a
+correction. Session facts also disappear when Cadence quits. These labels
+stay on this Mac. Only the authorized fact text enters the local writing
+request. Removing a fact from the next generation removes its label too.
+
+While a draft remains open, Cadence schedules one check for the earliest
+included expiry. If the store no longer authorizes those facts, Cadence
+clears the draft and its revisions. Sleep or scheduling delays can defer
+the visible update. Copy and Insert independently check access.
+
 For a short correction, say “Cadence, correct saved memory Nila should be
 Neela.” Cadence searches the current verified document’s explicit saved
 facts locally. It proposes a replacement only if the words match one whole

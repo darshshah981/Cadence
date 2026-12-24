@@ -12,11 +12,18 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     let recordIDs: [UUID]
     let kind: Kind
     let tentativeFactIndices: Set<Int>
+    private let details: [UUID: ComposeSessionMemoryDraftFacts.Detail]
+
+    func detail(at index: Int) -> ComposeSessionMemoryDraftFacts.Detail? {
+        guard recordIDs.indices.contains(index) else { return nil }
+        return details[recordIDs[index]]
+    }
 
     init(
         id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
-        reviewedText: String? = nil
+        reviewedText: String? = nil, details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
     ) {
+        self.details = details
         tentativeFactIndices = reviewedText.map {
             ScribeSpokenCorrections.tentativeFactsToReview(facts, draft: $0)
         } ?? []

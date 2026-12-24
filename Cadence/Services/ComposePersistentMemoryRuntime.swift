@@ -296,10 +296,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
               relevant.reduce(0, { $0 + $1.text.utf8.count }) <= 8_192 else {
             throw ComposeSessionMemoryContextError.unavailable
         }
-        return .init(
-            recordIDs: relevant.map(\.id), texts: relevant.map(\.text),
-            localUseRevision: consent.localUseRevision
-        )
+        return .init(records: relevant, kind: .saved, localUseRevision: consent.localUseRevision)
     }
 
     func prepareForgetCurrentDocument(

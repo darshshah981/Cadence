@@ -171,7 +171,7 @@ struct ScribeSessionFactsInspector: View {
                 Button("Done", action: onDone)
                     .keyboardShortcut(.cancelAction)
             }
-            Text("These explicitly saved facts from the current TextEdit document were used by the writing model on this Mac.")
+            Text("The local writing model received these facts from this TextEdit document. Session facts also disappear when you quit Cadence.")
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -189,6 +189,16 @@ struct ScribeSessionFactsInspector: View {
                 VStack(alignment: .leading, spacing: 10) {
                     ForEach(Array(source.facts.enumerated()), id: \.offset) { index, fact in
                         VStack(alignment: .leading, spacing: 4) {
+                            if let detail = source.detail(at: index) {
+                                let scope = detail.kind == .saved ? "Saved" : "Session"
+                                let origin = detail.corrected ? scope + " · Corrected" : scope
+                                let expiry = detail.expiresAt.formatted(date: .abbreviated, time: .shortened)
+                                Text("\(origin) · Expires \(expiry)")
+                                    .font(.caption.weight(.medium))
+                                    .foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .accessibilityIdentifier(identifier + "-expiry-\(index)")
+                            }
                             if source.tentativeFactIndices.contains(index) {
                                 Label("This fact sounds tentative. Does the draft make a promise?", systemImage: "exclamationmark.triangle")
                                     .font(.caption.weight(.medium))

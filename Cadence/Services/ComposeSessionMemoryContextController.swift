@@ -43,6 +43,24 @@ struct ComposeSessionMemoryDraftFacts: Equatable, Sendable {
     let recordIDs: [UUID]
     let texts: [String]
     var localUseRevision = UUID()
+    var details: [UUID: Detail] = [:]
+
+    struct Detail: Equatable, Sendable {
+        enum Kind: Sendable { case session, saved }
+        let kind: Kind
+        let expiresAt: Date
+        let corrected: Bool
+    }
+}
+
+extension ComposeSessionMemoryDraftFacts {
+    init(records: [ScribeSessionMemoryRecord], kind: Detail.Kind, localUseRevision: UUID) {
+        self.init(recordIDs: records.map(\.id), texts: records.map(\.text), localUseRevision: localUseRevision)
+        for record in records {
+            details[record.id] = Detail(kind: kind, expiresAt: record.expiresAt,
+                                        corrected: record.supersedesRecordID != nil)
+        }
+    }
 }
 
 /// Owns the local TextEdit conversation scope for one Compose action. It never
@@ -248,10 +266,7 @@ final class ComposeSessionMemoryContextController: ComposeSessionMemoryContextSe
         }
         let relevant = ComposeSessionMemoryRelevance.select(result.facts, for: spokenRequest)
         guard !relevant.isEmpty else { return nil }
-        return .init(
-            recordIDs: relevant.map(\.id), texts: relevant.map(\.text),
-            localUseRevision: consent.localUseRevision
-        )
+        return .init(records: relevant, kind: .session, localUseRevision: consent.localUseRevision)
     }
 
     func forgetCurrentDocument(

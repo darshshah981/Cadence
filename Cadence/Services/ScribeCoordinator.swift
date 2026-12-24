@@ -107,6 +107,7 @@ final class ScribeCoordinator {
     private(set) var state = ScribeSessionState.idle {
         didSet {
             if case .reviewing = state {
+                scheduleFactExpiryCheck()
                 if let comparison, !canCompare(comparison.versionID, source: comparison.source) {
                     self.comparison = nil
                 }
@@ -168,7 +169,8 @@ final class ScribeCoordinator {
         return .init(
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
-            kind: kind, reviewedText: reviewedResult.text
+            kind: kind, reviewedText: reviewedResult.text,
+            details: (session?.details ?? [:]).merging(saved?.details ?? [:]) { first, _ in first }
         )
     }
     var selectedTextSourceProvenance: ComposeGroundedSourceProvenance? { activeSelectedTextCompilation?.provenance }
@@ -364,6 +366,7 @@ final class ScribeCoordinator {
     private var activeRequest: ScribeRequest?
     private var activeProviderRequest: ScribeProviderRequest?
     private var activeProviderAction: ScribeProviderActionSnapshot?
+    private var factExpiryCheck: Task<Void, Never>?
     private var activeMemoryDraftFacts: ComposeSessionMemoryDraftFacts?
     private var activePersistentDraftFacts: ComposeSessionMemoryDraftFacts?
     private var activePersistentMemoryProposal: ScribePersistentMemorySaveProposal?
@@ -2683,6 +2686,8 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        factExpiryCheck?.cancel()
+        factExpiryCheck = nil
         shortcutPreparation = nil
         unsentRecovery = nil
         comparison = nil
@@ -2788,8 +2793,25 @@ final class ScribeCoordinator {
         guard !retained.isEmpty else { return nil }
         return .init(
             recordIDs: retained.map(\.0), texts: retained.map(\.1),
-            localUseRevision: baseline.localUseRevision
+            localUseRevision: baseline.localUseRevision,
+            details: baseline.details.filter { !memoryExcludedRecordIDs.contains($0.key) }
         )
+    }
+
+    // Keep the expiry check alive through editing and voice refinement.
+    // The task retains no fact text. The store makes the final decision.
+    private func scheduleFactExpiryCheck() {
+        factExpiryCheck?.cancel()
+        factExpiryCheck = nil
+        guard let id = activeRequestID,
+              let deadline = [activeMemoryDraftFacts, activePersistentDraftFacts]
+                .compactMap({ $0?.details.values.map(\.expiresAt).min() }).min() else { return }
+        let delay = max(0, deadline.timeIntervalSinceNow)
+        factExpiryCheck = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(delay)) } catch { return }
+            guard !Task.isCancelled, let self, self.activeRequestID == id else { return }
+            _ = self.ensureMemoryDraftAuthorization()
+        }
     }
 
     private func ensureMemoryDraftAuthorization() -> Bool {

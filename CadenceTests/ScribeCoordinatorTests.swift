@@ -611,6 +611,9 @@ struct ScribeCoordinatorTests {
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         #expect(coordinator.sessionFactsReviewSource?.facts == [corrected])
+        let info = try #require(coordinator.sessionFactsReviewSource?.detail(at: 0))
+        #expect(info.kind == .saved && info.corrected)
+        #expect(info.expiresAt == now.addingTimeInterval(ComposePersistentMemoryPreferences.retentionInterval))
         await coordinator.cancel()
         reader.url = second
         try await coordinator.beginDirectDictation()
@@ -1221,6 +1224,33 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func openReviewRechecksExpiringFactsWithoutCopyOrInsert() async throws {
+        let fixture = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write a project update about SwiftUI.")
+        )
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        let id = UUID()
+        fixture.coordinator.installSessionMemoryContext(session)
+        try await fixture.coordinator.beginDirectDictation()
+        session.draftFactsToReturn = .init(
+            recordIDs: [id], texts: ["The SwiftUI project is delayed."],
+            details: [id: .init(kind: .session, expiresAt: Date.now.addingTimeInterval(0.25), corrected: false)]
+        )
+        await fixture.coordinator.finishRecording()
+        try #require(fixture.coordinator.sessionFactsReviewSource?.detail(at: 0) != nil)
+        session.draftFactsToReturn = nil
+        let deadline = ContinuousClock.now + .seconds(2)
+        while fixture.coordinator.reviewedResult != nil, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(fixture.coordinator.failure == .memoryUnavailable)
+        #expect(fixture.coordinator.reviewedResult == nil)
+        #expect(fixture.coordinator.sessionFactsReviewSource == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func durableMemoryRevocationImmediatelyClearsReviewedDraft() async throws {
         let fixture = ScribeCoordinatorFixture(
             provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
@@ -1302,8 +1332,10 @@ struct ScribeCoordinatorTests {
         )
         let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
         let sessionID = UUID()
+        let expires = Date.now.addingTimeInterval(600)
         session.draftFactsToReturn = .init(
-            recordIDs: [sessionID], texts: ["The SwiftUI project is delayed."]
+            recordIDs: [sessionID], texts: ["The SwiftUI project is delayed."],
+            details: [sessionID: .init(kind: .session, expiresAt: expires, corrected: false)]
         )
         let saved = PersistentMemoryLifecycleSpy(audio: fixture.audio)
         saved.permitsLocalDraftUse = true
@@ -1316,12 +1348,18 @@ struct ScribeCoordinatorTests {
         let first = try #require(fixture.coordinator.sessionFactsReviewSource)
         #expect(first.kind == .mixed)
         #expect(first.recordIDs.count == 2)
+        #expect(first.detail(at: 0)?.kind == .session)
+        #expect(first.detail(at: 0)?.expiresAt == expires)
+        #expect(first.detail(at: 1)?.kind == .saved)
+        #expect(first.detail(at: 2) == nil)
         #expect(await fixture.coordinator.regenerateWithoutSessionFact(
             sourceID: first.id, recordID: first.recordIDs[1]
         ))
         let second = try #require(fixture.coordinator.sessionFactsReviewSource)
         #expect(second.kind == .session)
         #expect(second.recordIDs == [sessionID])
+        #expect(second.detail(at: 0) == first.detail(at: 0))
+        #expect(second.detail(at: 1) == nil)
         #expect(session.startedActionID == second.id)
         #expect(await provider.requests.count == 2)
         #expect(await provider.requests[1].input.userMessage.contains("The SwiftUI project is delayed."))
@@ -5378,7 +5416,7 @@ private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServin
     init(audio: StubAudioCaptureService) { self.audio = audio }
 
     func seedSavedFact(_ text: String) {
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = Date.now
         savedFacts.append(.init(
             id: UUID(), scopeKey: ScribeConversationMemoryKey(opaqueValue: "synthetic-memory-scope"),
             text: text, topics: ["general"], provenance: .explicitUser(statementID: UUID()),
@@ -5463,8 +5501,7 @@ private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServin
               destination == .legacyLocal else { return nil }
         let relevant = ComposeSessionMemoryRelevance.select(savedFacts, for: spokenRequest)
         guard !relevant.isEmpty else { return nil }
-        return .init(recordIDs: relevant.map(\.id), texts: relevant.map(\.text),
-                     localUseRevision: localUseRevision)
+        return .init(records: relevant, kind: .saved, localUseRevision: localUseRevision)
     }
 
     func prepareForgetCurrentDocument(
