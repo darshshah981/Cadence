@@ -391,9 +391,7 @@ final class ScribeContextService: ScribeContextServing {
     }
 
     private func insert(_ text: String, for capture: ScribeContextSnapshot, preflight: (@MainActor () async -> Bool)?) async throws -> Bool {
-        guard let activeCapture = try verifyInsertionAuthority(for: capture) else {
-            return false
-        }
+        let (activeCapture, alreadyFocused) = try verifyInsertionAuthority(for: capture)
         // The coordinator also fences its review action, but the captured
         // target itself must not authorize two overlapping or repeated posts.
         guard !insertionsInFlight.contains(capture.id),
@@ -423,16 +421,29 @@ final class ScribeContextService: ScribeContextServing {
             try await textInsertion.insert(text)
             return true
         }
-        try restorePinnedTargetFocusIfNeeded(for: capture)
-        try await Task.sleep(for: insertionFocusSettleDelay)
-        guard processAuthority.verify(activeCapture.runtimeIdentity) else {
+        let targetPID = capture.target.processIdentifier
+        let foreground = frontmostProcessIdentifier()
+        guard foreground == targetPID || foreground == transientControlProcessIdentifier else {
             throw ScribeContextError.targetChanged
         }
-        // Activating an app can legitimately rebuild its focused AX wrapper,
-        // changing the system-wide verification token even though the pinned
-        // element remains valid. Reassert the exact pinned element instead of
-        // rejecting on that transient wrapper identity.
-        try restorePinnedTargetFocusIfNeeded(for: capture)
+        // An exact AX match in the foreground app needs no activation. A
+        // handoff from Cadence still needs time for the editor to take focus.
+        if !alreadyFocused || foreground != targetPID {
+            // Restore once. Reasserting focus after the wait could undo a
+            // deliberate move to another field in the same application.
+            try reader.restorePinnedTargetFocus(processIdentifier: targetPID)
+            try await Task.sleep(for: insertionFocusSettleDelay)
+            try Task.checkCancellation()
+            guard activeCaptures[capture.id]?.verificationToken == capture.verificationToken else {
+                throw ScribeContextError.captureCleared
+            }
+            guard processAuthority.verify(activeCapture.runtimeIdentity) else {
+                throw ScribeContextError.targetChanged
+            }
+            guard frontmostProcessIdentifier() == targetPID else {
+                throw ScribeContextError.targetChanged
+            }
+        }
         let restoredFocus = try reader.readCurrentFocusSnapshot()
         guard restoredFocus.target == capture.target,
               restoredFocus.verificationToken == capture.verificationToken,
@@ -454,6 +465,12 @@ final class ScribeContextService: ScribeContextServing {
             try validateCapability(for: capture.applicationTarget)
         }
 
+        // A selection or fact check can suspend. WindowServer may already
+        // have changed applications while AX still exposes the prior field.
+        guard reader.isTrusted else { throw ScribeContextError.accessibilityDenied }
+        guard frontmostProcessIdentifier() == targetPID else {
+            throw ScribeContextError.targetChanged
+        }
         // Some editors report a successful AXSelectedText write while silently
         // ignoring it. Use the same Unicode event path as normal dictation once
         // the exact captured process has been restored and revalidated.
@@ -461,23 +478,6 @@ final class ScribeContextService: ScribeContextServing {
         try reservePosting(for: capture)
         try await textInsertion.insert(text)
         return true
-    }
-
-    private func restorePinnedTargetFocusIfNeeded(for capture: ScribeContextSnapshot) throws {
-        // A web composer may expose an outer AXButton while its inner DOM editor
-        // already owns the keyboard cursor. Re-focusing that wrapper can disturb
-        // the cursor. Preserve it only when the frontmost process and exact pinned
-        // field/window identity still match; insertion revalidates them afterward.
-        if frontmostProcessIdentifier() == capture.target.processIdentifier,
-           let current = try? reader.readCurrentFocusSnapshot(),
-           current.target == capture.target,
-           current.verificationToken == capture.verificationToken,
-           current.recognitionSignature == capture.recognitionSignature {
-            return
-        }
-        try reader.restorePinnedTargetFocus(
-            processIdentifier: capture.applicationTarget.process.processIdentifier
-        )
     }
 
     private func reservePosting(for capture: ScribeContextSnapshot) throws {
@@ -496,7 +496,7 @@ final class ScribeContextService: ScribeContextServing {
 
     private func verifyInsertionAuthority(
         for capture: ScribeContextSnapshot
-    ) throws -> ActiveCapture? {
+    ) throws -> (capture: ActiveCapture, alreadyFocused: Bool) {
         guard let activeCapture = activeCaptures[capture.id],
               activeCapture.verificationToken == capture.verificationToken else {
             throw ScribeContextError.captureCleared
@@ -509,7 +509,7 @@ final class ScribeContextService: ScribeContextServing {
             throw ScribeContextError.targetChanged
         }
         if activeCapture.mode == .application {
-            return activeCapture
+            return (activeCapture, false)
         }
 
         let current = try readCurrentFocus(for: capture)
@@ -522,7 +522,7 @@ final class ScribeContextService: ScribeContextServing {
               processAuthority.verify(activeCapture.runtimeIdentity) else {
             throw ScribeContextError.targetChanged
         }
-        return activeCapture
+        return (activeCapture, capturedTargetIsFocused)
     }
 
     private func readCurrentFocus(for capture: ScribeContextSnapshot) throws -> ScribeAccessibilityReadSnapshot {

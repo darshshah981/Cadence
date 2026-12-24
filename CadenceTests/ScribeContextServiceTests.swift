@@ -154,7 +154,7 @@ struct ScribeContextServiceTests {
         var calls = 0
         let inserted = try await service.insert("Rewrite", for: capture, selectedTextPreflight: {
             calls += 1
-            #expect(reader.restoredProcessIdentifiers == [42, 42])
+            #expect(reader.restoredProcessIdentifiers == [42])
             #expect((try? reader.readCurrentFocusSnapshot().target) == capture.target)
             #expect(insertion.insertedTexts.isEmpty)
             return true
@@ -298,6 +298,88 @@ struct ScribeContextServiceTests {
         #expect(throws: ScribeContextError.unsupportedSelection) {
             try buttonService.capture()
         }
+    }
+
+    @Test
+    func unknownForegroundCannotAuthorizeInsertion() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        let service = Self.makeService(reader, textInsertion: insertion, frontmostProcessIdentifier: { nil })
+        let capture = try service.capture()
+        await #expect(throws: ScribeContextError.targetChanged) {
+            try await service.insert("Draft", for: capture)
+        }
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
+        #expect(insertion.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func fieldSwitchDuringActivationIsNeverOverridden() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        let service = Self.makeService(reader, transientControlProcessIdentifier: 99,
+                                       textInsertion: insertion, frontmostProcessIdentifier: {
+            if reader.restoredProcessIdentifiers.isEmpty { return 99 }
+            reader.currentSnapshot = .init(target: reader.snapshot.target, verificationToken: "other-field")
+            return 42
+        })
+        let capture = try service.capture()
+        reader.currentSnapshot = .init(target: .init(processIdentifier: 99, bundleIdentifier: "com.darshshah.Cadence.debug"),
+                                       verificationToken: "review")
+        await #expect(throws: ScribeContextError.targetChanged) {
+            try await service.insert("Draft", for: capture)
+        }
+        #expect(reader.restoredProcessIdentifiers == [42])
+        #expect(insertion.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func alreadyFocusedEditorSkipsActivationDelayAndRevalidatesBeforePosting() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "stable-editor"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        let service = Self.makeService(
+            reader, insertionFocusSettleDelay: .milliseconds(500), textInsertion: insertion,
+            frontmostProcessIdentifier: { 42 }
+        )
+        let capture = try service.capture()
+        let start = ContinuousClock.now
+        #expect(try await service.insert("Draft", for: capture))
+        #expect(start.duration(to: .now) < .milliseconds(250))
+        #expect(reader.currentFocusReadCount >= 2)
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
+        #expect(insertion.insertedTexts == ["Draft"])
+    }
+
+    @Test
+    func foregroundChangeDuringPreflightCannotStealFocusOrPost() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "stable-editor"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        var foreground: pid_t = 42
+        let service = Self.makeService(
+            reader, textInsertion: insertion, frontmostProcessIdentifier: { foreground }
+        )
+        let capture = try service.capture()
+        await #expect(throws: ScribeContextError.targetChanged) {
+            try await service.insert("Draft", for: capture, selectedTextPreflight: {
+                // The AX wrapper still reports the old editor during the switch.
+                foreground = 43
+                return true
+            })
+        }
+        #expect(insertion.insertedTexts.isEmpty)
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
     }
 
     @Test
@@ -530,7 +612,7 @@ struct ScribeContextServiceTests {
             try service.verifyTarget(for: capture)
         }
         #expect(try await service.insert("Polished draft", for: capture))
-        #expect(reader.restoredProcessIdentifiers == [42, 42])
+        #expect(reader.restoredProcessIdentifiers == [42])
         #expect(textInsertion.insertedTexts == ["Polished draft"])
         #expect(reader.currentFocusReadCount == 3)
 
@@ -757,7 +839,7 @@ struct ScribeContextServiceTests {
         insertionFocusSettleDelay: Duration = .zero,
         targetCapability: (any DictationTargetCapabilityServing)? = nil,
         textInsertion: TextInsertionServing = StubScribeTextInsertionService(),
-        frontmostProcessIdentifier: @escaping @MainActor () -> pid_t? = { nil }
+        frontmostProcessIdentifier: (@MainActor () -> pid_t?)? = nil
     ) -> ScribeContextService {
         let target = reader.snapshot.target
         return ScribeContextService(
@@ -771,7 +853,9 @@ struct ScribeContextServiceTests {
             insertionFocusSettleDelay: insertionFocusSettleDelay,
             focusAcquisitionRetryDelay: .zero,
             textInsertion: textInsertion,
-            frontmostProcessIdentifier: frontmostProcessIdentifier
+            frontmostProcessIdentifier: frontmostProcessIdentifier ?? {
+                (reader.currentSnapshot ?? reader.snapshot).target.processIdentifier
+            }
         )
     }
 }
