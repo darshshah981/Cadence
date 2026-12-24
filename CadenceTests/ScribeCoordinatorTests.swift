@@ -2340,6 +2340,107 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
     @Test
+    func spokenComparisonNeverDispatchesOrCreatesAnotherVersion() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["The cap is $500.", "The cap is $650.", "Wrong draft."])
+        let engine = RefinementSequenceEngine(texts: [
+            "Tell them the cap is $500.", "Change $500 to $650.", "Show me what changed."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        let accepted = try #require(coordinator.draftRevisionSession)
+        #expect(accepted.currentVersion.text == "The cap is $650.")
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(await provider.requests.count == 2)
+        #expect(coordinator.draftRevisionSession == accepted)
+        #expect(coordinator.takeReviewedDraftForCopy() == "The cap is $650.")
+        #expect(fixture.context.insertedTexts.isEmpty)
+        let view = try #require(coordinator.comparison)
+        #expect(view.previous.filter(\.changed).map(\.text) == ["500"])
+        #expect(view.current.filter(\.changed).map(\.text) == ["650"])
+        coordinator.toggleComparison(versionID: accepted.currentVersion.id)
+        #expect(coordinator.comparison == nil)
+        coordinator.toggleComparison(versionID: accepted.versions[0].id)
+        #expect(coordinator.comparison == nil)
+        coordinator.toggleComparison(versionID: accepted.currentVersion.id)
+        #expect(coordinator.comparison == view)
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == ["The cap is $650."])
+        #expect(coordinator.comparison == nil)
+        #expect(coordinator.comparisonVersionID == nil)
+    }
+
+    @Test
+    func comparisonRequiresAPreviousAcceptedVersionAndClearsOnUndoAndCancel() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["First.", "Second.", "Third."])
+        let engine = RefinementSequenceEngine(texts: [
+            "Draft a message.", "Show changes.", "Use the second wording.",
+            "Compare with the other version.", "Use the third wording."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        for step in 1...4 {
+            try await coordinator.beginRefinement()
+            await coordinator.finishRecording()
+            if step == 1 || step == 3 {
+                #expect(coordinator.failure == .comparisonUnavailable)
+                #expect(coordinator.comparison == nil)
+                #expect(coordinator.canRefineReviewedDraft)
+            }
+        }
+        #expect(await provider.requests.count == 3)
+        let third = try #require(coordinator.comparisonVersionID)
+        coordinator.toggleComparison(versionID: third)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == "Second.")
+        coordinator.undoRefinement()
+        #expect(coordinator.comparison == nil)
+        coordinator.toggleComparison(versionID: third)
+        #expect(coordinator.comparison == nil)
+        let second = try #require(coordinator.comparisonVersionID)
+        coordinator.toggleComparison(versionID: second)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == "First.")
+        #expect(coordinator.comparison?.current.map(\.text).joined() == "Second.")
+        await coordinator.cancel()
+        #expect(coordinator.comparison == nil)
+        #expect(coordinator.comparisonVersionID == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func comparisonPreservesGraphemesBytesAndLongDrafts() throws {
+        let origin = ScribeDraftRevisionOrigin(actionID: UUID(), captureID: UUID(),
+            target: .init(processIdentifier: 42, bundleIdentifier: "test"), providerActionIdentity: nil)
+        for (before, after, detailed) in [
+            ("Cafe\u{301} 🧑🏽‍💻, 5.\nNext", "Café 🧑🏽‍💻, 8.\nNext", true),
+            ("去北京。", "去上海。", true),
+            ("a  b", "a b", true),
+            (String(repeating: "word ", count: 500), "Short.", false),
+            (String(repeating: "x", count: 9000), "Y", false)
+        ] {
+            let store = ScribeDraftRevisionStore()
+            let initial = store.start(origin: origin, originalSpokenRequest: "Test", initialDraft: before)
+            #expect(ScribeDraftComparison(session: initial, versionID: initial.currentVersion.id) == nil)
+            let token = try store.beginRevision(sessionID: initial.id, origin: origin,
+                baseVersionID: initial.currentVersion.id, revisionUtterance: "Edit")
+            let revised = try store.completeRevision(token, refinedDraft: after)
+            let view = try #require(ScribeDraftComparison(session: revised, versionID: revised.currentVersion.id))
+            #expect(view.highlightsChanges == detailed)
+            #expect(view.previous.map(\.text).joined().utf8.elementsEqual(before.utf8))
+            #expect(view.current.map(\.text).joined().utf8.elementsEqual(after.utf8))
+            if detailed { #expect(!view.previous.filter(\.changed).isEmpty) }
+        }
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Tell Alex to show changes.") == nil)
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Write the words what changed.") == nil)
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("What changed?") == .previous)
+    }
+
+    @Test
     func unsafeStyleEditLeavesCurrentVersionAvailableForCorrectionAndUndo() async throws {
         let base = "Maya, the pilot budget is at most $500 per month."
         let unsafe = "Maya, the pilot budget is at least $500 per month."

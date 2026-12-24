@@ -79,6 +79,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case recipientRestriction
     case refinementUnchanged
     case refinementFactsChanged
+    case comparisonUnavailable
     case selectedTextUnchanged
     case memoryUnavailable
     case memoryAmbiguous
@@ -100,6 +101,11 @@ final class ScribeCoordinator {
 
     private(set) var state = ScribeSessionState.idle {
         didSet {
+            if case .reviewing = state {
+                if comparison?.versionID != comparisonVersionID { comparison = nil }
+            } else {
+                comparison = nil
+            }
             onStateChange?(state)
             finishPerformanceIfTerminal(state)
         }
@@ -202,6 +208,20 @@ final class ScribeCoordinator {
         isReviewingDraft && !isRefining && !insertionOutcomeUncertain
             && (draftRevisionSession?.currentVersionIndex ?? 0) > 0
     }
+    private(set) var comparison: ScribeDraftComparison?
+    var comparisonVersionID: UUID? {
+        guard case .reviewing(let result) = state, canUndoRefinement,
+              let session = draftRevisionSession, session.origin.actionID == result.requestID,
+              session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
+        return session.currentVersion.id
+    }
+
+    func toggleComparison(versionID: UUID) {
+        guard comparisonVersionID == versionID, ensureMemoryDraftAuthorization(),
+              let session = draftRevisionSession else { return }
+        comparison = comparison == nil ? ScribeDraftComparison(session: session, versionID: versionID) : nil
+    }
+
     var refinementUnavailableReason: String? {
         if usesSelectedTextContext { return "To revise selected text again, select it and start a new Compose request." }
         if activeMemoryDraftFacts != nil {
@@ -1236,6 +1256,7 @@ final class ScribeCoordinator {
         cancelOutstandingGeneration()
         let expectedGeneration = generation
         let action = RefinementAction(id: UUID(), session: session, providerAction: providerAction)
+        comparison = nil
         refinementAction = action
         failure = nil
         providerFailure = nil
@@ -1333,6 +1354,14 @@ final class ScribeCoordinator {
                 return
             }
             lastRefinementInstruction = instruction
+            if let command = ScribeDraftRefinementPolicy.comparisonCommand(instruction) {
+                guard ensureMemoryDraftAuthorization() else { return }
+                if command == .previous {
+                    comparison = ScribeDraftComparison(session: action.session, versionID: action.session.currentVersion.id)
+                }
+                finishRefinement(failure: comparison == nil ? .comparisonUnavailable : nil)
+                return
+            }
             if ScribeDraftRefinementPolicy.isUndoInstruction(instruction) {
                 finishRefinement(failure: nil)
                 undoRefinement()
@@ -2204,6 +2233,7 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        comparison = nil
         isTranscriptOnly = false
         activeWritingDefaults = []
         isSelectedTextSourceExcluded = false

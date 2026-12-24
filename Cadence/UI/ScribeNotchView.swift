@@ -117,6 +117,15 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRetry: (() -> Void)?
     var onRefine: (() -> Void)?
     var onUndoRefinement: (() -> Void)?
+    var onToggleComparison: ((UUID) -> Void)?
+    @Published private(set) var comparisonVersionID: UUID?
+    @Published private(set) var comparison: ScribeDraftComparison?
+
+    func updateComparison(versionID: UUID?, comparison: ScribeDraftComparison?) {
+        comparisonVersionID = versionID
+        self.comparison = comparison?.versionID == versionID ? comparison : nil
+    }
+
     var onCancelRefinement: (() -> Void)?
     var onRecordLocally: (() -> Void)?
     var onReviewTranscript: (() -> Void)?
@@ -350,6 +359,7 @@ final class ScribeNotchViewModel: ObservableObject {
         insertEmphasisRevision = 0
         canRefineReviewedDraft = false
         canUndoRefinement = false
+        updateComparison(versionID: nil, comparison: nil)
         refinementUnavailableReason = nil
         reviewNotice = nil
         lastRefinementInstruction = nil
@@ -931,7 +941,14 @@ struct ScribeNotchView: View {
                     Text(model.displayedSource)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .opacity(model.sourceOpacity)
-                    Text(model.displayedResult)
+                    Group {
+                        if let id = model.comparisonVersionID, model.showsRefinementActions {
+                            ScribeRevisionReview(versionID: id, comparison: model.comparison,
+                                                 text: model.displayedResult, onToggle: model.onToggleComparison)
+                        } else {
+                            Text(model.displayedResult)
+                        }
+                    }
                         .foregroundStyle(FlowTheme.textPrimary)
                         .opacity(model.resultOpacity)
                 }

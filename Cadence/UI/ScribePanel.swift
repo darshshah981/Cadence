@@ -35,6 +35,15 @@ final class ScribePanelViewModel: ObservableObject {
     var onReRecord: (() -> Void)?
     var onRefine: (() -> Void)?
     var onUndoRefinement: (() -> Void)?
+    var onToggleComparison: ((UUID) -> Void)?
+    @Published private(set) var comparisonVersionID: UUID?
+    @Published private(set) var comparison: ScribeDraftComparison?
+
+    func updateComparison(versionID: UUID?, comparison: ScribeDraftComparison?) {
+        comparisonVersionID = versionID
+        self.comparison = comparison?.versionID == versionID ? comparison : nil
+    }
+
     var onCancelRefinement: (() -> Void)?
     var onUseLiteral: (() -> Void)?
     var onInsert: (() -> Void)?
@@ -393,7 +402,14 @@ struct ScribePanelView: View {
             }
 
             ScrollView {
-                Text(result.text)
+                Group {
+                    if let id = model.comparisonVersionID {
+                        ScribeRevisionReview(versionID: id, comparison: model.comparison,
+                                             text: result.text, onToggle: model.onToggleComparison)
+                    } else {
+                        Text(result.text)
+                    }
+                }
                     .font(.body)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .textSelection(.enabled)
@@ -660,6 +676,7 @@ final class ScribePanelWindowController {
     }
 
     func close() {
+        viewModel.updateComparison(versionID: nil, comparison: nil)
         viewModel.updateSelectedTextContextStatus(nil)
         panel?.orderOut(nil)
     }
@@ -788,5 +805,67 @@ final class ScribePanelWindowController {
             y: min(max(frame.minY + Metrics.bottomInset, frame.minY), frame.maxY - panel.frame.height)
         )
         panel.setFrameOrigin(origin)
+    }
+}
+
+/// Shared by the compact notch and panel. Keep the action inside the scroll
+/// content so comparison never displaces Insert or the recovery buttons.
+struct ScribeRevisionReview: View {
+    let versionID: UUID
+    let comparison: ScribeDraftComparison?
+    let text: String
+    let onToggle: ((UUID) -> Void)?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            let active = comparison?.versionID == versionID ? comparison : nil
+            Button {
+                onToggle?(versionID)
+            } label: {
+                Label(active == nil ? "Show changes" : "Hide changes",
+                      systemImage: active == nil ? "chevron.right" : "chevron.down")
+                    .font(.caption.weight(.semibold))
+            }
+            .buttonStyle(.plain)
+            .help("Compare this draft with the previous accepted version")
+            .accessibilityIdentifier("scribe-compare-revisions")
+            if let active {
+                Text("Current draft").font(.caption.bold())
+                marked(active.current, removed: false)
+                Divider()
+                Text("Previous draft").font(.caption.bold())
+                marked(active.previous, removed: true)
+                Text(active.highlightsChanges
+                     ? "Additions are underlined. Deletions are crossed out. Copy and Insert use the current draft."
+                     : "Showing full versions. Copy and Insert use the current draft.")
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+            } else {
+                Text(verbatim: text).textSelection(.enabled)
+            }
+        }
+        .foregroundStyle(FlowTheme.textPrimary)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func marked(_ runs: [ScribeDraftComparison.Run], removed: Bool) -> some View {
+        var value = AttributedString()
+        var spoken = ""
+        for run in runs {
+            var segment = AttributedString(run.text)
+            if run.changed {
+                if removed { segment.strikethroughStyle = .single }
+                else { segment.underlineStyle = .single }
+                spoken += removed ? " Removed, " : " Added, "
+                spoken += run.text + ". "
+            } else {
+                spoken += run.text
+            }
+            value.append(segment)
+        }
+        return Text(value)
+            .textSelection(.enabled)
+            .accessibilityLabel(Text(verbatim: spoken))
+            .fixedSize(horizontal: false, vertical: true)
     }
 }

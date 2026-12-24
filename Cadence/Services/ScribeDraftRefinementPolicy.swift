@@ -42,6 +42,22 @@ enum ScribeDraftRefinementPolicy {
         }
     }
 
+    enum ComparisonCommand { case previous, ambiguous }
+
+    static func comparisonCommand(_ instruction: String) -> ComparisonCommand? {
+        let command = instruction.lowercased().split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+        switch command {
+        case "show changes", "show the changes", "show me the changes", "show me what changed",
+             "what changed", "compare with the previous version", "compare with the previous draft":
+            return .previous
+        case "compare versions", "compare drafts", "compare with an earlier version",
+             "compare with the other version", "compare with the original":
+            return .ambiguous
+        default: return nil
+        }
+    }
+
     static func isUndoInstruction(_ instruction: String) -> Bool {
         let normalized = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
             .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))

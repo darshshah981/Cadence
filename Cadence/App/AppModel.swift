@@ -4248,6 +4248,18 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private func updateScribeComparison() {
+        let versionID = scribeCoordinator.comparisonVersionID
+        let comparison = scribeCoordinator.comparison
+        scribeNotchWindowController.viewModel.updateComparison(versionID: versionID, comparison: comparison)
+        scribePanelWindowController.viewModel.updateComparison(versionID: versionID, comparison: comparison)
+    }
+
+    private func toggleScribeComparison(_ versionID: UUID) {
+        scribeCoordinator.toggleComparison(versionID: versionID)
+        updateScribeComparison()
+    }
+
     private func undoScribeRefinement() {
         guard scribeCoordinator.canUndoRefinement else { return }
         scribeCoordinator.undoRefinement()
@@ -4372,6 +4384,8 @@ final class AppModel: ObservableObject {
                 return "The rewrite may have dropped a restriction in the selection. Try again or cancel. Compose has not changed your selected text."
             }
             return "The draft may have dropped a restriction you gave the recipient. Try again or use your original words."
+        case .comparisonUnavailable:
+            return "I can only compare the current draft with its previous version. Your draft is unchanged."
         case .refinementFactsChanged:
             return "I kept your draft because the edit may have changed a number, date or commitment."
         case .refinementUnchanged:
@@ -4451,6 +4465,7 @@ final class AppModel: ObservableObject {
         } else {
             reviewNotice = nil
         }
+        updateScribeComparison()
         scribeNotchWindowController.viewModel.updateRefinement(
             canRefineReviewedDraft: scribeCoordinator.canRefineReviewedDraft,
             canUndoRefinement: scribeCoordinator.canUndoRefinement,
@@ -4603,6 +4618,11 @@ final class AppModel: ObservableObject {
                 self.playScribeProcessingFeedback()
             }
             self.updateScribePresentation(state)
+            // A spoken comparison returns to review without generation.
+            // Classify it synchronously before another action can start.
+            if case .reviewing = state,
+               let instruction = self.scribeCoordinator.lastRefinementInstruction,
+               ScribeDraftRefinementPolicy.comparisonCommand(instruction) != nil { return }
             Task { @MainActor [weak self] in
                 await self?.recordScribeState(state)
             }
@@ -4619,6 +4639,7 @@ final class AppModel: ObservableObject {
         viewModel.onRetry = { [weak self] in self?.retryScribe() }
         viewModel.onReRecord = { [weak self] in self?.reRecordScribe() }
         viewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
+        viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0) }
         viewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         viewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         viewModel.onUseLiteral = { [weak self] in self?.scribeCoordinator.useLiteralTranscript() }
@@ -4703,6 +4724,7 @@ final class AppModel: ObservableObject {
         }
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
+        notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0) }
         notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         notchViewModel.onReviewTranscript = { [weak self] in
@@ -4950,7 +4972,7 @@ final class AppModel: ObservableObject {
         case .provider(.timedOut): return .timedOut
         case .provider(.cancelled): return .cancelled
         case .provider: return .providerUnavailable
-        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .selectedTextUnchanged, nil: return .otherSafeCategory
+        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .selectedTextUnchanged, nil: return .otherSafeCategory
         }
     }
 
