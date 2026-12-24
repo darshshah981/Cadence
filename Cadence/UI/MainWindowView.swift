@@ -1289,9 +1289,8 @@ private struct StenoSpeechHistoryContent: View {
                 if !appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil {
                     TemporaryTranscriptControls(appModel: appModel)
                 }
-                if appModel.historySavingUnavailable {
-                    Label("Saved history could not be read. New entries are available until you quit. Export them to keep a copy.",
-                          systemImage: "exclamationmark.triangle")
+                if let notice = appModel.historyStorageNotice {
+                    Label(notice, systemImage: "exclamationmark.triangle")
                         .font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                 }

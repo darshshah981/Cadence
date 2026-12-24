@@ -165,15 +165,46 @@ struct TranscriptHistoryArchive {
         return next
     }
 
+    // Synthesized Codable ignores unknown keys. A later delete or revision
+    // would then silently strip them from every surviving entry. Inspect the
+    // key set during the same decode before accepting an archive for editing.
+    private struct StoredEntry: Decodable {
+        private struct Key: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { return nil }
+        }
+        private static let fields: Set<String> = [
+            "id", "text", "createdAt", "analyticsSessionID", "composeOriginalText",
+            "deliveryNoticeCode", "stoppedAfterUTF16"
+        ]
+        let item: TranscriptHistoryItem
+
+        init(from decoder: Decoder) throws {
+            let keys = try decoder.container(keyedBy: Key.self)
+            guard keys.allKeys.allSatisfy({ Self.fields.contains($0.stringValue) }) else {
+                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath,
+                                                         debugDescription: "Unsupported history fields"))
+            }
+            item = try TranscriptHistoryItem(from: decoder)
+        }
+    }
+
     init(data: Data?) {
         guard let data else {
             self.init(items: [])
             return
         }
-        let decoded = try? JSONDecoder().decode([TranscriptHistoryItem].self, from: data)
-        self.init(items: decoded ?? [], unreadable: decoded == nil)
+        var ids = Set<UUID>()
+        guard let records = try? JSONDecoder().decode([StoredEntry].self, from: data),
+              records.allSatisfy({ ids.insert($0.item.id).inserted }) else {
+            self.init(items: [], unreadable: true)
+            return
+        }
+        self.init(items: records.map(\.item))
         // Alternate encodings and padded documents take the full encode path.
-        if decoded != nil, data.first == UInt8(ascii: "["), data.last == UInt8(ascii: "]"), !data.contains(0) {
+        if data.first == UInt8(ascii: "["), data.last == UInt8(ascii: "]"), !data.contains(0) {
             self.data = data
         }
     }

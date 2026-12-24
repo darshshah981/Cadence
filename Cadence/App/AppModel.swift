@@ -204,7 +204,14 @@ final class AppModel: ObservableObject {
         didSet { transcriptHistoryRevision = UUID() }
     }
     var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
-    var historySavingUnavailable: Bool { historyArchive.unreadable }
+    private var historyStorageBaseline: Data?
+    @Published private(set) var historyWriteWarning: String?
+    var historySavingUnavailable: Bool { historyArchive.unreadable || historyWriteWarning != nil }
+    var historyStorageNotice: String? {
+        if let historyWriteWarning { return historyWriteWarning }
+        guard historyArchive.unreadable else { return nil }
+        return "Cadence couldn’t safely open saved history. The original is unchanged. New entries last until you quit. Export them to keep a copy."
+    }
     @Published private(set) var meetingStorageNotice: String?
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
@@ -431,6 +438,7 @@ final class AppModel: ObservableObject {
             enabled: defaults.object(forKey: PreferenceKey.savesTranscriptHistory) as? Bool ?? true
         )
         let storedHistory = defaults.object(forKey: PreferenceKey.transcriptHistory)
+        self.historyStorageBaseline = storedHistory as? Data
         if let storedHistory, !(storedHistory is Data) {
             self.historyArchive = TranscriptHistoryArchive(items: [], unreadable: true)
         } else {
@@ -2985,10 +2993,7 @@ final class AppModel: ObservableObject {
 
     func deleteHistoryEntry(_ snapshot: TranscriptHistoryItem) -> Bool {
         guard let next = historyArchive.removing(snapshot) else { return false }
-        if let data = next.data {
-            defaults.set(data, forKey: PreferenceKey.transcriptHistory)
-            guard defaults.data(forKey: PreferenceKey.transcriptHistory) == data else { return false }
-        }
+        if let data = next.data, !writeTranscriptHistory(data) { return false }
         let wasLatest = transcriptHistory.first?.id == snapshot.id
         historyArchive = next
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
@@ -5912,7 +5917,8 @@ final class AppModel: ObservableObject {
                 width: width
             )
         case .history:
-            historyArchive = TranscriptHistoryArchive(items: ScribeLaunchFixtures.transcriptHistory)
+            // Fixture edits must never replace the real archive.
+            historyArchive = TranscriptHistoryArchive(items: ScribeLaunchFixtures.transcriptHistory, unreadable: true)
         case .setup, .settings:
             break
         }
@@ -6858,8 +6864,31 @@ final class AppModel: ObservableObject {
     }
 
     private func persistTranscriptHistory() {
-        guard let data = historyArchive.data else { return }
-        defaults.set(data, forKey: PreferenceKey.transcriptHistory)
+        guard !historyArchive.unreadable else { return }
+        guard let data = historyArchive.data else {
+            historyWriteWarning = "History could not be encoded. Export the entries you need before quitting."
+            return
+        }
+        _ = writeTranscriptHistory(data)
+    }
+
+    // Compare against the original bytes, including padding and older
+    // encodings. UserDefaults offers no cross-process atomic compare and swap.
+    private func writeTranscriptHistory(_ data: Data) -> Bool {
+        let key = PreferenceKey.transcriptHistory
+        let stored = defaults.object(forKey: key)
+        guard (stored == nil || stored is Data), (stored as? Data) == historyStorageBaseline else {
+            historyWriteWarning = "Saved history changed outside this session. Saving is paused to protect those changes. Export new entries before reopening Cadence."
+            return false
+        }
+        defaults.set(data, forKey: key)
+        guard defaults.data(forKey: key) == data else {
+            historyWriteWarning = "Cadence couldn’t confirm the history update. Export new entries before quitting."
+            return false
+        }
+        historyStorageBaseline = data
+        historyWriteWarning = nil
+        return true
     }
 
     private static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {
