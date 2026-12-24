@@ -646,8 +646,20 @@ This path adds no audio file or second archive.
 For an interrupted dictation, the tray warns that words may be missing
 before offering **Copy partial transcript**. To finish the sentence, open
 the entry in History or choose **Review** for a temporary result. Select
-**Finish a copy…**, check the text and choose **Copy edited text**. This
-places only the reviewed version on the clipboard. The original transcript
+**Finish a copy…**. Type a correction or choose **Record ending** to speak
+only the missing words. **Stop** shows the new words separately. Review
+them and choose **Append** or **Discard ending**. Appending uses the latest
+edits in the copy and keeps the recognized words literal. For example,
+“press enter” stays in the text. If the ending itself was interrupted,
+Cadence flags it as partial. You can edit the combined text before copying.
+
+The ending uses the local speech engine. It shares microphone access with
+other Cadence recordings and cannot interrupt a meeting. Switching away
+during capture cancels the ending. Leaving the review discards any pending
+ending. Expired or removed recordings cannot accept a late transcription.
+The new recording does not create a separate history item.
+
+Choose **Copy edited text** to place only the reviewed version on the clipboard. The original transcript
 and the dictionary stay unchanged. Cadence does not send edits to a writing
 provider, type them into another app or run spoken commands.
 

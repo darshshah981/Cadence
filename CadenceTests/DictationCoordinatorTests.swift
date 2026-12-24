@@ -5,6 +5,58 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func voiceEndingRequiresReviewAndNeverRunsCommandsOrInserts() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Friday press enter")
+        let recorder = fixture.coordinator.makeEndingRecorder { true }
+        let meeting = try fixture.arbiter.acquire(for: .meeting)
+        recorder.start()
+        #expect(fixture.audio.startCount == 0)
+        fixture.arbiter.release(meeting)
+        recorder.start()
+        while recorder.phase == .starting { await Task.yield() }
+        try #require(recorder.phase == .recording)
+        fixture.audio.emit(7)
+        fixture.audio.emit(9)
+        recorder.stop()
+        while recorder.phase == .processing { await Task.yield() }
+        #expect(recorder.phase == .review("Friday press enter", interrupted: false))
+        #expect(fixture.engine.finishedSamples == [7, 9])
+        #expect(recorder.appending(to: "We can deliver") == "We can deliver Friday press enter")
+        #expect(recorder.appending(to: "Revised\n") == "Revised\nFriday press enter")
+        #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+        recorder.discard()
+        #expect(recorder.appending(to: "Previous") == nil)
+        recorder.start()
+        while recorder.phase == .starting { await Task.yield() }
+        recorder.discard()
+        while recorder.phase == .cancelling { await Task.yield() }
+        #expect(fixture.audio.stopCount == 2 && fixture.arbiter.activeKind == nil)
+        #expect(recorder.phase == .idle)
+    }
+
+    @Test
+    func expiringPartialCannotReceiveALateVoiceEnding() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Late words")
+        var current = true
+        let recorder = fixture.coordinator.makeEndingRecorder { current }
+        fixture.engine.suspendFinish = true
+        recorder.start()
+        while recorder.phase == .starting { await Task.yield() }
+        try #require(recorder.phase == .recording)
+        fixture.audio.emit(1)
+        recorder.stop()
+        while fixture.engine.finishContinuation == nil { await Task.yield() }
+        current = false
+        fixture.engine.finishContinuation?.resume()
+        while recorder.phase == .processing { await Task.yield() }
+        #expect(recorder.phase == .idle)
+        #expect(recorder.appending(to: "Expired") == nil)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
     func editedPartialCopyNeedsTheSameUnexpiredSource() throws {
         var item = TranscriptHistoryItem(text: "We can deliver")
         item.deliveryNotice = .interrupted

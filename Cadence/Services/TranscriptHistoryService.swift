@@ -6,16 +6,19 @@ enum InterruptedDictationSource {
     case saved(TranscriptHistoryItem)
     case temporary(UUID)
 
-    func reviewedText(_ edit: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
-                      now: ContinuousClock.Instant = .now) -> String? {
+    func isCurrent(archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                   now: ContinuousClock.Instant = .now) -> Bool {
         switch self {
         case .saved(let item):
-            guard !item.isComposeResult, item.deliveryNotice == .interrupted,
-                  archive.containsCurrent(item) else { return nil }
+            return !item.isComposeResult && item.deliveryNotice == .interrupted && archive.containsCurrent(item)
         case .temporary(let id):
-            guard retention.temporary?.notice == .interrupted,
-                  retention.words(for: id, now: now) != nil else { return nil }
+            return retention.temporary?.notice == .interrupted && retention.words(for: id, now: now) != nil
         }
+    }
+
+    func reviewedText(_ edit: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+                      now: ContinuousClock.Instant = .now) -> String? {
+        guard isCurrent(archive: archive, retention: retention, now: now) else { return nil }
         return try? ScribeOutputPolicy.validatedManualEdit(edit)
     }
 }

@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import Foundation
 import OSLog
 
@@ -220,6 +221,11 @@ final class DictationCoordinator {
 
     func insertPreviewText() async throws {
         try await textInsertionService.insert("Cadence preview insert.\n")
+    }
+
+    func makeEndingRecorder(isCurrent: @escaping @MainActor () -> Bool) -> DictationEndingRecorder {
+        DictationEndingRecorder(capture: audioCaptureService, engine: transcriptionEngine,
+                                arbiter: sessionArbiter, permissions: permissionsService, isCurrent: isCurrent)
     }
 
     func startDictation(triggerMode: DictationTriggerMode = .tapToStartStop) async {
@@ -1398,5 +1404,119 @@ final class DictationCoordinator {
 
     private static func sanitizedWaveformSensitivity(_ sensitivity: Double) -> Double {
         min(1.6, max(0.1, sensitivity))
+    }
+}
+
+/// A review-only continuation shares the local decoder under the voice lease.
+/// It has no editor target, command interpreter, archive or provider reference.
+@MainActor
+final class DictationEndingRecorder: ObservableObject {
+    enum Phase: Equatable {
+        case idle, starting, recording, processing, cancelling
+        case review(String, interrupted: Bool)
+        case failed(String)
+    }
+
+    @Published private(set) var phase: Phase = .idle
+    private let capture: AudioCaptureServing
+    private let engine: TranscriptionEngine
+    private let arbiter: VoiceSessionArbiter
+    private let permissions: any DictationPermissionsServing
+    private let isCurrent: @MainActor () -> Bool
+    private var lease: VoiceSessionLease?
+    private var stream: SpeechAudioStream?
+
+    init(capture: AudioCaptureServing, engine: TranscriptionEngine, arbiter: VoiceSessionArbiter,
+         permissions: any DictationPermissionsServing, isCurrent: @escaping @MainActor () -> Bool) {
+        self.capture = capture
+        self.engine = engine
+        self.arbiter = arbiter
+        self.permissions = permissions
+        self.isCurrent = isCurrent
+    }
+
+    func start() {
+        guard lease == nil, isCurrent() else { return }
+        guard permissions.snapshot().microphoneGranted else {
+            phase = .failed("Enable microphone access before recording an ending.")
+            return
+        }
+        do { lease = try arbiter.acquire(for: .dictation) }
+        catch {
+            phase = .failed("Finish the active recording first.")
+            return
+        }
+        phase = .starting
+        Task { [self] in
+            do {
+                guard phase == .starting, isCurrent() else { throw CancellationError() }
+                try await engine.startSession()
+                guard phase == .starting, isCurrent() else { throw CancellationError() }
+                let audio = SpeechAudioStream(engine: engine) { _, _ in }
+                stream = audio
+                try audio.start(capture) { [weak self] active in
+                    guard let self, self.stream === active else { return }
+                    self.stop()
+                }
+                phase = .recording
+            } catch {
+                if let stream {
+                    _ = capture.stopCapture()
+                    _ = await stream.close(cancel: true).value
+                    self.stream = nil
+                }
+                await engine.cancelSession()
+                finish(.failed("Couldn’t start recording. Your copy is unchanged."))
+            }
+        }
+    }
+
+    func stop() {
+        guard phase == .recording, let stream else { return }
+        phase = .processing
+        self.stream = nil
+        let metrics = capture.stopCapture()
+        let drain = stream.close(cancel: false)
+        let interrupted = stream.wasInterrupted
+        Task {
+            do {
+                guard await drain.value, phase == .processing, isCurrent() else { throw CancellationError() }
+                let words = try await engine.finishSession(metrics: metrics).cleanedText
+                    .trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
+                finish(.review(words, interrupted: interrupted))
+            } catch {
+                await engine.cancelSession()
+                finish(.failed("Couldn’t transcribe the ending. Your copy is unchanged."))
+            }
+        }
+    }
+
+    func discard() {
+        guard lease != nil else { phase = .idle; return }
+        phase = .cancelling
+        // Starting and processing already own cleanup. Keep the lease until
+        // the outstanding operation finishes so it cannot cancel a successor.
+        guard let stream else { return }
+        self.stream = nil
+        _ = capture.stopCapture()
+        let drain = stream.close(cancel: true)
+        Task {
+            _ = await drain.value
+            await engine.cancelSession()
+            finish(.idle)
+        }
+    }
+
+    func appending(to draft: String) -> String? {
+        guard case .review(let words, _) = phase, isCurrent() else { return nil }
+        let separator = draft.isEmpty || draft.last?.isWhitespace == true ? "" : " "
+        return draft + separator + words
+    }
+
+    private func finish(_ result: Phase) {
+        if let lease { arbiter.release(lease) }
+        lease = nil
+        phase = phase == .cancelling || !isCurrent() ? .idle : result
     }
 }

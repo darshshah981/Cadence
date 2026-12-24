@@ -954,6 +954,14 @@ private struct UnsentDictationReview: View {
 private struct InterruptedCopyEditor: View {
     let original: String
     let copy: (String) -> Bool
+    @StateObject private var recorder: DictationEndingRecorder
+
+    init(original: String, appModel: AppModel, source: InterruptedDictationSource) {
+        self.original = original
+        self.copy = { appModel.copyReviewedDictation($0, from: source) }
+        _recorder = StateObject(wrappedValue: appModel.makeEndingRecorder(for: source))
+    }
+
     @State private var editing = false
     @State private var draft = ""
     @State private var copied: Bool?
@@ -975,6 +983,55 @@ private struct InterruptedCopyEditor: View {
         catch { return "Remove unsupported control characters." }
     }
 
+    @ViewBuilder private var endingControls: some View {
+        switch recorder.phase {
+        case .idle, .failed:
+            if case .failed(let message) = recorder.phase {
+                Text(message).font(.caption).foregroundStyle(FlowTheme.error)
+            }
+            Button("Record ending") { recorder.start() }
+                .accessibilityHint("Transcribe locally and review before appending")
+                .accessibilityIdentifier("interrupted-record-ending")
+        case .starting, .recording, .processing:
+            HStack {
+                if recorder.phase == .recording {
+                    Label("Recording ending", systemImage: "mic.fill")
+                        .foregroundStyle(FlowTheme.error)
+                    Button("Stop") { recorder.stop() }
+                        .accessibilityIdentifier("interrupted-stop-ending")
+                } else {
+                    Text(recorder.phase == .starting ? "Starting microphone…" : "Transcribing ending…")
+                }
+                Button("Cancel") { recorder.discard() }
+            }
+        case .cancelling:
+            Text("Stopping…").font(.caption)
+        case .review(let words, let interrupted):
+            Text(interrupted ? "Ending interrupted. Check for missing words." : "Review the ending before appending.")
+                .font(.caption).fixedSize(horizontal: false, vertical: true)
+            ScrollView {
+                Text(verbatim: words).textSelection(.enabled)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxHeight: 100)
+            HStack {
+                Button("Discard ending") { recorder.discard() }
+                Button("Append") {
+                    if let updated = recorder.appending(to: draft) { draft = updated }
+                    recorder.discard()
+                }
+                .accessibilityIdentifier("interrupted-append-ending")
+            }
+        }
+    }
+
+    private var endingPending: Bool {
+        switch recorder.phase {
+        case .idle, .failed: false
+        default: true
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             if editing {
@@ -988,6 +1045,7 @@ private struct InterruptedCopyEditor: View {
                     .accessibilityLabel("Edit a copy of the partial transcript")
                     .accessibilityIdentifier("interrupted-copy-editor")
                     .onChange(of: draft) { _, _ in copied = nil }
+                endingControls
                 if let warning {
                     Text(warning).font(.caption).foregroundStyle(FlowTheme.error)
                 } else if copied == false {
@@ -998,7 +1056,7 @@ private struct InterruptedCopyEditor: View {
                     Button("Discard edits") { discard() }
                     Spacer()
                     Button(copied == true ? "Copied" : "Copy edited text") { copied = copy(draft) }
-                        .disabled(warning != nil)
+                        .disabled(warning != nil || endingPending)
                         .accessibilityIdentifier("interrupted-copy-edited")
                 }
             } else {
@@ -1011,9 +1069,13 @@ private struct InterruptedCopyEditor: View {
         }
         .privacySensitive()
         .onDisappear { discard() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            if recorder.phase == .starting || recorder.phase == .recording { recorder.discard() }
+        }
     }
 
     private func discard() {
+        recorder.discard()
         editing = false
         draft = ""
         copied = nil
@@ -1056,7 +1118,7 @@ struct TemporaryTranscriptControls: View {
                     .frame(minHeight: 44, maxHeight: 156)
                     .accessibilityIdentifier("temporary-transcript-preview")
                     if appModel.temporaryDeliveryNotice == .interrupted {
-                        InterruptedCopyEditor(original: text) { appModel.copyReviewedDictation($0, from: .temporary(id)) }
+                        InterruptedCopyEditor(original: text, appModel: appModel, source: .temporary(id))
                             .id(id)
                     }
                 }
@@ -1742,7 +1804,7 @@ private struct TranscriptHistoryDetailView: View {
                     }
                     if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
                     if item.deliveryNotice == .interrupted, !item.isComposeResult {
-                        InterruptedCopyEditor(original: item.text) { appModel.copyReviewedDictation($0, from: .saved(item)) }
+                        InterruptedCopyEditor(original: item.text, appModel: appModel, source: .saved(item))
                             .id(item.id)
                     }
                     if let unsent = item.unsentText {
