@@ -4,6 +4,60 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: [true, false])
+    func editorCannotRewindBehindAcknowledgedProgress(betweenBatches: Bool) async throws {
+        var observations = [NSRange(location: 4, length: 0)]
+        if !betweenBatches { observations.append(NSRange(location: 21, length: 0)) }
+        observations += [NSRange(location: 12, length: 0), NSRange(location: 36, length: 0)]
+        let pin = try #require(DictationSelectionPin {
+            observations.isEmpty ? nil : observations.removeFirst()
+        })
+        let matched = await pin.awaitProgress(postedUTF16Count: 32, acknowledged: betweenBatches ? 16 : 0,
+                                              fieldIsCurrent: { true })
+        #expect(!matched)
+        #expect(observations.count == 1)
+    }
+
+    @Test(arguments: ["forward", "backward", "partial", "missing", "selection", "delayed", "stable"])
+    func streamingDictationCannotFollowTheCursorWithinOneField(outcome: String) async {
+        let prefix = "🚀" + String(repeating: "a", count: 15)
+        let text = prefix + "private ending"
+        let poster = DictationRecordingPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: text, insertionOverride: service)
+        let field = fixture.targetCapability
+        field.selection = NSRange(location: 12, length: 4)
+        poster.onPost = { [field] posted in
+            let expected = NSRange(location: 12 + posted.utf16.count, length: 0)
+            field.selection = expected
+            guard posted == prefix else { return }
+            switch outcome {
+            case "forward": field.selection = NSRange(location: 90, length: 0)
+            case "backward": field.selection = NSRange(location: 1, length: 0)
+            case "partial": field.selection = NSRange(location: 18, length: 0)
+            case "missing": field.selection = nil
+            case "selection": field.selection = NSRange(location: expected.location, length: 3)
+            case "delayed":
+                field.selection = NSRange(location: 18, length: 0)
+                field.onRangeRead = { [weak field] in
+                    field?.onRangeRead = nil
+                    field?.selection = expected
+                }
+            default: break
+            }
+        }
+        var retained: String?
+        fixture.coordinator.onTranscript = { text, _, _ in retained = text }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let stable = outcome == "stable" || outcome == "delayed"
+        #expect(poster.posted.trimmingCharacters(in: .whitespaces) == (stable ? text : prefix))
+        #expect(fixture.feedback.completionCount == (stable ? 1 : 0))
+        #expect(retained == text)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
     @Test
     func compactDeliveryWarningsDoNotEncourageBlindRetries() {
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check text")
@@ -1735,5 +1789,9 @@ struct DictationEarlyDecodeTests {
 
 private final class DictationRecordingPoster: UnicodeScalarEventPosting {
     private(set) var posted = ""
-    func post(_ scalar: Unicode.Scalar) throws { posted.unicodeScalars.append(scalar) }
+    var onPost: ((String) -> Void)?
+    func post(_ scalar: Unicode.Scalar) throws {
+        posted.unicodeScalars.append(scalar)
+        onPost?(posted)
+    }
 }

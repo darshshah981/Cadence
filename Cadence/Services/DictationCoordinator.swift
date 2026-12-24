@@ -694,16 +694,25 @@ final class DictationCoordinator {
                     }
                 }
                 if !copiesToClipboard {
+                    var acknowledged = 0
                     if !insertionText.isEmpty {
                         guard let capture = activeTargetCapture else {
                             throw ApplicationTargetAuthorityError.noExternalTarget
                         }
-                        try await textInsertionService.insert(insertionText) { [self] in
+                        try await textInsertionService.insert(insertionText) { [self] posted in
                             try await targetAuthority.verify(capture)
                             guard activeTargetCapture?.id == capture.id,
                                   !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
                                   pinnedFieldIsCurrent?() != false else {
                                 throw ApplicationTargetAuthorityError.targetChanged
+                            }
+                            if let selectionPin {
+                                guard let pinnedFieldIsCurrent,
+                                      await selectionPin.awaitProgress(
+                                        postedUTF16Count: posted, acknowledged: acknowledged,
+                                        fieldIsCurrent: pinnedFieldIsCurrent
+                                      ) else { throw CadenceError.insertionInterrupted }
+                                acknowledged = posted
                             }
                         }
                     }
@@ -711,7 +720,10 @@ final class DictationCoordinator {
                         && targetAssessment?.supportsCommandReturn == true
                     if let selectionPin, !insertionText.isEmpty {
                         guard let pinnedFieldIsCurrent,
-                              await selectionPin.awaitInsertion(of: insertionText, fieldIsCurrent: pinnedFieldIsCurrent)
+                              await selectionPin.awaitProgress(
+                                postedUTF16Count: insertionText.utf16.count, acknowledged: acknowledged,
+                                fieldIsCurrent: pinnedFieldIsCurrent
+                              )
                         else {
                             throw wantsReturn ? CadenceError.returnSkipped : CadenceError.insertionInterrupted
                         }

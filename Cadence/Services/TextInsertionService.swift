@@ -4,7 +4,7 @@ import Foundation
 
 protocol TextInsertionServing: AnyObject {
     func insert(_ text: String) async throws
-    @MainActor func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws
+    @MainActor func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func pressReturn() async throws
     func deleteLastInsertion() async throws
 }
@@ -13,7 +13,7 @@ extension TextInsertionServing {
     // Single-effect adapters have no continuation. Streaming adapters must
     // recheck the target after yielding and before posting any more text.
     @MainActor
-    func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws {
+    func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
         try await insert(text)
     }
 }
@@ -41,27 +41,39 @@ struct DictationSelectionPin {
 
     var isUnchanged: Bool { readRange() == original }
 
-    private func expectedCaret(after text: String) -> Int? {
-        let length = text.utf16.count
+    private func expectedCaret(afterUTF16Count length: Int) -> Int? {
+        guard length >= 0 else { return nil }
         guard length < Int.max - original.location, length > 0 || original.length == 0 else { return nil }
         return original.location + length
     }
 
     func matchesInsertion(of text: String) -> Bool {
-        guard let expected = expectedCaret(after: text) else { return false }
+        guard let expected = expectedCaret(afterUTF16Count: text.utf16.count) else { return false }
         return readRange() == NSRange(location: expected, length: 0)
     }
 
-    /// Posted events may still be queued. Wait only for evidence consistent
-    /// with a pending replacement, then recheck the destination before Return.
     func awaitInsertion(of text: String, fieldIsCurrent: @MainActor () -> Bool) async -> Bool {
-        guard let expected = expectedCaret(after: text) else { return false }
+        await awaitProgress(postedUTF16Count: text.utf16.count, fieldIsCurrent: fieldIsCurrent)
+    }
+
+    /// Allow queued events to catch up only within the current batch.
+    /// A cursor that moves behind acknowledged text cannot be a pending prefix.
+    func awaitProgress(
+        postedUTF16Count: Int, acknowledged: Int = 0, fieldIsCurrent: @MainActor () -> Bool
+    ) async -> Bool {
+        guard let expected = expectedCaret(afterUTF16Count: postedUTF16Count),
+              acknowledged >= 0, acknowledged <= postedUTF16Count else { return false }
+        var floor = original.location + acknowledged
         let deadline = ContinuousClock.now + .milliseconds(80)
         repeat {
             guard !Task.isCancelled, fieldIsCurrent(), let range = readRange() else { return false }
             if range.length == 0, range.location == expected { return true }
-            guard range == original || (range.length == 0 && (original.location..<expected).contains(range.location)),
-                  ContinuousClock.now < deadline else { return false }
+            if range.length == 0, (floor..<expected).contains(range.location) {
+                floor = range.location
+            } else if acknowledged != 0 || floor != original.location || range != original {
+                return false
+            }
+            guard ContinuousClock.now < deadline else { return false }
             do { try await Task.sleep(for: .milliseconds(8)) } catch { return false }
         } while true
     }
@@ -391,15 +403,16 @@ final class TextInsertionService: TextInsertionServing {
     }
 
     func insert(_ text: String) async throws {
-        try await insert(text, checkingContinuation: {})
+        try await insert(text, checkingContinuation: { _ in })
     }
 
     @MainActor
-    func insert(_ text: String, checkingContinuation: @MainActor () async throws -> Void) async throws {
+    func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
         let poster = try unicodePosterFactory()
         var posted = 0
+        var postedUTF16Count = 0
         var previousWasLineBreak = false
         do {
             for scalar in text.unicodeScalars {
@@ -409,11 +422,12 @@ final class TextInsertionService: TextInsertionServing {
                     await Task.yield()
                     try Task.checkCancellation()
                     guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                    try await checkingContinuation()
+                    try await checkingContinuation(postedUTF16Count)
                 }
                 try Task.checkCancellation()
                 try poster.post(scalar)
                 posted += 1
+                postedUTF16Count += scalar.utf16.count
                 previousWasLineBreak = scalar == "\n" || scalar == "\r"
             }
         } catch {

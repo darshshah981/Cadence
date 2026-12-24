@@ -9,7 +9,10 @@ struct TextInsertionCapabilityTests {
         let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
         let text = "Hello\n" + String(repeating: "e\u{301}🌿", count: 15) + "\n終わり"
         var checks: [Int] = []
-        try await service.insert(text) { checks.append(poster.posted.count) }
+        try await service.insert(text) { units in
+            checks.append(poster.posted.count)
+            #expect(units == poster.posted.reduce(0) { $0 + $1.utf16.count })
+        }
         #expect(poster.posted == Array(text.unicodeScalars))
         #expect(checks == [6, 16, 32, 48, 52])
     }

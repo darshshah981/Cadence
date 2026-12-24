@@ -14,7 +14,7 @@ A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary 
 
 ## Checking dictation delivery
 
-When an editor exposes its selection range, Cadence checks the original field and the position of the cursor after typing. It reads the location and length of the selection, without reading the editor’s text. A cursor at the expected position supports the **Inserted** indicator. It cannot detect a different string of the same length.
+When an editor exposes its selection range, Cadence checks the original field and cursor position during and after dictation delivery. Before continuing after a line break or a batch of 16 Unicode scalars, it waits briefly for the cursor to reach the end of the text already posted. If progress stalls or the cursor moves outside that batch, Cadence stops posting. Events already sent cannot be recalled. It reads the location and length of the selection, without reading the editor’s text. A cursor at the expected position supports the **Inserted** indicator. It cannot detect a different string of the same length.
 
 **Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
 

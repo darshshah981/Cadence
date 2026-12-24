@@ -481,7 +481,7 @@ final class ScribeContextService: ScribeContextServing {
     }
 
     private func postToVerifiedTarget(_ text: String, capture: ScribeContextSnapshot) async throws {
-        try await textInsertion.insert(text) { [self] in
+        try await textInsertion.insert(text) { [self] _ in
             // Never restore focus or rerun selected-text preflight here. The
             // initial prefix may already have replaced that selection.
             guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
