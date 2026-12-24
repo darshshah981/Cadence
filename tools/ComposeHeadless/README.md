@@ -480,3 +480,9 @@ The headless filters `restoreSelectedChangesPreviewsOnlyTheRequestedAmount` and 
 ### Long draft comparison measurement
 
 The filter `longDraftRestoresDistantChangesWithoutReplacingRepeatedText` changes the greeting, a budget and the closing around 240 repeated lines. The previous comparison skipped highlights for this 8,911-byte current draft. The bounded search prepared the comparison in 9.6 ms in one local Debug run. Restoring the budget kept both the new greeting and closing, and restoring every change reconstructed the previous version byte for byte. A substantially different document fell back to complete texts. The timer measures comparison construction only. It excludes SwiftUI rendering, user interaction and insertion, and does not establish a latency percentile.
+
+### Review a temporary result after an interrupted insertion
+
+With history saving off, the latest result stays available in memory for up to two minutes. Home, the menu dashboard and dictation history show its delivery warning before you reveal any text. Choose **Review** to inspect and select the words, **Copy last result** to copy everything, or **Forget** to discard the temporary result. Hiding the preview leaves the original deadline unchanged. A new recording never inherits the previous preview's reveal state. The temporary item stays out of saved history, search and exports.
+
+Run the headless runner with `--dictation-only --no-parallel --filter longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery`. A simulated field changes after 16 characters. The check covers the complete temporary text, uncertain delivery notice, original expiry, replacement by a new recording, rejection of a late notice and an untouched simulated clipboard. The test exercises coordinator callbacks and retention in memory. It does not verify live window behavior.

@@ -521,6 +521,9 @@ private struct StenoHomeContent: View {
                     .padding(.top, appModel.featureFlags.granolaEnabled ? 38 : 0)
                     .padding(.bottom, 8)
 
+                if appModel.temporaryTranscriptID != nil {
+                    TemporaryTranscriptControls(appModel: appModel).padding(.bottom, 12)
+                }
                 DictationOriginalReview(appModel: appModel)
                 recentDictationRows
             }
@@ -661,7 +664,7 @@ private struct StenoHomeContent: View {
     private var recentDictationRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             if appModel.transcriptHistory.isEmpty {
-                StenoEmptyLine(text: "No recent dictations")
+                StenoEmptyLine(text: "No saved dictations")
             } else {
                 ForEach(
                     Array(appModel.transcriptHistory.prefix(6).enumerated()),
@@ -913,7 +916,8 @@ private struct StenoGlobalAskContent: View {
     }
 }
 
-private struct TemporaryTranscriptControls: View {
+struct TemporaryTranscriptControls: View {
+    @State private var revealedID: UUID?
     @ObservedObject var appModel: AppModel
     @State private var copiedID: UUID?
     @State private var failedID: UUID?
@@ -925,26 +929,48 @@ private struct TemporaryTranscriptControls: View {
                     .font(.callout.weight(.medium))
             }
             if let id = appModel.temporaryTranscriptID {
-                Text("The latest result is held in memory for up to two minutes and excluded from search and export.")
+                if let notice = appModel.temporaryDeliveryNotice {
+                    DictationDeliveryLabel(notice: notice)
+                }
+                Text("Temporary result · Available for up to two minutes. Excluded from search and export.")
                     .font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
-                HStack(spacing: 12) {
+                if revealedID == id, let text = appModel.temporaryTranscriptText(id) {
+                    ScrollView {
+                        Text(verbatim: text)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .foregroundStyle(FlowTheme.textPrimary)
+                            .privacySensitive()
+                    }
+                    .frame(minHeight: 44, maxHeight: 112)
+                    .accessibilityIdentifier("temporary-transcript-preview")
+                }
+                HStack(spacing: 10) {
+                    Button(revealedID == id ? "Hide" : "Review") {
+                        revealedID = revealedID == id ? nil : id
+                    }
+                    .accessibilityIdentifier("temporary-transcript-review")
                     Button(copiedID == id ? "Copied" : "Copy last result") {
                         let copied = appModel.copyTemporaryTranscript(id)
                         copiedID = copied ? id : nil
                         failedID = copied ? nil : id
                     }
                     Button("Forget") { appModel.forgetTemporaryTranscript(id) }
-                    if failedID == id { Text("Could not copy").font(.caption) }
                 }
                 .task(id: copiedID) {
                     guard copiedID == id else { return }
                     do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
                     copiedID = nil
                 }
+                if failedID == id { Text("Could not copy").font(.caption) }
             }
         }
         .foregroundStyle(FlowTheme.textSecondary)
+        .onDisappear { revealedID = nil }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            revealedID = nil
+        }
     }
 }
 
@@ -1053,7 +1079,7 @@ private struct StenoSpeechHistoryContent: View {
                                 }
                             }
                         } else {
-                            StenoEmptyLine(text: "No speech-to-text history yet")
+                            StenoEmptyLine(text: "No saved dictations")
                         }
                     }
                     if let count, count > limit {
@@ -1479,7 +1505,7 @@ private struct StenoLatestTranscriptCard: View {
                     accessibilityIdentifier: "speech-latest-copy-button",
                     action: onCopy
                 )
-                .accessibilityLabel(isCopied ? "Copied" : "Copy latest transcript")
+                .accessibilityLabel(isCopied ? "Copied" : "Copy latest saved transcript")
             }
 
             if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
@@ -1494,7 +1520,7 @@ private struct StenoLatestTranscriptCard: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(item.isComposeResult ? "Open Compose entry" : "Open latest dictation")
+            .accessibilityLabel(item.isComposeResult ? "Open Compose entry" : "Open latest saved dictation")
             .accessibilityValue(item.text)
             .accessibilityIdentifier("speech-latest-open-button")
         }

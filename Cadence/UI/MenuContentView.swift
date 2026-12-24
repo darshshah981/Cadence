@@ -578,17 +578,23 @@ private struct HomeDashboardView: View {
                 }
             }
 
-            DictationOriginalReview(appModel: appModel)
+            if !appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil {
+                TemporaryTranscriptControls(appModel: appModel)
+            }
+            if !transcriptHistory.isEmpty || (appModel.savesTranscriptHistory && appModel.temporaryTranscriptID == nil)
+                || !appModel.permissions.allRequiredGranted {
+                DictationOriginalReview(appModel: appModel)
 
-            TranscriptListView(
-                transcriptHistory: transcriptHistory,
-                copiedTranscriptID: copiedTranscriptID,
-                shortcutHint: shortcutHint,
-                needsPermissions: !appModel.permissions.allRequiredGranted,
-                expandedTranscriptIDs: $expandedTranscriptIDs,
-                onCopy: onCopy,
-                onOpenSettings: appModel.permissions.allRequiredGranted ? onOpenSettings : onOpenPermissionsWizard
-            )
+                TranscriptListView(
+                    transcriptHistory: transcriptHistory,
+                    copiedTranscriptID: copiedTranscriptID,
+                    shortcutHint: shortcutHint,
+                    needsPermissions: !appModel.permissions.allRequiredGranted,
+                    expandedTranscriptIDs: $expandedTranscriptIDs,
+                    onCopy: onCopy,
+                    onOpenSettings: appModel.permissions.allRequiredGranted ? onOpenSettings : onOpenPermissionsWizard
+                )
+            }
         }
     }
 

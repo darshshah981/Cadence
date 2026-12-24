@@ -164,6 +164,11 @@ final class AppModel: ObservableObject {
     private var temporaryExpiry: Task<Void, Never>?
     var savesTranscriptHistory: Bool { historyRetention.isEnabled }
     var temporaryTranscriptID: UUID? { historyRetention.temporary?.id }
+    var temporaryDeliveryNotice: DictationDeliveryNotice? { historyRetention.temporary?.notice }
+
+    func temporaryTranscriptText(_ id: UUID) -> String? {
+        historyRetention.words(for: id)
+    }
     @Published private var dictationOriginal: DictationOriginal?
     private var originalExpiry: Task<Void, Never>?
     private(set) var transcriptHistoryRevision = UUID()
@@ -2694,10 +2699,11 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(text, onSuccess: {})
     }
 
-    private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil) -> Bool {
+    private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil,
+                               dictationSession: String? = nil) -> Bool {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
-        guard !historyRetention.route(text, permit: permit, sourceID: sourceID) else { return true }
+        guard !historyRetention.route(text, permit: permit, sourceID: sourceID, dictationSession: dictationSession) else { return true }
         replaceOriginalWords(with: nil)
         if let entry = historyRetention.temporary {
             let id = entry.id
@@ -2856,7 +2862,9 @@ final class AppModel: ObservableObject {
         coordinator.onDeliveryNotice = { [weak self] sessionID, notice in
             // The transcript is saved before insertion. Only annotate that
             // recording, even if another entry appeared or history was cleared.
-            guard let self, let index = self.transcriptHistory.firstIndex(where: {
+            guard let self else { return }
+            if self.historyRetention.annotateTemporary(session: sessionID, notice: notice) { return }
+            guard let index = self.transcriptHistory.firstIndex(where: {
                 $0.analyticsSessionID == sessionID && !$0.isComposeResult
             }) else { return }
             self.historyArchive.annotate(at: index, notice: notice)
@@ -5414,7 +5422,7 @@ final class AppModel: ObservableObject {
         let cleaned = transcript.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !cleaned.isEmpty else { return }
         let permit = dictationPermit?.session == sessionID ? dictationPermit?.permit : nil
-        guard shouldArchive(cleaned, permit: permit) else { return }
+        guard shouldArchive(cleaned, permit: permit, dictationSession: sessionID) else { return }
         let wordCount = Self.wordCount(in: cleaned)
         let item = TranscriptHistoryItem(text: cleaned, analyticsSessionID: sessionID)
         analytics.track(

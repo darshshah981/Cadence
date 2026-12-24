@@ -285,6 +285,8 @@ struct TranscriptHistoryRetention {
         let deadline: ContinuousClock.Instant
         fileprivate let text: String
         fileprivate let sourceID: UUID?
+        fileprivate let dictationSession: String?
+        fileprivate(set) var notice: DictationDeliveryNotice?
     }
 
     private(set) var permit: UUID?
@@ -304,11 +306,21 @@ struct TranscriptHistoryRetention {
     }
 
     /// False means no archive mutation or persistent history side effects.
-    mutating func route(_ text: String, permit captured: UUID?, sourceID: UUID? = nil,
+    mutating func route(_ text: String, permit captured: UUID?, sourceID: UUID? = nil, dictationSession: String? = nil,
                         now: ContinuousClock.Instant = .now) -> Bool {
         usesArchive = captured != nil && captured == permit
-        temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text, sourceID: sourceID)
+        temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text, sourceID: sourceID,
+                                                  dictationSession: dictationSession)
         return usesArchive
+    }
+
+    /// Delivery can finish after another result takes ownership of Copy Last.
+    /// Never extend the recovery window or attach a warning to another entry.
+    mutating func annotateTemporary(session: String, notice: DictationDeliveryNotice,
+                                    now: ContinuousClock.Instant = .now) -> Bool {
+        guard let entry = temporary, entry.dictationSession == session, now < entry.deadline else { return false }
+        temporary?.notice = notice
+        return true
     }
 
     func words(for id: UUID, now: ContinuousClock.Instant = .now) -> String? {

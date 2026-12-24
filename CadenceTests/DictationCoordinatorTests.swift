@@ -689,7 +689,7 @@ struct DictationCoordinatorTests {
     }
 
     @Test
-    func longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery() async {
+    func longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery() async throws {
         let text = String(repeating: "review ", count: 20) + "confidential ending"
         let poster = DictationRecordingPoster()
         let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
@@ -699,11 +699,30 @@ struct DictationCoordinatorTests {
         var message: String?
         var transcript: String?
         fixture.coordinator.onError = { message = $0 }
-        fixture.coordinator.onTranscript = { text, _, _ in transcript = text }
+        var retention = TranscriptHistoryRetention(enabled: false)
+        let now = ContinuousClock.now
+        var session: String?
+        fixture.coordinator.onTranscript = { text, id, _ in
+            transcript = text
+            session = id
+            _ = retention.route(text, permit: nil, dictationSession: id, now: now)
+        }
+        fixture.coordinator.onDeliveryNotice = { id, notice in
+            _ = retention.annotateTemporary(session: id, notice: notice, now: now + .seconds(1))
+        }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
         #expect(poster.posted == String(text.prefix(16)))
         #expect(transcript == text)
+        let entry = try #require(retention.temporary)
+        let originalSession = try #require(session)
+        #expect(entry.notice == .checkEditor)
+        #expect(retention.words(for: entry.id, now: now + .seconds(119)) == text)
+        #expect(retention.words(for: entry.id, now: now + .seconds(120)) == nil)
+        _ = retention.route("Next recording", permit: nil, dictationSession: "next", now: now + .seconds(2))
+        let late = retention.annotateTemporary(session: originalSession, notice: .notInserted, now: now + .seconds(3))
+        #expect(!late && retention.temporary?.notice == nil)
+        #expect(retention.words(for: entry.id, now: now + .seconds(3)) == nil)
         #expect(fixture.feedback.completionCount == 0)
         #expect(fixture.pasteboard.changeCount == 0)
         #expect(message == "Some text may be missing — check before pasting")
