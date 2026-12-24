@@ -5,6 +5,11 @@ enum TranscriptionAudioPreprocessor {
     private static let silenceThreshold: Float = 0.008
     private static let trimPaddingSamples = 2_400
 
+    /// A hint for scheduling optional work only. Never use it to discard audio.
+    static func isQuiet(_ samples: [Float]) -> Bool {
+        samples.reduce(Float.zero) { $0 + abs($1) } < silenceThreshold * Float(samples.count)
+    }
+
     static func preprocess(_ samples: [Float], configuration: TranscriptionConfiguration) -> [Float] {
         preprocessWithOffset(samples, configuration: configuration).samples
     }

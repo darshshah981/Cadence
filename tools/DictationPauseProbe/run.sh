@@ -9,8 +9,8 @@ model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whi
 phrase="Please schedule the project review for Thursday afternoon."
 case "${2:-short}" in
   long) phrase="Before we invite the whole team, I would like to review the budget with Maya and confirm the launch date. The updated schedule should leave enough time for accessibility testing. $phrase" ;;
-  short) ;;
-  *) echo "Choose short or long." >&2; exit 2 ;;
+  short|compose) ;;
+  *) echo "Choose short, long or compose." >&2; exit 2 ;;
 esac
 say -o "$work/start.wav" --data-format=LEI16@16000 "$phrase"
 say -o "$work/end.wav" --data-format=LEI16@16000 "Actually, make that Friday morning."

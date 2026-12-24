@@ -53,3 +53,17 @@ On this Mac the generated opening lasted 13.716 seconds. The pre-change engine m
 | Correction | On | 389.14 | 393.14 | 748.35 | 0/8 |
 
 The fast result assumes the pause pass already finished. The engine can skip preprocessing when the append-only buffer is unchanged, or when trimming already removed the padded end and both the prior final 160 samples and all appended samples are digital zeros. Otherwise it preprocesses again and compares all decoder input samples and settings. The late correction nearly doubled total work in this experiment. The switch remains off by default. Disable it to return to one final pass. This is a narrow engine benchmark on two repeated signals. Room noise, physical shortcut timing, real pause length, battery cost and delivery into an editor remain unmeasured here.
+
+## Compose pause scheduling
+
+Compose and voice refinements use the existing **Transcribe during pauses** switch, which defaults to off. With silence trimming enabled and a warm recognizer, the Compose engine can start a local pass after 320 ms of quiet audio in the first 30 seconds. It waits at least five seconds between attempts. The optional pass never starts a download or sends words to a writing provider. Meetings and Dictation retain their separate scheduling.
+
+Calling the Dictation preview timer from Compose would add a second session lifecycle and infer silence from wall time even when audio delivery stalls. Instead the Compose engine counts captured frames after speech, starts the same bounded decoder task as Dictation, and keeps accepting audio. Only finalization can use its result. Changed decoder input, a failed early pass or different settings require a full pass. Speculative decoding can waste energy or delay the final pass when speech resumes. Disable the setting to restore release-only behavior, or remove the Compose initializer flag to roll back Compose independently.
+
+Run the following with the same Debug build and cached model as above.
+
+```sh
+CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/DictationPauseProbe/run.sh 1 compose
+```
+
+This mode delivers synthetic audio in 20 ms blocks faster than real time, then allows 180 ms of wall time before the tail. It never requests a preview explicitly. With one measured pair per scenario after warm-up, Base English took 252.6 ms after release with the setting off and 0.65 ms on for a quiet ending. With a spoken correction it took 261.5 ms off and 186.6 ms on. Both modes kept Thursday and the subsequent Friday correction. Only the quiet ending reused a pass. These observations verify overlap and fallback in the engine. They do not estimate typical latency, battery impact, live microphone behavior or time to a written draft.

@@ -499,7 +499,7 @@ final class AppModel: ObservableObject {
         self.applicationIconResolver = applicationIconResolver
         self.applicationPresentationArbiter = applicationPresentationArbiter
         let transcriptionEngine = WhisperKitTranscriptionEngine()
-        let scribeTranscriptionEngine = WhisperKitTranscriptionEngine()
+        let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(decodeOnPause: true)
         let audioCaptureService = AudioCaptureService()
         let scribeAudioCaptureService = AudioCaptureService()
         let scribeProvider = Self.makeScribeProvider()

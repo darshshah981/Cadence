@@ -32,13 +32,20 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var decoderWaiters: [CheckedContinuation<Void, Never>] = []
     private let injectedDecode: (@Sendable ([Float]) async throws -> String)?
 
+    // Dictation schedules its own visible previews. Compose can start the
+    // same decode without publishing partial instructions or provider input.
+    private let decodeOnPause: Bool
+    private var lastVoicedFrame: Int?
+    private var lastPauseAttempt: Int?
     private let includeAudioWindows: Bool
     private struct DecodeResult: Sendable {
         let text: String
         var chunks: [(text: String, seek: Double?)] = []
     }
 
-    init(includeAudioWindows: Bool = false, decode: (@Sendable ([Float]) async throws -> String)? = nil) {
+    init(includeAudioWindows: Bool = false, decodeOnPause: Bool = false,
+         decode: (@Sendable ([Float]) async throws -> String)? = nil) {
+        self.decodeOnPause = decodeOnPause
         self.includeAudioWindows = includeAudioWindows
         injectedDecode = decode
     }
@@ -149,9 +156,34 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     func appendAudio(_ chunk: AudioChunk) async {
         samples.append(contentsOf: chunk.samples)
+        let rate = Int(WhisperKit.sampleRate)
+        guard decodeOnPause, configuration.livePreviewEnabled, configuration.trimSilence,
+              !includeAudioWindows, samples.count <= rate * 30, !chunk.samples.isEmpty,
+              injectedDecode != nil || pipeline != nil else { return }
+        if !TranscriptionAudioPreprocessor.isQuiet(chunk.samples) {
+            lastVoicedFrame = samples.count
+            return
+        }
+        // Measure the pause in captured samples so a delayed consumer or
+        // stalled microphone cannot manufacture silence. Try once per pause.
+        guard let lastVoicedFrame, samples.count - lastVoicedFrame >= rate * 320 / 1_000,
+              samples.count >= rate / 2,
+              lastPauseAttempt.map({ samples.count - $0 >= rate * 5 }) ?? true else { return }
+        self.lastVoicedFrame = nil
+        lastPauseAttempt = samples.count
+        _ = beginEarlyDecode()
     }
 
     func previewTranscript() async -> PreviewTranscript? {
+        let owner = sessionID
+        guard let candidate = beginEarlyDecode(),
+              let text = try? await candidate.task.value, !text.isEmpty,
+              !Task.isCancelled, sessionID == owner, earlyDecode?.id == candidate.id,
+              configuration == candidate.configuration else { return nil }
+        return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
+    }
+
+    private func beginEarlyDecode() -> EarlyDecode? {
         // Never start a model download or repeatedly decode an unbounded
         // recording for an optional preview. Decode only on a warm pipeline.
         let rate = Int(WhisperKit.sampleRate)
@@ -167,7 +199,6 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             samples, configuration: configuration
         )
         guard !audio.isEmpty else { return nil }
-        let owner = sessionID
         let candidate: EarlyDecode
         if let existing = earlyDecode, existing.configuration == configuration, existing.audio == audio {
             candidate = existing
@@ -186,10 +217,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                                     configuration: settings, task: task)
             earlyDecode = candidate
         }
-        guard let text = try? await candidate.task.value, !text.isEmpty,
-              !Task.isCancelled, sessionID == owner, earlyDecode?.id == candidate.id,
-              configuration == candidate.configuration else { return nil }
-        return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
+        return candidate
     }
 
     private func decode(_ audio: [Float], settings: TranscriptionConfiguration) async throws -> DecodeResult {
@@ -303,6 +331,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     func cancelSession() async {
         sessionID = UUID()
+        lastVoicedFrame = nil
+        lastPauseAttempt = nil
         let previous = earlyDecode?.task
         earlyDecode = nil
         previous?.cancel()

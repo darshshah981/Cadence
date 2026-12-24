@@ -24,7 +24,8 @@ struct DictationPauseProbe {
         let long = CommandLine.arguments.last == "long"
         if long && !(192_001...480_000).contains(first.count) { exit(2) }
         let last = try samples("end.pcm")
-        let engine = WhisperKitTranscriptionEngine()
+        let compose = CommandLine.arguments.last == "compose"
+        let engine = WhisperKitTranscriptionEngine(decodeOnPause: compose)
         let clock = ContinuousClock()
         func milliseconds(since start: ContinuousClock.Instant) -> Double {
             let elapsed = start.duration(to: clock.now).components
@@ -36,9 +37,21 @@ struct DictationPauseProbe {
         func trial(early: Bool, correction: Bool) async throws -> (FinalTranscript, Double, Double) {
             try await engine.updateConfiguration(.init(livePreviewEnabled: early))
             try await engine.startSession()
-            await engine.appendAudio(.init(samples: first, frameCount: first.count, sampleRate: 16_000))
-            let start = clock.now
-            if early { _ = await engine.previewTranscript() }
+            let start: ContinuousClock.Instant
+            if compose {
+                start = clock.now
+                // Exercise the actual pause detector without manually calling
+                // previewTranscript or waiting for an inference to finish.
+                for offset in stride(from: 0, to: first.count, by: 320) {
+                    let frame = Array(first[offset..<min(offset + 320, first.count)])
+                    await engine.appendAudio(.init(samples: frame, frameCount: frame.count, sampleRate: 16_000))
+                }
+                try await Task.sleep(for: .milliseconds(180))
+            } else {
+                await engine.appendAudio(.init(samples: first, frameCount: first.count, sampleRate: 16_000))
+                start = clock.now
+                if early { _ = await engine.previewTranscript() }
+            }
             let tail = correction ? last : Array(repeating: Float.zero, count: 1_600)
             await engine.appendAudio(.init(samples: tail, frameCount: tail.count, sampleRate: 16_000))
             let frames = first.count + tail.count
@@ -65,10 +78,11 @@ struct DictationPauseProbe {
                         timings[index].append(elapsed)
                         total[index].append(work)
                         if result.reusedPreview { hits += 1 }
+                        if result.reusedPreview != (index == 1 && !correction) { mismatches += 1 }
                     }
                 }
                 let text = pair[0].lowercased()
-                if pair[0] != pair[1] || (correction && !text.contains("friday"))
+                if pair[0] != pair[1] || (compose && !text.contains("thursday")) || (correction && !text.contains("friday"))
                     || (long && (!text.contains("budget") || !text.contains("thursday"))) { mismatches += 1 }
             }
             for index in 0...1 {
