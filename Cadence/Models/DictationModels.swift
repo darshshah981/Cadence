@@ -606,11 +606,50 @@ struct AudioCaptureSessionMetrics: Sendable {
     let peakLevel: Double
 }
 
+/// Offsets refer to cleaned transcript text. No parallel copy of the transcript
+/// or audio is retained. Times bound decoder input, not individual words.
+struct TranscriptAudioWindow: Codable, Equatable, Sendable {
+    let startUTF8: Int
+    let endUTF8: Int
+    let startTime: TimeInterval
+    let endTime: TimeInterval
+
+    static func index(
+        chunks: [(text: String, seek: Double?)], cleaned: String,
+        leadingFrames: Int, processedFrames: Int, sampleRate: Double
+    ) -> [Self]? {
+        guard chunks.count > 1, leadingFrames >= 0, processedFrames > 0,
+              sampleRate.isFinite, sampleRate > 0 else { return nil }
+        let offset = Double(leadingFrames) / sampleRate
+        let duration = Double(processedFrames) / sampleRate
+        var output = [Self]()
+        var rebuilt = ""
+        var cursor = 0
+        for i in chunks.indices {
+            let next = i + 1
+            let limit = next < chunks.count ? chunks[next].seek : duration
+            guard let start = chunks[i].seek, let end = limit, start.isFinite, end.isFinite,
+                  start >= 0, end > start, end <= duration else { return nil }
+            let text = chunks[i].text.replacingOccurrences(of: #"\s+"#, with: " ", options: .regularExpression)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { continue }
+            if !rebuilt.isEmpty { rebuilt.append(" "); cursor += 1 }
+            let upper = cursor + text.utf8.count
+            output.append(Self(startUTF8: cursor, endUTF8: upper, startTime: offset + start, endTime: offset + end))
+            rebuilt.append(text)
+            cursor = upper
+        }
+        guard output.count > 1, rebuilt.utf8.elementsEqual(cleaned.utf8) else { return nil }
+        return output
+    }
+}
+
 struct FinalTranscript: Sendable, Equatable {
     let rawText: String
     let cleanedText: String
     let duration: TimeInterval
     var reusedPreview = false
+    var audioWindows: [TranscriptAudioWindow]? = nil
 }
 
 struct PreviewTranscript: Sendable, Equatable {

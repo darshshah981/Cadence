@@ -291,18 +291,25 @@ struct MeetingFollowUpSource: Sendable {
     let passages: [String]
     let citation: String
     private let segment: TranscriptSegment
+    private let passageRanges: [Range<Int>]
 
     init?(note: MeetingNote, segmentID: UUID) {
         guard let segment = Self.uniqueSegment(in: note, id: segmentID),
               let citation = Self.citation(for: segment, in: note) else { return nil }
         var passages = [String]()
-        segment.text.enumerateSubstrings(in: segment.text.startIndex..., options: .bySentences) { sentence, _, _, _ in
-            guard let sentence else { return }
-            for line in sentence.split(whereSeparator: \.isNewline) {
-                let text = line.trimmingCharacters(in: .whitespacesAndNewlines)
-                if !text.isEmpty { passages.append(text) }
+        var ranges = [Range<Int>]()
+        let text = segment.text
+        text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences, .substringNotRequired]) { _, range, _, _ in
+            for line in text[range].split(whereSeparator: \.isNewline) {
+                guard let first = line.firstIndex(where: { !$0.isWhitespace }),
+                      let last = line.lastIndex(where: { !$0.isWhitespace }) else { continue }
+                let passage = line[first...last]
+                let start = text.utf8.distance(from: text.startIndex, to: first)
+                ranges.append(start..<(start + passage.utf8.count))
+                passages.append(String(passage))
             }
         }
+        self.passageRanges = ranges
         guard !passages.isEmpty else { return nil }
         self.noteID = note.id
         self.segmentID = segmentID
@@ -316,15 +323,17 @@ struct MeetingFollowUpSource: Sendable {
         return matches.count == 1 ? matches.first : nil
     }
 
-    private static func citation(for segment: TranscriptSegment, in note: MeetingNote) -> String? {
+    private static func citation(
+        for segment: TranscriptSegment, in note: MeetingNote, window: ClosedRange<TimeInterval>? = nil
+    ) -> String? {
         guard segment.startTime.isFinite, segment.endTime.isFinite, segment.startTime >= 0,
               segment.endTime >= segment.startTime, segment.endTime < Double(Int32.max) else { return nil }
         func time(_ seconds: TimeInterval) -> String {
             let total = Int(seconds)
             return String(format: "%02d:%02d", total / 60, total % 60)
         }
-        let start = time(segment.startTime.rounded(.down))
-        let end = time(segment.endTime.rounded(.up))
+        let start = time((window?.lowerBound ?? segment.startTime).rounded(.down))
+        let end = time((window?.upperBound ?? segment.endTime).rounded(.up))
         var parts = [String]()
         if let id = segment.recordingID {
             let recordings = note.effectiveAudioRecordings
@@ -337,7 +346,8 @@ struct MeetingFollowUpSource: Sendable {
         } else {
             parts.append("Transcript block \((note.transcriptSegments.firstIndex { $0.id == segment.id } ?? 0) + 1)")
         }
-        parts.append("block \(start)–\(end)")
+        let label = window == nil ? "block" : "audio window"
+        parts.append("\(label) \(start)–\(end)")
         if segment.origin == .liveDraft { parts.append("live draft") }
         if let id = segment.speakerID {
             let matches = note.effectiveSpeakers.filter { $0.id == id }
@@ -368,8 +378,35 @@ struct MeetingFollowUpSource: Sendable {
         return matches.isEmpty ? Array(passages.indices) : matches
     }
 
+    // Validate persisted offsets again. Missing, invalid or partial maps
+    // fall back to the source block. Equal sentences are located by range.
+    private func audioWindow(for passage: Range<Int>) -> ClosedRange<TimeInterval>? {
+        guard segment.origin == .final, segment.recordingID != nil,
+              let windows = segment.audioWindows, windows.count > 1 else { return nil }
+        let bytes = segment.text.utf8
+        var offset = 0
+        var time = segment.startTime
+        var lower: TimeInterval?
+        var upper: TimeInterval?
+        for window in windows {
+            guard window.startUTF8 == offset, window.endUTF8 > offset, window.endUTF8 <= bytes.count,
+                  window.startTime >= time, window.endTime > window.startTime,
+                  window.endTime <= segment.endTime else { return nil }
+            if window.endUTF8 < bytes.count,
+               bytes[bytes.index(bytes.startIndex, offsetBy: window.endUTF8)] != 32 { return nil }
+            if (offset..<window.endUTF8).contains(passage.lowerBound) { lower = window.startTime }
+            if (offset..<window.endUTF8).contains(passage.upperBound - 1) { upper = window.endTime }
+            time = window.endTime
+            offset = window.endUTF8 + 1
+        }
+        guard offset == bytes.count + 1, let lower, let upper, lower < upper else { return nil }
+        return lower...upper
+    }
+
     func draft(at index: Int, in note: MeetingNote) -> String? {
-        guard passages.indices.contains(index), isCurrent(in: note) else { return nil }
+        guard passages.indices.contains(index), isCurrent(in: note),
+              let citation = Self.citation(for: segment, in: note, window: audioWindow(for: passageRanges[index]))
+        else { return nil }
         return """
         Could you confirm where we landed on this point and whether anything is still open?
 

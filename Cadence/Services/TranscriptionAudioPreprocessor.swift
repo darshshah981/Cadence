@@ -6,20 +6,27 @@ enum TranscriptionAudioPreprocessor {
     private static let trimPaddingSamples = 2_400
 
     static func preprocess(_ samples: [Float], configuration: TranscriptionConfiguration) -> [Float] {
+        preprocessWithOffset(samples, configuration: configuration).samples
+    }
+
+    static func preprocessWithOffset(
+        _ samples: [Float], configuration: TranscriptionConfiguration
+    ) -> (samples: [Float], leadingFrames: Int) {
         var processed = samples
+        var leadingFrames = 0
 
         if configuration.trimSilence {
-            processed = trimSilence(in: processed)
+            processed = trimSilence(in: processed, leadingFrames: &leadingFrames)
         }
 
         if configuration.normalizeAudio {
             processed = normalizeAudio(processed)
         }
 
-        return processed
+        return (processed, leadingFrames)
     }
 
-    private static func trimSilence(in samples: [Float]) -> [Float] {
+    private static func trimSilence(in samples: [Float], leadingFrames: inout Int) -> [Float] {
         guard samples.count > silenceWindowSize else { return samples }
 
         let amplitudes = samples.map { abs($0) }
@@ -68,6 +75,7 @@ enum TranscriptionAudioPreprocessor {
             return samples
         }
 
+        leadingFrames = startIndex
         return Array(samples[startIndex..<endIndex])
     }
 

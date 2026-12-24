@@ -30,7 +30,14 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var decoderWaiters: [CheckedContinuation<Void, Never>] = []
     private let injectedDecode: (@Sendable ([Float]) async throws -> String)?
 
-    init(decode: (@Sendable ([Float]) async throws -> String)? = nil) {
+    private let includeAudioWindows: Bool
+    private struct DecodeResult: Sendable {
+        let text: String
+        var chunks: [(text: String, seek: Double?)] = []
+    }
+
+    init(includeAudioWindows: Bool = false, decode: (@Sendable ([Float]) async throws -> String)? = nil) {
+        self.includeAudioWindows = includeAudioWindows
         injectedDecode = decode
     }
 
@@ -162,7 +169,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 _ = await previous?.result
                 try Task.checkCancellation()
                 guard let self else { throw CancellationError() }
-                return try await self.decode(audio, settings: settings)
+                return try await self.decode(audio, settings: settings).text
             }
             candidate = EarlyDecode(audio: audio, configuration: settings, task: task)
             earlyDecode = candidate
@@ -173,7 +180,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
     }
 
-    private func decode(_ audio: [Float], settings: TranscriptionConfiguration) async throws -> String {
+    private func decode(_ audio: [Float], settings: TranscriptionConfiguration) async throws -> DecodeResult {
         // Actors can accept a new session while the previous model call is
         // suspended. Only one pass may touch the mutable decoder at a time.
         let owner = sessionID
@@ -188,13 +195,15 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
-        if let injectedDecode { return try await injectedDecode(audio) }
+        if let injectedDecode { return DecodeResult(text: try await injectedDecode(audio)) }
         guard let pipeline, loadedModelName == Self.modelName(for: settings.model) else {
             throw WhisperEngineError.contextInitializationFailed
         }
         let options = Self.decodeOptions(for: settings, sampleCount: audio.count)
         let results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
-        return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        guard includeAudioWindows, results.count > 1 else { return DecodeResult(text: text) }
+        return DecodeResult(text: text, chunks: results.map { ($0.text, $0.seekTime.map(Double.init)) })
     }
 
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
@@ -218,7 +227,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             : metrics.duration
 
         let preprocessStartedAt = Date()
-        let processedSamples = TranscriptionAudioPreprocessor.preprocess(samples, configuration: configuration)
+        let (processedSamples, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            samples, configuration: configuration
+        )
         let preprocessElapsed = Date().timeIntervalSince(preprocessStartedAt)
         guard !processedSamples.isEmpty else {
             throw WhisperEngineError.emptyAudio
@@ -228,22 +239,23 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // Reuse requires equality of the complete decoder input, including
         // normalization and trim padding. Even one extra spoken frame forces
         // a fresh pass. A failed preview never prevents the normal final pass.
-        let text: String
+        let decoded: DecodeResult
         let reused: Bool
         let settings = configuration
         if let candidate, candidate.configuration == settings, settings.livePreviewEnabled,
            candidate.audio == processedSamples,
            let result = try? await candidate.task.value, !result.isEmpty {
-            text = result
+            decoded = DecodeResult(text: result)
             reused = true
         } else {
             candidate?.task.cancel()
             _ = await candidate?.task.result
             guard sessionID == owner else { throw CancellationError() }
-            text = try await decode(processedSamples, settings: settings)
+            decoded = try await decode(processedSamples, settings: settings)
             reused = false
         }
         guard sessionID == owner, configuration == settings else { throw CancellationError() }
+        let text = decoded.text
         let decodeElapsed = Date().timeIntervalSince(decodeStartedAt)
 
         guard !text.isEmpty else {
@@ -258,7 +270,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             "Cadence timing whisperKitFinal audio=\(Self.formatSeconds(metrics.duration), privacy: .public)s speech=\(Self.formatSeconds(speechDuration), privacy: .public)s samples=\(inputSampleCount, privacy: .public) processed=\(processedSamples.count, privacy: .public) preprocess=\(Self.formatSeconds(preprocessElapsed), privacy: .public)s decode=\(Self.formatSeconds(decodeElapsed), privacy: .public)s total=\(Self.formatSeconds(Date().timeIntervalSince(finishStartedAt)), privacy: .public)s model=\(Self.modelName(for: self.configuration.model), privacy: .public) mode=\(self.configuration.decodingMode.rawValue, privacy: .public)"
         )
 
-        return FinalTranscript(rawText: text, cleanedText: cleaned, duration: metrics.duration, reusedPreview: reused)
+        let windows = includeAudioWindows && metrics.sampleRate == Double(WhisperKit.sampleRate)
+            ? TranscriptAudioWindow.index(chunks: decoded.chunks, cleaned: cleaned, leadingFrames: leadingFrames,
+                                          processedFrames: processedSamples.count, sampleRate: metrics.sampleRate)
+            : nil
+        return FinalTranscript(rawText: text, cleanedText: cleaned, duration: metrics.duration,
+                               reusedPreview: reused, audioWindows: windows)
     }
 
     func cancelSession() async {

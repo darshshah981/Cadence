@@ -2456,7 +2456,7 @@ private struct MeetingFollowUpPanel: View {
                     .textSelection(.enabled)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("meeting-follow-up-preview")
-                Text("Times cover the source block. Check the quote and speaker before sharing.")
+                Text("Times cover the audio window or full block. Check the quote and speaker before sharing.")
                     .font(.caption)
                     .foregroundStyle(FlowTheme.textSecondary)
                 HStack {

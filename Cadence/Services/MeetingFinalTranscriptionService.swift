@@ -8,7 +8,7 @@ final class MeetingFinalTranscriptionService {
 
     init(
         audioStore: MeetingAudioStore,
-        makeEngine: @escaping () -> TranscriptionEngine = { WhisperKitTranscriptionEngine() },
+        makeEngine: @escaping () -> TranscriptionEngine = { WhisperKitTranscriptionEngine(includeAudioWindows: true) },
         readChunkFrames: AVAudioFrameCount = 16_000 * 30
     ) {
         self.audioStore = audioStore
@@ -39,17 +39,17 @@ final class MeetingFinalTranscriptionService {
         let text = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !text.isEmpty else { return [] }
 
-        return [
-            TranscriptSegment(
-                text: text,
-                startTime: 0,
-                endTime: metrics.duration,
-                speaker: speaker(for: recording.source),
-                captureSource: recording.source,
-                origin: .final,
-                recordingID: recording.id
-            )
-        ]
+        var segment = TranscriptSegment(
+            text: text,
+            startTime: 0,
+            endTime: metrics.duration,
+            speaker: speaker(for: recording.source),
+            captureSource: recording.source,
+            origin: .final,
+            recordingID: recording.id
+        )
+        if text.utf8.elementsEqual(transcript.cleanedText.utf8) { segment.audioWindows = transcript.audioWindows }
+        return [segment]
     }
 
     private func appendRecordingAudio(

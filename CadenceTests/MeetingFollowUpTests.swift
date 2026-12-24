@@ -135,3 +135,114 @@ struct MeetingFollowUpTests {
         #expect(MeetingFollowUpSource(note: note, segmentID: id) == nil)
     }
 }
+
+extension MeetingFollowUpTests {
+    @Test
+    func repeatedQuotesAndSentencesAcrossChunksUseTheirOwnAudioWindows() throws {
+        var note = fixture()
+        let text = "Café ☕️. Same words. We might launch Friday. Same words."
+        let chunks: [(String, Double?)] = [
+            (" Café ☕️.\nSame words. We", 0), ("might   launch Friday.", 20), (" Same words.", 45)
+        ]
+        let windows = try #require(TranscriptAudioWindow.index(
+            chunks: chunks, cleaned: text, leadingFrames: 20_000, processedFrames: 60 * 16_000, sampleRate: 16_000
+        ))
+        note.transcriptSegments[0].text = text
+        note.transcriptSegments[0].audioWindows = windows
+        let stored = try JSONEncoder().encode(note)
+        let loaded = try JSONDecoder().decode(MeetingNote.self, from: stored)
+        let source = try #require(MeetingFollowUpSource(note: loaded, segmentID: loaded.transcriptSegments[0].id))
+        let repeated = source.passageIndices(matching: "Same words")
+        try #require(repeated.count == 2)
+        #expect(source.draft(at: repeated[0], in: loaded)?.contains("audio window 00:01–00:22") == true)
+        #expect(source.draft(at: repeated[1], in: loaded)?.contains("audio window 00:46–01:02") == true)
+        let index = try #require(source.passages.firstIndex(of: "We might launch Friday."))
+        #expect(source.draft(at: index, in: loaded)?.contains("audio window 00:01–00:47") == true)
+        note.transcriptSegments[0].text = "Updated text."
+        #expect(note.transcriptSegments[0].audioWindows == nil)
+        #expect(source.draft(at: index, in: note) == nil)
+    }
+
+    @Test
+    func invalidTimingDataFallsBackToTheBlockWithoutChangingTheQuote() throws {
+        func windows(_ seek: Double?, cleaned: String = "First. Second.") -> [TranscriptAudioWindow]? {
+            TranscriptAudioWindow.index(chunks: [("First.", 0), ("Second.", seek)], cleaned: cleaned,
+                                        leadingFrames: 0, processedFrames: 480_000, sampleRate: 16_000)
+        }
+        for seek: Double? in [nil, -1, 0, .nan, .infinity, 30, 50] {
+            #expect(windows(seek) == nil)
+        }
+        #expect(windows(15, cleaned: "Different. Second.") == nil)
+        var note = fixture()
+        note.transcriptSegments[0].text = "First. Second."
+        let id = note.transcriptSegments[0].id
+        var damaged = try #require(windows(15))
+        damaged[1] = .init(startUTF8: 7, endUTF8: 14, startTime: 10, endTime: 30)
+        note.transcriptSegments[0].audioWindows = damaged
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: id))
+        let draft = try #require(source.draft(at: 1, in: note))
+        #expect(draft.contains("“Second.”"))
+        #expect(draft.contains("block 00:00–61:43"))
+        #expect(!draft.contains("audio window"))
+    }
+
+    @Test
+    func leadingSilenceIsAddedBackToWindowTimes() throws {
+        let input = [Float](repeating: 0, count: 32_000) + [Float](repeating: 0.4, count: 48_000)
+        var settings = TranscriptionConfiguration()
+        settings.normalizeAudio = false
+        settings.trimSilence = true
+        let trimmed = TranscriptionAudioPreprocessor.preprocessWithOffset(input, configuration: settings)
+        #expect(trimmed.leadingFrames > 28_000)
+        #expect(trimmed.samples == Array(input.dropFirst(trimmed.leadingFrames)))
+        let windows = try #require(TranscriptAudioWindow.index(
+            chunks: [("First.", 0), ("Last.", 2)], cleaned: "First. Last.",
+            leadingFrames: trimmed.leadingFrames, processedFrames: trimmed.samples.count, sampleRate: 16_000
+        ))
+        #expect(windows[1].startTime > 3.75)
+        #expect(abs(windows[1].endTime - 5) < 0.00001)
+        settings.trimSilence = false
+        let full = TranscriptionAudioPreprocessor.preprocessWithOffset(input, configuration: settings)
+        #expect(full.leadingFrames == 0)
+        #expect(full.samples == input)
+    }
+
+    @Test
+    func savedAudioReplayCarriesWindowMetadataWithoutSplittingTheFinalTranscript() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let id = UUID()
+        let recordingID = UUID()
+        let recorder = try store.makeRecorder(noteID: id, recordingID: recordingID, source: .systemAudio)
+        let samples = [Float](repeating: 0.1, count: 64_000)
+        try await recorder.append(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000), level: 0.1)
+        let recording = await recorder.finish(fallbackMetrics: nil)
+        let service = MeetingFinalTranscriptionService(audioStore: store, makeEngine: { TimedMeetingEngine() },
+                                                       readChunkFrames: 8_000)
+        let result = try await service.transcribe(recording: recording, configuration: .init())
+        try #require(result.count == 1)
+        #expect(result[0].text == "First. Second.")
+        let note = MeetingNote(id: id, transcriptSegments: result, audioRecordings: [recording])
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: result[0].id))
+        #expect(source.draft(at: 1, in: note)?.contains("audio window 00:02–00:04") == true)
+    }
+}
+
+private final class TimedMeetingEngine: TranscriptionEngine {
+    private var frames = 0
+    func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
+    func isPrepared() async -> Bool { true }
+    func prepare() async throws {}
+    func startSession() async throws { frames = 0 }
+    func appendAudio(_ chunk: AudioChunk) async { frames += chunk.frameCount }
+    func previewTranscript() async -> PreviewTranscript? { nil }
+    func cancelSession() async {}
+    func statusSummary() async -> String { "ready" }
+    func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        let text = "First. Second."
+        let windows = TranscriptAudioWindow.index(chunks: [("First.", 0), ("Second.", 2)], cleaned: text,
+                                                  leadingFrames: 0, processedFrames: frames, sampleRate: metrics.sampleRate)
+        return .init(rawText: text, cleanedText: text, duration: metrics.duration, audioWindows: windows)
+    }
+}

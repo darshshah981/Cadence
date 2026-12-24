@@ -166,21 +166,22 @@ the frequency of mistakes from a live model.
 ## Meeting follow-up from a selected transcript passage
 
 Run `bash tools/ComposeHeadless/run.sh --meeting-only --no-parallel` with
-the same derived-data setting as above. These tests use value types in
-memory. They need no recordings, microphone, model, clipboard or windows.
+the same derived-data setting as above. The replay test creates a temporary
+synthetic CAF file and uses an injected decoder. No personal recordings,
+microphone, model, clipboard access or windows are needed.
 
 In the optional meeting workspace, search the Transcript tab for “Friday”.
 Choose **Draft follow-up** under a block and select “We might pilot on
 Friday.” A preview asks what was decided and what remains open. It quotes
-the sentence exactly, cites the recording and block range, and identifies
+the sentence exactly, cites the recording and audio range, and identifies
 a user-applied speaker label or marks the speaker unconfirmed. Check the
 quote before choosing **Copy draft**. This does not send a message.
 
 A whole-meeting summary can lose the connection between an individual
 claim and its source. This flow starts at a transcript block and only
-includes the chosen passage. The current final transcriber can return a
-single block covering the entire recording. The range describes that block,
-without an invented time for the sentence. Live drafts and conflicting
+includes the chosen passage. The final transcriber retains a
+single transcript block. With valid chunk timing, a passage cites the
+covering audio windows. Without it, the citation uses the full block. Live drafts and conflicting
 versions are marked. A collapsed run refers to its first source segment.
 Sentence boundaries may be imperfect, particularly in unpunctuated speech.
 Use **Show all** to inspect other passages when search filters the choices.
@@ -188,8 +189,29 @@ Use **Show all** to inspect other passages when search filters the choices.
 The source is checked again against the selected note when copying. Tests
 exercise speaker edits, identical text in another meeting, repeated IDs,
 Unicode changes, recording replacement, reversion, missing metadata,
-JSON round-trip and preservation after an invalid final pass. No new fields
-are persisted. Revert this change to remove the preview and restore the
-previous final-pass checks. The meeting feature stays disabled by default.
+JSON round-trip and preservation after an invalid final pass. Earlier recordings without
+timing continue to use the original block. Revert the timing change to drop
+precise citations without migrating notes. The meeting feature stays disabled by default.
 Window layout, keyboard navigation, VoiceOver and clipboard integration
 still need a separately authorized interactive session.
+
+### Timing decision and reproducible comparison
+
+Splitting a final transcript at audio chunk boundaries can split sentences,
+change summary inputs and complicate speaker edits. Instead the final replay
+keeps one segment and adds an optional array of UTF-8 offsets and seconds.
+WhisperKit's VAD chunk start offsets already refer to the processed audio.
+The next chunk start bounds the current chunk. The last ends at the processed
+sample count. Leading frames removed by the silence trimmer are added back.
+The mapping is retained only when the complete reconstructed text matches
+the cleaned transcript byte for byte. No extra decoding pass is required.
+
+Run the meeting-only suite and inspect
+`repeatedQuotesAndSentencesAcrossChunksUseTheirOwnAudioWindows`. The fixture
+has two occurrences of “Same words.” and one sentence spanning two chunks.
+The two occurrences resolve to 00:01–00:22 and 00:46–01:02 respectively.
+The spanning sentence resolves to 00:01–00:47. The ranges round outward.
+The test uses supplied offsets. It does not measure transcription accuracy
+or guarantee the model attributed words to the right audio. A future
+synthetic long-recording trial should independently check the expected
+utterance times against WhisperKit output and report coverage and misses.

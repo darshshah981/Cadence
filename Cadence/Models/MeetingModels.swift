@@ -747,7 +747,11 @@ struct MeetingSpeakerIdentity: Codable, Equatable, Identifiable, Sendable {
 
 struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
     var id: UUID
-    var text: String
+    var text: String {
+        didSet {
+            if !text.utf8.elementsEqual(oldValue.utf8) { audioWindows = nil }
+        }
+    }
     var startTime: TimeInterval
     var endTime: TimeInterval
     var speaker: TranscriptSpeaker?
@@ -756,6 +760,7 @@ struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
     var origin: TranscriptSegmentOrigin?
     var recordingID: UUID?
     var speakerID: UUID?
+    var audioWindows: [TranscriptAudioWindow]?
 
     init(
         id: UUID = UUID(),

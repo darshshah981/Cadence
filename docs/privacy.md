@@ -382,3 +382,9 @@ add to Compose memory, or send a message. **Copy draft** places the question,
 quote, source block range and available attribution on the system clipboard.
 A speaker label comes from the meeting's editable speaker list. A microphone
 or system audio label alone does not identify who spoke.
+
+When available, a final meeting transcript also stores the text byte offsets
+and playback ranges of the audio chunks used to transcribe it. These numbers
+stay in the existing meeting note. The timing index adds no second copy of
+speech or audio. Follow-ups use the covering chunk range when available and
+the full transcript block otherwise. These are approximate listening ranges.
