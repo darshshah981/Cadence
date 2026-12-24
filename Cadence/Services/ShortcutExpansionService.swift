@@ -1,5 +1,64 @@
 import Foundation
 
+/// Protect occurrences, not values. A shortcut can be used in prose and
+/// quoted as an example in the same recording. All ranges refer to the
+/// current input before any replacements, in Foundation UTF-16 coordinates.
+enum SpokenLiteralSpans {
+    private static let spans = try! NSRegularExpression(pattern: #"""
+        (?ix)
+          \x{60}{3} [\s\S]*? (?:\x{60}{3}|\z)
+        | \x{60} [^\x{60}]* (?:\x{60}|\z)
+        | " (?: [^"\\] | \\. )* (?: " | \\? \z )
+        | “ [^”]* (?:”|\z) | « [^»]* (?:»|\z)
+        | ‘ [\s\S]*? (?: ’ (?![\p{L}\p{N}]) | \z )
+        | (?<![\p{L}\p{N}]) ' [\s\S]*? (?: ' (?![\p{L}\p{N}]) | \z )
+        | \b literal \b [\s\S]*? (?:\b end \s+ literal \b | \z)
+        | \b (?:
+             (?:the\s+)?exact\s+(?:words?|phrase|sentence)
+           | (?:write|type|say|spell|dictate|include|print|repeat|insert)\s+(?:the\s+)?(?:words?|phrase|text|sentence)
+           | (?:the\s+)?(?:shortcut|trigger|command)\s+(?:is|called|named)
+           | (?:do\s+not|don['’]t|never)\s+(?:use|expand|run|trigger|insert|execute)
+           | verbatim | literally | quote
+          ) \b [\s\S]*
+        | (?<![\p{L}\p{N}_]) (?: [a-z][a-z0-9+.-]*:// | www\. | --(?=\w) | [~.]?/) [^\s<>"“”\x{60}]+
+        | (?<![\p{L}\p{N}_.+%-]) [\p{L}\p{N}_.+%-]+ @ [\p{L}\p{N}_.-]+
+        | (?<![\p{L}\p{N}_-]) [\p{L}\p{N}_-]+ (?: / | \.(?=[\p{L}\p{N}]) ) [^\s<>"“”\x{60}]+
+        """#)
+
+    static func ranges(in text: String) -> [NSRange] {
+        spans.matches(in: text, range: NSRange(text.startIndex..., in: text)).map(\.range)
+    }
+
+    /// Transform plain fragments independently. Keep boundary spacing when
+    /// the transform trims a fragment, including adjacent emoji and quotes.
+    static func transformProse(in text: String, _ transform: (String) -> String) -> String {
+        let protected = ranges(in: text)
+        guard !protected.isEmpty else { return transform(text) }
+        var output = ""
+        var cursor = text.startIndex
+        func appendProse(_ part: Substring) {
+            guard !part.isEmpty else { return }
+            let edited = transform(String(part))
+            if edited == part { output.append(contentsOf: part); return }
+            if part.first?.isWhitespace == true, !output.isEmpty, edited.first?.isWhitespace != true {
+                output.append(part.first!.isNewline ? "\n" : " ")
+            }
+            output.append(edited)
+            if part.last?.isWhitespace == true, !edited.isEmpty, edited.last?.isWhitespace != true {
+                output.append(part.last!.isNewline ? "\n" : " ")
+            }
+        }
+        for match in protected {
+            guard let range = Range(match, in: text) else { return text }
+            appendProse(text[cursor..<range.lowerBound])
+            output.append(contentsOf: text[range])
+            cursor = range.upperBound
+        }
+        appendProse(text[cursor...])
+        return output
+    }
+}
+
 enum ShortcutExpansionService {
     private struct Candidate {
         let range: NSRange
@@ -13,7 +72,8 @@ enum ShortcutExpansionService {
         shortcuts: [PersonalShortcut],
         protectedValues: [String] = []
     ) -> String {
-        let protectedRanges = protectedValues.flatMap { value -> [NSRange] in
+        guard !shortcuts.isEmpty else { return text }
+        let protectedRanges = SpokenLiteralSpans.ranges(in: text) + protectedValues.flatMap { value -> [NSRange] in
             guard !value.isEmpty else { return [] }
             let pattern = NSRegularExpression.escapedPattern(for: value)
             guard let expression = try? NSRegularExpression(pattern: pattern) else { return [] }

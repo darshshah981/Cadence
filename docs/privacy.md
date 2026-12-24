@@ -395,3 +395,12 @@ Playback is unavailable without a verified window or while a voice session
 is active. Closing the preview, leaving Cadence or starting capture stops
 the player. Listening does not create another recording or send the audio
 to a provider.
+
+### Quoting spoken shortcuts
+
+Dictation and Compose skip shortcut expansion in recognized literal
+passages, including quoted examples, inline code, email addresses and
+links. Ordinary uses of a shortcut can still insert its saved text into
+a Compose provider request. If the shortcut contains sensitive content,
+disable spoken shortcuts before using a remote writing provider. Recognition
+errors can omit the words or punctuation that mark a literal passage.

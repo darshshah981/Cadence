@@ -5,6 +5,27 @@ import Testing
 @MainActor
 struct ScribeCoordinatorTests {
     @Test
+    func quotingAShortcutDoesNotDiscloseItsExpansionToTheWritingProvider() async throws {
+        let suite = "ShortcutLiteral." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        try store.save(.init(shortcuts: [.init(trigger: "quick note", template: "Private expansion")],
+                             styleProfiles: []))
+        let provider = CapturingScribeProvider(resultText: "Please type “quick note” into the search box.")
+        let fixture = ScribeCoordinatorFixture(provider: provider, personalizationStore: store,
+            engine: StubScribeTranscriptionEngine(text: "Tell them to type “quick note” into the search box."))
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        let input = try #require(await provider.requests.first?.input)
+        #expect(input.userMessage.contains("quick note"))
+        #expect(!input.userMessage.contains("Private expansion"))
+        #expect(!input.systemMessage.contains("Private expansion"))
+        #expect(input.preparedDraft?.contains("Private expansion") != true)
+        await fixture.coordinator.cancel()
+    }
+
+    @Test
     func correctedDraftKeepsOriginalSpeechAndGuidesTheProvider() async throws {
         let speech = "Tell Lena the workshop is Wednesday, actually Thursday, and the fee is $45, sorry, $55."
         let answer = "Lena, the workshop is Thursday and the fee is $55."

@@ -377,6 +377,10 @@ enum DictationCommandInterpreter {
             )
         }
 
+        let command = NSRange(commandRange, in: text)
+        guard !SpokenLiteralSpans.ranges(in: text).contains(where: {
+            NSIntersectionRange($0, command).length > 0
+        }) else { return .init(text: text, shouldPressReturn: false) }
         let payload = String(text[..<commandRange.lowerBound])
             .trimmingCharacters(in: .whitespacesAndNewlines)
         // A terminal phrase can be the object of a warning or an example.
@@ -450,7 +454,8 @@ struct AppAwareTextPolisher {
         targetApplication: DictationTargetApplication?
     ) -> AppAwarePolishResult {
         let profile = Self.profile(for: targetApplication)
-        let baseText = cleanInlineWhitespace(in: text)
+        let baseText = SpokenLiteralSpans.transformProse(in: text, cleanInlineWhitespace)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard configuration.appAwarePolishingEnabled else {
             return AppAwarePolishResult(
@@ -730,9 +735,8 @@ struct VocabularyEntry: Equatable, Sendable {
 
 struct VocabularyPostProcessor {
     static func apply(to text: String, configuration: TranscriptionConfiguration) -> String {
-        let withoutFillers = applyFillerWordPolicy(to: text, policy: configuration.fillerWordPolicy)
         let entries = VocabularyEntry.parseList(from: configuration.vocabularyText)
-        guard !entries.isEmpty else { return withoutFillers }
+        guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return text }
 
         let replacements = entries
             .flatMap { entry in
@@ -742,28 +746,21 @@ struct VocabularyPostProcessor {
             }
             .sorted { $0.0.count > $1.0.count }
 
-        return replacements.reduce(withoutFillers) { partial, replacement in
-            replaceOccurrences(of: replacement.0, with: replacement.1, in: partial)
+        return SpokenLiteralSpans.transformProse(in: text) { prose in
+            let withoutFillers = applyFillerWordPolicy(to: prose, policy: configuration.fillerWordPolicy)
+            return replacements.reduce(withoutFillers) { partial, replacement in
+                replaceOccurrences(of: replacement.0, with: replacement.1, in: partial)
+            }
         }
     }
 
     private static func applyFillerWordPolicy(to text: String, policy: FillerWordPolicy) -> String {
         guard policy == .remove else { return text }
 
-        let fillers = [
-            "um",
-            "uh",
-            "erm",
-            "ah",
-            "you know",
-            "i mean"
-        ]
-
-        let pattern = "(?i)(?<![[:alnum:]])\\s*,?\\s*(?:\(fillers.map(NSRegularExpression.escapedPattern).joined(separator: "|")))\\s*,?\\s*(?![[:alnum:]])"
-        guard let regex = try? NSRegularExpression(pattern: pattern) else {
-            return text
-        }
-
+        // "I mean" between facts can reverse a date or amount. Only remove
+        // it as a comma-delimited lead-in. Likewise keep "Do you know …".
+        let pattern = #"(?i)(?<![\p{L}\p{N}_])(?:um|uh|erm|ah)(?![\p{L}\p{N}_])\s*,?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return text }
         let stripped = regex.stringByReplacingMatches(
             in: text,
             options: [],
@@ -772,6 +769,7 @@ struct VocabularyPostProcessor {
         )
 
         return stripped
+            .replacingOccurrences(of: #"(?i)^\s*(?:i mean|you know)\s*,\s*"#, with: "", options: .regularExpression)
             .replacingOccurrences(of: "(^|\\s)[,]+", with: " ", options: .regularExpression)
             .replacingOccurrences(of: ",\\s*([,.!?;:])", with: "$1", options: .regularExpression)
             .replacingOccurrences(
@@ -796,7 +794,7 @@ struct VocabularyPostProcessor {
             in: text,
             options: [],
             range: NSRange(text.startIndex..., in: text),
-            withTemplate: target
+            withTemplate: NSRegularExpression.escapedTemplate(for: target)
         )
     }
 }

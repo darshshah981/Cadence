@@ -219,3 +219,26 @@ local model. The meeting-only tests inject a silent playback sink to check
 capture preemption, stale completions and recording ownership. To roll back
 playback, remove its control, player and pre-capture callback. The note
 format and window citations remain independent of the player.
+
+## Dictating a shortcut as text
+
+Use the background runner with `--dictation-only --no-parallel` for command,
+replacement and punctuation checks. The full runner additionally checks the
+compiled Compose provider input. At `f71277c`, simulated Dictation expanded
+the shortcut in “Write the words quick note then press enter” and posted
+Return. In a second case, it expanded the same trigger inside a quote,
+inline code, an email address and a URL.
+
+The new checks require a single literal insertion and no Return in the
+first case. In the second, only ordinary prose occurrences may expand.
+The provider test checks the system message, user message and optional
+prepared draft for the synthetic shortcut body. The regression suite also
+checks contractions, Unicode quotes, file paths, flags, custom Return
+phrases and a closed quotation followed by a real command. Filler cleanup
+retains “I mean” between corrected dates.
+
+The matcher uses ranges in the current transcription. An unterminated
+quote or a spoken literal cue can suppress a later shortcut in the same
+recording. Use a separate recording for a command in that case. These
+rules depend on recognized text and cannot guarantee the recognizer kept
+the cue or punctuation. They do not change the user's saved shortcuts.

@@ -4,6 +4,69 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test
+    func quotedVocabularyAndFillerWordsStayByteExact() {
+        let settings = TranscriptionConfiguration(fillerWordPolicy: .remove, vocabularyText: "A$1: alpha")
+        let spoken = "Um, alpha said “um,  alpha” and \u{60}alpha  beta\u{60} then alpha."
+        let cleaned = VocabularyPostProcessor.apply(to: spoken, configuration: settings)
+        #expect(cleaned == "A$1 said “um,  alpha” and \u{60}alpha  beta\u{60} then A$1.")
+        #expect(AppAwareTextPolisher.apply(to: cleaned, configuration: settings,
+                                           targetApplication: nil).text == cleaned)
+        #expect(VocabularyPostProcessor.apply(to: "Um, I mean, this is a test.", configuration: settings)
+                == "this is a test.")
+        #expect(VocabularyPostProcessor.apply(to: "Do you know who I mean?", configuration: settings)
+                == "Do you know who I mean?")
+        let repaired = VocabularyPostProcessor.apply(to: "Meet Tuesday, I mean, Friday.", configuration: settings)
+        #expect(repaired.contains("I mean"))
+        #expect(ScribeSpokenCorrections(repaired, protectedValues: []) != nil)
+    }
+
+    @Test
+    func quoteBoundariesAndProtectedTokensAreOccurrenceSpecific() {
+        let entries = [PersonalShortcut(trigger: "brb", template: "expanded")]
+        for example in ["“brb”", "‘brb’", "«brb»", "'brb'", "brb@example.net", "--brb",
+                        "src/brb.swift", "/tmp/brb", "brb.io", "literal brb end literal",
+                        "\u{60}\u{60}\u{60}sh\necho brb\n\u{60}\u{60}\u{60}", "👋 \"brb\""] {
+            let text = "I’m ready, " + example + " and brb."
+            #expect(ShortcutExpansionService.expand(text, bundleIdentifier: nil, shortcuts: entries) ==
+                    "I’m ready, " + example + " and expanded.")
+        }
+        for text in ["Never expand brb.", "The shortcut is brb.", "Type the phrase brb.",
+                     "Write the exact words brb.", "He said “please brb", "She said \"brb"] {
+            #expect(ShortcutExpansionService.expand(text, bundleIdentifier: nil, shortcuts: entries) == text)
+        }
+        let command = "She said “press enter”. Press enter."
+        #expect(DictationCommandInterpreter.interpret(command, pressEnterEnabled: true) ==
+                .init(text: "She said “press enter”.", shouldPressReturn: true))
+        #expect(!DictationCommandInterpreter.interpret("Quote please send now",
+                    pressEnterEnabled: true, commandPhrase: "send now").shouldPressReturn)
+    }
+
+    @Test
+    func literalInstructionsCannotTriggerReturnOrExposeShortcutContents() async throws {
+        let spoken = "Write the words quick note then press enter"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: spoken)
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        config.appAwarePolishingEnabled = false
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "quick note", template: "Private expansion")
+        ], styleProfiles: []))
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert(spoken + " ")])
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func shortcutReferencesAndTechnicalTextPreserveOnlyTheProtectedOccurrences() {
+        let shortcuts = [PersonalShortcut(trigger: "brb", template: "be right back")]
+        let text = "brb, “brb” and \u{60}brb\u{60}. Email brb@example.com or see https://example.com/brb. Then brb."
+        #expect(ShortcutExpansionService.expand(text, bundleIdentifier: nil, shortcuts: shortcuts) ==
+                "be right back, “brb” and \u{60}brb\u{60}. Email brb@example.com or see https://example.com/brb. Then be right back.")
+    }
+
     @Test(arguments: [true, false])
     func interruptedSpeechIsRecoveredWithoutTypingOrReturn(releaseImmediately: Bool) async throws {
         let words = "Review this press enter"
