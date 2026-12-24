@@ -1,3 +1,4 @@
+import Accelerate
 import Foundation
 
 enum TranscriptionAudioPreprocessor {
@@ -17,18 +18,13 @@ enum TranscriptionAudioPreprocessor {
     static func preprocessWithOffset(
         _ samples: [Float], configuration: TranscriptionConfiguration
     ) -> (samples: [Float], leadingFrames: Int) {
-        var processed = samples
-        var leadingFrames = 0
-
-        if configuration.trimSilence {
-            processed = trimSilence(in: processed, leadingFrames: &leadingFrames)
+        let range = configuration.trimSilence ? retainedRange(in: samples) : samples.indices
+        let retained = samples[range]
+        if configuration.normalizeAudio, let amplified = amplifiedAudio(retained) {
+            return (amplified, range.lowerBound)
         }
-
-        if configuration.normalizeAudio {
-            processed = normalizeAudio(processed)
-        }
-
-        return (processed, leadingFrames)
+        // Keep the original storage when no trimming or gain is required.
+        return (range == samples.indices ? samples : Array(retained), range.lowerBound)
     }
 
     /// Within an append-only capture the first voiced window cannot move once
@@ -48,8 +44,8 @@ enum TranscriptionAudioPreprocessor {
         return paddedEnd(in: samples, minimumWindow: priorWindow) == retainedEnd
     }
 
-    private static func trimSilence(in samples: [Float], leadingFrames: inout Int) -> [Float] {
-        guard samples.count > silenceWindowSize else { return samples }
+    private static func retainedRange(in samples: [Float]) -> Range<Int> {
+        guard samples.count > silenceWindowSize else { return samples.indices }
 
         var startIndex = 0
 
@@ -72,16 +68,15 @@ enum TranscriptionAudioPreprocessor {
         }
 
         guard startIndex < samples.count else {
-            return samples
+            return samples.indices
         }
 
         let endIndex = paddedEnd(in: samples, minimumWindow: 0)
         guard endIndex > startIndex else {
-            return samples
+            return samples.indices
         }
 
-        leadingFrames = startIndex
-        return Array(samples[startIndex..<endIndex])
+        return startIndex..<endIndex
     }
 
     private static func paddedEnd(in samples: [Float], minimumWindow: Int) -> Int {
@@ -102,18 +97,23 @@ enum TranscriptionAudioPreprocessor {
         return 0
     }
 
-    private static func normalizeAudio(_ samples: [Float]) -> [Float] {
-        let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
-        guard peak > 0.0001 else {
-            return samples
+    private static func amplifiedAudio(_ samples: ArraySlice<Float>) -> [Float]? {
+        guard !samples.isEmpty else { return nil }
+        // Preserve the scalar path for malformed input. A vector maximum can
+        // handle NaNs differently depending on their position in the buffer.
+        guard vDSP.sumOfMagnitudes(samples).isFinite else {
+            let peak = samples.reduce(Float.zero) { max($0, abs($1)) }
+            guard let gain = amplification(for: peak) else { return nil }
+            return samples.map { max(-1, min(1, $0 * gain)) }
         }
+        guard let gain = amplification(for: vDSP.maximumMagnitude(samples)) else { return nil }
+        // The finite peak after gain is at most 0.85, safely below clipping.
+        return vDSP.multiply(gain, samples)
+    }
 
-        let targetPeak: Float = 0.85
-        let gain = min(targetPeak / peak, 8)
-        guard gain > 1.05 else { return samples }
-
-        return samples.map { sample in
-            max(-1, min(1, sample * gain))
-        }
+    private static func amplification(for peak: Float) -> Float? {
+        guard peak > 0.0001 else { return nil }
+        let gain = min(0.85 / peak, 8)
+        return gain > 1.05 ? gain : nil
     }
 }

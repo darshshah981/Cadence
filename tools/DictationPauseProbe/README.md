@@ -106,3 +106,41 @@ With pause transcription enabled, after 30 seconds of ordinary dictation a pause
 The recognizer requires at least five seconds of new audio between long-recording attempts and skips a busy decoder. The excerpt is never placed in the reusable transcript cache. Release still processes the complete captured buffer. An in-progress excerpt can delay final decoding while the recognizer becomes available. This option remains off by default.
 
 The headless filter `longPauseWorkIsPacedAndCannotDiscardNewAudio` feeds 37 seconds of synthetic samples into an injected decoder. The first two calls cover 13 and 19 seconds, the next two cover 12 seconds apiece, and the final call covers all 37 seconds including the last second after the preview. This measures input coverage and pacing. It does not establish recognition quality, rendering latency or energy use.
+
+## Preparing decoder input without an intermediate audio copy
+
+The release path now locates the retained range before allocating output.
+It measures the peak on that slice and uses Accelerate to apply gain directly
+to the final array. Full-length recordings that need no gain keep their
+original storage. The silence threshold, padding, gain cap and offsets used
+for meeting citations are unchanged. Nonfinite input takes the scalar path.
+
+From a checkout containing the baseline commit, run
+
+```sh
+nice -n 18 bash tools/DictationPauseProbe/preprocess.sh
+```
+
+The command builds the preprocessor at `357efac` and the current source
+together using Swift optimization and whole-module compilation. It needs no
+model, microphone, sound output or editor. It supplies only the two audio
+configuration switches. Each signal is a 16 kHz sine wave with 300 ms of
+leading silence and 400 ms of trailing silence. The comparison checks trim
+offsets and every retained byte outside the timed section. Both passes run
+on the same array and their order alternates. One untimed comparison covers
+each trim and normalization setting before 100 measured pairs at the default
+settings. The script also checks empty, very short and nonfinite samples.
+
+On an Apple M1 Pro running macOS 26.6.2, all 300 measured pairs matched.
+The table shows elapsed microseconds per preprocessing call.
+
+| Captured duration | Baseline median | Current median | Baseline p95 | Current p95 |
+| --- | ---: | ---: | ---: | ---: |
+| 3 seconds | 95.50 | 17.96 | 166.58 | 31.62 |
+| 10 seconds | 321.96 | 35.58 | 421.04 | 48.88 |
+| 30 seconds | 940.29 | 88.67 | 1063.92 | 114.00 |
+
+The 10-second case saved about 0.29 ms at the median. These warm measurements
+exclude recognition, capture, UI work and editor delivery. They establish no
+end-to-end speedup. Reverting the preprocessor file restores the scalar path
+without changing audio storage or settings.
