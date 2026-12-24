@@ -267,27 +267,34 @@ struct DictationCoordinatorTests {
         [app=com.example.Editor] Orian: ory on
         [app=com.example.Editor] Vega: vay ga
         [app=com.example.Editor Broken: malformed
+        [app com.example.Editor] Private: no equals
         [app=] Empty: missing
         [ app =com.example.Editor] Typo: invalid scope
         [app=com.example.Editor] : blank
         """)
-        let spoken = "ory on, vay ga, malformed, missing, blank, invalid scope"
+        let spoken = "ory on, vay ga, malformed, missing, blank, invalid scope, no equals"
         for app in ["com.example.Editor.beta", "com.example.editor", "com.example", ""] {
             #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config, bundleIdentifier: app) == spoken)
         }
         #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config) == spoken)
         #expect(VocabularyPostProcessor.apply(to: spoken, configuration: config, bundleIdentifier: "com.example.Editor")
-                == "ory on, Vega, malformed, missing, blank, invalid scope")
+                == "ory on, Vega, malformed, missing, blank, invalid scope, no equals")
     }
 
     @Test
-    func largeVocabularyPreservesLiteralAndMultilingualBoundaries() {
+    func largeVocabularyPreservesLiteralAndMultilingualBoundaries() throws {
         let dictionary = (0..<500).map { "Project_\($0): label \($0)" }.joined(separator: "\n")
         let config = TranscriptionConfiguration(vocabularyText: dictionary + "\nMünchen: munich\nC++: sea plus plus\n$50: fifty bucks")
-        let result = VocabularyPostProcessor.apply(
-            to: "Label 499, label 49! 🌗 munich, sea plus plus, fifty bucks. “label 49” /tmp/munich 東京munich",
-            configuration: config
-        )
+        let text = "Label 499, label 49! 🌗 munich, sea plus plus, fifty bucks. “label 49” /tmp/munich 東京munich"
+        let start = ContinuousClock.now
+        let result = VocabularyPostProcessor.apply(to: text, configuration: config)
+        let cold = start.duration(to: .now)
+        let prepared = try #require(VocabularyPostProcessor.proseEditor(configuration: config))
+        let ready = ContinuousClock.now
+        let repeated = SpokenLiteralSpans.transformProse(in: text, prepared)
+        let warm = ready.duration(to: .now)
+        print("Vocabulary 500 entries compile+apply=\(cold) prepared apply=\(warm)")
+        #expect(repeated.utf8.elementsEqual(result.utf8))
         #expect(result == "Project_499, Project_49! 🌗 München, C++, $50. “label 49” /tmp/munich 東京munich")
     }
 
@@ -313,8 +320,10 @@ struct DictationCoordinatorTests {
         [app=com.openai.codex] CShell: sea shell
         [app=com.other.editor] OtherShell: sea shell
         """)
-        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(
+            .init(vocabularyText: "Superseded: sea shell"))
         await fixture.coordinator.startDictation()
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
         await fixture.coordinator.finishDictation()
         let text = hasTarget ? fixture.insertion.values.first : fixture.pasteboard.value
         #expect(text?.trimmingCharacters(in: .whitespaces) == (hasTarget ? "Use CShell" : "Use seashell"))

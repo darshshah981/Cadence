@@ -131,7 +131,12 @@ final class DictationCoordinator {
     private var lastSpeechTimestamp = Date()
     private var lastPreviewTimestamp = Date.distantPast
     private var sessionStartedAt: Date?
-    private var activeSessionID: String?
+    private var activeSessionID: String? {
+        didSet {
+            if oldValue != activeSessionID { discardVocabulary() }
+        }
+    }
+    private var vocabularyTask: Task<VocabularyPostProcessor.Editor?, Never>?
     private var activeTargetApplication: DictationTargetApplication?
     private var activeTargetCapture: ApplicationTargetCapture?
     private var pinnedFieldIsCurrent: (@MainActor () -> Bool)?
@@ -219,6 +224,12 @@ final class DictationCoordinator {
     }
 
     func updateTranscriptionConfiguration(_ configuration: TranscriptionConfiguration) async throws -> String {
+        if transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
+            !transcriptionConfiguration.vocabularyText.utf8.elementsEqual(configuration.vocabularyText.utf8) {
+            // Avoid compiling every keystroke in the dictionary editor. The
+            // next preview or final result will request the latest settings.
+            discardVocabulary()
+        }
         let previewChanged = transcriptionConfiguration.livePreviewEnabled != configuration.livePreviewEnabled
         transcriptionConfiguration = configuration
         if previewChanged, state == .listening {
@@ -527,6 +538,7 @@ final class DictationCoordinator {
             )
             activationFeedbackGate.handle(.listeningStarted)
             warmBackendForCurrentSession()
+            prepareVocabularyIfNeeded()
         } catch {
             guard !stoppedDuringStartup else { return }
             releaseVoiceSessionLease()
@@ -631,6 +643,8 @@ final class DictationCoordinator {
                 onTranscript?(words, activeSessionID, nil)
                 throw CadenceError.partialDictation
             }
+            let editProse = await preparedVocabulary(for: sessionID)
+            guard activeSessionID == sessionID else { return }
             // Only the transcript can authorize Return. Saved macros and
             // vocabulary corrections can produce arbitrary text, never commands.
             let commandInterpretation = DictationCommandInterpreter.interpret(
@@ -645,10 +659,7 @@ final class DictationCoordinator {
                 shortcuts: personalizationStore.areSpokenShortcutsEnabled()
                     ? personalizationStore.load().shortcuts
                     : [],
-                editProse: VocabularyPostProcessor.proseEditor(
-                    configuration: transcriptionConfiguration,
-                    bundleIdentifier: activeTargetApplication?.bundleIdentifier
-                )
+                editProse: editProse
             )
             let polishResult = AppAwareTextPolisher.apply(
                 to: personalizedText,
@@ -978,7 +989,8 @@ final class DictationCoordinator {
                       now.timeIntervalSince(lastSpeech) >= PreviewTuning.pauseThreshold,
                       now.timeIntervalSince(self.lastPreviewTimestamp) >= 1 else { continue }
                 self.lastPreviewTimestamp = now
-                if let preview = await self.transcriptionEngine.previewTranscript() {
+                if let preview = await self.transcriptionEngine.previewTranscript(), let previewSessionID {
+                    let editor = await self.preparedVocabulary(for: previewSessionID)
                     guard !Task.isCancelled,
                           self.state == .listening,
                           self.activeSessionID == previewSessionID,
@@ -988,7 +1000,8 @@ final class DictationCoordinator {
                     }
                     // Apply vocabulary once across the whole phrase. Splitting
                     // first can break a name or shortcut across the boundary.
-                    let text = self.applyPostProcessing(to: preview.composedText)
+                    let text = editor.map { SpokenLiteralSpans.transformProse(in: preview.composedText, $0) }
+                        ?? preview.composedText
                     // A sliding excerpt has a different starting point each
                     // time, so repeated words cannot establish prefix agreement.
                     let correctedPreview = preview.isExcerpt && !text.isEmpty
@@ -1030,11 +1043,34 @@ final class DictationCoordinator {
         onPreviewTranscript?(latestPreview)
     }
 
-    private func applyPostProcessing(to text: String) -> String {
-        VocabularyPostProcessor.apply(
-            to: text, configuration: transcriptionConfiguration,
-            bundleIdentifier: activeTargetApplication?.bundleIdentifier
-        )
+    private func discardVocabulary() {
+        vocabularyTask?.cancel()
+        vocabularyTask = nil
+    }
+
+    /// Capture first. Build one immutable matcher for this recording only,
+    /// using the original application's identity even if focus moves later.
+    private func prepareVocabularyIfNeeded() {
+        guard activeSessionID != nil, vocabularyTask == nil else { return }
+        let settings = transcriptionConfiguration
+        guard !settings.vocabularyText.isEmpty || settings.fillerWordPolicy == .remove else { return }
+        let appID = activeTargetApplication?.bundleIdentifier
+        vocabularyTask = Task.detached(priority: .utility) {
+            guard !Task.isCancelled else { return nil }
+            return VocabularyPostProcessor.proseEditor(configuration: settings, bundleIdentifier: appID)
+        }
+    }
+
+    private func preparedVocabulary(for session: String) async -> VocabularyPostProcessor.Editor? {
+        while activeSessionID == session {
+            prepareVocabularyIfNeeded()
+            guard let task = vocabularyTask else { return nil }
+            let editor = await task.value
+            // Edits during compilation revoke the old matcher. Recheck after
+            // suspension before exposing even a provisional spelling.
+            if vocabularyTask == task, activeSessionID == session { return editor }
+        }
+        return nil
     }
 
     private static func formatSeconds(_ seconds: TimeInterval) -> String {

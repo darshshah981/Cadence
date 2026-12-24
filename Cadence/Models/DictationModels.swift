@@ -799,8 +799,8 @@ struct VocabularyEntry: Equatable, Sendable {
                 var line = rawLine.trimmingCharacters(in: .whitespacesAndNewlines)
                 var scope: String?
                 // A partial or invalid scope must never turn into a global alias.
-                if line.hasPrefix("["), let equals = line.firstIndex(of: "="),
-                   line[..<equals].dropFirst().trimmingCharacters(in: .whitespaces).lowercased() == "app" {
+                if line.hasPrefix("["), line.dropFirst().drop(while: { $0.isWhitespace })
+                    .prefix(while: { $0.isLetter }).lowercased() == "app" {
                     guard line.prefix(5).lowercased() == "[app=",
                           let end = line.firstIndex(of: "]"),
                           let bundleIdentifier, !bundleIdentifier.isEmpty,
@@ -837,6 +837,8 @@ struct VocabularyEntry: Equatable, Sendable {
 }
 
 struct VocabularyPostProcessor {
+    typealias Editor = @Sendable (String) -> String
+
     static func apply(
         to text: String, configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
     ) -> String {
@@ -846,16 +848,17 @@ struct VocabularyPostProcessor {
 
     static func proseEditor(
         configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
-    ) -> ((String) -> String)? {
+    ) -> Editor? {
         let entries = VocabularyEntry.parseList(from: configuration.vocabularyText, bundleIdentifier: bundleIdentifier)
         guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return nil }
         let vocabulary = VocabularyMatcher(entries)
+        let fillerPolicy = configuration.fillerWordPolicy
         return { prose in
-            vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: configuration.fillerWordPolicy))
+            vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: fillerPolicy))
         }
     }
 
-    private struct VocabularyMatcher {
+    private struct VocabularyMatcher: Sendable {
         private let expression: NSRegularExpression?
         private let names: [String: Set<String>]
 
