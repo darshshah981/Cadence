@@ -4372,6 +4372,8 @@ final class AppModel: ObservableObject {
                 return "The rewrite may have dropped a restriction in the selection. Try again or cancel. Compose has not changed your selected text."
             }
             return "The draft may have dropped a restriction you gave the recipient. Try again or use your original words."
+        case .refinementFactsChanged:
+            return "I kept your draft because the edit may have changed a number, date or commitment."
         case .refinementUnchanged:
             return "No changes made. Your draft is unchanged."
         case .selectedTextUnchanged:
@@ -4948,7 +4950,7 @@ final class AppModel: ObservableObject {
         case .provider(.timedOut): return .timedOut
         case .provider(.cancelled): return .cancelled
         case .provider: return .providerUnavailable
-        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .selectedTextUnchanged, nil: return .otherSafeCategory
+        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .selectedTextUnchanged, nil: return .otherSafeCategory
         }
     }
 

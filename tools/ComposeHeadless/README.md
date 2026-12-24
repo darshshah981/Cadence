@@ -21,3 +21,13 @@ A reproduced failure left three of five expected UTF-16 units in the simulated e
 A real TextEdit trial previously returned only a prefix once and succeeded on retry. The updated desktop probe compares the caret signal against independent exact synthetic text readback. It requires a dedicated interactive session and explicit permission to take focus. It has only been type-checked since the recovery change. Earlier native and web integration checks passed 13 of 18 cases in the most recent run, with two harness interventions, one value mismatch, an unexpected foreground app and a changed host identity. Those failures remain unresolved.
 
 If the caret check causes spurious recovery, revert the commit adding this check and its probe together. Keep the separate foreground checks. No persistent format changes or data migrations are involved.
+
+## Voice revision safeguards
+
+Run the command above with `--filter ScribeDraftRefinementPolicyTests` to isolate the production validator. The coordinator test `unsafeStyleEditLeavesCurrentVersionAvailableForCorrectionAndUndo` also exercises simulated recording, generation, refusal, a new correction and undo.
+
+For example, start with “Maya, the pilot budget is at most $500 per month.” Ask for “Shorter.” A candidate saying “at least $500” leaves the original in review. “Change $500 to $650” can then produce a new version. Undo restores $500. No rejected version enters the next request.
+
+A prompt alone leaves the model responsible for noticing its own mistakes. A second model would add latency and another failure point. Cadence instead checks ordered figures, weekday names and common English qualifiers locally before accepting a style edit. It checks the current version so earlier corrections remain in effect. It keeps existing recipient and literal checks first. Nothing new is persisted or sent to a provider beyond a fixed style instruction.
+
+The original validator accepted 59 of 60 deliberately misleading candidates across four instructions. The regression suite adds four weekday-order cases. This is a development set with synthetic candidates, not an independent model-quality estimate. Unrecognized requests, spelled-out quantities, uncommon units and changes in which words a negation modifies remain limitations. A conservative refusal can also reject harmless paraphrases. Reverting the revision guard commit requires no data migration.

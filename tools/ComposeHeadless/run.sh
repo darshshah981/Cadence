@@ -26,6 +26,7 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   -Xlinker -rpath -Xlinker "$testing_frameworks" \
   tools/ComposeHeadless/main.swift \
+  CadenceTests/ScribeDraftRefinementPolicyTests.swift \
   CadenceTests/ScribeContextServiceTests.swift \
   CadenceTests/ComposeSelectedTextContextTests.swift \
   CadenceTests/ScribeCoordinatorTests.swift \

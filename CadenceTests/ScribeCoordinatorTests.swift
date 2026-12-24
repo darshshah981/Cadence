@@ -2340,6 +2340,41 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
     @Test
+    func unsafeStyleEditLeavesCurrentVersionAvailableForCorrectionAndUndo() async throws {
+        let base = "Maya, the pilot budget is at most $500 per month."
+        let unsafe = "Maya, the pilot budget is at least $500 per month."
+        let correction = "Maya, the pilot budget is at most $650 per month."
+        let provider = RefinementSequenceProvider(outputs: [base, unsafe, correction])
+        let engine = RefinementSequenceEngine(texts: [
+            "Tell Maya the pilot budget is at most $500 per month.",
+            "Shorter.", "Change $500 to $650."
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: engine)
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let original = try #require(coordinator.draftRevisionSession)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .refinementFactsChanged)
+        #expect(coordinator.draftRevisionSession == original)
+        #expect(coordinator.takeReviewedDraftForCopy() == base)
+        #expect(coordinator.canRefineReviewedDraft)
+        #expect(!coordinator.canUndoRefinement)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == correction)
+        #expect(coordinator.draftRevisionSession?.versions.count == 2)
+        let requests = await provider.requests
+        #expect(requests.last?.input.userMessage.contains(base) == true)
+        #expect(requests.last?.input.userMessage.contains(unsafe) == false)
+        coordinator.undoRefinement()
+        #expect(coordinator.takeReviewedDraftForCopy() == base)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func voiceRefinementUsesPinnedVersionAndKeepsOriginalSpeechInHistory() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready.", "Hi Maya, the preview is ready whenever you have a moment."])
         let engine = RefinementSequenceEngine(texts: ["Tell Maya the preview is ready.", "Make that warmer."])

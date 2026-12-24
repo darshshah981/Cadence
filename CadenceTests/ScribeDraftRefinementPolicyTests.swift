@@ -4,10 +4,57 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func styleEditsCannotChangeQuantitiesOrReverseCommitments() throws {
+        let changes = [
+            ("The cap is $1,250.50 per month.", "Cap is $12,500.50 per month."),
+            ("The cap is $1,250.50 per month.", "Cap is $1,250.50 per year."),
+            ("Allow at most 12 hours.", "Allow at least 12 hours."),
+            ("Expect −2.5% this quarter.", "Expect 2.5% this quarter."),
+            ("We need 8 GB.", "We need 8 MB."),
+            ("Meet at 3:30 pm.", "Meet at 3:30 am."),
+            ("We need 5 pilots and 8 reviewers.", "We need 8 pilots and 5 reviewers."),
+            ("Each group gets 12, then 12 more.", "Each group gets 12."),
+            ("Review Monday and deliver Friday.", "Review Friday and deliver Monday."),
+            ("The review is pending.", "Review in 2 days."),
+            ("We cannot commit to Friday.", "We commit to Friday."),
+            ("We might ship Friday.", "We will ship Friday."),
+            ("We haven't approved the pilot.", "We approved the pilot."),
+            ("Do not sign yet.", "Sign now."),
+            ("The pilot is not yet confirmed.", "The pilot is confirmed."),
+            ("The pilot is tentative.", "The pilot is no longer tentative.")
+        ]
+        for instruction in ["Shorter.", "Make this warmer.", "Please make it more concise.",
+                            "Shorten it and keep the exact numbers."] {
+            for (base, edited) in changes {
+                let request = makeRequest(instruction: instruction, draft: base)
+                #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                    try ScribeDraftRefinementPolicy.validateOutput(edited, for: request)
+                }
+            }
+        }
+    }
+
+    @Test
+    func safePresentationChangesAndExplicitCorrectionsRemainPossible() throws {
+        for (base, edited, instruction) in [
+            ("We cannot promise 12 seats.", "We can’t promise 12 seats.", "Make it shorter."),
+            ("The charge is $1,250.50 per month.", "Charge is $1,250.50 per month.", "Shorter."),
+            ("We may ship on Friday.", "We might ship Friday.", "Make it shorter."),
+            ("The limit is 8 GB.", "Limit is 8GB.", "Shorter."),
+            ("Please send 8 kits.", "Please send 12 kits.", "Change 8 to 12."),
+            ("We cannot accept.", "We can accept.", "Say we can accept now."),
+            ("We need 8 kits.", "We need 12 kits.", "Make it shorter and change 8 to 12.")
+        ] {
+            let request = makeRequest(instruction: instruction, draft: base)
+            #expect(try ScribeDraftRefinementPolicy.validateOutput(edited, for: request) == edited)
+        }
+    }
+
+    @Test
     func shorteningCannotDropDeadlineOrTurnTentativePlansIntoCommitments() throws {
         let request = makeRequest(instruction: "Shorter.", draft: "The workshop is tentatively planned for Monday.")
         for draft in ["The workshop is tentative.", "The workshop is confirmed for Monday."] {
-            #expect(throws: ScribeProviderError.invalidResult) {
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
                 try ScribeDraftRefinementPolicy.validateOutput(draft, for: request)
             }
         }
@@ -137,7 +184,8 @@ struct ScribeDraftRefinementPolicyTests {
 
     @Test
     func exactLiteralsStillApplyToVoiceRevisions() throws {
-        let request = makeRequest(literals: [.init(id: 0, value: "build_flag_v2", source: .alreadyExact)])
+        let request = makeRequest(draft: "Please take a look at build_flag_v2.",
+                                  literals: [.init(id: 0, value: "build_flag_v2", source: .alreadyExact)])
         #expect(throws: ScribeProviderError.invalidResult) {
             try ScribeDraftRefinementPolicy.validateOutput("Please check the build flag.", for: request)
         }

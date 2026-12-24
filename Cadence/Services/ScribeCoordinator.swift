@@ -78,6 +78,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case capability(ScribeProviderCapabilityRejection)
     case recipientRestriction
     case refinementUnchanged
+    case refinementFactsChanged
     case selectedTextUnchanged
     case memoryUnavailable
     case memoryAmbiguous
@@ -1455,6 +1456,8 @@ final class ScribeCoordinator {
     private func handleRefinementFailure(_ error: Error) {
         if let error = error as? ScribeContextError {
             finishRefinement(failure: .context(error))
+        } else if error as? ScribeDraftRefinementError == .factsChanged {
+            finishRefinement(failure: .refinementFactsChanged)
         } else if let rejection = error as? ScribeProviderCapabilityRejection {
             finishRefinement(failure: .capability(rejection))
         } else if error is ScribeRecipientRestrictionValidationError {
