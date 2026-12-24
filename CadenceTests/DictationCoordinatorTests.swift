@@ -358,12 +358,33 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func moveSavedSpellingPreservesAliasesAndIsolatesDestinations() throws {
+        let original = "First\r\n  Neela: nee la,  nila\r\n\r\n[app=other] Nyla: nila\r\nLast"
+        let rules = VocabularyScopeRule.rules(in: original)
+        let rule = try #require(rules.first { $0.entry.canonical == "Neela" })
+        let moved = try rule.moving(to: "editor", current: original)
+        #expect(moved.utf8.elementsEqual("First\r\n  [app=editor] Neela: nee la,  nila\r\n\r\n[app=other] Nyla: nila\r\nLast".utf8))
+        let config = TranscriptionConfiguration(vocabularyText: moved)
+        #expect(VocabularyPostProcessor.apply(to: "nee la and nila", configuration: config,
+                                               bundleIdentifier: "editor") == "Neela and Neela")
+        #expect(VocabularyPostProcessor.apply(to: "nee la and nila", configuration: config) == "nee la and nila")
+        #expect(VocabularyPostProcessor.apply(to: "nila", configuration: config, bundleIdentifier: "other") == "Nyla")
+        #expect(!VocabularyEntry.promptHint(from: moved).contains("Neela"))
+        #expect(throws: VocabularyEntry.AdditionError.self) { try rule.moving(to: "other", current: original) }
+        #expect(throws: VocabularyScopeRule.EditError.self) { try rule.moving(to: "editor", current: original + "X") }
+        let change = VocabularyChange(before: original, after: moved, applicationID: "editor", movedSpelling: rule.spelling)
+        #expect(change.restoring(change.id, current: moved)?.utf8.elementsEqual(original.utf8) == true)
+        let scoped = try #require(VocabularyScopeRule.rules(in: moved).first { $0.entry.applicationID == "editor" })
+        #expect(try scoped.moving(to: nil, current: moved).utf8.elementsEqual(original.utf8))
+    }
+
+    @Test
     func undoScopedSpellingRestoresGlobalRuleAndRejectsStaleActions() throws {
         let original = "Zoe\u{308}\r\nNila: nee la\r\n"
         let app = "com.example.Editor"
         let updated = try VocabularyEntry.adding(spelling: "Neela", spoken: "nee la",
                                                  applicationID: app, to: original)
-        let saved = VocabularyAddition(before: original, after: updated, applicationID: app)
+        let saved = VocabularyChange(before: original, after: updated, applicationID: app)
         #expect(saved.spelling == "Neela: nee la")
         #expect(saved.applicationID == app)
         func dictate(_ dictionary: String) -> String {
@@ -374,7 +395,7 @@ struct DictationCoordinatorTests {
         let restored = try #require(saved.restoring(saved.id, current: updated))
         #expect(restored.utf8.elementsEqual(original.utf8))
         #expect(dictate(restored) == "Ask Nila")
-        let newer = VocabularyAddition(before: original, after: updated, applicationID: app)
+        let newer = VocabularyChange(before: original, after: updated, applicationID: app)
         #expect(newer.restoring(saved.id, current: updated) == nil)
         #expect(saved.restoring(saved.id, current: updated.precomposedStringWithCanonicalMapping) == nil)
         #expect(saved.restoring(saved.id, current: updated + "\nOther") == nil)

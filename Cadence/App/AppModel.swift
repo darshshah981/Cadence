@@ -226,7 +226,7 @@ final class AppModel: ObservableObject {
     var copiedTranscriptID: UUID? { transcriptCopyFeedback.copiedID }
     private var transcriptCopyFeedbackTask: Task<Void, Never>?
     @Published private(set) var backendDescription = "Loading transcription backend"
-    @Published private(set) var lastVocabularyAddition: VocabularyAddition?
+    @Published private(set) var lastVocabularyChange: VocabularyChange?
     @Published private(set) var transcriptionConfiguration: TranscriptionConfiguration
     @Published private(set) var analyticsEnabled: Bool
     @Published private(set) var showsShortcutDock: Bool
@@ -2486,24 +2486,32 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func saveVocabularyAddition(_ updated: String, applicationID: String?, fromTray: Bool = false) -> UUID {
-        let addition = VocabularyAddition(before: transcriptionConfiguration.vocabularyText, after: updated,
+        let addition = VocabularyChange(before: transcriptionConfiguration.vocabularyText, after: updated,
                                           applicationID: applicationID)
         setVocabularyText(updated)
-        lastVocabularyAddition = addition
+        lastVocabularyChange = addition
         if fromTray { hudController.viewModel.dictionaryUndoID = addition.id }
         return addition.id
     }
 
+    func moveVocabularyRule(_ rule: VocabularyScopeRule, to destination: String?) throws {
+        let before = transcriptionConfiguration.vocabularyText
+        let updated = try rule.moving(to: destination, current: before)
+        setVocabularyText(updated)
+        lastVocabularyChange = VocabularyChange(before: before, after: updated, applicationID: destination,
+                                                movedSpelling: rule.spelling)
+    }
+
     @discardableResult
-    func undoVocabularyAddition(_ id: UUID) -> Bool {
-        guard let previous = lastVocabularyAddition?.restoring(id, current: transcriptionConfiguration.vocabularyText)
+    func undoVocabularyChange(_ id: UUID) -> Bool {
+        guard let previous = lastVocabularyChange?.restoring(id, current: transcriptionConfiguration.vocabularyText)
         else { return false }
         setVocabularyText(previous)
         return true
     }
 
     private func clearVocabularyUndo() {
-        lastVocabularyAddition = nil
+        lastVocabularyChange = nil
         hudController.viewModel.dictionaryUndoID = nil
         if hudController.viewModel.dictionaryFeedback == .added {
             dictionaryFeedbackTask?.cancel()
@@ -3000,7 +3008,7 @@ final class AppModel: ObservableObject {
         }
 
         hudController.viewModel.onUndoDictionaryAddition = { [weak self] id in
-            _ = self?.undoVocabularyAddition(id)
+            _ = self?.undoVocabularyChange(id)
         }
 
         hudController.onAddToDictionary = { [weak self] source in

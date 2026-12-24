@@ -832,20 +832,20 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
 
 /// One in-memory undo slot. A token from a stale menu cannot undo a newer
 /// addition, even if someone has recreated exactly the same dictionary.
-struct VocabularyAddition {
+struct VocabularyChange {
     let id = UUID()
     private let before: String
     private let after: String
     let spelling: String
     let applicationID: String?
 
-    init(before: String, after: String, applicationID: String?) {
+    init(before: String, after: String, applicationID: String?, movedSpelling: String? = nil) {
         self.before = before
         self.after = after
         self.applicationID = applicationID
         let line = after.suffix(from: after.lastIndex(where: \.isNewline).map { after.index(after: $0) } ?? after.startIndex)
         let prefix = applicationID.map { "[app=\($0)] " } ?? ""
-        spelling = String(line.dropFirst(prefix.count))
+        spelling = movedSpelling ?? String(line.dropFirst(prefix.count))
     }
 
     func restoring(_ displayedID: UUID, current: String) -> String? {
@@ -918,12 +918,23 @@ struct VocabularyEntry: Equatable, Sendable {
         guard !name.isEmpty, !name.contains(":"), !name.contains(where: \.isNewline),
               !name.hasPrefix("[") else { throw AdditionError.invalidSpelling }
         guard !alias.contains(","), !alias.contains(where: \.isNewline) else { throw AdditionError.invalidAlias }
-        if let applicationID {
-            guard !applicationID.isEmpty, applicationID.allSatisfy({
-                $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-")
-            }) else { throw AdditionError.invalidScope }
-        }
+        if let applicationID, !validApplicationID(applicationID) { throw AdditionError.invalidScope }
         let aliases = alias.isEmpty || alias.lowercased() == name.lowercased() ? [] : [alias]
+        try validateDestination(name: name, aliases: aliases, applicationID: applicationID, existing: existing)
+        let scope = applicationID.map { "[app=\($0)] " } ?? ""
+        let line = scope + name + (aliases.isEmpty ? "" : ": " + alias)
+        let separator = existing.isEmpty || existing.last?.isNewline == true ? "" : "\n"
+        return existing + separator + line
+    }
+
+    fileprivate static func validApplicationID(_ value: String) -> Bool {
+        !value.isEmpty && value.allSatisfy {
+            $0.isASCII && ($0.isLetter || $0.isNumber || $0 == "." || $0 == "-")
+        }
+    }
+
+    fileprivate static func validateDestination(name: String, aliases: [String], applicationID: String?,
+                                                existing: String) throws {
         let keys = Set(([name] + aliases).map { $0.lowercased() })
         var known = Set<String>()
         for entry in parseList(from: existing, bundleIdentifier: applicationID) where entry.applicationID == applicationID {
@@ -933,16 +944,65 @@ struct VocabularyEntry: Equatable, Sendable {
             known.formUnion(words)
         }
         guard !keys.isSubset(of: known) else { throw AdditionError.duplicate }
-        let scope = applicationID.map { "[app=\($0)] " } ?? ""
-        let line = scope + name + (aliases.isEmpty ? "" : ": " + alias)
-        let separator = existing.isEmpty || existing.last?.isNewline == true ? "" : "\n"
-        return existing + separator + line
     }
 
     static func promptHint(from text: String) -> String {
         parseList(from: text)
             .flatMap { [$0.canonical] + $0.aliases }
             .joined(separator: ", ")
+    }
+}
+
+/// A scope edit is pinned to the exact source bytes. Only the prefix on
+/// the selected line changes. Preserve alias spelling, whitespace and CRLF.
+struct VocabularyScopeRule: Identifiable {
+    let id: Int
+    let entry: VocabularyEntry
+    let spelling: String
+    private let source: String
+    private let prefix: Range<String.Index>
+
+    enum EditError: LocalizedError {
+        case stale, unchanged
+        var errorDescription: String? {
+            switch self {
+            case .stale: return "The dictionary changed. Choose the spelling again."
+            case .unchanged: return "Choose a different destination."
+            }
+        }
+    }
+
+    static func rules(in text: String) -> [Self] {
+        text.split(whereSeparator: \.isNewline).enumerated().compactMap { index, line in
+            let trimmed = line.drop(while: \.isWhitespace)
+            guard !trimmed.isEmpty else { return nil }
+            var scope: String?
+            var body = trimmed
+            if trimmed.first == "[" {
+                guard trimmed.prefix(5).lowercased() == "[app=", let end = trimmed.firstIndex(of: "]") else { return nil }
+                let identifier = String(trimmed.dropFirst(5).prefix(while: { $0 != "]" }))
+                guard VocabularyEntry.validApplicationID(identifier) else { return nil }
+                scope = identifier
+                body = trimmed[trimmed.index(after: end)...].drop(while: \.isWhitespace)
+            }
+            guard body.first != "[",
+                  let entry = VocabularyEntry.parseList(from: String(line), bundleIdentifier: scope).first,
+                  entry.applicationID == scope else { return nil }
+            return Self(id: index, entry: entry, spelling: String(body), source: text,
+                        prefix: trimmed.startIndex..<body.startIndex)
+        }
+    }
+
+    func moving(to destination: String?, current: String) throws -> String {
+        guard current.utf8.elementsEqual(source.utf8) else { throw EditError.stale }
+        guard destination != entry.applicationID else { throw EditError.unchanged }
+        if let destination, !VocabularyEntry.validApplicationID(destination) {
+            throw VocabularyEntry.AdditionError.invalidScope
+        }
+        try VocabularyEntry.validateDestination(name: entry.canonical, aliases: entry.aliases,
+                                                applicationID: destination, existing: source)
+        let replacement = destination.map { "[app=\($0)] " } ?? ""
+        return source.replacingCharacters(in: prefix, with: replacement)
     }
 }
 

@@ -712,11 +712,20 @@ Only **Save spelling** writes the dictionary entry. The transcript stays
 unchanged. Removing the history entry leaves the separate dictionary rule
 in place.
 
+To move an existing rule, open Settings → Dictation → Dictionary → **Where
+spellings apply**. Search by preferred spelling, spoken form or app. Choose
+**Change…**, pick a single app or **Use everywhere**, review the destination
+and select **Save destination**. The entire line moves, including all spoken
+forms. An app-only rule stays out of Compose’s global dictionary. Moving it
+to all apps also makes it available to Compose. A conflicting spelling at the
+destination blocks the move. Existing app-specific rules keep priority over
+global rules. Other rules for the same words can still apply in the old app.
+
 Use **Undo** beside the saved spelling in History or Settings → Dictation →
 Dictionary. For a selection or clipboard addition, you can also right-click
 the tray’s dictionary button and choose **Undo Last Spelling Added Here**.
 The tray receives only an identifier for undo. It never displays the saved
-words. Undo restores the dictionary exactly as it was before that addition,
+words. Undo restores the dictionary exactly as it was before the addition or move,
 including any global rule an app-specific spelling overrode. Already written
 text stays as it was.
 

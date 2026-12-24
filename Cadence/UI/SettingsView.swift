@@ -588,6 +588,8 @@ struct SettingsView: View {
             FlowSectionCard {
                 DictionarySpellingForm(appModel: appModel)
                 insetDivider
+                DictionaryScopeEditor(appModel: appModel)
+                insetDivider
                 vocabularyControls
             }
         }
@@ -1410,6 +1412,137 @@ struct SettingsView: View {
     }
 }
 
+private struct DictionaryScopeEditor: View {
+    @ObservedObject var appModel: AppModel
+    @State private var expanded = false
+    @State private var query = ""
+    @State private var editing: VocabularyScopeRule?
+    @State private var choosingApp = false
+    @State private var destination: String?
+    @State private var issue: String?
+
+    private var dictionary: String { appModel.transcriptionConfiguration.vocabularyText }
+
+    private func scope(_ id: String?) -> String {
+        guard let id else { return "All apps and Compose" }
+        if let app = appModel.installedApplications.first(where: { $0.bundleIdentifier == id }) {
+            return "\(app.displayName) (\(id))"
+        }
+        return id
+    }
+
+    var body: some View {
+        DisclosureGroup("Where spellings apply", isExpanded: $expanded) {
+            if expanded {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let editing {
+                        changeDestination(editing)
+                    } else {
+                        ruleList
+                    }
+                    if let issue {
+                        Text(verbatim: issue).font(.callout).foregroundStyle(FlowTheme.error)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.top, 8)
+            }
+        }
+        .padding(12)
+        .onChange(of: expanded) { _, open in
+            if !open { cancel(); query = "" }
+        }
+        .onChange(of: dictionary) { _, _ in
+            if editing != nil {
+                cancel()
+                issue = VocabularyScopeRule.EditError.stale.localizedDescription
+            }
+        }
+        .sheet(isPresented: $choosingApp) {
+            InstalledApplicationPickerSheet(
+                applications: appModel.installedApplications, configurations: [],
+                onRefresh: appModel.refreshInstalledApplications,
+                onSelect: { destination = $0.bundleIdentifier; issue = nil; choosingApp = false },
+                forDictionary: true
+            )
+        }
+    }
+
+    @ViewBuilder private var ruleList: some View {
+        let search = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        let rules = VocabularyScopeRule.rules(in: dictionary).filter {
+            search.isEmpty || $0.spelling.localizedCaseInsensitiveContains(search)
+                || scope($0.entry.applicationID).localizedCaseInsensitiveContains(search)
+        }
+        TextField("Search spellings, spoken forms or apps", text: $query)
+            .textFieldStyle(.roundedBorder).accessibilityLabel("Search saved spellings")
+        if rules.isEmpty {
+            Text("No matching spellings. You can also review the original lines in Custom words.")
+                .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+        } else {
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 10) {
+                    ForEach(rules) { rule in
+                        HStack {
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(verbatim: rule.spelling)
+                                Text(verbatim: scope(rule.entry.applicationID))
+                                    .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                            }
+                            .fixedSize(horizontal: false, vertical: true)
+                            Spacer()
+                            Button("Change…") {
+                                editing = rule
+                                destination = rule.entry.applicationID
+                                issue = nil
+                            }
+                            .accessibilityLabel("Change where \(rule.entry.canonical) applies")
+                        }
+                    }
+                }
+            }
+            .frame(maxHeight: 220)
+        }
+    }
+
+    private func changeDestination(_ rule: VocabularyScopeRule) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(verbatim: rule.spelling).font(.headline)
+            Text(verbatim: "Currently applies to \(scope(rule.entry.applicationID)).")
+            HStack {
+                Button("Choose one app…") { choosingApp = true }
+                Button("Use everywhere") { destination = nil; issue = nil }
+            }
+            if let destination {
+                Text(verbatim: "After saving, this rule will apply only to dictation in \(scope(destination)).")
+            } else {
+                Text("After saving, all apps and Compose can use this spelling. App-specific rules still take priority.")
+            }
+            HStack {
+                Button("Cancel", action: cancel)
+                Spacer()
+                Button("Save destination") {
+                    do {
+                        try appModel.moveVocabularyRule(rule, to: destination)
+                        cancel()
+                        query = ""
+                    } catch { issue = error.localizedDescription }
+                }
+                .disabled(destination == rule.entry.applicationID)
+                .accessibilityIdentifier("dictionary-save-destination")
+            }
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func cancel() {
+        choosingApp = false
+        editing = nil
+        destination = nil
+        issue = nil
+    }
+}
+
 struct DictionarySpellingForm: View {
     @ObservedObject var appModel: AppModel
     var historySpelling: String? = nil
@@ -1504,7 +1637,7 @@ struct DictionarySpellingForm: View {
                     Label(historySpelling == nil ? "Add a spelling" : "Teach Cadence a spelling", systemImage: "plus")
                 }
                 .accessibilityIdentifier("dictionary-add-spelling")
-                if let addition = appModel.lastVocabularyAddition,
+                if let addition = appModel.lastVocabularyChange,
                    historyItem == nil || savedAdditionID == addition.id {
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
                         let scope = addition.applicationID.map { "for \($0) only" } ?? "for all apps and Compose"
@@ -1512,8 +1645,8 @@ struct DictionarySpellingForm: View {
                             .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer(minLength: 4)
-                        Button("Undo") { appModel.undoVocabularyAddition(addition.id) }
-                            .accessibilityLabel("Undo last saved spelling")
+                        Button("Undo") { appModel.undoVocabularyChange(addition.id) }
+                            .accessibilityLabel("Undo last dictionary change")
                             .accessibilityIdentifier("dictionary-undo-addition")
                     }
                 }
