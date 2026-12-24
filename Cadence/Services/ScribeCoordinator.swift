@@ -513,6 +513,15 @@ final class ScribeCoordinator {
         }
     }
 
+    var permitsProviderSetup: Bool {
+        guard !isStarting, !isPreparingPausedReview, retiringRecording == nil else { return false }
+        switch state {
+        case .idle, .cancelled, .succeeded: return true
+        case .failed: return activeRequest == nil && literalRecoveryTranscript == nil && reviewedResult == nil
+        default: return false
+        }
+    }
+
     var activeProviderKind: ScribeProviderKind? {
         activeProviderAction?.destination.providerKind
     }

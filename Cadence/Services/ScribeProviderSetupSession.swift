@@ -18,6 +18,8 @@ final class ScribeProviderSetupSession {
     /// or setup dismissal.
     private(set) var disclosureAuthorization: ScribeProviderConsentReceipt?
     private var validationTask: Task<Void, Never>?
+    private var retirement: Task<Void, Never>?
+    weak var catalog: ScribeModelCatalogService?
     private var currentFence: ScribeProviderSetupAttemptFence?
     private let consentAuthority: ScribeProviderConsentAuthority
     private let cancelConnectionAttempt: @Sendable () async -> Void
@@ -48,7 +50,7 @@ final class ScribeProviderSetupSession {
         currentFence = attemptFence
         validationTask = Task { [weak self] in
             await operation(revision, credential, { await attemptFence.check() })
-            guard !Task.isCancelled, let self, self.attemptRevision == revision else { return }
+            self?.completeAttempt(revision: revision)
         }
     }
 
@@ -64,32 +66,44 @@ final class ScribeProviderSetupSession {
         guard attemptRevision == revision else { return }
         credentialBuffer = ""
         validationTask = nil
+        attemptRevision += 1
+        let fence = currentFence
+        currentFence = nil
+        if let fence { Task { await fence.invalidate() } }
+    }
+
+    // Invalidate the UI revision synchronously. New disclosure must wait for
+    // prior consent revocation, even across a rapid close and reopen.
+    func retire(to kind: ScribeProviderKind?) {
+        let fence = cancelValidation()
+        credentialBuffer = ""
+        modelSearchQuery = ""
+        selectedModelID = nil
+        disclosureAuthorization = nil
+        providerKind = kind
+        attemptRevision += 1
+        let prior = retirement
+        retirement = Task { [cancelConnectionAttempt, consentAuthority, catalog] in
+            await fence?.invalidate()
+            await prior?.value
+            await cancelConnectionAttempt()
+            await catalog?.clearSetupCatalog()
+            await consentAuthority.revokeAllEphemeral()
+        }
+    }
+
+    func waitForRetirement() async {
+        await retirement?.value
     }
 
     func providerSwitched(to providerKind: ScribeProviderKind) async {
-        let fence = cancelValidation()
-        credentialBuffer = ""
-        modelSearchQuery = ""
-        selectedModelID = nil
-        disclosureAuthorization = nil
-        self.providerKind = providerKind
-        attemptRevision += 1
-        await fence?.invalidate()
-        await cancelConnectionAttempt()
-        await consentAuthority.revokeAllEphemeral()
+        retire(to: providerKind)
+        await waitForRetirement()
     }
 
     func dismiss() async {
-        let fence = cancelValidation()
-        credentialBuffer = ""
-        modelSearchQuery = ""
-        selectedModelID = nil
-        disclosureAuthorization = nil
-        providerKind = nil
-        attemptRevision += 1
-        await fence?.invalidate()
-        await cancelConnectionAttempt()
-        await consentAuthority.revokeAllEphemeral()
+        retire(to: nil)
+        await waitForRetirement()
     }
 
     func acceptsCallback(revision: Int) -> Bool {
@@ -116,12 +130,11 @@ final class ScribeProviderSetupSession {
 
     @discardableResult
     func authorizeDisclosure(_ receipt: ScribeProviderConsentReceipt) async -> Bool {
+        let revision = attemptRevision
         guard providerKind == receipt.providerKind,
               receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
-              await consentAuthority.verify(receipt) else {
-            disclosureAuthorization = nil
-            return false
-        }
+              await consentAuthority.verify(receipt), revision == attemptRevision,
+              !Task.isCancelled else { return false }
         disclosureAuthorization = receipt
         return true
     }
@@ -137,7 +150,10 @@ final class ScribeProviderSetupSession {
               disclosureAuthorization.disclosureRevision == ScribeProviderDisclosure.currentVersion else {
             return nil
         }
-        guard await consentAuthority.verify(disclosureAuthorization) else { return nil }
+        let revision = attemptRevision
+        guard await consentAuthority.verify(disclosureAuthorization),
+              revision == attemptRevision, self.disclosureAuthorization == disclosureAuthorization,
+              !Task.isCancelled else { return nil }
         return disclosureAuthorization
     }
 

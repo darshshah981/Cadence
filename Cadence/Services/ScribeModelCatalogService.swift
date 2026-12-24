@@ -34,6 +34,7 @@ enum ScribeModelSetupValidationResult: Equatable, Sendable {
 }
 
 actor ScribeModelCatalogService {
+    typealias AttemptFence = @Sendable () async -> Bool
     typealias CredentialLoader = @Sendable (ScribeProviderKind) async throws -> String
 
     private struct OpenAIModels: Decodable { let data: [OpenAIModel] }
@@ -72,6 +73,7 @@ actor ScribeModelCatalogService {
     private let bundledCatalog: ScribeBundledModelCatalog
     private var validatedSelections: [ScribeProviderKind: Set<String>] = [:]
     private var discoveredModels: [ScribeProviderKind: [ScribeSearchableModelEntry]] = [:]
+    private var latestRefresh: [ScribeProviderKind: UUID] = [:]
     private var unconsumedProofs: [UUID: ScribeModelValidationProof] = [:]
 
     init(
@@ -99,19 +101,22 @@ actor ScribeModelCatalogService {
         provider: ScribeProviderKind,
         selectedModelID: String,
         consentReceipt: ScribeProviderConsentReceipt,
-        setupRevision: Int
+        setupRevision: Int,
+        attemptFence: @escaping AttemptFence = { true }
     ) async -> ScribeModelSetupValidationResult {
         let state: ScribeModelSelectionState
         switch provider {
         case .openAIDirect:
             state = await refreshOpenAI(
                 selectedModelID: selectedModelID,
-                consentReceipt: consentReceipt
+                consentReceipt: consentReceipt,
+                attemptFence: attemptFence
             )
         case .openRouter:
             state = await refreshOpenRouter(
                 selectedModelID: selectedModelID,
-                consentReceipt: consentReceipt
+                consentReceipt: consentReceipt,
+                attemptFence: attemptFence
             )
         case .deepSeek, .advanced, .legacyLocal:
             return .notReady(.needsAttention(selectedModelID: selectedModelID))
@@ -144,24 +149,44 @@ actor ScribeModelCatalogService {
         unconsumedProofs.removeValue(forKey: proof.id)
     }
 
+    func clearSetupCatalog() {
+        latestRefresh.removeAll()
+        discoveredModels.removeAll()
+        unconsumedProofs.removeAll()
+    }
+
+    private func checkRefresh(_ id: UUID, provider: ScribeProviderKind,
+                              receipt: ScribeProviderConsentReceipt?, fence: AttemptFence) async throws {
+        guard !Task.isCancelled, latestRefresh[provider] == id,
+              await authorized(receipt, for: provider), await fence(),
+              latestRefresh[provider] == id, !Task.isCancelled else { throw CancellationError() }
+    }
+
     func refreshOpenRouter(
         selectedModelID: String,
-        consentReceipt: ScribeProviderConsentReceipt?
+        consentReceipt: ScribeProviderConsentReceipt?,
+        discoveryOnly: Bool = false,
+        attemptFence: @escaping AttemptFence = { true }
     ) async -> ScribeModelSelectionState {
-        guard await authorized(consentReceipt, for: .openRouter) else {
-            return .needsAttention(selectedModelID: selectedModelID)
-        }
+        let refresh = UUID()
+        let provider = ScribeProviderKind.openRouter
+        latestRefresh[provider] = refresh
+        discoveredModels[provider] = nil
         var reachedConfirmedEligibility = false
         do {
-            let credential = try await discoveryCredential(for: .openRouter)
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
+            let credential = try await discoveryCredential(for: provider)
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             let rawModels = try await discoveryGET(
                 URL(string: "https://openrouter.ai/api/v1/models/user")!,
                 credential: credential
             )
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             let rawZDR = try await discoveryGET(
                 URL(string: "https://openrouter.ai/api/v1/endpoints/zdr")!,
                 credential: credential
             )
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             let models = try JSONDecoder().decode(OpenRouterModels.self, from: rawModels).data
             guard models.count <= 10_000,
                   Set(models.map(\.id)).count == models.count,
@@ -183,7 +208,7 @@ actor ScribeModelCatalogService {
                 .filter { eligibleIDs.contains($0.id) }
                 .map { try Self.openRouterEntry($0) }
                 .sorted { $0.modelID < $1.modelID }
-            guard eligibleIDs.contains(selectedModelID) else {
+            guard !discoveryOnly, eligibleIDs.contains(selectedModelID) else {
                 return .needsAttention(selectedModelID: selectedModelID)
             }
             reachedConfirmedEligibility = true
@@ -191,11 +216,13 @@ actor ScribeModelCatalogService {
             guard model.rawValue == selectedModelID else {
                 return .needsAttention(selectedModelID: selectedModelID)
             }
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             try await OpenRouterScribeProvider(
                 model: model,
                 credentialLoader: { credential },
                 transport: transport
             ).validateConnection()
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             validatedSelections[.openRouter, default: []].insert(selectedModelID)
             return .ready(selectedModelID: selectedModelID)
         } catch let failure as ScribeProviderFailure {
@@ -222,17 +249,24 @@ actor ScribeModelCatalogService {
     /// validation is always required before the exact selected identifier becomes ready.
     func refreshOpenAI(
         selectedModelID: String,
-        consentReceipt: ScribeProviderConsentReceipt?
+        consentReceipt: ScribeProviderConsentReceipt?,
+        discoveryOnly: Bool = false,
+        attemptFence: @escaping AttemptFence = { true }
     ) async -> ScribeModelSelectionState {
-        guard await authorized(consentReceipt, for: .openAIDirect) else {
-            return .needsAttention(selectedModelID: selectedModelID)
-        }
+        let refresh = UUID()
+        let provider = ScribeProviderKind.openAIDirect
+        latestRefresh[provider] = refresh
+        discoveredModels[provider] = nil
         var reachedConfirmedEligibility = false
         do {
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
+            let credential = try await discoveryCredential(for: provider)
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             let data = try await discoveryGET(
                 URL(string: "https://api.openai.com/v1/models")!,
-                provider: .openAIDirect
+                credential: credential
             )
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             let decodedModels = try JSONDecoder().decode(OpenAIModels.self, from: data).data
             guard decodedModels.count <= 10_000,
                   Set(decodedModels.map(\.id)).count == decodedModels.count else {
@@ -253,7 +287,7 @@ actor ScribeModelCatalogService {
                     eligibilityFacts: [.authenticatedUserVisible]
                 )
             }
-            guard visible.contains(selectedModelID) else {
+            guard !discoveryOnly, visible.contains(selectedModelID) else {
                 return .needsAttention(selectedModelID: selectedModelID)
             }
             reachedConfirmedEligibility = true
@@ -261,12 +295,13 @@ actor ScribeModelCatalogService {
             guard model.rawValue == selectedModelID else {
                 return .needsAttention(selectedModelID: selectedModelID)
             }
-            let credential = try await credentialLoader(.openAIDirect)
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             try await OpenAIDirectScribeProvider(
                 model: model,
                 credentialLoader: { credential },
                 transport: transport
             ).validateConnection()
+            try await checkRefresh(refresh, provider: provider, receipt: consentReceipt, fence: attemptFence)
             validatedSelections[.openAIDirect, default: []].insert(selectedModelID)
             return .ready(selectedModelID: selectedModelID)
         } catch let failure as ScribeProviderFailure {
@@ -370,11 +405,6 @@ actor ScribeModelCatalogService {
         return merged.values.sorted { $0.modelID < $1.modelID }
     }
 
-    private func discoveryGET(_ url: URL, provider: ScribeProviderKind) async throws -> Data {
-        let credential = try await discoveryCredential(for: provider)
-        return try await discoveryGET(url, credential: credential)
-    }
-
     private func discoveryCredential(for provider: ScribeProviderKind) async throws -> String {
         let key = try await credentialLoader(provider)
         guard !key.isEmpty else {
@@ -384,6 +414,7 @@ actor ScribeModelCatalogService {
     }
 
     private func discoveryGET(_ url: URL, credential: String) async throws -> Data {
+        try Task.checkCancellation()
         var request = URLRequest(url: url)
         request.httpMethod = "GET"
         request.cachePolicy = .reloadIgnoringLocalCacheData

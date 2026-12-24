@@ -62,6 +62,7 @@ final class ScribeProviderRuntime {
         )
         self.consentAuthority = authority
         self.vault = vault
+        setupSession.catalog = modelCatalog
     }
 
     func dismissSetup() async {
@@ -74,7 +75,8 @@ final class ScribeProviderRuntime {
 
     func connectCatalogValidated(
         candidate: ScribeProviderConnectionCandidate,
-        credential: String
+        credential: String,
+        mayCommit: @escaping @MainActor @Sendable () -> Bool = { true }
     ) async throws -> ScribeProviderLibraryConfiguration {
         guard candidate.kind == .openAIDirect || candidate.kind == .openRouter else {
             throw ScribeProviderConnectionError.validationFailed
@@ -83,15 +85,20 @@ final class ScribeProviderRuntime {
             providerKind: candidate.kind,
             credential: credential
         )
-        let fence: @Sendable () async -> Bool = { [weak setupSession] in
-            guard let setupSession else { return false }
-            return await setupSession.acceptsCallback(revision: revision)
+        let choices = controller.savedProviders
+        let fence: @Sendable () async -> Bool = { [weak setupSession, weak controller] in
+            guard let setupSession, let controller else { return false }
+            return await MainActor.run {
+                return setupSession.acceptsCallback(revision: revision) && mayCommit()
+                    && controller.savedProviders == choices
+            }
         }
         let validation = await modelCatalog.validateNewSetup(
             provider: candidate.kind,
             selectedModelID: candidate.selectedModelID,
             consentReceipt: candidate.consentReceipt,
-            setupRevision: revision
+            setupRevision: revision,
+            attemptFence: fence
         )
         guard case let .ready(proof) = validation else {
             setupSession.completeAttempt(revision: revision)

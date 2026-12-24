@@ -34,6 +34,7 @@ final class ScribeProviderSetupModel: ObservableObject {
     @Published private(set) var practiceDraft: String?
 
     func choose(_ choice: ScribeProviderSetupChoice) {
+        clearCandidate()
         self.choice = choice
         failureMessage = nil
         stage = choice == .advanced ? .advancedConfiguration : .disclosure
@@ -65,6 +66,12 @@ final class ScribeProviderSetupModel: ObservableObject {
         failureMessage = nil
         stage = .validating
         return true
+    }
+
+    func disclosureFailed() {
+        clearCandidate()
+        failureMessage = "Cadence could not confirm the disclosure. Review the provider details and try again."
+        stage = .disclosure
     }
 
     func validationFailed(_ message: String) {
@@ -107,7 +114,7 @@ final class ScribeProviderSetupModel: ObservableObject {
             stage = choice == .advanced ? .advancedConfiguration : .chooseProvider
             if choice != .advanced { choice = nil }
         case .credential:
-            credential = ""
+            clearCandidate()
             stage = .disclosure
         case .practice:
             practiceDraft = nil
@@ -125,12 +132,23 @@ final class ScribeProviderSetupModel: ObservableObject {
         disclosureAccepted = false
     }
 
-    func setDiscoveredModels(_ models: [ScribeSearchableModelEntry]) { discoveredModels = models }
+    func resetDiscovery() {
+        discoveredModels = []
+        selectedModel = ""
+        failureMessage = nil
+    }
+
+    func setDiscoveredModels(_ models: [ScribeSearchableModelEntry]) {
+        discoveredModels = models
+        selectedModel = ""
+        failureMessage = models.isEmpty ? "No matching models found. Check the key, connection and search terms." : nil
+    }
 }
 
 struct ScribeProviderSetupView: View {
     @StateObject private var model = ScribeProviderSetupModel()
     @State private var validationTask: Task<Void, Never>?
+    @State private var operationID = UUID()
     @State private var selectedOnDevice = false
     @State private var localFailure: String?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -180,8 +198,7 @@ struct ScribeProviderSetupView: View {
         )
         .onExitCommand { dismiss() }
         .onDisappear {
-            validationTask?.cancel()
-            validationTask = nil
+            retireOperation()
             model.clearCandidate()
         }
     }
@@ -201,7 +218,7 @@ struct ScribeProviderSetupView: View {
     private var content: some View {
         switch model.stage {
         case .chooseProvider:
-            providerChoice
+            providerChoice.disabled(validationTask != nil)
         case .advancedConfiguration:
             advancedConfiguration
         case .disclosure:
@@ -281,6 +298,7 @@ struct ScribeProviderSetupView: View {
     private var disclosure: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
+                if let failure = model.failureMessage { setupError(failure) }
                 Text(disclosureText)
                     .font(.body)
                     .foregroundStyle(FlowTheme.textSecondary)
@@ -291,7 +309,7 @@ struct ScribeProviderSetupView: View {
                         VStack(alignment: .leading, spacing: 3) {
                             Text(entry.displayName)
                                 .font(.headline)
-                            Text("Only bundled DeepSeek model · Tested with Cadence \(cadenceVersion) · source reviewed \(entry.documentationReviewedOn)")
+                            Text("Bundled DeepSeek model · source reviewed \(entry.documentationReviewedOn)")
                                 .font(.caption)
                                 .foregroundStyle(FlowTheme.textTertiary)
                         }
@@ -304,7 +322,7 @@ struct ScribeProviderSetupView: View {
                         destination: ScribeProviderDisclosure.deepSeekPrivacyPolicyURL
                     )
                 } else if model.choice == .openAI || model.choice == .openRouter {
-                    Text("Model search is optional and happens only after you explicitly continue. Your key and search stay in this setup session until it closes.")
+                    Text("After you continue, Search models uses your key to request the provider’s model list. Cadence filters it locally. Choose a model before connecting.")
                         .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                 } else if let endpoint = model.normalizedAdvancedEndpoint {
                     Text("Recipient: \(endpoint.normalizedOrigin)\nRequest endpoint: \(endpoint.requestURL.absoluteString)")
@@ -323,14 +341,24 @@ struct ScribeProviderSetupView: View {
             CadenceSecureFieldRow(
                 title: "API key",
                 placeholder: "API key",
-                text: $model.credential,
+                text: Binding(get: { model.credential }, set: {
+                    retireOperation()
+                    model.resetDiscovery()
+                    model.credential = $0
+                }),
                 accessibilityIdentifier: "scribe-provider-api-key"
             )
             if model.choice == .openAI || model.choice == .openRouter {
-                CadenceFieldRow(title: "Search models", detail: "Search is consent-gated and is not saved.", placeholder: "Model name", text: $model.modelSearchQuery, accessibilityIdentifier: "scribe-provider-model-search")
-                CadenceActionButton(title: "Search models", role: .secondary, accessibilityIdentifier: "scribe-provider-model-discover") { discoverModels() }
+                CadenceFieldRow(title: "Search models", detail: "Search is consent-gated and is not saved.", placeholder: "Model name", text: Binding(get: { model.modelSearchQuery }, set: {
+                    retireOperation()
+                    model.resetDiscovery()
+                    model.modelSearchQuery = $0
+                }), accessibilityIdentifier: "scribe-provider-model-search")
+                CadenceActionButton(title: validationTask == nil ? "Search models" : "Searching…", role: .secondary, accessibilityIdentifier: "scribe-provider-model-discover") { discoverModels() }
+                    .disabled(validationTask != nil || model.credential.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 if !model.discoveredModels.isEmpty {
                     CadenceDiscretePicker(title: "Model", selection: $model.selectedModel) {
+                        Text("Choose a model").tag("")
                         ForEach(model.discoveredModels, id: \.modelID) { entry in Text(entry.displayName).tag(entry.modelID) }
                     }
                     .accessibilityIdentifier("scribe-provider-model-picker")
@@ -406,7 +434,13 @@ struct ScribeProviderSetupView: View {
                 && model.stage != .validating
                 && model.stage != .ready
                 && model.stage != .practicing {
-                CadenceActionButton(title: "Back", role: .quiet) { model.goBack() }
+                CadenceActionButton(title: "Back", role: .quiet) {
+                    retireOperation()
+                    if model.stage != .practice, let choice = model.choice {
+                        onSwitchProvider(providerKind(for: choice))
+                    }
+                    model.goBack()
+                }
             }
             if model.stage != .validating && model.stage != .ready && model.stage != .practicing {
                 CadenceActionButton(title: "Not now", role: .quiet) { dismiss() }
@@ -423,10 +457,12 @@ struct ScribeProviderSetupView: View {
                 CadenceActionButton(title: "I understand", role: .primary, isDefault: true) {
                     acceptDisclosure()
                 }
+                .disabled(validationTask != nil)
             case .credential:
                 CadenceActionButton(title: connectTitle, role: .primary, isDefault: true) {
                     connect()
                 }
+                .disabled(validationTask != nil || ((model.choice == .openAI || model.choice == .openRouter) && model.selectedModel.isEmpty))
             case .validating:
                 CadenceActionButton(title: "Cancel validation", role: .destructive) { dismiss() }
             case .ready:
@@ -466,16 +502,41 @@ struct ScribeProviderSetupView: View {
             .accessibilityElement(children: .combine)
     }
 
+    private func providerKind(for choice: ScribeProviderSetupChoice) -> ScribeProviderKind {
+        switch choice {
+        case .deepSeek: return .deepSeek
+        case .openAI: return .openAIDirect
+        case .openRouter: return .openRouter
+        case .advanced: return .advanced
+        }
+    }
+
+    private func retireOperation() {
+        operationID = UUID()
+        validationTask?.cancel()
+        validationTask = nil
+    }
+
+    private func runOperation(_ work: @escaping @MainActor () async -> Void) {
+        retireOperation()
+        let id = operationID
+        validationTask = Task { @MainActor in
+            guard !Task.isCancelled, operationID == id else { return }
+            await work()
+            if operationID == id { validationTask = nil }
+        }
+    }
+
     private func selectOnDevice() {
         localFailure = nil
-        validationTask?.cancel()
-        validationTask = Task { @MainActor in
-            defer { validationTask = nil }
+        runOperation {
             do {
                 try await onSelectOnDevice()
+                guard !Task.isCancelled else { return }
                 selectedOnDevice = true
                 model.validationSucceeded()
             } catch {
+                guard !Task.isCancelled else { return }
                 localFailure = "Apple Intelligence could not be selected. Check its availability in System Settings and try again."
             }
         }
@@ -484,12 +545,10 @@ struct ScribeProviderSetupView: View {
     private func connect() {
         guard model.beginValidation(), let choice = model.choice else { return }
         let key = model.credential
-        validationTask?.cancel()
-        validationTask = Task { @MainActor in
-            defer { validationTask = nil }
+        runOperation {
             do {
-            switch choice {
-            case .deepSeek:
+                switch choice {
+                case .deepSeek:
                     try await onConnectDeepSeek(key)
                 case .openAI:
                     guard !model.selectedModel.isEmpty else { model.validationFailed("Search for and choose an OpenAI model before connecting."); return }
@@ -500,12 +559,16 @@ struct ScribeProviderSetupView: View {
                 case .advanced:
                     try await onConnectAdvanced(model.advancedBaseURL, model.advancedModel, key)
                 }
+                guard !Task.isCancelled else { return }
                 model.validationSucceeded()
             } catch let failure as ScribeProviderFailure {
+                guard !Task.isCancelled else { return }
                 model.validationFailed(failure.userMessage)
             } catch let configuration as ScribeProviderConfigurationError {
+                guard !Task.isCancelled else { return }
                 model.validationFailed(configuration.setupMessage)
             } catch {
+                guard !Task.isCancelled else { return }
                 model.validationFailed("Cadence could not validate this provider. Check the connection details and try again.")
             }
         }
@@ -513,25 +576,17 @@ struct ScribeProviderSetupView: View {
 
     private func acceptDisclosure() {
         guard let choice = model.choice else { return }
-        let provider: ScribeProviderKind
-        switch choice {
-        case .deepSeek: provider = .deepSeek
-        case .openAI: provider = .openAIDirect
-        case .openRouter: provider = .openRouter
-        case .advanced: provider = .advanced
-        }
+        let provider = providerKind(for: choice)
         let advancedBaseURL = choice == .advanced ? model.advancedBaseURL : nil
-        validationTask?.cancel()
-        validationTask = Task { @MainActor in
-            defer { validationTask = nil }
+        runOperation {
             do {
                 try await onAcceptDisclosure(provider, advancedBaseURL)
                 guard !Task.isCancelled else { return }
                 model.disclosureAccepted = true
                 model.acceptDisclosure()
             } catch {
-                model.validationFailed("Cadence could not confirm this provider disclosure. Review the provider details and try again.")
-                model.goBack()
+                guard !Task.isCancelled else { return }
+                model.disclosureFailed()
             }
         }
     }
@@ -539,33 +594,33 @@ struct ScribeProviderSetupView: View {
     private func discoverModels() {
         guard let provider: ScribeProviderKind = model.choice == .openAI ? .openAIDirect : (model.choice == .openRouter ? .openRouter : nil) else { return }
         let credential = model.credential
-        validationTask?.cancel()
-        validationTask = Task { @MainActor in
+        model.resetDiscovery()
+        runOperation {
             let entries = await onDiscoverModels(provider, credential, model.disclosureAccepted, model.modelSearchQuery)
             guard !Task.isCancelled else { return }
             model.setDiscoveredModels(entries)
-            if model.selectedModel.isEmpty { model.selectedModel = entries.first?.modelID ?? "" }
         }
     }
 
     private func practiceDraft() {
         model.beginPractice()
-        validationTask?.cancel()
-        validationTask = Task { @MainActor in
-            defer { validationTask = nil }
+        runOperation {
             do {
-                model.practiceSucceeded(try await onGeneratePractice())
+                let draft = try await onGeneratePractice()
+                guard !Task.isCancelled else { return }
+                model.practiceSucceeded(draft)
             } catch let failure as ScribeProviderFailure {
+                guard !Task.isCancelled else { return }
                 model.practiceFailed(failure.userMessage)
             } catch {
+                guard !Task.isCancelled else { return }
                 model.practiceFailed("Cadence could not create the practice draft. You can finish setup and try Compose later.")
             }
         }
     }
 
     private func dismiss() {
-        validationTask?.cancel()
-        validationTask = nil
+        retireOperation()
         model.clearCandidate()
         onDismiss()
     }
@@ -619,9 +674,7 @@ struct ScribeProviderSetupView: View {
         return ScribeProviderDisclosure.advanced(origin: origin)
     }
 
-    private var cadenceVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "1.0"
-    }
+
 }
 
 private struct ProviderChoiceCardButtonStyle: ButtonStyle {

@@ -3419,21 +3419,23 @@ final class AppModel: ObservableObject {
     }
 
     func presentScribeProviderSetup() {
-        guard featureFlags.scribeEnabled else { return }
+        guard featureFlags.scribeEnabled, !isScribeProviderSetupPresented else { return }
+        guard scribeStartup == nil, activeScribeTriggerMode == nil, !isScribeReRecording,
+              scribeCoordinator.permitsProviderSetup else {
+            savedProviderNotice = "Finish or dismiss the current Compose review before opening provider setup."
+            return
+        }
+        savedProviderNotice = nil
         scribePanelWindowController.close()
         scribeNotchWindowController.close()
         restoreIdleHUDAfterScribe()
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            await self.scribeCoordinator.cancel()
-            self.isScribeProviderSetupPresented = true
-            self.showMainWindow()
-        }
+        isScribeProviderSetupPresented = true
+        showMainWindow()
     }
 
     func dismissScribeProviderSetup() {
         isScribeProviderSetupPresented = false
-        Task { [scribeProviderSetupSession] in await scribeProviderSetupSession.dismiss() }
+        scribeProviderSetupSession.retire(to: nil)
     }
 
     /// Makes the session-memory catalog available only after the caller has
@@ -3457,29 +3459,28 @@ final class AppModel: ObservableObject {
             credential: credential
         )
         scribeProviderSetupSession.setModelSearchQuery(query)
-        let discoverySentinel = "cadence-discovery-only"
+        defer { scribeProviderSetupSession.completeAttempt(revision: revision) }
+        let fence: ScribeModelCatalogService.AttemptFence = { [weak scribeProviderSetupSession] in
+            guard let scribeProviderSetupSession else { return false }
+            return await scribeProviderSetupSession.acceptsCallback(revision: revision)
+        }
         if provider == .openAIDirect {
             _ = await scribeModelCatalogService.refreshOpenAI(
-                selectedModelID: discoverySentinel,
-                consentReceipt: receipt
+                selectedModelID: "", consentReceipt: receipt, discoveryOnly: true, attemptFence: fence
             )
         } else {
             _ = await scribeModelCatalogService.refreshOpenRouter(
-                selectedModelID: discoverySentinel,
-                consentReceipt: receipt
+                selectedModelID: "", consentReceipt: receipt, discoveryOnly: true, attemptFence: fence
             )
         }
-        guard scribeProviderSetupSession.acceptsCallback(revision: revision) else { return [] }
-        return await scribeModelCatalogService.searchModels(
-            for: provider,
-            matching: query
-        )
+        guard !Task.isCancelled, scribeProviderSetupSession.acceptsCallback(revision: revision) else { return [] }
+        let results = await scribeModelCatalogService.searchModels(for: provider, matching: query)
+        guard !Task.isCancelled, scribeProviderSetupSession.acceptsCallback(revision: revision) else { return [] }
+        return results
     }
 
     func switchScribeProviderSetup(to kind: ScribeProviderKind) {
-        Task { [scribeProviderSetupSession] in
-            await scribeProviderSetupSession.providerSwitched(to: kind)
-        }
+        scribeProviderSetupSession.retire(to: kind)
     }
 
     /// Records an affirmative acknowledgement of the currently visible setup
@@ -3489,12 +3490,13 @@ final class AppModel: ObservableObject {
         for kind: ScribeProviderKind,
         advancedBaseURL: String? = nil
     ) async throws {
-        // Bind the setup session to this provider before authorizing. Choosing
-        // a card fires an asynchronous switch; accepting disclosure must not
-        // race that Task and must never authorize a mismatched recipient.
         if scribeProviderSetupSession.providerKind != kind {
-            await scribeProviderSetupSession.providerSwitched(to: kind)
+            scribeProviderSetupSession.retire(to: kind)
         }
+        let revision = scribeProviderSetupSession.attemptRevision
+        await scribeProviderSetupSession.waitForRetirement()
+        guard !Task.isCancelled, revision == scribeProviderSetupSession.attemptRevision,
+              scribeProviderSetupSession.providerKind == kind else { throw ScribeProviderConnectionError.staleAttempt }
         let recipient: (origin: String, routing: ScribeProviderRoutingPolicy, retention: ScribeProviderRetentionPolicy, data: ScribeProviderDataPolicy)
         switch kind {
         case .deepSeek:
@@ -3517,7 +3519,9 @@ final class AppModel: ObservableObject {
             retentionPolicy: recipient.retention,
             dataPolicy: recipient.data
         )
-        guard await scribeProviderSetupSession.authorizeDisclosure(receipt) else {
+        guard revision == scribeProviderSetupSession.attemptRevision,
+              await scribeProviderSetupSession.authorizeDisclosure(receipt) else {
+            await scribeConsentAuthority.revoke(receipt.id)
             throw ScribeProviderConnectionError.consentRequired
         }
     }
@@ -3663,8 +3667,11 @@ final class AppModel: ObservableObject {
     ) async throws {
         try await confirmActiveProviderMutation(confirmed: confirmed)
         _ = try await scribeProviderRuntime.connectCatalogValidated(
-            candidate: candidate,
-            credential: credential
+            candidate: candidate, credential: credential,
+            mayCommit: { [weak self] in
+                guard let self else { return false }
+                return self.scribeCoordinator.activeProviderActionIdentity == nil
+            }
         )
         scribeProviderReadiness = scribeProviderV2Controller.readiness
     }
@@ -3680,9 +3687,12 @@ final class AppModel: ObservableObject {
             providerKind: candidate.kind,
             credential: credential
         )
-        let fence: @Sendable () async -> Bool = { [weak scribeProviderSetupSession] in
-            guard let scribeProviderSetupSession else { return false }
-            return await scribeProviderSetupSession.acceptsCallback(revision: revision)
+        let fence: @Sendable () async -> Bool = { [weak self] in
+            guard let self else { return false }
+            return await MainActor.run {
+                self.scribeProviderSetupSession.acceptsCallback(revision: revision)
+                    && self.scribeCoordinator.activeProviderActionIdentity == nil
+            }
         }
         do {
             _ = try await scribeProviderV2ConnectionManager.connect(
@@ -4462,7 +4472,8 @@ final class AppModel: ObservableObject {
         triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing,
         project: ComposeStyleChoices? = nil
     ) {
-        guard scribeStartup == nil, activeScribeTriggerMode == nil, !isScribeReRecording,
+        guard !isScribeProviderSetupPresented, !isUpdatingSavedProvider,
+              scribeStartup == nil, activeScribeTriggerMode == nil, !isScribeReRecording,
               !scribeCoordinator.isPreparingPausedReview else { return }
         // Local modes never resolve a writing provider. Keep the separate
         // saved-memory rollout, open-store and document checks in force.
