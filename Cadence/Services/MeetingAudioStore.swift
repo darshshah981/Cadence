@@ -469,14 +469,28 @@ final class MeetingExcerptPlayer: ObservableObject {
     @Published private(set) var owner: UUID?
     private let store: MeetingAudioStore
     private let arbiter: VoiceSessionArbiter
-    private let start: Start
+    private let start: Start?
+    private struct Clip {
+        let source: MeetingAudioExcerpt
+        let recording: MeetingAudioRecordingMetadata
+        let file: AVAudioFile
+        let frames: Range<Int64>
+        var duration: TimeInterval { Double(frames.count) / file.processingFormat.sampleRate }
+    }
+    private var clip: Clip?
+    private(set) var playbackID = UUID()
+    private var elapsed: (() -> TimeInterval)?
+    private var offset: TimeInterval = 0
+    @Published private(set) var interruptedOwner: UUID?
+    var duration: TimeInterval { clip?.duration ?? 0 }
+    var position: TimeInterval { min(duration, offset + max(0, elapsed?() ?? 0)) }
     private var currentID: UUID?
     private var halt: (() -> Void)?
 
     init(store: MeetingAudioStore, arbiter: VoiceSessionArbiter, start: Start? = nil) {
         self.store = store
         self.arbiter = arbiter
-        self.start = start ?? Self.playFile
+        self.start = start
         arbiter.beforeCapture = { [weak self] in self?.stop() }
     }
 
@@ -486,38 +500,100 @@ final class MeetingExcerptPlayer: ObservableObject {
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }
         let (file, frames) = try excerpt.open(in: store, note: note)
+        guard let recording = note.effectiveAudioRecordings.first(where: { $0.id == excerpt.recordingID }) else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        playbackID = UUID()
+        try begin(Clip(source: excerpt, recording: recording, file: file, frames: frames), at: 0, owner: owner)
+    }
+
+    // A delayed seek from an old row cannot start playback or replace another
+    // clip. Reuse the open file rather than resolving a possibly replaced path.
+    func seek(to seconds: TimeInterval, source: MeetingFollowUpSource, index: Int,
+              note: MeetingNote, owner: UUID, playbackID: UUID) throws {
+        guard self.playbackID == playbackID, self.owner == owner, let clip else { return }
+        guard seconds.isFinite, arbiter.activeKind == nil,
+              source.excerpt(at: index, in: note) == clip.source,
+              note.effectiveAudioRecordings.filter({ $0.id == clip.recording.id }) == [clip.recording],
+              store.regularAudioURL(fileName: clip.recording.fileName) != nil else {
+            stop(owner: owner)
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        if seconds >= clip.duration { stop(owner: owner); return }
+        retireOutput()
+        do { try begin(clip, at: max(0, seconds), owner: owner) }
+        catch { stop(owner: owner); throw error }
+    }
+
+    private func begin(_ clip: Clip, at seconds: TimeInterval, owner: UUID) throws {
+        let rate = clip.file.processingFormat.sampleRate
+        let skipped = min(Int64(clip.frames.count) - 1, Int64((seconds * rate).rounded(.down)))
+        let frames = (clip.frames.lowerBound + skipped)..<clip.frames.upperBound
         let id = UUID()
-        halt = try start(file, frames) { [weak self] in
+        let finish: @Sendable (Bool) -> Void = { [weak self] interrupted in
             Task { @MainActor in
                 guard let self, self.currentID == id else { return }
                 self.stop()
+                if interrupted { self.interruptedOwner = owner }
             }
         }
+        if let start {
+            halt = try start(clip.file, frames) { finish(false) }
+        } else {
+            let output = try Self.playFile(clip.file, frames: frames, finished: finish)
+            halt = output.halt
+            elapsed = output.elapsed
+        }
         currentID = id
+        self.clip = clip
+        offset = Double(skipped) / rate
+        interruptedOwner = nil
         self.owner = owner
     }
 
-    func stop(owner: UUID? = nil) {
-        guard owner == nil || self.owner == owner, let halt else { return }
+    private func retireOutput() {
         currentID = nil
-        self.halt = nil
+        let previous = halt
+        halt = nil
+        elapsed = nil
+        previous?()
+    }
+
+    func stop(owner: UUID? = nil) {
+        guard owner == nil || self.owner == owner, self.owner != nil else { return }
+        retireOutput()
+        clip = nil
+        offset = 0
         self.owner = nil
-        halt()
     }
 
     private static func playFile(_ file: AVAudioFile, frames: Range<Int64>,
-                                 finished: @escaping @Sendable () -> Void) throws -> () -> Void {
+                                 finished: @escaping @Sendable (Bool) -> Void) throws
+        -> (halt: () -> Void, elapsed: () -> TimeInterval) {
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
         engine.attach(player)
         engine.connect(player, to: engine.mainMixerNode, format: file.processingFormat)
         try engine.start()
+        let observer = NotificationCenter.default.addObserver(
+            forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
+        ) { _ in finished(true) }
+        guard engine.isRunning else {
+            NotificationCenter.default.removeObserver(observer)
+            engine.stop()
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
         player.scheduleSegment(file, startingFrame: frames.lowerBound, frameCount: AVAudioFrameCount(frames.count),
-                               at: nil, completionCallbackType: .dataPlayedBack) { _ in finished() }
+                               at: nil, completionCallbackType: .dataPlayedBack) { _ in finished(false) }
         player.play()
-        return {
+        return (halt: {
+            NotificationCenter.default.removeObserver(observer)
             player.stop()
             engine.stop()
-        }
+        }, elapsed: {
+            guard let render = player.lastRenderTime, let time = player.playerTime(forNodeTime: render),
+                  time.sampleRate > 0 else { return 0 }
+            return Double(time.sampleTime) / time.sampleRate
+        })
     }
 }

@@ -2381,6 +2381,80 @@ private struct TranscriptRun: Identifiable, Equatable {
     }
 }
 
+private struct MeetingExcerptNavigation: View {
+    @ObservedObject var player: MeetingExcerptPlayer
+    let owner: UUID
+    let source: MeetingFollowUpSource
+    let index: Int
+    let currentNote: () -> MeetingNote?
+    @Binding var feedback: String?
+    @State private var preview: TimeInterval?
+
+    var body: some View {
+        if player.owner == owner, player.duration > 0 {
+            let session = player.playbackID
+            let duration = player.duration
+            TimelineView(.periodic(from: .now, by: 0.25)) { _ in
+                let current = min(duration, preview ?? player.position)
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Button { seek(player.position - 5, session: session) } label: {
+                            Image(systemName: "gobackward.5")
+                        }
+                        .accessibilityLabel("Back five seconds in cited audio")
+                        Slider(value: Binding(get: { current }, set: { preview = $0 }), in: 0...duration,
+                               onEditingChanged: { editing in
+                            if !editing, let preview { seek(preview, session: session) }
+                        })
+                        .accessibilityLabel("Position in cited audio")
+                        .accessibilityValue("\(timestamp(current)) of \(timestamp(duration))")
+                        .accessibilityAdjustableAction { direction in
+                            switch direction {
+                            case .increment: seek(player.position + 1, session: session)
+                            case .decrement: seek(player.position - 1, session: session)
+                            @unknown default: break
+                            }
+                        }
+                        Button { seek(player.position + 5, session: session) } label: {
+                            Image(systemName: "goforward.5")
+                        }
+                        .accessibilityLabel("Forward five seconds in cited audio")
+                    }
+                    Text("\(timestamp(current)) / \(timestamp(duration)) · Cited audio")
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(FlowTheme.textSecondary)
+                }
+                .buttonStyle(.borderless)
+            }
+            .onDisappear { preview = nil }
+        } else if player.interruptedOwner == owner {
+            Text("Audio output changed. Check your output device before playing again.")
+                .font(.caption)
+        }
+    }
+
+    private func timestamp(_ seconds: TimeInterval) -> String {
+        let whole = Int(seconds)
+        return String(format: "%d:%02d", whole / 60, whole % 60)
+    }
+
+    private func seek(_ seconds: TimeInterval, session: UUID) {
+        preview = nil
+        guard player.owner == owner, session == player.playbackID else { return }
+        guard let latest = currentNote() else {
+            player.stop(owner: owner)
+            feedback = "This recording is no longer available."
+            return
+        }
+        do {
+            try player.seek(to: seconds, source: source, index: index, note: latest, owner: owner, playbackID: session)
+            feedback = nil
+        } catch {
+            feedback = "Playback stopped. Check the recording and select the passage again."
+        }
+    }
+}
+
 private struct MeetingFollowUpPanel: View {
     let source: MeetingFollowUpSource
     let note: MeetingNote
@@ -2434,6 +2508,8 @@ private struct MeetingFollowUpPanel: View {
                     .buttonStyle(.borderless)
                     .accessibilityIdentifier("meeting-follow-up-play")
                     .onDisappear { player.stop(owner: playbackOwner) }
+                    MeetingExcerptNavigation(player: player, owner: playbackOwner, source: source,
+                                             index: index, currentNote: currentNote, feedback: $feedback)
                 }
                 let added = combinedDraft.contains(source, index: index)
                 let full = combinedDraft.items.count >= MeetingFollowUpDraft.limit
@@ -2764,6 +2840,10 @@ private struct MeetingFollowUpReview: View {
                                 }
                             }
                             .buttonStyle(.borderless)
+                            if item.source.excerpt(at: item.index, in: note) != nil {
+                                MeetingExcerptNavigation(player: player, owner: item.id, source: item.source,
+                                                         index: item.index, currentNote: currentNote, feedback: $feedback)
+                            }
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
