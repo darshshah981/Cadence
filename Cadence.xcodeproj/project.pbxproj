@@ -110,6 +110,7 @@
 		52B750BF697D13D39165426D /* ShortcutFeedbackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6188633A72AE1BB556989E7 /* ShortcutFeedbackTests.swift */; };
 		541432DC77D74A0DAB846DAB /* AnalyticsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3BD8226A6E492745025CF418 /* AnalyticsService.swift */; };
 		54A92CC0B1038FB507FFEE10 /* ScribeProviderSetupSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A66E30E921DDEF50028694D /* ScribeProviderSetupSession.swift */; };
+		55CCEB3E7931A4F17935F67E /* PermissionFlow in Frameworks */ = {isa = PBXBuildFile; productRef = 3C7BACB08B94F26F53E30C60 /* PermissionFlow */; };
 		565802BC12300CB87A5E4A76 /* quality-corpus-manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = 9AEDC021CB58476A4FB96E92 /* quality-corpus-manifest.json */; };
 		57D9A27567A37330501A631E /* ScribePerformanceRecorder.swift in Sources */ = {isa = PBXBuildFile; fileRef = A5BC0D9C621F7F108D0D5960 /* ScribePerformanceRecorder.swift */; };
 		57F06125EB560A0004973BDA /* MeetingDetectionService.swift in Sources */ = {isa = PBXBuildFile; fileRef = BAAE902E9A7F2F2906C91892 /* MeetingDetectionService.swift */; };
@@ -212,7 +213,7 @@
 		9F5E623D08832765F8ED978B /* CustomGuidanceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0D74A9C9C9D08BF67669B8 /* CustomGuidanceTests.swift */; };
 		9FAE9B6B4D15BAE69A9F8FA7 /* instruction-independent-2026-09-30-p.json in Resources */ = {isa = PBXBuildFile; fileRef = 126D210B00A22422F969F468 /* instruction-independent-2026-09-30-p.json */; };
 		9FF4FC96281540D9441C093A /* ScribeProviderConsentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A99463B7363354D536E247F0 /* ScribeProviderConsentTests.swift */; };
-		A0B10965E26138F42C677BE1 /* PermissionFlow in Frameworks */ = {isa = PBXBuildFile; productRef = 3C7BACB08B94F26F53E30C60 /* PermissionFlow */; };
+		A0B10965E26138F42C677BE1 /* Tokenizers in Frameworks */ = {isa = PBXBuildFile; productRef = 07C2B2A2697070F9EAD0201F /* Tokenizers */; };
 		A1DBAC1B558C7D0A542DCBE0 /* ScribeWritingDirectionParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = B22F4257BE0C060623ED2543 /* ScribeWritingDirectionParser.swift */; };
 		A203048AC3DF24A8AA412D5F /* OnDeviceScribeGeneration.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9E62E1B0EDB35ED893B6260A /* OnDeviceScribeGeneration.swift */; };
 		A39F63A36F95685029B6753B /* DictationCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B84BC5ABABEC140A56D89DD /* DictationCoordinator.swift */; };
@@ -702,7 +703,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				CA7DEBC92273F86FC09DB926 /* WhisperKit in Frameworks */,
-				A0B10965E26138F42C677BE1 /* PermissionFlow in Frameworks */,
+				A0B10965E26138F42C677BE1 /* Tokenizers in Frameworks */,
+				55CCEB3E7931A4F17935F67E /* PermissionFlow in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1156,6 +1158,7 @@
 			name = Cadence;
 			packageProductDependencies = (
 				C989632B526AB096BA7C8AAB /* WhisperKit */,
+				07C2B2A2697070F9EAD0201F /* Tokenizers */,
 				3C7BACB08B94F26F53E30C60 /* PermissionFlow */,
 			);
 			productName = Cadence;
@@ -1229,6 +1232,7 @@
 			packageReferences = (
 				5C74CE7C48A0170B7AFE589C /* XCRemoteSwiftPackageReference "PermissionFlow" */,
 				5AA91E44175587E60289FC93 /* XCRemoteSwiftPackageReference "argmax-oss-swift" */,
+				D95A2C31D2A5D0B9DAA999AF /* XCRemoteSwiftPackageReference "swift-transformers" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = ADFE63F9A7B11522B6C8E81A /* Products */;
@@ -1933,9 +1937,22 @@
 				minimumVersion = 2.7.0;
 			};
 		};
+		D95A2C31D2A5D0B9DAA999AF /* XCRemoteSwiftPackageReference "swift-transformers" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/huggingface/swift-transformers.git";
+			requirement = {
+				kind = exactVersion;
+				version = 1.1.9;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		07C2B2A2697070F9EAD0201F /* Tokenizers */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = D95A2C31D2A5D0B9DAA999AF /* XCRemoteSwiftPackageReference "swift-transformers" */;
+			productName = Tokenizers;
+		};
 		3C7BACB08B94F26F53E30C60 /* PermissionFlow */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 5C74CE7C48A0170B7AFE589C /* XCRemoteSwiftPackageReference "PermissionFlow" */;
