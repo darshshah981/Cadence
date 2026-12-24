@@ -135,8 +135,14 @@ struct ScribeContextServiceTests {
     @Test
     func contextRefreshChecksFieldAgainAfterRestoration() async throws {
         let reader = StubScribeAccessibilityReader(snapshot: .init(target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"), verificationToken: "selected-field"))
-        let service = Self.makeService(reader)
+        let service = Self.makeService(reader, transientControlProcessIdentifier: 99)
         let capture = try service.capture()
+        try await service.restoreTargetForContextRefresh(capture)
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
+        reader.currentSnapshot = .init(
+            target: .init(processIdentifier: 99, bundleIdentifier: "com.darshshah.Cadence.debug"),
+            verificationToken: "review"
+        )
         reader.restoredSnapshotOverride = .init(target: capture.target, verificationToken: "different-field")
         await #expect(throws: ScribeContextError.targetChanged) { try await service.restoreTargetForContextRefresh(capture) }
         service.clear(capture)
@@ -393,6 +399,49 @@ struct ScribeContextServiceTests {
             try await service.insert("Hello\nPrivate note", for: capture)
         }
         #expect(poster.posted == "Hello\n")
+    }
+
+    @Test(arguments: [false, true])
+    func pinnedHandoffWaitsForStableFocusWithoutSleepingTheFullBudget(switchField: Bool) async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "original-field"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        var polls = 0
+        let service = Self.makeService(
+            reader, transientControlProcessIdentifier: 99,
+            insertionFocusSettleDelay: ScribeContextService.defaultInsertionFocusSettleDelay,
+            textInsertion: insertion, frontmostProcessIdentifier: {
+                guard !reader.restoredProcessIdentifiers.isEmpty else { return 99 }
+                polls += 1
+                if polls == 1 { return 99 }
+                if switchField && polls == 3 {
+                    reader.currentSnapshot = .init(target: reader.snapshot.target, verificationToken: "other-field")
+                }
+                return 42
+            }
+        )
+        let capture = try service.capture()
+        reader.currentSnapshot = .init(
+            target: .init(processIdentifier: 99, bundleIdentifier: "com.darshshah.Cadence.debug"),
+            verificationToken: "review"
+        )
+        let start = ContinuousClock.now
+        if switchField {
+            await #expect(throws: ScribeContextError.targetChanged) {
+                try await service.insert("Draft", for: capture)
+            }
+            #expect(insertion.insertedTexts.isEmpty)
+        } else {
+            #expect(try await service.insert("Draft", for: capture))
+            let elapsed = start.duration(to: .now)
+            print("Simulated pinned editor handoff: \(elapsed)")
+            #expect(elapsed < .milliseconds(250))
+            #expect(insertion.insertedTexts == ["Draft"])
+        }
+        #expect(reader.currentFocusReadCount >= 3)
+        #expect(reader.restoredProcessIdentifiers == [42])
     }
 
     @Test

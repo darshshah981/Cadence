@@ -547,3 +547,25 @@ preference and two-minute original-word recovery window still apply.
 
 The headless test `spokenCorrectionsAreOptInAndCannotTriggerShortcuts` checks
 both settings against the same simulated recording and verifies the recovery input.
+
+### Returning keyboard focus from Compose
+
+For an editor with a pinned Accessibility field, Insert and explicit selection
+refresh skip activation if the original field already has foreground focus.
+Otherwise Cadence restores focus once. During the existing 500 ms handoff
+budget it checks the foreground process every 16 ms. Once the original app
+is active, Cadence checks the process identity, window and field token, and
+recognition signature. An early handoff requires the same target again after
+another 16 ms. A different field or unrelated foreground app stops the action.
+The final checks still run when the budget expires. Accessibility calls and
+scheduling can extend elapsed time. The application-only route retains the
+fixed delay because it lacks the field identity needed for early confirmation.
+
+Run the headless filter `pinnedHandoffWaitsForStableFocusWithoutSleepingTheFullBudget`.
+The fake foreground still reports Cadence on the first poll and the captured
+editor on the second. In one Debug run the stable handoff through simulated
+insertion took 37.7 ms. The earlier implementation always requested a 500 ms
+sleep after activation. When the field changed between observations, the fake
+editor received no text and focus restoration was attempted just once.
+This check uses no live application, Accessibility queries or key events.
+Actual editor readiness and insertion latency still require supervised testing.

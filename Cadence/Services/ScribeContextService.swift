@@ -349,15 +349,53 @@ final class ScribeContextService: ScribeContextServing {
     /// promote application-only insertion authority into source-reading access,
     /// retarget another editor, read content, or emit insertion events.
     func restoreTargetForContextRefresh(_ capture: ScribeContextSnapshot) async throws {
-        guard try verifyTarget(for: capture, allowingTransientControlFocus: true),
-              activeCaptures[capture.id]?.mode == .accessibilityElement else {
-            throw ScribeContextError.unsupportedSelection
+        let (active, focused) = try verifyInsertionAuthority(for: capture)
+        guard active.mode == .accessibilityElement else { throw ScribeContextError.unsupportedSelection }
+        try await ensurePinnedFocus(capture, alreadyFocused: focused)
+    }
+
+    /// Restore once. Only two observations of the same pinned field across a
+    /// scheduling interval can end the handoff early. A different editor is
+    /// never a reason to activate the old one again.
+    private func ensurePinnedFocus(_ capture: ScribeContextSnapshot, alreadyFocused: Bool) async throws {
+        let pid = capture.target.processIdentifier
+        let foreground = frontmostProcessIdentifier()
+        guard foreground == pid || foreground == transientControlProcessIdentifier else {
+            throw ScribeContextError.targetChanged
         }
         try Task.checkCancellation()
-        try reader.restorePinnedTargetFocus(processIdentifier: capture.target.processIdentifier)
-        try await Task.sleep(for: insertionFocusSettleDelay)
+        if !alreadyFocused || foreground != pid {
+            try reader.restorePinnedTargetFocus(processIdentifier: pid)
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: insertionFocusSettleDelay)
+            let interval = Duration.milliseconds(16)
+            while clock.now < deadline {
+                try Task.checkCancellation()
+                guard activeCaptures[capture.id]?.verificationToken == capture.verificationToken else {
+                    throw ScribeContextError.captureCleared
+                }
+                guard reader.isTrusted else { throw ScribeContextError.accessibilityDenied }
+                let front = frontmostProcessIdentifier()
+                guard front == pid || front == transientControlProcessIdentifier else {
+                    throw ScribeContextError.targetChanged
+                }
+                if front == pid {
+                    do {
+                        if try verifyInsertionAuthority(for: capture).alreadyFocused {
+                            try await clock.sleep(for: interval)
+                            break
+                        }
+                    } catch ScribeContextError.noFocusedTarget {
+                        // WindowServer can report activation before AX has a field.
+                    }
+                }
+                try await clock.sleep(until: min(deadline, clock.now.advanced(by: interval)))
+            }
+        }
         try Task.checkCancellation()
-        guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
+        guard frontmostProcessIdentifier() == pid,
+              try verifyInsertionAuthority(for: capture).alreadyFocused,
+              frontmostProcessIdentifier() == pid else { throw ScribeContextError.targetChanged }
     }
 
     private func verifyTarget(
@@ -435,35 +473,7 @@ final class ScribeContextService: ScribeContextServing {
             return true
         }
         let targetPID = capture.target.processIdentifier
-        let foreground = frontmostProcessIdentifier()
-        guard foreground == targetPID || foreground == transientControlProcessIdentifier else {
-            throw ScribeContextError.targetChanged
-        }
-        // An exact AX match in the foreground app needs no activation. A
-        // handoff from Cadence still needs time for the editor to take focus.
-        if !alreadyFocused || foreground != targetPID {
-            // Restore once. Reasserting focus after the wait could undo a
-            // deliberate move to another field in the same application.
-            try reader.restorePinnedTargetFocus(processIdentifier: targetPID)
-            try await Task.sleep(for: insertionFocusSettleDelay)
-            try Task.checkCancellation()
-            guard activeCaptures[capture.id]?.verificationToken == capture.verificationToken else {
-                throw ScribeContextError.captureCleared
-            }
-            guard processAuthority.verify(activeCapture.runtimeIdentity) else {
-                throw ScribeContextError.targetChanged
-            }
-            guard frontmostProcessIdentifier() == targetPID else {
-                throw ScribeContextError.targetChanged
-            }
-        }
-        let restoredFocus = try reader.readCurrentFocusSnapshot()
-        guard restoredFocus.target == capture.target,
-              restoredFocus.verificationToken == capture.verificationToken,
-              restoredFocus.recognitionSignature == capture.recognitionSignature,
-              processAuthority.verify(activeCapture.runtimeIdentity) else {
-            throw ScribeContextError.targetChanged
-        }
+        try await ensurePinnedFocus(capture, alreadyFocused: alreadyFocused)
         try validateCapability(for: capture.applicationTarget)
 
         if let preflight {
