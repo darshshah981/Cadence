@@ -11,6 +11,41 @@ protocol SpeechInterruptionObserving: AnyObject {
     func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void)
 }
 
+/// One gate per capture. Buffered audio protects the start of a word,
+/// but only live frames should drive the meter and preview pause timer.
+final class SpeechOnsetGate {
+    private static let threshold = 0.008
+    private static let capacity = 6
+    private var pending: [(AudioChunk, Double)] = []
+    private(set) var firstAudioUptime: UInt64?
+    private(set) var firstSignalUptime: UInt64?
+    private(set) var speechFrames = 0
+
+    init() { pending.reserveCapacity(Self.capacity) }
+
+    func accept(_ chunk: AudioChunk, level: Double, emit: (AudioChunk, Double) -> Void) {
+        guard chunk.frameCount > 0 else { return }
+        if firstSignalUptime == nil {
+            if firstAudioUptime == nil { firstAudioUptime = DispatchTime.now().uptimeNanoseconds }
+            guard level >= Self.threshold else {
+                var buffered = chunk
+                buffered.isPreroll = true
+                if pending.count == Self.capacity { pending.removeFirst() }
+                pending.append((buffered, level))
+                return
+            }
+            firstSignalUptime = DispatchTime.now().uptimeNanoseconds
+            for (prior, priorLevel) in pending {
+                speechFrames += prior.frameCount
+                emit(prior, priorLevel)
+            }
+            pending.removeAll(keepingCapacity: true)
+        }
+        if level >= Self.threshold { speechFrames += chunk.frameCount }
+        emit(chunk, level)
+    }
+}
+
 final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObserving {
     private var configurationObserver: NSObjectProtocol?
     private var interruption: (@Sendable () -> Void)?
@@ -28,9 +63,6 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
     }
 
-    private static let speechLevelThreshold = 0.008
-    private static let prerollChunkLimit = 6
-
     private let engine = AVAudioEngine()
     private var converter: AVAudioConverter?
     private let targetFormat = AVAudioFormat(
@@ -41,21 +73,17 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
     )!
     private var startDate: Date?
     private var totalFrames = 0
-    private var speechFrames = 0
     private var currentSampleRate = 16_000.0
-    private var speechDetected = false
     private var peakLevel = 0.0
-    private var prerollChunks = [AudioChunk]()
+    private var onset = SpeechOnsetGate()
 
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
         let inputNode = engine.inputNode
 
         stopEngineIfNeeded()
         totalFrames = 0
-        speechFrames = 0
-        speechDetected = false
         peakLevel = 0
-        prerollChunks.removeAll(keepingCapacity: true)
+        let gate = onset
         startDate = Date()
 
         let inputFormat = inputNode.outputFormat(forBus: 0)
@@ -76,26 +104,7 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
             self.peakLevel = max(self.peakLevel, level)
             self.totalFrames += chunk.frameCount
 
-            if level >= Self.speechLevelThreshold {
-                if !self.speechDetected {
-                    self.speechDetected = true
-                    for prerollChunk in self.prerollChunks {
-                        chunkHandler(prerollChunk, level)
-                        self.speechFrames += prerollChunk.frameCount
-                    }
-                    self.prerollChunks.removeAll(keepingCapacity: true)
-                }
-
-                self.speechFrames += chunk.frameCount
-                chunkHandler(chunk, level)
-            } else if self.speechDetected {
-                chunkHandler(chunk, level)
-            } else {
-                self.prerollChunks.append(chunk)
-                if self.prerollChunks.count > Self.prerollChunkLimit {
-                    self.prerollChunks.removeFirst(self.prerollChunks.count - Self.prerollChunkLimit)
-                }
-            }
+            gate.accept(chunk, level: level, emit: chunkHandler)
         }
 
         engine.prepare()
@@ -108,15 +117,18 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
     func stopCapture() -> AudioCaptureSessionMetrics {
         if let interruption, !engine.isRunning { interruption() }
         let duration = Date().timeIntervalSince(startDate ?? Date())
+        let gate = onset
         stopEngineIfNeeded()
 
         return AudioCaptureSessionMetrics(
             duration: duration,
             frameCount: totalFrames,
             sampleRate: currentSampleRate,
-            speechDetected: speechDetected,
-            speechFrameCount: speechFrames,
-            peakLevel: peakLevel
+            speechDetected: gate.firstSignalUptime != nil,
+            speechFrameCount: gate.speechFrames,
+            peakLevel: peakLevel,
+            firstAudioUptime: gate.firstAudioUptime,
+            firstSignalUptime: gate.firstSignalUptime
         )
     }
 
@@ -128,7 +140,7 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
         interruption = nil
         engine.inputNode.removeTap(onBus: 0)
         converter = nil
-        prerollChunks.removeAll(keepingCapacity: true)
+        onset = SpeechOnsetGate()
         if engine.isRunning {
             engine.stop()
         }
@@ -235,7 +247,7 @@ final class SpeechAudioStream {
             do {
                 for try await frame in stream {
                     guard !Task.isCancelled else { return false }
-                    onFrame(frame.chunk, frame.level)
+                    if !frame.chunk.isPreroll { onFrame(frame.chunk, frame.level) }
                     await engine.appendAudio(frame.chunk)
                 }
                 return !Task.isCancelled

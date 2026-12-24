@@ -157,15 +157,32 @@ struct DictationStopTiming: Sendable {
 
     var outcome: Outcome = .cancelled
     var readyShortRecording = false
+    var captureStarted: UInt64?
+    var firstAudio: UInt64?
+    var signalToMeter: UInt64?
+
+    mutating func recordStartup(accepted: UInt64, started: UInt64, meter: UInt64?,
+                                metrics: AudioCaptureSessionMetrics) {
+        if started >= accepted { captureStarted = started - accepted }
+        if let first = metrics.firstAudioUptime, first >= accepted { firstAudio = first - accepted }
+        if let signal = metrics.firstSignalUptime, let meter, meter >= signal {
+            signalToMeter = meter - signal
+        }
+    }
+
     var transcript: UInt64?
     var deliveryStart: UInt64?
     var delivered: UInt64?
 
     enum Interval: CaseIterable {
+        case captureStarted, firstAudio, signalToMeter
         case transcription, preparation, delivery, stopToCursor, readyShortStopToCursor
 
         func duration(in sample: DictationStopTiming) -> UInt64? {
             switch self {
+            case .captureStarted: return sample.captureStarted
+            case .firstAudio: return sample.firstAudio
+            case .signalToMeter: return sample.signalToMeter
             case .transcription:
                 return sample.transcript
             case .preparation:

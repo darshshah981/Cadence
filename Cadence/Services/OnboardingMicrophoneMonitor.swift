@@ -40,8 +40,8 @@ final class OnboardingMicrophoneMonitor: ObservableObject {
                     }
                 }
             }
-            try captureService.startCapture { [continuation] _, level in
-                continuation.yield(level)
+            try captureService.startCapture { [continuation] chunk, level in
+                if !chunk.isPreroll { continuation.yield(level) }
             }
             isListening = true
             errorMessage = nil

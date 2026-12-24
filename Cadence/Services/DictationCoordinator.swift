@@ -126,6 +126,7 @@ final class DictationCoordinator {
     }
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
+    private var startup: (accepted: UInt64, started: UInt64, meter: UInt64?)?
     private var latestAudioLevel = 0.0
     private var latestWaveformLevels = Array(repeating: 0.0, count: 16)
     private var waveformSensitivity: Double
@@ -136,6 +137,7 @@ final class DictationCoordinator {
         didSet {
             if oldValue != activeSessionID {
                 discardVocabulary()
+                startup = nil
                 shortcutPreparation = nil
             }
         }
@@ -394,6 +396,7 @@ final class DictationCoordinator {
         }
 
         guard startingMode == nil else { return }
+        let accepted = DispatchTime.now().uptimeNanoseconds
         startingMode = triggerMode
         stoppedDuringStartup = false
         let sessionID = Self.makeAnalyticsSessionID()
@@ -508,6 +511,9 @@ final class DictationCoordinator {
                     waveformLevels: self.latestWaveformLevels,
                     showsSubtitle: !self.latestPreview.composedText.isEmpty
                 )
+                if self.startup?.meter == nil {
+                    self.startup?.meter = DispatchTime.now().uptimeNanoseconds
+                }
             }
             audioStream = audio
             do {
@@ -531,6 +537,7 @@ final class DictationCoordinator {
                 throw error
             }
 
+            startup = (accepted, DispatchTime.now().uptimeNanoseconds, nil)
             sessionStartedAt = Date()
             firstPreviewTracked = false
             startingSessionID = nil
@@ -598,6 +605,10 @@ final class DictationCoordinator {
         )
 
         let metrics = audioCaptureService.stopCapture()
+        if let startup {
+            timing.recordStartup(accepted: startup.accepted, started: startup.started,
+                                 meter: startup.meter, metrics: metrics)
+        }
         let releasePreview = latestPreview
         let speechDuration = metrics.sampleRate > 0
             ? Double(metrics.speechFrameCount) / metrics.sampleRate

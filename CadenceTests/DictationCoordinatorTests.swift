@@ -238,6 +238,39 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func firstSignalDrivesOneMeterUpdateAndKeepsSixQuietBuffers() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation()
+        let receive = try #require(fixture.audio.handler)
+        var levels = [Double]()
+        fixture.coordinator.onHUDChange = { state in
+            if case .recording = state.visualState { levels.append(state.level) }
+        }
+        let gate = SpeechOnsetGate()
+        for index in 1...8 {
+            gate.accept(.init(samples: [Float(index)], frameCount: 1, sampleRate: 16_000),
+                        level: 0.001, emit: receive)
+        }
+        #expect(gate.firstAudioUptime != nil && gate.firstSignalUptime == nil)
+        gate.accept(.init(samples: [9], frameCount: 1, sampleRate: 16_000), level: 0.65, emit: receive)
+        fixture.audio.firstAudioUptime = gate.firstAudioUptime
+        fixture.audio.firstSignalUptime = gate.firstSignalUptime
+        let deadline = ContinuousClock.now + .seconds(2)
+        while fixture.engine.samples.count < 7, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        #expect(levels == [0.65])
+        #expect(gate.speechFrames == 7)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [3, 4, 5, 6, 7, 8, 9])
+        let report = fixture.coordinator.timingBuffer
+        let started = try #require(report.timing(for: .captureStarted).p50Nanoseconds)
+        let first = try #require(report.timing(for: .firstAudio).p50Nanoseconds)
+        #expect(first >= started)
+        #expect(report.timing(for: .signalToMeter).sampleCount == 1)
+    }
+
+    @Test
     func dictationStopReportSeparatesCursorEvidenceFromOtherOutcomes() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Ready 🚀")
         fixture.audio.duration = 5
@@ -2036,6 +2069,8 @@ private final class DictationPermissionsFake: DictationPermissionsServing {
 }
 
 private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionObserving {
+    var firstAudioUptime: UInt64?
+    var firstSignalUptime: UInt64?
     var duration: TimeInterval = 1
     var interrupt: (@Sendable () -> Void)?
     func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
@@ -2055,7 +2090,9 @@ private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionO
     func stopCapture() -> AudioCaptureSessionMetrics {
         stopCount += 1
         let frames = Int(duration * 16_000)
-        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: true, speechFrameCount: frames, peakLevel: 0.5)
+        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: true,
+                     speechFrameCount: frames, peakLevel: 0.5, firstAudioUptime: firstAudioUptime,
+                     firstSignalUptime: firstSignalUptime)
     }
 }
 

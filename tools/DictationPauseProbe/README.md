@@ -240,3 +240,21 @@ text using synthetic inputs. They do not measure latency with a live model.
 nice -n 15 bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel \
   --filter 'spellingEditReusesAudioAndKeepsAnInFlightFinal|newSpeechOrChangedConfigurationForcesAFullPass|provisionalPreviewCannotReplaceTheFinalCorrection'
 ```
+
+### First live level and buffered audio
+
+Previously the first above-threshold level was sent once for each retained
+quiet buffer and again for the live buffer. Cadence now tags the quiet
+lead-in inside the active recording, carries the actual level of each buffer
+and skips historical meter events in Dictation, Compose and onboarding.
+The recognizer still receives the last six quiet buffers in order, followed
+by the live signal. No audio is collected before activation.
+
+The headless filter `firstSignalDrivesOneMeterUpdateAndKeepsSixQuietBuffers`
+sends eight quiet buffers and one live buffer through the production gate
+and dictation stream with a fake recognizer. The decoder received buffers
+3–9 and the meter received one live level. The previous loop would have
+requested seven updates at that level. This verifies event counts, without
+measuring AVAudioEngine startup, a hardware route or display timing.
+The [local timing report](../../docs/privacy.md#dictation-speed-on-this-mac)
+records separate capture, first audio and waveform request intervals.

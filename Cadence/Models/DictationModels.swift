@@ -104,6 +104,7 @@ struct DictationQuickTapGesture: Equatable, Sendable {
 }
 
 struct AudioChunk: Sendable {
+    var isPreroll = false
     let samples: [Float]
     let frameCount: Int
     let sampleRate: Double
@@ -629,6 +630,8 @@ struct AudioCaptureSessionMetrics: Sendable {
     let speechDetected: Bool
     let speechFrameCount: Int
     let peakLevel: Double
+    var firstAudioUptime: UInt64?
+    var firstSignalUptime: UInt64?
 }
 
 /// Offsets refer to cleaned transcript text. No parallel copy of the transcript

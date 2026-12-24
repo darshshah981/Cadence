@@ -709,8 +709,18 @@ contains no audio, words, app names, session IDs or wall-clock times. It
 stays out of exports and analytics. Existing analytics settings still
 govern the separate dictation events.
 
-The first two rows include attempts that reached each milestone even if
-delivery later failed. Cursor rows require observed progress to the expected
+Start timing begins when the coordinator accepts a request, after shortcut
+recognition. The capture row ends when capture startup returns. The first
+audio row ends when the first nonempty converted buffer reaches the level
+gate, even if it contains only quiet input. These events can arrive in either
+order. First signal to meter measures the time from crossing the level
+threshold to submitting the first live waveform update. The threshold can
+also detect noise. This excludes display rendering and physical key travel.
+Only elapsed differences enter the report. A missing measurement contributes
+no sample to its row.
+
+Startup and transcript rows include attempts that reached each milestone
+even if delivery later failed. Cursor rows require observed progress to the expected
 position in the original field. They exclude unverified typing, clipboard
 copies, command-only results, failures and cancellations. A cursor movement
 cannot prove that every character arrived. P95 appears at 20 samples per row.
