@@ -423,3 +423,13 @@ In Home or Dictation history, open the text of an entry to read it in the main w
 The first search match is emphasized in each matching section. When only the original Compose request matches, it appears first. The explicit **Copy composed text** control still uses the draft. The history list stays mounted behind the reader with input and accessibility disabled. Back returns to the same list while its contents are unchanged. A new recording or delivery update invalidates stale search results.
 
 The synthetic archive check above verifies section order, Unicode matching, full text and the final copy source with a simulated pasteboard. For a supervised UI check, search for a late phrase, open the row, select part of the text and go back. Check the search state, scroll position, keyboard focus and VoiceOver order. Check that opening alone leaves the clipboard unchanged. These interactions require a separate desktop session.
+
+### History updates on the insertion path
+
+Dictation saves the transcript before typing. A delivery notice can require a second save. Previously both operations encoded the whole history on the main actor. A separate append-only journal could avoid large writes but would introduce another store of private text and require replay, cleanup and downgrade handling. The current design keeps the same JSON array and preferences key.
+
+The archive reuses the encoded array after decoding it successfully. Prepending encodes one record and copies the existing suffix. Updating that new head uses the byte offset recorded when it was encoded. No part of a transcript is parsed to infer the boundary. Moving or annotating an older entry rebuilds the array. A previously unreadable archive is left untouched. In that case new entries remain in memory for the current session and the history screen advises exporting them before quitting. Rollback requires no format conversion.
+
+Run the dictation-only runner with `--filter incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates`. In one Debug run, preparing both snapshots for 5,001 synthetic entries took 25.20 ms with full encoding and 0.23 ms with incremental encoding. The resulting archive was 632,960 bytes. The check decoded the initial and updated snapshots, compared the records, reopened an older Compose update and checked that malformed input was protected.
+
+These timings exclude preferences writes, disk flush, SwiftUI updates and text insertion. The complete serialized array remains in memory alongside decoded items and each save still copies and submits a full blob. Memory and preferences write cost therefore continue to grow with history length.

@@ -162,9 +162,11 @@ final class AppModel: ObservableObject {
     @Published private var dictationOriginal: DictationOriginal?
     private var originalExpiry: Task<Void, Never>?
     private(set) var transcriptHistoryRevision = UUID()
-    @Published private(set) var transcriptHistory: [TranscriptHistoryItem] {
+    @Published private var historyArchive: TranscriptHistoryArchive {
         didSet { transcriptHistoryRevision = UUID() }
     }
+    var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
+    var historySavingUnavailable: Bool { historyArchive.unreadable }
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
@@ -371,7 +373,12 @@ final class AppModel: ObservableObject {
         self.holdToTalkBinding = initialHoldBinding
         self.tapToStartStopBinding = initialTapBinding
         self.scribeBinding = initialScribeBinding
-        self.transcriptHistory = AppModel.loadTranscriptHistory(defaults: defaults)
+        let storedHistory = defaults.object(forKey: PreferenceKey.transcriptHistory)
+        if let storedHistory, !(storedHistory is Data) {
+            self.historyArchive = TranscriptHistoryArchive(items: [], unreadable: true)
+        } else {
+            self.historyArchive = TranscriptHistoryArchive(data: storedHistory as? Data)
+        }
         let meetingStore = AppModel.makeMeetingStore()
         let meetingAudioStore = AppModel.makeMeetingAudioStore()
         self.meetingStore = meetingStore
@@ -2781,7 +2788,7 @@ final class AppModel: ObservableObject {
             guard let self, let index = self.transcriptHistory.firstIndex(where: {
                 $0.analyticsSessionID == sessionID && !$0.isComposeResult
             }) else { return }
-            self.transcriptHistory[index].deliveryNotice = notice
+            self.historyArchive.annotate(at: index, notice: notice)
             self.persistTranscriptHistory()
         }
 
@@ -5191,7 +5198,7 @@ final class AppModel: ObservableObject {
                 width: width
             )
         case .history:
-            transcriptHistory = ScribeLaunchFixtures.transcriptHistory
+            historyArchive = TranscriptHistoryArchive(items: ScribeLaunchFixtures.transcriptHistory)
         case .setup, .settings:
             break
         }
@@ -5315,7 +5322,7 @@ final class AppModel: ObservableObject {
             ]
         )
         trackFirstSuccessfulDictationIfNeeded(item: item, wordCount: wordCount)
-        transcriptHistory = TranscriptHistoryPolicy.inserting(item, into: transcriptHistory)
+        historyArchive.prepend(item)
         replaceOriginalWords(with: DictationOriginal(recognized: recognized, item: item))
         lastTrackedCorrectionTranscriptID = nil
         lastTrackedCorrectionSessionID = nil
@@ -5328,7 +5335,7 @@ final class AppModel: ObservableObject {
             for: draft,
             existing: transcriptHistory
         ) else { return }
-        transcriptHistory = TranscriptHistoryPolicy.upserting(item, into: transcriptHistory)
+        historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory()
         refreshHUDCanCopyLast()
@@ -6089,7 +6096,7 @@ final class AppModel: ObservableObject {
     }
 
     private func persistTranscriptHistory() {
-        guard let data = try? JSONEncoder().encode(transcriptHistory) else { return }
+        guard let data = historyArchive.data else { return }
         defaults.set(data, forKey: PreferenceKey.transcriptHistory)
     }
 
@@ -6262,14 +6269,6 @@ final class AppModel: ObservableObject {
         scribe: HotkeyBinding
     ) -> [HotkeyBinding] {
         [hold, tap, scribe]
-    }
-
-    private static func loadTranscriptHistory(defaults: UserDefaults) -> [TranscriptHistoryItem] {
-        guard let data = defaults.data(forKey: PreferenceKey.transcriptHistory),
-              let history = try? JSONDecoder().decode([TranscriptHistoryItem].self, from: data) else {
-            return []
-        }
-        return history
     }
 
     private static func countBucket(_ count: Int) -> String {

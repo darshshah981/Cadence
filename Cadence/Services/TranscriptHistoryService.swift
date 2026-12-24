@@ -1,5 +1,87 @@
 import Foundation
 
+/// Keeps the existing JSON array format. Only bytes from a successfully
+/// decoded array or our own encoder can become the unchanged suffix.
+struct TranscriptHistoryArchive {
+    private(set) var items: [TranscriptHistoryItem]
+    private(set) var data: Data?
+    let unreadable: Bool
+    private var headEnd: Int?
+
+    init(data: Data?) {
+        guard let data else {
+            self.init(items: [])
+            return
+        }
+        let decoded = try? JSONDecoder().decode([TranscriptHistoryItem].self, from: data)
+        self.init(items: decoded ?? [], unreadable: decoded == nil)
+        // Alternate encodings and padded documents take the full encode path.
+        if decoded != nil, data.first == UInt8(ascii: "["), data.last == UInt8(ascii: "]"), !data.contains(0) {
+            self.data = data
+        }
+    }
+
+    init(items: [TranscriptHistoryItem], unreadable: Bool = false) {
+        self.items = items
+        self.unreadable = unreadable
+    }
+
+    mutating func prepend(_ item: TranscriptHistoryItem) {
+        items.insert(item, at: 0)
+        encodeHead(replacing: false)
+    }
+
+    mutating func upsert(_ item: TranscriptHistoryItem) {
+        guard let index = items.firstIndex(where: { $0.id == item.id }) else {
+            prepend(item)
+            return
+        }
+        if index == 0 {
+            items[0] = item
+            encodeHead(replacing: true)
+        } else {
+            items = TranscriptHistoryPolicy.upserting(item, into: items)
+            rebuild()
+        }
+    }
+
+    mutating func annotate(at index: Int, notice: DictationDeliveryNotice) {
+        items[index].deliveryNotice = notice
+        if index == 0 { encodeHead(replacing: true) } else { rebuild() }
+    }
+
+    private mutating func encodeHead(replacing: Bool) {
+        guard !unreadable else { return }
+        guard let data, !replacing || headEnd != nil,
+              let entry = try? JSONEncoder().encode(items[0]) else {
+            rebuild()
+            return
+        }
+        var next = Data()
+        next.reserveCapacity(data.count + entry.count + 1)
+        next.append(UInt8(ascii: "["))
+        next.append(entry)
+        let end = next.count
+        if items.count == 1 {
+            next.append(UInt8(ascii: "]"))
+        } else if replacing, let headEnd {
+            // The known boundary precedes the comma after our last entry.
+            next.append(data.dropFirst(headEnd))
+        } else {
+            next.append(UInt8(ascii: ","))
+            next.append(data.dropFirst())
+        }
+        self.data = next
+        headEnd = end
+    }
+
+    private mutating func rebuild() {
+        headEnd = nil
+        guard !unreadable else { return }
+        data = try? JSONEncoder().encode(items)
+    }
+}
+
 enum TranscriptHistoryPolicy {
     static let initialPreviewCount = 20
     static let expandedPreviewCount = 100

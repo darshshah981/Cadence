@@ -5,6 +5,54 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func incrementalHistoryPreservesLegacyEntriesAndDeliveryUpdates() throws {
+        let encoder = JSONEncoder()
+        let decoder = JSONDecoder()
+        let existing = (0..<5_000).map {
+            TranscriptHistoryItem(text: "Weekly update \($0) — review [Thursday], then Friday.",
+                                  createdAt: Date(timeIntervalSinceReferenceDate: Double($0)))
+        }
+        let legacy = try encoder.encode(existing)
+        var archive = TranscriptHistoryArchive(data: legacy)
+        let item = TranscriptHistoryItem(text: "Review ],[ \"quoted\"\nZoë 🚀", analyticsSessionID: "new")
+        let clock = ContinuousClock()
+        let baselineStart = clock.now
+        var expected = TranscriptHistoryPolicy.inserting(item, into: existing)
+        let firstWrite = try encoder.encode(expected)
+        expected[0].deliveryNotice = .checkEditor
+        let secondWrite = try encoder.encode(expected)
+        let baselineTime = baselineStart.duration(to: clock.now)
+
+        let start = clock.now
+        archive.prepend(item)
+        let inserted = archive.data
+        archive.annotate(at: 0, notice: .checkEditor)
+        let updated = archive.data
+        let elapsed = start.duration(to: clock.now)
+        print("Synthetic history entries=\(archive.items.count) bytes=\(secondWrite.count) full=\(baselineTime) incremental=\(elapsed)")
+        let before = try decoder.decode([TranscriptHistoryItem].self, from: #require(inserted))
+        let after = try decoder.decode([TranscriptHistoryItem].self, from: #require(updated))
+        let initial = try decoder.decode([TranscriptHistoryItem].self, from: firstWrite)
+        #expect(before == initial)
+        #expect(after == expected)
+        #expect(after == archive.items)
+
+        let draft = TranscriptHistoryItem(id: existing[24].id, text: "Updated draft", composeOriginalText: "Original request")
+        archive.upsert(draft)
+        archive.annotate(at: 1, notice: .returnSkipped)
+        let reloaded = TranscriptHistoryArchive(data: archive.data)
+        #expect(reloaded.items == archive.items)
+        #expect(reloaded.items.count == existing.count + 1)
+        #expect(reloaded.items.first == draft)
+        #expect(reloaded.items[1].deliveryNotice == .returnSkipped)
+
+        var damaged = TranscriptHistoryArchive(data: Data("[broken".utf8))
+        damaged.prepend(item)
+        #expect(damaged.unreadable && damaged.data == nil)
+        #expect(damaged.items == [item])
+    }
+
+    @Test
     func searchFindsRecoverableWordsAndOriginalComposeRequestsBeyondThePreview() throws {
         var archive = (0..<5_000).map {
             TranscriptHistoryItem(text: "Update \($0) on the delivery schedule for next Tuesday.")

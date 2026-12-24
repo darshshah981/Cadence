@@ -964,6 +964,12 @@ private struct StenoSpeechHistoryContent: View {
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
                 }
+                if appModel.historySavingUnavailable {
+                    Label("Saved history could not be read. New entries are available until you quit. Export them to keep a copy.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !appModel.transcriptHistory.isEmpty || request.isActive { searchControls }
             }
             .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .leading)
