@@ -4,6 +4,36 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test
+    func searchFindsRecoverableWordsAndOriginalComposeRequestsBeyondThePreview() throws {
+        var archive = (0..<5_000).map {
+            TranscriptHistoryItem(text: "Update \($0) on the delivery schedule for next Tuesday.")
+        }
+        let draft = TranscriptHistoryItem(text: "Meet at noon.", composeOriginalText: "Ask Zoë to meet at noon.")
+        var interrupted = TranscriptHistoryItem(text: String(repeating: "Earlier words ", count: 24) + "Call Zoë")
+        interrupted.deliveryNotice = .interrupted
+        var clipboard = TranscriptHistoryItem(text: "Send Zoë the notes")
+        clipboard.deliveryNotice = .clipboardOnly
+        archive.append(contentsOf: [draft, interrupted, clipboard])
+        let revision = UUID()
+        let search = TranscriptHistorySearch(text: "ZOE", scope: .all, revision: revision)
+        let start = ContinuousClock.now
+        let matches = try search.find(in: archive)
+        let elapsed = start.duration(to: .now)
+        print("Synthetic history search entries=\(archive.count) elapsed=\(elapsed)")
+        #expect(matches.map(\.id) == [draft.id, interrupted.id, clipboard.id])
+        let first = try #require(matches.first)
+        #expect(first.inOriginal)
+        #expect(first.excerpt?.contains("Zoë") == true)
+        #expect(first.item.text == "Meet at noon.")
+        let review = TranscriptHistorySearch(text: "zoe", scope: .review, revision: revision)
+        let recovered = try review.find(in: archive)
+        #expect(recovered.map(\.id) == [interrupted.id])
+        #expect(recovered.first?.excerpt?.hasSuffix("Call Zoë") == true)
+        #expect(recovered.first?.item.text == interrupted.text)
+    }
+
+
     @Test(arguments: [true, false])
     func editorCannotRewindBehindAcknowledgedProgress(betweenBatches: Bool) async throws {
         var observations = [NSRange(location: 4, length: 0)]

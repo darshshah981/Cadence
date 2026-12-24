@@ -84,3 +84,62 @@ enum TranscriptHistoryMarkdownFormatter {
         return sections.joined(separator: "\n") + "\n"
     }
 }
+
+/// An in-memory search over existing history. No persistent index or provider.
+struct TranscriptHistorySearch: Hashable, Sendable {
+    enum Scope: String, CaseIterable, Sendable {
+        case all = "All entries"
+        case review = "Needs review"
+        case clipboard = "Clipboard only"
+        case compose = "Compose"
+
+        func includes(_ item: TranscriptHistoryItem) -> Bool {
+            switch self {
+            case .all: return true
+            case .compose: return item.isComposeResult
+            case .clipboard: return item.deliveryNotice == .clipboardOnly
+            case .review:
+                guard let notice = item.deliveryNotice else { return false }
+                return notice != .clipboardOnly
+            }
+        }
+    }
+
+    struct Match: Identifiable, Sendable {
+        let item: TranscriptHistoryItem
+        let excerpt: String?
+        let inOriginal: Bool
+        var id: UUID { item.id }
+    }
+
+    let text: String
+    let scope: Scope
+    let revision: UUID
+
+    var isActive: Bool { !text.isEmpty || scope != .all }
+
+    func find(in history: [TranscriptHistoryItem]) throws -> [Match] {
+        var results = [Match]()
+        for item in history {
+            try Task.checkCancellation()
+            guard scope.includes(item) else { continue }
+            if text.isEmpty {
+                results.append(.init(item: item, excerpt: nil, inOriginal: false))
+            } else if let excerpt = excerpt(in: item.text) {
+                results.append(.init(item: item, excerpt: excerpt, inOriginal: false))
+            } else if let original = item.composeOriginalText, let excerpt = excerpt(in: original) {
+                results.append(.init(item: item, excerpt: excerpt, inOriginal: true))
+            }
+        }
+        return results
+    }
+
+    private func excerpt(in content: String) -> String? {
+        guard let hit = content.range(of: text, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
+        else { return nil }
+        let start = content.index(hit.lowerBound, offsetBy: -32, limitedBy: content.startIndex) ?? content.startIndex
+        let end = content.index(hit.lowerBound, offsetBy: 110, limitedBy: content.endIndex) ?? content.endIndex
+        let fragment = content[start..<end].split(whereSeparator: \.isWhitespace).joined(separator: " ")
+        return (start == content.startIndex ? "" : "…") + fragment + (end == content.endIndex ? "" : "…")
+    }
+}

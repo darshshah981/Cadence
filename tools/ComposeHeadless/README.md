@@ -406,3 +406,11 @@ Run `bash tools/ComposeHeadless/run.sh --memory-only --no-parallel` against a cu
 | 32 | 2272 / 2575 | 1673 / 1852 |
 
 The synchronous draft lookup authenticates and validates the manifest once per checkpoint. It rechecks policy, identity, retention, time and the key, then compares all encrypted bytes under the second file lock. Replacing the file even at the same revision rejects the read. No bytes are cached across checkpoints. Deferred consumers keep full manifest revalidation. These timings exclude production Keychain and editor access, relevance ranking and text delivery. They measure store overhead only.
+
+### Search and recover an older recording
+
+Open Dictation history and search for a phrase in the transcript, the finished Compose draft or the original request saved with that draft. The **Needs review** filter includes interrupted recordings, blocked or uncertain insertions and skipped Return. **Clipboard only** is separate. A match in the original request is labeled. Open that Compose entry to compare both texts. Copy uses the entire final text even when the row shows only a short excerpt. Clear filters to export the entire archive.
+
+The former preview ended at 100 entries. Show more now continues in groups of 100. Search scans the complete retained archive in its existing order, without writing a second index. A 150 ms typing delay limits repeated work. A query or history change cancels the old scan and hides stale matches. The menu and Home continue to show their existing history views. No new transcript data or query is persisted.
+
+Run the dictation-only runner with `--filter searchFindsRecoverableWordsAndOriginalComposeRequestsBeyondThePreview`. A single Debug scan of 5,003 synthetic entries found all three matches at the end in 40.1 ms. Searching for ZOE matched Zoë in an original Compose request, a late phrase in an interrupted transcript and a clipboard-only item. Filtering to Needs review retained just the interrupted entry. The timing excludes typing delay and rendering. Performance on a much larger archive or a query matching every item remains unmeasured.

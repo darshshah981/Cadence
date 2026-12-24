@@ -922,110 +922,167 @@ private struct StenoGlobalAskContent: View {
 private struct StenoSpeechHistoryContent: View {
     @ObservedObject var appModel: AppModel
     let onOpenCompose: (TranscriptHistoryItem) -> Void
-    @State private var showsExpandedHistory = false
+    @State private var query = ""
+    @State private var scope = TranscriptHistorySearch.Scope.all
+    @State private var limit = TranscriptHistoryPolicy.initialPreviewCount
+    @State private var completed: TranscriptHistorySearch?
+    @State private var matches = [TranscriptHistorySearch.Match]()
+
+    private var search: TranscriptHistorySearch {
+        .init(text: query.trimmingCharacters(in: .whitespacesAndNewlines),
+              scope: scope, revision: appModel.transcriptHistoryRevision)
+    }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        let request = search
+        let count = request.isActive ? (completed == request ? matches.count : nil) : appModel.transcriptHistory.count
+        VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("Dictation history")
                         .font(.system(size: 26, weight: .regular, design: .serif))
                         .foregroundStyle(FlowTheme.textPrimary)
-
-                    if !appModel.transcriptHistory.isEmpty {
-                        Text("\(appModel.transcriptHistory.count)")
+                    if let count, !appModel.transcriptHistory.isEmpty {
+                        Text(request.isActive ? "\(count) of \(appModel.transcriptHistory.count)" : "\(count)")
                             .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(FlowTheme.textTertiary)
+                            .foregroundStyle(FlowTheme.textSecondary)
                     }
-
-                    Spacer()
                 }
-                .padding(.bottom, 18)
+                if !appModel.transcriptHistory.isEmpty || request.isActive { searchControls }
+            }
+            .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .leading)
+            .padding(.horizontal, StenoLayout.contentHorizontalPadding)
+            .padding(.top, StenoLayout.contentTopPadding)
+            .padding(.bottom, 16)
+            .frame(maxWidth: .infinity)
 
-                DictationOriginalReview(appModel: appModel)
-                if let latest = visibleTranscripts.first {
-                    StenoLatestTranscriptCard(
-                        item: latest,
-                        isCopied: appModel.copiedTranscriptID == latest.id,
-                        onOpen: { onOpenCompose(latest) },
-                        onCopy: { appModel.copyTranscript(latest) }
-                    )
-                    .padding(.bottom, 28)
-                }
-
-                if appModel.transcriptHistory.isEmpty {
-                    StenoEmptyLine(text: "No speech-to-text history yet")
-                } else if !earlierTranscripts.isEmpty {
-                    StenoSectionHeader(title: "Earlier", count: earlierTranscripts.count)
-                        .padding(.bottom, 4)
-
-                    LazyVStack(alignment: .leading, spacing: 0) {
-                        ForEach(Array(earlierTranscripts.enumerated()), id: \.element.id) { index, item in
-                            StenoTranscriptHistoryRow(
-                                item: item,
-                                showsTopSeparator: index > 0,
-                                isCopied: appModel.copiedTranscriptID == item.id,
-                                onOpen: { onOpenCompose(item) },
-                                onCopy: { appModel.copyTranscript(item) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    if request.isActive {
+                        if completed != request {
+                            StenoEmptyLine(text: "Searching history…")
+                        } else if matches.isEmpty {
+                            StenoEmptyLine(text: "No matching entries")
+                            Button("Clear search and filters", action: resetSearch)
+                        } else {
+                            LazyVStack(alignment: .leading, spacing: 0) {
+                                ForEach(matches.prefix(limit)) { match in
+                                    row(match.item, first: match.id == matches.first?.id, match: match)
+                                }
+                            }
+                        }
+                    } else {
+                        DictationOriginalReview(appModel: appModel)
+                        if let latest = appModel.transcriptHistory.first {
+                            StenoLatestTranscriptCard(
+                                item: latest,
+                                isCopied: appModel.copiedTranscriptID == latest.id,
+                                onOpen: { onOpenCompose(latest) },
+                                onCopy: { appModel.copyTranscript(latest) }
                             )
+                            .padding(.bottom, 28)
+                            let earlier = appModel.transcriptHistory.prefix(limit).dropFirst()
+                            if !earlier.isEmpty {
+                                StenoSectionHeader(title: "Earlier", count: earlier.count)
+                                    .padding(.bottom, 4)
+                                LazyVStack(alignment: .leading, spacing: 0) {
+                                    ForEach(earlier) { item in
+                                        row(item, first: item.id == earlier.first?.id)
+                                    }
+                                }
+                            }
+                        } else {
+                            StenoEmptyLine(text: "No speech-to-text history yet")
                         }
                     }
+                    if let count, count > limit {
+                        CadenceActionButton(title: "Show more", role: .secondary,
+                                            accessibilityIdentifier: "dictation-history-show-more") {
+                            limit = limit == TranscriptHistoryPolicy.initialPreviewCount
+                                ? TranscriptHistoryPolicy.expandedPreviewCount
+                                : limit + TranscriptHistoryPolicy.expandedPreviewCount
+                        }
+                        .padding(.top, 20)
+                    }
+                    if !request.isActive, !appModel.transcriptHistory.isEmpty {
+                        CadenceActionButton(title: "Export all history", role: .secondary,
+                                            accessibilityIdentifier: "dictation-history-export") {
+                            appModel.exportTranscriptHistory()
+                        }
+                        .padding(.top, 16)
+                    }
                 }
-
-                historyFooter
-                    .padding(.top, appModel.transcriptHistory.isEmpty ? 0 : 20)
+                .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .topLeading)
+                .padding(.bottom, StenoLayout.contentBottomPadding)
+                .padding(.horizontal, StenoLayout.contentHorizontalPadding)
+                .frame(maxWidth: .infinity, alignment: .top)
             }
-            .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .topLeading)
-            .padding(.top, StenoLayout.contentTopPadding)
-            .padding(.bottom, StenoLayout.contentBottomPadding)
-            .padding(.horizontal, StenoLayout.contentHorizontalPadding)
-            .frame(maxWidth: .infinity, alignment: .top)
+            .id(request)
         }
         .background(FlowTheme.background)
-    }
-
-    @ViewBuilder
-    private var historyFooter: some View {
-        if appModel.transcriptHistory.count > TranscriptHistoryPolicy.initialPreviewCount,
-           !showsExpandedHistory {
-            CadenceActionButton(
-                title: "Show more",
-                role: .secondary,
-                accessibilityIdentifier: "dictation-history-show-more"
-            ) {
-                showsExpandedHistory = true
-            }
-        } else if !appModel.transcriptHistory.isEmpty {
-            VStack(alignment: .leading, spacing: 10) {
-                if appModel.transcriptHistory.count > TranscriptHistoryPolicy.expandedPreviewCount {
-                    Text(
-                        "Showing the newest \(TranscriptHistoryPolicy.expandedPreviewCount). "
-                            + "Export includes all \(appModel.transcriptHistory.count)."
-                    )
-                    .font(.system(size: 12))
-                    .foregroundStyle(FlowTheme.textTertiary)
-                }
-
-                CadenceActionButton(
-                    title: "Export history",
-                    role: .secondary,
-                    accessibilityIdentifier: "dictation-history-export"
-                ) {
-                    appModel.exportTranscriptHistory()
-                }
-            }
+        .task(id: request) {
+            limit = TranscriptHistoryPolicy.initialPreviewCount
+            completed = nil
+            matches = []
+            guard request.isActive else { return }
+            if !request.text.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
+            guard !Task.isCancelled, request == search else { return }
+            let history = appModel.transcriptHistory
+            let work = Task.detached(priority: .userInitiated) { try request.find(in: history) }
+            let result = await withTaskCancellationHandler {
+                try? await work.value
+            } onCancel: { work.cancel() }
+            guard let result, !Task.isCancelled, request == search else { return }
+            matches = result
+            completed = request
+        }
+        .onDisappear {
+            matches = []
+            completed = nil
         }
     }
 
-    private var visibleTranscripts: [TranscriptHistoryItem] {
-        let count = showsExpandedHistory
-            ? TranscriptHistoryPolicy.expandedVisibleCount(totalCount: appModel.transcriptHistory.count)
-            : TranscriptHistoryPolicy.initialVisibleCount(totalCount: appModel.transcriptHistory.count)
-        return Array(appModel.transcriptHistory.prefix(count))
+    private func row(_ item: TranscriptHistoryItem, first: Bool, match: TranscriptHistorySearch.Match? = nil) -> some View {
+        StenoTranscriptHistoryRow(
+            item: item, showsTopSeparator: !first,
+            isCopied: appModel.copiedTranscriptID == item.id,
+            onOpen: { onOpenCompose(item) }, onCopy: { appModel.copyTranscript(item) },
+            match: match
+        )
     }
 
-    private var earlierTranscripts: [TranscriptHistoryItem] {
-        Array(visibleTranscripts.dropFirst())
+    private var searchControls: some View {
+        HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Image(systemName: "magnifyingglass").foregroundStyle(FlowTheme.textSecondary)
+                TextField("Search transcripts and drafts", text: $query)
+                    .textFieldStyle(.plain)
+                    .accessibilityLabel("Search dictation history")
+                    .accessibilityIdentifier("dictation-history-search")
+                if !query.isEmpty {
+                    Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("Clear search")
+                }
+            }
+            .padding(10)
+            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8))
+            Picker("Filter history", selection: $scope) {
+                ForEach(TranscriptHistorySearch.Scope.allCases, id: \.self) { value in
+                    Text(value.rawValue).tag(value)
+                }
+            }
+            .labelsHidden()
+            .pickerStyle(.menu)
+            .fixedSize()
+            .accessibilityLabel("Filter history")
+            .accessibilityIdentifier("dictation-history-filter")
+        }
+    }
+
+    private func resetSearch() {
+        query = ""
+        scope = .all
     }
 }
 
@@ -1261,6 +1318,7 @@ private struct StenoTranscriptHistoryRow: View {
     let isCopied: Bool
     let onOpen: () -> Void
     let onCopy: () -> Void
+    var match: TranscriptHistorySearch.Match? = nil
 
     var body: some View {
         Group {
@@ -1270,7 +1328,8 @@ private struct StenoTranscriptHistoryRow: View {
                         rowContent
                     }
                     .accessibilityLabel("Open Compose entry from \(timeLabel)")
-                    .accessibilityValue(item.text)
+                    .accessibilityValue(match?.inOriginal == true
+                        ? "Match in original dictation. " + (match?.excerpt ?? item.text) : item.text)
                     .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
 
                     Button(action: onCopy) { copyLabel }
@@ -1302,20 +1361,33 @@ private struct StenoTranscriptHistoryRow: View {
         }
     }
 
-    private var timeLabel: String { item.createdAt.formatted(.dateTime.hour().minute()) }
+    private var timeLabel: String {
+        match == nil ? item.createdAt.formatted(.dateTime.hour().minute())
+            : item.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())
+    }
 
     private var rowContent: some View {
         HStack(alignment: .firstTextBaseline, spacing: 18) {
-            Text(timeLabel)
-                .font(.system(size: 12.5))
-                .foregroundStyle(FlowTheme.textSecondary)
-                .monospacedDigit()
-                .frame(width: 64, alignment: .leading)
+            if match == nil {
+                Text(timeLabel)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .monospacedDigit()
+                    .frame(width: 64, alignment: .leading)
+            }
 
             VStack(alignment: .leading, spacing: 5) {
+                if match != nil {
+                    Text(timeLabel).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                }
                 if item.isComposeResult { CadenceComposeLabel() }
                 if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
-                Text(item.text)
+                if match?.inOriginal == true {
+                    Text("Match in original dictation · Copy uses the draft")
+                        .font(.caption)
+                        .foregroundStyle(FlowTheme.textSecondary)
+                }
+                Text(verbatim: match?.excerpt ?? item.text)
                     .font(.system(size: 13.5, weight: .medium))
                     .foregroundStyle(FlowTheme.textPrimary)
                     .lineLimit(2)

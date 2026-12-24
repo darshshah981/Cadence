@@ -161,7 +161,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var lastTranscript = ""
     @Published private var dictationOriginal: DictationOriginal?
     private var originalExpiry: Task<Void, Never>?
-    @Published private(set) var transcriptHistory: [TranscriptHistoryItem]
+    private(set) var transcriptHistoryRevision = UUID()
+    @Published private(set) var transcriptHistory: [TranscriptHistoryItem] {
+        didSet { transcriptHistoryRevision = UUID() }
+    }
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
