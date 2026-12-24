@@ -673,8 +673,6 @@ final class DictationCoordinator {
             state = .inserting
             pendingTranscript = nil
             onTranscript?(finalText, sessionID, transcript.cleanedText)
-            incrementSuccessfulRecordingCount()
-            checkAndShowDragTooltip()
             // Text insertion is normally shorter than a HUD content
             // transition. Keep the visible sequence stable—Transcribing moves
             // directly to Inserted instead of flashing an ephemeral label.
@@ -709,16 +707,20 @@ final class DictationCoordinator {
                             }
                         }
                     }
-                    if commandInterpretation.shouldPressReturn,
-                       targetAssessment?.supportsCommandReturn == true {
+                    let wantsReturn = commandInterpretation.shouldPressReturn
+                        && targetAssessment?.supportsCommandReturn == true
+                    if let selectionPin, !insertionText.isEmpty {
+                        guard let pinnedFieldIsCurrent,
+                              await selectionPin.awaitInsertion(of: insertionText, fieldIsCurrent: pinnedFieldIsCurrent)
+                        else {
+                            throw wantsReturn ? CadenceError.returnSkipped : CadenceError.insertionInterrupted
+                        }
+                    }
+                    if wantsReturn {
                         // Insertion can suspend or move focus. Never redirect Return,
                         // even to another editable control in the very same window.
                         guard let capture = activeTargetCapture,
                               let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
-                        if let selectionPin,
-                           !(await selectionPin.awaitInsertion(of: insertionText, fieldIsCurrent: pinnedFieldIsCurrent)) {
-                            throw CadenceError.returnSkipped
-                        }
                         do { try await targetAuthority.verify(capture) }
                         catch { throw CadenceError.returnSkipped }
                         guard !Task.isCancelled,
@@ -744,6 +746,9 @@ final class DictationCoordinator {
                 )
                 throw error
             }
+            let delivery: HUDVisualState = copiesToClipboard ? .copied : (selectionPin == nil ? .unverified : .success)
+            incrementSuccessfulRecordingCount()
+            checkAndShowDragTooltip()
             let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
             let totalElapsed = Date().timeIntervalSince(finalizeStartedAt)
             let sessionElapsed = sessionStartedAt.map { Date().timeIntervalSince($0) } ?? metrics.duration
@@ -760,6 +765,7 @@ final class DictationCoordinator {
                     "speechSeconds": .double(speechDuration),
                     "finalTranscriptLatencyMs": .int(Self.analyticsMilliseconds(finalTranscriptLatency)),
                     "insertionLatencyMs": .int(Self.analyticsMilliseconds(insertionElapsed)),
+                    "deliveryEvidence": .string(copiesToClipboard ? "clipboard" : (selectionPin == nil ? "events" : "caret")),
                     "totalSessionLatencyMs": .int(Self.analyticsMilliseconds(sessionElapsed)),
                     "charactersBucket": .string(Self.countBucket(finalText.count)),
                     "characterCount": .int(finalText.count),
@@ -785,7 +791,7 @@ final class DictationCoordinator {
             activeSessionID = nil
             releaseVoiceSessionLease()
             state = .idle
-            publishTerminalHUD(copiesToClipboard ? .copied : .success)
+            publishTerminalHUD(delivery)
         } catch {
             guard activeSessionID == sessionID else { return }
             // A failed target check still leaves Copy Last available.

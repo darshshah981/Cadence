@@ -637,6 +637,7 @@ final class HUDWindowController {
         case .inserting: base = "inserting"
         case .copying: base = "copying"
         case .copied: base = "copied"
+        case .unverified: base = "unverified"
         case .success: base = "success"
         case .cancelled: base = "cancelled"
         case .error: base = "error"

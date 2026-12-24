@@ -20,7 +20,7 @@ struct ShortcutFeedbackTests {
     func everyStatusPairKeepsItsContainerAndFootprintThroughCompletion() {
         let statuses: [HUDVisualState] = [
             .preparingModel, .transcribing, .scribeTranscribing, .scribed,
-            .inserting, .copying, .copied, .success, .cancelled,
+            .inserting, .copying, .copied, .unverified, .success, .cancelled,
             .error(message: "No speech"), .error(message: "Try again")
         ]
         for from in statuses {

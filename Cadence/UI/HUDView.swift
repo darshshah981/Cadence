@@ -279,6 +279,14 @@ struct HUDView: View {
                 renderedWidth: renderedWidth,
                 hidesApplicationMark: hidesApplicationMark
             )
+        case .unverified:
+            statusPill(
+                icon: .review,
+                text: "Check text",
+                targetWidth: model.targetWidth(for: presentation),
+                renderedWidth: renderedWidth,
+                hidesApplicationMark: hidesApplicationMark
+            )
         case .success:
             statusPill(
                 icon: .success,
@@ -717,6 +725,8 @@ struct HUDView: View {
             return StatusDescriptor(icon: .spinner, text: "Copying…")
         case .copied:
             return StatusDescriptor(icon: .success, text: "Copied")
+        case .unverified:
+            return StatusDescriptor(icon: .review, text: "Check text")
         case .success:
             return StatusDescriptor(icon: .success, text: "Inserted")
         case .cancelled:
@@ -746,6 +756,10 @@ struct HUDView: View {
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(FlowTheme.error)
                         }
+                    case .review:
+                        Image(systemName: "eye")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(FlowTheme.textSecondary)
                     case .success:
                         Image(systemName: "checkmark")
                             .font(.system(size: 12, weight: .bold))
@@ -842,6 +856,7 @@ struct HUDView: View {
     }
 
     private enum StatusIcon {
+        case review
         case spinner
         case error
         case success

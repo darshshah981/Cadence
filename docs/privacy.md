@@ -12,6 +12,12 @@ Compose recognizes document memory commands and their facts from the original tr
 
 A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary dictation for that exact captured app identifier. Cadence uses the destination it already captured. This feature does not read adjacent text or enumerate running apps. The dictionary stays in local preferences. Scoped entries are excluded from Compose vocabulary processing and general recognition hints. The finished dictation can contain the chosen spelling, including when delivery fails and you use Copy Last. App scope controls substitution, not access to history.
 
+## Checking dictation delivery
+
+When an editor exposes its selection range, Cadence checks the original field and the position of the cursor after typing. It reads the location and length of the selection, without reading the editor’s text. A cursor at the expected position supports the **Inserted** indicator. It cannot detect a different string of the same length.
+
+**Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
+
 ## Original words after dictation
 
 When Cadence changes recognized words during formatting, correction, command handling or shortcut expansion, **Original words from last dictation** lets you review the speech recognizer’s text before those changes. This can include a spoken command. Copy original copies it as plain text and never executes it.

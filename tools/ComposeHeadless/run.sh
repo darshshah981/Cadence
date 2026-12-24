@@ -22,7 +22,7 @@ if [[ "${1:-}" == "--meeting-only" ]]; then
   suites=(CadenceTests/MeetingFollowUpTests.swift)
   shift
 elif [[ "${1:-}" == "--dictation-only" ]]; then
-  suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/TextInsertionCapabilityTests.swift)
+  suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/TextInsertionCapabilityTests.swift CadenceTests/ShortcutFeedbackTests.swift)
   shift
 else
   suites=(
@@ -30,6 +30,7 @@ else
     CadenceTests/ScribeDraftRefinementPolicyTests.swift
     CadenceTests/DictationCoordinatorTests.swift
     CadenceTests/TextInsertionCapabilityTests.swift
+    CadenceTests/ShortcutFeedbackTests.swift
     CadenceTests/ScribeContextServiceTests.swift
     CadenceTests/ComposeSelectedTextContextTests.swift
     CadenceTests/ScribeCoordinatorTests.swift

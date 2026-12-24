@@ -5,6 +5,56 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func compactDeliveryWarningsDoNotEncourageBlindRetries() {
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check text")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.returnSkipped.localizedDescription) == "No Return")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Copy Last")
+        #expect(HUDVisualState.unverified.accessibilityLabel.contains("could not verify"))
+    }
+
+    @Test(arguments: ["partial", "unchanged", "missing", "otherField", "delayed", "complete"])
+    func ordinaryInsertionChecksTheOriginalFieldBeforeClaimingSuccess(outcome: String) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Ready 🚀")
+        let field = fixture.targetCapability
+        field.selection = NSRange(location: 9, length: 5)
+        var states: [HUDVisualState] = []
+        var retained: [String] = []
+        fixture.coordinator.onHUDChange = { states.append($0.visualState) }
+        fixture.coordinator.onTranscript = { text, _, _ in retained.append(text) }
+        fixture.insertion.afterInsert = { [weak fixture, field] in
+            guard let text = fixture?.insertion.values.first else { return }
+            let expected = NSRange(location: 9 + text.utf16.count, length: 0)
+            switch outcome {
+            case "partial": field.selection = NSRange(location: 11, length: 0)
+            case "unchanged": break
+            case "missing": field.selection = nil
+            case "otherField":
+                field.fieldID = UUID()
+                field.selection = expected
+            case "delayed":
+                field.selection = NSRange(location: 11, length: 0)
+                field.onRangeRead = { [weak field] in
+                    field?.onRangeRead = nil
+                    field?.selection = expected
+                }
+            default: field.selection = expected
+            }
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let complete = outcome == "complete" || outcome == "delayed"
+        #expect(states.contains(.success) == complete)
+        #expect(fixture.feedback.completionCount == (complete ? 1 : 0))
+        #expect(retained == ["Ready 🚀"])
+        #expect(fixture.insertion.events.count == 1)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+        if !complete {
+            #expect(states.contains(.error(message: CadenceError.insertionInterrupted.localizedDescription)))
+        }
+    }
+
+    @Test
     func removingFillersCannotJoinNewTriggersAndProtectedRangesRemainExact() {
         let editor = VocabularyPostProcessor.proseEditor(configuration:
             .init(fillerWordPolicy: .remove, vocabularyText: "Updated: Atlas"))
@@ -758,7 +808,8 @@ struct DictationCoordinatorTests {
         await fixture.coordinator.finishDictation()
 
         #expect(visualStates.contains(.transcribing))
-        #expect(visualStates.contains(.success))
+        #expect(visualStates.contains(.unverified))
+        #expect(!visualStates.contains(.success))
         #expect(!visualStates.contains(.inserting))
     }
 
@@ -1077,7 +1128,8 @@ struct DictationCoordinatorTests {
         #expect(fixture.pasteboard.value == "Keep this transcript")
         #expect(fixture.insertion.values == ["Keep this transcript"])
         #expect(!fixture.insertion.events.contains(.pressReturn))
-        #expect(states.contains(.success))
+        #expect(states.contains(.unverified))
+        #expect(!states.contains(.success))
         #expect(!states.contains(.copied))
     }
 

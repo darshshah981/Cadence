@@ -870,6 +870,7 @@ enum HUDVisualState: Equatable {
     case inserting
     case copying
     case copied
+    case unverified
     case success
     case cancelled
     case error(message: String)
@@ -896,6 +897,8 @@ enum HUDVisualState: Equatable {
             return "Copying dictation"
         case .copied:
             return "Dictation copied"
+        case .unverified:
+            return "Check the text. Cadence could not verify insertion"
         case .success:
             return "Dictation inserted"
         case .cancelled:
@@ -968,6 +971,14 @@ enum HUDContentSizing {
             return "App changed"
         case "Cadence needs permission to continue":
             return "Permission"
+        case CadenceError.insertionInterrupted.localizedDescription:
+            return "Check text"
+        case CadenceError.returnSkipped.localizedDescription:
+            return "No Return"
+        case CadenceError.selectionMoved.localizedDescription,
+             CadenceError.clipboardChanged.localizedDescription,
+             CadenceError.partialDictation.localizedDescription:
+            return "Copy Last"
         case "Draft not inserted":
             return "Not inserted"
         default:
@@ -1008,7 +1019,7 @@ enum HUDContentSizing {
             // waveform instead of causing a second geometry change.
             return activeWidth(applicationName: applicationName)
         case .preparingModel, .transcribing, .scribeTranscribing, .scribed,
-             .inserting, .copying, .copied, .success, .cancelled:
+             .inserting, .copying, .copied, .unverified, .success, .cancelled:
             // Once dictation has opened the active pill, every processing and
             // completion phase keeps that exact footprint. Foreground content
             // can transition without making the capsule breathe between
@@ -1243,7 +1254,7 @@ enum HUDApplicationCueTransition {
             return false
         case .preparingModel, .transcribing, .scribeTranscribing, .scribed,
              .inserting, .copying,
-             .copied, .success, .cancelled, .error:
+             .copied, .unverified, .success, .cancelled, .error:
             return true
         }
     }
