@@ -10,7 +10,7 @@ protocol ComposeSelectedTextContextServing: AnyObject {
                         destination: ScribeEgressDestination) throws -> ComposeGroundedCompilation
     func compilationIsCurrent(_ compilation: ComposeGroundedCompilation, using snapshot: ComposeContextSnapshot) -> Bool
     func revalidateSelection(_ snapshot: ComposeContextSnapshot) async -> ComposeSelectionRevalidationOutcome
-    func replacementCaretReached(_ snapshot: ComposeContextSnapshot, replacement: String) async -> Bool
+    func replacementProgressReached(_ snapshot: ComposeContextSnapshot, posted: Int, acknowledged: Int) async -> Bool
     func clear(actionID: UUID?)
 }
 
@@ -121,8 +121,15 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     // A matching caret is necessary for TextEdit replacement, but cannot
     // establish byte equality. A shorter prefix must never consume the draft.
     func replacementCaretReached(_ snapshot: ComposeContextSnapshot, replacement: String) async -> Bool {
-        let (end, overflow) = snapshot.selectedRange.location.addingReportingOverflow(replacement.utf16.count)
-        guard !overflow, snapshot.selectedRange.isValid, !replacement.isEmpty else { return false }
+        await replacementProgressReached(snapshot, posted: replacement.utf16.count, acknowledged: 0)
+    }
+
+    func replacementProgressReached(_ snapshot: ComposeContextSnapshot, posted: Int, acknowledged: Int) async -> Bool {
+        let (end, overflow) = snapshot.selectedRange.location.addingReportingOverflow(posted)
+        guard !overflow, end != NSNotFound, snapshot.selectedRange.isValid,
+              posted > 0, acknowledged >= 0, acknowledged <= posted else { return false }
+        var floor = snapshot.selectedRange.location + acknowledged
+        var selectionMayRemain = acknowledged == 0
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .milliseconds(200))
         for attempt in 0..<6 {
@@ -137,10 +144,14 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
                   !Task.isCancelled, clock.now < deadline, self.snapshot == snapshot,
                   authorizationIsCurrent(for: snapshot), range.isValid else { return false }
             if range.length == 0 && range.location == end { return true }
-            // Only wait for the original selection or a plausible prefix.
-            guard range == snapshot.selectedRange || (range.length == 0 &&
-                    (snapshot.selectedRange.location..<end).contains(range.location)),
-                  attempt < 5 else { return false }
+            // Queued updates can advance within this batch, never rewind.
+            guard attempt < 5 else { return false }
+            if range.length == 0, (floor..<end).contains(range.location) {
+                floor = range.location
+                selectionMayRemain = false
+            } else if !selectionMayRemain || range != snapshot.selectedRange {
+                return false
+            }
             do { try await clock.sleep(until: min(deadline, clock.now.advanced(by: .milliseconds(16)))) }
             catch { return false }
         }

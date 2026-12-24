@@ -1746,6 +1746,7 @@ final class ScribeCoordinator {
         performanceRecorder?.mark(.insertionAttempted, actionID: result.requestID)
         do {
             let inserted: Bool
+            var acknowledged = 0
             if let selectedSource {
                 inserted = try await contextService.insert(result.text, for: capture, selectedTextPreflight: { [weak self] in
                     guard let self, self.generation == insertionGeneration,
@@ -1756,6 +1757,18 @@ final class ScribeCoordinator {
                     return revalidation == .current && self.generation == insertionGeneration
                         && self.activeSelectedTextSnapshot == selectedSource
                         && self.ensureSelectedTextAuthorization()
+                }, checkingProgress: { [weak self] posted in
+                    guard let self, self.generation == insertionGeneration,
+                          self.activeSelectedTextSnapshot == selectedSource,
+                          self.ensureSelectedTextAuthorization(),
+                          let context = self.selectedTextContext,
+                          await context.replacementProgressReached(
+                            selectedSource, posted: posted, acknowledged: acknowledged
+                          ), self.generation == insertionGeneration,
+                          self.activeSelectedTextSnapshot == selectedSource,
+                          self.ensureSelectedTextAuthorization() else { return false }
+                    acknowledged = posted
+                    return true
                 })
             } else if insertedMemoryDraft {
                 inserted = try await contextService.insert(
@@ -1775,8 +1788,8 @@ final class ScribeCoordinator {
                 throw ScribeContextError.unsupportedSelection
             }
             if let selectedSource {
-                let reached = await selectedTextContext?.replacementCaretReached(
-                    selectedSource, replacement: result.text
+                let reached = await selectedTextContext?.replacementProgressReached(
+                    selectedSource, posted: result.text.utf16.count, acknowledged: acknowledged
                 )
                 guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
                 guard reached == true else { throw ScribeContextError.insertionUnconfirmed }

@@ -221,6 +221,20 @@ struct ComposeSelectedTextContextTests {
     }
 
     @Test
+    func replacementRejectsARewoundCursorEvenIfItEventuallyMatches() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        let controller = makeController(reader)
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(), destination: .legacyLocal)
+        let snapshot = try #require(await controller.selectedText(for: id))
+        await reader.setPendingLocations([7, 4, 8])
+        #expect(!(await controller.replacementCaretReached(snapshot, replacement: "Draft")))
+        #expect(await reader.rangeReadCount == 2)
+        #expect(await reader.readCount == 1)
+    }
+
+    @Test
     func replacementWaitsForUTF16CaretWithoutReadingDocumentText() async throws {
         let reader = SelectedTextRuntimeTestReader()
         let controller = makeController(reader)

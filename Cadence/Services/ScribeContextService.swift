@@ -89,12 +89,19 @@ protocol ScribeContextServing: AnyObject {
     func pinnedWindowFrame(for capture: ScribeContextSnapshot) throws -> CGRect?
     func restoreTargetForContextRefresh(_ capture: ScribeContextSnapshot) async throws
     func insert(_ text: String, for capture: ScribeContextSnapshot) async throws -> Bool
-    func insert(_ text: String, for capture: ScribeContextSnapshot, selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool
+    func insert(_ text: String, for capture: ScribeContextSnapshot,
+                selectedTextPreflight: @escaping @MainActor () async -> Bool,
+                checkingProgress: (@MainActor (Int) async -> Bool)?) async throws -> Bool
     func clear(_ capture: ScribeContextSnapshot)
     func discardPreparedTarget()
 }
 
 extension ScribeContextServing {
+    func insert(_ text: String, for capture: ScribeContextSnapshot,
+                selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool {
+        try await insert(text, for: capture, selectedTextPreflight: selectedTextPreflight, checkingProgress: nil)
+    }
+
     func pinnedWindowFrame(for _: ScribeContextSnapshot) throws -> CGRect? { nil }
     func verifyTargetAllowingComposeReviewFocus(for capture: ScribeContextSnapshot) throws -> Bool {
         try verifyTarget(for: capture)
@@ -104,7 +111,9 @@ extension ScribeContextServing {
     }
     // Existing adapters do not gain selected-range replacement authority merely
     // by supporting ordinary insertion. They must implement this boundary.
-    func insert(_ text: String, for capture: ScribeContextSnapshot, selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool {
+    func insert(_ text: String, for capture: ScribeContextSnapshot,
+                selectedTextPreflight: @escaping @MainActor () async -> Bool,
+                checkingProgress: (@MainActor (Int) async -> Bool)?) async throws -> Bool {
         throw ScribeContextError.unsupportedSelection
     }
 }
@@ -386,11 +395,15 @@ final class ScribeContextService: ScribeContextServing {
         try await insert(text, for: capture, preflight: nil)
     }
 
-    func insert(_ text: String, for capture: ScribeContextSnapshot, selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool {
-        try await insert(text, for: capture, preflight: selectedTextPreflight)
+    func insert(_ text: String, for capture: ScribeContextSnapshot,
+                selectedTextPreflight: @escaping @MainActor () async -> Bool,
+                checkingProgress: (@MainActor (Int) async -> Bool)?) async throws -> Bool {
+        try await insert(text, for: capture, preflight: selectedTextPreflight, checkingProgress: checkingProgress)
     }
 
-    private func insert(_ text: String, for capture: ScribeContextSnapshot, preflight: (@MainActor () async -> Bool)?) async throws -> Bool {
+    private func insert(_ text: String, for capture: ScribeContextSnapshot,
+                        preflight: (@MainActor () async -> Bool)?,
+                        checkingProgress: (@MainActor (Int) async -> Bool)? = nil) async throws -> Bool {
         let (activeCapture, alreadyFocused) = try verifyInsertionAuthority(for: capture)
         // The coordinator also fences its review action, but the captured
         // target itself must not authorize two overlapping or repeated posts.
@@ -476,12 +489,19 @@ final class ScribeContextService: ScribeContextServing {
         // the exact captured process has been restored and revalidated.
         try Task.checkCancellation()
         try reservePosting(for: capture)
-        try await postToVerifiedTarget(text, capture: capture)
+        try await postToVerifiedTarget(text, capture: capture, checkingProgress: checkingProgress)
         return true
     }
 
-    private func postToVerifiedTarget(_ text: String, capture: ScribeContextSnapshot) async throws {
-        try await textInsertion.insert(text) { [self] _ in
+    private func postToVerifiedTarget(
+        _ text: String, capture: ScribeContextSnapshot,
+        checkingProgress: (@MainActor (Int) async -> Bool)? = nil
+    ) async throws {
+        try await textInsertion.insert(text) { [self] posted in
+            // Range observation can suspend. Verify the target again afterwards.
+            if let checkingProgress, !(await checkingProgress(posted)) {
+                throw ScribeContextError.insertionUnconfirmed
+            }
             // Never restore focus or rerun selected-text preflight here. The
             // initial prefix may already have replaced that selection.
             guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }

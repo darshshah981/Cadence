@@ -2369,6 +2369,40 @@ struct ScribeCoordinatorTests {
         #expect(fixture.context.insertedTexts == ["Spoken request"])
     }
 
+    @Test(arguments: ["stable", "jump", "rewind"])
+    func selectedReplacementChecksProgressAndPreservesUncertainDraft(outcome: String) async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        await reader.setPendingLocations(outcome == "jump" ? [10] : outcome == "rewind" ? [6, 4, 8] : [5, 6, 8])
+        let context = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true),
+            reader: reader, permissions: { .init(accessibility: true) })
+        let fixture = ScribeCoordinatorFixture(
+            recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: context, engine: StubScribeTranscriptionEngine(text: "Make this shorter."))
+        fixture.context.simulatedProgress = [3]
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        if outcome == "stable" {
+            try await coordinator.insertReviewedResult()
+            #expect(fixture.context.insertedTexts == ["Draft"])
+            #expect(await reader.rangeReadCount == 3)
+        } else {
+            await #expect(throws: ScribeContextError.insertionUnconfirmed) {
+                try await coordinator.insertReviewedResult()
+            }
+            #expect(coordinator.insertionOutcomeUncertain)
+            #expect(coordinator.takeReviewedDraftForCopy() == "Draft")
+            await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
+                try await coordinator.insertReviewedResult()
+            }
+            #expect(await reader.rangeReadCount == (outcome == "jump" ? 1 : 2))
+        }
+        #expect(await reader.readCount == 2)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        await coordinator.cancel()
+    }
+
     @Test
     func partialSelectedReplacementPreservesDraftAndPreventsDuplicatePosting() async throws {
         let reader = SelectedTextRuntimeTestReader()
@@ -4859,6 +4893,7 @@ private final class StubScribeContextService: ScribeContextServing {
     var shouldVerify = true
     var reviewControlFocusAllowed = false
     var insertionError: Error?
+    var simulatedProgress: [Int] = []
     var beforeSelectedTextPreflight: (() -> Void)?
     var suspendInsertion = false
     private var insertionStartContinuation: CheckedContinuation<Void, Never>?
@@ -4963,10 +4998,17 @@ private final class StubScribeContextService: ScribeContextServing {
         insertionGate = nil
     }
 
-    func insert(_ text: String, for capture: ScribeContextSnapshot, selectedTextPreflight: @escaping @MainActor () async -> Bool) async throws -> Bool {
+    func insert(_ text: String, for capture: ScribeContextSnapshot,
+                selectedTextPreflight: @escaping @MainActor () async -> Bool,
+                checkingProgress: (@MainActor (Int) async -> Bool)?) async throws -> Bool {
         guard try verifyTarget(for: capture) else { return false }
         beforeSelectedTextPreflight?()
         guard await selectedTextPreflight() else { throw ScribeContextError.selectionChanged }
+        for posted in simulatedProgress {
+            guard let checkingProgress, await checkingProgress(posted) else {
+                throw GuardedTextInsertionError.uncertainPartialInsertion
+            }
+        }
         return try await insert(text, for: capture)
     }
 

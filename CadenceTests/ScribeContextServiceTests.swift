@@ -339,6 +339,34 @@ struct ScribeContextServiceTests {
         #expect(insertion.insertedTexts.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func composeRechecksFocusAfterSuspendedProgressBeforeMoreEvents(moveFocus: Bool) async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "first-field"
+        ))
+        let poster = ComposeRecordingPoster()
+        let insertion = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let service = Self.makeService(reader, textInsertion: insertion, frontmostProcessIdentifier: { 42 })
+        let capture = try service.capture()
+        var checks: [Int] = []
+        let prefix = "🌿" + String(repeating: "a", count: 15)
+        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+            try await service.insert(prefix + "private ending", for: capture, selectedTextPreflight: { true },
+                checkingProgress: { count in
+                    checks.append(count)
+                    await Task.yield()
+                    if moveFocus {
+                        reader.currentSnapshot = .init(target: reader.snapshot.target, verificationToken: "other-field")
+                    }
+                    return moveFocus
+                })
+        }
+        #expect(checks == [17])
+        #expect(poster.posted == prefix)
+        #expect(reader.restoredProcessIdentifiers.isEmpty)
+    }
+
     @Test
     func composeStopsAfterNewlineIfTheEditorChangesAndCannotRepeatThePrefix() async throws {
         let reader = StubScribeAccessibilityReader(snapshot: .init(

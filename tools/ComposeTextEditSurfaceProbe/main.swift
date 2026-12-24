@@ -123,13 +123,22 @@ struct ComposeTextEditSurfaceProbe {
               await controller.revalidateSelection(source) == .current else {
             throw Failure.selectedCaptureRejected
         }
+        var acknowledged = 0
         guard try await selectedService.insert(
             replacementText, for: selectedCapture,
             selectedTextPreflight: {
                 await controller.revalidateSelection(source) == .current
+            }, checkingProgress: { posted in
+                guard await controller.replacementProgressReached(
+                    source, posted: posted, acknowledged: acknowledged
+                ) else { return false }
+                acknowledged = posted
+                return true
             }
         ) else { throw Failure.selectedReplacementRejected }
-        let reached = await controller.replacementCaretReached(source, replacement: replacementText)
+        let reached = await controller.replacementProgressReached(
+            source, posted: replacementText.utf16.count, acknowledged: acknowledged
+        )
         try await waitForExactText(
             initialText + replacementText, in: editor, failure: .replacementReadbackMismatch
         )
