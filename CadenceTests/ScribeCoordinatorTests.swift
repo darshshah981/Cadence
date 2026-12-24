@@ -4,6 +4,69 @@ import Testing
 
 @MainActor
 struct ScribeCoordinatorTests {
+    @Test
+    func correctedDraftKeepsOriginalSpeechAndGuidesTheProvider() async throws {
+        let speech = "Tell Lena the workshop is Wednesday, actually Thursday, and the fee is $45, sorry, $55."
+        let answer = "Lena, the workshop is Thursday and the fee is $55."
+        let provider = CapturingScribeProvider(resultText: answer)
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let calls = await provider.requests
+        #expect(calls.count == 1)
+        #expect(calls.first?.input.userMessage.contains("Final corrected values: Thursday, $55.") == true)
+        #expect(coordinator.literalTranscript == speech)
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
+    func failedCorrectionCanBeRetriedWithoutReRecording() async throws {
+        let speech = "Tell Mira the fee is €30, actually €35."
+        let answer = "Mira, the fee is €35."
+        let provider = RefinementSequenceProvider(outputs: ["Mira, the fee is €30.", answer])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(coordinator.canRetryGeneration)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(coordinator.failure == nil)
+        #expect(fixture.audio.startCount == 1)
+        #expect(await provider.requests.count == 2)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
+    func supersededSpokenValuesCannotReachReview() async throws {
+        let speech = "Tell Lena the workshop is Wednesday, actually Thursday, and the fee is $45, sorry, $55."
+        for bad in [
+            "Lena, the workshop is Wednesday and the fee is $55.",
+            "Lena, the workshop is Thursday and the fee is $45.",
+            "Lena, the workshop is Thursday and the fee is $550.",
+            "Lena, the workshop is Thursday.",
+            "Lena, the workshop is Wednesday, actually Thursday, and the fee is $55."
+        ] {
+            let provider = CapturingScribeProvider(resultText: bad)
+            let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+            let coordinator = fixture.coordinator
+            try await coordinator.beginDirectDictation()
+            await coordinator.finishRecording()
+            #expect(coordinator.reviewedResult == nil)
+            #expect(coordinator.failure == .spokenCorrectionMismatch)
+            #expect(coordinator.literalRecoveryTranscript == speech)
+            #expect(coordinator.canReviewLiteralAfterFailure)
+            #expect(fixture.context.insertedTexts.isEmpty)
+            #expect(await provider.requests.count == 1)
+            await coordinator.cancel()
+        }
+    }
+
     @Test(arguments: [false, true])
     func interruptedComposeRequiresExplicitReview(wordsOnly: Bool) async throws {
         let provider = CapturingScribeProvider(resultText: "Must not run")

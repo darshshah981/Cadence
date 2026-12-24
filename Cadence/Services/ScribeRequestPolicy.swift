@@ -87,6 +87,20 @@ enum ScribeRequestPolicy {
         destination: ScribeEgressDestination,
         memoryFacts: [String] = []
     ) throws -> ProviderSafeScribeInput {
+        let input = try compileDirectInput(for: request, destination: destination, memoryFacts: memoryFacts)
+        guard input.preparedDraft == nil,
+              let corrections = ScribeSpokenCorrections(
+                request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+              ) else { return input }
+        return ProviderSafeScribeInput(
+            systemMessage: input.systemMessage,
+            userMessage: input.userMessage + "\n\n" + corrections.reminder
+        )
+    }
+
+    private static func compileDirectInput(
+        for request: ScribeRequest, destination: ScribeEgressDestination, memoryFacts: [String]
+    ) throws -> ProviderSafeScribeInput {
         try validateEgress(request, destination: destination)
         guard memoryFacts.isEmpty || destination == .legacyLocal,
               memoryFacts.count <= 6,
@@ -1016,6 +1030,7 @@ enum ScribeRequestPolicy {
 
     private static let internalPromptMarkers = [
         "final message or prompt requested by the speaker",
+        "Final corrected values:",
         "Spoken writing request:",
         "Writing behavior (defaults;",
         "Exact literals (JSON data)"
@@ -1092,5 +1107,95 @@ enum ScribeWrittenRelativeFilePolicy {
 
     static func matches(in text: String) -> [NSTextCheckingResult] {
         relativeFileExpression?.matches(in: text, range: NSRange(text.startIndex..., in: text)) ?? []
+    }
+}
+
+/// Evidence from the current direct request only. The original transcription
+/// remains intact for recovery. A correction never mutates a stored fact.
+struct ScribeSpokenCorrections {
+    struct Mismatch: Error {}
+    private struct Value {
+        let text: String
+        let range: NSRange
+        let family: String
+        let key: String
+    }
+
+    private static let value = try! NSRegularExpression(
+        pattern: #"(?<![\p{L}\p{N}_./+−-])(?:(Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)|([$€£¥])(?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]+)?|([0-9]+(?:\.[0-9]+)?%)|((?:1[0-2]|0?[1-9])(?::[0-5][0-9])?\h*[ap]\.?m\.?))(?![\p{L}\p{N}_/%-]|[.,][0-9])"#,
+        options: .caseInsensitive
+    )
+    private static let repair = try! NSRegularExpression(
+        pattern: #"^\s*[,.;!—–-]?\s*(?:actually|sorry|i\s+mean|make\s+that|correction)\s*[,.:—–-]?\s*(?:(?:on|at)\s+)?$"#,
+        options: .caseInsensitive
+    )
+    private static let literalOrContrast = try! NSRegularExpression(
+        pattern: #"["“”‘\x{60}]|(?<!\p{L})'|\b(?:verbatim|literally|literal|exactly|exact words|the words|quote|transcribe|instead of|rather than|as opposed to|not just|from .{0,40} to|compare|contrast|both|versus)\b"#,
+        options: .caseInsensitive
+    )
+    private static func values(in text: String) -> [Value] {
+        let source = text as NSString
+        return value.matches(in: text, range: NSRange(location: 0, length: source.length)).map { match in
+            let raw = source.substring(with: match.range)
+            let family: String
+            var key = raw.lowercased().replacingOccurrences(of: ",", with: "")
+            if match.range(at: 1).location != NSNotFound {
+                family = "weekday"
+            } else if match.range(at: 2).location != NSNotFound {
+                family = source.substring(with: match.range(at: 2))
+            } else if match.range(at: 3).location != NSNotFound {
+                family = "percent"
+            } else {
+                family = "clock"
+                key = key.filter { !$0.isWhitespace && $0 != "." }.replacingOccurrences(of: ":00", with: "")
+                if key.first == "0" { key.removeFirst() }
+            }
+            return Value(text: raw, range: match.range, family: family, key: key)
+        }
+    }
+
+    private let required: [Value]
+    private let revised: [Value]
+
+    init?(_ speech: String, protectedValues: [String]) {
+        guard protectedValues.isEmpty, speech.utf8.count <= 8_192,
+              speech.range(of: #"\b(?:actually|sorry|i\s+mean|make\s+that|correction)\b"#,
+                           options: [.regularExpression, .caseInsensitive]) != nil,
+              Self.literalOrContrast.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)) == nil
+        else { return nil }
+        let tokens = Self.values(in: speech)
+        guard (2...32).contains(tokens.count) else { return nil }
+        let source = speech as NSString
+        var removed = Set<Int>()
+        for i in 1..<tokens.count where tokens[i - 1].family == tokens[i].family {
+            let start = NSMaxRange(tokens[i - 1].range)
+            let gap = NSRange(location: start, length: tokens[i].range.location - start)
+            guard gap.length <= 48,
+                  Self.repair.firstMatch(in: source.substring(with: gap),
+                                         range: NSRange(location: 0, length: gap.length)) != nil else { continue }
+            removed.insert(i - 1)
+        }
+        guard !removed.isEmpty else { return nil }
+        let finals = tokens.indices.filter { !removed.contains($0) && removed.contains($0 - 1) }
+        let families = Set(finals.map { tokens[$0].family })
+        revised = finals.map { tokens[$0] }
+        required = tokens.indices.filter { families.contains(tokens[$0].family) && !removed.contains($0) }
+            .map { tokens[$0] }
+    }
+
+    var reminder: String {
+        "Final corrected values: " + revised.map(\.text).joined(separator: ", ") +
+            ". Use these in place of the superseded values. Preserve unrelated facts and uncertainty."
+    }
+
+    func validate(_ output: String) throws {
+        let families = Set(required.map(\.family))
+        let actual = Self.values(in: output).filter { families.contains($0.family) }
+        // Ordering within a family matters. A price for a deposit must not
+        // silently trade places with the quoted total.
+        for family in families {
+            let expected = required.filter { $0.family == family }.map(\.key)
+            guard actual.filter({ $0.family == family }).map(\.key) == expected else { throw Mismatch() }
+        }
     }
 }

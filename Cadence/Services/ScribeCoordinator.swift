@@ -83,6 +83,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case comparisonUnavailable
     case figuresUnavailable
     case correctionUnavailable
+    case spokenCorrectionMismatch
     case selectedTextUnchanged
     case memoryUnavailable
     case memoryAmbiguous
@@ -1031,7 +1032,7 @@ final class ScribeCoordinator {
 
     var canReviewLiteralAfterFailure: Bool {
         switch failure {
-        case .provider, .captureInterrupted: break
+        case .provider, .captureInterrupted, .spokenCorrectionMismatch: break
         default: return false
         }
         guard case .failed = state,
@@ -2097,6 +2098,9 @@ final class ScribeCoordinator {
                         result.text, requiredLiterals: requiredLiterals,
                         spokenRequest: request.spokenTranscript, literalMutationAuthorization: request.spokenTranscript
                     )
+                    try ScribeSpokenCorrections(
+                        request.spokenTranscript, protectedValues: requiredLiterals.map(\.value)
+                    )?.validate(validatedText)
                     try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
                         validatedText, spokenRequest: request.spokenTranscript,
                         protectedValues: requiredLiterals.map(\.value)
@@ -2148,6 +2152,12 @@ final class ScribeCoordinator {
                     self.providerFailure = nil
                     self.state = .reviewing(validatedResult)
                     self.performanceRecorder?.mark(.reviewReady, actionID: request.id)
+                }
+            } catch is ScribeSpokenCorrections.Mismatch {
+                await MainActor.run { [weak self] in
+                    guard let self, self.generation == expectedGeneration,
+                          self.activeAttemptID == attemptID else { return }
+                    self.retainReviewedDraftOrFail(.spokenCorrectionMismatch, requestID: request.id)
                 }
             } catch is ScribeRecipientRestrictionValidationError {
                 await MainActor.run { [weak self] in

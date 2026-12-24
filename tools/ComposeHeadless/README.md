@@ -133,3 +133,32 @@ requests. The local edit should leave only the initial request. This
 measures dispatches, not on-device model latency or recognition accuracy.
 The implementation uses the existing session store and needs no migration.
 Reverting this change restores model-based refinement for these instructions.
+
+## Corrections in the original request
+
+Use `--filter supersededSpokenValuesCannotReachReview` to reproduce the
+provider-output challenge against a simulated workshop notice. In the
+baseline at `24ad138`, five incorrect responses reached review. The cases
+cover a stale weekday, a stale fee, a tenfold fee, an omitted fee and a
+repeated correction. The positive control in
+`correctedDraftKeepsOriginalSpeechAndGuidesTheProvider` requires a faithful
+draft to reach review with the original recording transcript still available.
+A separate retry case checks that no second microphone session is needed.
+
+The direct Compose compiler adds the final recognized values to the writing
+request. A prompt alone cannot ensure compliance. Before exposing the draft,
+the coordinator checks the ordered values within each corrected category.
+For example, “The workshop is Wednesday, actually Thursday, and the fee is
+$45, sorry, $55” permits Thursday and $55. It leaves the literal transcript
+alone. A mismatch offers retry or local review of the original words.
+Selected-source rewrites, dictation, stored facts and spoken revisions have
+independent rules. Reverting this change requires no data migration.
+
+This English check recognizes weekday names, explicit AM/PM times, numeric
+percentages and amounts marked with $, €, £ or ¥. It skips protected literals
+and several quotation and contrast forms. Equivalent paraphrases, reordered
+facts and values added from document memory can cause conservative refusals.
+Matching the values cannot prove their roles, polarity, or factual accuracy.
+Use fresh human-graded examples to evaluate those separately. Synthetic
+outputs measure the decision to accept a response, not speech recognition or
+the frequency of mistakes from a live model.

@@ -4,6 +4,42 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func inlineRepairsKeepTheFinalValueAndUnrelatedFacts() throws {
+        for (speech, good, bad) in [
+            ("The launch was Tuesday, actually Thursday, but rehearsal remains Monday.",
+             "The launch was Thursday. Rehearsal remains Monday.", "The launch was Thursday."),
+            ("It might be Tuesday, sorry, Wednesday, I mean Friday.",
+             "Friday is possible.", "It might be Wednesday."),
+            ("The call is at 2 PM. Actually, at 3:30 PM.",
+             "The call is at 3:30 p.m.", "The call is at 3:30 AM."),
+            ("Pay £1,000, make that £1,250.50. Deposit £200.",
+             "Pay £1250.50 with a £200 deposit.", "Pay £200 with a £1,250.50 deposit."),
+            ("The fee is 3%, correction: 3.5%.", "The fee is 3.5%.", "The fee is 13.5%."),
+            ("The cap is $50, actually $55.", "The cap is $55.", "The cap is $55.95."),
+            ("The filing is Monday, actually Friday.", "File Friday.", "File Friday or Monday.")
+        ] {
+            let corrections = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try corrections.validate(good)
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try corrections.validate(bad) }
+        }
+    }
+
+    @Test
+    func inlineRepairDoesNotClaimLiteralOrAmbiguousSpeech() {
+        for speech in [
+            "Use the exact words Thursday, actually Friday.", "Write “Monday, actually Tuesday.”",
+            "Say 'Tuesday, actually Wednesday' verbatim.", "Tuesday or Wednesday, actually both.",
+            "We met Wednesday. I actually liked Friday.", "Monday, sorry I missed Friday.",
+            "The price is $25, actually £30.", "I'm sorry, Friday is fully booked.",
+            "Please compare Monday, actually Tuesday, with Friday.", "At 3 PM, actually Friday.",
+            "The file is /Monday, actually Friday.", "The label is \u{60}Wednesday, actually Thursday\u{60}."
+        ] {
+            #expect(ScribeSpokenCorrections(speech, protectedValues: []) == nil)
+        }
+        #expect(ScribeSpokenCorrections("Wednesday, actually Friday.", protectedValues: ["Wednesday"]) == nil)
+    }
+
+    @Test
     func exactValueCorrectionsPreserveAllOtherBytes() throws {
         for (instruction, base, expected) in [
             ("Change thursday to friday.", "Neela, maybe Thursday. Don’t promise a launch.", "Neela, maybe Friday. Don’t promise a launch."),

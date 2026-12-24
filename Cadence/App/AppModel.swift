@@ -4386,6 +4386,8 @@ final class AppModel: ObservableObject {
                 return "The rewrite may have dropped a restriction in the selection. Try again or cancel. Compose has not changed your selected text."
             }
             return "The draft may have dropped a restriction you gave the recipient. Try again or use your original words."
+        case .spokenCorrectionMismatch:
+            return "The draft didn’t match your spoken correction. Try again or review your original words."
         case .correctionUnavailable:
             return "I couldn’t match one editable value. Your draft is unchanged. Try naming the sentence and the change."
         case .figuresUnavailable:
@@ -4978,7 +4980,7 @@ final class AppModel: ObservableObject {
         case .provider(.timedOut): return .timedOut
         case .provider(.cancelled): return .cancelled
         case .provider: return .providerUnavailable
-        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .figuresUnavailable, .correctionUnavailable, .selectedTextUnchanged, nil: return .otherSafeCategory
+        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .figuresUnavailable, .correctionUnavailable, .spokenCorrectionMismatch, .selectedTextUnchanged, nil: return .otherSafeCategory
         }
     }
 
