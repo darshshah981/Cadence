@@ -4374,6 +4374,9 @@ final class AppModel: ObservableObject {
         case .transcription:
             return "Cadence could not transcribe that request. Try again or use Dictation."
         case .memoryUnavailable:
+            if scribeCoordinator.insertionOutcomeUncertain {
+                return "Document memory changed during insertion. Check the editor for text already entered before starting again."
+            }
             return "Memory for this document changed or is unavailable. Start a new Compose request. Cadence did not insert this result."
         case .memoryAmbiguous:
             return "This document has several saved facts. Say which issue you want an update on, then try again. No new draft was generated."

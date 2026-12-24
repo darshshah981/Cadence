@@ -311,6 +311,7 @@ final class ScribeCoordinator {
     private var insertionCompleted = false
     private var insertionAttemptID: UUID?
     private(set) var insertionOutcomeUncertain = false
+    private var authorizedMemoryPostID: UUID?
     private var audioStream: SpeechAudioStream?
     private var isStarting = false
     var onTargetPin: ((ApplicationTargetCapture, String?) -> Void)?
@@ -1699,7 +1700,6 @@ final class ScribeCoordinator {
         guard let result = reviewedResult else {
             throw ScribeCoordinatorError.invalidState
         }
-        guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
         try await insert(result, source: .polished)
     }
 
@@ -1735,6 +1735,7 @@ final class ScribeCoordinator {
         insertionAttemptID = attemptID
         defer {
             if insertionAttemptID == attemptID { insertionAttemptID = nil }
+            if authorizedMemoryPostID == attemptID { authorizedMemoryPostID = nil }
         }
 
         // Selecting an action is terminal for any retained retry. A late
@@ -1771,15 +1772,24 @@ final class ScribeCoordinator {
                     return true
                 })
             } else if insertedMemoryDraft {
+                // A draft can span many event batches. Revocation must stop
+                // the suffix even if the editor and its cursor are unchanged.
+                let stillAuthorized: @MainActor () -> Bool = { [weak self] in
+                    guard let self, self.generation == insertionGeneration,
+                          self.insertionAttemptID == attemptID,
+                          self.activeRequestID == result.requestID,
+                          self.activeMemoryDraftFacts != nil || self.activePersistentDraftFacts != nil
+                    else { return false }
+                    return self.ensureMemoryDraftAuthorization()
+                }
                 inserted = try await contextService.insert(
                     result.text, for: capture, selectedTextPreflight: { [weak self] in
-                        guard let self,
-                              self.generation == insertionGeneration,
-                              let request = self.activeRequest,
-                              let destination = self.activeProviderAction?.destination else { return false }
-                        return self.memoryDraftFactsStillCurrent(for: request, destination: destination)
-                    }
+                        guard stillAuthorized() else { return false }
+                        self?.authorizedMemoryPostID = attemptID
+                        return true
+                    }, checkingProgress: { _ in stillAuthorized() }
                 )
+                guard stillAuthorized() else { throw ScribeContextError.captureCleared }
             } else {
                 inserted = try await contextService.insert(result.text, for: capture)
             }
@@ -1800,13 +1810,8 @@ final class ScribeCoordinator {
             clearContent()
             state = .succeeded(requestID: result.requestID)
         } catch let error as ScribeContextError {
-            if insertedMemoryDraft,
-               let request = activeRequest, let destination = activeProviderAction?.destination,
-               !memoryDraftFactsStillCurrent(for: request, destination: destination) {
-                invalidateMemoryBackedDraft(requestID: result.requestID)
-                throw ScribeContextError.captureCleared
-            }
-            guard generation == insertionGeneration else { throw error }
+            guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+            if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
             if error == .insertionUnconfirmed { insertionOutcomeUncertain = true }
             failure = .context(error)
             // `reviewedResult` is intentionally untouched for an unpolished
@@ -1816,7 +1821,8 @@ final class ScribeCoordinator {
         } catch {
             // The event emitter can fail after posting some events. Do not
             // leave the session stuck in `inserting` or imply nothing landed.
-            guard generation == insertionGeneration else { throw error }
+            guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+            if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
             let recoveryError = ScribeContextError.insertionUnconfirmed
             insertionOutcomeUncertain = true
             failure = .context(recoveryError)
@@ -2401,6 +2407,7 @@ final class ScribeCoordinator {
         clearContent()
         insertionCompleted = false
         insertionAttemptID = nil
+        authorizedMemoryPostID = nil
         insertionOutcomeUncertain = false
     }
 
@@ -2523,6 +2530,9 @@ final class ScribeCoordinator {
     }
 
     private func invalidateMemoryBackedDraft(requestID: UUID?) {
+        if let attempt = authorizedMemoryPostID, insertionAttemptID == attempt {
+            insertionOutcomeUncertain = true
+        }
         cancelOutstandingGeneration()
         // Revocation can interrupt a recording. Stop synchronously, then hold
         // this lease until its own ingestion and engine have drained.

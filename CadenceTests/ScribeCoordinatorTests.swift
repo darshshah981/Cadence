@@ -1498,6 +1498,81 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
 
+    @Test(arguments: ["session", "persistent"], ["midway", "after", "stable"])
+    func factBackedDeliveryCannotOutliveItsEvidence(kind: String, phase: String) async throws {
+        let fact = "The SwiftUI project is delayed."
+        let fixture = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "Here is the update. The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write a project update about SwiftUI."))
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        let persistent = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        let revoke: () -> Void
+        if kind == "session" {
+            session.draftFactsToReturn = .init(recordIDs: [UUID()], texts: [fact])
+            fixture.coordinator.installSessionMemoryContext(session)
+            revoke = { session.draftFactsToReturn = nil }
+        } else {
+            persistent.permitsLocalDraftUse = true
+            persistent.seedSavedFact(fact)
+            fixture.coordinator.installPersistentMemoryContext(persistent)
+            revoke = {
+                persistent.savedFacts.removeAll()
+                persistent.seedSavedFact(fact) // Identical wording, different authority.
+            }
+        }
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try #require(coordinator.reviewedResult != nil)
+        fixture.context.simulatedProgress = [16, 32]
+        if phase == "midway" { fixture.context.beforeProgress = { if $0 == 16 { revoke() } } }
+        if phase == "after" { fixture.context.afterPosting = revoke }
+        if phase == "stable" {
+            try await coordinator.insertReviewedResult()
+            #expect(fixture.context.insertedTexts.count == 1)
+            #expect(!coordinator.insertionOutcomeUncertain)
+        } else {
+            await #expect(throws: ScribeContextError.captureCleared) { try await coordinator.insertReviewedResult() }
+            #expect(coordinator.failure == .memoryUnavailable)
+            #expect(coordinator.insertionOutcomeUncertain)
+            #expect(coordinator.reviewedResult == nil)
+            #expect(coordinator.takeReviewedDraftForCopy() == nil)
+            #expect(fixture.context.insertedTexts.count == (phase == "after" ? 1 : 0))
+            #expect(session.chosenDraftSelections.isEmpty)
+        }
+        #expect(fixture.context.observedProgress == (phase == "midway" ? [16] : [16, 32]))
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        await coordinator.cancel()
+    }
+
+    @Test
+    func persistentRevocationCallbackStopsTheNextBatchAndClearsRetryAuthority() async throws {
+        let fixture = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write a project update about SwiftUI."))
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The SwiftUI project is delayed.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        fixture.context.simulatedProgress = [16]
+        fixture.context.beforeProgress = { [weak coordinator] _ in
+            memory.permitsLocalDraftUse = false
+            coordinator?.persistentMemoryDidInvalidate()
+        }
+        await #expect(throws: ScribeContextError.captureCleared) { try await coordinator.insertReviewedResult() }
+        #expect(coordinator.insertionOutcomeUncertain)
+        #expect(coordinator.failure == .memoryUnavailable)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
+            try await coordinator.insertReviewedResult()
+        }
+        await coordinator.cancel()
+    }
+
     @Test
     func factForgottenDuringInsertionPreflightPostsNoText() async throws {
         let fixture = ScribeCoordinatorFixture(
@@ -1521,6 +1596,7 @@ struct ScribeCoordinatorTests {
         #expect(fixture.context.insertedTexts.isEmpty)
         #expect(fixture.coordinator.reviewedResult == nil)
         #expect(fixture.coordinator.failure == .memoryUnavailable)
+        #expect(!fixture.coordinator.insertionOutcomeUncertain)
         await fixture.coordinator.cancel()
     }
 
@@ -4894,6 +4970,9 @@ private final class StubScribeContextService: ScribeContextServing {
     var reviewControlFocusAllowed = false
     var insertionError: Error?
     var simulatedProgress: [Int] = []
+    var beforeProgress: ((Int) -> Void)?
+    var afterPosting: (() -> Void)?
+    private(set) var observedProgress: [Int] = []
     var beforeSelectedTextPreflight: (() -> Void)?
     var suspendInsertion = false
     private var insertionStartContinuation: CheckedContinuation<Void, Never>?
@@ -5005,11 +5084,15 @@ private final class StubScribeContextService: ScribeContextServing {
         beforeSelectedTextPreflight?()
         guard await selectedTextPreflight() else { throw ScribeContextError.selectionChanged }
         for posted in simulatedProgress {
-            guard let checkingProgress, await checkingProgress(posted) else {
+            observedProgress.append(posted)
+            beforeProgress?(posted)
+            if let checkingProgress, !(await checkingProgress(posted)) {
                 throw GuardedTextInsertionError.uncertainPartialInsertion
             }
         }
-        return try await insert(text, for: capture)
+        let inserted = try await insert(text, for: capture)
+        afterPosting?()
+        return inserted
     }
 
     func clear(_ capture: ScribeContextSnapshot) {

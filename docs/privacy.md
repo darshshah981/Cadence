@@ -281,10 +281,14 @@ spoken text, or enter Compose history. A forget confirmation is rejected if
 saved facts change after its review. A separate default-off control can allow
 relevant saved facts from that same verified document into an Apple Intelligence
 draft. Cloud writing providers never receive them. Local voice refinement uses the reviewed draft without appending the saved records again.
-Review, refinement, Undo, Copy, and Insert recheck the exact local fact set; a changed or forgotten fact invalidates
-the draft. Turning the preview
-off stops access without erasing
-records. A separately confirmed Forget all action removes Cadence's current
+Review, refinement, Undo, Copy and Insert recheck the exact local fact set.
+A changed or forgotten fact invalidates the draft. While typing a draft based on
+session or saved facts, Cadence checks those facts before each new batch of
+keyboard events and again before reporting success. If access changes, Cadence
+stops posting and clears the dependent draft. Check the editor before starting
+again. Previously posted text can remain in the document.
+
+Turning the preview off stops access without erasing records. A separately confirmed Forget all action removes Cadence's current
 encrypted records even while the preview is off. Older encrypted copies may
 remain in device or system backups. No cloud provider receives durable facts.
 Encrypted-file and key-lifecycle tests still use synthetic data and injected
