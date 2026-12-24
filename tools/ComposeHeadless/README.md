@@ -741,10 +741,12 @@ Run the full runner with
 `--no-parallel --filter 'memoryOnlyRecordingSkipsWritingProviderAndRejectsOrdinarySpeech|explicitWordsOnlyRecordingSkipsProviderContextCommandsAndAutomaticInsertion|shortSavedCorrectionSurvivesReopeningAndForgetting'`.
 The first check fails if the writing provider resolver or dispatch gate
 runs. It inspects a fact, rejects an ordinary writing request and confirms
-a document forget operation. The second verifies that Record words only
-keeps a spoken memory command literal. The two-document replay uses Memory
-only for the additional save, selective removal, inspection and document
-forget steps against the reopened encrypted store.
+a document forget operation. The second simulates an unconfigured provider,
+checks that setup remains available and verifies that Record words only
+keeps a spoken memory command literal without retrying the provider or
+inserting automatically. The two-document replay uses Memory only for the
+additional save, selective removal, inspection and document forget steps
+against the reopened encrypted store.
 
 This exercises the coordinator directly with synthetic speech. The startup
 recovery button, actual model availability, microphone and verified TextEdit

@@ -86,7 +86,25 @@ enum ScribeNotchFailureRecovery: Equatable, Sendable {
     case retryGeneration
     case setUpProvider
     case reviewProvider
-    case recordLocally
+    case providerStartup(StartupOffer)
+
+    struct StartupOffer: Equatable, Sendable {
+        let id: UUID
+        let allowsMemory: Bool
+        let action: Action
+
+        enum Action: Sendable { case setup, review, retry }
+
+        init(id: UUID, failure: ScribeProviderFailure, allowsMemory: Bool) {
+            self.id = id
+            self.allowsMemory = allowsMemory
+            switch ScribeNotchFailureRecovery.providerRecovery(for: failure) {
+            case .setUpProvider: action = .setup
+            case .retryGeneration: action = .retry
+            default: action = .review
+            }
+        }
+    }
     case returnToTargetApp
     case openPermissions
 

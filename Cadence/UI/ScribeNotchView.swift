@@ -174,9 +174,7 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published var refinementRetryID: UUID?
     var onRetryRefinement: ((UUID) -> Void)?
     var onCancelRefinement: (() -> Void)?
-    @Published var memoryRecordingOfferID: UUID?
-    var onRecordMemoryCommand: ((UUID) -> Void)?
-    var onRecordLocally: (() -> Void)?
+    var onLocalRecording: ((_ startupID: UUID, _ memoryOnly: Bool) -> Void)?
     var onReviewTranscript: (() -> Void)?
     var onStopDrafting: ((UUID) -> Void)?
     var onConfigureProvider: (() -> Void)?
@@ -1275,25 +1273,33 @@ struct ScribeNotchView: View {
                         accessibilityIdentifier: "scribe-notch-review-transcript"
                     ) { model.onReviewTranscript?() }
                 }
-                if let offerID = model.memoryRecordingOfferID {
-                    recoveryButton(
-                        "Memory only",
-                        help: "Record a saved memory command on this Mac. Press the Compose shortcut to stop.",
-                        accessibilityIdentifier: "scribe-notch-record-memory"
-                    ) { model.onRecordMemoryCommand?(offerID) }
-                }
                 switch model.failureRecovery {
-                case .recordLocally:
-                    notchIconAction(
-                        systemName: "gearshape",
-                        label: "Review provider",
-                        accessibilityIdentifier: "scribe-notch-review-provider"
-                    ) { model.onConfigureProvider?() }
+                case let .providerStartup(offer):
+                    if offer.allowsMemory {
+                        recoveryButton(
+                            "Memory only",
+                            help: "Record a saved memory command on this Mac. Press the Compose shortcut to stop.",
+                            accessibilityIdentifier: "scribe-notch-record-memory"
+                        ) { model.onLocalRecording?(offer.id, true) }
+                    }
+                    if offer.action == .retry {
+                        notchIconAction(
+                            systemName: "arrow.clockwise",
+                            label: "Try again",
+                            accessibilityIdentifier: "scribe-notch-retry"
+                        ) { model.onRetry?() }
+                    } else {
+                        notchIconAction(
+                            systemName: "gearshape",
+                            label: offer.action == .setup ? "Set up provider" : "Review provider",
+                            accessibilityIdentifier: offer.action == .setup ? "scribe-notch-setup-provider" : "scribe-notch-review-provider"
+                        ) { model.onConfigureProvider?() }
+                    }
                     recoveryButton(
                         "Record words only",
-                        help: "Transcribe on this Mac and review before inserting",
+                        help: "Transcribe on this Mac and review before inserting. Press the Compose shortcut to stop.",
                         accessibilityIdentifier: "scribe-notch-record-locally"
-                    ) { model.onRecordLocally?() }
+                    ) { model.onLocalRecording?(offer.id, false) }
                 case .retryGeneration:
                     Button("Try again") {
                         model.onRetry?()

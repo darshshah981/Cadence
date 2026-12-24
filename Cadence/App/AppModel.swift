@@ -4177,18 +4177,15 @@ final class AppModel: ObservableObject {
                 self.scribeShortcutReleasePending = false
                 await self.scribeProviderV2Controller.reloadReadiness()
                 self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
-                if error.category == .providerUnavailable, self.configuredScribeProviderKind == .legacyLocal {
-                    self.presentScribeStartFailure(
-                        "Apple Intelligence is unavailable. Record your words on this Mac and review them before inserting.",
-                        failureRecovery: .recordLocally, offersMemoryCommand: mode == .writing
-                    )
-                    return
-                }
+                let local = self.configuredScribeProviderKind == .legacyLocal
+                let message = local && error.category == .providerUnavailable
+                    ? "Apple Intelligence is unavailable. Record your words on this Mac and review them before inserting."
+                    : (local ? OnDeviceScribeService.unavailableReason ?? error.userMessage : error.userMessage)
                 self.presentScribeStartFailure(
-                    self.configuredScribeProviderKind == .legacyLocal
-                        ? (OnDeviceScribeService.unavailableReason ?? error.userMessage)
-                        : error.userMessage,
-                    failureRecovery: .providerRecovery(for: error), offersMemoryCommand: mode == .writing
+                    message,
+                    failureRecovery: mode == .writing
+                        ? .providerStartup(.init(id: startupID, failure: error, allowsMemory: self.scribePersistentMemoryAvailable))
+                        : .providerRecovery(for: error)
                 )
             } catch let error as ScribeContextError {
                 self.activeScribeTriggerMode = nil
@@ -4216,16 +4213,14 @@ final class AppModel: ObservableObject {
 
     private func presentScribeStartFailure(
         _ message: String,
-        failureRecovery: ScribeNotchFailureRecovery? = nil,
-        offersMemoryCommand: Bool = false
+        failureRecovery: ScribeNotchFailureRecovery? = nil
     ) {
         lastError = message
         scribeState = .failed(requestID: nil, error: .unavailable)
         updateScribePresentation(
             scribeState,
             failureMessageOverride: message,
-            failureRecoveryOverride: failureRecovery,
-            offersMemoryCommand: offersMemoryCommand
+            failureRecoveryOverride: failureRecovery
         )
     }
 
@@ -4603,11 +4598,8 @@ final class AppModel: ObservableObject {
     private func updateScribePresentation(
         _ state: ScribeSessionState,
         failureMessageOverride: String? = nil,
-        failureRecoveryOverride: ScribeNotchFailureRecovery? = nil,
-        offersMemoryCommand: Bool = false
+        failureRecoveryOverride: ScribeNotchFailureRecovery? = nil
     ) {
-        scribeNotchWindowController.viewModel.memoryRecordingOfferID =
-            offersMemoryCommand && scribePersistentMemoryAvailable ? UUID() : nil
         if interruptedScribeRefinement != nil {
             restoreInterruptedScribeRefinementIfReady()
             if interruptedScribeRefinement != nil { return }
@@ -4975,18 +4967,12 @@ final class AppModel: ObservableObject {
             guard let self, self.scribeCoordinator.canReviewLiteralAfterFailure else { return }
             self.scribeCoordinator.useLiteralTranscript()
         }
-        notchViewModel.onRecordMemoryCommand = { [weak self] id in
+        notchViewModel.onLocalRecording = { [weak self] id, memoryOnly in
             guard let self, case .failed(nil, _) = self.scribeState,
-                  self.scribeNotchWindowController.viewModel.memoryRecordingOfferID == id,
-                  self.scribePersistentMemoryAvailable, self.activeScribeTriggerMode == nil else { return }
-            self.scribeNotchWindowController.viewModel.memoryRecordingOfferID = nil
-            self.beginScribe(triggerMode: .tapToStartStop, mode: .savedMemory)
-        }
-        notchViewModel.onRecordLocally = { [weak self] in
-            guard let self, case .failed = self.scribeState,
-                  self.scribeNotchWindowController.viewModel.failureRecovery == .recordLocally,
-                  self.activeScribeTriggerMode == nil else { return }
-            self.beginScribe(triggerMode: .tapToStartStop, mode: .wordsOnly)
+                  case let .providerStartup(offer) = self.scribeNotchWindowController.viewModel.failureRecovery,
+                  offer.id == id, self.activeScribeTriggerMode == nil,
+                  !memoryOnly || (offer.allowsMemory && self.scribePersistentMemoryAvailable) else { return }
+            self.beginScribe(triggerMode: .tapToStartStop, mode: memoryOnly ? .savedMemory : .wordsOnly)
         }
         notchViewModel.onConfigureProvider = { [weak self] in
             self?.presentScribeProviderSetup()

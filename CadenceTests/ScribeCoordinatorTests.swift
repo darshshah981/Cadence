@@ -2783,13 +2783,15 @@ struct ScribeCoordinatorTests {
             permissions: { .init(accessibility: true) }
         )
         var preflights = 0
+        let startupID = UUID()
+        let missingProvider = ScribeProviderFailure(
+            phase: .generation, category: .setupRequired, retryDisposition: .none
+        )
         let phrase = "Cadence, remember for later that the client is Nila."
         let fixture = ScribeCoordinatorFixture(
             providerActionResolver: {
                 preflights += 1
-                throw ScribeProviderFailure(
-                    phase: .generation, category: .providerUnavailable, retryDisposition: .changeConfiguration
-                )
+                throw missingProvider
             },
             recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
             selectedTextContext: selection,
@@ -2802,7 +2804,15 @@ struct ScribeCoordinatorTests {
         let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
         coordinator.installSessionMemoryContext(session)
         coordinator.installPersistentMemoryContext(memory)
-        await #expect(throws: ScribeProviderFailure.self) { try await coordinator.beginDirectDictation() }
+        do {
+            try await coordinator.beginDirectDictation(actionID: startupID, mode: .writing)
+            Issue.record("Missing provider unexpectedly started recording")
+        } catch let failure as ScribeProviderFailure {
+            let offer = ScribeNotchFailureRecovery.StartupOffer(
+                id: startupID, failure: failure, allowsMemory: false
+            )
+            #expect(offer.action == .setup && offer.id == startupID && !offer.allowsMemory)
+        }
         #expect(fixture.audio.startCount == 0)
         try await coordinator.beginDirectDictation(transcriptOnly: true)
         #expect(fixture.audio.isCapturing)

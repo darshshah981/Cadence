@@ -34,7 +34,10 @@ struct ScribeNotchFrameTests {
             model.apply(.project(
                 state: .failed(requestID: nil, error: .unavailable), literalTranscript: nil,
                 failureMessage: "Apple Intelligence is unavailable. Record your words on this Mac and review them before inserting.",
-                failureRecovery: .recordLocally
+                failureRecovery: .providerStartup(.init(
+                    id: UUID(), failure: .init(phase: .generation, category: .providerUnavailable,
+                                               retryDisposition: .changeConfiguration), allowsMemory: false
+                ))
             ))
         } else if fixture.hasPrefix("words-only-") {
             let result = ScribeResult(requestID: UUID(), text: "Please move the review to Friday.")
