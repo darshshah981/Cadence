@@ -280,6 +280,9 @@ final class ScribeContextService: ScribeContextServing {
             else { return nil }
             return snapshot
         }
+        // A positive AX observation of another process is a conflict, not
+        // missing metadata. Never downgrade it to application-only authority.
+        if pinned != nil && raw == nil { throw ScribeContextError.targetChanged }
         guard raw != nil || prepared != nil else {
             throw ScribeContextError.noFocusedTarget
         }
@@ -293,6 +296,8 @@ final class ScribeContextService: ScribeContextServing {
             processIdentifier: expectedProcessIdentifier,
             expectedBundleIdentifier: expectedBundleIdentifier
         )
+        var retained = false
+        defer { if !retained { processAuthority.release(resolved.identity) } }
         let monitorTarget = prepared.map {
             ApplicationTargetCapture(
                 id: captureID,
@@ -348,6 +353,7 @@ final class ScribeContextService: ScribeContextServing {
             cursor: requiresOriginalCursor && raw != nil
                 ? reader.pinnedCursorReader().flatMap { DictationSelectionPin(readRange: $0) } : nil
         )
+        retained = true
         preparedApplicationTarget = nil
         return capture
     }
@@ -500,11 +506,24 @@ final class ScribeContextService: ScribeContextServing {
         defer { insertionsInFlight.remove(capture.id) }
         if activeCapture.mode == .application {
             guard preflight == nil else { throw ScribeContextError.unsupportedSelection }
-            guard let targetAuthority,
-                  targetAuthority.activate(capture.applicationTarget) else {
+            try Task.checkCancellation()
+            guard let targetAuthority, let foreground = frontmostProcessIdentifier() else {
                 throw ScribeContextError.targetChanged
             }
-            try await Task.sleep(for: insertionFocusSettleDelay)
+            let pid = capture.target.processIdentifier
+            if foreground != pid {
+                // Only an explicit handoff from our own review can restore
+                // focus. Never reactivate over an unrelated foreground app.
+                guard foreground == transientControlProcessIdentifier,
+                      targetAuthority.activate(capture.applicationTarget) else {
+                    throw ScribeContextError.targetChanged
+                }
+                try await Task.sleep(for: insertionFocusSettleDelay)
+            }
+            guard frontmostProcessIdentifier() == pid,
+                  activeCaptures[capture.id]?.verificationToken == capture.verificationToken else {
+                throw ScribeContextError.targetChanged
+            }
             guard processAuthority.verify(activeCapture.runtimeIdentity) else {
                 throw ScribeContextError.targetChanged
             }
@@ -593,6 +612,13 @@ final class ScribeContextService: ScribeContextServing {
         if cursor != nil, !(await cursorReached(text.utf16.count)) {
             throw ScribeContextError.insertionUnconfirmed
         }
+        // Short drafts never reach a between-batches callback. A lost target
+        // after any post has an uncertain outcome, even for a single scalar.
+        guard !Task.isCancelled, activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
+              (try? verifyTarget(for: capture)) == true,
+              frontmostProcessIdentifier() == capture.target.processIdentifier else {
+            throw ScribeContextError.insertionUnconfirmed
+        }
     }
 
     private func reservePosting(for capture: ScribeContextSnapshot) throws {
@@ -610,11 +636,11 @@ final class ScribeContextService: ScribeContextServing {
               !requiresOriginalCursor || active.cursor?.isUnchanged == true else {
             throw ScribeContextError.cursorUnverified
         }
-        if requiresOriginalCursor {
-            guard try verifyTarget(for: capture),
-                  frontmostProcessIdentifier() == capture.target.processIdentifier else {
-                throw ScribeContextError.targetChanged
-            }
+        // The application verifier can suspend, and AX calls can outlive
+        // focus. All modes must still own the foreground before event one.
+        guard try verifyTarget(for: capture),
+              frontmostProcessIdentifier() == capture.target.processIdentifier else {
+            throw ScribeContextError.targetChanged
         }
         insertionsAttempted.insert(capture.id)
     }
@@ -689,7 +715,10 @@ final class ScribeContextService: ScribeContextServing {
 
     func discardPreparedTarget() {
         preparedApplicationTarget = nil
+        for active in activeCaptures.values { processAuthority.release(active.runtimeIdentity) }
         activeCaptures.removeAll()
+        insertionsAttempted.removeAll()
+        insertionsInFlight.removeAll()
         reader.clearPinnedTarget()
     }
 
