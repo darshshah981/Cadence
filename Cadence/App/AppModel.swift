@@ -3829,7 +3829,7 @@ final class AppModel: ObservableObject {
     }
 
     func updateSavedProvider(_ choice: ScribeSavedProvider, enabled: Bool?) {
-        guard !isUpdatingSavedProvider else { return }
+        guard !isUpdatingSavedProvider, featureFlags.scribeEnabled || enabled == nil else { return }
         guard savedScribeProviders.contains(choice) else {
             savedProviderNotice = "Provider settings changed. Review the current choices."
             return
@@ -3867,7 +3867,7 @@ final class AppModel: ObservableObject {
                     )
                 }
                 guard decision == .allowed else { throw ScribeProviderConnectionError.staleAttempt }
-                if enabled == nil {
+                if enabled == nil, self.featureFlags.scribeEnabled {
                     await self.scribeDiagnosticsService.record(ScribeDiagnosticEvent(
                         kind: .providerRemoved, phase: .readiness, provider: .none, outcome: .success
                     ))

@@ -8,112 +8,39 @@ struct ScribeProviderManagementView: View {
 
     var body: some View {
         let choices = appModel.savedScribeProviders
+        let allowsSetup = appModel.featureFlags.scribeEnabled
         VStack(alignment: .leading, spacing: 0) {
-            HStack(alignment: .center, spacing: 10) {
-                Group {
-                    if case .ready = appModel.scribeProviderReadiness {
-                        CadenceComposeIcon(size: 20)
-                    } else {
-                        Image(systemName: statusSymbol)
-                            .frame(width: 20)
-                            .accessibilityHidden(true)
-                    }
-                }
-                .foregroundStyle(statusColor)
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(statusTitle)
-                        .font(.headline)
-                        .accessibilityIdentifier("scribe-provider-status-title")
-                    Text(appModel.scribeProviderStatus)
-                        .font(.caption)
-                        .foregroundStyle(FlowTheme.textSecondary)
-                }
-                Spacer()
-                if setupPlacement == .summary {
-                    setupButton
-                }
-            }
-            .padding(12)
-
-            if let active = choices.first(where: { $0.isActive }) {
-                let kind = active.kind
-                insetDivider
-
-                SettingsToggleRow(
-                    title: "Use \(kind.displayName)",
-                    description: "Use this provider for new Compose drafts.",
-                    isOn: Binding(
-                        get: { active.isEnabled },
-                        set: { appModel.updateSavedProvider(active, enabled: $0) }
-                    )
-                )
-
-                insetDivider
-
-                DisclosureGroup(isExpanded: $showsManagement) {
-                    VStack(alignment: .leading, spacing: 12) {
-                        DisclosureGroup {
-                            VStack(alignment: .leading, spacing: 6) {
-                                Text(kind == .legacyLocal
-                                    ? "Compose processes your spoken text with Apple Intelligence on this Mac. No API key is stored and no draft text is sent to a cloud provider."
-                                    : ScribeProviderDisclosure.directDictationSummary)
-                                if kind != .legacyLocal, let recipient = appModel.configuredScribeRecipient {
-                                    Text("Recipient: \(recipient)")
-                                        .font(.system(.caption, design: .monospaced))
-                                }
-                                if kind == .deepSeek {
-                                    Link(
-                                        "DeepSeek Privacy Policy — reviewed 10 July 2026",
-                                        destination: URL(string: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html")!
-                                    )
-                                }
-                            }
-                            .font(.caption)
-                            .foregroundStyle(FlowTheme.textSecondary)
-                            .padding(.top, 8)
-                        } label: {
-                            Text(kind == .legacyLocal ? "On-device processing" : "Data sent to \(kind.displayName)")
-                                .accessibilityIdentifier("scribe-provider-data-disclosure")
-                                .font(.system(size: 12, weight: .medium))
-                                .foregroundStyle(FlowTheme.textPrimary)
-                        }
-
-                        HStack(spacing: 8) {
-                            if setupPlacement == .management {
-                                setupButton
-                            }
-                            Spacer(minLength: 0)
-                            CadenceActionButton(title: "Remove", role: .destructive) {
-                                pendingRemoval = active
-                            }
-                            .accessibilityIdentifier("scribe-provider-remove")
-                        }
-                    }
-                    .padding(.top, 12)
-                } label: {
-                    Text("Manage")
-                        .accessibilityIdentifier("scribe-provider-manage")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                }
-                .padding(12)
+            if allowsSetup {
+                providerSummary
+            } else {
+                Text("Compose is off. You can remove saved providers and their local credentials here.")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(12)
             }
 
-            ForEach(choices.filter { !$0.isActive }) { choice in
+            if allowsSetup, let active = choices.first(where: { $0.isActive }) {
+                activeProvider(active)
+            }
+
+            ForEach(choices.filter { !allowsSetup || !$0.isActive }) { choice in
                 insetDivider
                 VStack(alignment: .leading, spacing: 7) {
                     Text(choice.kind.displayName).font(.headline)
-                    Text(choice.isEnabled ? "Saved · Inactive" : "Saved · Disabled")
+                    Text(allowsSetup ? (choice.isEnabled ? "Saved · Inactive" : "Saved · Disabled") : "Saved · Compose is off")
                         .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                     Text(details(choice))
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
-                        Button("Use provider") { pendingActivation = choice }
-                            .accessibilityLabel("Use \(choice.kind.displayName) for new drafts")
+                        if allowsSetup {
+                            Button("Use provider") { pendingActivation = choice }
+                                .accessibilityLabel("Use \(choice.kind.displayName) for new drafts")
+                        }
                         Spacer()
                         Button("Remove", role: .destructive) { pendingRemoval = choice }
                             .accessibilityLabel("Remove saved \(choice.kind.displayName)")
+                            .accessibilityHint(Text(details(choice)))
                     }
                 }
                 .padding(12)
@@ -148,6 +75,99 @@ struct ScribeProviderManagementView: View {
                 ? "Removing this choice leaves your Mac’s Apple Intelligence settings unchanged."
                 : ScribeProviderDisclosure.removal(provider: choice.kind.displayName)))
         }
+    }
+
+    private var providerSummary: some View {
+        HStack(alignment: .center, spacing: 10) {
+            Group {
+                if case .ready = appModel.scribeProviderReadiness {
+                    CadenceComposeIcon(size: 20)
+                } else {
+                    Image(systemName: statusSymbol)
+                        .frame(width: 20)
+                        .accessibilityHidden(true)
+                }
+            }
+            .foregroundStyle(statusColor)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(statusTitle)
+                    .font(.headline)
+                    .accessibilityIdentifier("scribe-provider-status-title")
+                Text(appModel.scribeProviderStatus)
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+            }
+            Spacer()
+            if setupPlacement == .summary {
+                setupButton
+            }
+        }
+        .padding(12)
+    }
+
+    @ViewBuilder
+    private func activeProvider(_ active: ScribeSavedProvider) -> some View {
+        let kind = active.kind
+        insetDivider
+
+        SettingsToggleRow(
+            title: "Use \(kind.displayName)",
+            description: "Use this provider for new Compose drafts.",
+            isOn: Binding(
+                get: { active.isEnabled },
+                set: { appModel.updateSavedProvider(active, enabled: $0) }
+            )
+        )
+
+        insetDivider
+
+        DisclosureGroup(isExpanded: $showsManagement) {
+            VStack(alignment: .leading, spacing: 12) {
+                DisclosureGroup {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(kind == .legacyLocal
+                            ? "Compose processes your spoken text with Apple Intelligence on this Mac. No API key is stored and no draft text is sent to a cloud provider."
+                            : ScribeProviderDisclosure.directDictationSummary)
+                        if kind != .legacyLocal, let recipient = appModel.configuredScribeRecipient {
+                            Text("Recipient: \(recipient)")
+                                .font(.system(.caption, design: .monospaced))
+                        }
+                        if kind == .deepSeek {
+                            Link(
+                                "DeepSeek Privacy Policy — reviewed 10 July 2026",
+                                destination: URL(string: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html")!
+                            )
+                        }
+                    }
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .padding(.top, 8)
+                } label: {
+                    Text(kind == .legacyLocal ? "On-device processing" : "Data sent to \(kind.displayName)")
+                        .accessibilityIdentifier("scribe-provider-data-disclosure")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                }
+
+                HStack(spacing: 8) {
+                    if setupPlacement == .management {
+                        setupButton
+                    }
+                    Spacer(minLength: 0)
+                    CadenceActionButton(title: "Remove", role: .destructive) {
+                        pendingRemoval = active
+                    }
+                    .accessibilityIdentifier("scribe-provider-remove")
+                }
+            }
+            .padding(.top, 12)
+        } label: {
+            Text("Manage")
+                .accessibilityIdentifier("scribe-provider-manage")
+                .font(.system(size: 12, weight: .medium))
+                .foregroundStyle(FlowTheme.textPrimary)
+        }
+        .padding(12)
     }
 
     private func details(_ choice: ScribeSavedProvider) -> String {

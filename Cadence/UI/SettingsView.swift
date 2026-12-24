@@ -175,6 +175,19 @@ struct SettingsView: View {
                     privacySection
                     if appModel.featureFlags.scribeEnabled {
                         diagnosticsSection
+                    } else {
+                        // The Compose category is hidden during rollback.
+                        // Keep prior consent withdrawal and removal reachable.
+                        if appModel.scribePersistentMemoryPreferences.acceptedDisclosureRevision > 0 {
+                            settingsSection(title: "Saved memory") {
+                                FlowSectionCard { ScribePersistentMemorySettingsView(appModel: appModel) }
+                            }
+                        }
+                        if !appModel.savedScribeProviders.isEmpty || appModel.savedProviderNotice != nil {
+                            settingsSection(title: "Saved writing providers") {
+                                FlowSectionCard { ScribeProviderManagementView(appModel: appModel) }
+                            }
+                        }
                     }
                 case .advanced:
                     advancedSection
