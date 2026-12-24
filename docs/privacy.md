@@ -80,6 +80,24 @@ required source permissions on use and expires when the review ends. Copying
 this fragment does not create a history item or save a draft to memory.
 The system clipboard receives the fragment only when you explicitly copy it.
 
+## Optional Compose cursor protection
+
+**Settings → Compose → Require original cursor** is off by default. Turning
+it on allows Cadence to read the cursor position and selection length of the
+pinned field using Accessibility. It takes the first reading when Compose
+captures its destination, before microphone startup. The check reads no
+editor text. The two numbers stay in the insertion service for the action
+and are excluded from model requests, history, logs and analytics.
+
+If the field does not provide a range, or the range changes before insertion,
+use Copy. A change to the setting clears the stored position and prevents
+insertion from a draft captured under the previous setting. While typing,
+Cadence checks progress between batches and at the end. A mismatch may mean
+some text already reached the editor. Inspect it before pasting. A matching
+position cannot prove text equality or detect a change that was reversed
+between checks. The separate selected-text preview still requires its own
+permissions and checks.
+
 ## Optional Local Selected-Text Preview
 
 Selected-text context is off by default. It requires both the local-context switch and the separate TextEdit allowance, under the current disclosure. Accessibility permission alone does not enable it. TextEdit native text fields are the first provisional adapter; real Accessibility behavior and generation quality still require controlled verification. Browsers, unknown surfaces, secure fields, and other apps are unsupported in this preview.

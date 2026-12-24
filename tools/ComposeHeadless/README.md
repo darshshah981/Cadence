@@ -605,3 +605,21 @@ sleep after activation. When the field changed between observations, the fake
 editor received no text and focus restoration was attempted just once.
 This check uses no live application, Accessibility queries or key events.
 Actual editor readiness and insertion latency still require supervised testing.
+
+### Keep Compose at the original cursor
+
+With **Settings → Compose → Require original cursor** on, a field that
+cannot report a range is eligible for drafting and copying only. Capture of
+the cursor position and selection length stays separate from selection text
+and the provider request. Changing the switch invalidates the existing
+permission to insert. Start another recording to use the new setting.
+
+Run the headless filter `composeCursorGuard|composeCursorProtection` with
+`--no-parallel`. The fake Accessibility reader counts range reads with the
+option off, moves a selection before insertion, and changes the cursor
+between Unicode batches and during a suspended source check. The production
+event loop posts to an in-memory string. In the stable case the first 16
+scalars include an emoji and advance by 17 UTF-16 units. The changed cases
+must leave the remaining text unposted. A real editor can lag, normalize
+line endings or transform inserted text. Verify its supported behavior
+separately before relying on cursor progress as a delivery signal.

@@ -515,6 +515,16 @@ struct SettingsView: View {
                     onRecordingChange: appModel.setShortcutRecordingActive
                 )
                 .help("Hold to speak. Double-press to keep listening without holding.")
+                insetDivider
+                SettingsToggleRow(
+                    title: "Require original cursor",
+                    description: "Compare the cursor position and selection length on this Mac. If they change or the app can’t report them, use Copy instead. This check reads no text.",
+                    isOn: Binding(
+                        get: { appModel.requireComposeCursor },
+                        set: { appModel.setRequireComposeCursor($0) }
+                    ),
+                    accessibilityIdentifier: "scribe-require-original-cursor"
+                )
             }
         }
     }

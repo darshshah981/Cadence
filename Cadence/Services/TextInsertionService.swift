@@ -87,7 +87,11 @@ struct DictationSelectionPin {
     }
 
     func matchesInsertion(of text: String) -> Bool {
-        guard let expected = expectedCaret(afterUTF16Count: text.utf16.count) else { return false }
+        matchesProgress(postedUTF16Count: text.utf16.count)
+    }
+
+    func matchesProgress(postedUTF16Count: Int) -> Bool {
+        guard let expected = expectedCaret(afterUTF16Count: postedUTF16Count) else { return false }
         return readRange() == NSRange(location: expected, length: 0)
     }
 
@@ -275,16 +279,20 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
                   CFEqual(currentWindow, window) else { return false }
             return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         }, readRange: {
-            guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, 0.01) == .success else { return nil }
-            var raw: CFTypeRef?
-            guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
-                  let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
-            let value = unsafeDowncast(raw, to: AXValue.self)
-            var range = CFRange()
-            guard AXValueGetType(value) == .cfRange, AXValueGetValue(value, .cfRange, &range),
-                  range.location >= 0, range.length >= 0 else { return nil }
-            return NSRange(location: range.location, length: range.length)
+            Self.cursorRange(in: field)
         })
+    }
+
+    static func cursorRange(in field: AXUIElement) -> NSRange? {
+        guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, 0.01) == .success else { return nil }
+        var raw: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
+              let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+        let value = unsafeDowncast(raw, to: AXValue.self)
+        var range = CFRange()
+        guard AXValueGetType(value) == .cfRange, AXValueGetValue(value, .cfRange, &range),
+              range.location >= 0, range.length >= 0 else { return nil }
+        return NSRange(location: range.location, length: range.length)
     }
 
     func assessFocusedElement(

@@ -664,6 +664,95 @@ struct ScribeContextServiceTests {
     }
 
     @Test
+    func composeCursorProtectionIsOptInAndCannotDowngradeAfterCapture() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let insertion = StubScribeTextInsertionService()
+        let service = Self.makeService(reader, textInsertion: insertion)
+        var reads = 0
+        var selection = NSRange(location: 9, length: 4)
+        reader.cursorReader = { reads += 1; return selection }
+        let ordinary = try service.capture()
+        #expect(try await service.insert("Ordinary", for: ordinary))
+        #expect(reads == 0)
+        service.clear(ordinary)
+
+        service.requiresOriginalCursor = true
+        let capture = try service.capture()
+        #expect(capture.selectionIdentity == nil && capture.selectedText.isEmpty && reads == 1)
+        selection = NSRange(location: 9, length: 0)
+        await #expect(throws: ScribeContextError.cursorUnverified) {
+            try await service.insert("Wrong selection", for: capture)
+        }
+        service.requiresOriginalCursor = false
+        service.requiresOriginalCursor = true
+        let priorReads = reads
+        await #expect(throws: ScribeContextError.cursorUnverified) {
+            try await service.insert("Revoked", for: capture)
+        }
+        #expect(reads == priorReads)
+        #expect(insertion.insertedTexts == ["Ordinary"])
+    }
+
+    @Test
+    func composeCursorGuardRechecksAfterSuspendingSourceValidation() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let poster = ComposeRecordingPoster()
+        let service = Self.makeService(reader, textInsertion: TextInsertionService(
+            isAccessibilityTrusted: { true }, unicodePosterFactory: { poster }
+        ))
+        service.requiresOriginalCursor = true
+        var offset = 0
+        reader.cursorReader = { NSRange(location: poster.posted.utf16.count + offset, length: 0) }
+        let capture = try service.capture()
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 6)) {
+            try await service.insert("Hello\nPrivate", for: capture, selectedTextPreflight: { true },
+                                     checkingProgress: { _ in
+                await Task.yield()
+                offset = 7
+                return true
+            })
+        }
+        #expect(poster.posted == "Hello\n")
+    }
+
+    @Test(arguments: [false, true])
+    func composeCursorGuardChecksUnicodeProgressAndStopsAtChangedCaret(moved: Bool) async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let poster = ComposeRecordingPoster()
+        let insertion = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let service = Self.makeService(reader, textInsertion: insertion)
+        service.requiresOriginalCursor = true
+        let prefix = "🌿" + String(repeating: "a", count: 15)
+        let text = prefix + " remaining words"
+        var positions = [Int]()
+        reader.cursorReader = {
+            let count = poster.posted.utf16.count
+            positions.append(count)
+            return NSRange(location: 9 + count + (moved && count > 0 ? 1 : 0), length: count == 0 ? 4 : 0)
+        }
+        let capture = try service.capture()
+        if moved {
+            await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 17)) {
+                try await service.insert(text, for: capture)
+            }
+            #expect(poster.posted == prefix)
+        } else {
+            #expect(try await service.insert(text, for: capture))
+            #expect(poster.posted == text && positions.last == text.utf16.count)
+        }
+        #expect(positions.prefix(3) == [0, 0, 17])
+    }
+
+    @Test
     func verificationUsesFreshSystemFocusAndIgnoresMovedCaret() throws {
         let target = ScribeTargetIdentity(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit")
         let signature = TargetRecognitionSignature(
@@ -1103,6 +1192,8 @@ private final class ScribeTargetAuthorityFake: ApplicationTargetAuthorizing {
 
 @MainActor
 private final class StubScribeAccessibilityReader: ScribeAccessibilityReading {
+    var cursorReader: (@MainActor () -> NSRange?)?
+    func pinnedCursorReader() -> (@MainActor () -> NSRange?)? { cursorReader }
     var snapshot: ScribeAccessibilityReadSnapshot
     var currentSnapshot: ScribeAccessibilityReadSnapshot?
     var isTrusted: Bool

@@ -13,6 +13,7 @@ enum ScribeContextError: String, Error, Equatable, Sendable {
     case invalidContent
     case targetChanged
     case selectionChanged
+    case cursorUnverified
     case captureCleared
     case insertionUnconfirmed
 
@@ -34,6 +35,8 @@ enum ScribeContextError: String, Error, Equatable, Sendable {
             return "The selection contains content Cadence cannot safely use."
         case .targetChanged:
             return "Return to the original app before inserting."
+        case .cursorUnverified:
+            return "Cadence couldn’t verify the original cursor. Nothing was typed. Copy the draft or start a new recording."
         case .selectionChanged:
             return "The original selection changed. Copy this draft or select the text and start a new Compose request."
         case .captureCleared:
@@ -67,12 +70,14 @@ protocol ScribeAccessibilityReading: AnyObject {
     func readPinnedSnapshot() throws -> ScribeAccessibilityReadSnapshot
     func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot
     func readPinnedWindowFrame() -> CGRect?
+    func pinnedCursorReader() -> (@MainActor () -> NSRange?)?
     func restorePinnedTargetFocus(processIdentifier: pid_t) throws
     func clearPinnedTarget()
 }
 
 extension ScribeAccessibilityReading {
     func readPinnedWindowFrame() -> CGRect? { nil }
+    func pinnedCursorReader() -> (@MainActor () -> NSRange?)? { nil }
     func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot {
         try readPinnedSnapshot()
     }
@@ -141,6 +146,17 @@ final class ScribeContextService: ScribeContextServing {
         let verificationToken: String
         let runtimeIdentity: ApplicationProcessIdentity
         let mode: CaptureMode
+        let cursorPolicyID: UUID
+        var cursor: DictationSelectionPin?
+    }
+
+    private var cursorPolicyID = UUID()
+    var requiresOriginalCursor = false {
+        didSet {
+            guard requiresOriginalCursor != oldValue else { return }
+            cursorPolicyID = UUID()
+            for id in activeCaptures.keys { activeCaptures[id]?.cursor = nil }
+        }
     }
 
     private var preparedApplicationTarget: ApplicationTargetCapture?
@@ -304,8 +320,8 @@ final class ScribeContextService: ScribeContextServing {
             scope: .none,
             selectedText: "",
             verificationToken: verificationToken,
-            // Dictation-only target capture must not retain selection/caret
-            // identity even if an accessibility source happens to expose it.
+            // Cursor metadata stays in the insertion service, outside the
+            // context snapshot, model inputs and recognition signature.
             selectionIdentity: nil,
             recognitionSignature: raw?.recognitionSignature,
             applicationTarget: applicationTarget
@@ -313,7 +329,10 @@ final class ScribeContextService: ScribeContextServing {
         activeCaptures[capture.id] = ActiveCapture(
             verificationToken: verificationToken,
             runtimeIdentity: resolved.identity,
-            mode: raw == nil ? .application : .accessibilityElement
+            mode: raw == nil ? .application : .accessibilityElement,
+            cursorPolicyID: cursorPolicyID,
+            cursor: requiresOriginalCursor && raw != nil
+                ? reader.pinnedCursorReader().flatMap { DictationSelectionPin(readRange: $0) } : nil
         )
         preparedApplicationTarget = nil
         return capture
@@ -449,6 +468,10 @@ final class ScribeContextService: ScribeContextServing {
               !insertionsAttempted.contains(capture.id) else {
             throw ScribeContextError.insertionUnconfirmed
         }
+        guard activeCapture.cursorPolicyID == cursorPolicyID,
+              !requiresOriginalCursor || activeCapture.cursor != nil else {
+            throw ScribeContextError.cursorUnverified
+        }
         insertionsInFlight.insert(capture.id)
         defer { insertionsInFlight.remove(capture.id) }
         if activeCapture.mode == .application {
@@ -507,7 +530,21 @@ final class ScribeContextService: ScribeContextServing {
         _ text: String, capture: ScribeContextSnapshot,
         checkingProgress: (@MainActor (Int) async -> Bool)? = nil
     ) async throws {
+        let cursor = activeCaptures[capture.id]?.cursor
+        var acknowledged = 0
+        func cursorReached(_ posted: Int) async -> Bool {
+            guard let cursor else { return true }
+            return await cursor.awaitProgress(postedUTF16Count: posted, acknowledged: acknowledged) {
+                self.activeCaptures[capture.id]?.cursorPolicyID == self.cursorPolicyID
+                    && self.frontmostProcessIdentifier() == capture.target.processIdentifier
+                    && (try? self.verifyTarget(for: capture)) == true
+            }
+        }
         try await textInsertion.insert(text) { [self] posted in
+            if cursor != nil {
+                guard await cursorReached(posted) else { throw ScribeContextError.insertionUnconfirmed }
+                acknowledged = posted
+            }
             // Range observation can suspend. Verify the target again afterwards.
             if let checkingProgress, !(await checkingProgress(posted)) {
                 throw ScribeContextError.insertionUnconfirmed
@@ -516,9 +553,16 @@ final class ScribeContextService: ScribeContextServing {
             // initial prefix may already have replaced that selection.
             guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
             try validateCapability(for: capture.applicationTarget)
-            guard frontmostProcessIdentifier() == capture.target.processIdentifier else {
+            // A selection or permission check may have suspended after the
+            // last observed cursor position. Never reuse a revoked reader.
+            guard activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
+                  checkingProgress == nil || cursor?.matchesProgress(postedUTF16Count: posted) != false,
+                  frontmostProcessIdentifier() == capture.target.processIdentifier else {
                 throw ScribeContextError.targetChanged
             }
+        }
+        if cursor != nil, !(await cursorReached(text.utf16.count)) {
+            throw ScribeContextError.insertionUnconfirmed
         }
     }
 
@@ -532,6 +576,10 @@ final class ScribeContextService: ScribeContextServing {
         guard insertionsInFlight.contains(capture.id),
               !insertionsAttempted.contains(capture.id) else {
             throw ScribeContextError.insertionUnconfirmed
+        }
+        guard let active = activeCaptures[capture.id], active.cursorPolicyID == cursorPolicyID,
+              !requiresOriginalCursor || active.cursor?.isUnchanged == true else {
+            throw ScribeContextError.cursorUnverified
         }
         insertionsAttempted.insert(capture.id)
     }
@@ -685,6 +733,11 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             focusedElement: focusedElement,
             window: window
         )
+    }
+
+    func pinnedCursorReader() -> (@MainActor () -> NSRange?)? {
+        guard isTrusted, let pinnedElement else { return nil }
+        return { SystemDictationTargetCapabilityService.cursorRange(in: pinnedElement) }
     }
 
     func readPinnedWindowFrame() -> CGRect? {

@@ -55,6 +55,7 @@ final class AppModel: ObservableObject {
         static let livePreviewEnabled = "FlowState.livePreviewEnabled"
         static let tapStopsOnNextKeyPress = "FlowState.tapStopsOnNextKeyPress"
         static let appAwarePolishingEnabled = "Cadence.appAwarePolishingEnabled"
+        static let requireComposeCursor = "Cadence.requireComposeCursor"
         static let resolveSpokenCorrections = "Cadence.resolveSpokenCorrections"
         static let pressEnterCommandEnabled = "Cadence.pressEnterCommandEnabled"
         static let pressEnterCommandPhrase = "Cadence.pressEnterCommandPhrase"
@@ -130,6 +131,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var scribeProviderReadiness: ScribeProviderReadiness = .setupRequired
     @Published private(set) var adaptiveScribeV2Availability: AdaptiveScribeAvailability = .setupRequired
     @Published private(set) var showsLegacyWritingProfileNotice = false
+    @Published private(set) var requireComposeCursor = false
     @Published private(set) var scribeAppAdaptationEnabled = true
     @Published private(set) var scribeSelectedTextContextPreferences: ComposeSelectedTextContextPreferences
     @Published private(set) var scribeSessionMemoryPreferences: ComposeSessionMemoryPreferences
@@ -228,6 +230,7 @@ final class AppModel: ObservableObject {
     private let permissionSetupMonitor = PermissionSetupMonitor()
     private let hotkeyService: HotkeyService
     private let coordinator: DictationCoordinator
+    private let scribeContextService: ScribeContextService
     private let scribeCoordinator: ScribeCoordinator
     private let scribeScreenDraftReviewController: ComposeScreenDraftReviewController
     private let scribePerformanceSamples: ScribePerformanceSampleBuffer
@@ -685,6 +688,10 @@ final class AppModel: ObservableObject {
             waveformSensitivity: waveformSensitivity
         )
         let scribeContextService = ScribeContextService(targetAuthority: applicationTargetAuthority)
+        self.scribeContextService = scribeContextService
+        let requireCursor = defaults.bool(forKey: PreferenceKey.requireComposeCursor)
+        self.requireComposeCursor = requireCursor
+        scribeContextService.requiresOriginalCursor = requireCursor
         let scribePerformanceSamples = ScribePerformanceSampleBuffer()
         let scribePerformanceRecorder = ScribePerformanceRecorder(sink: scribePerformanceSamples)
         self.scribePerformanceSamples = scribePerformanceSamples
@@ -3457,6 +3464,12 @@ final class AppModel: ObservableObject {
                 self.lastError = "Cadence could not remove the Compose provider from this Mac."
             }
         }
+    }
+
+    func setRequireComposeCursor(_ enabled: Bool) {
+        scribeContextService.requiresOriginalCursor = enabled
+        requireComposeCursor = enabled
+        defaults.set(enabled, forKey: PreferenceKey.requireComposeCursor)
     }
 
     func setScribeAppAdaptationEnabled(_ enabled: Bool) {
