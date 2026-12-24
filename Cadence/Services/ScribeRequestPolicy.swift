@@ -1318,6 +1318,46 @@ struct ScribeSpokenCorrections {
         }
     }
 
+    // Keep uncertainty attached to the clause containing the figure.
+    // A hedge about a second appointment cannot excuse a firm promise
+    // about the first. Never split a decimal or a spoken repair chain.
+    private static let clauseBreak = try! NSRegularExpression(
+        pattern: #"[.!?;](?=\s|$)|[\r\n]+|,\h+(?:(?:and|or)\h+)?(?:we|they|he|she|it|the|our)\b|\b(?:but|whereas|while|however)\b"#,
+        options: .caseInsensitive
+    )
+    private static let tentative = try! NSRegularExpression(
+        pattern: #"\b(?:might|could|may(?=\h+[a-z])|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|possibly|possible|estimated?|potentially|perhaps)\b"#,
+        options: .caseInsensitive
+    )
+    private static let revokedTentative = try! NSRegularExpression(
+        pattern: #"\b(?:no\h+longer|not)\h+(?:tentative(?:ly)?|provisional(?:ly)?|possible|unconfirmed|an?\h+estimate)\b"#,
+        options: .caseInsensitive
+    )
+
+    private static func tentativeOffsets(in text: String, values: [Value]) -> Set<Int> {
+        let full = NSRange(text.startIndex..., in: text)
+        guard tentative.firstMatch(in: text, range: full) != nil else { return [] }
+        var result = Set<Int>()
+        var start = 0
+        var index = 0
+        let breaks = clauseBreak.matches(in: text, range: full).map(\.range)
+        for boundary in breaks + [NSRange(location: full.length, length: 0)] {
+            var next = index
+            while next < values.count, NSMaxRange(values[next].range) <= NSMaxRange(boundary) { next += 1 }
+            if next < values.count, values[next].range.location <= boundary.location { continue }
+            let first = index
+            index = next
+            let clause = NSRange(location: start, length: boundary.location - start)
+            if first < index, tentative.firstMatch(in: text, range: clause) != nil,
+               revokedTentative.firstMatch(in: text, range: clause) == nil {
+                for value in values[first..<index] { result.insert(value.range.location) }
+            }
+            start = NSMaxRange(boundary)
+        }
+        return result
+    }
+
+    private let tentativeOffsets: Set<Int>
     private let speech: String
     private let required: [Value]
     private let revised: [Value]
@@ -1357,6 +1397,7 @@ struct ScribeSpokenCorrections {
         revised = finals.map { tokens[$0] }
         required = tokens.indices.filter { !removed.contains($0) }
             .map { tokens[$0] }
+        tentativeOffsets = Self.tentativeOffsets(in: speech, values: required)
     }
 
     /// Apply only the recognized repair spans, right to left so UTF-16
@@ -1389,9 +1430,15 @@ struct ScribeSpokenCorrections {
     func validate(_ output: String) throws {
         // Protect every recognized spoken group, including terms outside the
         // correction. Unspoken groups may come from authorized document facts.
-        let actual = Dictionary(grouping: Self.values(in: output), by: \.comparisonGroup)
+        let values = Self.values(in: output)
+        let actual = Dictionary(grouping: values, by: \.comparisonGroup)
+        let tentative = tentativeOffsets.isEmpty ? [] : Self.tentativeOffsets(in: output, values: values)
         for (group, expected) in Dictionary(grouping: required, by: \.comparisonGroup) {
-            guard actual[group]?.map(\.comparisonKey) == expected.map(\.comparisonKey) else { throw Mismatch() }
+            guard let found = actual[group], found.map(\.comparisonKey) == expected.map(\.comparisonKey)
+            else { throw Mismatch() }
+            for (source, candidate) in zip(expected, found) where tentativeOffsets.contains(source.range.location) {
+                guard tentative.contains(candidate.range.location) else { throw Mismatch() }
+            }
         }
     }
 }

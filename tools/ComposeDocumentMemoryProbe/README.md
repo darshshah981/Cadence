@@ -171,3 +171,33 @@ These single observations include variable model warmup. They cannot
 establish a speedup. All eight examples were exposed during development.
 The previous counterfactual refusal remains unresolved and this run did
 not test the changed retry instruction against the live model.
+
+## Tentative plans and estimates
+
+Use `--correction-pairs --first-only --uncertainty --show-synthetic` with
+the probe for six synthetic messages covering venue approval, an estimated
+repair, travel, two events, volume pricing and an unconfirmed room. At
+`6be966e`, all six on-device responses preserved the relevant qualifiers.
+All used model generation. Provider times in that order were 8,178, 6,889,
+813, 694, 10,480 and 6,834 ms. These examples were authored for this check
+after development of the first-attempt compiler. They were not independently
+graded and are now exposed regression examples.
+
+The same validator accepted seven deliberately misleading alternatives.
+For example, “The call is Tuesday. We might ship Friday, sorry Saturday.”
+could become “The call might be Tuesday. We ship Saturday.” A document-wide
+count of “might” would miss the change.
+
+The correction check now compares tentative language in the clause around
+each recognized value. It keeps spoken correction chains together, accepts
+common alternatives such as “Friday is possible” and checks for phrases
+such as “no longer tentative”. This is an English heuristic. A single clause
+can cover several subjects, polite “could” can be ambiguous, and a valid
+rewrite that moves a qualifier to a separate sentence can be rejected.
+The check does not prove that a dependency, an approval or a negation was
+preserved elsewhere.
+
+Replay the six fixed model outputs and seven adversarial cases without model
+inference using `bash tools/ComposeHeadless/run.sh --draft-only --no-parallel`.
+The full headless suite also checks that a rejected commitment can be retried
+with the original transcript and one simulated recording.

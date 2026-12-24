@@ -200,6 +200,28 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func correctingADateDoesNotConfirmATentativePlan() async throws {
+        let speech = "Tell Alma we might open Monday, actually Wednesday. Training is Friday."
+        let answer = "Alma, we may open Wednesday. Training is Friday."
+        let provider = RefinementSequenceProvider(outputs: [
+            "Alma, we will open Wednesday. Training might be Friday.", answer
+        ])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .spokenCorrectionMismatch)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.literalRecoveryTranscript == speech)
+        #expect(await provider.requests.count == 1)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == answer)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+    }
+
+    @Test
     func correctedSpendingLimitCannotBecomeAMinimum() async throws {
         let speech = "Tell Mira we can spend at most $500, actually $650."
         let answer = "Mira, we can spend up to $650."

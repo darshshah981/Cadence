@@ -81,7 +81,7 @@ struct ComposeDocumentMemoryProbe {
     /// and synthetic. Only print drafts with explicit local review enabled.
     @available(macOS 26, *)
     private static func correctionPairs() async throws {
-        let cases: [(String, String, [String])] = [
+        let development: [(String, String, [String])] = [
             ("pilot", "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.",
              ["The client is Nila and the pilot is tentative."]),
             ("fee", "Tell Daria the lesson costs €40, actually €45. The deposit stays €10.", []),
@@ -93,6 +93,15 @@ struct ComposeDocumentMemoryProbe {
             ("mixed", "Write a short note to Ana. The tour is Thursday, actually Saturday at 10 AM. Tickets are £25, sorry £20.", [])
         ]
         let provider = FoundationModelsScribeProvider()
+        let uncertainty: [(String, String, [String])] = [
+            ("venue", "Tell Priya the hall might be available Sunday, actually Monday. We need the owner’s approval.", []),
+            ("estimate", "Tell Omar the repair could cost £180, sorry £210. The inspection fee is £35.", []),
+            ("transfer", "Tell Mei the transfer is provisionally set for 16:15, actually 17:45. Please do not book travel yet.", []),
+            ("twoDates", "Tell Caleb the briefing is confirmed for Tuesday. The inspection might move to Thursday, actually Friday.", []),
+            ("conditional", "Draft a note to Nina. The discount may be 8%, make that 6%. It depends on volume.", []),
+            ("unconfirmed", "Tell Luis the training is tentatively scheduled for Wednesday, actually Saturday. The room is not confirmed.", [])
+        ]
+        let cases = CommandLine.arguments.contains("--uncertainty") ? uncertainty : development
         var accepted = [0, 0], generated = [0, 0], errors = 0
         let show = CommandLine.arguments.contains("--show-synthetic")
         let preparedOnly = CommandLine.arguments.contains("--prepared-only")

@@ -4,6 +4,48 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func observedLocalDraftsKeepTheirTentativeTerms() throws {
+        // Fixed synthetic model outputs captured before the clause check.
+        for (speech, output) in [
+            ("Tell Priya the hall might be available Sunday, actually Monday. We need the owner’s approval.",
+             "Priya, the hall might be available Monday. We need the owner’s approval."),
+            ("Tell Omar the repair could cost £180, sorry £210. The inspection fee is £35.",
+             "Omar, the repair could cost £210. The inspection fee is £35."),
+            ("Tell Mei the transfer is provisionally set for 16:15, actually 17:45. Please do not book travel yet.",
+             "Mei, the transfer is provisionally set for 17:45. Please do not book travel yet."),
+            ("Tell Caleb the briefing is confirmed for Tuesday. The inspection might move to Thursday, actually Friday.",
+             "Caleb, the briefing is confirmed for Tuesday. The inspection might move to Friday."),
+            ("Draft a note to Nina. The discount may be 8%, make that 6%. It depends on volume.",
+             "Nina,\n\nThe discount may be 6%. It depends on volume."),
+            ("Tell Luis the training is tentatively scheduled for Wednesday, actually Saturday. The room is not confirmed.",
+             "Luis, the training is tentatively scheduled for Saturday. The room is not confirmed.")
+        ] {
+            let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try check.validate(output)
+            _ = try check.resolvedSpeech()
+        }
+    }
+
+    @Test
+    func correctedValuesKeepUncertaintyOnTheSameEvent() throws {
+        for (speech, good, bad) in [
+            ("We might start Monday, actually Friday.", "Friday is possible.", "We will start Friday."),
+            ("We might start Monday, actually Friday.", "We may start Friday.", "Friday is no longer tentative."),
+            ("The cost could be $40, actually $60.", "The estimate is $60.", "The price is $60."),
+            ("Provisionally set for 3 PM, actually 4 PM.", "Tentatively set for 16:00.", "Confirmed for 16:00."),
+            ("The call is Tuesday. We might ship Friday, sorry Saturday.",
+             "The call is Tuesday. We could ship Saturday.", "The call might be Tuesday. We ship Saturday."),
+            ("The discount may be 8%, actually 6%.", "The discount could be 6%.", "The discount is 6%."),
+            ("We might ship Monday, actually Friday, but training is Tuesday.",
+             "Friday is tentative, but training is Tuesday.", "Friday is confirmed, but training might be Tuesday.")
+        ] {
+            let check = try #require(ScribeSpokenCorrections(speech, protectedValues: []))
+            try check.validate(good)
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(bad) }
+        }
+    }
+
+    @Test
     func firstLocalDraftUsesResolvedSpeechWithoutChangingOtherSources() throws {
         for (speech, obsolete, surviving) in [
             ("Tell Kim the rehearsal is Monday, actually Wednesday, sorry Thursday. The show stays Saturday.",
