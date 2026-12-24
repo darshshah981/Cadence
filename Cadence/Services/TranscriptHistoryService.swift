@@ -134,9 +134,28 @@ struct TranscriptHistorySearch: Hashable, Sendable {
         return results
     }
 
+    struct Section: Identifiable, Sendable {
+        enum Kind: String, Sendable { case transcript = "Transcript", draft = "Composed", original = "Original dictation" }
+        let id: Kind
+        let text: String
+        let hit: Range<String.Index>?
+    }
+
+    func sections(for item: TranscriptHistoryItem) -> [Section] {
+        let final = Section(id: item.isComposeResult ? .draft : .transcript,
+                            text: item.text, hit: firstHit(in: item.text))
+        guard let original = item.composeOriginalText else { return [final] }
+        let spoken = Section(id: .original, text: original, hit: firstHit(in: original))
+        return final.hit == nil && spoken.hit != nil ? [spoken, final] : [final, spoken]
+    }
+
+    private func firstHit(in content: String) -> Range<String.Index>? {
+        guard !text.isEmpty else { return nil }
+        return content.range(of: text, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
+    }
+
     private func excerpt(in content: String) -> String? {
-        guard let hit = content.range(of: text, options: [.caseInsensitive, .diacriticInsensitive, .widthInsensitive])
-        else { return nil }
+        guard let hit = firstHit(in: content) else { return nil }
         let start = content.index(hit.lowerBound, offsetBy: -32, limitedBy: content.startIndex) ?? content.startIndex
         let end = content.index(hit.lowerBound, offsetBy: 110, limitedBy: content.endIndex) ?? content.endIndex
         let fragment = content[start..<end].split(whereSeparator: \.isWhitespace).joined(separator: " ")

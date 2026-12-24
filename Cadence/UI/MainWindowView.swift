@@ -234,7 +234,7 @@ struct MainWindowView: View {
                 openSettings()
             } onJoinCalendarEvent: { event in
                 appModel.joinCalendarEvent(event)
-            } onOpenCompose: { item in
+            } onOpenTranscript: { item in
                 selection = .speechToTextItem(item.id)
                 activeSidebarItem = .speechToText
             }
@@ -250,20 +250,8 @@ struct MainWindowView: View {
                 selection = .meetingNote(note.id)
                 activeSidebarItem = .allNotes
             }
-        case .speechToText:
+        case .speechToText, .speechToTextItem:
             speechHistoryContent
-        case .speechToTextItem(let itemID):
-            if let item = appModel.transcriptHistory.first(where: { $0.id == itemID }),
-               item.isComposeResult {
-                ComposeHistoryDetailView(
-                    item: item,
-                    isCopied: appModel.copiedTranscriptID == item.id,
-                    onBack: { selection = .speechToText },
-                    onCopy: { appModel.copyTranscript(item) }
-                )
-            } else {
-                speechHistoryContent
-            }
         case .meetingNote(let noteID):
             MeetingNoteSelectionDetail(appModel: appModel, noteID: noteID) {
                 selection = .meetings
@@ -302,7 +290,13 @@ struct MainWindowView: View {
     }
 
     private var speechHistoryContent: some View {
-        StenoSpeechHistoryContent(appModel: appModel) { item in
+        let selectedID: UUID? = {
+            if case .speechToTextItem(let id) = selection { return id }
+            return nil
+        }()
+        return StenoSpeechHistoryContent(appModel: appModel, selectedID: selectedID, onBack: {
+            selection = .speechToText
+        }) { item in
             selection = .speechToTextItem(item.id)
             activeSidebarItem = .speechToText
         }
@@ -500,7 +494,7 @@ private struct StenoHomeContent: View {
     let onOpenNote: (MeetingNote) -> Void
     let onOpenSettings: () -> Void
     let onJoinCalendarEvent: (GoogleCalendarEvent) -> Void
-    let onOpenCompose: (TranscriptHistoryItem) -> Void
+    let onOpenTranscript: (TranscriptHistoryItem) -> Void
 
     var body: some View {
         ScrollView {
@@ -677,7 +671,7 @@ private struct StenoHomeContent: View {
                         item: item,
                         showsTopSeparator: index > 0,
                         isCopied: appModel.copiedTranscriptID == item.id,
-                        onOpen: { onOpenCompose(item) },
+                        onOpen: { onOpenTranscript(item) },
                         onCopy: { appModel.copyTranscript(item) }
                     )
                 }
@@ -921,7 +915,9 @@ private struct StenoGlobalAskContent: View {
 
 private struct StenoSpeechHistoryContent: View {
     @ObservedObject var appModel: AppModel
-    let onOpenCompose: (TranscriptHistoryItem) -> Void
+    let selectedID: UUID?
+    let onBack: () -> Void
+    let onOpenTranscript: (TranscriptHistoryItem) -> Void
     @State private var query = ""
     @State private var scope = TranscriptHistorySearch.Scope.all
     @State private var limit = TranscriptHistoryPolicy.initialPreviewCount
@@ -934,9 +930,29 @@ private struct StenoSpeechHistoryContent: View {
     }
 
     var body: some View {
+        let selected = selectedID.flatMap { id in appModel.transcriptHistory.first { $0.id == id } }
+        // Keep the list mounted so returning from a long entry preserves the
+        // query, filter, expanded pages and scroll position.
+        historyList
+            .opacity(selected == nil ? 1 : 0)
+            .disabled(selected != nil)
+            .allowsHitTesting(selected == nil)
+            .accessibilityHidden(selected != nil)
+            .overlay {
+                if let selected {
+                    TranscriptHistoryDetailView(
+                        item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
+                        onBack: onBack, onCopy: { appModel.copyTranscript(selected) }
+                    )
+                    .id(selected.id)
+                }
+            }
+    }
+
+    private var historyList: some View {
         let request = search
         let count = request.isActive ? (completed == request ? matches.count : nil) : appModel.transcriptHistory.count
-        VStack(alignment: .leading, spacing: 0) {
+        return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     Text("Dictation history")
@@ -977,7 +993,7 @@ private struct StenoSpeechHistoryContent: View {
                             StenoLatestTranscriptCard(
                                 item: latest,
                                 isCopied: appModel.copiedTranscriptID == latest.id,
-                                onOpen: { onOpenCompose(latest) },
+                                onOpen: { onOpenTranscript(latest) },
                                 onCopy: { appModel.copyTranscript(latest) }
                             )
                             .padding(.bottom, 28)
@@ -1046,7 +1062,7 @@ private struct StenoSpeechHistoryContent: View {
         StenoTranscriptHistoryRow(
             item: item, showsTopSeparator: !first,
             isCopied: appModel.copiedTranscriptID == item.id,
-            onOpen: { onOpenCompose(item) }, onCopy: { appModel.copyTranscript(item) },
+            onOpen: { onOpenTranscript(item) }, onCopy: { appModel.copyTranscript(item) },
             match: match
         )
     }
@@ -1321,33 +1337,17 @@ private struct StenoTranscriptHistoryRow: View {
     var match: TranscriptHistorySearch.Match? = nil
 
     var body: some View {
-        Group {
-            if item.isComposeResult {
-                HStack(spacing: 12) {
-                    Button(action: onOpen) {
-                        rowContent
-                    }
-                    .accessibilityLabel("Open Compose entry from \(timeLabel)")
-                    .accessibilityValue(match?.inOriginal == true
-                        ? "Match in original dictation. " + (match?.excerpt ?? item.text) : item.text)
-                    .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
+        HStack(spacing: 12) {
+            Button(action: onOpen) { rowContent }
+                .accessibilityLabel(item.isComposeResult ? "Open Compose entry from \(timeLabel)" : "Open dictation from \(timeLabel)")
+                .accessibilityValue(match?.inOriginal == true
+                    ? "Match in original dictation. " + (match?.excerpt ?? item.text)
+                    : [item.deliveryNotice?.title, match?.excerpt ?? item.text].compactMap { $0 }.joined(separator: ". "))
+                .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
 
-                    Button(action: onCopy) { copyLabel }
-                        .accessibilityLabel(isCopied ? "Copied" : "Copy composed text")
-                        .accessibilityIdentifier("speech-history-copy-\(item.id.uuidString)")
-                }
-            } else {
-                Button(action: onCopy) {
-                    HStack(spacing: 12) {
-                        rowContent
-                        copyLabel
-                    }
-                    .contentShape(Rectangle())
-                }
-                .accessibilityLabel(isCopied ? "Copied" : "Copy transcript from \(timeLabel)")
-                .accessibilityValue([item.deliveryNotice?.title, item.text].compactMap { $0 }.joined(separator: ". "))
-                .accessibilityIdentifier("speech-history-row-\(item.id.uuidString)")
-            }
+            Button(action: onCopy) { copyLabel }
+                .accessibilityLabel(isCopied ? "Copied" : (item.isComposeResult ? "Copy composed text" : "Copy full transcript"))
+                .accessibilityIdentifier("speech-history-copy-\(item.id.uuidString)")
         }
         .buttonStyle(.plain)
         .padding(.horizontal, 16)
@@ -1393,11 +1393,10 @@ private struct StenoTranscriptHistoryRow: View {
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
-            if item.isComposeResult {
-                Image(systemName: "chevron.right")
-                    .foregroundStyle(FlowTheme.textSecondary)
-            }
+            Image(systemName: "chevron.right")
+                .foregroundStyle(FlowTheme.textSecondary)
         }
+        .multilineTextAlignment(.leading)
         .contentShape(Rectangle())
     }
 
@@ -1440,22 +1439,19 @@ private struct StenoLatestTranscriptCard: View {
 
             if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
 
-            if item.isComposeResult {
-                Button(action: onOpen) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        transcriptText
-                        Image(systemName: "chevron.right")
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(FlowTheme.textTertiary)
-                    }
-                    .contentShape(Rectangle())
+            Button(action: onOpen) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    transcriptText
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(FlowTheme.textSecondary)
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Open Compose entry")
-                .accessibilityValue(item.text)
-            } else {
-                transcriptText
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
+            .accessibilityLabel(item.isComposeResult ? "Open Compose entry" : "Open latest dictation")
+            .accessibilityValue(item.text)
+            .accessibilityIdentifier("speech-latest-open-button")
         }
         .padding(14)
         .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -1476,15 +1472,16 @@ private struct StenoLatestTranscriptCard: View {
     }
 }
 
-private struct ComposeHistoryDetailView: View {
+private struct TranscriptHistoryDetailView: View {
     let item: TranscriptHistoryItem
+    let search: TranscriptHistorySearch
     let isCopied: Bool
     let onBack: () -> Void
     let onCopy: () -> Void
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 12) {
                 Button(action: onBack) {
                     Label("Dictation history", systemImage: "chevron.left")
                         .font(.system(size: 12.5, weight: .medium))
@@ -1494,56 +1491,58 @@ private struct ComposeHistoryDetailView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Back to dictation history")
                 .accessibilityIdentifier("dictation-history-back")
-                .padding(.bottom, 22)
-
-                HStack(alignment: .center, spacing: 12) {
-                    CadenceComposeIcon(size: 22)
-                        .foregroundStyle(FlowTheme.textPrimary)
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("Compose entry")
-                            .font(.system(size: 26, weight: .regular, design: .serif))
-                            .foregroundStyle(FlowTheme.textPrimary)
-                        Text(item.createdAt.formatted(.dateTime.month(.wide).day().year().hour().minute()))
-                            .font(.system(size: 12))
-                            .foregroundStyle(FlowTheme.textSecondary)
-                    }
-
-                    Spacer()
-
-                    CadenceActionButton(
-                        title: isCopied ? "Copied" : "Copy composed text",
-                        role: .secondary,
-                        accessibilityIdentifier: "compose-history-copy-button",
-                        action: onCopy
-                    )
-                }
-                .padding(.bottom, 26)
-
-                VStack(alignment: .leading, spacing: 24) {
-                    historySection(title: "Composed", text: item.text)
-                    if let originalText = item.composeOriginalText {
-                        historySection(title: "Original dictation", text: originalText)
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                Spacer()
+                CadenceActionButton(
+                    title: isCopied ? "Copied" : (item.isComposeResult ? "Copy composed text" : "Copy transcript"),
+                    role: .secondary,
+                    accessibilityIdentifier: item.isComposeResult ? "compose-history-copy-button" : "dictation-history-copy-button",
+                    action: onCopy
+                )
             }
-            .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .topLeading)
-            .padding(.top, StenoLayout.contentTopPadding)
-            .padding(.bottom, StenoLayout.contentBottomPadding)
+            .frame(maxWidth: StenoLayout.contentMaxWidth)
             .padding(.horizontal, StenoLayout.contentHorizontalPadding)
-            .frame(maxWidth: .infinity, alignment: .top)
+            .padding(.top, StenoLayout.contentTopPadding)
+            .padding(.bottom, 20)
+            .frame(maxWidth: .infinity)
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    HStack(spacing: 12) {
+                        if item.isComposeResult {
+                            CadenceComposeIcon(size: 22)
+                        } else {
+                            Image(systemName: "waveform").font(.title2)
+                        }
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text(item.isComposeResult ? "Compose entry" : "Dictation")
+                                .font(.system(size: 26, weight: .regular, design: .serif))
+                            Text(item.createdAt.formatted(.dateTime.month(.wide).day().year().hour().minute()))
+                                .font(.system(size: 12))
+                                .foregroundStyle(FlowTheme.textSecondary)
+                        }
+                    }
+                    if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
+                    ForEach(search.sections(for: item)) { section in
+                        historySection(section)
+                    }
+                }
+                .foregroundStyle(FlowTheme.textPrimary)
+                .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .leading)
+                .padding(.bottom, StenoLayout.contentBottomPadding)
+                .padding(.horizontal, StenoLayout.contentHorizontalPadding)
+                .frame(maxWidth: .infinity, alignment: .top)
+            }
         }
         .background(FlowTheme.background)
-        .accessibilityIdentifier("compose-history-detail")
+        .accessibilityIdentifier(item.isComposeResult ? "compose-history-detail" : "dictation-history-detail")
     }
 
-    private func historySection(title: String, text: String) -> some View {
+    private func historySection(_ section: TranscriptHistorySearch.Section) -> some View {
         VStack(alignment: .leading, spacing: 9) {
-            Text(title)
+            Text(section.id.rawValue)
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(FlowTheme.textSecondary)
-            Text(text)
+            markedText(section)
                 .font(.system(size: 14))
                 .foregroundStyle(FlowTheme.textPrimary)
                 .lineSpacing(3)
@@ -1556,6 +1555,18 @@ private struct ComposeHistoryDetailView: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FlowTheme.border, lineWidth: 1)
         )
+    }
+
+    private func markedText(_ section: TranscriptHistorySearch.Section) -> Text {
+        let text = section.text
+        guard let hit = section.hit else { return Text(verbatim: text) }
+        var value = AttributedString(text[..<hit.lowerBound])
+        var match = AttributedString(text[hit])
+        match.underlineStyle = .single
+        match.inlinePresentationIntent = .stronglyEmphasized
+        value.append(match)
+        value.append(AttributedString(text[hit.upperBound...]))
+        return Text(value)
     }
 }
 

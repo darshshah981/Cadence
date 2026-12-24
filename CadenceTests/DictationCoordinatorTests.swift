@@ -31,6 +31,17 @@ struct DictationCoordinatorTests {
         #expect(recovered.map(\.id) == [interrupted.id])
         #expect(recovered.first?.excerpt?.hasSuffix("Call Zoë") == true)
         #expect(recovered.first?.item.text == interrupted.text)
+        let sections = search.sections(for: first.item)
+        #expect(sections.map(\.id) == [.original, .draft])
+        #expect(sections.last?.text == draft.text)
+        let plain = try #require(review.sections(for: interrupted).first)
+        #expect(plain.id == .transcript)
+        #expect(plain.text == interrupted.text)
+        let hit = try #require(plain.hit)
+        #expect(String(plain.text[hit]) == "Zoë")
+        let pasteboard = DictationPasteboardFake()
+        let copied = TranscriptCopyCommit.perform(first.item.text, using: pasteboard) {}
+        #expect(copied && pasteboard.value == draft.text)
     }
 
 

@@ -414,3 +414,12 @@ Open Dictation history and search for a phrase in the transcript, the finished C
 The former preview ended at 100 entries. Show more now continues in groups of 100. Search scans the complete retained archive in its existing order, without writing a second index. A 150 ms typing delay limits repeated work. A query or history change cancels the old scan and hides stale matches. The menu and Home continue to show their existing history views. No new transcript data or query is persisted.
 
 Run the dictation-only runner with `--filter searchFindsRecoverableWordsAndOriginalComposeRequestsBeyondThePreview`. A single Debug scan of 5,003 synthetic entries found all three matches at the end in 40.1 ms. Searching for ZOE matched Zoë in an original Compose request, a late phrase in an interrupted transcript and a clipboard-only item. Filtering to Needs review retained just the interrupted entry. The timing excludes typing delay and rendering. Performance on a much larger archive or a query matching every item remains unmeasured.
+
+
+### Read a match before copying
+
+In Home or Dictation history, open the text of an entry to read it in the main window. The separate Copy button still copies the entire final entry in one click. An interrupted recording keeps its warning in the reader. Select a passage in the full text to copy just that passage with the standard system command.
+
+The first search match is emphasized in each matching section. When only the original Compose request matches, it appears first. The explicit **Copy composed text** control still uses the draft. The history list stays mounted behind the reader with input and accessibility disabled. Back returns to the same list while its contents are unchanged. A new recording or delivery update invalidates stale search results.
+
+The synthetic archive check above verifies section order, Unicode matching, full text and the final copy source with a simulated pasteboard. For a supervised UI check, search for a late phrase, open the row, select part of the text and go back. Check the search state, scroll position, keyboard focus and VoiceOver order. Check that opening alone leaves the clipboard unchanged. These interactions require a separate desktop session.
