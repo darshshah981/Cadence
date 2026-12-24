@@ -457,6 +457,20 @@ Run the headless runner with `--no-parallel --filter useMyWordsWhileDraftingIgno
 
 The headless filter `useMyWordsDropsDocumentContextBeforeLateCompletion` checks that a synthetic fact reached the pending local request, then verifies that only the fresh transcript survives the switch and late result. `excludingFactsFromRecoveredDraftNeverReclassifiesPriorSpeech` checks the opposite case. The older recording stays unavailable as a transcript even after explicitly regenerating without facts.
 
+### Retry a voice refinement without recording again
+
+If a local edit times out or the provider reports that it is busy, offline or unavailable,
+choose **Retry refinement** beside the last instruction. The previous draft remains
+available. Cadence retries only the writing stage with the same draft, normalized
+instruction, protected wording and writing preferences. Each attempt gets a new
+identifier. A different draft version or a new recording cancels the old retry.
+The control is unavailable for a refusal or a rejected change to protected facts.
+
+Run the headless filter `retryRefinementReplaysOnlyTheFailedLocalEdit`. It simulates
+a timeout while shortening a draft based on a saved fact. The check compares the
+provider inputs, counts microphone starts and target captures, and tries the old
+button after Undo. It uses a simulated provider and editor.
+
 ### Correct a draft by typing
 
 Choose **Edit** in the Compose review header, make a correction and select **Save edit**. The same review surface shows the corrected draft. **Show changes** compares it with the previous accepted version. **Undo** restores that version. **Cancel** in the editor discards only the uncommitted edit. Saving an edit never inserts it. The draft still needs an explicit Copy or Insert.

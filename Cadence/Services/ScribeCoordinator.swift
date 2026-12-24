@@ -265,6 +265,44 @@ final class ScribeCoordinator {
         var token: ScribeDraftRevisionToken?
     }
     private var refinementAction: RefinementAction?
+    private var failedRefinement: ScribeDraftRefinementRequest?
+
+    var refinementRetryID: UUID? {
+        guard case .reviewing(let result) = state, result == reviewedResult,
+              canRefineReviewedDraft, let failed = failedRefinement,
+              let session = draftRevisionSession, session.id == failed.token.sessionID,
+              session.currentVersion.id == failed.token.baseVersionID,
+              result.text.utf8.elementsEqual(failed.baseDraft.utf8) else { return nil }
+        return failed.token.id
+    }
+
+    /// Replay only the failed local writing stage. The frozen request includes
+    /// normalized literals and restrictions, never audio or a rejected output.
+    func retryRefinement(id: UUID) async {
+        guard refinementRetryID == id, let failed = failedRefinement,
+              let session = draftRevisionSession, let providerAction = activeProviderAction,
+              providerAction.destination == .legacyLocal,
+              (try? validateRevisionOrigin(session.origin)) != nil else { return }
+        guard let token = try? draftRevisionStore.beginRevision(
+            sessionID: session.id, origin: session.origin, baseVersionID: session.currentVersion.id,
+            revisionUtterance: failed.token.instruction.utterance
+        ) else { return }
+        let request = ScribeDraftRefinementRequest(
+            token: token, baseDraft: failed.baseDraft, exactLiterals: failed.exactLiterals,
+            recipientRestrictions: failed.recipientRestrictions, protectedText: failed.protectedText,
+            writingDefaults: failed.writingDefaults
+        )
+        cancelOutstandingGeneration()
+        let expectedGeneration = generation
+        let action = RefinementAction(id: UUID(), session: session, providerAction: providerAction, token: token)
+        refinementAction = action
+        comparison = nil
+        failure = nil
+        providerFailure = nil
+        state = .generating(requestID: session.origin.actionID)
+        guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
+        await startRefinementGeneration(request, action: action, generation: expectedGeneration, retry: true)
+    }
     private var draftRevisionStore = ScribeDraftRevisionStore()
     private var revisionLiterals: [UUID: [ScribeExactLiteral]] = [:]
 
@@ -1483,10 +1521,12 @@ final class ScribeCoordinator {
     func cancelRefinement() async {
         guard isRefining else { return }
         cancelOutstandingGeneration()
-        if case .listening = state { _ = audioCaptureService.stopCapture() }
-        await finishAudioIngestion(cancel: true)
-        await transcriptionEngine.cancelSession()
-        releaseVoiceLease()
+        if voiceLease != nil {
+            if case .listening = state { _ = audioCaptureService.stopCapture() }
+            await finishAudioIngestion(cancel: true)
+            await transcriptionEngine.cancelSession()
+            releaseVoiceLease()
+        }
         finishRefinement(failure: nil)
     }
 
@@ -1583,7 +1623,8 @@ final class ScribeCoordinator {
     private func startRefinementGeneration(
         _ request: ScribeDraftRefinementRequest,
         action: RefinementAction,
-        generation expectedGeneration: Int
+        generation expectedGeneration: Int,
+        retry: Bool = false
     ) async {
         let providerAction = action.providerAction
         do {
@@ -1592,7 +1633,8 @@ final class ScribeCoordinator {
             guard generation == expectedGeneration, refinementAction?.token == request.token else { return }
             try validateRevisionOrigin(request.token.origin)
             guard let capture = activeCapture,
-                  try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }
+                  try (retry ? contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
+                             : verifyRefinementTarget(capture)) else { throw ScribeContextError.targetChanged }
             let input = try ScribeDraftRefinementPolicy.providerSafeInput(for: request, destination: providerAction.destination)
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {
                 throw ScribeProviderCapabilityRejection.unavailable
@@ -1611,7 +1653,8 @@ final class ScribeCoordinator {
             let attemptID = UUID()
             activeAttemptID = attemptID
             activeProviderRequest = providerRequest
-            state = .generating(requestID: request.token.origin.actionID)
+            if !retry { state = .generating(requestID: request.token.origin.actionID) }
+            guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
             softWaitTask?.cancel()
             softWaitTask = Task { @MainActor [weak self, generationSoftWait] in
                 do { try await Task.sleep(for: generationSoftWait) } catch { return }
@@ -1641,6 +1684,10 @@ final class ScribeCoordinator {
                 } catch {
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
+                    if let providerError = error as? ScribeProviderError,
+                       [.timedOut, .offline, .busy, .unavailable].contains(providerError) {
+                        self.failedRefinement = request
+                    }
                     self.handleRefinementFailure(error)
                 }
             }
@@ -2421,6 +2468,7 @@ final class ScribeCoordinator {
     }
 
     private func cancelOutstandingGeneration() {
+        failedRefinement = nil
         generation &+= 1
         generationTask?.cancel()
         generationTask = nil
@@ -2541,6 +2589,7 @@ final class ScribeCoordinator {
         activeSelectedTextSnapshot = nil
         activeSelectedTextCompilation = nil
         refinementAction = nil
+        failedRefinement = nil
         draftRevisionSession = nil
         draftRevisionStore = ScribeDraftRevisionStore()
         revisionLiterals = [:]

@@ -45,6 +45,8 @@ final class ScribePanelViewModel: ObservableObject {
         self.comparison = comparison?.versionID == options?.versionID ? comparison : nil
     }
 
+    @Published var refinementRetryID: UUID?
+    var onRetryRefinement: ((UUID) -> Void)?
     var onCancelRefinement: (() -> Void)?
     var onUseLiteral: (() -> Void)?
     @Published var literalReviewAttemptID: UUID?
@@ -382,6 +384,14 @@ struct ScribePanelView: View {
                     detail: failureMessage
                 )
                 .accessibilityIdentifier("scribe-polish-retry-failure")
+                if let retryID = model.refinementRetryID {
+                    Button("Retry refinement") { model.onRetryRefinement?(retryID) }
+                        .font(.system(size: 12, weight: .semibold))
+                        .buttonStyle(.plain)
+                        .foregroundStyle(FlowTheme.accent)
+                        .help("Try the same instruction on this draft without recording again")
+                        .accessibilityIdentifier("scribe-retry-refinement")
+                }
                 if let instruction = model.lastRefinementInstruction {
                     Text("Last refinement: \(instruction)")
                         .font(.caption)

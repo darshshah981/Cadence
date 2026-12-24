@@ -3608,6 +3608,40 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func retryRefinementReplaysOnlyTheFailedLocalEdit() async throws {
+        let provider = RefinementSequenceProvider(outputs: [
+            "Nila, the pilot is tentatively planned for Friday.", "Nila, Friday is tentative."
+        ], timeoutOnAttempt: 2)
+        let fixture = ScribeCoordinatorFixture(provider: provider,
+            engine: RefinementSequenceEngine(texts: ["Draft an update for the client.", "Shorter."]))
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila and the pilot is tentative.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let original = coordinator.reviewedResult
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .provider(.timedOut))
+        #expect(coordinator.reviewedResult == original && !coordinator.canRetryGeneration)
+        let id = try #require(coordinator.refinementRetryID)
+        await coordinator.retryRefinement(id: id)
+        #expect(coordinator.reviewedResult?.text == "Nila, Friday is tentative.")
+        #expect(coordinator.refinementRetryID == nil && coordinator.reviewedHistoryDraft() == nil)
+        coordinator.undoRefinement()
+        await coordinator.retryRefinement(id: id)
+        #expect(coordinator.reviewedResult?.text == original?.text)
+        let requests = await provider.requests
+        try #require(requests.count == 3)
+        #expect(requests[1].input == requests[2].input)
+        #expect(requests[1].id != requests[2].id && requests[1].resultBinding != requests[2].resultBinding)
+        #expect(fixture.audio.startCount == 2 && fixture.context.captureCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func failedRefinementRetainsDraftInstructionAndOriginalRecovery() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Inspect the issue. Do not make any changes.", "Inspect the issue."])
         let original = "Inspect the issue. Do not make any changes."
@@ -5895,10 +5929,15 @@ private actor RefinementSequenceProvider: ScribeProvider {
     private(set) var requests: [ScribeProviderRequest] = []
     private var hook: (@MainActor @Sendable () -> Void)?
     func beforeFirstResult(_ action: @escaping @MainActor @Sendable () -> Void) { hook = action }
-    init(outputs: [String]) { self.outputs = outputs }
+    private let timeoutOnAttempt: Int?
+    init(outputs: [String], timeoutOnAttempt: Int? = nil) {
+        self.outputs = outputs
+        self.timeoutOnAttempt = timeoutOnAttempt
+    }
     func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
         if requests.isEmpty { await hook?() }
         requests.append(request)
+        if requests.count == timeoutOnAttempt { throw ScribeProviderError.timedOut }
         guard !outputs.isEmpty else { throw ScribeProviderError.offline }
         return ScribeResult(requestID: request.id, text: outputs.removeFirst(), binding: request.resultBinding)
     }

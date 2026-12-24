@@ -267,6 +267,10 @@ A cloud provider still requires the existing explicit setup and disclosure.
 Ordinary on-device Compose receives the current processed speech, writing
 guidance, and exact literals. An explicit local Refine action additionally sends
 the current in-memory draft and the new voice instruction to the local model.
+If local generation fails temporarily during refinement, **Retry refinement**
+reuses the current draft and edit instruction in memory. It checks the original
+target, provider authorization and any active fact permissions again. It does
+not start the microphone, include a rejected model response or retry automatically.
 The separately enabled TextEdit selected-text preview can send its approved
 selection to that same local model. With separate default-off controls, an
 explicitly saved fact from the same verified TextEdit document can also enter

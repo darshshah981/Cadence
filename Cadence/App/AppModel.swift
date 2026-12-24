@@ -4512,6 +4512,13 @@ final class AppModel: ObservableObject {
     private var scribeFailureMessage: String? {
         switch scribeCoordinator.failure {
         case let .provider(error):
+            if scribeCoordinator.refinementRetryID != nil {
+                switch error {
+                case .timedOut: return "The edit timed out. Retry with the same instruction."
+                case .busy: return "The local model is busy. Retry when it’s ready."
+                default: return "The local model was unavailable. Retry without recording again."
+                }
+            }
             if scribeCoordinator.usesSelectedTextContext {
                 return error.selectedTextRewriteMessage + " Compose has not changed your selected text."
             }
@@ -4649,6 +4656,9 @@ final class AppModel: ObservableObject {
         let navigation = scribeCoordinator.revisionNavigation
         scribeNotchWindowController.viewModel.revisionNavigation = navigation
         scribePanelWindowController.viewModel.revisionNavigation = navigation
+        let refinementRetryID = scribeCoordinator.refinementRetryID
+        scribeNotchWindowController.viewModel.refinementRetryID = refinementRetryID
+        scribePanelWindowController.viewModel.refinementRetryID = refinementRetryID
         scribeNotchWindowController.viewModel.updateEditableDraft(scribeCoordinator.editableDraft)
         scribeNotchWindowController.viewModel.updateRefinement(
             canRefineReviewedDraft: scribeCoordinator.canRefineReviewedDraft,
@@ -4824,6 +4834,11 @@ final class AppModel: ObservableObject {
         }
         viewModel.onRetry = { [weak self] in self?.retryScribe() }
         viewModel.onReRecord = { [weak self] in self?.reRecordScribe() }
+        viewModel.onRetryRefinement = { [weak self] id in
+            Task { @MainActor [weak self] in
+                await self?.scribeCoordinator.retryRefinement(id: id)
+            }
+        }
         viewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         viewModel.onRestoreRevision = { [weak self] in self?.restoreScribeRevision(from: $0, to: $1) }
@@ -4924,6 +4939,7 @@ final class AppModel: ObservableObject {
             self?.cancelScribe(discardsReviewedDraft: true)
         }
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
+        notchViewModel.onRetryRefinement = viewModel.onRetryRefinement
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         notchViewModel.onRestoreRevision = viewModel.onRestoreRevision
