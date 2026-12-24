@@ -357,6 +357,9 @@ struct ScribeCoordinatorTests {
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        // Clicking Refine may put Cadence's own controls in front of the editor.
+        fixture.context.shouldVerify = false
+        fixture.context.reviewControlFocusAllowed = true
         try await coordinator.beginRefinement()
         await coordinator.finishRecording()
         #expect(coordinator.reviewedResult?.text == shorter)
@@ -370,8 +373,33 @@ struct ScribeCoordinatorTests {
         #expect(requests[0].input.userMessage.contains(fact))
         #expect(requests[1].input.userMessage.contains(original))
         #expect(!requests[1].input.userMessage.contains(fact))
+        #expect(fixture.context.captureCount == 1)
+        fixture.context.reviewControlFocusAllowed = false
+        fixture.context.shouldVerify = true
         try await coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == [original])
+    }
+
+    @Test
+    func savedFactChangedDuringEngineStartNeverOpensTheMicrophone() async throws {
+        let engine = RefinementSequenceEngine(texts: ["Draft an update for the client."], suspendsSecondStart: true)
+        let fixture = ScribeCoordinatorFixture(engine: engine)
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let start = Task { try await coordinator.beginRefinement() }
+        await engine.waitUntilStartSuspended()
+        memory.savedFacts.removeAll()
+        await engine.resumeStart()
+        await #expect(throws: ScribeContextError.captureCleared) { try await start.value }
+        #expect(fixture.audio.startCount == 1)
+        #expect(!fixture.audio.isCapturing)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(coordinator.failure == .memoryUnavailable)
     }
 
     @Test

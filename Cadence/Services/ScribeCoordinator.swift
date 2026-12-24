@@ -1190,12 +1190,14 @@ final class ScribeCoordinator {
         }
         do {
             guard let capture = activeCapture,
-                  try contextService.verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
+                  try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }
             voiceLease = try sessionArbiter.acquire(for: .scribe)
             try await transcriptionEngine.startSession()
             guard generation == expectedGeneration, refinementAction?.id == action.id else {
                 throw CancellationError()
             }
+            // The engine can suspend while the saved document changes.
+            guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
             let (stream, continuation) = AsyncStream.makeStream(
                 of: ScribeCapturedAudio.self, bufferingPolicy: .bufferingOldest(256)
             )
@@ -1324,7 +1326,7 @@ final class ScribeCoordinator {
             guard generation == expectedGeneration, refinementAction?.token == request.token else { return }
             try validateRevisionOrigin(request.token.origin)
             guard let capture = activeCapture,
-                  try contextService.verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
+                  try verifyRefinementTarget(capture) else { throw ScribeContextError.targetChanged }
             let input = try ScribeDraftRefinementPolicy.providerSafeInput(for: request, destination: providerAction.destination)
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {
                 throw ScribeProviderCapabilityRejection.unavailable
@@ -1420,6 +1422,15 @@ final class ScribeCoordinator {
         self.failure = failure
         providerFailure = nil
         if let reviewedResult { state = .reviewing(reviewedResult) }
+    }
+
+    private func verifyRefinementTarget(_ capture: ScribeContextSnapshot) throws -> Bool {
+        // Saved facts independently revalidate the original file and window.
+        // Clicking Refine may focus Cadence, but never authorizes another editor.
+        if activePersistentDraftFacts != nil {
+            return try contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
+        }
+        return try contextService.verifyTarget(for: capture)
     }
 
     private func validateRevisionOrigin(_ origin: ScribeDraftRevisionOrigin) throws {

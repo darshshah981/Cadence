@@ -88,6 +88,12 @@ cp "$recipient_policy" "$task_tmp/recipient-policy.swift"
 cp "$refinement_policy" "$task_tmp/refinement-policy.swift"
 staged_report="$task_tmp/replay-report.json"
 
+# Reuse a caller-selected Debug build and package cache when available.
+build_paths=(-derivedDataPath "${CADENCE_INTEGRATION_DERIVED_DATA:-$task_root/.derived-data-contracts}")
+if [[ -n "${CADENCE_CLONED_SOURCE_PACKAGES:-}" ]]; then
+  build_paths+=(-clonedSourcePackagesDirPath "$CADENCE_CLONED_SOURCE_PACKAGES" -disableAutomaticPackageResolution)
+fi
+
 # The test defaults to a no-op. Set both the test-runner namespace and the
 # current native-test keys explicitly, then require a newly staged report.
 TEST_RUNNER_CADENCE_REPLAY_SCRIBE_EVALUATION="$((1-refinement))" \
@@ -114,7 +120,7 @@ CADENCE_REPLAY_REQUEST_POLICY_SOURCE="$task_tmp/request-policy.swift" \
 CADENCE_REPLAY_RECIPIENT_POLICY_SOURCE="$task_tmp/recipient-policy.swift" \
 xcodebuild test -project "$task_root/Cadence.xcodeproj" -scheme Cadence -configuration Debug \
   -destination 'platform=macOS' -only-testing:CadenceTests/$([[ "$refinement" -eq 1 ]] && echo ScribeRefinementEvaluationReplayTests || echo ScribeEvaluationReplayTests) \
-  -derivedDataPath "$task_root/.derived-data-contracts" CODE_SIGNING_ALLOWED=NO
+  "${build_paths[@]}" CODE_SIGNING_ALLOWED=NO
 
 python3 - "$staged_report" "$task_tmp/corpus.json" "$task_tmp/requests.json" "$task_tmp/generator.swift" "$task_tmp/results.json" "$task_tmp/request-policy.swift" "$task_tmp/recipient-policy.swift" "$task_tmp/refinement-policy.swift" "$refinement" <<'PY'
 import hashlib
