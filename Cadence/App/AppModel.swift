@@ -5079,7 +5079,7 @@ final class AppModel: ObservableObject {
                     message = provider.userMessage
                 }
                 return scribeCoordinator.usesSelectedTextContext
-                    ? message + " Your selected text is unchanged." : message
+                    ? message + " Cadence did not change your selection." : message
             }
             if scribeCoordinator.usesSelectedTextContext {
                 return error.selectedTextRewriteMessage + " Compose has not changed your selected text."
@@ -5225,6 +5225,12 @@ final class AppModel: ObservableObject {
         scribeNotchWindowController.viewModel.revisionNavigation = navigation
         scribePanelWindowController.viewModel.revisionNavigation = navigation
         let refinementRetryID = scribeCoordinator.refinementRetryID
+        if case .reviewing = state, case .provider = scribeCoordinator.failure,
+           reviewNotice != nil, refinementRetryID == nil, scribeCoordinator.canRetryGeneration {
+            scribeNotchWindowController.viewModel.providerRetryRevision = scribeCoordinator.presentationRevision
+        } else {
+            scribeNotchWindowController.viewModel.providerRetryRevision = nil
+        }
         scribeNotchWindowController.viewModel.refinementRetryID = refinementRetryID
         scribePanelWindowController.viewModel.refinementRetryID = refinementRetryID
         scribeNotchWindowController.viewModel.updateEditableDraft(scribeCoordinator.editableDraft)
@@ -5391,7 +5397,9 @@ final class AppModel: ObservableObject {
         scribeCoordinator.onProviderRetryAvailable = { [weak self] in
             guard let self, self.scribeState == self.scribeCoordinator.state,
                   let message = self.scribeFailureMessage else { return }
-            self.scribeNotchWindowController.viewModel.enableProviderRetry(message: message)
+            self.scribeNotchWindowController.viewModel.enableProviderRetry(
+                message: message, revision: self.scribeCoordinator.presentationRevision
+            )
             self.scribePanelWindowController.viewModel.enableProviderRetry(for: self.scribeState, message: message)
         }
         scribeCoordinator.onStateChange = { [weak self] state in
@@ -5559,6 +5567,13 @@ final class AppModel: ObservableObject {
             self?.cancelScribe(discardsReviewedDraft: true)
         }
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
+        notchViewModel.onRetryReviewedGeneration = { [weak self] revision in
+            guard let self, case .reviewing = self.scribeState,
+                  self.scribeCoordinator.presentationRevision == revision,
+                  self.scribeNotchWindowController.viewModel.providerRetryRevision == revision,
+                  !self.scribeNotchWindowController.viewModel.isInspectingContext else { return }
+            self.retryScribe()
+        }
         notchViewModel.onCopyUnsent = viewModel.onCopyUnsent
         notchViewModel.onRetryRefinement = viewModel.onRetryRefinement
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }

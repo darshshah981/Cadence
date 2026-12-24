@@ -181,6 +181,11 @@ final class ScribeCoordinator {
     private(set) var resolvedGuidance: ResolvedScribeGuidance?
     private(set) var exactLiterals: [ScribeExactLiteral] = []
     var canRetryGeneration: Bool {
+        // Regenerating from the initial speech starts a new revision store.
+        // Preserve both sides of Undo, even after returning to version one.
+        if let session = draftRevisionSession {
+            guard session.versions.count == 1, session.currentVersion.source == .originalGeneration else { return false }
+        }
         if let providerFailure {
             switch providerFailure.retryDisposition {
             case .manualNow, .manualAfterWait:

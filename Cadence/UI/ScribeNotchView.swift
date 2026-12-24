@@ -186,6 +186,8 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     @Published var refinementRetryID: UUID?
+    @Published var providerRetryRevision: UInt64?
+    var onRetryReviewedGeneration: ((UInt64) -> Void)?
     var onRetryRefinement: ((UUID) -> Void)?
     var onCancelRefinement: (() -> Void)?
     var onLocalRecording: ((_ startupID: UUID, _ memoryOnly: Bool) -> Void)?
@@ -323,7 +325,7 @@ final class ScribeNotchViewModel: ObservableObject {
         return recovery
     }
 
-    func enableProviderRetry(message: String) {
+    func enableProviderRetry(message: String, revision: UInt64) {
         switch presentation.content {
         case let .failure(_, literal, .none):
             apply(ScribeNotchPresentation(
@@ -333,7 +335,10 @@ final class ScribeNotchViewModel: ObservableObject {
                 literalReviewAttemptID: presentation.literalReviewAttemptID
             ))
         case .ready, .replacing:
-            if reviewNotice != nil, selectedTextReviewSource?.isExcluded != true { reviewNotice = message }
+            if reviewNotice != nil, selectedTextReviewSource?.isExcluded != true {
+                reviewNotice = message
+                providerRetryRevision = revision
+            }
         default: break
         }
     }
@@ -452,6 +457,7 @@ final class ScribeNotchViewModel: ObservableObject {
         updateComparison(options: nil, comparison: nil)
         refinementUnavailableReason = nil
         reviewNotice = nil
+        providerRetryRevision = nil
         lastRefinementInstruction = nil
         selectedTextContextStatus = nil
         sessionMemoryContextStatus = nil
@@ -1191,6 +1197,14 @@ struct ScribeNotchView: View {
                     Text(reviewNotice)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .accessibilityIdentifier("scribe-notch-refinement-notice")
+                    if let revision = model.providerRetryRevision, !model.isInspectingContext {
+                        Button("Retry drafting") { model.onRetryReviewedGeneration?(revision) }
+                            .font(.system(size: 12, weight: .semibold))
+                            .buttonStyle(.plain)
+                            .foregroundStyle(FlowTheme.accent)
+                            .help("Send the original request again. A successful draft replaces this version.")
+                            .accessibilityIdentifier("scribe-notch-retry-reviewed-generation")
+                    }
                     if let retryID = model.refinementRetryID {
                         Button("Retry refinement") { model.onRetryRefinement?(retryID) }
                             .font(.system(size: 12, weight: .semibold))
