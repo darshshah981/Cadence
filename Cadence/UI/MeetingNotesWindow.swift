@@ -2078,7 +2078,8 @@ private struct MeetingAskAnswer: Equatable {
     let matches: [TranscriptRun]
 
     static func answer(question: String, note: MeetingNote) -> MeetingAskAnswer {
-        let entries = MeetingEvidence(note: note).matches(question)
+        let query = MeetingEvidence.Query(question)
+        let entries = MeetingEvidence(note: note).matches(query)
         let runs = TranscriptRun.makeRuns(from: note)
         var matches = [TranscriptRun]()
         var lines = [String]()
@@ -2087,10 +2088,10 @@ private struct MeetingAskAnswer: Equatable {
                 // Duplicate identifiers cannot establish a unique passage.
                 let sources = runs.filter { $0.id == id }
                 guard sources.count == 1, let run = sources.first else { continue }
-                lines.append("[\(run.citation(in: note))] \(entry.quote)")
+                lines.append("[\(run.citation(in: note))] \(query.excerpt(entry.quote))")
                 if !matches.contains(where: { $0.id == id }) { matches.append(run) }
             } else {
-                lines.append("[Notes] \(entry.quote)")
+                lines.append("[Notes] \(query.excerpt(entry.quote))")
             }
         }
         let answer = lines.isEmpty
@@ -2162,41 +2163,39 @@ private enum MeetingReportFormatter {
         case .decisionLog:
             return decisionLog(note: note, transcriptRuns: transcriptRuns)
         case .actionPlan:
-            return actionPlan(note: note)
+            return markedReport(note: note, transcriptRuns: transcriptRuns, kind: .action,
+                                title: "Action Plan", empty: "No actions have been explicitly marked.")
         case .followUpEmail:
             return followUpEmail(note: note)
         }
     }
 
     private static func decisionLog(note: MeetingNote, transcriptRuns: [TranscriptRun]) -> String {
-        var lines = ["# Decision Log: \(note.displayTitle)", ""]
-        for entry in MeetingEvidence(note: note).entries where entry.kind == .decision {
-            if let id = entry.segmentID {
-                let sources = transcriptRuns.filter { $0.id == id }
-                guard sources.count == 1, let run = sources.first else { continue }
-                lines.append("- [\(run.citation(in: note))] \(entry.body)")
-            } else {
-                lines.append("- [Notes] \(entry.body)")
-            }
-        }
-        if lines.count == 2 { lines.append("No decisions have been explicitly marked.") }
-        return lines.joined(separator: "\n")
+        markedReport(note: note, transcriptRuns: transcriptRuns, kind: .decision,
+                     title: "Decision Log", empty: "No decisions have been explicitly marked.")
     }
 
-    private static func actionPlan(note: MeetingNote) -> String {
-        var lines = ["# Action Plan: \(note.displayTitle)", ""]
-        let actionItems = note.summary?.actionItems ?? []
-        if actionItems.isEmpty {
-            lines.append("No action items have been identified yet.")
-        } else {
-            lines += actionItems.map { item in
-                let owner = item.owner?.trimmingCharacters(in: .whitespacesAndNewlines)
-                if let owner, !owner.isEmpty {
-                    return "- [ ] \(owner): \(item.text)"
+    private static func markedReport(note: MeetingNote, transcriptRuns: [TranscriptRun],
+                                     kind: MeetingEvidence.Kind, title: String, empty: String) -> String {
+        var lines = ["# \(title): \(note.displayTitle)", ""]
+        let byID = Dictionary(grouping: transcriptRuns, by: \.id)
+        var omitted = 0
+        for entry in MeetingEvidence(note: note).entries where entry.kind == kind {
+            let source: String
+            if let id = entry.segmentID {
+                guard let sources = byID[id], sources.count == 1, let run = sources.first else {
+                    omitted += 1
+                    continue
                 }
-                return "- [ ] \(item.text)"
+                source = run.citation(in: note)
+            } else {
+                source = "Notes"
             }
+            let prefix = kind == .action ? "- [ ] " : "- "
+            lines.append("\(prefix)[\(source)] \(entry.body)")
         }
+        if omitted > 0 { lines.append("Some passages had ambiguous sources and were omitted (\(omitted)).") }
+        if lines.count == 2 { lines.append(empty) }
         return lines.joined(separator: "\n")
     }
 

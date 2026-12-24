@@ -95,36 +95,75 @@ struct MeetingEvidence {
         Set(text.lowercased().components(separatedBy: CharacterSet.alphanumerics.inverted).filter { !$0.isEmpty })
     }
 
-    func matches(_ query: String) -> [Entry] {
-        let words = Self.terms(query)
-        let requested: Kind?
-        if !words.isDisjoint(with: ["decision", "decisions", "decided", "decide"]) { requested = .decision }
-        else if !words.isDisjoint(with: ["action", "actions", "todo", "todos"]) ||
-            words.isSuperset(of: ["next", "steps"]) { requested = .action }
-        else if !words.isDisjoint(with: ["questions", "question"]) { requested = .question }
-        else { requested = nil }
-        var terms = words.subtracting(["a", "an", "the", "about", "are", "did", "do", "does", "for", "in",
-            "is", "of", "on", "what", "when", "where", "which", "who", "with", "was", "were", "we", "this", "meeting"])
-        switch requested {
-        case .decision: terms.subtract(["decision", "decisions", "decided", "decide", "made"])
-        case .action: terms.subtract(["action", "actions", "item", "items", "todo", "todos", "next", "steps"])
-        case .question: terms.subtract(["question", "questions", "open", "still"])
-        case .passage, nil: break
+    struct Query {
+        let kind: Kind?
+        let keywords: Set<String>
+        let numbers: Set<String>
+
+        init(_ query: String) {
+            let words = MeetingEvidence.terms(query)
+            let requested: Kind?
+            if !words.isDisjoint(with: ["decision", "decisions", "decided", "decide"]) { requested = .decision }
+            else if !words.isDisjoint(with: ["action", "actions", "todo", "todos"]) ||
+                words.isSuperset(of: ["next", "steps"]) { requested = .action }
+            else if !words.isDisjoint(with: ["questions", "question"]) { requested = .question }
+            else { requested = nil }
+            var terms = words.subtracting(["a", "an", "the", "find", "show", "me", "about", "are", "did", "do", "does", "for", "in",
+                "is", "of", "on", "what", "when", "where", "which", "who", "with", "was", "were", "we", "this", "meeting"])
+            switch requested {
+            case .decision: terms.subtract(["decision", "decisions", "decided", "decide", "made"])
+            case .action: terms.subtract(["action", "actions", "item", "items", "todo", "todos", "next", "steps", "open"])
+            case .question: terms.subtract(["question", "questions", "open", "still"])
+            case .passage, nil: break
+            }
+            kind = requested
+            keywords = terms
+            numbers = terms.filter { $0.contains(where: { $0.isNumber }) }
         }
-        guard requested != nil || !terms.isEmpty else { return [] }
-        let numbers = terms.filter { $0.contains(where: { $0.isNumber }) }
-        var ranked = [(index: Int, score: Int)]()
-        for (index, entry) in entries.enumerated() {
-            if let requested, entry.kind != requested { continue }
-            if terms.isEmpty { ranked.append((index, 0)); continue }
-            let available = Self.terms(entry.body)
-            let score = available.intersection(terms).count
-            guard score > 0, available.isSuperset(of: numbers) else { continue }
-            ranked.append((index, score))
+
+        func excerpt(_ text: String) -> String {
+            // A final transcript may span the whole call. Preserve the
+            // original spelling around the first matching term.
+            var anchor = text.startIndex
+            if !keywords.isEmpty {
+                var position = text.startIndex
+                while position < text.endIndex {
+                    guard let token = text.rangeOfCharacter(from: .alphanumerics, range: position..<text.endIndex) else { break }
+                    let end = text.rangeOfCharacter(from: .alphanumerics.inverted, range: token.upperBound..<text.endIndex)?.lowerBound ?? text.endIndex
+                    if keywords.contains(text[token.lowerBound..<end].lowercased()) {
+                        anchor = token.lowerBound
+                        break
+                    }
+                    position = end
+                }
+            }
+            let lower = text.index(anchor, offsetBy: -36, limitedBy: text.startIndex) ?? text.startIndex
+            let upper = text.index(lower, offsetBy: 240, limitedBy: text.endIndex) ?? text.endIndex
+            return (lower == text.startIndex ? "" : "…") + String(text[lower..<upper]) + (upper == text.endIndex ? "" : "…")
         }
-        return ranked.sorted { $0.score == $1.score ? $0.index < $1.index : $0.score > $1.score }
-            .prefix(4).map { entries[$0.index] }
+
+        func score(_ entry: Entry) -> Int? {
+            if let kind, entry.kind != kind { return nil }
+            if keywords.isEmpty { return kind == nil ? nil : 0 }
+            let available = MeetingEvidence.terms(entry.body)
+            guard available.isSuperset(of: numbers) else { return nil }
+            let count = available.intersection(keywords).count
+            return count == 0 ? nil : count
+        }
     }
+
+    func matches(_ parsed: Query) -> [Entry] {
+        var best = [(entry: Entry, score: Int)]()
+        for entry in entries {
+            guard let score = parsed.score(entry) else { continue }
+            let index = best.firstIndex { $0.score < score } ?? best.count
+            guard index < 4 else { continue }
+            best.insert((entry, score), at: index)
+            if best.count > 4 { best.removeLast() }
+        }
+        return best.map { $0.entry }
+    }
+
 }
 
 struct LocalHeuristicSummaryProvider: SummaryProvider {
