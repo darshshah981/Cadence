@@ -35,13 +35,13 @@ final class ScribePanelViewModel: ObservableObject {
     var onReRecord: (() -> Void)?
     var onRefine: (() -> Void)?
     var onUndoRefinement: (() -> Void)?
-    var onToggleComparison: ((UUID) -> Void)?
-    @Published private(set) var comparisonVersionID: UUID?
+    var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
+    @Published private(set) var comparisonOptions: ScribeDraftComparison.Options?
     @Published private(set) var comparison: ScribeDraftComparison?
 
-    func updateComparison(versionID: UUID?, comparison: ScribeDraftComparison?) {
-        comparisonVersionID = versionID
-        self.comparison = comparison?.versionID == versionID ? comparison : nil
+    func updateComparison(options: ScribeDraftComparison.Options?, comparison: ScribeDraftComparison?) {
+        comparisonOptions = options
+        self.comparison = comparison?.versionID == options?.versionID ? comparison : nil
     }
 
     var onCancelRefinement: (() -> Void)?
@@ -403,8 +403,8 @@ struct ScribePanelView: View {
 
             ScrollView {
                 Group {
-                    if let id = model.comparisonVersionID {
-                        ScribeRevisionReview(versionID: id, comparison: model.comparison,
+                    if let options = model.comparisonOptions {
+                        ScribeRevisionReview(options: options, comparison: model.comparison,
                                              text: result.text, onToggle: model.onToggleComparison)
                     } else {
                         Text(result.text)
@@ -676,7 +676,7 @@ final class ScribePanelWindowController {
     }
 
     func close() {
-        viewModel.updateComparison(versionID: nil, comparison: nil)
+        viewModel.updateComparison(options: nil, comparison: nil)
         viewModel.updateSelectedTextContextStatus(nil)
         panel?.orderOut(nil)
     }
@@ -811,29 +811,50 @@ final class ScribePanelWindowController {
 /// Shared by the compact notch and panel. Keep the action inside the scroll
 /// content so comparison never displaces Insert or the recovery buttons.
 struct ScribeRevisionReview: View {
-    let versionID: UUID
+    let options: ScribeDraftComparison.Options
     let comparison: ScribeDraftComparison?
     let text: String
-    let onToggle: ((UUID) -> Void)?
+    let onToggle: ((UUID, ScribeDraftComparison.Source) -> Void)?
+
+    private var active: ScribeDraftComparison? {
+        guard let comparison, comparison.versionID == options.versionID,
+              options.allows(comparison.source) else { return nil }
+        return comparison
+    }
+
+    private func control(_ source: ScribeDraftComparison.Source) -> some View {
+        let expanded = active?.source == source
+        let transcript = source == .transcript
+        let title = transcript ? (expanded ? "Hide transcript" : "Compare with transcript")
+                               : (expanded ? "Hide changes" : "Show changes")
+        return Button {
+            onToggle?(options.versionID, source)
+        } label: {
+            Label(title, systemImage: expanded ? "chevron.down" : "chevron.right")
+                .font(.caption.weight(.semibold))
+        }
+        .buttonStyle(.plain)
+        .help(transcript ? "Compare this draft with the original speech transcript"
+                         : "Compare this draft with the previous accepted version")
+        .accessibilityIdentifier(transcript ? "scribe-compare-transcript" : "scribe-compare-revisions")
+    }
+
+    @ViewBuilder private var controls: some View {
+        if options.hasPrevious { control(.previous) }
+        if options.hasTranscript { control(.transcript) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            let active = comparison?.versionID == versionID ? comparison : nil
-            Button {
-                onToggle?(versionID)
-            } label: {
-                Label(active == nil ? "Show changes" : "Hide changes",
-                      systemImage: active == nil ? "chevron.right" : "chevron.down")
-                    .font(.caption.weight(.semibold))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 14) { controls }.fixedSize(horizontal: true, vertical: false)
+                VStack(alignment: .leading, spacing: 8) { controls }
             }
-            .buttonStyle(.plain)
-            .help("Compare this draft with the previous accepted version")
-            .accessibilityIdentifier("scribe-compare-revisions")
             if let active {
                 Text("Current draft").font(.caption.bold())
                 marked(active.current, removed: false)
                 Divider()
-                Text("Previous draft").font(.caption.bold())
+                Text(active.source == .transcript ? "Original transcript" : "Previous draft").font(.caption.bold())
                 marked(active.previous, removed: true)
                 Text(active.highlightsChanges
                      ? "Additions are underlined. Deletions are crossed out. Copy and Insert use the current draft."

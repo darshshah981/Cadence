@@ -117,13 +117,13 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRetry: (() -> Void)?
     var onRefine: (() -> Void)?
     var onUndoRefinement: (() -> Void)?
-    var onToggleComparison: ((UUID) -> Void)?
-    @Published private(set) var comparisonVersionID: UUID?
+    var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
+    @Published private(set) var comparisonOptions: ScribeDraftComparison.Options?
     @Published private(set) var comparison: ScribeDraftComparison?
 
-    func updateComparison(versionID: UUID?, comparison: ScribeDraftComparison?) {
-        comparisonVersionID = versionID
-        self.comparison = comparison?.versionID == versionID ? comparison : nil
+    func updateComparison(options: ScribeDraftComparison.Options?, comparison: ScribeDraftComparison?) {
+        comparisonOptions = options
+        self.comparison = comparison?.versionID == options?.versionID ? comparison : nil
     }
 
     var onCancelRefinement: (() -> Void)?
@@ -359,7 +359,7 @@ final class ScribeNotchViewModel: ObservableObject {
         insertEmphasisRevision = 0
         canRefineReviewedDraft = false
         canUndoRefinement = false
-        updateComparison(versionID: nil, comparison: nil)
+        updateComparison(options: nil, comparison: nil)
         refinementUnavailableReason = nil
         reviewNotice = nil
         lastRefinementInstruction = nil
@@ -942,8 +942,8 @@ struct ScribeNotchView: View {
                         .foregroundStyle(FlowTheme.textSecondary)
                         .opacity(model.sourceOpacity)
                     Group {
-                        if let id = model.comparisonVersionID, model.showsRefinementActions {
-                            ScribeRevisionReview(versionID: id, comparison: model.comparison,
+                        if let options = model.comparisonOptions, model.showsRefinementActions {
+                            ScribeRevisionReview(options: options, comparison: model.comparison,
                                                  text: model.displayedResult, onToggle: model.onToggleComparison)
                         } else {
                             Text(model.displayedResult)

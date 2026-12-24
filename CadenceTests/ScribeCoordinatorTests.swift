@@ -2946,6 +2946,11 @@ struct ScribeCoordinatorTests {
         let coordinator = fixture.coordinator
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
+        let first = try #require(coordinator.comparisonOptions)
+        #expect(first.hasTranscript && !first.hasPrevious)
+        coordinator.toggleComparison(versionID: first.versionID, source: .transcript)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == "Tell them the cap is $500.")
+        #expect(coordinator.takeReviewedDraftForCopy() == "The cap is $500.")
         try await coordinator.beginRefinement()
         await coordinator.finishRecording()
         let accepted = try #require(coordinator.draftRevisionSession)
@@ -2965,10 +2970,16 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.comparison == nil)
         coordinator.toggleComparison(versionID: accepted.currentVersion.id)
         #expect(coordinator.comparison == view)
+        coordinator.toggleComparison(versionID: first.versionID, source: .transcript)
+        #expect(coordinator.comparison == view)
+        coordinator.toggleComparison(versionID: accepted.currentVersion.id, source: .transcript)
+        #expect(coordinator.comparison?.previous.map(\.text).joined() == "Tell them the cap is $500.")
+        #expect(coordinator.takeReviewedDraftForCopy() == "The cap is $650.")
+        #expect(await provider.requests.count == 1)
         try await coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["The cap is $650."])
         #expect(coordinator.comparison == nil)
-        #expect(coordinator.comparisonVersionID == nil)
+        #expect(coordinator.comparisonOptions?.versionID == nil)
     }
 
     @Test
@@ -2992,20 +3003,20 @@ struct ScribeCoordinatorTests {
             }
         }
         #expect(await provider.requests.count == 3)
-        let third = try #require(coordinator.comparisonVersionID)
+        let third = try #require(coordinator.comparisonOptions?.versionID)
         coordinator.toggleComparison(versionID: third)
         #expect(coordinator.comparison?.previous.map(\.text).joined() == "Second.")
         coordinator.undoRefinement()
         #expect(coordinator.comparison == nil)
         coordinator.toggleComparison(versionID: third)
         #expect(coordinator.comparison == nil)
-        let second = try #require(coordinator.comparisonVersionID)
+        let second = try #require(coordinator.comparisonOptions?.versionID)
         coordinator.toggleComparison(versionID: second)
         #expect(coordinator.comparison?.previous.map(\.text).joined() == "First.")
         #expect(coordinator.comparison?.current.map(\.text).joined() == "Second.")
         await coordinator.cancel()
         #expect(coordinator.comparison == nil)
-        #expect(coordinator.comparisonVersionID == nil)
+        #expect(coordinator.comparisonOptions?.versionID == nil)
         #expect(fixture.context.insertedTexts.isEmpty)
     }
 

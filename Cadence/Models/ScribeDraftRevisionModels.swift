@@ -58,9 +58,23 @@ enum ScribeDraftRevisionError: Error, Equatable, Sendable {
     case emptyInstruction
 }
 
-/// A transient projection of two adjacent accepted versions. Neither side
+/// A transient projection of the draft and its selected reference. Neither side
 /// grants insertion authority. Copy and Insert still use the reviewed result.
 struct ScribeDraftComparison: Equatable, Sendable {
+    enum Source: Sendable { case previous, transcript }
+
+    struct Options: Equatable, Sendable {
+        let versionID: UUID
+        let hasPrevious: Bool
+        let hasTranscript: Bool
+
+        func allows(_ source: Source) -> Bool {
+            source == .previous ? hasPrevious : hasTranscript
+        }
+    }
+
+    let source: Source
+
     struct Run: Equatable, Sendable {
         var text: String
         let changed: Bool
@@ -71,13 +85,22 @@ struct ScribeDraftComparison: Equatable, Sendable {
     let current: [Run]
     let highlightsChanges: Bool
 
-    init?(session: ScribeDraftRevisionSession, versionID: UUID) {
+    init?(session: ScribeDraftRevisionSession, versionID: UUID, source: Source = .previous) {
         let index = session.currentVersionIndex
-        guard index > 0, session.versions.indices.contains(index),
+        guard session.versions.indices.contains(index),
               session.currentVersion.id == versionID else { return nil }
         self.versionID = versionID
-        let old = session.versions[index - 1].text
+        self.source = source
         let new = session.currentVersion.text
+        let old: String
+        switch source {
+        case .previous:
+            guard index > 0 else { return nil }
+            old = session.versions[index - 1].text
+        case .transcript:
+            old = session.originalSpokenRequest
+            guard !old.isEmpty, !old.utf8.elementsEqual(new.utf8) else { return nil }
+        }
         // Bound the cost of computing a shortest edit script on the UI thread.
         // Large drafts still show both complete versions without highlights.
         guard let left = Self.tokens(old), let right = Self.tokens(new) else {

@@ -106,7 +106,9 @@ final class ScribeCoordinator {
     private(set) var state = ScribeSessionState.idle {
         didSet {
             if case .reviewing = state {
-                if comparison?.versionID != comparisonVersionID { comparison = nil }
+                if let comparison, !canCompare(comparison.versionID, source: comparison.source) {
+                    self.comparison = nil
+                }
             } else {
                 comparison = nil
             }
@@ -213,17 +215,31 @@ final class ScribeCoordinator {
             && (draftRevisionSession?.currentVersionIndex ?? 0) > 0
     }
     private(set) var comparison: ScribeDraftComparison?
-    var comparisonVersionID: UUID? {
-        guard case .reviewing(let result) = state, canUndoRefinement,
+    var comparisonOptions: ScribeDraftComparison.Options? {
+        guard case .reviewing(let result) = state, !isRefining, !insertionOutcomeUncertain,
+              !usesSelectedTextContext, !isPersistentMemoryCommandAction,
               let session = draftRevisionSession, session.origin.actionID == result.requestID,
+              session.origin.captureID == activeCapture?.id,
               session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
-        return session.currentVersion.id
+        let hasTranscript = literalRecoveryTranscript.map {
+            !$0.isEmpty && $0.utf8.elementsEqual(session.originalSpokenRequest.utf8)
+                && !$0.utf8.elementsEqual(result.text.utf8)
+        } ?? false
+        guard canUndoRefinement || hasTranscript else { return nil }
+        return .init(versionID: session.currentVersion.id, hasPrevious: canUndoRefinement,
+                     hasTranscript: hasTranscript)
     }
 
-    func toggleComparison(versionID: UUID) {
-        guard comparisonVersionID == versionID, ensureMemoryDraftAuthorization(),
+    private func canCompare(_ id: UUID, source: ScribeDraftComparison.Source) -> Bool {
+        guard let options = comparisonOptions else { return false }
+        return options.versionID == id && options.allows(source)
+    }
+
+    func toggleComparison(versionID: UUID, source: ScribeDraftComparison.Source = .previous) {
+        guard canCompare(versionID, source: source), ensureMemoryDraftAuthorization(),
               let session = draftRevisionSession else { return }
-        comparison = comparison == nil ? ScribeDraftComparison(session: session, versionID: versionID) : nil
+        comparison = comparison?.source == source ? nil
+            : ScribeDraftComparison(session: session, versionID: versionID, source: source)
     }
 
     var refinementUnavailableReason: String? {

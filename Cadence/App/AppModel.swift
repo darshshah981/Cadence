@@ -4263,14 +4263,14 @@ final class AppModel: ObservableObject {
     }
 
     private func updateScribeComparison() {
-        let versionID = scribeCoordinator.comparisonVersionID
+        let options = scribeCoordinator.comparisonOptions
         let comparison = scribeCoordinator.comparison
-        scribeNotchWindowController.viewModel.updateComparison(versionID: versionID, comparison: comparison)
-        scribePanelWindowController.viewModel.updateComparison(versionID: versionID, comparison: comparison)
+        scribeNotchWindowController.viewModel.updateComparison(options: options, comparison: comparison)
+        scribePanelWindowController.viewModel.updateComparison(options: options, comparison: comparison)
     }
 
-    private func toggleScribeComparison(_ versionID: UUID) {
-        scribeCoordinator.toggleComparison(versionID: versionID)
+    private func toggleScribeComparison(_ versionID: UUID, _ source: ScribeDraftComparison.Source) {
+        scribeCoordinator.toggleComparison(versionID: versionID, source: source)
         updateScribeComparison()
     }
 
@@ -4664,7 +4664,7 @@ final class AppModel: ObservableObject {
         viewModel.onRetry = { [weak self] in self?.retryScribe() }
         viewModel.onReRecord = { [weak self] in self?.reRecordScribe() }
         viewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
-        viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0) }
+        viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         viewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         viewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         viewModel.onUseLiteral = { [weak self] in self?.scribeCoordinator.useLiteralTranscript() }
@@ -4749,7 +4749,7 @@ final class AppModel: ObservableObject {
         }
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
-        notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0) }
+        notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         notchViewModel.onReviewTranscript = { [weak self] in
