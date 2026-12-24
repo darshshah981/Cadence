@@ -631,9 +631,12 @@ A speaker label comes from the meeting's editable speaker list. A microphone
 or system audio label alone does not identify who spoke.
 
 **Add to follow-up** collects up to six passages from the same meeting
-in selection order. Each quote keeps its own attribution and timing.
-The selection stays in this workspace while you search or change tabs.
-Switching meetings clears it. **Copy follow-up** rechecks all sources
+in selection order. Expand the follow-up to write an opening message of up
+to 4,096 UTF-8 bytes or choose **Restore question** for the suggested text.
+Use the arrows to move a quote with its attribution and timing. The quotes
+are read-only. The opening and selection stay in this workspace while you
+search or change tabs. Switching meetings clears both. Removing the last
+quote also clears your opening after confirmation. **Copy follow-up** rechecks all sources
 against the currently selected note and copies the whole reviewed draft.
 If a source changed, remove that quote and select it again. Cadence never
 silently omits a changed qualification. **Copy this only** copies just

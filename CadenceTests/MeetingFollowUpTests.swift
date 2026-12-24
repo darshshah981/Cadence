@@ -55,6 +55,31 @@ struct MeetingFollowUpTests {
     }
 
     @Test
+    func editedFollowUpMovesEvidenceTogetherAndForgetsOpeningAfterLastRemoval() throws {
+        let note = fixture()
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: note.transcriptSegments[0].id))
+        var draft = MeetingFollowUpDraft()
+        _ = draft.add(source, index: 1, in: note)
+        _ = draft.add(source, index: 2, in: note)
+        let first = try #require(draft.items.first)
+        let last = try #require(draft.items.last)
+        let opening = "Hi team,\n\nCan we confirm who will check the pilot date?"
+        draft.customOpening = opening
+        draft.move(last.id, earlier: true)
+        let expected = try [opening, #require(last.quote(in: note)), #require(first.quote(in: note))]
+        #expect(draft.text(in: note) == expected.joined(separator: "\n\n"))
+        draft.customOpening = "  "
+        #expect(draft.text(in: note) == nil)
+        draft.customOpening = opening
+        draft.remove(last.id)
+        #expect(draft.question == opening)
+        draft.remove(first.id)
+        #expect(draft.customOpening == nil && draft.text(in: note) == nil)
+        _ = draft.add(source, index: 1, in: note)
+        #expect(draft.text(in: note) == source.draft(at: 1, in: note))
+    }
+
+    @Test
     func selectedPassageIsVerbatimAndCitedWithoutInventingAnOwnerOrExactTime() throws {
         let note = fixture()
         let source = try #require(MeetingFollowUpSource(note: note, segmentID: note.transcriptSegments[0].id))

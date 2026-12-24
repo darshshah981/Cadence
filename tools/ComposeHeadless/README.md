@@ -299,6 +299,12 @@ Previously the two passages required separate copies and manual assembly.
 Each retained quote with verified audio windows can be played separately.
 The draft holds at most six passages. Removing a quote frees a slot.
 
+Use `--meeting-only --no-parallel --filter 'editedFollowUpMovesEvidence|combinedFollowUpKeepsQualifications'`.
+The editing check supplies a multiline opening, reverses two quotes, and
+compares the assembled text with the exact opening and both cited passages.
+It checks that a blank custom opening prevents copying and that clearing
+the last quote restores the suggested question for the next draft.
+
 The headless filter `combinedFollowUpKeepsQualificationsAndRejectsStaleEvidence`
 combines two passages with a third from a different speaker. Renaming the
 speaker invalidates the entire copy until the stale quote is removed.

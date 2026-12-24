@@ -424,7 +424,7 @@ struct MeetingFollowUpSource: Sendable {
     static let question = "Could you confirm where we landed on this point and whether anything is still open?"
 }
 
-/// Transient quotes in selection order. Every section must still be valid
+/// Transient quotes in the user’s chosen order. Every section must still be valid
 /// at copy time. Silently dropping a qualification could reverse the meaning.
 struct MeetingFollowUpDraft {
     struct Item: Identifiable {
@@ -438,9 +438,27 @@ struct MeetingFollowUpDraft {
     static let limit = 6
     private(set) var items: [Item] = []
 
+    var customOpening: String?
+
     var question: String {
-        items.count == 1 ? MeetingFollowUpSource.question
-            : "Could you confirm where we landed on these points and what remains open?"
+        customOpening ?? (items.count == 1 ? MeetingFollowUpSource.question
+            : "Could you confirm where we landed on these points and what remains open?")
+    }
+
+    var openingWarning: String? {
+        guard let customOpening else { return nil }
+        if customOpening.utf8.count > 4096 { return "Shorten the opening to 4 KB or less." }
+        if customOpening.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            return "Write an opening or restore the suggested question."
+        }
+        return nil
+    }
+
+    mutating func move(_ id: UUID, earlier: Bool) {
+        guard let index = items.firstIndex(where: { $0.id == id }) else { return }
+        let destination = index + (earlier ? -1 : 1)
+        guard items.indices.contains(destination) else { return }
+        items.swapAt(index, destination)
     }
 
     func contains(_ source: MeetingFollowUpSource, index: Int) -> Bool {
@@ -455,10 +473,13 @@ struct MeetingFollowUpDraft {
         return true
     }
 
-    mutating func remove(_ id: UUID) { items.removeAll { $0.id == id } }
+    mutating func remove(_ id: UUID) {
+        items.removeAll { $0.id == id }
+        if items.isEmpty { customOpening = nil }
+    }
 
     func text(in note: MeetingNote) -> String? {
-        guard !items.isEmpty else { return nil }
+        guard !items.isEmpty, openingWarning == nil else { return nil }
         var sections = [question]
         for item in items {
             guard let quote = item.quote(in: note) else { return nil }

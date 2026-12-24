@@ -2709,6 +2709,30 @@ private struct MeetingFollowUpReview: View {
     @State private var expanded = false
     @State private var feedback: String?
 
+    @State private var pendingLastRemoval: UUID?
+
+    private var openingField: some View {
+        TextField("Opening message", text: Binding(
+            get: { draft.question }, set: { draft.customOpening = $0 }
+        ), axis: .vertical)
+        .lineLimit(2...6)
+        .textFieldStyle(.roundedBorder)
+        .accessibilityLabel("Follow-up opening")
+        .accessibilityIdentifier("meeting-follow-up-opening")
+    }
+
+    private func moveButton(_ item: MeetingFollowUpDraft.Item, earlier: Bool) -> some View {
+        Button {
+            draft.move(item.id, earlier: earlier)
+        } label: {
+            Image(systemName: earlier ? "arrow.up" : "arrow.down")
+                .frame(width: 24, height: 24)
+        }
+        .disabled((earlier ? draft.items.first : draft.items.last)?.id == item.id)
+        .accessibilityLabel(earlier ? "Move quote up" : "Move quote down")
+        .help(earlier ? "Move quote up" : "Move quote down")
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Button {
@@ -2725,7 +2749,19 @@ private struct MeetingFollowUpReview: View {
             if expanded {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text(draft.question).font(.body)
+                        HStack {
+                            Text("Opening message").font(.subheadline.bold())
+                            Spacer()
+                            if draft.customOpening != nil {
+                                Button("Restore question") { draft.customOpening = nil }
+                                    .buttonStyle(.borderless)
+                            }
+                        }
+                        if #available(macOS 15, *) {
+                            openingField.writingToolsBehavior(.disabled)
+                        } else {
+                            openingField
+                        }
                         ForEach(draft.items) { item in
                             Divider()
                             if let quote = item.quote(in: note) {
@@ -2753,9 +2789,17 @@ private struct MeetingFollowUpReview: View {
                                     .onDisappear { player.stop(owner: item.id) }
                                 }
                                 Spacer()
+                                if draft.items.count > 1 {
+                                    moveButton(item, earlier: true)
+                                    moveButton(item, earlier: false)
+                                }
                                 Button("Remove quote") {
                                     player.stop(owner: item.id)
-                                    draft.remove(item.id)
+                                    if draft.items.count == 1, draft.customOpening != nil {
+                                        pendingLastRemoval = item.id
+                                    } else {
+                                        draft.remove(item.id)
+                                    }
                                 }
                             }
                             .buttonStyle(.borderless)
@@ -2775,14 +2819,28 @@ private struct MeetingFollowUpReview: View {
                 }
                 .disabled(preview == nil)
                 .accessibilityIdentifier("meeting-combined-copy")
-                if preview == nil {
+                if let warning = draft.openingWarning {
+                    Text(warning).font(.caption)
+                } else if preview == nil {
                     Text("Review changed sources before copying.").font(.caption)
                 } else if let feedback {
                     Text(feedback).font(.caption)
                 }
             }
         }
+        .alert("Remove the last quote?", isPresented: Binding(
+            get: { pendingLastRemoval != nil }, set: { if !$0 { pendingLastRemoval = nil } }
+        ), presenting: pendingLastRemoval) { id in
+            Button("Remove quote and opening", role: .destructive) {
+                guard draft.items.count == 1, draft.items.first?.id == id else { return }
+                draft.remove(id)
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This will also discard the opening message you wrote.")
+        }
         .onChange(of: draft.items.map(\.id)) { feedback = nil }
+        .onChange(of: draft.customOpening) { feedback = nil }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
             if let owner = player.owner, draft.items.contains(where: { $0.id == owner }) {
                 player.stop(owner: owner)
