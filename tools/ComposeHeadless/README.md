@@ -38,7 +38,25 @@ Choose **Compare with transcript** to see the current draft alongside the origin
 
 After accepting a voice refinement, choose **Show changes** in Compose review or use **Refine** and say “Show me what changed.” The current version comes first. Additions are underlined and deletions in the preceding draft are struck through. The comparison is local to the active revision session. It neither requests another rewrite nor grants authority to insert the earlier version. Undo still restores that version explicitly.
 
-The prototype compares the underlying UTF-8 of word and punctuation tokens while keeping extended grapheme clusters intact. This avoids asking a model to describe its own edits. Up to 256 tokens per side use the standard collection difference. Larger inputs use a bounded Myers search for up to 48 token insertions and deletions in total, with at most 32,768 token comparisons. Each side is limited to 8,192 tokens and 32 KiB of UTF-8, with up to 8 KiB per token. Exceeding any budget shows both complete versions without partial highlights or restoration controls. For revision comparisons the reference is the immediately preceding accepted version. Undo changes that pair and invalidates clicks for the superseded version. A comparison cannot recover a discarded session.
+After two edits, choose **Earlier drafts** to compare with an older retained
+version. In local voice refinement, say “Compare with the first draft” or
+“Compare with draft 2.” References use the original draft numbers. Only
+the current branch is available, with up to eight versions including the
+current draft and any redo versions. A request for a missing draft leaves
+the current text unchanged. Undo and redo stay separate from comparison.
+
+For example, start with “Hi Maya, the budget is $42.50 for Friday.” Edit
+the amount to $76.25, then change the greeting and day. Compare with draft
+1 and select only the amount in **Choose changes to restore** in the notch.
+**Review selected changes** opens “Hello Maya, the budget is $42.50 for
+Monday.” Confirm that the earlier amount still makes sense before saving.
+Insert is disabled during editing. Undo after Save returns to the
+$76.25 draft. The headless filter
+`compareOlderDraftRestoresOnePassageWithoutDispatchOrLosingNewEdits`
+checks this merge, an unavailable reference and a stale redo destination
+with a simulated provider and editor. It does not measure usability.
+
+The prototype compares the underlying UTF-8 of word and punctuation tokens while keeping extended grapheme clusters intact. This avoids asking a model to describe its own edits. Up to 256 tokens per side use the standard collection difference. Larger inputs use a bounded Myers search for up to 48 token insertions and deletions in total, with at most 32,768 token comparisons. Each side is limited to 8,192 tokens and 32 KiB of UTF-8, with up to 8 KiB per token. Exceeding any budget shows both complete versions without partial highlights or restoration controls. Show changes defaults to the immediately preceding accepted version. Earlier drafts lets you pick a more distant reference. Undo changes that pair and invalidates clicks for the superseded version. A comparison cannot recover a discarded session.
 
 The headless cases cover speech routing, stale controls, cancellations, undo, copy source, insertion, diacritics, emoji, CJK text and the large-input fallback. For a future supervised usability trial, alternate the comparison view and manual review of the same synthetic edits in counterbalanced order. Include inserted negation, punctuation, a changed amount, a removed sentence and an unchanged control. Measure time to identify the edit, missed changes, accidental insertions, and reviewer confidence. Check the smallest notch and panel sizes, keyboard access and VoiceOver. This trial requires a dedicated desktop session. Keep the feature experimental until it shows a reliable benefit. Reverting the comparison commit restores the prior review controls without a migration.
 

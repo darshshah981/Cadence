@@ -3257,6 +3257,43 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func compareOlderDraftRestoresOnePassageWithoutDispatchOrLosingNewEdits() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Hi Maya, the budget is $42.50 for Friday."])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
+            "Write a budget update.", "Compare with the first draft.", "Compare with draft 9."
+        ]))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let first = try #require(coordinator.editableDraft)
+        try coordinator.editReviewedDraft("Hi Maya, the budget is $76.25 for Friday.", baseVersionID: first.id)
+        let second = try #require(coordinator.editableDraft)
+        let latest = "Hello Maya, the budget is $76.25 for Monday."
+        try coordinator.editReviewedDraft(latest, baseVersionID: second.id)
+        let third = try #require(coordinator.editableDraft)
+        let options = try #require(coordinator.comparisonOptions)
+        #expect(options.olderDrafts.map(\.id) == [first.id])
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        let comparison = try #require(coordinator.comparison)
+        #expect(comparison.source == .revision(first.id))
+        let amount = try #require(comparison.changes.first { $0.earlier == "42.50" })
+        let proposal = try #require(comparison.restoring([amount.id]))
+        #expect(proposal == "Hello Maya, the budget is $42.50 for Monday.")
+        #expect(coordinator.takeReviewedDraftForCopy() == latest)
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .comparisonUnavailable && coordinator.comparison == nil)
+        #expect(await provider.requests.count == 1)
+        try coordinator.editReviewedDraft(proposal, baseVersionID: third.id)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == latest)
+        coordinator.undoRefinement()
+        coordinator.toggleComparison(versionID: second.id, source: .revision(third.id))
+        #expect(coordinator.comparison == nil && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func restoreSelectedChangesPreviewsOnlyTheRequestedAmount() async throws {
         let first = "Hi Maya, the budget is $42.50 for Friday."
         let current = "Hello Maya, the budget is $76.25 for Monday."

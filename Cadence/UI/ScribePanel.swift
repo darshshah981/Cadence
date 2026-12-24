@@ -890,13 +890,62 @@ struct ScribeRevisionReview: View {
         if options.hasTranscript { control(.transcript) }
     }
 
+    private func referenceTitle(_ reference: ScribeDraftComparison.Reference) -> String {
+        let kind: String
+        switch reference.source {
+        case .originalGeneration: kind = "First draft"
+        case .originalTranscript: kind = "Original words"
+        case .manualEdit: kind = "Manual edit"
+        case .voiceRefinement: kind = "Voice edit"
+        }
+        return "Draft \(reference.number) · \(kind)"
+    }
+
+    private var olderDrafts: some View {
+        DisclosureGroup("Earlier drafts") {
+            VStack(alignment: .leading, spacing: 8) {
+                ForEach(options.olderDrafts) { reference in
+                    let source = ScribeDraftComparison.Source.revision(reference.id)
+                    let selected = active?.source == source
+                    Button {
+                        onToggle?(options.versionID, source)
+                    } label: {
+                        Label(referenceTitle(reference), systemImage: selected ? "checkmark.circle.fill" : "circle")
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint(selected ? "Hide this comparison" : "Compare with the current draft")
+                    .accessibilityIdentifier("scribe-compare-draft-\(reference.number)")
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 4)
+        }
+        .font(.caption.weight(.semibold))
+        .id(options.versionID)
+    }
+
+    private func heading(for source: ScribeDraftComparison.Source) -> String {
+        switch source {
+        case .transcript: return "Original transcript"
+        case .previous: return "Previous draft"
+        case .revision(let id):
+            return options.olderDrafts.first { $0.id == id }.map(referenceTitle) ?? "Earlier draft"
+        }
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 14) { controls }.fixedSize(horizontal: true, vertical: false)
                 VStack(alignment: .leading, spacing: 8) { controls }
             }
+            if !options.olderDrafts.isEmpty { olderDrafts }
             if let active {
+                if case .revision = active.source {
+                    Button("Hide comparison") { onToggle?(options.versionID, active.source) }
+                        .buttonStyle(.plain)
+                        .font(.caption.weight(.semibold))
+                }
                 if active.versionID == editableID, !active.changes.isEmpty, let onReview {
                     ScribeChangePicker(comparison: active) { onReview($0, active) }
                         .id(active.versionID)
@@ -905,7 +954,7 @@ struct ScribeRevisionReview: View {
                 Text("Current draft").font(.caption.bold())
                 marked(active.current, removed: false)
                 Divider()
-                Text(active.source == .transcript ? "Original transcript" : "Previous draft").font(.caption.bold())
+                Text(heading(for: active.source)).font(.caption.bold())
                 marked(active.previous, removed: true)
                 Text(active.highlightsChanges
                      ? "Additions are underlined. Deletions are crossed out. Copy and Insert use the current draft."

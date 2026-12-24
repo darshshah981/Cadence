@@ -242,7 +242,10 @@ final class ScribeCoordinator {
         } ?? false
         guard canUndoRefinement || hasTranscript else { return nil }
         return .init(versionID: session.currentVersion.id, hasPrevious: canUndoRefinement,
-                     hasTranscript: hasTranscript)
+                     hasTranscript: hasTranscript,
+                     olderDrafts: session.versions.prefix(session.currentVersionIndex).dropLast().reversed().map {
+                         .init(id: $0.id, number: $0.ordinal + 1, source: $0.source)
+                     })
     }
 
     private func canCompare(_ id: UUID, source: ScribeDraftComparison.Source) -> Bool {
@@ -1597,8 +1600,20 @@ final class ScribeCoordinator {
             }
             if let command = ScribeDraftRefinementPolicy.comparisonCommand(instruction) {
                 guard ensureMemoryDraftAuthorization() else { return }
-                if command == .previous {
-                    comparison = ScribeDraftComparison(session: action.session, versionID: action.session.currentVersion.id)
+                let session = action.session
+                let source: ScribeDraftComparison.Source?
+                switch command {
+                case .previous: source = .previous
+                case .ambiguous: source = nil
+                case .numbered(let number):
+                    // Ordinals survive eviction. Never substitute the oldest
+                    // retained wording for a discarded first draft.
+                    source = session.versions.prefix(session.currentVersionIndex)
+                        .first { $0.ordinal + 1 == number }
+                        .map { $0.id == session.navigation.previous ? .previous : .revision($0.id) }
+                }
+                comparison = source.flatMap {
+                    ScribeDraftComparison(session: session, versionID: session.currentVersion.id, source: $0)
                 }
                 finishRefinement(failure: comparison == nil ? .comparisonUnavailable : nil)
                 return

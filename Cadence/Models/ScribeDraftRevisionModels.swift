@@ -76,15 +76,26 @@ enum ScribeDraftRevisionError: Error, Equatable, Sendable {
 /// A transient projection of the draft and its selected reference. Neither side
 /// grants insertion authority. Copy and Insert still use the reviewed result.
 struct ScribeDraftComparison: Equatable, Sendable {
-    enum Source: Sendable { case previous, transcript }
+    enum Source: Hashable, Sendable { case previous, transcript, revision(UUID) }
+
+    struct Reference: Equatable, Identifiable, Sendable {
+        let id: UUID
+        let number: Int
+        let source: ScribeDraftRevisionSource
+    }
 
     struct Options: Equatable, Sendable {
         let versionID: UUID
         let hasPrevious: Bool
         let hasTranscript: Bool
+        let olderDrafts: [Reference]
 
         func allows(_ source: Source) -> Bool {
-            source == .previous ? hasPrevious : hasTranscript
+            switch source {
+            case .previous: hasPrevious
+            case .transcript: hasTranscript
+            case .revision(let id): olderDrafts.contains { $0.id == id }
+            }
         }
     }
 
@@ -134,6 +145,10 @@ struct ScribeDraftComparison: Equatable, Sendable {
         case .previous:
             guard index > 0 else { return nil }
             old = session.versions[index - 1].text
+        case .revision(let id):
+            guard let reference = session.versions.prefix(index).dropLast().first(where: { $0.id == id })
+            else { return nil }
+            old = reference.text
         case .transcript:
             old = session.originalSpokenRequest
             guard !old.isEmpty, !old.utf8.elementsEqual(new.utf8) else { return nil }

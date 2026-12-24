@@ -42,7 +42,7 @@ enum ScribeDraftRefinementPolicy {
         }
     }
 
-    enum ComparisonCommand { case previous, ambiguous }
+    enum ComparisonCommand: Equatable { case previous, numbered(Int), ambiguous }
 
     static func comparisonCommand(_ instruction: String) -> ComparisonCommand? {
         let command = instruction.lowercased().split(whereSeparator: { $0.isWhitespace })
@@ -51,10 +51,19 @@ enum ScribeDraftRefinementPolicy {
         case "show changes", "show the changes", "show me the changes", "show me what changed",
              "what changed", "compare with the previous version", "compare with the previous draft":
             return .previous
+        case "compare with the first draft", "compare with the first version":
+            return .numbered(1)
         case "compare versions", "compare drafts", "compare with an earlier version",
              "compare with the other version", "compare with the original":
             return .ambiguous
-        default: return nil
+        default:
+            let parts = command.split(separator: " ")
+            guard parts.count == 4, parts[0] == "compare", parts[1] == "with",
+                  parts[2] == "draft" || parts[2] == "version" else { return nil }
+            let words = ["one", "two", "three", "four", "five", "six", "seven", "eight"]
+            if let index = words.firstIndex(of: String(parts[3])) { return .numbered(index + 1) }
+            guard let number = Int(parts[3]), number > 0 else { return .ambiguous }
+            return .numbered(number)
         }
     }
 

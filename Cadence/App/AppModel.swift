@@ -4595,7 +4595,7 @@ final class AppModel: ObservableObject {
         case .revisionUnavailable:
             return "There’s no version in that direction. Your draft is unchanged."
         case .comparisonUnavailable:
-            return "I can only compare the current draft with its previous version. Your draft is unchanged."
+            return "Choose a specific earlier draft that’s still available. Your draft is unchanged."
         case .refinementFactsChanged:
             return "I kept your draft because the edit may have changed a number, date or commitment."
         case .refinementUnchanged:
