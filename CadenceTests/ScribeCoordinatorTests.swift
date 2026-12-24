@@ -1607,6 +1607,56 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func expiredSnapshotNeverReachesProvider() async throws {
+        let provider = CapturingScribeProvider(resultText: "Could you share an update on the refund?")
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: StubScribeTranscriptionEngine(text: "Ask for an update on the refund.")
+        )
+        let memory = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        fixture.coordinator.installSessionMemoryContext(memory)
+        try await fixture.coordinator.beginDirectDictation()
+        let id = UUID()
+        memory.draftFactsToReturn = .init(
+            recordIDs: [id], texts: ["The refund is delayed."],
+            details: [id: .init(kind: .session, expiresAt: .distantPast, corrected: false)]
+        )
+        await fixture.coordinator.finishRecording()
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.coordinator.failure == .memoryUnavailable)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func factExpiryCancelsPendingGenerationBeforeProviderReturns() async throws {
+        let provider = SuspendedMemoryDraftProvider()
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: StubScribeTranscriptionEngine(text: "Ask for an update on the refund.")
+        )
+        let memory = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        fixture.coordinator.installSessionMemoryContext(memory)
+        try await fixture.coordinator.beginDirectDictation()
+        let id = UUID()
+        memory.draftFactsToReturn = .init(
+            recordIDs: [id], texts: ["The refund is delayed."],
+            details: [id: .init(kind: .session, expiresAt: Date.now.addingTimeInterval(0.5), corrected: false)]
+        )
+        let finishing = Task { await fixture.coordinator.finishRecording() }
+        let limit = ContinuousClock.now + .seconds(2)
+        while fixture.coordinator.failure == nil, ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(await provider.hasPendingRequest)
+        #expect(fixture.coordinator.failure == .memoryUnavailable)
+        await provider.complete()
+        await finishing.value
+        #expect(fixture.coordinator.reviewedResult == nil)
+        #expect(fixture.coordinator.failure == .memoryUnavailable)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func sessionFactRevocationDropsLateGeneratedDraft() async throws {
         let provider = SuspendedMemoryDraftProvider()
         let fixture = ScribeCoordinatorFixture(
@@ -6563,6 +6613,8 @@ private actor SuspendedMemoryDraftProvider: ScribeProvider {
     func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
         await withCheckedContinuation { pending = (request, $0) }
     }
+
+    var hasPendingRequest: Bool { pending != nil }
 
     func waitForRequest() async {
         while pending == nil { await Task.yield() }

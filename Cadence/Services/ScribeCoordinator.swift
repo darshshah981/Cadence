@@ -1903,11 +1903,14 @@ final class ScribeCoordinator {
                       self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
                 self.state = .generatingSlow(requestID: request.token.origin.actionID)
             }
-            let task = Task { [weak self, provider = providerAction.provider, generationTimeout] in
+            let task = Task { [weak self, provider = providerAction.provider, generationTimeout, factDeadline = activeFactDeadline] in
                 do {
-                    let result = try await Self.generate(providerRequest, provider: provider, timeout: generationTimeout)
+                    let result = try await Self.generate(
+                        providerRequest, provider: provider, timeout: generationTimeout, factDeadline: factDeadline
+                    )
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
-                          self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
+                          self.activeAttemptID == attemptID, self.refinementAction?.token == request.token,
+                          self.checkFactDeadline() else { return }
                     guard result.requestID == providerRequest.id, result.binding == providerRequest.resultBinding else {
                         throw ScribeProviderError.invalidResult
                     }
@@ -1924,7 +1927,8 @@ final class ScribeCoordinator {
                     try self.acceptRevision(normalizedOutput, request: request, binding: result.binding)
                 } catch {
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
-                          self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
+                          self.activeAttemptID == attemptID, self.refinementAction?.token == request.token,
+                          self.checkFactDeadline() else { return }
                     if let providerError = error as? ScribeProviderError,
                        [.timedOut, .offline, .busy, .unavailable].contains(providerError) {
                         self.failedRefinement = request
@@ -2488,6 +2492,8 @@ final class ScribeCoordinator {
                     activePersistentDraftFacts = persistentFacts
                     persistentDraftSnapshotResolved = true
                 }
+                guard checkFactDeadline() else { return }
+                scheduleFactExpiryCheck()
                 let allFactTexts = (memoryFacts?.texts ?? []) + (persistentFacts?.texts ?? [])
                 guard allFactTexts.count <= 6,
                       allFactTexts.reduce(0, { $0 + $1.utf8.count }) <= 8_192 else {
@@ -2559,12 +2565,12 @@ final class ScribeCoordinator {
             }
         }
 
-        let task = Task { [provider = providerAction.provider, generationTimeout] in
+        let task = Task { [provider = providerAction.provider, generationTimeout, factDeadline = activeFactDeadline] in
             do {
                 let result = try await Self.generate(
                     providerRequest,
                     provider: provider,
-                    timeout: generationTimeout
+                    timeout: generationTimeout, factDeadline: factDeadline
                 )
                 guard !Task.isCancelled else { return }
                 guard result.requestID == request.id,
@@ -2612,7 +2618,7 @@ final class ScribeCoordinator {
                           self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID,
                           self.activeSelectedTextSnapshot == selectedSource,
-                          self.ensureSelectedTextAuthorization() else { return }
+                          self.ensureSelectedTextAuthorization(), self.checkFactDeadline() else { return }
                     if providerAction.destination == .legacyLocal, selectedSource == nil,
                        self.activeMemoryDraftFacts == nil, self.memoryExcludedActionID == nil,
                        let facts = self.activePersistentDraftFacts, let capture = self.activeCapture,
@@ -2663,7 +2669,7 @@ final class ScribeCoordinator {
                 await MainActor.run { [weak self] in
                     guard let self,
                           self.generation == expectedGeneration,
-                          self.activeAttemptID == attemptID else { return }
+                          self.activeAttemptID == attemptID, self.checkFactDeadline() else { return }
                     self.setProviderFailure(failure, requestID: request.id)
                 }
             } catch let error as ScribeProviderFailure {
@@ -2701,14 +2707,18 @@ final class ScribeCoordinator {
     nonisolated static func generate(
         _ request: ScribeProviderRequest,
         provider: any ScribeProvider,
-        timeout: Duration
+        timeout: Duration,
+        factDeadline: Date? = nil
     ) async throws -> ScribeResult {
+        try Task.checkCancellation()
         let race = ScribeGenerationRace()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
                 race.install(continuation)
                 let providerTask = Task {
                     do {
+                        try Task.checkCancellation()
+                        if let factDeadline, factDeadline <= .now { throw CancellationError() }
                         race.resolve(.success(try await provider.generate(request)))
                     } catch {
                         race.resolve(.failure(error))
@@ -2914,7 +2924,7 @@ final class ScribeCoordinator {
         for request: ScribeRequest, destination: ScribeEgressDestination
     ) -> Bool {
         guard activeMemoryDraftFacts != nil || activePersistentDraftFacts != nil else { return true }
-        guard let capture = activeCapture else { return false }
+        guard let capture = activeCapture, !factsExpired else { return false }
         if let expected = activeMemoryDraftFacts {
             guard let sourceFacts = try? sessionMemoryContext?.draftFacts(
                 for: request.spokenTranscript, actionID: request.id,
@@ -2965,19 +2975,31 @@ final class ScribeCoordinator {
         )
     }
 
-    // Keep the expiry check alive through editing and voice refinement.
-    // The task retains no fact text. The store makes the final decision.
+    private var activeFactDeadline: Date? {
+        [activeMemoryDraftFacts, activePersistentDraftFacts]
+            .compactMap { $0?.details.values.map(\.expiresAt).min() }.min()
+    }
+
+    private var factsExpired: Bool { activeFactDeadline.map { $0 <= .now } ?? false }
+
+    private func checkFactDeadline() -> Bool {
+        guard factsExpired else { return true }
+        invalidateMemoryBackedDraft(requestID: activeRequestID)
+        return false
+    }
+
+    // The frozen snapshot bounds generation, review and refinement even if
+    // the store hasn't purged the expired record yet. Retain no fact text.
     private func scheduleFactExpiryCheck() {
         factExpiryCheck?.cancel()
         factExpiryCheck = nil
-        guard let id = activeRequestID,
-              let deadline = [activeMemoryDraftFacts, activePersistentDraftFacts]
-                .compactMap({ $0?.details.values.map(\.expiresAt).min() }).min() else { return }
+        guard let id = activeRequestID, let deadline = activeFactDeadline else { return }
         let delay = max(0, deadline.timeIntervalSinceNow)
         factExpiryCheck = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(delay)) } catch { return }
-            guard !Task.isCancelled, let self, self.activeRequestID == id else { return }
-            _ = self.ensureMemoryDraftAuthorization()
+            guard !Task.isCancelled, let self, self.activeRequestID == id,
+                  self.activeFactDeadline == deadline else { return }
+            self.invalidateMemoryBackedDraft(requestID: id)
         }
     }
 

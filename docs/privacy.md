@@ -455,10 +455,12 @@ correction. Session facts also disappear when Cadence quits. These labels
 stay on this Mac. Only the authorized fact text enters the local writing
 request. Removing a fact from the next generation removes its label too.
 
-While a draft remains open, Cadence schedules one check for the earliest
-included expiry. If the store no longer authorizes those facts, Cadence
-clears the draft and its revisions. Sleep or scheduling delays can defer
-the visible update. Copy and Insert independently check access.
+Before sending facts to the local writing model, Cadence checks the
+earliest included expiry. That deadline also applies while the model is
+writing, during review and while refining the draft. At expiry Cadence
+requests cancellation, drops late replies and clears the draft and its
+revisions. Sleep or scheduling delays can defer the visible update.
+Copy and Insert independently check access.
 
 When a memory notice shows facts or chosen drafts, Cadence closes the
 whole notice at the first displayed record’s scheduled expiry. Ask again

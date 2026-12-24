@@ -1,10 +1,22 @@
 # Cadence development evidence
 
-This review covers `820cb704..e1187cd8` on `codex/cadence-document-memory`.
+This review covers `820cb704..798c0874` on `codex/cadence-document-memory`.
 The [development mandate](research/wispr-flow/README.md) defines the targets.
 The branch built in Debug. The latest changes have no signed application,
 installation, notarization or release verification. The installed Release
 remains separate. The examples below use synthetic material.
+
+## Finish interrupted dictation
+
+If recognition falls too far behind, Cadence keeps the continuous part
+of the recording it could process and marks the transcript as incomplete.
+It skips automatic insertion. Open the local copy, choose **Record ending**
+and review the new words before choosing **Append**. This changes only the
+editable copy. The missing audio cannot be reconstructed.
+
+The [coordinator checks](../CadenceTests/DictationCoordinatorTests.swift)
+use simulated audio. They cover recovery and cancellation without measuring
+how often a real microphone session encounters an interruption.
 
 ## One rewrite with less context
 
@@ -46,6 +58,11 @@ nice -n 15 bash tools/ComposeHeadless/run.sh --no-parallel \
 
 ## Measurements that changed decisions
 
+* **Drain queued audio in batches.** In the [synthetic burst comparison](../tools/DictationPauseProbe/README.md#draining-a-backlog-after-a-stall),
+  a 192-buffer backlog took 0.595 ms at the median, down from 3.567 ms.
+  A single buffer took 56.1 µs, up from 49.2 µs. The decoder received the
+  same samples in all 300 pairs. The timer excludes speech recognition,
+  display and insertion.
 * **Prepare shortcut matchers early.** On an M1 Pro, 100 warm pairs with
   50 synthetic shortcuts produced identical bytes. Median expansion fell from
   24.440 to 0.115 ms and p95 from 25.324 to 0.149 ms. Preparation itself is
