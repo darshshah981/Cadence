@@ -2340,20 +2340,23 @@ private struct TranscriptRun: Identifiable, Equatable {
 
     static func makeRuns(from note: MeetingNote) -> [TranscriptRun] {
         var runs = [TranscriptRun]()
-
+        var current: TranscriptSegment?
+        var ids = [UUID]()
         for segment in note.transcriptSegments {
-            if let lastIndex = runs.indices.last,
-               runs[lastIndex].canMerge(segment, in: note) {
-                runs[lastIndex] = runs[lastIndex].merging(segment)
+            if let previous = current, previous.canExtend(with: segment) {
+                current?.endTime = max(previous.endTime, segment.endTime)
+                ids.append(segment.id)
             } else {
-                runs.append(TranscriptRun(segment: segment, in: note))
+                if let current { runs.append(TranscriptRun(segment: current, in: note, ids: ids)) }
+                current = segment
+                ids = [segment.id]
             }
         }
-
+        if let current { runs.append(TranscriptRun(segment: current, in: note, ids: ids)) }
         return runs
     }
 
-    init(segment: TranscriptSegment, in note: MeetingNote) {
+    init(segment: TranscriptSegment, in note: MeetingNote, ids: [UUID]) {
         id = segment.id
         text = segment.text
         speaker = segment.speaker
@@ -2365,74 +2368,8 @@ private struct TranscriptRun: Identifiable, Equatable {
         recordingID = segment.recordingID
         startTime = segment.startTime
         endTime = segment.endTime
-        segmentCount = 1
-        segmentIDs = [segment.id]
-    }
-
-    private init(
-        id: UUID,
-        text: String,
-        speaker: TranscriptSpeaker?,
-        speakerDisplayName: String?,
-        proxyDisplayName: String?,
-        speakerID: UUID?,
-        captureSource: MeetingCaptureSource?,
-        origin: TranscriptSegmentOrigin,
-        recordingID: UUID?,
-        startTime: TimeInterval,
-        endTime: TimeInterval,
-        segmentCount: Int,
-        segmentIDs: [UUID]
-    ) {
-        self.id = id
-        self.text = text
-        self.speaker = speaker
-        self.speakerDisplayName = speakerDisplayName
-        self.proxyDisplayName = proxyDisplayName
-        self.speakerID = speakerID
-        self.captureSource = captureSource
-        self.origin = origin
-        self.recordingID = recordingID
-        self.startTime = startTime
-        self.endTime = endTime
-        self.segmentCount = segmentCount
-        self.segmentIDs = segmentIDs
-    }
-
-    private func canMerge(_ segment: TranscriptSegment, in note: MeetingNote) -> Bool {
-        Self.normalized(text) == Self.normalized(segment.text) &&
-            speaker == segment.speaker &&
-            speakerDisplayName == note.resolvedSpeakerLabel(for: segment) &&
-            proxyDisplayName == segment.speakerDisplayName &&
-            speakerID == segment.speakerID &&
-            captureSource == segment.captureSource &&
-            origin == segment.effectiveOrigin &&
-            recordingID == segment.recordingID
-    }
-
-    private func merging(_ segment: TranscriptSegment) -> TranscriptRun {
-        TranscriptRun(
-            id: id,
-            text: text,
-            speaker: speaker,
-            speakerDisplayName: speakerDisplayName,
-            proxyDisplayName: proxyDisplayName,
-            speakerID: speakerID,
-            captureSource: captureSource,
-            origin: origin,
-            recordingID: recordingID,
-            startTime: min(startTime, segment.startTime),
-            endTime: max(endTime, segment.endTime),
-            segmentCount: segmentCount + 1,
-            segmentIDs: segmentIDs + [segment.id]
-        )
-    }
-
-    private static func normalized(_ text: String) -> String {
-        text
-            .lowercased()
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        segmentCount = ids.count
+        segmentIDs = ids
     }
 
     var timeDescription: String {

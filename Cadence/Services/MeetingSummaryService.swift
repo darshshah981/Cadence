@@ -30,7 +30,7 @@ struct MeetingSummaryService: Sendable {
 struct LocalHeuristicSummaryProvider: SummaryProvider {
     func generateSummary(for note: MeetingNote) -> MeetingSummary {
         let noteLines = Self.cleanedLines(from: note.userNotes)
-        let transcriptLines = Self.collapsedTranscriptSegments(note.transcriptSegments)
+        let transcriptLines = TranscriptSegment.collapsed(note.transcriptSegments)
             .flatMap { Self.cleanedLines(from: $0.text) }
         let allLines = noteLines + transcriptLines
 
@@ -129,37 +129,6 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
             .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
             .filter { !$0.isEmpty }
     }
-
-    private static func collapsedTranscriptSegments(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
-        var collapsed = [TranscriptSegment]()
-
-        for segment in segments {
-            if let lastIndex = collapsed.indices.last,
-               shouldMergeAdjacentTranscript(collapsed[lastIndex], with: segment) {
-                collapsed[lastIndex].endTime = max(collapsed[lastIndex].endTime, segment.endTime)
-            } else {
-                collapsed.append(segment)
-            }
-        }
-
-        return collapsed
-    }
-
-    private static func shouldMergeAdjacentTranscript(_ previous: TranscriptSegment, with next: TranscriptSegment) -> Bool {
-        normalizedTranscriptText(previous.text) == normalizedTranscriptText(next.text) &&
-            !normalizedTranscriptText(previous.text).isEmpty &&
-            previous.speaker == next.speaker &&
-            previous.captureSource == next.captureSource &&
-            previous.effectiveOrigin == next.effectiveOrigin &&
-            previous.recordingID == next.recordingID
-    }
-
-    private static func normalizedTranscriptText(_ text: String) -> String {
-        text
-            .lowercased()
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
 }
 
 enum MeetingMarkdownFormatter {
@@ -213,7 +182,7 @@ enum MeetingMarkdownFormatter {
                 "## Transcript",
                 ""
             ]
-            lines += collapsedTranscriptSegments(note.transcriptSegments).map { segment in
+            lines += TranscriptSegment.collapsed(note.transcriptSegments).map { segment in
                 "- [\(timestamp(segment.startTime))] \(transcriptLine(for: segment, in: note))"
             }
             lines.append("")
@@ -249,37 +218,6 @@ enum MeetingMarkdownFormatter {
             return segment.text
         }
         return "\(label): \(segment.text)"
-    }
-
-    private static func collapsedTranscriptSegments(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
-        var collapsed = [TranscriptSegment]()
-
-        for segment in segments {
-            if let lastIndex = collapsed.indices.last,
-               shouldMergeAdjacentTranscript(collapsed[lastIndex], with: segment) {
-                collapsed[lastIndex].endTime = max(collapsed[lastIndex].endTime, segment.endTime)
-            } else {
-                collapsed.append(segment)
-            }
-        }
-
-        return collapsed
-    }
-
-    private static func shouldMergeAdjacentTranscript(_ previous: TranscriptSegment, with next: TranscriptSegment) -> Bool {
-        normalizedTranscriptText(previous.text) == normalizedTranscriptText(next.text) &&
-            !normalizedTranscriptText(previous.text).isEmpty &&
-            previous.speaker == next.speaker &&
-            previous.captureSource == next.captureSource &&
-            previous.effectiveOrigin == next.effectiveOrigin &&
-            previous.recordingID == next.recordingID
-    }
-
-    private static func normalizedTranscriptText(_ text: String) -> String {
-        text
-            .lowercased()
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 

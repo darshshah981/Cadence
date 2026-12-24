@@ -797,6 +797,35 @@ struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
         origin ?? .final
     }
 
+    // Only a continuous fragment from the same speaker can
+    // extend an existing time range. Keep anchored passages independent.
+    func canExtend(with next: TranscriptSegment) -> Bool {
+        guard recordingID == next.recordingID, origin == next.origin,
+              speakerID == next.speakerID, speaker == next.speaker,
+              captureSource == next.captureSource,
+              audioWindows == nil, next.audioWindows == nil,
+              startTime.isFinite, endTime.isFinite, next.startTime.isFinite, next.endTime.isFinite,
+              startTime >= 0, startTime <= next.startTime, next.startTime <= endTime,
+              next.endTime >= next.startTime else { return false }
+        // Separate final passages may repeat the same words deliberately.
+        // Historical segments without origin retain adjacent deduplication.
+        guard origin != .final || (startTime == next.startTime && endTime == next.endTime) else { return false }
+        return !text.isEmpty && text.utf8.elementsEqual(next.text.utf8)
+    }
+
+    static func collapsed(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
+        var result = [TranscriptSegment]()
+        result.reserveCapacity(segments.count)
+        for segment in segments {
+            if let index = result.indices.last, result[index].canExtend(with: segment) {
+                result[index].endTime = max(result[index].endTime, segment.endTime)
+            } else {
+                result.append(segment)
+            }
+        }
+        return result
+    }
+
     func labeled(speaker: TranscriptSpeaker, captureSource: MeetingCaptureSource) -> TranscriptSegment {
         var segment = self
         segment.speaker = speaker

@@ -6264,10 +6264,7 @@ final class AppModel: ObservableObject {
         }
 
         if let lastSegmentIndex = meetingNotes[index].transcriptSegments.indices.last,
-           Self.shouldMergeAdjacentTranscript(
-            meetingNotes[index].transcriptSegments[lastSegmentIndex],
-            with: segment
-           ) {
+           meetingNotes[index].transcriptSegments[lastSegmentIndex].canExtend(with: segment) {
             meetingNotes[index].transcriptSegments[lastSegmentIndex].endTime = max(
                 meetingNotes[index].transcriptSegments[lastSegmentIndex].endTime,
                 segment.endTime
@@ -6286,22 +6283,6 @@ final class AppModel: ObservableObject {
             selectedMeetingNoteID = updatedNote.id
         }
         persistMeetingNote(updatedNote)
-    }
-
-    private static func shouldMergeAdjacentTranscript(_ previous: TranscriptSegment, with next: TranscriptSegment) -> Bool {
-        normalizedTranscriptText(previous.text) == normalizedTranscriptText(next.text) &&
-            !normalizedTranscriptText(previous.text).isEmpty &&
-            previous.speaker == next.speaker &&
-            previous.captureSource == next.captureSource &&
-            previous.effectiveOrigin == next.effectiveOrigin &&
-            previous.recordingID == next.recordingID
-    }
-
-    private static func normalizedTranscriptText(_ text: String) -> String {
-        text
-            .lowercased()
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func generateSummary(for noteID: UUID, preserveSelection: Bool = false) {
