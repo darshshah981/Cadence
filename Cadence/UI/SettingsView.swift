@@ -377,6 +377,8 @@ struct SettingsView: View {
         settingsSection(title: "Local diagnostics") {
             FlowSectionCard {
                 VStack(alignment: .leading, spacing: 8) {
+                    ComposeTimingReport(buffer: appModel.scribePerformanceSamples)
+                    Divider()
                     SettingsLabelRow(title: "Compose diagnostics", description: "Content-free local setup and recovery outcomes. Never uploaded automatically.")
                     HStack { CadenceActionButton(title: "Clear", role: .destructive) { appModel.clearScribeDiagnostics() }; CadenceActionButton(title: "Export…", role: .secondary) { appModel.exportScribeDiagnostics() } }
                 }.padding(12)
@@ -2756,5 +2758,79 @@ private struct WritingStyleProfileEditor: View {
         }
         .padding(24)
         .frame(width: 480)
+    }
+}
+
+
+private struct ComposeTimingReport: View {
+    @ObservedObject var buffer: ScribePerformanceSampleBuffer
+
+    var body: some View {
+        DisclosureGroup("Compose speed on this Mac") {
+            VStack(alignment: .leading, spacing: 10) {
+                if buffer.samples.isEmpty {
+                    Text("Timings appear after a Compose request ends.")
+                } else {
+                    let samples = buffer.samples
+                    let failed = samples.filter { $0.terminalOutcome == .failed }.count
+                    let cancelled = samples.filter { $0.terminalOutcome == .cancelled }.count
+                    Text("\(samples.count) requests · \(failed) failed · \(cancelled) cancelled")
+                        .monospacedDigit()
+                    ForEach(ScribePerformanceInterval.allCases, id: \.self) { interval in
+                        let summary = buffer.timing(for: interval)
+                        let label = title(interval)
+                        let value = description(summary)
+                        ViewThatFits(in: .horizontal) {
+                            HStack {
+                                Text(label).fixedSize()
+                                Spacer(minLength: 12)
+                                Text(value).monospacedDigit().fixedSize()
+                            }
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(label)
+                                Text(value).monospacedDigit()
+                            }
+                        }
+                        .accessibilityElement(children: .combine)
+                    }
+                    Text("Each row counts requests that reached both steps, including drafts later discarded. P95 shows the time 95% finished within, starting at 20 samples.")
+                    Text("Stop starts the clock when Compose receives the request to finish recording. Review includes all draft types and providers. These times exclude reading and insertion.")
+                    Button("Clear timings") { buffer.clear() }
+                        .accessibilityIdentifier("scribe-clear-timings")
+                }
+                Text("Up to 200 recent requests in memory. Timings contain no text or audio and stay out of diagnostic exports.")
+                    .foregroundStyle(FlowTheme.textSecondary)
+            }
+            .font(.caption)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.top, 8)
+        }
+        .accessibilityIdentifier("scribe-local-timings")
+    }
+
+    private func title(_ interval: ScribePerformanceInterval) -> String {
+        switch interval {
+        case .startup: "Start to listening"
+        case .transcription: "Stop to transcript"
+        case .draftPreparation: "Transcript to review"
+        case .stopToReview: "Stop to review"
+        }
+    }
+
+    private func description(_ summary: ScribePerformanceTimingSummary) -> String {
+        guard let median = summary.p50Nanoseconds else { return "No samples" }
+        var result = "Median \(duration(median))"
+        if summary.sampleCount >= 20, let p95 = summary.p95Nanoseconds {
+            result += " · P95 \(duration(p95))"
+        }
+        return result + " · n = \(summary.sampleCount)"
+    }
+
+    private func duration(_ nanoseconds: UInt64) -> String {
+        if nanoseconds < 1_000_000 { return "<1 ms" }
+        if nanoseconds < 1_000_000_000 { return "\(nanoseconds / 1_000_000) ms" }
+        let seconds = Double(nanoseconds) / 1_000_000_000
+        return seconds.formatted(.number.precision(.fractionLength(2))) + " s"
     }
 }

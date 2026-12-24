@@ -511,3 +511,17 @@ links. Ordinary uses of a shortcut can still insert its saved text into
 a Compose provider request. If the shortcut contains sensitive content,
 disable spoken shortcuts before using a remote writing provider. Recognition
 errors can omit the words or punctuation that mark a literal passage.
+
+## Compose speed on this Mac
+
+Open **Settings → Privacy → Local diagnostics → Compose speed on this Mac**
+to see the latest 200 ended Compose requests in this app session. Each
+sample holds an action identifier, elapsed times and an outcome in memory.
+The report combines providers and draft types. It contains no transcript,
+audio, editor identity or wall-clock timestamps. Cadence excludes these
+samples from the diagnostics export. The existing local startup debug
+message separately reports milliseconds to listening.
+
+**Clear timings** removes the finished samples without changing the
+diagnostic event history. **Clear** in Compose diagnostics clears both.
+An ongoing request can appear after it ends. Quitting clears the buffer.

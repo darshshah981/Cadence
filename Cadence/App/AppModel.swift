@@ -233,7 +233,7 @@ final class AppModel: ObservableObject {
     private let scribeContextService: ScribeContextService
     private let scribeCoordinator: ScribeCoordinator
     private let scribeScreenDraftReviewController: ComposeScreenDraftReviewController
-    private let scribePerformanceSamples: ScribePerformanceSampleBuffer
+    let scribePerformanceSamples: ScribePerformanceSampleBuffer
     private let scribePerformanceRecorder: ScribePerformanceRecorder
     private let scribeSelectedTextContextController: ComposeSelectedTextContextController
     private let scribeSessionMemoryConsentController: ComposeSessionMemoryConsentController
@@ -3989,6 +3989,7 @@ final class AppModel: ObservableObject {
     }
 
     func clearScribeDiagnostics() {
+        scribePerformanceSamples.clear()
         Task { @MainActor [weak self] in
             guard let self else { return }
             await self.scribeDiagnosticsService.clear()

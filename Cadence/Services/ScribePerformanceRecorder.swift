@@ -1,3 +1,4 @@
+import Combine
 import Foundation
 import OSLog
 
@@ -34,8 +35,8 @@ protocol ScribePerformanceSampleSink: AnyObject {
 }
 
 @MainActor
-final class ScribePerformanceSampleBuffer: ScribePerformanceSampleSink {
-    private(set) var samples: [ScribePerformanceSample] = []
+final class ScribePerformanceSampleBuffer: ObservableObject, ScribePerformanceSampleSink {
+    @Published private(set) var samples: [ScribePerformanceSample] = []
     private let maximumSamples: Int
 
     init(maximumSamples: Int = 200) {
@@ -49,8 +50,18 @@ final class ScribePerformanceSampleBuffer: ScribePerformanceSampleSink {
         }
     }
 
+    func clear() { samples.removeAll() }
+
+    func timing(for interval: ScribePerformanceInterval) -> ScribePerformanceTimingSummary {
+        summarize(samples.compactMap { interval.duration(in: $0) })
+    }
+
     func summary() -> ScribePerformanceTimingSummary {
-        let totals = samples.map(\.totalElapsedNanoseconds).sorted()
+        summarize(samples.map(\.totalElapsedNanoseconds))
+    }
+
+    private func summarize(_ durations: [UInt64]) -> ScribePerformanceTimingSummary {
+        let totals = durations.sorted()
         guard !totals.isEmpty else {
             return .init(sampleCount: 0, p50Nanoseconds: nil, p95Nanoseconds: nil)
         }

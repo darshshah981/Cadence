@@ -3951,7 +3951,12 @@ struct ScribeCoordinatorTests {
         let recorder = ScribePerformanceRecorder(clock: CoordinatorPerformanceClock(), sink: sink)
         let fixture = ScribeCoordinatorFixture(performanceRecorder: recorder)
 
-        try await fixture.coordinator.beginDirectDictation()
+        let id = UUID()
+        try await fixture.coordinator.beginDirectDictation(actionID: id)
+        for _ in 0..<100 {
+            if recorder.elapsedNanoseconds(for: .firstAudioFrame, actionID: id) != nil { break }
+            await Task.yield()
+        }
         await fixture.coordinator.finishRecording()
         try await fixture.coordinator.insertReviewedResult()
 
@@ -3959,9 +3964,31 @@ struct ScribeCoordinatorTests {
         let sample = try #require(sink.samples.first)
         #expect(sample.terminalOutcome == .completed)
         #expect(sample.stages.map(\.stage) == [
-            .targetPinned, .listening, .firstAudioFrame, .transcriptionFinished,
+            .targetPinned, .listening, .firstAudioFrame, .stopRequested, .transcriptionFinished,
             .generationStarted, .reviewReady, .insertionAttempted
         ])
+        #expect(sink.timing(for: .stopToReview).sampleCount == 1)
+        #expect(sink.timing(for: .startup).sampleCount == 1)
+    }
+
+    @Test
+    func composeTimingsExcludeSpeechAndMissingMilestones() {
+        let buffer = ScribePerformanceSampleBuffer()
+        for index in 1...20 {
+            let stop = UInt64(index * 10_000)
+            buffer.record(.init(actionID: UUID(), stages: [
+                .init(stage: .stopRequested, elapsedNanoseconds: stop),
+                .init(stage: .transcriptionFinished, elapsedNanoseconds: stop + 1),
+                .init(stage: .reviewReady, elapsedNanoseconds: stop + UInt64(index))
+            ], terminalOutcome: .cancelled, totalElapsedNanoseconds: stop + 90_000))
+        }
+        buffer.record(.init(actionID: UUID(), stages: [], terminalOutcome: .failed, totalElapsedNanoseconds: 0))
+        #expect(buffer.timing(for: .stopToReview) == .init(sampleCount: 20, p50Nanoseconds: 10, p95Nanoseconds: 19))
+        #expect(buffer.timing(for: .transcription).p95Nanoseconds == 1)
+        #expect(buffer.timing(for: .draftPreparation).p50Nanoseconds == 9)
+        #expect(buffer.timing(for: .startup).sampleCount == 0)
+        buffer.clear()
+        #expect(buffer.timing(for: .stopToReview).sampleCount == 0)
     }
 
     @Test

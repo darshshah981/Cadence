@@ -10,6 +10,7 @@ enum ScribePerformanceStage: String, CaseIterable, Codable, Sendable {
     case targetPinned
     case listening
     case firstAudioFrame
+    case stopRequested
     case transcriptionFinished
     case generationStarted
     case reviewReady
@@ -39,4 +40,26 @@ struct ScribePerformanceTimingSummary: Equatable, Sendable {
     let sampleCount: Int
     let p50Nanoseconds: UInt64?
     let p95Nanoseconds: UInt64?
+}
+
+/// Intervals within one recording. A retry with no recording cannot supply
+/// the missing endpoint of an earlier action.
+enum ScribePerformanceInterval: CaseIterable {
+    case startup, transcription, draftPreparation, stopToReview
+
+    func duration(in sample: ScribePerformanceSample) -> UInt64? {
+        func offset(_ stage: ScribePerformanceStage) -> UInt64? {
+            sample.stages.first { $0.stage == stage }?.elapsedNanoseconds
+        }
+        if self == .startup { return offset(.listening) }
+        guard let stop = offset(.stopRequested) else { return nil }
+        if self == .stopToReview {
+            guard let review = offset(.reviewReady), review >= stop else { return nil }
+            return review - stop
+        }
+        guard let transcript = offset(.transcriptionFinished), transcript >= stop else { return nil }
+        if self == .transcription { return transcript - stop }
+        guard let review = offset(.reviewReady), review >= transcript else { return nil }
+        return review - transcript
+    }
 }

@@ -626,3 +626,24 @@ scalars include an emoji and advance by 17 UTF-16 units. The changed cases
 must leave the remaining text unposted. A real editor can lag, normalize
 line endings or transform inserted text. Verify its supported behavior
 separately before relying on cursor progress as a delivery signal.
+
+### Reading Compose wait times
+
+Run the headless filter `performanceRecorderCapturesLifecycleWithoutContent|composeTimingsExcludeSpeechAndMissingMilestones`
+with `--no-parallel`. The first check takes a synthetic recording through
+the coordinator and simulated insertion. The second varies speaking and
+review time independently of the delay to review. For 20 artificial
+delays of 1 through 20 ns the nearest-rank median is 10 ns and P95 is
+19 ns. A failed request with no stages contributes to the outcome count
+only. These numbers check arithmetic and do not measure Mac performance.
+
+In Settings → Privacy, start means entry into Compose acquisition after
+shortcut recognition. Listening means capture started. Stop means entry
+into recording finalization, including automatic stops. Transcript means
+the final recognition result arrived. Review means the first draft became
+available in the coordinator, before any display refresh. A user choosing
+Use my words can end that wait early. Revisions after review are excluded.
+The interval counts include requests later cancelled or failed if both
+milestones were reached. P95 appears after 20 observations for that row.
+The report mixes cold and warm starts. It cannot establish a matched
+benchmark, physical key latency, provider latency or verified insertion.

@@ -702,6 +702,7 @@ final class ScribeCoordinator {
               let requestID = activeRequestID else { return }
 
         let runGeneration = generation
+        performanceRecorder?.mark(.stopRequested, actionID: requestID)
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
         let endingStream = audioStream
