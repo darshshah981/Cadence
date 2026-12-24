@@ -49,13 +49,16 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
         return true
     }
 
+    enum Admission { case accepted, overflow, closed }
+
+    @discardableResult
     func enqueue(
         sampleCount: Int = 0,
         onOverflow: @escaping @Sendable () async -> Void = {},
         _ operation: @escaping @Sendable () async -> Void
-    ) {
+    ) -> Admission {
         lock.withLock {
-            guard !sealed else { return }
+            guard !sealed else { return .closed }
             let previous = tail
             guard pendingOperations < operationLimit,
                   (0...(sampleLimit - pendingSamples)).contains(sampleCount) else {
@@ -66,7 +69,7 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
                     await previous?.value
                     await onOverflow()
                 }
-                return
+                return .overflow
             }
             pendingOperations += 1
             pendingSamples += sampleCount
@@ -75,6 +78,7 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
                 await operation()
                 self?.complete(sampleCount: sampleCount)
             }
+            return .accepted
         }
     }
 

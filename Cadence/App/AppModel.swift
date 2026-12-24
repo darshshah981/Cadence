@@ -6106,11 +6106,8 @@ final class AppModel: ObservableObject {
         queue: MeetingCaptureChunkQueue
     ) -> @Sendable (AudioChunk, Double) -> Void {
         { [weak self, recorder, queue] chunk, level in
-            queue.enqueue(sampleCount: chunk.samples.count, onOverflow: { [weak self, recorder] in
+            let admission = queue.enqueue(sampleCount: chunk.samples.count, onOverflow: { [recorder] in
                 await recorder.markWriteInterrupted()
-                await self?.handleMeetingAudioRecordingError(
-                    MeetingAudioStoreError.incompleteRecording, noteID: noteID, recordingID: recordingID
-                )
             }) { [weak self, recorder, weak queue] in
                 do {
                     try await recorder.append(chunk, level: level)
@@ -6121,6 +6118,15 @@ final class AppModel: ObservableObject {
                 await self?.recordMeetingCaptureProgress(
                     chunk, level: level, noteID: noteID, recordingID: recordingID, overflow: overflow
                 )
+            }
+            // Stop capture without waiting for stalled file I/O. Only the
+            // first rejected chunk owns this notification.
+            if case .overflow = admission {
+                Task { @MainActor [weak self] in
+                    self?.handleMeetingAudioRecordingError(
+                        MeetingAudioStoreError.incompleteRecording, noteID: noteID, recordingID: recordingID
+                    )
+                }
             }
         }
     }
