@@ -1,8 +1,10 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `35f934d9` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `a0e5d243` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## What runs where
+
+Saved writing providers remain visible after disabling. Users can explicitly reactivate an eligible configuration or remove it. Model discovery requires a separate choice before connection. Each setup operation has a shared 15-second network allowance. Total elapsed time and provider compatibility remain unmeasured.
 
 | Capability and entry point | Availability and data path | Requirements and limits |
 | --- | --- | --- |

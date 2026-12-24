@@ -1,8 +1,11 @@
 # Cadence candidate notes
 
-**Unreleased source through 35f934d9.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through a0e5d243.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## What changes for writers
+
+- Finish reviewing your draft before opening provider setup. You can now find a disabled provider again, check its destination and model, and choose whether to reactivate or remove it. When searching for models, choose the one you want before connecting.
+- Cancelling a paused draft review should dismiss the document check without a delayed warning appearing over your next session.
 
 - Use **Record words only** in the menu bar to keep a recording local without a writing model. Use **Stop and review** before inserting or copying. You can cancel while recording is starting.
 - Create a project style in **Settings → Compose → Project styles**. Choose it in the menu bar for one recording. For example, choose a formal tone, ask for a warmer revision, then ask for a shorter one. The new revision logic keeps the earlier spoken tone override on that branch. Undo returns to the previous version. Model adherence remains unmeasured.

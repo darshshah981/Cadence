@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `35f934d9` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `a0e5d243` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -17,6 +17,10 @@ Development resumed on main at `1a60cbe4`. The candidate through `35f934d9` has 
 | `c3bcb4da` | Share one transcript merge policy across appending, display, local summaries and Markdown. | Keep identical words from different speakers, recordings and separate time ranges distinct. Check legacy contiguous duplicates and passages with audio windows. |
 | `45da0ee3` and `35f934d9` | Search original passages locally, cite marked decisions and actions, bound displayed matches and reject stale report copies and exports. | Compare source IDs and time ranges after edits, filtering, speaker reassignment and finalization. Include unmatched queries, repeated names, numbers, questions and long recordings. |
 | `0e18d270` | Separate joining from recording, scope asynchronous Calendar work and caches to a connection, and expose sign-in cancellation. | Use isolated accounts with a reused event ID. Cancel during callback, exchange and refresh, sign out offline and inspect the next launch. Keep real joins disabled. |
+| `fd5a75c8` | Saved provider controls bind activation and removal to the displayed configuration. Connection and credential reconciliation share a lock. | Inspect failed replacement, concurrent cleanup and reactivation without a usable credential. |
+| `87bfc88f` | Bind discovery and validation to a setup attempt. Keep selection explicit and protect drafts during setup. | Inspect outbound phases with disposable credentials. Dismiss or return to a prior step during discovery. |
+| `fca102e5` | Bound setup network work across requests in one operation and reject late completions. | Delay each request in turn. Distinguish the transport deadline from time spent saving and cleaning up. |
+| `a0e5d243` | Bind paused review to the presentation that requested document preparation. | Cancel, return to an equivalent screen and deliver both late success and failure. |
 
 ## Remaining work by checklist section
 

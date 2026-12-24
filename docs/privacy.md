@@ -352,7 +352,9 @@ Advanced setup accepts one user-entered HTTPS API base URL, model identifier, an
 
 ## Provider Credentials and Consent
 
-- Candidate API keys remain in process memory and are not saved if validation fails or is cancelled.
+- Searching a remote catalog sends an authenticated request to the disclosed provider. Choosing a model and connecting are separate actions. The discovery session clears its temporary credential when it finishes. The setup form can retain the entered key while you continue configuring the connection.
+- Search and connection each have a 15-second network allowance. Cancelling cannot recall an already transmitted request. Keychain operations and local cleanup may finish later.
+- A failed validation leaves the candidate key unsaved. After validation, Cadence stages the key before saving the provider library. Cancellation after that save can leave a connected provider. If cleanup fails or the library cannot be read safely, a staged key may remain in Keychain until reconciliation.
 - After validation succeeds, Cadence stores the key as an app-scoped, non-synchronizing generic-password item in macOS Keychain. Non-secret provider configuration and the accepted disclosure version are stored separately.
 - Replacing a key or endpoint validates the candidate before swapping the working configuration.
 - Disabling a provider stops new Compose requests but retains its configuration and Keychain item.

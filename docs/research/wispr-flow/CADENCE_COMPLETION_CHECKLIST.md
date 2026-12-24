@@ -57,6 +57,19 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 
 The five source commits above follow `b8b74f13`. All integrated verification, independent evaluation and release gates remain open. Keep the current writing instructions and provider defaults until fresh evidence is available.
 
+### Provider setup and paused drafts
+
+- [x] Publish the six requested commits and checklist through [c1a352df](https://github.com/darshshah981/Cadence/commit/c1a352dfa711c6f4c0324f3b8fb852b979924679) on GitHub main.
+- [x] `fd5a75c8` — Keep disabled providers visible. Confirm the saved recipient and model before activation. Serialize connection changes and credential cleanup.
+- [x] `87bfc88f` — Separate discovery from model selection. Use one credential per attempt and retire temporary discovery access. Keep setup from displacing an active draft.
+- [x] `fca102e5` — Share a continuous 15-second network budget within each setup operation. Check cancellation before dispatch and reject late responses.
+- [x] `a0e5d243` — Ignore cancelled or superseded document checks when reopening a paused draft, including failures after the same screen reappears.
+- [ ] With authorization, inspect redacted request destinations and phases for discovery, connection and cancellation. Confirm no silent selection or fallback. Measure network time separately from local persistence and cleanup.
+- [ ] Exercise replacement, removal and activation during startup cleanup. Include denied Keychain access, an unreadable library, a failed save and a committed save followed by cancellation. Confirm the working key survives and unused staged keys are reconciled.
+- [ ] Check keyboard and VoiceOver access to saved providers. Cancel a paused review during target preparation, reopen the same screen, revoke memory access and deliver a late success or error. Confirm no obsolete alert, insertion or lost draft.
+
+These four implementation commits follow the published six. All integrated checks remain open.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
