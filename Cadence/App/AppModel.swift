@@ -4377,9 +4377,9 @@ final class AppModel: ObservableObject {
         updateScribeComparison()
     }
 
-    private func undoScribeRefinement() {
-        guard scribeCoordinator.canUndoRefinement else { return }
-        scribeCoordinator.undoRefinement()
+    private func restoreScribeRevision(from base: UUID, to destination: UUID) {
+        guard !scribeNotchWindowController.viewModel.isInspectingContext else { return }
+        scribeCoordinator.restoreRevision(from: base, to: destination)
     }
 
     private func interruptScribeRefinementForDictationIfNeeded() {
@@ -4512,6 +4512,8 @@ final class AppModel: ObservableObject {
             return "I couldn’t match one editable value. Your draft is unchanged. Try naming the sentence and the change."
         case .figuresUnavailable:
             return "I couldn’t match the numbers to the previous draft. Your draft is unchanged. Say which value to change."
+        case .revisionUnavailable:
+            return "There’s no version in that direction. Your draft is unchanged."
         case .comparisonUnavailable:
             return "I can only compare the current draft with its previous version. Your draft is unchanged."
         case .refinementFactsChanged:
@@ -4594,6 +4596,9 @@ final class AppModel: ObservableObject {
             reviewNotice = nil
         }
         updateScribeComparison()
+        let navigation = scribeCoordinator.revisionNavigation
+        scribeNotchWindowController.viewModel.revisionNavigation = navigation
+        scribePanelWindowController.viewModel.revisionNavigation = navigation
         scribeNotchWindowController.viewModel.updateEditableDraft(scribeCoordinator.editableDraft)
         scribeNotchWindowController.viewModel.updateRefinement(
             canRefineReviewedDraft: scribeCoordinator.canRefineReviewedDraft,
@@ -4771,7 +4776,7 @@ final class AppModel: ObservableObject {
         viewModel.onReRecord = { [weak self] in self?.reRecordScribe() }
         viewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
-        viewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
+        viewModel.onRestoreRevision = { [weak self] in self?.restoreScribeRevision(from: $0, to: $1) }
         viewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         viewModel.onUseLiteral = { [weak self] in self?.scribeCoordinator.useLiteralTranscript() }
         viewModel.onStopDrafting = { [weak self] id in
@@ -4868,7 +4873,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
-        notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
+        notchViewModel.onRestoreRevision = viewModel.onRestoreRevision
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
         notchViewModel.onStopDrafting = viewModel.onStopDrafting
         notchViewModel.onReviewTranscript = { [weak self] in
@@ -5116,7 +5121,7 @@ final class AppModel: ObservableObject {
         case .provider(.timedOut): return .timedOut
         case .provider(.cancelled): return .cancelled
         case .provider: return .providerUnavailable
-        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .figuresUnavailable, .correctionUnavailable, .spokenCorrectionMismatch, .selectedTextUnchanged, nil: return .otherSafeCategory
+        case .voiceSessionBusy, .memoryUnavailable, .memoryAmbiguous, .persistentMemoryUnavailable, .literalRepair, .missingSource, .missingConversationSource, .capability, .recipientRestriction, .refinementUnchanged, .refinementFactsChanged, .comparisonUnavailable, .revisionUnavailable, .figuresUnavailable, .correctionUnavailable, .spokenCorrectionMismatch, .selectedTextUnchanged, nil: return .otherSafeCategory
         }
     }
 

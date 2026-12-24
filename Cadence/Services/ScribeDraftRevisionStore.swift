@@ -122,10 +122,23 @@ final class ScribeDraftRevisionStore {
 
     func undo(sessionID: UUID, origin: ScribeDraftRevisionOrigin) throws -> ScribeDraftRevisionSession {
         let session = try self.session(id: sessionID, origin: origin)
-        guard session.currentVersionIndex > 0 else { return session }
+        guard let previous = session.navigation.previous else { return session }
+        return try restore(sessionID: sessionID, origin: origin, from: session.currentVersion.id, to: previous)
+    }
+
+    /// Check both ends. A new branch can have the same base but a different next version.
+    func restore(sessionID: UUID, origin: ScribeDraftRevisionOrigin, from base: UUID,
+                 to destination: UUID) throws -> ScribeDraftRevisionSession {
+        let session = try self.session(id: sessionID, origin: origin)
+        let navigation = session.navigation
+        guard navigation.current == base,
+              destination == navigation.previous || destination == navigation.next else {
+            throw ScribeDraftRevisionError.staleCompletion
+        }
+        let delta = destination == navigation.previous ? -1 : 1
         let updated = ScribeDraftRevisionSession(
             id: session.id, origin: session.origin, originalSpokenRequest: session.originalSpokenRequest,
-            versions: session.versions, currentVersionIndex: session.currentVersionIndex - 1
+            versions: session.versions, currentVersionIndex: session.currentVersionIndex + delta
         )
         sessions[updated.id] = updated
         return updated

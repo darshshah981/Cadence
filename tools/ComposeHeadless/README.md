@@ -460,3 +460,11 @@ Choose **Edit** in the Compose review header, make a correction and select **Sav
 The editor uses the bounded revision store rather than a second editable copy of history. Each accepted edit has its own version ID and no provider binding or voice instruction. The active action, original target, version and current text must still match. Exact literals retained in the new text remain protected. Only ordinary generated drafts are eligible. Transcript-only results, selected-text rewrites, retrieved-fact drafts, pending refinements and uncertain insertion recovery are excluded. Existing limits on voice refinement continue to apply. The editor is part of the production notch surface.
 
 Run the headless filter `inlineCorrectionIsLocalVersionedAndNeverInsertsDuringEditing`. The simulated editor checks keyboard routing, manual correction, stale version rejection, comparison, undo, preservation of original speech, whitespace, the final insertion and the provider request count. For a supervised UI check, confirm that pressing Return produces a new line, Command-C copies a selection, Escape cancels only the edit, and the reviewed result still targets the original field. No desktop interaction is needed for the headless check.
+
+### Restore a draft after Undo
+
+Use the back and forward arrows in Compose review to move between saved versions. When voice refinement is available, choose **Refine** and say “Undo” or “Redo.” These commands restore the stored wording without asking a writing model to recreate it. Copy and Insert remain separate actions.
+
+The active review keeps up to eight versions in memory. Saving an edit after Undo replaces the later versions. Each button checks both the displayed version and its destination, so a delayed click cannot select a replacement revision.
+
+The filters `inlineCorrectionIsLocalVersionedAndNeverInsertsDuringEditing` and `buttonAndSpokenUndoRestoreExactVersionsWithoutGeneration` exercise typed edits, spoken commands and replacing a revision after Undo. They use simulated transcription and insertion. They do not verify live microphone recognition or the visual arrangement of the controls.

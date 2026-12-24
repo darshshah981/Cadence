@@ -81,6 +81,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case refinementUnchanged
     case refinementFactsChanged
     case comparisonUnavailable
+    case revisionUnavailable
     case figuresUnavailable
     case correctionUnavailable
     case spokenCorrectionMismatch
@@ -210,10 +211,15 @@ final class ScribeCoordinator {
               activeMemoryDraftFacts == nil else { return false }
         return true
     }
-    var canUndoRefinement: Bool {
-        isReviewingDraft && !isRefining && !insertionOutcomeUncertain
-            && (draftRevisionSession?.currentVersionIndex ?? 0) > 0
+    var revisionNavigation: ScribeDraftRevisionSession.Navigation? {
+        guard isReviewingDraft, !isRefining, !insertionOutcomeUncertain,
+              let session = draftRevisionSession, session.versions.count > 1,
+              session.origin.actionID == activeRequestID, session.origin.captureID == activeCapture?.id,
+              let result = reviewedResult, result.requestID == session.origin.actionID,
+              session.currentVersion.text.utf8.elementsEqual(result.text.utf8) else { return nil }
+        return session.navigation
     }
+    var canUndoRefinement: Bool { revisionNavigation?.previous != nil }
     private(set) var comparison: ScribeDraftComparison?
     var comparisonOptions: ScribeDraftComparison.Options? {
         guard case .reviewing(let result) = state, !isRefining, !insertionOutcomeUncertain,
@@ -1436,9 +1442,17 @@ final class ScribeCoordinator {
     }
 
     func undoRefinement() {
-        guard canUndoRefinement, ensureMemoryDraftAuthorization(), let session = draftRevisionSession,
-              let restored = try? draftRevisionStore.undo(sessionID: session.id, origin: session.origin) else { return }
+        guard let navigation = revisionNavigation, let previous = navigation.previous else { return }
+        restoreRevision(from: navigation.current, to: previous)
+    }
+
+    func restoreRevision(from base: UUID, to destination: UUID) {
+        guard revisionNavigation?.current == base, let session = draftRevisionSession,
+              (try? validateRevisionOrigin(session.origin)) != nil,
+              let restored = try? draftRevisionStore.restore(sessionID: session.id, origin: session.origin,
+                                                             from: base, to: destination) else { return }
         cancelOutstandingGeneration()
+        comparison = nil
         draftRevisionSession = restored
         exactLiterals = revisionLiterals[restored.currentVersion.id] ?? []
         let result = ScribeResult(requestID: restored.origin.actionID, text: restored.currentVersion.text)
@@ -1512,9 +1526,11 @@ final class ScribeCoordinator {
                 finishRefinement(failure: comparison == nil ? .comparisonUnavailable : nil)
                 return
             }
-            if ScribeDraftRefinementPolicy.isUndoInstruction(instruction) {
-                finishRefinement(failure: nil)
-                undoRefinement()
+            if let command = ScribeDraftRefinementPolicy.revisionCommand(instruction) {
+                let navigation = action.session.navigation
+                let destination = command == .undo ? navigation.previous : navigation.next
+                finishRefinement(failure: destination == nil ? .revisionUnavailable : nil)
+                if let destination { restoreRevision(from: navigation.current, to: destination) }
                 return
             }
             guard let originalRequest = activeRequest else { throw ScribeDraftRefinementError.invalidOrigin }

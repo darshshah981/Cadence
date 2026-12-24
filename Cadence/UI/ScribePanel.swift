@@ -34,7 +34,8 @@ final class ScribePanelViewModel: ObservableObject {
     var onRetry: (() -> Void)?
     var onReRecord: (() -> Void)?
     var onRefine: (() -> Void)?
-    var onUndoRefinement: (() -> Void)?
+    @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
+    var onRestoreRevision: ((UUID, UUID) -> Void)?
     var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
     @Published private(set) var comparisonOptions: ScribeDraftComparison.Options?
     @Published private(set) var comparison: ScribeDraftComparison?
@@ -506,13 +507,20 @@ struct ScribePanelView: View {
             .disabled(!model.canRefineReviewedDraft)
             .help(model.refinementHelp)
             .accessibilityHint(model.refinementHelp)
-            CadenceActionButton(
-                title: "Undo refinement",
-                role: .quiet,
-                accessibilityIdentifier: "scribe-undo-refinement"
-            ) { model.onUndoRefinement?() }
-            .disabled(!model.canUndoRefinement)
-            .help("Restore the previous draft")
+            if let navigation = model.revisionNavigation {
+                if let previous = navigation.previous {
+                    CadenceActionButton(title: "Undo", role: .quiet, accessibilityIdentifier: "scribe-undo-refinement") {
+                        model.onRestoreRevision?(navigation.current, previous)
+                    }
+                    .help("Restore the previous draft")
+                }
+                if let next = navigation.next {
+                    CadenceActionButton(title: "Redo", role: .quiet, accessibilityIdentifier: "scribe-redo-refinement") {
+                        model.onRestoreRevision?(navigation.current, next)
+                    }
+                    .help("Restore the next draft")
+                }
+            }
         }
     }
 
@@ -683,6 +691,7 @@ final class ScribePanelWindowController {
     }
 
     func close() {
+        viewModel.revisionNavigation = nil
         viewModel.updateComparison(options: nil, comparison: nil)
         viewModel.updateSelectedTextContextStatus(nil)
         panel?.orderOut(nil)

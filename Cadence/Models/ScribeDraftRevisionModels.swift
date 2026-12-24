@@ -48,6 +48,19 @@ struct ScribeDraftRevisionSession: Equatable, Identifiable, Sendable {
     let currentVersionIndex: Int
 
     var currentVersion: ScribeDraftVersion { versions[currentVersionIndex] }
+
+    struct Navigation: Equatable, Sendable {
+        let current: UUID
+        let previous: UUID?
+        let next: UUID?
+    }
+
+    var navigation: Navigation {
+        let index = currentVersionIndex
+        return Navigation(current: currentVersion.id,
+                          previous: index > 0 ? versions[index - 1].id : nil,
+                          next: index + 1 < versions.count ? versions[index + 1].id : nil)
+    }
 }
 
 enum ScribeDraftRevisionError: Error, Equatable, Sendable {

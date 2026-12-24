@@ -58,10 +58,20 @@ enum ScribeDraftRefinementPolicy {
         }
     }
 
+    enum RevisionCommand { case undo, redo }
+
+    static func revisionCommand(_ instruction: String) -> RevisionCommand? {
+        let words = instruction.lowercased().split(whereSeparator: { $0.isWhitespace })
+            .joined(separator: " ").trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
+        switch words {
+        case "undo", "undo that", "undo that change", "undo the last change", "undo last change": return .undo
+        case "redo", "redo that", "redo that change", "redo the last change", "redo last change": return .redo
+        default: return nil
+        }
+    }
+
     static func isUndoInstruction(_ instruction: String) -> Bool {
-        let normalized = instruction.trimmingCharacters(in: .whitespacesAndNewlines)
-            .lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".!?"))
-        return ["undo", "undo that", "undo that change", "undo the last change", "undo last change"].contains(normalized)
+        revisionCommand(instruction) == .undo
     }
 
     static func request(

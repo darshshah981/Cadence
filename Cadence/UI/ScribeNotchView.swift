@@ -143,7 +143,8 @@ final class ScribeNotchViewModel: ObservableObject {
     var onDiscard: (() -> Void)?
     var onRetry: (() -> Void)?
     var onRefine: (() -> Void)?
-    var onUndoRefinement: (() -> Void)?
+    @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
+    var onRestoreRevision: ((UUID, UUID) -> Void)?
     var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
     @Published private(set) var comparisonOptions: ScribeDraftComparison.Options?
     @Published private(set) var comparison: ScribeDraftComparison?
@@ -389,6 +390,7 @@ final class ScribeNotchViewModel: ObservableObject {
         insertEmphasisRevision = 0
         canRefineReviewedDraft = false
         canUndoRefinement = false
+        revisionNavigation = nil
         updateComparison(options: nil, comparison: nil)
         refinementUnavailableReason = nil
         reviewNotice = nil
@@ -1244,13 +1246,22 @@ struct ScribeNotchView: View {
                         .help(model.refinementHelp)
                         .accessibilityHint(model.refinementHelp)
                         .accessibilityIdentifier("scribe-notch-refine")
-                    Button("Undo") { model.onUndoRefinement?() }
-                        .font(.system(size: 11, weight: .medium))
-                        .buttonStyle(.plain)
-                        .foregroundStyle(FlowTheme.textSecondary)
-                        .disabled(!model.canUndoRefinement)
-                        .help("Restore the previous draft")
-                        .accessibilityIdentifier("scribe-notch-undo-refinement")
+                    if let navigation = model.revisionNavigation {
+                        HStack(spacing: 2) {
+                            if let previous = navigation.previous {
+                                notchIconAction(systemName: "arrow.uturn.backward", label: "Undo",
+                                                accessibilityIdentifier: "scribe-notch-undo-refinement") {
+                                    model.onRestoreRevision?(navigation.current, previous)
+                                }
+                            }
+                            if let next = navigation.next {
+                                notchIconAction(systemName: "arrow.uturn.forward", label: "Redo",
+                                                accessibilityIdentifier: "scribe-notch-redo-refinement") {
+                                    model.onRestoreRevision?(navigation.current, next)
+                                }
+                            }
+                        }
+                    }
                 }
                 Spacer(minLength: 0)
                 ScribeInsertActionButton(
