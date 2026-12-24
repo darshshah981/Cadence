@@ -93,6 +93,11 @@ private struct CadenceMenuBarMenu: View {
 
         if appModel.featureFlags.granolaEnabled {
             Divider()
+            if let recordingID = appModel.stoppableMeetingRecordingID {
+                Button(appModel.systemAudioCaptureState == .starting ? "Cancel meeting start" : "Stop meeting recording") {
+                    appModel.stopMeetingCapture(recordingID: recordingID)
+                }
+            }
             upcomingSection
         }
 

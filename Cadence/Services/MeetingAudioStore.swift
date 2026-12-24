@@ -70,6 +70,16 @@ final class MeetingAudioStore {
     private let directoryURL: URL
     private let fileManager: FileManager
 
+    init(deferredDirectory: URL, fileManager: FileManager = .default) {
+        self.fileManager = fileManager
+        self.directoryURL = deferredDirectory
+    }
+
+    func prepareDirectory() throws {
+        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        _ = try fileManager.contentsOfDirectory(atPath: directoryURL.path)
+    }
+
     init(directoryURL: URL? = nil, fileManager: FileManager = .default) throws {
         self.fileManager = fileManager
         self.directoryURL = try directoryURL ?? Self.defaultDirectoryURL(fileManager: fileManager)
@@ -204,13 +214,19 @@ final class MeetingAudioStore {
         return OrphanedMeetingRecording(recordingID: recordingID, noteID: noteID, fileName: fileName)
     }
 
-    func deleteRecordings(for note: MeetingNote) {
-        for recording in note.effectiveAudioRecordings {
+    @discardableResult
+    func deleteRecordings(for note: MeetingNote, preserving referenced: Set<String> = []) -> Bool {
+        var complete = true
+        for recording in note.effectiveAudioRecordings where !referenced.contains(recording.fileName) {
             guard let descriptor = Self.parseRecordingFileName(recording.fileName),
-                  descriptor.noteID == note.id, descriptor.recordingID == recording.id,
-                  let url = regularAudioURL(fileName: recording.fileName) else { continue }
-            try? fileManager.removeItem(at: url)
+                  descriptor.noteID == note.id, descriptor.recordingID == recording.id else {
+                complete = false
+                continue
+            }
+            guard fileManager.fileExists(atPath: fileURL(for: recording).path) else { continue }
+            if !discardOrphanedRecording(descriptor) { complete = false }
         }
+        return complete
     }
 
     private static func defaultDirectoryURL(fileManager: FileManager) throws -> URL {

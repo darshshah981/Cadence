@@ -207,6 +207,7 @@ final class AppModel: ObservableObject {
     }
     var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
     var historySavingUnavailable: Bool { historyArchive.unreadable }
+    @Published private(set) var meetingStorageNotice: String?
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
@@ -430,36 +431,49 @@ final class AppModel: ObservableObject {
         } else {
             self.historyArchive = TranscriptHistoryArchive(data: storedHistory as? Data)
         }
-        let meetingStore = AppModel.makeMeetingStore()
-        let meetingAudioStore = AppModel.makeMeetingAudioStore()
+        // Creating an app model must not require writable meeting storage.
+        // Resolve the durable location without creating it for a disabled feature.
+        let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
+            ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        let root = support.appendingPathComponent("Cadence", isDirectory: true)
+        let meetingStore = MeetingStore(deferredDirectory: root.appendingPathComponent("MeetingNotes", isDirectory: true))
+        let meetingAudioStore = MeetingAudioStore(deferredDirectory: root.appendingPathComponent("MeetingAudio", isDirectory: true))
         self.meetingStore = meetingStore
         self.meetingAudioStore = meetingAudioStore
-        let meetingLoadResult: MeetingStoreLoadResult
-        let loadedMeetingNotes: [MeetingNote]
-        let visibleRecoverableOrphans: [OrphanedMeetingRecording]
+        var loadedMeetingNotes: [MeetingNote] = []
+        var visibleRecoverableOrphans: [OrphanedMeetingRecording] = []
+        var storageMessage: String?
         if featureFlags.granolaEnabled {
-            meetingLoadResult = (try? meetingStore.loadNotesWithDiagnostics()) ?? .empty
-            let recovery = meetingAudioStore.recover(notes: meetingLoadResult.notes)
-            loadedMeetingNotes = recovery.notes
-            let acknowledgedOrphanIDs = OrphanRecordingAcknowledgements.load(
-                defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-            )
-            let activeAcknowledgements = OrphanRecordingAcknowledgements.reconcile(
-                acknowledgedOrphanIDs,
-                detectedOrphans: recovery.recoverableOrphans
-            )
-            defaults.set(
-                activeAcknowledgements.map(\.uuidString),
-                forKey: PreferenceKey.acknowledgedOrphanRecordingIDs
-            )
-            visibleRecoverableOrphans = recovery.recoverableOrphans.filter {
-                !activeAcknowledgements.contains($0.id)
+            do {
+                let result = try meetingStore.loadNotesWithDiagnostics()
+                loadedMeetingNotes = result.notes
+                if result.deferredFileCount > 0 || !result.quarantinedFiles.isEmpty {
+                    // An unread note may still own a recording. Never offer its
+                    // audio for disposal when the inventory is incomplete.
+                    storageMessage = result.deferredFileCount > 0
+                        ? "Some notes are unavailable or from a newer version. Audio recovery is paused to protect their recordings."
+                        : Self.meetingQuarantineMessage(count: result.quarantinedFiles.count)
+                } else {
+                    try meetingAudioStore.prepareDirectory()
+                    let recovery = meetingAudioStore.recover(notes: result.notes)
+                    loadedMeetingNotes = recovery.notes
+                    for (original, recovered) in zip(result.notes, recovery.notes) where original != recovered {
+                        try meetingStore.save(recovered)
+                    }
+                    let acknowledged = OrphanRecordingAcknowledgements.load(
+                        defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
+                    )
+                    let remaining = OrphanRecordingAcknowledgements.reconcile(
+                        acknowledged, detectedOrphans: recovery.recoverableOrphans
+                    )
+                    defaults.set(remaining.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
+                    visibleRecoverableOrphans = recovery.recoverableOrphans.filter { !remaining.contains($0.id) }
+                }
+            } catch {
+                storageMessage = "Meeting storage is unavailable. Check disk space and folder access, then reopen Cadence. Dictation remains available."
             }
-        } else {
-            meetingLoadResult = .empty
-            loadedMeetingNotes = []
-            visibleRecoverableOrphans = []
         }
+        self.meetingStorageNotice = storageMessage
         self.meetingNotes = loadedMeetingNotes
         self.selectedMeetingNoteID = loadedMeetingNotes.first?.id
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
@@ -468,9 +482,6 @@ final class AppModel: ObservableObject {
         self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
         self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(audioStore: meetingAudioStore)
         self.meetingSummaryService = MeetingSummaryService()
-        for note in loadedMeetingNotes {
-            try? meetingStore.save(note)
-        }
 
         let permissionsService = PermissionsService()
         self.permissionsService = permissionsService
@@ -1050,9 +1061,6 @@ final class AppModel: ObservableObject {
                 "decoding": transcriptionConfiguration.decodingMode.rawValue
             ]
         )
-        if !meetingLoadResult.quarantinedFiles.isEmpty {
-            lastError = Self.meetingQuarantineMessage(count: meetingLoadResult.quarantinedFiles.count)
-        }
     }
 
     var menuBarSymbolName: String {
@@ -1587,9 +1595,9 @@ final class AppModel: ObservableObject {
         pruneBlankMeetingDrafts(keepingMostRecentIfOnlyDrafts: false)
         var note = MeetingNote()
         note.updatedAt = note.createdAt
+        guard persistMeetingNote(note) else { return nil }
         meetingNotes.insert(note, at: 0)
         selectedMeetingNoteID = note.id
-        persistMeetingNote(note)
         analytics.track("meeting_note_created")
         if openWindow {
             showMeetingNotesWindow()
@@ -1609,12 +1617,14 @@ final class AppModel: ObservableObject {
             .filter { !draftIDsToKeep.contains($0) }
         guard !blankDraftIDs.isEmpty else { return }
 
-        meetingNotes.removeAll { blankDraftIDs.contains($0.id) }
-        if let selectedMeetingNoteID, blankDraftIDs.contains(selectedMeetingNoteID) {
-            self.selectedMeetingNoteID = meetingNotes.first?.id
-        }
         for id in blankDraftIDs {
-            try? meetingStore.delete(id: id)
+            do {
+                try meetingStore.delete(id: id)
+                meetingNotes.removeAll { $0.id == id }
+                if selectedMeetingNoteID == id { selectedMeetingNoteID = meetingNotes.first?.id }
+            } catch {
+                lastError = "Cadence could not remove an empty note. It remains in the list."
+            }
         }
     }
 
@@ -1685,14 +1695,16 @@ final class AppModel: ObservableObject {
 
         guard let index = meetingNotes.firstIndex(where: { $0.id == id }) else { return }
         let note = meetingNotes[index]
-        meetingNotes.remove(at: index)
         do {
-            meetingAudioStore.deleteRecordings(for: note)
             try meetingStore.delete(id: id)
-            lastError = nil
         } catch {
-            lastError = error.localizedDescription
+            lastError = "The meeting note could not be deleted. Its audio was kept."
+            return
         }
+        meetingNotes.remove(at: index)
+        let referenced = Set(meetingNotes.flatMap { $0.effectiveAudioRecordings.map(\.fileName) })
+        let removed = meetingAudioStore.deleteRecordings(for: note, preserving: referenced)
+        lastError = removed ? nil : "The note was deleted, but some audio remains. Review recovered recordings on the next launch."
 
         if selectedMeetingNoteID == id {
             selectedMeetingNoteID = meetingNotes.first?.id
@@ -2029,7 +2041,8 @@ final class AppModel: ObservableObject {
         if selectedMeetingNoteID == nil {
             _ = createMeetingNote(openWindow: false)
         }
-        guard let targetNoteID = selectedMeetingNoteID else { return }
+        guard let targetNoteID = selectedMeetingNoteID,
+              let target = meetingNotes.first(where: { $0.id == targetNoteID }) else { return }
 
         if meetingCaptureSource.requiresMicrophone, !permissions.microphoneGranted {
             systemAudioCaptureState = .failed("Microphone permission is required for \(meetingCaptureSource.displayName).")
@@ -2086,16 +2099,30 @@ final class AppModel: ObservableObject {
             createdAt: activeMeetingCaptureStartedAt ?? Date(),
             state: .recording
         )
-        appendMeetingAudioRecording(ledgerEntry, noteID: targetNoteID)
+        // Record ownership durably before opening either capture device.
+        var preparedNote = target
+        preparedNote.audioRecordings = target.effectiveAudioRecordings + [ledgerEntry]
+        preparedNote.transcriptState = .liveDraft
+        preparedNote.transcriptStatusMessage = "Recording live draft"
+        preparedNote.updatedAt = Date()
+        guard let index = meetingNotes.firstIndex(where: { $0.id == targetNoteID }),
+              persistMeetingNote(preparedNote) else {
+            activeMeetingCaptureNoteID = nil
+            activeMeetingRecordingID = nil
+            activeMeetingAudioRecorder = nil
+            activeMeetingCaptureChunkQueue = nil
+            activeMeetingCaptureStartedAt = nil
+            releaseMeetingVoiceSessionLease()
+            systemAudioCaptureState = .failed("Could not save the meeting note. No recording was started.")
+            Task { _ = try? await audioRecorder.finishAfterCaptureStartFailure() }
+            return
+        }
+        meetingNotes.remove(at: index)
+        meetingNotes.insert(preparedNote, at: 0)
         systemAudioCaptureState = .starting
         systemAudioCaptureLevel = 0
         systemAudioCapturedFrameCount = 0
         let transcriptionService = meetingTranscriptionService
-        updateMeetingTranscriptState(
-            noteID: targetNoteID,
-            state: .liveDraft,
-            message: "Recording live draft"
-        )
         let liveChunks = chunkQueue.liveChunks
         let liveWorker = Task { @MainActor [weak self] in
             for await frame in liveChunks {
@@ -2195,6 +2222,16 @@ final class AppModel: ObservableObject {
 
     func startSystemAudioCaptureForSelectedMeeting() {
         startMeetingCaptureForSelectedMeeting()
+    }
+
+    var stoppableMeetingRecordingID: UUID? {
+        guard systemAudioCaptureState == .starting || systemAudioCaptureState == .capturing else { return nil }
+        return activeMeetingRecordingID
+    }
+
+    func stopMeetingCapture(recordingID: UUID) {
+        guard recordingID == stoppableMeetingRecordingID else { return }
+        stopMeetingCapture()
     }
 
     func stopMeetingCapture() {
@@ -5893,12 +5930,16 @@ final class AppModel: ObservableObject {
         refreshHUDCanCopyLast()
     }
 
-    private func persistMeetingNote(_ note: MeetingNote) {
+    @discardableResult
+    private func persistMeetingNote(_ note: MeetingNote) -> Bool {
         do {
             try meetingStore.save(note)
             lastError = nil
+            return true
         } catch {
-            lastError = error.localizedDescription
+            lastError = "The meeting note could not be saved. Keep Cadence open and copy any unsaved edits."
+            meetingStorageNotice = lastError
+            return false
         }
     }
 
@@ -6480,30 +6521,6 @@ final class AppModel: ObservableObject {
         return message.contains("nsurlerrordomain") &&
             message.contains("code=-999") &&
             message.contains("cancel")
-    }
-
-    private static func makeMeetingStore() -> MeetingStore {
-        do {
-            return try MeetingStore()
-        } catch {
-            preferencesLogger.error("Failed to create default meeting store: \(error.localizedDescription, privacy: .public)")
-            let fallbackURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("Cadence", isDirectory: true)
-                .appendingPathComponent("MeetingNotes", isDirectory: true)
-            return try! MeetingStore(directoryURL: fallbackURL)
-        }
-    }
-
-    private static func makeMeetingAudioStore() -> MeetingAudioStore {
-        do {
-            return try MeetingAudioStore()
-        } catch {
-            preferencesLogger.error("Failed to create default meeting audio store: \(error.localizedDescription, privacy: .public)")
-            let fallbackURL = FileManager.default.temporaryDirectory
-                .appendingPathComponent("Cadence", isDirectory: true)
-                .appendingPathComponent("MeetingAudio", isDirectory: true)
-            return try! MeetingAudioStore(directoryURL: fallbackURL)
-        }
     }
 
     private static func meetingQuarantineMessage(count: Int) -> String {

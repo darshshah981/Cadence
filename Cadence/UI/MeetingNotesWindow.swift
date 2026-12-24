@@ -120,6 +120,14 @@ struct MeetingNotesView: View {
     @ViewBuilder
     private var detailView: some View {
         VStack(spacing: 0) {
+            if let warning = appModel.meetingStorageNotice {
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .accessibilityIdentifier("meeting-storage-notice")
+            }
             if !appModel.recoverableOrphanedRecordings.isEmpty {
                 MeetingRecoverySection(
                     recordings: appModel.recoverableOrphanedRecordings,

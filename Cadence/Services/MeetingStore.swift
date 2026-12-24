@@ -2,9 +2,12 @@ import Foundation
 
 enum MeetingStoreError: LocalizedError {
     case missingNote(UUID)
+    case incompatibleNote
 
     var errorDescription: String? {
         switch self {
+        case .incompatibleNote:
+            return "Cadence left an incompatible meeting note unchanged."
         case .missingNote:
             return "Cadence could not find that meeting note."
         }
@@ -20,6 +23,7 @@ struct QuarantinedMeetingFile: Equatable, Sendable {
 struct MeetingStoreLoadResult: Equatable, Sendable {
     var notes: [MeetingNote]
     var quarantinedFiles: [QuarantinedMeetingFile]
+    var deferredFileCount = 0
 
     static let empty = MeetingStoreLoadResult(notes: [], quarantinedFiles: [])
 }
@@ -29,10 +33,33 @@ final class MeetingStore {
     private let fileManager: FileManager
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
+    private struct FileRevision: Equatable {
+        let inode: UInt64
+        let bytes: UInt64
+        let modified: Date
+    }
+    private var knownFiles: [UUID: FileRevision] = [:]
 
-    init(directoryURL: URL? = nil, fileManager: FileManager = .default) throws {
+    private func revision(of url: URL) throws -> FileRevision {
+        let attributes = try fileManager.attributesOfItem(atPath: url.path)
+        guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let inode = attributes[.systemFileNumber] as? NSNumber,
+              let bytes = attributes[.size] as? NSNumber,
+              let modified = attributes[.modificationDate] as? Date else {
+            throw MeetingStoreError.incompatibleNote
+        }
+        return FileRevision(inode: inode.uint64Value, bytes: bytes.uint64Value, modified: modified)
+    }
+
+    convenience init(directoryURL: URL? = nil, fileManager: FileManager = .default) throws {
+        let url = try directoryURL ?? Self.defaultDirectoryURL(fileManager: fileManager)
+        self.init(deferredDirectory: url, fileManager: fileManager)
+        try fileManager.createDirectory(at: url, withIntermediateDirectories: true)
+    }
+
+    init(deferredDirectory: URL, fileManager: FileManager = .default) {
         self.fileManager = fileManager
-        self.directoryURL = try directoryURL ?? Self.defaultDirectoryURL(fileManager: fileManager)
+        self.directoryURL = deferredDirectory
 
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
@@ -42,8 +69,6 @@ final class MeetingStore {
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
         self.decoder = decoder
-
-        try fileManager.createDirectory(at: self.directoryURL, withIntermediateDirectories: true)
     }
 
     func loadNotes() throws -> [MeetingNote] {
@@ -51,7 +76,7 @@ final class MeetingStore {
     }
 
     func loadNotesWithDiagnostics() throws -> MeetingStoreLoadResult {
-        guard fileManager.fileExists(atPath: directoryURL.path) else { return .empty }
+        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
 
         let fileURLs = try fileManager.contentsOfDirectory(
             at: directoryURL,
@@ -62,18 +87,40 @@ final class MeetingStore {
         var notes = [MeetingNote]()
         var quarantinedFiles = [QuarantinedMeetingFile]()
 
+        var deferred = 0
+        var seen = Set<UUID>()
         for fileURL in fileURLs {
+            // Read and write failures are not evidence of corruption. A
+            // newer schema may also contain fields this binary cannot decode.
+            guard let before = try? revision(of: fileURL),
+                  let data = try? Data(contentsOf: fileURL), (try? revision(of: fileURL)) == before else {
+                deferred += 1
+                continue
+            }
+            let decoded: MeetingNote
             do {
-                let data = try Data(contentsOf: fileURL)
-                var note = try decoder.decode(MeetingNote.self, from: data)
-                note = migrated(note)
-                if note.schemaVersion != MeetingNote.currentSchemaVersion {
-                    note.schemaVersion = MeetingNote.currentSchemaVersion
+                let header = try decoder.decode(Version.self, from: data)
+                guard (0...MeetingNote.currentSchemaVersion).contains(header.schemaVersion ?? 0) else {
+                    deferred += 1
+                    continue
                 }
-                notes.append(note)
-                try save(note)
+                decoded = try decoder.decode(MeetingNote.self, from: data)
             } catch {
-                quarantinedFiles.append(try quarantine(fileURL: fileURL, reason: error.localizedDescription))
+                if let moved = try? quarantine(fileURL: fileURL, reason: "Invalid meeting note data") {
+                    quarantinedFiles.append(moved)
+                } else { deferred += 1 }
+                continue
+            }
+            guard fileURL.lastPathComponent == self.fileURL(for: decoded.id).lastPathComponent,
+                  seen.insert(decoded.id).inserted else {
+                deferred += 1
+                continue
+            }
+            knownFiles[decoded.id] = before
+            let note = migrated(decoded)
+            notes.append(note)
+            if note.schemaVersion != decoded.schemaVersion {
+                do { try save(note) } catch { deferred += 1 }
             }
         }
 
@@ -84,15 +131,39 @@ final class MeetingStore {
             return lhs.updatedAt > rhs.updatedAt
         }
 
-        return MeetingStoreLoadResult(notes: sortedNotes, quarantinedFiles: quarantinedFiles)
+        return MeetingStoreLoadResult(notes: sortedNotes, quarantinedFiles: quarantinedFiles, deferredFileCount: deferred)
+    }
+
+    private struct Version: Decodable { let schemaVersion: Int? }
+
+    private struct Header: Decodable {
+        let schemaVersion: Int?
+        let id: UUID?
+    }
+
+    private func checkExistingFile(_ url: URL, id: UUID) throws {
+        if let known = knownFiles[id] {
+            guard try revision(of: url) == known else { throw MeetingStoreError.incompatibleNote }
+            return
+        }
+        guard fileManager.fileExists(atPath: url.path) else { return }
+        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
+        guard values.isRegularFile == true, values.isSymbolicLink == false else { throw MeetingStoreError.incompatibleNote }
+        let header = try decoder.decode(Header.self, from: Data(contentsOf: url, options: .mappedIfSafe))
+        guard header.id == id, (0...MeetingNote.currentSchemaVersion).contains(header.schemaVersion ?? 0)
+        else { throw MeetingStoreError.incompatibleNote }
     }
 
     func save(_ note: MeetingNote) throws {
+        guard note.schemaVersion <= MeetingNote.currentSchemaVersion else { throw MeetingStoreError.incompatibleNote }
+        try checkExistingFile(fileURL(for: note.id), id: note.id)
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         var noteToSave = note
         noteToSave.schemaVersion = MeetingNote.currentSchemaVersion
         let data = try encoder.encode(noteToSave)
-        try data.write(to: fileURL(for: note.id), options: [.atomic])
+        let url = fileURL(for: note.id)
+        try data.write(to: url, options: [.atomic])
+        knownFiles[note.id] = try revision(of: url)
     }
 
     func delete(id: UUID) throws {
@@ -100,7 +171,9 @@ final class MeetingStore {
         guard fileManager.fileExists(atPath: url.path) else {
             throw MeetingStoreError.missingNote(id)
         }
+        try checkExistingFile(url, id: id)
         try fileManager.removeItem(at: url)
+        knownFiles.removeValue(forKey: id)
     }
 
     func search(_ notes: [MeetingNote], query: String) -> [MeetingNote] {
