@@ -9,9 +9,16 @@ protocol TextInsertionServing: AnyObject {
 
 @MainActor
 protocol DictationTargetCapabilityServing: AnyObject {
+    func isSecureField(for capture: ApplicationTargetCapture) -> Bool
     func assessFocusedElement(
         for capture: ApplicationTargetCapture
     ) -> DictationTargetCapabilityAssessment
+}
+
+extension DictationTargetCapabilityServing {
+    func isSecureField(for capture: ApplicationTargetCapture) -> Bool {
+        assessFocusedElement(for: capture).reason == .secureTextRole
+    }
 }
 
 enum DictationTargetCapabilityReason: String, Equatable, Sendable {
@@ -125,6 +132,22 @@ enum DictationTargetCapabilityPolicy {
 
 @MainActor
 final class SystemDictationTargetCapabilityService: DictationTargetCapabilityServing {
+    // Keep the pre-recording path limited to role metadata. Only set timeouts
+    // on these local AX references, never on the system-wide object.
+    func isSecureField(for capture: ApplicationTargetCapture) -> Bool {
+        guard AXIsProcessTrusted() else { return false }
+        let app = AXUIElementCreateApplication(capture.process.processIdentifier)
+        guard AXUIElementSetMessagingTimeout(app, 0.01) == .success,
+              let field = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app) else { return false }
+        func secure(_ element: AXUIElement) -> Bool {
+            guard AXUIElementSetMessagingTimeout(element, 0.01) == .success else { return false }
+            return stringAttribute(kAXRoleAttribute as CFString, from: element) == "AXSecureTextField"
+                || stringAttribute(kAXSubroleAttribute as CFString, from: element) == "AXSecureTextField"
+        }
+        if secure(field) { return true }
+        return elementAttribute("AXEditableAncestor" as CFString, from: field).map(secure) ?? false
+    }
+
     func assessFocusedElement(
         for capture: ApplicationTargetCapture
     ) -> DictationTargetCapabilityAssessment {

@@ -7,7 +7,15 @@ protocol TextPasteboardWriting {
 }
 
 @MainActor
-struct SystemTextPasteboardWriter: TextPasteboardWriting {
+protocol DictationPasteboardWriting: TextPasteboardWriting {
+    // Metadata only. Automatic backup never reads the prior clipboard payload.
+    var changeCount: Int { get }
+}
+
+@MainActor
+struct SystemTextPasteboardWriter: DictationPasteboardWriting {
+    var changeCount: Int { NSPasteboard.general.changeCount }
+
     @discardableResult
     func replaceContents(with text: String) -> Bool {
         let pasteboard = NSPasteboard.general

@@ -18,6 +18,22 @@ if [[ ! -f "$library" ]] || [[ -n "$(find Cadence -name '*.swift' -newer "$libra
 fi
 work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-headless.XXXXXX")"
 trap 'rm -f "$work/runner" "$work/results.log"; rmdir "$work"' EXIT
+if [[ "${1:-}" == "--dictation-only" ]]; then
+  suites=(CadenceTests/DictationCoordinatorTests.swift)
+  shift
+else
+  suites=(
+    CadenceTests/ScribeDraftRefinementPolicyTests.swift
+    CadenceTests/DictationCoordinatorTests.swift
+    CadenceTests/ScribeContextServiceTests.swift
+    CadenceTests/ComposeSelectedTextContextTests.swift
+    CadenceTests/ScribeCoordinatorTests.swift
+    CadenceTests/ScribePersistentMemoryDomainStoreTests.swift
+    CadenceTests/FixedOriginScribeProviderTests.swift
+    CadenceTests/ScribeProviderConnectionManagerTests.swift
+    CadenceTests/U5TestFixtures.swift
+  )
+fi
 xcrun swiftc -parse-as-library -swift-version 5 \
   -I "$products" -F "$products/PackageFrameworks" -F "$testing_frameworks" \
   -load-plugin-library "$testing_plugin" \
@@ -26,14 +42,7 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   -Xlinker -rpath -Xlinker "$testing_frameworks" \
   tools/ComposeHeadless/main.swift \
-  CadenceTests/ScribeDraftRefinementPolicyTests.swift \
-  CadenceTests/ScribeContextServiceTests.swift \
-  CadenceTests/ComposeSelectedTextContextTests.swift \
-  CadenceTests/ScribeCoordinatorTests.swift \
-  CadenceTests/ScribePersistentMemoryDomainStoreTests.swift \
-  CadenceTests/FixedOriginScribeProviderTests.swift \
-  CadenceTests/ScribeProviderConnectionManagerTests.swift \
-  CadenceTests/U5TestFixtures.swift \
+  "${suites[@]}" \
   "$library" -o "$work/runner"
 "$work/runner" "$@" 2>&1 | tee "$work/results.log"
 grep -Eq 'Test run with [1-9][0-9]* tests? .*passed' "$work/results.log"

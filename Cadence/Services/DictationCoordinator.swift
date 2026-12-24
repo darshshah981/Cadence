@@ -14,6 +14,8 @@ enum CadenceError: LocalizedError {
     case eventSourceUnavailable
     case dictationAlreadyRunning
     case clipboardWriteFailed
+    case clipboardChanged
+    case secureDictationTarget
 
     var errorDescription: String? {
         switch self {
@@ -27,11 +29,23 @@ enum CadenceError: LocalizedError {
             return "Cadence could not post keyboard events."
         case .dictationAlreadyRunning:
             return "A dictation session is already in progress."
+        case .clipboardChanged:
+            return "Clipboard changed — use Copy Last"
+        case .secureDictationTarget:
+            return "Dictation stopped at a secure field"
         case .clipboardWriteFailed:
             return "Cadence could not copy the dictation."
         }
     }
 }
+
+@MainActor
+protocol DictationHUDPresenting: AnyObject {
+    func update(with state: HUDState)
+    func showDragTooltipIfEligible(successfulDictationCount: Int)
+}
+
+extension HUDWindowController: DictationHUDPresenting {}
 
 @MainActor
 final class DictationCoordinator {
@@ -64,11 +78,12 @@ final class DictationCoordinator {
     private let audioCaptureService: AudioCaptureServing
     private let transcriptionEngine: TranscriptionEngine
     private let textInsertionService: TextInsertionServing
-    private let hudController: HUDWindowController
+    private let hudController: any DictationHUDPresenting
+    private let hintDefaults: UserDefaults
     private let analytics: AnalyticsService
     private let activationFeedbackGate: DictationActivationFeedbackGate
     private let feedbackService: FeedbackServing
-    private let pasteboardWriter: TextPasteboardWriting
+    private let pasteboardWriter: DictationPasteboardWriting
     private let targetCapability: any DictationTargetCapabilityServing
     private let sessionArbiter: VoiceSessionArbiter
     private let personalizationStore: PersonalizationStore
@@ -90,6 +105,7 @@ final class DictationCoordinator {
     private var activeSessionID: String?
     private var activeTargetApplication: DictationTargetApplication?
     private var activeTargetCapture: ApplicationTargetCapture?
+    private var clipboardGenerationAtStart: Int?
     private var isClipboardOnlySession = false
     private var firstPreviewTracked = false
     private var lastSuccessfulCompletionAt: Date?
@@ -108,14 +124,15 @@ final class DictationCoordinator {
         audioCaptureService: AudioCaptureServing,
         transcriptionEngine: TranscriptionEngine,
         textInsertionService: TextInsertionServing,
-        hudController: HUDWindowController,
+        hudController: any DictationHUDPresenting,
         analytics: AnalyticsService,
         feedbackService: FeedbackServing,
         sessionArbiter: VoiceSessionArbiter,
         targetAuthority: any ApplicationTargetAuthorizing,
         personalizationStore: PersonalizationStore = PersonalizationStore(),
-        pasteboardWriter: TextPasteboardWriting? = nil,
+        pasteboardWriter: DictationPasteboardWriting? = nil,
         targetCapability: (any DictationTargetCapabilityServing)? = nil,
+        hintDefaults: UserDefaults = .standard,
         waveformSensitivity: Double = 1.0
     ) {
         self.hotkeyService = hotkeyService
@@ -124,6 +141,7 @@ final class DictationCoordinator {
         self.transcriptionEngine = transcriptionEngine
         self.textInsertionService = textInsertionService
         self.hudController = hudController
+        self.hintDefaults = hintDefaults
         self.analytics = analytics
         self.activationFeedbackGate = DictationActivationFeedbackGate(service: feedbackService)
         self.feedbackService = feedbackService
@@ -314,6 +332,7 @@ final class DictationCoordinator {
         do {
             invalidateTerminalHUD()
             clearActiveTargetCapture()
+            clipboardGenerationAtStart = pasteboardWriter.changeCount
             isClipboardOnlySession = false
             var permissions = permissionsService.snapshot()
             if !permissions.microphoneGranted {
@@ -335,6 +354,9 @@ final class DictationCoordinator {
                 guard !stoppedDuringStartup else {
                     releaseVoiceSessionLease()
                     return
+                }
+                guard !targetCapability.isSecureField(for: targetCapture) else {
+                    throw CadenceError.secureDictationTarget
                 }
                 activeTargetCapture = targetCapture
                 activeTargetApplication = DictationTargetApplication(
@@ -385,6 +407,12 @@ final class DictationCoordinator {
                 state = .idle
                 transitionToLogoIdle()
                 return
+            }
+            // Model startup can suspend while the user moves into a password field.
+            if let capture = activeTargetCapture, targetCapability.isSecureField(for: capture) {
+                await transcriptionEngine.cancelSession()
+                activeSessionID = nil
+                throw CadenceError.secureDictationTarget
             }
             let recordingMode = startingMode ?? triggerMode
             activeTriggerMode = recordingMode
@@ -565,6 +593,8 @@ final class DictationCoordinator {
                 let assessment = targetCapability.assessFocusedElement(
                     for: activeTargetCapture
                 )
+                // A secure field must never enter the noneditable clipboard fallback.
+                guard assessment.reason != .secureTextRole else { throw CadenceError.secureDictationTarget }
                 targetAssessment = assessment
                 copiesToClipboard = assessment.isDefinitelyNotEditable
                 dictationLogger.info(
@@ -579,6 +609,11 @@ final class DictationCoordinator {
             let insertionStartedAt = Date()
             do {
                 if copiesToClipboard || targetAssessment?.needsClipboardBackup == true {
+                    // No suspension between checking ownership and requesting the write.
+                    // Explicit Copy Last remains available from transcript history.
+                    guard clipboardGenerationAtStart == pasteboardWriter.changeCount else {
+                        throw CadenceError.clipboardChanged
+                    }
                     guard pasteboardWriter.replaceContents(with: insertionText) else {
                         throw CadenceError.clipboardWriteFailed
                     }
@@ -951,6 +986,7 @@ final class DictationCoordinator {
     }
 
     private func clearActiveTargetCapture() {
+        clipboardGenerationAtStart = nil
         guard let capture = activeTargetCapture else { return }
         activeTargetCapture = nil
         onTargetClear?(capture.id)
@@ -976,22 +1012,24 @@ final class DictationCoordinator {
 
     private func shouldShowHoldHint(for triggerMode: DictationTriggerMode) -> Bool {
         guard triggerMode == .holdToTalk else { return false }
-        return UserDefaults.standard.integer(forKey: "Cadence.holdHintRecordingCount") < PreviewTuning.holdHintCutoff
+        return hintDefaults.integer(forKey: "Cadence.holdHintRecordingCount") < PreviewTuning.holdHintCutoff
     }
 
     private func incrementSuccessfulRecordingCount() {
         let key = "Cadence.holdHintRecordingCount"
-        let count = UserDefaults.standard.integer(forKey: key)
-        UserDefaults.standard.set(count + 1, forKey: key)
+        let count = hintDefaults.integer(forKey: key)
+        hintDefaults.set(count + 1, forKey: key)
     }
 
     private func checkAndShowDragTooltip() {
         let countKey = "Cadence.holdHintRecordingCount"
-        let count = UserDefaults.standard.integer(forKey: countKey)
+        let count = hintDefaults.integer(forKey: countKey)
         hudController.showDragTooltipIfEligible(successfulDictationCount: count)
     }
 
     private func humanizedHUDMessage(for raw: String) -> String {
+        if raw == CadenceError.clipboardChanged.localizedDescription ||
+            raw == CadenceError.secureDictationTarget.localizedDescription { return raw }
         let message = raw.lowercased()
         if message.contains("whisper did not return any transcript text") ||
             message.contains("no transcript") ||

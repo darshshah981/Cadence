@@ -306,3 +306,23 @@ or Accessibility cannot read it, Cadence leaves the dictionary unchanged.
 To import copied text, choose **Add Clipboard Text to Dictionary** from the
 button’s context menu or VoiceOver actions. This explicit command reads the
 current clipboard text and adds it to vocabulary.
+
+### Automatic dictation backup
+
+At the start of dictation, Cadence records the macOS clipboard change counter
+for that session. This check reads no clipboard content. If there is no external
+target or the target is noneditable, Cadence normally copies the result.
+An unknown editor normally gets a clipboard backup before a typing attempt.
+If the counter has changed, Cadence skips both the automatic copy and any
+typing that required the backup. You can retrieve the transcript from local
+history with **Copy Last**. Confirmed editable fields can still receive text
+directly. Explicit copy actions replace the clipboard at your request.
+
+The counter check and the system write are separate operations. Another app
+could still change the clipboard during the write itself.
+
+When macOS identifies a secure text field or secure editable ancestor before
+recording, Cadence stops before opening the microphone. If the target becomes
+secure during dictation, the final check blocks automatic copying, typing and
+Return. The completed dictation follows the normal local history policy.
+Some apps do not expose secure field metadata. Avoid dictating passwords.

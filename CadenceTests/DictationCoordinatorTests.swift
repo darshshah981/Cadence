@@ -5,6 +5,135 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func disabledShortcutKeepsTriggerInDictationAndReenableExpandsIt() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Quick note")
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "Quick note", template: "Private expansion")
+        ], styleProfiles: []))
+        for enabled in [false, true] {
+            fixture.personalization.setSpokenShortcutsEnabled(enabled)
+            await fixture.coordinator.startDictation()
+            await fixture.coordinator.finishDictation()
+        }
+        #expect(fixture.insertion.values.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+                == ["Quick note", "Private expansion"])
+    }
+
+    @Test(arguments: [0, 1, 2])
+    func automaticCopyRespectsANewerClipboard(_ scenario: Int) async {
+        let fixture = DictationCoordinatorFixture(
+            target: scenario == 0 ? nil : Self.capture(),
+            targetAssessment: scenario == 1 ? .notEditable(.nonTextRole) : .unknown(.focusedElementUnavailable)
+        )
+        var retained: String?
+        var error: String?
+        fixture.coordinator.onTranscript = { text, _ in retained = text }
+        fixture.coordinator.onError = { error = $0 }
+        await fixture.coordinator.startDictation()
+        fixture.pasteboard.externalCopy("New clipboard owner")
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.value == "New clipboard owner")
+        #expect(fixture.pasteboard.changeCount == 1)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(retained == "Keep this transcript")
+        #expect(error == "Clipboard changed — use Copy Last")
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func clipboardGenerationIsPinnedBeforeEngineStartAndRenewedForNextRecording() async throws {
+        let fixture = DictationCoordinatorFixture(target: nil)
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation() }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        fixture.pasteboard.externalCopy("New data")
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.value == "New data")
+        fixture.engine.suspendStart = false
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.value?.trimmingCharacters(in: .whitespaces) == "Keep this transcript")
+        #expect(fixture.pasteboard.changeCount == 2)
+    }
+
+    @Test
+    func clipboardChangesNeverBlockAnEditableTargetOrExplicitCopy() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation()
+        fixture.pasteboard.externalCopy("Unrelated copy")
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.value == "Unrelated copy")
+        #expect(fixture.insertion.values.count == 1)
+        #expect(TranscriptCopyCommit.perform("Explicit copy", using: fixture.pasteboard, onSuccess: {}))
+        #expect(fixture.pasteboard.value == "Explicit copy")
+    }
+
+    @Test
+    func secureFieldDuringModelStartCancelsBeforeMicrophoneCapture() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation() }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        fixture.targetCapability.assessment = .notEditable(.secureTextRole)
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        #expect(fixture.audio.startCount == 0)
+        #expect(fixture.engine.cancelCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func emptyOrFailedSelectionNeverReadsSentinelClipboard() throws {
+        struct EmptyReader: AccessibilitySelectionReading {
+            let fails: Bool
+            func selectedText() throws -> String? {
+                if fails { throw SelectionCaptureError.unavailable }
+                return nil
+            }
+        }
+        final class Sentinel: ClipboardTextReading {
+            var reads = 0
+            func clipboardText() throws -> String? { reads += 1; return "Unrelated" }
+        }
+        let clipboard = Sentinel()
+        let empty = SelectionCaptureService(accessibilityReader: EmptyReader(fails: false), clipboardReader: clipboard)
+        let failed = SelectionCaptureService(accessibilityReader: EmptyReader(fails: true), clipboardReader: clipboard)
+        #expect(try empty.capture() == nil)
+        #expect(throws: SelectionCaptureError.unavailable) { try failed.capture() }
+        #expect(clipboard.reads == 0)
+        #expect(try empty.capture(from: .clipboard)?.text == "Unrelated")
+        #expect(clipboard.reads == 1)
+    }
+
+    @Test
+    func secureTargetNeverStartsRecordingOrCopiesSpeech() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), targetAssessment: .notEditable(.secureTextRole))
+        await fixture.coordinator.startDictation()
+        #expect(fixture.audio.startCount == 0)
+        #expect(fixture.engine.startCount == 0)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func changedToSecureTargetNeverCopiesOrTypes() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation()
+        fixture.targetCapability.assessment = .notEditable(.secureTextRole)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.feedback.completionCount == 0)
+    }
+
+    @Test
     func provisionalPreviewCannotReplaceTheFinalCorrection() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Meet on Friday.")
         var config = TranscriptionConfiguration()
@@ -503,6 +632,10 @@ private final class DictationCoordinatorFixture {
     let targetCapability: DictationTargetCapabilityFake
     let arbiter = VoiceSessionArbiter()
     let coordinator: DictationCoordinator
+    let personalization: PersonalizationStore
+    private let suite = "DictationTests." + UUID().uuidString
+
+    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
 
     init(
         target: ApplicationTargetCapture?,
@@ -510,6 +643,8 @@ private final class DictationCoordinatorFixture {
         hasEditableTarget: Bool = true,
         targetAssessment: DictationTargetCapabilityAssessment? = nil
     ) {
+        let defaults = UserDefaults(suiteName: suite)!
+        personalization = PersonalizationStore(defaults: defaults)
         authority = DictationTargetAuthorityFake(target: target)
         targetCapability = DictationTargetCapabilityFake(
             assessment: targetAssessment
@@ -522,16 +657,23 @@ private final class DictationCoordinatorFixture {
             audioCaptureService: audio,
             transcriptionEngine: engine,
             textInsertionService: insertion,
-            hudController: HUDWindowController(),
+            hudController: DictationHUDFake(),
             analytics: AnalyticsService(isEnabled: false),
             feedbackService: feedback,
             sessionArbiter: arbiter,
             targetAuthority: authority,
-            personalizationStore: PersonalizationStore(defaults: UserDefaults()),
+            personalizationStore: personalization,
             pasteboardWriter: pasteboard,
-            targetCapability: targetCapability
+            targetCapability: targetCapability,
+            hintDefaults: defaults
         )
     }
+}
+
+@MainActor
+private final class DictationHUDFake: DictationHUDPresenting {
+    func update(with state: HUDState) {}
+    func showDragTooltipIfEligible(successfulDictationCount: Int) {}
 }
 
 private final class DictationHotkeyFake: HotkeyServing {
@@ -660,7 +802,7 @@ private final class DictationInsertionFake: TextInsertionServing {
 
 @MainActor
 private final class DictationTargetCapabilityFake: DictationTargetCapabilityServing {
-    let assessment: DictationTargetCapabilityAssessment
+    var assessment: DictationTargetCapabilityAssessment
 
     init(assessment: DictationTargetCapabilityAssessment) {
         self.assessment = assessment
@@ -672,12 +814,18 @@ private final class DictationTargetCapabilityFake: DictationTargetCapabilityServ
 }
 
 @MainActor
-private final class DictationPasteboardFake: TextPasteboardWriting {
+private final class DictationPasteboardFake: DictationPasteboardWriting {
     private(set) var value: String?
+    private(set) var changeCount = 0
+    func externalCopy(_ text: String) {
+        changeCount += 1
+        value = text
+    }
     var succeeds = true
 
     func replaceContents(with text: String) -> Bool {
         guard succeeds else { return false }
+        changeCount += 1
         value = text
         return true
     }

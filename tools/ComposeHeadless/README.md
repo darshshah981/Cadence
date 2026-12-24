@@ -55,3 +55,9 @@ The earlier version means the immediate predecessor of the current version in th
 The command is deliberately conservative. Reworded labels, changed units, missing or duplicate numeric sentences, links, common code identifiers and ambiguous requests can require a direct correction. Only the first sentence is considered for the shorter opening. An older opening can replace the current one only for a matching simple greeting. The check is English-oriented and limited to 8 KiB per version. Review the result carefully, particularly if the surrounding context has changed. The comparison does not establish that an old amount is still appropriate.
 
 The coordinator tests use synthetic speech and a provider double. The first two generations create the versions. The local merge must make zero additional provider calls, add exactly one undoable revision and leave the editor untouched. A refusal must retain the existing history. No persistent data changes are required to revert this increment.
+
+## Dictation without a desktop
+
+Pass `--dictation-only --no-parallel` to compile just the dictation coordinator and early decoding cases. The fixture replaces the live HUD with a no-op presenter and isolates hint and personalization settings in a temporary defaults suite. The clipboard double counts writes without accessing the system pasteboard. The empty-selection sentinel also counts reads so even a discarded clipboard lookup fails the test.
+
+The regression baseline overwrote the newer clipboard for all three automatic-copy routes. The tests cover changes during startup and recording, a fresh next session, explicit user copying, secure targets and disabled shortcut expansion. A simulated secure role cannot establish how every app reports its password fields. The cost of the extra Accessibility metadata checks still needs measurement during a dedicated interactive session.
