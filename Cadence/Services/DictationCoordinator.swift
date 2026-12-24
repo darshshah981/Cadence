@@ -36,11 +36,9 @@ enum CadenceError: LocalizedError {
 @MainActor
 final class DictationCoordinator {
     private enum PreviewTuning {
-        static let fallbackInterval: Duration = .milliseconds(1200)
-        static let pauseInterval: Duration = .milliseconds(250)
+        static let pauseInterval: Duration = .milliseconds(120)
         static let pauseThreshold: TimeInterval = 0.32
         static let activeSpeechThreshold = 0.045
-        static let fastFinalizeSpeechDuration: TimeInterval = 6.2
         static let holdHintCutoff = 3
     }
 
@@ -78,6 +76,9 @@ final class DictationCoordinator {
     private var transcriptionConfiguration = TranscriptionConfiguration()
     private var activeTriggerMode: DictationTriggerMode?
     private var stopTapDictationOnNextKeyPress = false
+    private var startingMode: DictationTriggerMode?
+    private var stoppedDuringStartup = false
+    private var audioStream: SpeechAudioStream?
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
     private var latestAudioLevel = 0.0
@@ -196,6 +197,14 @@ final class DictationCoordinator {
     }
 
     private func handleHotkeyPress(_ action: HotkeyAction) async {
+        if let startingMode, action != .scribe {
+            if startingMode == .tapToStartStop {
+                stoppedDuringStartup = true
+            } else if action == .tapToStartStop {
+                self.startingMode = .tapToStartStop
+            }
+            return
+        }
         switch action {
         case .holdToTalk:
             holdQuickTapGesture.reset()
@@ -232,7 +241,7 @@ final class DictationCoordinator {
             onScribeReleased?()
             return
         }
-        guard action == .holdToTalk, activeTriggerMode == .holdToTalk else { return }
+        guard action == .holdToTalk, (startingMode ?? activeTriggerMode) == .holdToTalk else { return }
         await finishDictationIfNeeded()
     }
 
@@ -259,6 +268,10 @@ final class DictationCoordinator {
         }
         guard action == .holdToTalk else { return }
         holdQuickTapGesture.reset()
+        if startingMode == .holdToTalk {
+            startingMode = .tapToStartStop
+            return
+        }
         switch state {
         case .idle, .error:
             await beginDictationIfPossible(triggerMode: .tapToStartStop)
@@ -291,6 +304,13 @@ final class DictationCoordinator {
             }
         }
 
+        guard startingMode == nil else { return }
+        startingMode = triggerMode
+        stoppedDuringStartup = false
+        defer {
+            startingMode = nil
+            stoppedDuringStartup = false
+        }
         do {
             invalidateTerminalHUD()
             clearActiveTargetCapture()
@@ -301,6 +321,7 @@ final class DictationCoordinator {
                 permissions = permissionsService.snapshot()
             }
 
+            guard !stoppedDuringStartup else { return }
             guard permissions.allRequiredGranted else {
                 analytics.track("dictation_blocked", properties: ["reason": "permissions"])
                 onPermissionsBlocked?()
@@ -311,6 +332,10 @@ final class DictationCoordinator {
 
             do {
                 let targetCapture = try await targetAuthority.capture(source: .dictation)
+                guard !stoppedDuringStartup else {
+                    releaseVoiceSessionLease()
+                    return
+                }
                 activeTargetCapture = targetCapture
                 activeTargetApplication = DictationTargetApplication(
                     bundleIdentifier: targetCapture.process.bundleIdentifier,
@@ -326,6 +351,10 @@ final class DictationCoordinator {
                 isClipboardOnlySession = true
             }
 
+            guard !stoppedDuringStartup else {
+                releaseVoiceSessionLease()
+                return
+            }
             activeTriggerMode = triggerMode
             let sessionID = Self.makeAnalyticsSessionID()
             activeSessionID = sessionID
@@ -346,34 +375,43 @@ final class DictationCoordinator {
             analytics.track("dictation_started", properties: sessionAnalyticsProperties(triggerMode: triggerMode))
 
             try await transcriptionEngine.startSession()
+            guard !stoppedDuringStartup else {
+                await transcriptionEngine.cancelSession()
+                releaseVoiceSessionLease()
+                activeSessionID = nil
+                activeTriggerMode = nil
+                activeTargetApplication = nil
+                isClipboardOnlySession = false
+                state = .idle
+                transitionToLogoIdle()
+                return
+            }
+            let recordingMode = startingMode ?? triggerMode
+            activeTriggerMode = recordingMode
+            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] chunk, level in
+                guard let self, self.state == .listening, self.activeSessionID == sessionID else { return }
+                self.latestAudioLevel = level
+                self.latestWaveformLevels = Self.updatedWaveformLevels(
+                    previous: self.latestWaveformLevels,
+                    samples: chunk.samples,
+                    sensitivity: self.waveformSensitivity
+                )
+                if level >= PreviewTuning.activeSpeechThreshold { self.lastSpeechTimestamp = Date() }
+                let mode = self.activeTriggerMode ?? triggerMode
+                self.publishHUD(
+                    visualState: .recording(triggerMode: mode, showsHint: self.shouldShowHoldHint(for: mode)),
+                    subtitle: self.latestPreview.composedText,
+                    level: level,
+                    waveformLevels: self.latestWaveformLevels,
+                    showsSubtitle: !self.latestPreview.composedText.isEmpty
+                )
+            }
+            audioStream = audio
             do {
-                try audioCaptureService.startCapture { [weak self] chunk, level in
-                    Task { @MainActor [weak self] in
-                        guard let self else { return }
-                        await transcriptionEngine.appendAudio(chunk)
-                        latestAudioLevel = level
-                        latestWaveformLevels = Self.updatedWaveformLevels(
-                            previous: latestWaveformLevels,
-                            samples: chunk.samples,
-                            sensitivity: waveformSensitivity
-                        )
-                        if level >= PreviewTuning.activeSpeechThreshold {
-                            lastSpeechTimestamp = Date()
-                        }
-                        guard state == .listening else { return }
-                        publishHUD(
-                            visualState: .recording(
-                                triggerMode: activeTriggerMode ?? triggerMode,
-                                showsHint: shouldShowHoldHint(for: activeTriggerMode ?? triggerMode)
-                            ),
-                            subtitle: latestPreview.composedText,
-                            level: level,
-                            waveformLevels: latestWaveformLevels,
-                            showsSubtitle: !latestPreview.composedText.isEmpty
-                        )
-                    }
-                }
+                try audio.start(audioCaptureService)
             } catch {
+                _ = await audio.close(cancel: true).value
+                audioStream = nil
                 analytics.track(
                     "audio_capture_failed",
                     properties: [
@@ -393,8 +431,8 @@ final class DictationCoordinator {
             startPreviewLoop()
             publishHUD(
                 visualState: .recording(
-                    triggerMode: triggerMode,
-                    showsHint: shouldShowHoldHint(for: triggerMode)
+                    triggerMode: recordingMode,
+                    showsHint: shouldShowHoldHint(for: recordingMode)
                 ),
                 subtitle: "",
                 level: 0.1,
@@ -427,6 +465,10 @@ final class DictationCoordinator {
     }
 
     private func finishDictationIfNeeded() async {
+        if startingMode != nil {
+            stoppedDuringStartup = true
+            return
+        }
         guard state == .listening else { return }
         activationFeedbackGate.handle(.stopped)
 
@@ -442,7 +484,6 @@ final class DictationCoordinator {
 
         let metrics = audioCaptureService.stopCapture()
         let releasePreview = latestPreview
-        let usedPreviewAsFinal = shouldUsePreviewAsFinal(releasePreview, metrics: metrics)
         let speechDuration = metrics.sampleRate > 0
             ? Double(metrics.speechFrameCount) / metrics.sampleRate
             : metrics.duration
@@ -451,42 +492,41 @@ final class DictationCoordinator {
         )
         stopPreviewLoop()
 
+        let ingestion = audioStream?.close(cancel: false)
+        audioStream = nil
         do {
+            guard await ingestion?.value == true else {
+                await transcriptionEngine.cancelSession()
+                throw SpeechAudioStream.Failure.overflow
+            }
             let correctedText: String
 
             let transcriptReadyStartedAt = Date()
-            if usedPreviewAsFinal {
-                dictationLogger.info("Cadence timing finalize using cached preview as final")
-                let previewText = releasePreview.composedText
-                    .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-                    .trimmingCharacters(in: .whitespacesAndNewlines)
-                correctedText = applyPostProcessing(to: previewText)
-                await transcriptionEngine.cancelSession()
-            } else {
-                if !(await transcriptionEngine.isPrepared()) {
-                    publishHUD(
-                        visualState: .preparingModel,
-                        subtitle: "The first setup can take a moment.",
-                        level: 0.35,
-                        waveformLevels: latestWaveformLevels,
-                        showsSubtitle: true
-                    )
-                } else {
-                    publishHUD(
-                        visualState: .transcribing,
-                        subtitle: "",
-                        level: 0.35,
-                        waveformLevels: latestWaveformLevels,
-                        showsSubtitle: false
-                    )
-                }
-                let engineStartedAt = Date()
-                let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
-                dictationLogger.info(
-                    "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
+            // Preview text is provisional. Only the engine can verify that
+            // its decoded audio includes every sample accepted through stop.
+            if !(await transcriptionEngine.isPrepared()) {
+                publishHUD(
+                    visualState: .preparingModel,
+                    subtitle: "The first setup can take a moment.",
+                    level: 0.35,
+                    waveformLevels: latestWaveformLevels,
+                    showsSubtitle: true
                 )
-                correctedText = applyPostProcessing(to: transcript.cleanedText)
+            } else {
+                publishHUD(
+                    visualState: .transcribing,
+                    subtitle: "",
+                    level: 0.35,
+                    waveformLevels: latestWaveformLevels,
+                    showsSubtitle: false
+                )
             }
+            let engineStartedAt = Date()
+            let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
+            dictationLogger.info(
+                "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
+            )
+            correctedText = applyPostProcessing(to: transcript.cleanedText)
             let personalizedText = ShortcutExpansionService.expand(
                 correctedText,
                 bundleIdentifier: activeTargetApplication?.bundleIdentifier,
@@ -590,7 +630,7 @@ final class DictationCoordinator {
                     "model": .string(transcriptionConfiguration.model.rawValue),
                     "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
                     "preset": .string(DictationQualityPreset.matching(transcriptionConfiguration).rawValue),
-                    "previewUsedAsFinal": .bool(usedPreviewAsFinal),
+                    "previewUsedAsFinal": .bool(transcript.reusedPreview),
                     "livePreviewEnabled": .bool(transcriptionConfiguration.livePreviewEnabled),
                     "appAwarePolishingEnabled": .bool(transcriptionConfiguration.appAwarePolishingEnabled),
                     "appAwarePolishProfile": .string(polishResult.profile.rawValue)
@@ -723,27 +763,27 @@ final class DictationCoordinator {
         lastPreviewTimestamp = .distantPast
         onPreviewTranscript?(latestPreview)
 
+        guard transcriptionConfiguration.livePreviewEnabled else { return }
         previewTask = Task { [weak self] in
-            guard let self else { return }
-
             while !Task.isCancelled {
-                let recentlyPaused = Date().timeIntervalSince(self.lastSpeechTimestamp) >= PreviewTuning.pauseThreshold
-                try? await Task.sleep(for: recentlyPaused ? PreviewTuning.pauseInterval : PreviewTuning.fallbackInterval)
-                guard !Task.isCancelled else { break }
-                guard self.state == .listening else { continue }
-
+                try? await Task.sleep(for: PreviewTuning.pauseInterval)
+                guard let self, !Task.isCancelled, self.state == .listening,
+                      self.activeSessionID == previewSessionID,
+                      self.transcriptionConfiguration.livePreviewEnabled else { return }
                 let now = Date()
-                let shouldPollForPause = now.timeIntervalSince(self.lastSpeechTimestamp) >= PreviewTuning.pauseThreshold
-                let shouldPollForCadence = now.timeIntervalSince(self.lastPreviewTimestamp) >= 1.0
-                guard shouldPollForPause || shouldPollForCadence else { continue }
-
+                let lastSpeech = self.lastSpeechTimestamp
+                guard lastSpeech > self.lastPreviewTimestamp,
+                      now.timeIntervalSince(lastSpeech) >= PreviewTuning.pauseThreshold,
+                      now.timeIntervalSince(self.lastPreviewTimestamp) >= 1 else { continue }
+                self.lastPreviewTimestamp = now
                 if let preview = await self.transcriptionEngine.previewTranscript() {
                     guard !Task.isCancelled,
                           self.state == .listening,
-                          self.activeSessionID == previewSessionID else {
+                          self.activeSessionID == previewSessionID,
+                          self.lastSpeechTimestamp == lastSpeech,
+                          self.transcriptionConfiguration.livePreviewEnabled else {
                         continue
                     }
-                    self.lastPreviewTimestamp = now
                     let correctedPreview = PreviewTranscript(
                         confirmedText: self.applyPostProcessing(to: preview.confirmedText),
                         unconfirmedText: self.applyPostProcessing(to: preview.unconfirmedText)
@@ -782,21 +822,6 @@ final class DictationCoordinator {
         latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
         latestWaveformLevels = Array(repeating: 0, count: 16)
         onPreviewTranscript?(latestPreview)
-    }
-
-    private func shouldUsePreviewAsFinal(_ preview: PreviewTranscript, metrics: AudioCaptureSessionMetrics) -> Bool {
-        let text = preview.composedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return false }
-
-        let speechDuration = metrics.sampleRate > 0
-            ? Double(metrics.speechFrameCount) / metrics.sampleRate
-            : metrics.duration
-        guard speechDuration <= PreviewTuning.fastFinalizeSpeechDuration else {
-            return false
-        }
-
-        let wordCount = text.split(whereSeparator: \.isWhitespace).count
-        return wordCount >= 2 || text.count >= 12
     }
 
     private func applyPostProcessing(to text: String) -> String {
@@ -885,10 +910,13 @@ final class DictationCoordinator {
         guard activeTriggerMode == .tapToStartStop else { return }
         guard state == .listening else { return }
         activationFeedbackGate.handle(.cancelled)
-
+        state = .finalizing
         let metrics = audioCaptureService.stopCapture()
         stopPreviewLoop()
+        _ = await audioStream?.close(cancel: true).value
+        audioStream = nil
         await transcriptionEngine.cancelSession()
+        releaseVoiceSessionLease()
         analytics.track(
             "dictation_cancelled",
             properties: [
@@ -974,6 +1002,9 @@ final class DictationCoordinator {
         if message.contains("transcription backend unavailable") ||
             message.contains("loading transcription backend") {
             return "Getting speech recognition ready…"
+        }
+        if message.contains("audio capture fell behind") {
+            return "Audio was interrupted — record again"
         }
         if message.contains("microphone") {
             return "Microphone access is needed"

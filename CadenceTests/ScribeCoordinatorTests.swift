@@ -5,6 +5,19 @@ import Testing
 @MainActor
 struct ScribeCoordinatorTests {
     @Test
+    func overloadedComposeCaptureNeverDispatchesPartialSpeech() async throws {
+        let provider = CapturingScribeProvider(resultText: "Must not run")
+        let fixture = ScribeCoordinatorFixture(provider: provider)
+        fixture.audio.chunkCount = 512
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.coordinator.failure == .transcription)
+        #expect(fixture.coordinator.reviewedResult == nil)
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
     func confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -4287,13 +4300,16 @@ private final class StubScribeContextService: ScribeContextServing {
 }
 
 private final class StubAudioCaptureService: AudioCaptureServing {
+    var chunkCount = 1
     private(set) var isCapturing = false
     private(set) var startCount = 0
 
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
         startCount += 1
         isCapturing = true
-        chunkHandler(AudioChunk(samples: [0.1], frameCount: 1, sampleRate: 16_000), 0.1)
+        for _ in 0..<chunkCount {
+            chunkHandler(AudioChunk(samples: [0.1], frameCount: 1, sampleRate: 16_000), 0.1)
+        }
     }
 
     func stopCapture() -> AudioCaptureSessionMetrics {

@@ -6,11 +6,6 @@ private let scribeLogger = Logger(
     category: "Scribe"
 )
 
-private struct ScribeCapturedAudio: Sendable {
-    let chunk: AudioChunk
-    let level: Double
-}
-
 private final class ScribeGenerationRace: @unchecked Sendable {
     private let lock = NSLock()
     private var continuation: CheckedContinuation<ScribeResult, Error>?
@@ -290,8 +285,7 @@ final class ScribeCoordinator {
     private var insertionCompleted = false
     private var insertionAttemptID: UUID?
     private(set) var insertionOutcomeUncertain = false
-    private var audioContinuation: AsyncStream<ScribeCapturedAudio>.Continuation?
-    private var audioIngestionTask: Task<Void, Never>?
+    private var audioStream: SpeechAudioStream?
     private var isStarting = false
     var onTargetPin: ((ApplicationTargetCapture, String?) -> Void)?
     var onTargetClear: ((UUID) -> Void)?
@@ -538,22 +532,12 @@ final class ScribeCoordinator {
             )
             try await transcriptionEngine.startSession()
             guard beginGeneration == generation else { throw CancellationError() }
-            let (stream, continuation) = AsyncStream.makeStream(
-                of: ScribeCapturedAudio.self,
-                bufferingPolicy: .bufferingOldest(256)
-            )
-            audioContinuation = continuation
-            audioIngestionTask = Task { [weak self, transcriptionEngine] in
-                for await capturedAudio in stream {
-                    guard let self, !Task.isCancelled else { return }
-                    self.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
-                    await transcriptionEngine.appendAudio(capturedAudio.chunk)
-                    self.onAudioLevel?(capturedAudio.level)
-                }
+            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
+                self?.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
+                self?.onAudioLevel?(level)
             }
-            try audioCaptureService.startCapture { [continuation] chunk, level in
-                continuation.yield(ScribeCapturedAudio(chunk: chunk, level: level))
-            }
+            audioStream = audio
+            try audio.start(audioCaptureService)
             state = .listening(requestID: requestID)
             performanceRecorder?.mark(.listening, actionID: requestID)
             // Style lookup happens after audio is live and is frozen for this
@@ -603,10 +587,14 @@ final class ScribeCoordinator {
         let runGeneration = generation
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
-        await finishAudioIngestion(cancel: false)
+        let complete = await finishAudioIngestion(cancel: false)
         guard runGeneration == generation else { return }
 
         do {
+            guard complete else {
+                await transcriptionEngine.cancelSession()
+                throw SpeechAudioStream.Failure.overflow
+            }
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
                 .cleanedText
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1198,20 +1186,11 @@ final class ScribeCoordinator {
             }
             // The engine can suspend while the saved document changes.
             guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
-            let (stream, continuation) = AsyncStream.makeStream(
-                of: ScribeCapturedAudio.self, bufferingPolicy: .bufferingOldest(256)
-            )
-            audioContinuation = continuation
-            audioIngestionTask = Task { [weak self, transcriptionEngine] in
-                for await capturedAudio in stream {
-                    guard let self, !Task.isCancelled else { return }
-                    await transcriptionEngine.appendAudio(capturedAudio.chunk)
-                    self.onAudioLevel?(capturedAudio.level)
-                }
+            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
+                self?.onAudioLevel?(level)
             }
-            try audioCaptureService.startCapture { [continuation] chunk, level in
-                continuation.yield(ScribeCapturedAudio(chunk: chunk, level: level))
-            }
+            audioStream = audio
+            try audio.start(audioCaptureService)
             state = .listening(requestID: session.origin.actionID)
         } catch {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { throw error }
@@ -1267,9 +1246,13 @@ final class ScribeCoordinator {
         let requestID = action.session.origin.actionID
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
-        await finishAudioIngestion(cancel: false)
+        let complete = await finishAudioIngestion(cancel: false)
         guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
         do {
+            guard complete else {
+                await transcriptionEngine.cancelSession()
+                throw SpeechAudioStream.Failure.overflow
+            }
             let instruction = try await transcriptionEngine.finishSession(metrics: metrics)
                 .cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
             guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
@@ -2247,14 +2230,11 @@ final class ScribeCoordinator {
         // this lease until its own ingestion and engine have drained.
         if isRefining, let lease = voiceLease {
             if case .listening = state { _ = audioCaptureService.stopCapture() }
-            audioContinuation?.finish()
-            audioContinuation = nil
-            let ingestion = audioIngestionTask
-            ingestion?.cancel()
-            audioIngestionTask = nil
+            let ingestion = audioStream?.close(cancel: true)
+            audioStream = nil
             voiceLease = nil
             Task { [transcriptionEngine, sessionArbiter] in
-                await ingestion?.value
+                _ = await ingestion?.value
                 await transcriptionEngine.cancelSession()
                 sessionArbiter.release(lease)
             }
@@ -2276,14 +2256,11 @@ final class ScribeCoordinator {
         state = .failed(requestID: actionID, error: .unavailable)
     }
 
-    private func finishAudioIngestion(cancel: Bool) async {
-        audioContinuation?.finish()
-        audioContinuation = nil
-        if cancel {
-            audioIngestionTask?.cancel()
-        }
-        await audioIngestionTask?.value
-        audioIngestionTask = nil
+    @discardableResult
+    private func finishAudioIngestion(cancel: Bool) async -> Bool {
+        let task = audioStream?.close(cancel: cancel)
+        audioStream = nil
+        return await task?.value ?? false
     }
 
     private var isTerminalState: Bool {

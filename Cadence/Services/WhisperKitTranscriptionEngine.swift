@@ -15,8 +15,24 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var pipeline: WhisperKit?
     private var loadedModelName: String?
     private var prepareTask: Task<WhisperKit, Error>?
+    private var preparationID = UUID()
     private var preparingModelName: String?
     private var samples = [Float]()
+    private var sessionID = UUID()
+    private struct EarlyDecode {
+        let id = UUID()
+        let audio: [Float]
+        let configuration: TranscriptionConfiguration
+        let task: Task<String, Error>
+    }
+    private var earlyDecode: EarlyDecode?
+    private var decoderBusy = false
+    private var decoderWaiters: [CheckedContinuation<Void, Never>] = []
+    private let injectedDecode: (@Sendable ([Float]) async throws -> String)?
+
+    init(decode: (@Sendable ([Float]) async throws -> String)? = nil) {
+        injectedDecode = decode
+    }
 
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
         let nextModelName = Self.modelName(for: configuration.model)
@@ -26,6 +42,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         if let preparingModelName, preparingModelName != nextModelName {
+            preparationID = UUID()
             prepareTask?.cancel()
             prepareTask = nil
             self.preparingModelName = nil
@@ -35,75 +52,90 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func isPrepared() async -> Bool {
-        pipeline != nil && loadedModelName == Self.modelName(for: configuration.model)
+        injectedDecode != nil || (pipeline != nil && loadedModelName == Self.modelName(for: configuration.model))
     }
 
     func prepare() async throws {
+        guard injectedDecode == nil else { return }
         let modelName = Self.modelName(for: configuration.model)
         if pipeline != nil, loadedModelName == modelName {
             return
         }
 
         if let prepareTask, preparingModelName == modelName {
-            pipeline = try await prepareTask.value
+            let owner = preparationID
+            let prepared = try await prepareTask.value
+            guard owner == preparationID else { throw CancellationError() }
+            pipeline = prepared
             loadedModelName = modelName
             return
         }
 
         let startedAt = Date()
         let downloadBase = try Self.modelStoreDirectory()
-        whisperKitLogger.info(
-            "Cadence timing whisperKitPrepare start model=\(modelName, privacy: .public) store=\(downloadBase.path, privacy: .public)"
-        )
-        let config = WhisperKitConfig(
-            model: modelName,
-            downloadBase: downloadBase,
-            computeOptions: ModelComputeOptions(),
-            verbose: false,
-            logLevel: .error,
-            prewarm: false,
-            load: true,
-            download: true,
-            useBackgroundDownloadSession: false
-        )
-
+        let local = Self.cachedModelFolder(for: configuration.model, in: downloadBase)
+        let owner = UUID()
+        preparationID = owner
         let task = Task {
-            let newPipeline: WhisperKit
-            do {
-                newPipeline = try await WhisperKit(config)
-            } catch {
-                whisperKitLogger.error(
-                    "Cadence timing whisperKitPrepare failed model=\(modelName, privacy: .public) elapsed=\(Self.formatSeconds(Date().timeIntervalSince(startedAt)), privacy: .public)s error=\(String(describing: error), privacy: .public)"
-                )
-                throw error
+            func load(from folder: URL?) async throws -> WhisperKit {
+                try Task.checkCancellation()
+                return try await WhisperKit(WhisperKitConfig(
+                    model: modelName,
+                    downloadBase: downloadBase,
+                    modelFolder: folder?.path,
+                    computeOptions: ModelComputeOptions(),
+                    verbose: false,
+                    logLevel: .error,
+                    prewarm: false,
+                    load: true,
+                    download: folder == nil,
+                    useBackgroundDownloadSession: false
+                ))
             }
-
-            whisperKitLogger.info(
-                "Cadence timing whisperKitPrepare model=\(modelName, privacy: .public) elapsed=\(Self.formatSeconds(Date().timeIntervalSince(startedAt)), privacy: .public)s folder=\(newPipeline.modelFolder?.path ?? "unknown", privacy: .public)"
-            )
-            return newPipeline
+            if let local {
+                do { return try await load(from: local) }
+                catch is CancellationError { throw CancellationError() }
+                catch {
+                    // A cache can be corrupt even when all payloads exist.
+                    whisperKitLogger.error("WhisperKit local load failed, retrying standard setup")
+                }
+            }
+            return try await load(from: nil)
         }
-
         prepareTask = task
         preparingModelName = modelName
         defer {
-            if preparingModelName == modelName {
+            if preparationID == owner {
                 prepareTask = nil
                 preparingModelName = nil
             }
         }
+        let prepared = try await task.value
+        guard owner == preparationID else { throw CancellationError() }
+        pipeline = prepared
+        loadedModelName = modelName
+        whisperKitLogger.info(
+            "Cadence timing whisperKitPrepare model=\(modelName, privacy: .public) elapsed=\(Self.formatSeconds(Date().timeIntervalSince(startedAt)), privacy: .public)s"
+        )
+    }
 
-        do {
-            let newPipeline = try await task.value
-            pipeline = newPipeline
-            loadedModelName = modelName
-        } catch {
-            throw error
+    static func cachedModelFolder(for model: WhisperModelOption, in root: URL) -> URL? {
+        let folder = root.appendingPathComponent("models/argmaxinc/whisperkit-coreml")
+            .appendingPathComponent(modelName(for: model))
+        let files = ["config.json", "generation_config.json"] +
+            ["AudioEncoder", "TextDecoder", "MelSpectrogram"].flatMap {
+                ["\($0).mlmodelc/coremldata.bin", "\($0).mlmodelc/weights/weight.bin"]
+            }
+        for file in files {
+            let url = folder.appendingPathComponent(file)
+            guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey, .isReadableKey]),
+                  values.isRegularFile == true, values.isReadable == true, (values.fileSize ?? 0) > 0 else { return nil }
         }
+        return folder
     }
 
     func startSession() async throws {
-        samples.removeAll(keepingCapacity: true)
+        await cancelSession()
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
@@ -111,22 +143,74 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func previewTranscript() async -> PreviewTranscript? {
-        nil
+        // Never start a model download or repeatedly decode an unbounded
+        // recording for an optional preview. Decode only on a warm pipeline.
+        guard configuration.livePreviewEnabled, (8_000...192_000).contains(samples.count),
+              injectedDecode != nil || pipeline != nil, !Task.isCancelled else { return nil }
+        let audio = TranscriptionAudioPreprocessor.preprocess(samples, configuration: configuration)
+        guard !audio.isEmpty else { return nil }
+        let owner = sessionID
+        let candidate: EarlyDecode
+        if let existing = earlyDecode, existing.configuration == configuration, existing.audio == audio {
+            candidate = existing
+        } else {
+            let settings = configuration
+            let previous = earlyDecode?.task
+            previous?.cancel()
+            let task = Task { [weak self] () throws -> String in
+                // WhisperKit owns mutable decode state. Never overlap passes.
+                _ = await previous?.result
+                try Task.checkCancellation()
+                guard let self else { throw CancellationError() }
+                return try await self.decode(audio, settings: settings)
+            }
+            candidate = EarlyDecode(audio: audio, configuration: settings, task: task)
+            earlyDecode = candidate
+        }
+        guard let text = try? await candidate.task.value, !text.isEmpty,
+              !Task.isCancelled, sessionID == owner, earlyDecode?.id == candidate.id,
+              configuration == candidate.configuration else { return nil }
+        return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
+    }
+
+    private func decode(_ audio: [Float], settings: TranscriptionConfiguration) async throws -> String {
+        // Actors can accept a new session while the previous model call is
+        // suspended. Only one pass may touch the mutable decoder at a time.
+        let owner = sessionID
+        if decoderBusy {
+            await withCheckedContinuation { decoderWaiters.append($0) }
+        } else {
+            decoderBusy = true
+        }
+        defer {
+            if decoderWaiters.isEmpty { decoderBusy = false }
+            else { decoderWaiters.removeFirst().resume() }
+        }
+        try Task.checkCancellation()
+        guard owner == sessionID, settings == configuration else { throw CancellationError() }
+        if let injectedDecode { return try await injectedDecode(audio) }
+        guard let pipeline, loadedModelName == Self.modelName(for: settings.model) else {
+            throw WhisperEngineError.contextInitializationFailed
+        }
+        let options = Self.decodeOptions(for: settings, sampleCount: audio.count)
+        let results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+        return results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        let owner = sessionID
+        let candidate = earlyDecode
+        earlyDecode = nil
+        defer {
+            if sessionID == owner { samples.removeAll(keepingCapacity: true) }
+        }
         guard !samples.isEmpty, metrics.speechDetected else {
+            candidate?.task.cancel()
+            _ = await candidate?.task.result
             throw WhisperEngineError.emptyAudio
         }
-
-        if pipeline == nil {
-            try await prepare()
-        }
-
-        guard let pipeline else {
-            throw WhisperEngineError.contextInitializationFailed
-        }
-
+        if !(await isPrepared()) { try await prepare() }
+        guard sessionID == owner else { throw CancellationError() }
         let finishStartedAt = Date()
         let inputSampleCount = samples.count
         let speechDuration = metrics.sampleRate > 0
@@ -141,17 +225,26 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         let decodeStartedAt = Date()
-        let options = Self.decodeOptions(for: configuration, sampleCount: processedSamples.count)
-        let results = try await pipeline.transcribe(
-            audioArray: processedSamples,
-            decodeOptions: options
-        )
+        // Reuse requires equality of the complete decoder input, including
+        // normalization and trim padding. Even one extra spoken frame forces
+        // a fresh pass. A failed preview never prevents the normal final pass.
+        let text: String
+        let reused: Bool
+        let settings = configuration
+        if let candidate, candidate.configuration == settings, settings.livePreviewEnabled,
+           candidate.audio == processedSamples,
+           let result = try? await candidate.task.value, !result.isEmpty {
+            text = result
+            reused = true
+        } else {
+            candidate?.task.cancel()
+            _ = await candidate?.task.result
+            guard sessionID == owner else { throw CancellationError() }
+            text = try await decode(processedSamples, settings: settings)
+            reused = false
+        }
+        guard sessionID == owner, configuration == settings else { throw CancellationError() }
         let decodeElapsed = Date().timeIntervalSince(decodeStartedAt)
-
-        let text = results
-            .map(\.text)
-            .joined(separator: " ")
-            .trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard !text.isEmpty else {
             whisperKitLogger.error(
@@ -161,16 +254,20 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         let cleaned = Self.normalizeWhitespace(in: text)
-        samples.removeAll(keepingCapacity: true)
         whisperKitLogger.info(
             "Cadence timing whisperKitFinal audio=\(Self.formatSeconds(metrics.duration), privacy: .public)s speech=\(Self.formatSeconds(speechDuration), privacy: .public)s samples=\(inputSampleCount, privacy: .public) processed=\(processedSamples.count, privacy: .public) preprocess=\(Self.formatSeconds(preprocessElapsed), privacy: .public)s decode=\(Self.formatSeconds(decodeElapsed), privacy: .public)s total=\(Self.formatSeconds(Date().timeIntervalSince(finishStartedAt)), privacy: .public)s model=\(Self.modelName(for: self.configuration.model), privacy: .public) mode=\(self.configuration.decodingMode.rawValue, privacy: .public)"
         )
 
-        return FinalTranscript(rawText: text, cleanedText: cleaned, duration: metrics.duration)
+        return FinalTranscript(rawText: text, cleanedText: cleaned, duration: metrics.duration, reusedPreview: reused)
     }
 
     func cancelSession() async {
+        sessionID = UUID()
+        let previous = earlyDecode?.task
+        earlyDecode = nil
+        previous?.cancel()
         samples.removeAll(keepingCapacity: true)
+        _ = await previous?.result
     }
 
     func statusSummary() async -> String {

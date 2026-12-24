@@ -1,0 +1,80 @@
+import Foundation
+@testable import Cadence
+
+/// Measures decoder work around a simulated release. Uses only generated audio.
+@main
+struct DictationPauseProbe {
+    static func main() async {
+        do { try await run() }
+        catch {
+            print("Pause probe failed: \(type(of: error))")
+            exit(1)
+        }
+    }
+
+    static func run() async throws {
+        let directory = URL(fileURLWithPath: CommandLine.arguments[1])
+        guard let count = Int(CommandLine.arguments[2]), (1...1000).contains(count) else { exit(2) }
+        func samples(_ file: String) throws -> [Float] {
+            try Data(contentsOf: directory.appendingPathComponent(file)).withUnsafeBytes {
+                $0.bindMemory(to: Int16.self).map { Float($0) / 32768 }
+            }
+        }
+        let first = try samples("start.pcm") + [Float](repeating: 0, count: 8_000)
+        let last = try samples("end.pcm")
+        let engine = WhisperKitTranscriptionEngine()
+        let clock = ContinuousClock()
+        func milliseconds(since start: ContinuousClock.Instant) -> Double {
+            let elapsed = start.duration(to: clock.now).components
+            return Double(elapsed.seconds) * 1_000 + Double(elapsed.attoseconds) / 1e15
+        }
+        let load = clock.now
+        try await engine.prepare()
+        print("prepare_ms=\(milliseconds(since: load)) first_seconds=\(Double(first.count) / 16_000)")
+        func trial(early: Bool, correction: Bool) async throws -> (FinalTranscript, Double, Double) {
+            try await engine.updateConfiguration(.init(livePreviewEnabled: early))
+            try await engine.startSession()
+            await engine.appendAudio(.init(samples: first, frameCount: first.count, sampleRate: 16_000))
+            let start = clock.now
+            if early { _ = await engine.previewTranscript() }
+            let tail = correction ? last : Array(repeating: Float.zero, count: 1_600)
+            await engine.appendAudio(.init(samples: tail, frameCount: tail.count, sampleRate: 16_000))
+            let frames = first.count + tail.count
+            let release = clock.now
+            let result = try await engine.finishSession(metrics: .init(
+                duration: Double(frames) / 16_000, frameCount: frames, sampleRate: 16_000,
+                speechDetected: true, speechFrameCount: frames - 8_000, peakLevel: 0.5
+            ))
+            return (result, milliseconds(since: release), milliseconds(since: start))
+        }
+        var mismatches = 0
+        for correction in [false, true] {
+            var timings = [[Double](), [Double]()]
+            var total = timings
+            var hits = 0
+            for round in 0...count {
+                var pair = [String]()
+                for index in [round % 2, 1 - round % 2] {
+                    let (result, elapsed, work) = try await trial(early: index == 1, correction: correction)
+                    pair.append(result.cleanedText)
+                    if round == 0 {
+                        print("warmup correction=\(correction) early=\(index) release_ms=\(elapsed) synthetic=\(result.cleanedText)")
+                    } else {
+                        timings[index].append(elapsed)
+                        total[index].append(work)
+                        if result.reusedPreview { hits += 1 }
+                    }
+                }
+                if pair[0] != pair[1] || (correction && !pair[0].lowercased().contains("friday")) { mismatches += 1 }
+            }
+            for index in 0...1 {
+                let sorted = timings[index].sorted()
+                let p95 = Int(ceil(Double(count) * 0.95)) - 1
+                print("correction=\(correction) early=\(index) n=\(count) release_p50_ms=\(sorted[(count-1)/2]) release_p95_ms=\(sorted[p95]) total_p95_ms=\(total[index].sorted()[p95])")
+            }
+            print("early_hits=\(hits) mismatches=\(mismatches)")
+            if hits != (correction ? 0 : count) { mismatches += 1 }
+        }
+        if mismatches > 0 { exit(1) }
+    }
+}

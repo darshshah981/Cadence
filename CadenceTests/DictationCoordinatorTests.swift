@@ -4,6 +4,92 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test
+    func provisionalPreviewCannotReplaceTheFinalCorrection() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Meet on Friday.")
+        var config = TranscriptionConfiguration()
+        config.livePreviewEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.engine.preview = PreviewTranscript(confirmedText: "", unconfirmedText: "Meet on Thursday.")
+        var displayed = false
+        fixture.coordinator.onPreviewTranscript = { if $0.composedText == "Meet on Thursday." { displayed = true } }
+        await fixture.coordinator.startDictation()
+        fixture.audio.emit(1)
+        let deadline = ContinuousClock.now + .seconds(3)
+        while !displayed, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(20)) }
+        #expect(displayed)
+        fixture.audio.emit(2)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [1, 2])
+        #expect(fixture.insertion.values.first?.contains("Friday") == true)
+    }
+
+    @Test
+    func promotingAStartingHoldToToggleKeepsTheMicrophoneLiveThroughRelease() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation(triggerMode: .holdToTalk) }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        fixture.hotkey.onPress?(.tapToStartStop)
+        for _ in 0..<20 { await Task.yield() }
+        fixture.hotkey.onRelease?(.holdToTalk)
+        for _ in 0..<20 { await Task.yield() }
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.arbiter.activeKind == .dictation)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func releaseDrainsEveryAudioChunkInOrderAndRejectsStaleCallbacks() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation()
+        let oldCapture = try #require(fixture.audio.handler)
+        for index in 0..<32 { fixture.audio.emit(Float(index)) }
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == (0..<32).map(Float.init))
+
+        await fixture.coordinator.startDictation()
+        oldCapture(.init(samples: [-1], frameCount: 1, sampleRate: 16_000), 0.1)
+        fixture.audio.emit(42)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [42])
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func overloadedCaptureCannotInsertATruncatedTranscript() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation()
+        for index in 0..<512 { fixture.audio.emit(Float(index)) }
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.isEmpty)
+        #expect(fixture.engine.cancelCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        await fixture.coordinator.startDictation()
+        fixture.audio.emit(17)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [17])
+        #expect(fixture.insertion.values.count == 1)
+    }
+
+    @Test
+    func releaseDuringEngineStartupDoesNotLeaveTheMicrophoneRunning() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation(triggerMode: .holdToTalk) }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        await fixture.coordinator.finishDictation()
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        #expect(fixture.audio.startCount == 0)
+        #expect(fixture.engine.cancelCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.values.isEmpty)
+    }
+
     @Test(arguments: [WhisperEngineError.emptyAudio, .noTranscript])
     func silenceErrorsConsistentlyShowNoSpeech(_ error: WhisperEngineError) async {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
@@ -510,7 +596,14 @@ private final class DictationPermissionsFake: DictationPermissionsServing {
 private final class DictationAudioFake: AudioCaptureServing {
     private(set) var startCount = 0
     private(set) var stopCount = 0
-    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws { startCount += 1 }
+    var handler: (@Sendable (AudioChunk, Double) -> Void)?
+    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        startCount += 1
+        handler = chunkHandler
+    }
+    func emit(_ sample: Float) {
+        handler?(.init(samples: [sample], frameCount: 1, sampleRate: 16_000), 0.1)
+    }
     func stopCapture() -> AudioCaptureSessionMetrics {
         stopCount += 1
         return .init(duration: 1, frameCount: 16_000, sampleRate: 16_000, speechDetected: true, speechFrameCount: 16_000, peakLevel: 0.5)
@@ -524,14 +617,28 @@ private final class DictationEngineFake: TranscriptionEngine {
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
     func isPrepared() async -> Bool { true }
     func prepare() async throws {}
-    func startSession() async throws { startCount += 1 }
-    func appendAudio(_ chunk: AudioChunk) async {}
-    func previewTranscript() async -> PreviewTranscript? { nil }
+    var suspendStart = false
+    var startContinuation: CheckedContinuation<Void, Never>?
+    var samples: [Float] = []
+    var finishedSamples: [Float] = []
+    var cancelCount = 0
+    func startSession() async throws {
+        startCount += 1
+        samples = []
+        if suspendStart { await withCheckedContinuation { startContinuation = $0 } }
+    }
+    func appendAudio(_ chunk: AudioChunk) async {
+        await Task.yield()
+        samples.append(contentsOf: chunk.samples)
+    }
+    var preview: PreviewTranscript?
+    func previewTranscript() async -> PreviewTranscript? { preview }
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        finishedSamples = samples
         if let failure { throw failure }
         return .init(rawText: transcript, cleanedText: transcript, duration: 1)
     }
-    func cancelSession() async {}
+    func cancelSession() async { cancelCount += 1 }
     func statusSummary() async -> String { "ready" }
 }
 
@@ -583,4 +690,153 @@ private final class DictationFeedbackFake: FeedbackServing {
     private(set) var completionCount = 0
     func playActivationSound() {}
     func playCompletionSound() { completionCount += 1 }
+}
+
+struct DictationEarlyDecodeTests {
+    @Test
+    func cachedModelRequiresCompleteSelectedPayload() throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let folder = root.appendingPathComponent("models/argmaxinc/whisperkit-coreml/openai_whisper-base.en")
+        func cached(_ model: WhisperModelOption) -> URL? {
+            WhisperKitTranscriptionEngine.cachedModelFolder(for: model, in: root)
+        }
+        #expect(cached(.baseEnglish) == nil)
+        for component in ["AudioEncoder", "TextDecoder", "MelSpectrogram"] {
+            let compiled = folder.appendingPathComponent("\(component).mlmodelc")
+            let weights = compiled.appendingPathComponent("weights")
+            try FileManager.default.createDirectory(at: weights, withIntermediateDirectories: true)
+            try Data([1]).write(to: weights.appendingPathComponent("weight.bin"))
+            try Data([1]).write(to: compiled.appendingPathComponent("coremldata.bin"))
+        }
+        try Data([1]).write(to: folder.appendingPathComponent("config.json"))
+        let generation = folder.appendingPathComponent("generation_config.json")
+        try Data().write(to: generation)
+        #expect(cached(.baseEnglish) == nil)
+        try Data([1]).write(to: generation)
+        #expect(cached(.baseEnglish)?.path == folder.path)
+        #expect(cached(.tinyEnglish) == nil)
+        try FileManager.default.removeItem(at: folder.appendingPathComponent("TextDecoder.mlmodelc/weights/weight.bin"))
+        #expect(cached(.baseEnglish) == nil)
+    }
+
+    private let metrics = AudioCaptureSessionMetrics(
+        duration: 1, frameCount: 16_000, sampleRate: 16_000, speechDetected: true,
+        speechFrameCount: 12_000, peakLevel: 0.5
+    )
+    private let speech = AudioChunk(
+        samples: Array(repeating: 0.4, count: 12_000) + Array(repeating: 0, count: 4_000),
+        frameCount: 16_000, sampleRate: 16_000
+    )
+
+    @Test
+    func identicalDecoderInputReusesWorkEvenWithExtraTrailingSilence() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        #expect(await engine.previewTranscript()?.unconfirmedText == "Early draft")
+        await engine.appendAudio(.init(samples: Array(repeating: 0, count: 800), frameCount: 800, sampleRate: 16_000))
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(result.reusedPreview)
+        #expect(result.cleanedText == "Early draft")
+        #expect(await spy.count == 1)
+    }
+
+    @Test
+    func newSpeechOrChangedConfigurationForcesAFullPass() async throws {
+        for changesAudio in [true, false] {
+            let spy = DecodeSpy()
+            let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+            try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+            try await engine.startSession()
+            await engine.appendAudio(speech)
+            #expect(await engine.previewTranscript() != nil)
+            if changesAudio {
+                await engine.appendAudio(.init(samples: Array(repeating: 0.8, count: 320), frameCount: 320, sampleRate: 16_000))
+            } else {
+                try await engine.updateConfiguration(.init(decodingMode: .beamSearch, livePreviewEnabled: true))
+            }
+            let result = try await engine.finishSession(metrics: metrics)
+            #expect(!result.reusedPreview)
+            #expect(result.cleanedText == "Final correction")
+            #expect(await spy.count == 2)
+        }
+    }
+
+    @Test
+    func disabledPreviewAndCancelledSessionsDoNotReuseSpeech() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        #expect(await engine.previewTranscript() == nil)
+        #expect(await spy.count == 0)
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        #expect(await engine.previewTranscript() != nil)
+        await engine.cancelSession()
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(!result.reusedPreview)
+        #expect(result.cleanedText == "Final correction")
+    }
+
+    @Test
+    func failedEarlyPassStillUsesTheNormalFinalPath() async throws {
+        let spy = DecodeSpy(failFirst: true)
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        #expect(await engine.previewTranscript() == nil)
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(!result.reusedPreview)
+        #expect(result.cleanedText == "Final correction")
+    }
+
+    @Test
+    func replacingAnInFlightFinalNeverOverlapsDecoderWork() async throws {
+        let spy = SlowDecoder()
+        let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        let first = Task { try await engine.finishSession(metrics: metrics) }
+        while await spy.started == 0 { await Task.yield() }
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        let next = try await engine.finishSession(metrics: metrics)
+        #expect(next.cleanedText == "Second")
+        #expect(await spy.maximum == 1)
+        await #expect(throws: CancellationError.self) { try await first.value }
+    }
+
+    private actor SlowDecoder {
+        var started = 0
+        var maximum = 0
+        var active = 0
+        func decode(_ samples: [Float]) async throws -> String {
+            started += 1
+            active += 1
+            defer { active -= 1 }
+            maximum = max(maximum, active)
+            if started == 1 {
+                try await Task.sleep(for: .milliseconds(150))
+                return "First"
+            }
+            return "Second"
+        }
+    }
+
+    private actor DecodeSpy {
+        private(set) var count = 0
+        let failFirst: Bool
+        init(failFirst: Bool = false) { self.failFirst = failFirst }
+        func decode(_ samples: [Float]) throws -> String {
+            count += 1
+            if failFirst && count == 1 { throw WhisperEngineError.noTranscript }
+            return count == 1 ? "Early draft" : "Final correction"
+        }
+    }
 }

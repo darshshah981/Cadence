@@ -594,6 +594,7 @@ struct FinalTranscript: Sendable, Equatable {
     let rawText: String
     let cleanedText: String
     let duration: TimeInterval
+    var reusedPreview = false
 }
 
 struct PreviewTranscript: Sendable, Equatable {

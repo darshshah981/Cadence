@@ -147,3 +147,64 @@ final class AudioCaptureService: AudioCaptureServing {
         return AudioChunk(samples: samples, frameCount: frameLength, sampleRate: targetFormat.sampleRate)
     }
 }
+
+/// One bounded FIFO per recording. Only the continuation crosses into the
+/// microphone callback. A late callback cannot write into a successor session.
+@MainActor
+final class SpeechAudioStream {
+    private struct Frame: Sendable {
+        let chunk: AudioChunk
+        let level: Double
+    }
+
+    enum Failure: LocalizedError {
+        case overflow
+
+        var errorDescription: String? { "Audio capture fell behind. Please record again." }
+    }
+
+    private let continuation: AsyncThrowingStream<Frame, Error>.Continuation
+    private let consumer: Task<Bool, Never>
+
+    init(
+        engine: any TranscriptionEngine,
+        onFrame: @escaping @MainActor (AudioChunk, Double) -> Void
+    ) {
+        let (stream, continuation) = AsyncThrowingStream.makeStream(
+            of: Frame.self, bufferingPolicy: .bufferingOldest(256)
+        )
+        self.continuation = continuation
+        consumer = Task {
+            do {
+                for try await frame in stream {
+                    guard !Task.isCancelled else { return false }
+                    onFrame(frame.chunk, frame.level)
+                    await engine.appendAudio(frame.chunk)
+                }
+                return !Task.isCancelled
+            } catch {
+                return false
+            }
+        }
+    }
+
+    func start(_ capture: any AudioCaptureServing) throws {
+        try capture.startCapture { [continuation] chunk, level in
+            if case .dropped = continuation.yield(Frame(chunk: chunk, level: level)) {
+                // Never finalize incomplete speech. A missing word may invert
+                // meaning or turn the end of a sentence into a voice command.
+                continuation.finish(throwing: Failure.overflow)
+            }
+        }
+    }
+
+    func close(cancel: Bool) -> Task<Bool, Never> {
+        continuation.finish()
+        if cancel { consumer.cancel() }
+        return consumer
+    }
+
+    deinit {
+        continuation.finish()
+    }
+}

@@ -951,6 +951,16 @@ struct SettingsView: View {
             )
             .help("Keep quiet and loud recordings in a steadier range.")
             insetDivider
+            SettingsToggleRow(
+                title: "Transcribe during pauses",
+                description: "Start local transcription while you pause in short dictations. May use more battery.",
+                isOn: Binding(
+                    get: { appModel.transcriptionConfiguration.livePreviewEnabled },
+                    set: { appModel.setLivePreviewEnabled($0) }
+                ),
+                accessibilityIdentifier: "settings-transcribe-during-pauses"
+            )
+            insetDivider
             WaveformSensitivityRow(value: waveformSensitivityBinding)
             insetDivider
             SettingsToggleRow(
