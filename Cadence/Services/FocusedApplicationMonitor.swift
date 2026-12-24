@@ -142,6 +142,7 @@ final class FocusedApplicationMonitor {
 
     func stop() {
         generation += 1
+        isCurrentAuthoritative = false
         eventTask?.cancel()
         eventTask = nil
         refreshTask?.cancel()
@@ -154,10 +155,15 @@ final class FocusedApplicationMonitor {
         let requestedGeneration = generation
         let candidate = await source.frontmostSample()
         let confirmation = await source.frontmostSample()
-        guard Self.sameRuntimeProcess(candidate, confirmation) else {
+        // A newer observation can publish a different application while
+        // either sample is suspended. Never borrow its authority.
+        try Task.checkCancellation()
+        guard requestedGeneration == generation,
+              Self.sameRuntimeProcess(candidate, confirmation) else {
             throw ApplicationTargetAuthorityError.targetChanged
         }
         apply(confirmation, requestedGeneration: requestedGeneration)
+        guard requestedGeneration == generation else { throw ApplicationTargetAuthorityError.targetChanged }
         guard isCurrentAuthoritative, let currentExternal else {
             throw ApplicationTargetAuthorityError.noExternalTarget
         }
@@ -174,8 +180,10 @@ final class FocusedApplicationMonitor {
         generation += 1
         let requestedGeneration = generation
         let sample = await source.frontmostSample()
+        try Task.checkCancellation()
         apply(sample, requestedGeneration: requestedGeneration)
-        guard isCurrentAuthoritative, currentExternal?.process == capture.process else {
+        guard requestedGeneration == generation, isCurrentAuthoritative,
+              currentExternal?.process == capture.process else {
             throw ApplicationTargetAuthorityError.targetChanged
         }
     }
@@ -248,9 +256,11 @@ final class FocusedApplicationMonitor {
         case .activated, .woke, .sessionChanged:
             break
         }
+        let eventGeneration = generation
         Task { @MainActor [weak self] in
             await Task.yield()
-            self?.requestResample()
+            guard let self, self.generation == eventGeneration, self.eventTask != nil else { return }
+            self.requestResample()
         }
     }
 

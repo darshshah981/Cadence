@@ -747,6 +747,19 @@ final class DictationCoordinator {
             let insertionStartedAt = Date()
             do {
                 func verifyStartingField() throws {
+                    guard activeSessionID == sessionID else { throw CancellationError() }
+                    if let capture = activeTargetCapture {
+                        guard targetAuthority.matchesCurrent(capture.process) else {
+                            throw ApplicationTargetAuthorityError.targetChanged
+                        }
+                        let current = targetCapability.assessFocusedElement(for: capture)
+                        guard current.reason != .secureTextRole else { throw CadenceError.secureDictationTarget }
+                        guard copiesToClipboard || !current.isDefinitelyNotEditable else {
+                            throw ApplicationTargetAuthorityError.targetChanged
+                        }
+                    } else if !isClipboardOnlySession {
+                        throw ApplicationTargetAuthorityError.noExternalTarget
+                    }
                     if selectionPin?.isUnchanged == false { throw CadenceError.selectionMoved }
                     if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
                     try Task.checkCancellation()
@@ -778,7 +791,7 @@ final class DictationCoordinator {
                             // A later poster failure has an unknown boundary.
                             stoppedAfterUTF16 = posted
                             try await targetAuthority.verify(capture)
-                            guard activeTargetCapture?.id == capture.id,
+                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
                                   !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
@@ -792,7 +805,20 @@ final class DictationCoordinator {
                             } else if pinnedFieldIsCurrent?() == false {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
+                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
+                                  !Task.isCancelled else { throw CancellationError() }
                             stoppedAfterUTF16 = nil
+                        }
+                        // A short post never reaches a between-batch check.
+                        // Without a range we can still detect lost ownership,
+                        // but cannot promote the result to confirmed delivery.
+                        if selectionPin == nil {
+                            try await targetAuthority.verify(capture)
+                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
+                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
+                                  pinnedFieldIsCurrent?() != false else {
+                                throw CadenceError.insertionInterrupted
+                            }
                         }
                     }
                     let wantsReturn = commandInterpretation.shouldPressReturn
@@ -816,8 +842,8 @@ final class DictationCoordinator {
                               let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
                         do { try await targetAuthority.verify(capture) }
                         catch { throw CadenceError.returnSkipped }
-                        guard !Task.isCancelled,
-                              transcriptionConfiguration.pressEnterCommandEnabled,
+                        guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
+                              !Task.isCancelled, transcriptionConfiguration.pressEnterCommandEnabled,
                               returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                               targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
                               selectionPin.matchesInsertion(of: insertionText),
@@ -828,12 +854,15 @@ final class DictationCoordinator {
                         try await textInsertionService.pressReturn()
                     }
                 }
+                guard activeSessionID == sessionID else { return }
+                try Task.checkCancellation()
                 timing.delivered = clock.nowNanoseconds()
                 if copiesToClipboard { timing.outcome = .clipboard }
                 else if insertionText.isEmpty { timing.outcome = .command }
                 else { timing.outcome = selectionPin == nil ? .unverified : .cursorConfirmed }
                 feedbackService.playCompletionSound()
             } catch {
+                guard activeSessionID == sessionID else { return }
                 if stoppedAfterUTF16 != nil {
                     let archived = finalText.trimmingCharacters(in: .whitespacesAndNewlines)
                     if !insertionText.utf8.starts(with: archived.utf8)

@@ -306,17 +306,12 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
         }
 
         let application = AXUIElementCreateApplication(capture.process.processIdentifier)
-        var focusedValue: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            application,
-            kAXFocusedUIElementAttribute as CFString,
-            &focusedValue
-        ) == .success,
-        let focusedValue else {
+        var owner: pid_t = 0
+        guard let focusedElement = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: application),
+              AXUIElementGetPid(focusedElement, &owner) == .success,
+              owner == capture.process.processIdentifier else {
             return .unknown(.focusedElementUnavailable)
         }
-
-        let focusedElement = unsafeBitCast(focusedValue, to: AXUIElement.self)
         let role = stringAttribute(kAXRoleAttribute as CFString, from: focusedElement)
         let subrole = stringAttribute(kAXSubroleAttribute as CFString, from: focusedElement)
         let editableAncestor = elementAttribute(
