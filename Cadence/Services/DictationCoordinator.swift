@@ -746,10 +746,12 @@ final class DictationCoordinator {
             timing.deliveryStart = clock.nowNanoseconds()
             let insertionStartedAt = Date()
             do {
-                if let pinnedFieldIsCurrent, !pinnedFieldIsCurrent() {
-                    throw ApplicationTargetAuthorityError.targetChanged
+                func verifyStartingField() throws {
+                    if selectionPin?.isUnchanged == false { throw CadenceError.selectionMoved }
+                    if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
+                    try Task.checkCancellation()
                 }
-                if selectionPin?.isUnchanged == false { throw CadenceError.selectionMoved }
+                try verifyStartingField()
                 if copiesToClipboard || targetAssessment?.needsClipboardBackup == true {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
@@ -759,6 +761,9 @@ final class DictationCoordinator {
                     guard pasteboardWriter.replaceContents(with: insertionText) else {
                         throw CadenceError.clipboardWriteFailed
                     }
+                    // A synchronous pasteboard transaction can outlive the
+                    // original focus. Never carry its earlier check into typing.
+                    if !copiesToClipboard { try verifyStartingField() }
                 }
                 if !copiesToClipboard {
                     var acknowledged = 0
@@ -774,8 +779,7 @@ final class DictationCoordinator {
                             stoppedAfterUTF16 = posted
                             try await targetAuthority.verify(capture)
                             guard activeTargetCapture?.id == capture.id,
-                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable,
-                                  pinnedFieldIsCurrent?() != false else {
+                                  !targetCapability.assessFocusedElement(for: capture).isDefinitelyNotEditable else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
                             if let selectionPin {
@@ -785,6 +789,8 @@ final class DictationCoordinator {
                                         fieldIsCurrent: pinnedFieldIsCurrent
                                       ) else { throw CadenceError.insertionInterrupted }
                                 acknowledged = posted
+                            } else if pinnedFieldIsCurrent?() == false {
+                                throw ApplicationTargetAuthorityError.targetChanged
                             }
                             stoppedAfterUTF16 = nil
                         }
@@ -814,8 +820,8 @@ final class DictationCoordinator {
                               transcriptionConfiguration.pressEnterCommandEnabled,
                               returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
                               targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
-                              pinnedFieldIsCurrent(),
-                              selectionPin.matchesInsertion(of: insertionText) else {
+                              selectionPin.matchesInsertion(of: insertionText),
+                              pinnedFieldIsCurrent(), !Task.isCancelled else {
                             throw CadenceError.returnSkipped
                         }
                         failureNotice = .checkEditor

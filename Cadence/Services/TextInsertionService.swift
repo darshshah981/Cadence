@@ -112,7 +112,10 @@ struct DictationSelectionPin {
         var delays = InsertionCaretProgress.dictationDelays.makeIterator()
         while !Task.isCancelled, fieldIsCurrent(), let range = readRange() {
             switch progress.observe(range) {
-            case .confirmed: return true
+            case .confirmed:
+                // A pinned element can still answer after it loses focus
+                // during the AX read. Its offset alone cannot authorize a post.
+                return !Task.isCancelled && fieldIsCurrent()
             case .invalid: return false
             case .pending: break
             }

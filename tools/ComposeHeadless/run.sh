@@ -27,6 +27,9 @@ elif [[ "${1:-}" == "--memory-only" ]]; then
 elif [[ "${1:-}" == "--meeting-only" ]]; then
   suites=(CadenceTests/MeetingFollowUpTests.swift)
   shift
+elif [[ "${1:-}" == "--delivery-only" ]]; then
+  suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/ScribeContextServiceTests.swift CadenceTests/TextInsertionCapabilityTests.swift)
+  shift
 elif [[ "${1:-}" == "--dictation-only" ]]; then
   suites=(CadenceTests/DictationCoordinatorTests.swift CadenceTests/TextInsertionCapabilityTests.swift CadenceTests/ShortcutFeedbackTests.swift)
   shift

@@ -707,6 +707,32 @@ struct ScribeContextServiceTests {
     }
 
     @Test
+    func composeRejectsSameAppFocusChangeDuringFinalCursorRead() async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),
+            verificationToken: "editor"
+        ))
+        let poster = ComposeRecordingPoster()
+        let service = Self.makeService(reader, textInsertion: TextInsertionService(
+            isAccessibilityTrusted: { true }, unicodePosterFactory: { poster }
+        ))
+        service.requiresOriginalCursor = true
+        var changeField = false
+        reader.cursorReader = { [weak reader] in
+            if changeField, let reader {
+                reader.currentSnapshot = .init(target: reader.snapshot.target, verificationToken: "other-field")
+            }
+            return NSRange(location: 4, length: 0)
+        }
+        let capture = try service.capture()
+        changeField = true
+        await #expect(throws: ScribeContextError.targetChanged) {
+            try await service.insert("Private", for: capture)
+        }
+        #expect(poster.posted.isEmpty)
+    }
+
+    @Test
     func composeCursorGuardRechecksAfterSuspendingSourceValidation() async throws {
         let reader = StubScribeAccessibilityReader(snapshot: .init(
             target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"),

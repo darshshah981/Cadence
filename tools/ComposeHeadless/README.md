@@ -416,6 +416,30 @@ replacement, delayed advancement and a second focus change. An authorized
 desktop session is still needed to measure device latency, platform range
 support and false skips in editors that transform text.
 
+### Focus changes during cursor reads
+
+A field can answer an Accessibility request after another field has gained
+focus. A correct offset from that old field must not release the next batch.
+Dictation checks the field after a successful range read and again after a
+clipboard backup when a field was pinned. For ordinary streaming batches,
+one of the two existing identity checks now follows the cursor read.
+Compose with original-cursor protection enabled also revalidates the field
+after the final cursor check before posting.
+
+Use the existing Debug build and derived data settings with this focused
+runner. It compiles only the delivery suites and uses injected targets.
+
+```sh
+bash tools/ComposeHeadless/run.sh --delivery-only --no-parallel \
+  --filter 'staleCursorReplyCannotReleaseTheNextBatch|composeRejectsSameAppFocusChangeDuringFinalCursorRead|delayedCaretKeepsEveryBatchInOrder|composeCursorGuardChecksUnicodeProgressAndStopsAtChangedCaret'
+```
+
+The simulated dictation stopped at the 16-character prefix. Compose posted
+nothing after a same-process field change. In the delayed success case all
+16 batches arrived in order with 32 range reads. These checks cannot detect
+a switch that happens after the last check or recall queued keystrokes.
+They do not establish live editor reliability.
+
 ## Cancelling dictation
 
 Run `bash tools/ComposeHeadless/run.sh --dictation-only --no-parallel` after building. The coordinator tests suspend target lookup, engine startup, decoding and destination verification. They resume old work after cancellation and check microphone starts, history, clipboard ownership, typed text and the next recording.

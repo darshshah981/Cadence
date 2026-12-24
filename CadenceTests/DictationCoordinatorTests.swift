@@ -299,6 +299,31 @@ struct DictationCoordinatorTests {
         #expect(observations.count == 1)
     }
 
+    @Test
+    func staleCursorReplyCannotReleaseTheNextBatch() async {
+        let prefix = String(repeating: "a", count: 16)
+        let poster = DictationRecordingPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: prefix + " private ending",
+                                                   insertionOverride: service)
+        let field = fixture.targetCapability
+        field.selection = NSRange(location: 3, length: 0)
+        poster.onPost = { [field] posted in
+            field.selection = NSRange(location: 3 + posted.utf16.count, length: 0)
+            if posted == prefix {
+                field.onRangeRead = { [weak field] in
+                    field?.onRangeRead = nil
+                    field?.fieldID = UUID()
+                }
+            }
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(poster.posted == prefix)
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
     @Test(arguments: ["forward", "backward", "partial", "missing", "selection", "delayed", "stable"])
     func streamingDictationCannotFollowTheCursorWithinOneField(outcome: String) async {
         let prefix = "🚀" + String(repeating: "a", count: 15)

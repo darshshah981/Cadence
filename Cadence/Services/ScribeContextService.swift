@@ -579,9 +579,14 @@ final class ScribeContextService: ScribeContextServing {
             try validateCapability(for: capture.applicationTarget)
             // A selection or permission check may have suspended after the
             // last observed cursor position. Never reuse a revoked reader.
-            guard activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
-                  checkingProgress == nil || cursor?.matchesProgress(postedUTF16Count: posted) != false,
-                  frontmostProcessIdentifier() == capture.target.processIdentifier else {
+            guard activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID else {
+                throw ScribeContextError.targetChanged
+            }
+            if checkingProgress != nil, let cursor {
+                guard cursor.matchesProgress(postedUTF16Count: posted),
+                      try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
+            }
+            guard frontmostProcessIdentifier() == capture.target.processIdentifier else {
                 throw ScribeContextError.targetChanged
             }
         }
@@ -604,6 +609,12 @@ final class ScribeContextService: ScribeContextServing {
         guard let active = activeCaptures[capture.id], active.cursorPolicyID == cursorPolicyID,
               !requiresOriginalCursor || active.cursor?.isUnchanged == true else {
             throw ScribeContextError.cursorUnverified
+        }
+        if requiresOriginalCursor {
+            guard try verifyTarget(for: capture),
+                  frontmostProcessIdentifier() == capture.target.processIdentifier else {
+                throw ScribeContextError.targetChanged
+            }
         }
         insertionsAttempted.insert(capture.id)
     }
