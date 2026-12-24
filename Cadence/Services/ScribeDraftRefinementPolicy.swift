@@ -517,14 +517,20 @@ enum ScribeFigureRestoration: Equatable {
     }
 
     private static let greeting = try! NSRegularExpression(
-        pattern: #"(?i)^(?:hi|hello|hey|dear)\h+([\p{L}\p{M}’' -]+?)(?:,|[.!?]|$)"#
+        pattern: #"(?i)^(hi|hello|hey|dear)\h+([\p{L}\p{M}’' -]+?)(?:,|[.!?]|$)"#
     )
 
-    private static func addressee(_ opening: String) -> String? {
+    private struct Salutation {
+        let word: String
+        let recipient: String
+    }
+
+    private static func salutation(_ opening: String) -> Salutation? {
         let source = opening as NSString
         guard let match = greeting.firstMatch(in: opening, range: NSRange(location: 0, length: source.length))
         else { return nil }
-        return source.substring(with: match.range(at: 1)).lowercased()
+        return Salutation(word: source.substring(with: match.range(at: 1)),
+                          recipient: source.substring(with: match.range(at: 2)).lowercased())
     }
 
     struct Choice: Equatable, Identifiable, Sendable {
@@ -548,8 +554,10 @@ enum ScribeFigureRestoration: Equatable {
         case .ambiguous: return nil
         }
         guard let before = Self.sentences(previous), let after = Self.sentences(current) else { return nil }
-        guard let first = before.first, let latest = after.first,
-              Self.addressee(first.text) == Self.addressee(latest.text) else { return nil }
+        guard let first = before.first, let latest = after.first else { return nil }
+        let earlierGreeting = Self.salutation(first.text)
+        let currentGreeting = Self.salutation(latest.text)
+        guard earlierGreeting?.recipient == currentGreeting?.recipient else { return nil }
         var figures: [[Data]: String] = [:]
         for sentence in before {
             guard let key = sentence.key else { continue }
@@ -559,19 +567,17 @@ enum ScribeFigureRestoration: Equatable {
         var output = ""
         for (index, sentence) in after.enumerated() {
             var text = sentence.text
-            if index == 0, shorterOpening {
-                guard let opening = before.first, opening.key == nil, sentence.key == nil,
-                      !opening.text.isEmpty, !text.isEmpty else { return nil }
-                if !opening.text.utf8.elementsEqual(text.utf8) {
-                    guard opening.text.count != text.count,
-                          RevisionFactGuard.preservesFacts(in: opening.text, output: text) else { return nil }
-                    if opening.text.count < text.count {
-                        // Only transplant a prior salutation, never revive a
-                        // discarded claim or decision from an earlier opening.
-                        guard Self.addressee(opening.text) != nil,
-                              !opening.text.contains(",") else { return nil }
-                        text = opening.text
-                    }
+            if index == 0, shorterOpening, !first.text.utf8.elementsEqual(text.utf8) {
+                // A greeting can share a sentence with a decision. Only the
+                // greeting word is interchangeable, even if no fact detector
+                // recognizes the rest of the sentence.
+                guard first.key == nil, sentence.key == nil,
+                      let earlierGreeting, let currentGreeting else { return nil }
+                if earlierGreeting.word.count < currentGreeting.word.count {
+                    text = earlierGreeting.word + text.dropFirst(currentGreeting.word.count)
+                } else if earlierGreeting.word.count == currentGreeting.word.count,
+                          earlierGreeting.word.lowercased() != currentGreeting.word.lowercased() {
+                    return nil
                 }
             }
             if let key = sentence.key {

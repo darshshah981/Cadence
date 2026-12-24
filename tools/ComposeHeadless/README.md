@@ -90,7 +90,14 @@ The headless check `numberedFiguresSurviveBranchingWithoutReusingDiscardedDrafts
 
 Each numbered sentence must have a unique counterpart with identical nonnumeric bytes. This permits reordering while keeping each value with its label. A positional substitution could swap the seat count and price. Asking the writing model to combine drafts would expose the prior version to another generation and make exact reproduction uncertain.
 
-The command is deliberately conservative. Reworded labels, changed units, missing or duplicate numeric sentences, links, common code identifiers and ambiguous requests can require a direct correction. Only the first sentence is considered for the shorter opening. An older opening can replace the current one only for a matching simple greeting. The check is English-oriented and limited to 8 KiB per version. Review the result carefully, particularly if the surrounding context has changed. The comparison does not establish that an old amount is still appropriate.
+At `f235852`, “Hello Jo, the pilot was cancelled. The cap is $900.”
+became “Hi Jo. The cap is $500.” when the user requested a shorter opening
+and an earlier cap. The cancellation disappeared. Replay with
+`--draft-only --no-parallel --filter shorterGreetingKeepsCurrentDecision`.
+The expected wording is “Hi Jo, the pilot was cancelled. The cap is $500.”
+This preserves introductory phrases even when they contain no decision.
+
+The command is deliberately conservative. Reworded labels, changed units, missing or duplicate numeric sentences, links, common code identifiers and ambiguous requests can require a direct correction. For a shorter opening, Cadence compares the greeting words for the same recipient. It keeps the current name, punctuation and everything after the greeting. The check is English-oriented and limited to 8 KiB per version. Review the result carefully, particularly if the surrounding context has changed. The comparison does not establish that an old amount is still appropriate.
 
 The coordinator tests use synthetic speech and a provider double. The first two generations create the versions. The local merge must make zero additional provider calls, add exactly one undoable revision and leave the editor untouched. A refusal must retain the existing history. No persistent data changes are required to revert this increment.
 

@@ -45,7 +45,9 @@ When local voice refinement is available, say “Restore figures from draft
 two” to bring back the numbers from an earlier draft while keeping newer
 wording. Cadence matches sentences by the text around the numbers. Each
 numbered sentence must have one matching counterpart. The merge runs on
-this Mac without another writing request. Check the comparison before
+this Mac without another writing request. If you also say “use the shorter
+opening,” Cadence can shorten a greeting such as “Hello Jo” to “Hi Jo”
+while keeping the rest of the current sentence. Check the comparison before
 inserting. Undo returns to the version you just edited.
 
 The session retains up to eight drafts. Editing after Undo discards the

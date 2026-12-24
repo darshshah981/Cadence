@@ -351,6 +351,15 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func shorterGreetingKeepsCurrentDecisionAndRestoresOnlyRequestedFigures() {
+        let operation = ScribeFigureRestoration.previous(shorterOpening: true)
+        let previous = "Hi Jo. The cap is $500."
+        let current = "Hello Jo, the pilot was cancelled. The cap is $900."
+        #expect(operation.merge(previous: previous, current: current) ==
+                "Hi Jo, the pilot was cancelled. The cap is $500.")
+    }
+
+    @Test
     func previousFiguresMatchUniqueSentencesAcrossReordering() throws {
         let operation = try #require(ScribeFigureRestoration.parse("Restore the figures from the previous draft."))
         let previous = "Seats: 12. Price: €1,020.75. Delivery in 5 days."
@@ -359,7 +368,7 @@ struct ScribeDraftRefinementPolicyTests {
                 "New terms. Price: €1,020.75. Delivery in 5 days.\nSeats: 12.")
         let shorter = ScribeFigureRestoration.previous(shorterOpening: true)
         #expect(shorter.merge(previous: "Hi Jo. Fees are $20.", current: "Hello Jo, here is the update. Fees are $15. Thanks.") ==
-                "Hi Jo. Fees are $20. Thanks.")
+                "Hi Jo, here is the update. Fees are $20. Thanks.")
         #expect(operation.merge(previous: "利益は５０円。", current: "利益は７０円。") == nil)
     }
 

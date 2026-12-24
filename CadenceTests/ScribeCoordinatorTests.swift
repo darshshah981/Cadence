@@ -3339,7 +3339,7 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.draftRevisionSession == branch)
         try await coordinator.beginRefinement()
         await coordinator.finishRecording()
-        let merged = "Hi Jo. The cap is $500. Please reply."
+        let merged = "Hi Jo, here is the update. The cap is $500. Please reply."
         #expect(coordinator.reviewedResult?.text == merged)
         #expect(coordinator.comparison?.previous.map(\.text).joined() == current)
         #expect(coordinator.comparison?.current.map(\.text).joined() == merged)
