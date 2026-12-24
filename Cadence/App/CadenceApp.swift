@@ -53,6 +53,14 @@ private struct CadenceMenuBarMenu: View {
         }
         .keyboardShortcut("o")
 
+        if let draft = appModel.keptComposeDraft {
+            Menu("Paused Compose draft") {
+                Text("Available until " + draft.expiresAt.formatted(date: .omitted, time: .standard))
+                Button("Review in original document") { appModel.reviewKeptComposeDraft(draft) }
+                Button("Discard draft", role: .destructive) { appModel.discardKeptComposeDraft(draft) }
+            }
+        }
+
         if appModel.isCadenceBarHidden {
             Button("Show Cadence bar") {
                 appModel.showCadenceBar()

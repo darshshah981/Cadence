@@ -1113,19 +1113,31 @@ final class ScribeCoordinator {
 
     /// The pause notice owns no target. A button click must acquire a new
     /// document binding without starting speech or resolving a writer.
-    func reviewPausedDraft(requestID: UUID) async {
+    func reviewPausedDraft(requestID: UUID, fromMenu: Bool = false) async {
         guard !isStarting, !isPreparingPausedReview, sessionArbiter.activeKind == nil,
-              case let .memoryNotice(notice) = state, notice.requestID == requestID,
-              notice.isPausedDraft, let lifetime = notice.lifetime, lifetime.expiresAt > Date.now,
               let memory = persistentMemoryContext, memory.permitsLocalDraftUse,
-              let recovery = memory as? any InterruptedDocumentDraftServing else { return }
+              let recovery = memory as? any InterruptedDocumentDraftServing,
+              let handle = recovery.pausedDraft, handle.id == requestID,
+              handle.expiresAt > Date.now else { return }
+        let entryState = state
+        switch entryState {
+        case .idle, .cancelled, .succeeded:
+            guard fromMenu, activeRequestID == nil, activeCapture == nil else { return }
+            // An intervening session may have completed or stopped mid-insert.
+            // Its delivery flags must never govern this newly authorized review.
+            resetTransientState()
+        case let .memoryNotice(notice):
+            guard !fromMenu, notice.isPausedDraft, notice.requestID == requestID else { return }
+        default: return
+        }
+        let lifetime = ComposeSessionMemoryNotice.Lifetime(source: .pausedDraft, expiresAt: handle.expiresAt)
         isPreparingPausedReview = true
         defer { isPreparingPausedReview = false }
         let revision = generation
         do {
             try await contextService.prepareTarget()
-            guard !Task.isCancelled, generation == revision, state == .memoryNotice(notice),
-                  lifetime.expiresAt > Date.now, sessionArbiter.activeKind == nil,
+            guard !Task.isCancelled, generation == revision, state == entryState,
+                  recovery.pausedDraft == handle, lifetime.expiresAt > Date.now, sessionArbiter.activeKind == nil,
                   persistentMemoryContext === memory, memory.permitsLocalDraftUse else {
                 contextService.discardPreparedTarget()
                 return
@@ -1147,7 +1159,12 @@ final class ScribeCoordinator {
             presentRecoveredDraft(draft, requestID: id)
         } catch {
             contextService.discardPreparedTarget()
-            guard generation == revision, state == .memoryNotice(notice) else { return }
+            guard generation == revision, state == entryState else { return }
+            guard recovery.pausedDraft == handle, handle.expiresAt > Date.now else {
+                state = .memoryNotice(.init(requestID: requestID, title: "Draft unavailable",
+                    detail: "The paused draft is no longer available. Nothing was inserted."))
+                return
+            }
             state = .memoryNotice(.init(
                 requestID: requestID, title: "Can’t verify this document",
                 detail: "Focus the original saved document and choose Review here before \(lifetime.expiresAt.formatted(date: .omitted, time: .standard)). Nothing was inserted.",

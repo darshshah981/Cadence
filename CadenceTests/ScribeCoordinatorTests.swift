@@ -455,6 +455,7 @@ struct ScribeCoordinatorTests {
         if scenario == .documentForgotten {
             commands.insert("Cadence, forget saved facts for this document.", at: 2)
         }
+        if scenario == .reviewHere { commands = ["Separate note."] }
         if scenario == .switched { commands.append("Shorter.") }
         if interrupted { commands.append(recover) }
         let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
@@ -492,6 +493,8 @@ struct ScribeCoordinatorTests {
             )
         }
         let runtime = try makeRuntime()
+        var menuHandle: PausedDraftHandle?
+        runtime.onPausedDraftChange = { menuHandle = $0 }
         try runtime.activate(authority: .confirmedByUser)
         coordinator.installPersistentMemoryContext(runtime)
         try await coordinator.beginDirectDictation()
@@ -538,18 +541,29 @@ struct ScribeCoordinatorTests {
                 #expect(retry.lifetime == paused.lifetime && retry.requestID == paused.requestID)
                 #expect(!retry.detail.contains("Nila") && coordinator.sessionFactsReviewSource == nil)
                 #expect(coordinator.takeReviewedDraftForCopy() == nil && fixture.context.insertedTexts.isEmpty)
-                reader.url = first
+                await coordinator.dismissPanel()
+                let kept = try #require(menuHandle)
+                #expect(kept.id == retry.requestID && kept.expiresAt == paused.lifetime?.expiresAt)
                 await coordinator.reviewPausedDraft(requestID: retry.requestID)
+                #expect(coordinator.reviewedResult == nil)
+                try await coordinator.beginDirectDictation(mode: .wordsOnly)
+                await coordinator.finishRecording()
+                try await coordinator.insertReviewedResult()
+                #expect(fixture.context.insertedTexts == ["Separate note."] && menuHandle == kept)
+                reader.url = first
+                await coordinator.reviewPausedDraft(requestID: kept.id, fromMenu: true)
                 let recovered = try #require(coordinator.reviewedResult)
+                #expect(menuHandle == nil)
                 #expect(recovered.requestID != paused.requestID)
                 #expect(coordinator.takeReviewedDraftForCopy() == "Nila, we’re tentatively planning the pilot for Friday.")
                 #expect(coordinator.activeProviderKind == nil && coordinator.reviewedHistoryDraft() == nil)
                 #expect(coordinator.literalTranscript == nil && !coordinator.canRefineReviewedDraft)
-                #expect(fixture.context.captureCount == captures + 2 && fixture.audio.startCount == starts)
+                // Only the intervening words-only note needed another recording.
+                #expect(fixture.context.captureCount == captures + 3 && fixture.audio.startCount == starts + 1)
                 #expect(await provider.requests.count == 1)
-                #expect(fixture.context.insertedTexts.isEmpty)
+                #expect(fixture.context.insertedTexts == ["Separate note."])
                 try await coordinator.insertReviewedResult()
-                #expect(fixture.context.insertedTexts == [recovered.text])
+                #expect(fixture.context.insertedTexts == ["Separate note.", recovered.text])
                 await coordinator.cancel()
                 return
             }
@@ -5657,15 +5671,16 @@ struct ScribeCoordinatorTests {
 @MainActor
 private final class RecoverableMemorySpy: PersistentMemoryLifecycleSpy, InterruptedDocumentDraftServing {
     var simulateInterruption = false
-    private(set) var heldID: UUID?
+    private(set) var pausedDraft: PausedDraftHandle?
+    var heldID: UUID? { pausedDraft?.id }
     func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Date? {
         guard simulateInterruption, let deadline = draft.recoveryDeadline(at: .now) else { return nil }
-        heldID = draft.request.id
+        pausedDraft = .init(id: draft.request.id, expiresAt: deadline)
         return deadline
     }
 
     func discardPausedDraft(requestID: UUID) {
-        if heldID == requestID { heldID = nil }
+        if heldID == requestID { pausedDraft = nil }
     }
 
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft? {

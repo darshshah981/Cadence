@@ -908,7 +908,11 @@ The `reviewHere` scenario runs the production recovery store with a synthetic
 document reader, two temporary files named Update.txt, an injected key store
 and a simulated editor. A stale notice ID must not initiate capture. A valid
 click in the second document must leave the original deadline intact and
-reveal no draft or facts. The next click back in the original document must
-create a fresh capture and review without another microphone start or writing
-request. Only an explicit Insert may deliver text. This does not verify live
+reveal no draft or facts. Dismissing the notice must retain the menu’s
+opaque request ID and original deadline. A stale notice click after dismissal
+cannot open review. An intervening words-only note in the second document
+must insert once without consuming the paused draft. The menu action back
+in the original document must
+create a fresh capture, consume the menu entry and open review without
+another microphone start or writing request. Only an explicit Insert may deliver text. This does not verify live
 window focus, button layout or physical microphone access.

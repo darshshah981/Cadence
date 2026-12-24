@@ -72,8 +72,15 @@ struct InterruptedDocumentDraft {
     }
 }
 
+/// The menu must never retain the request, target, facts or draft text.
+struct PausedDraftHandle: Equatable, Sendable {
+    let id: UUID
+    let expiresAt: Date
+}
+
 @MainActor
 protocol InterruptedDocumentDraftServing: AnyObject {
+    var pausedDraft: PausedDraftHandle? { get }
     func holdIfInterrupted(_ draft: InterruptedDocumentDraft, capture: ScribeContextSnapshot) -> Date?
     func discardPausedDraft(requestID: UUID)
     func recover(actionID: UUID, capture: ScribeContextSnapshot) -> InterruptedDocumentDraft?
@@ -96,7 +103,13 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     private var store: ScribePersistentMemoryStore?
     private var maintenance: ScribePersistentMemoryMaintenance?
     private var activeActionID: UUID?
-    private var held: (key: ScribeConversationMemoryKey, draft: InterruptedDocumentDraft, until: Date)?
+    var onPausedDraftChange: ((PausedDraftHandle?) -> Void)?
+    var pausedDraft: PausedDraftHandle? {
+        held.map { PausedDraftHandle(id: $0.draft.request.id, expiresAt: $0.until) }
+    }
+    private var held: (key: ScribeConversationMemoryKey, draft: InterruptedDocumentDraft, until: Date)? {
+        didSet { onPausedDraftChange?(pausedDraft) }
+    }
     private var expiry: Task<Void, Never>?
 
     private func discardHeldDraft() {

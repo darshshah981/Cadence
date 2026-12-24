@@ -128,6 +128,29 @@ final class AppModel: ObservableObject {
     @Published private(set) var startingDictationID: String?
     @Published private(set) var state: DictationSessionState = .idle
     @Published private(set) var scribeState: ScribeSessionState = .idle
+    @Published private var pausedDraftHandle: PausedDraftHandle?
+
+    var keptComposeDraft: PausedDraftHandle? {
+        guard featureFlags.scribeEnabled, scribePersistentMemoryAvailable,
+              let handle = pausedDraftHandle, handle.expiresAt > Date.now else { return nil }
+        switch scribeState {
+        case .idle, .cancelled, .succeeded: return handle
+        default: return nil
+        }
+    }
+
+    func reviewKeptComposeDraft(_ handle: PausedDraftHandle) {
+        Task { @MainActor [weak self] in
+            guard let self, self.keptComposeDraft == handle, self.isDictationIdle,
+                  self.activeScribeTriggerMode == nil else { return }
+            await self.scribeCoordinator.reviewPausedDraft(requestID: handle.id, fromMenu: true)
+        }
+    }
+
+    func discardKeptComposeDraft(_ handle: PausedDraftHandle) {
+        guard keptComposeDraft == handle else { return }
+        scribePersistentMemoryRuntime?.discardPausedDraft(requestID: handle.id)
+    }
     @Published private(set) var scribeProviderReadiness: ScribeProviderReadiness = .setupRequired
     @Published private(set) var adaptiveScribeV2Availability: AdaptiveScribeAvailability = .setupRequired
     @Published private(set) var showsLegacyWritingProfileNotice = false
@@ -4811,6 +4834,7 @@ final class AppModel: ObservableObject {
         coordinator.onScribeDoublePressed = { [weak self] in
             self?.handleScribeShortcutDoublePress()
         }
+        scribePersistentMemoryRuntime?.onPausedDraftChange = { [weak self] in self?.pausedDraftHandle = $0 }
         scribeCoordinator.onStateChange = { [weak self] state in
             guard let self else { return }
             if self.scribeCoordinator.screenContextReviewCandidate == nil {
