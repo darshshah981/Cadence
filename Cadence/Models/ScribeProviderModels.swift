@@ -881,6 +881,24 @@ struct ScribeProviderFailure: Error, Equatable, Sendable {
 }
 
 extension ScribeProviderFailure {
+    static func retryAfterSeconds(from response: HTTPURLResponse) -> Int? {
+        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?
+            .trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return nil
+        }
+        if let seconds = Int(raw), seconds >= 0 {
+            return min(seconds, 86_400)
+        }
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_US_POSIX")
+        formatter.timeZone = TimeZone(secondsFromGMT: 0)
+        formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss z"
+        formatter.calendar = Calendar(identifier: .gregorian)
+        formatter.isLenient = false
+        guard raw.utf8.count <= 64, let date = formatter.date(from: raw) else { return nil }
+        return max(0, min(Int(date.timeIntervalSinceNow.rounded(.up)), 86_400))
+    }
+
     var userMessage: String {
         switch category {
         case .setupRequired:
@@ -890,7 +908,7 @@ extension ScribeProviderFailure {
         case .credentialRejected:
             return "The provider rejected this API key or account access."
         case .balanceRequired:
-            return "DeepSeek reports that this account needs balance before Compose can run."
+            return "Check the provider account’s balance or quota before trying again."
         case .rateLimited:
             return "The provider is temporarily rate limited. Try again after it recovers."
         case .transportUnavailable:
@@ -898,11 +916,11 @@ extension ScribeProviderFailure {
         case .unsafeConnection:
             return "Cadence refused a redirect or unsafe connection. Check the endpoint and trust settings."
         case .timedOut:
-            return "The provider check took too long and was cancelled."
+            return phase == .generation ? "The provider took too long to draft a response." : "The provider check took too long and was cancelled."
         case .providerUnavailable:
             return "The provider is temporarily unavailable."
         case .providerRejected:
-            return "The provider rejected this compatibility request."
+            return phase == .generation ? "The provider declined this request. Review your words before starting again." : "The provider rejected this compatibility request."
         case .incompatibleRequest:
             return "This endpoint or bundled provider profile is not compatible with Cadence."
         case .endpointNotFound:
@@ -910,7 +928,7 @@ extension ScribeProviderFailure {
         case .invalidResponse:
             return "Cadence received a response it could not safely use."
         case .cancelled:
-            return "Provider validation was cancelled."
+            return phase == .generation ? "Drafting was cancelled." : "Provider validation was cancelled."
         }
     }
 }

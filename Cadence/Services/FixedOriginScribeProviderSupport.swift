@@ -79,10 +79,15 @@ enum FixedOriginScribeProviderSupport {
         guard result.response.statusCode == 200 else {
             let isJSON = result.response.value(forHTTPHeaderField: "Content-Type")?
                 .lowercased().hasPrefix("application/json") == true
-            if isJSON, let mapped = errorMapper?(result.response, result.data, phase) {
-                throw mapped
+            let mapped = (isJSON ? errorMapper?(result.response, result.data, phase) : nil)
+                ?? mapStatus(result.response, phase: phase)
+            // A structured provider error may supply the category while the
+            // HTTP header independently supplies the requested delay.
+            if mapped.category == .rateLimited || mapped.category == .providerUnavailable,
+               let seconds = ScribeProviderFailure.retryAfterSeconds(from: result.response), seconds > 0 {
+                throw failure(phase, mapped.category, .manualAfterWait, retryAfter: seconds)
             }
-            throw mapStatus(result.response, phase: phase)
+            throw mapped
         }
         guard result.data.count <= ScribeHTTPTransport.maximumResponseBytes,
               result.response.value(forHTTPHeaderField: "Content-Type")?
@@ -157,9 +162,7 @@ enum FixedOriginScribeProviderSupport {
         case 401, 403: return failure(phase, .credentialRejected, .reconnect)
         case 402: return failure(phase, .balanceRequired, .manualAfterWait)
         case 408, 429:
-            let raw = response.value(forHTTPHeaderField: "Retry-After")
-            let seconds = raw.flatMap(Int.init).map { min(max($0, 0), 86_400) }
-            return failure(phase, .rateLimited, .manualAfterWait, retryAfter: seconds)
+            return failure(phase, .rateLimited, .manualAfterWait)
         case 500...599: return failure(phase, .providerUnavailable, .manualNow)
         case 400, 404, 405, 413, 415, 422:
             return failure(phase, .incompatibleRequest, .updateCadence)

@@ -264,7 +264,7 @@ struct ScribeChatCompletionClient: Sendable {
         phase: ScribeProviderPhase
     ) -> ScribeProviderFailure {
         let status = response.statusCode
-        let retryAfter = Self.retryAfterSeconds(from: response)
+        let retryAfter = ScribeProviderFailure.retryAfterSeconds(from: response)
 
         if status == 401 || status == 403 {
             return failure(phase: phase, category: .credentialRejected, retry: .reconnect)
@@ -278,7 +278,7 @@ struct ScribeChatCompletionClient: Sendable {
             )
         }
         if (500...599).contains(status) {
-            return failure(phase: phase, category: .providerUnavailable, retry: .manualNow)
+            return failure(phase: phase, category: .providerUnavailable, retry: (retryAfter ?? 0) > 0 ? .manualAfterWait : .manualNow, retryAfterSeconds: retryAfter)
         }
 
         switch profile {
@@ -331,20 +331,4 @@ struct ScribeChatCompletionClient: Sendable {
         .clientCertificateRejected,
         .clientCertificateRequired
     ]
-
-    private static func retryAfterSeconds(from response: HTTPURLResponse) -> Int? {
-        guard let raw = response.value(forHTTPHeaderField: "Retry-After")?
-            .trimmingCharacters(in: .whitespacesAndNewlines) else {
-            return nil
-        }
-        if let seconds = Int(raw), seconds >= 0 {
-            return min(seconds, 86_400)
-        }
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(secondsFromGMT: 0)
-        formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss z"
-        guard let date = formatter.date(from: raw) else { return nil }
-        return max(0, min(Int(date.timeIntervalSinceNow.rounded(.up)), 86_400))
-    }
 }
