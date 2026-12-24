@@ -832,6 +832,9 @@ struct ScribeRevisionReview: View {
     let text: String
     let onToggle: ((UUID, ScribeDraftComparison.Source) -> Void)?
 
+    var editableID: UUID? = nil
+    var onReview: ((Set<Int>, ScribeDraftComparison) -> Void)? = nil
+
     private var active: ScribeDraftComparison? {
         guard let comparison, comparison.versionID == options.versionID,
               options.allows(comparison.source) else { return nil }
@@ -867,6 +870,11 @@ struct ScribeRevisionReview: View {
                 VStack(alignment: .leading, spacing: 8) { controls }
             }
             if let active {
+                if active.versionID == editableID, !active.changes.isEmpty, let onReview {
+                    ScribeChangePicker(comparison: active) { onReview($0, active) }
+                        .id(active.versionID)
+                        .id(active.source)
+                }
                 Text("Current draft").font(.caption.bold())
                 marked(active.current, removed: false)
                 Divider()

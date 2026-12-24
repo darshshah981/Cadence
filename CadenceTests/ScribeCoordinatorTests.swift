@@ -3168,6 +3168,33 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func longDraftRestoresDistantChangesWithoutReplacingRepeatedText() throws {
+        let origin = ScribeDraftRevisionOrigin(actionID: UUID(), captureID: UUID(),
+            target: .init(processIdentifier: 42, bundleIdentifier: "test"), providerActionIdentity: nil)
+        let passage = String(repeating: "Keep the $42.50 estimate for Friday.\n", count: 120)
+        let before = "Hi Maya,\n" + passage + "Budget $42.50.\n" + passage + "Thanks,\nAlex"
+        let after = "Hello Maya,\n" + passage + "Budget $76.25.\n" + passage + "Alex"
+        let store = ScribeDraftRevisionStore()
+        let first = store.start(origin: origin, originalSpokenRequest: before, initialDraft: before)
+        let revised = try store.edit(after, in: first, baseVersionID: first.currentVersion.id)
+        let start = ContinuousClock.now
+        let projection = ScribeDraftComparison(session: revised, versionID: revised.currentVersion.id)
+        let elapsed = start.duration(to: .now)
+        print("Synthetic comparison bytes=\(after.utf8.count) elapsed=\(elapsed)")
+        let view = try #require(projection)
+        #expect(view.highlightsChanges)
+        let amount = try #require(view.changes.first { $0.earlier == "42.50" })
+        #expect(view.restoring([amount.id]) == after.replacingOccurrences(of: "$76.25", with: "$42.50"))
+        let restored = try #require(view.restoring(Set(view.changes.indices)))
+        #expect(restored.utf8.elementsEqual(before.utf8))
+        let unrelated = String(repeating: "A different passage with new content.\n", count: 240)
+        let replaced = try store.edit(unrelated, in: revised, baseVersionID: revised.currentVersion.id)
+        let fallback = try #require(ScribeDraftComparison(session: replaced, versionID: replaced.currentVersion.id))
+        #expect(!fallback.highlightsChanges && fallback.changes.isEmpty)
+        #expect(fallback.current.map(\.text).joined() == unrelated)
+    }
+
+    @Test
     func comparisonPreservesGraphemesBytesAndLongDrafts() throws {
         let origin = ScribeDraftRevisionOrigin(actionID: UUID(), captureID: UUID(),
             target: .init(processIdentifier: 42, bundleIdentifier: "test"), providerActionIdentity: nil)

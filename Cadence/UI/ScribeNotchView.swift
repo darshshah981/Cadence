@@ -629,7 +629,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 }
 
-private struct ScribeChangePicker: View {
+struct ScribeChangePicker: View {
     let comparison: ScribeDraftComparison
     let onReview: (Set<Int>) -> Void
     @State private var selected: Set<Int> = []
@@ -1130,16 +1130,9 @@ struct ScribeNotchView: View {
                         .opacity(model.sourceOpacity)
                     Group {
                         if let options = model.comparisonOptions, model.showsDraftActions {
-                            VStack(alignment: .leading, spacing: 8) {
-                                ScribeRevisionReview(options: options, comparison: model.comparison,
-                                                     text: model.displayedResult, onToggle: model.onToggleComparison)
-                                if let active = model.comparison, active.versionID == model.editableDraft?.id,
-                                   options.allows(active.source), !active.changes.isEmpty {
-                                    ScribeChangePicker(comparison: active) { model.reviewChanges($0, from: active) }
-                                        .id(active.versionID)
-                                        .id(active.source)
-                                }
-                            }
+                            ScribeRevisionReview(options: options, comparison: model.comparison,
+                                                 text: model.displayedResult, onToggle: model.onToggleComparison,
+                                                 editableID: model.editableDraft?.id, onReview: model.reviewChanges)
                         } else {
                             Text(model.displayedResult)
                         }

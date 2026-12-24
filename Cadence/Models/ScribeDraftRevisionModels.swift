@@ -138,9 +138,9 @@ struct ScribeDraftComparison: Equatable, Sendable {
             old = session.originalSpokenRequest
             guard !old.isEmpty, !old.utf8.elementsEqual(new.utf8) else { return nil }
         }
-        // Bound the cost of computing a shortest edit script on the UI thread.
-        // Large drafts still show both complete versions without highlights.
-        guard let left = Self.tokens(old), let right = Self.tokens(new) else {
+        // Keep interactive costs bounded even for completely unrelated versions.
+        guard let left = Self.tokens(old), let right = Self.tokens(new),
+              let edits = Self.edits(left, right) else {
             previous = [.init(text: old, changed: false)]
             current = [.init(text: new, changed: false)]
             changes = []
@@ -148,19 +148,78 @@ struct ScribeDraftComparison: Equatable, Sendable {
             highlightsChanges = false
             return
         }
-        let diff = right.difference(from: left) { $0.utf8.elementsEqual($1.utf8) }
-        var removed = Set<Int>(), added = Set<Int>()
-        for change in diff {
-            switch change {
-            case .remove(let index, _, _): removed.insert(index)
-            case .insert(let index, _, _): added.insert(index)
-            }
-        }
-        previous = Self.runs(left, changes: removed)
-        current = Self.runs(right, changes: added)
+        previous = Self.runs(left, changes: edits.removed)
+        current = Self.runs(right, changes: edits.added)
         highlightsChanges = true
         currentTokens = right
-        changes = Self.alignedChanges(left, right, removed: removed, added: added)
+        changes = Self.alignedChanges(left, right, removed: edits.removed, added: edits.added)
+    }
+
+    private struct Edits {
+        var removed = Set<Int>()
+        var added = Set<Int>()
+    }
+
+    private static func edits(_ left: [String], _ right: [String]) -> Edits? {
+        if max(left.count, right.count) > 256 {
+            return sparseEdits(left, right)
+        }
+        var edits = Edits()
+        for change in right.difference(from: left, by: { $0.utf8.elementsEqual($1.utf8) }) {
+            switch change {
+            case .remove(let index, _, _): edits.removed.insert(index)
+            case .insert(let index, _, _): edits.added.insert(index)
+            }
+        }
+        return edits
+    }
+
+    /// Bounded Myers search for small edits far apart in a long document.
+    /// Retain only the furthest path on each diagonal (old index minus new
+    /// index). A distance cap bounds path storage, and a separate comparison
+    /// budget limits scanning repeated passages. Never return a partial diff.
+    private static func sparseEdits(_ left: [String], _ right: [String]) -> Edits? {
+        struct Path {
+            var old = 0
+            var new = 0
+            var edits = Edits()
+        }
+        let limit = 48
+        guard abs(left.count - right.count) <= limit else { return nil }
+        var remaining = 32_768
+        var frontier: [Int: Path] = [:]
+        for distance in 0...limit {
+            var next: [Int: Path] = [:]
+            for diagonal in stride(from: -distance, through: distance, by: 2) {
+                var path: Path
+                if distance == 0 {
+                    path = Path()
+                } else {
+                    let deletion = frontier[diagonal - 1].flatMap { $0.old < left.count ? $0 : nil }
+                    let insertion = frontier[diagonal + 1].flatMap { $0.new < right.count ? $0 : nil }
+                    if let down = insertion, down.old > (deletion?.old ?? -1) {
+                        path = down
+                        path.edits.added.insert(path.new)
+                        path.new += 1
+                    } else if let across = deletion {
+                        path = across
+                        path.edits.removed.insert(path.old)
+                        path.old += 1
+                    } else { continue }
+                }
+                while path.old < left.count, path.new < right.count {
+                    guard remaining > 0 else { return nil }
+                    remaining -= 1
+                    guard left[path.old].utf8.elementsEqual(right[path.new].utf8) else { break }
+                    path.old += 1
+                    path.new += 1
+                }
+                if path.old == left.count, path.new == right.count { return path.edits }
+                next[diagonal] = path
+            }
+            frontier = next
+        }
+        return nil
     }
 
     private static func alignedChanges(_ left: [String], _ right: [String],
@@ -195,7 +254,7 @@ struct ScribeDraftComparison: Equatable, Sendable {
     }
 
     private static func tokens(_ text: String) -> [String]? {
-        guard text.utf8.count <= 8192 else { return nil }
+        guard text.utf8.count <= 32_768 else { return nil }
         var tokens: [String] = []
         var inWord = false
         for character in text {
@@ -203,11 +262,12 @@ struct ScribeDraftComparison: Equatable, Sendable {
             if word && inWord {
                 tokens[tokens.count - 1].append(character)
             } else {
-                guard tokens.count < 256 else { return nil }
+                guard tokens.count < 8192 else { return nil }
                 tokens.append(String(character))
             }
             inWord = word
         }
+        guard !tokens.contains(where: { $0.utf8.count > 8192 }) else { return nil }
         return tokens
     }
 
