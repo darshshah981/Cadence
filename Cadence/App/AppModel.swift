@@ -6045,8 +6045,9 @@ final class AppModel: ObservableObject {
             return current.fileName == recording.fileName && current.createdAt == recording.createdAt
                 && current.source == recording.source && current.effectiveState == .finalizing
         }
-        setMeetingRecordingState(.finalizing, recordingID: recording.id, noteID: noteID)
-        guard stillOwnsRecording() else { return }
+        // The caller has already reserved this recording. Never reacquire
+        // ownership here after a queued retry or an asynchronous live drain.
+        guard !Task.isCancelled, recording.hasAudioWriteGap != true, stillOwnsRecording() else { return }
         do {
             if let descriptor = MeetingAudioStore.parseRecordingFileName(recording.fileName),
                descriptor.noteID != noteID || descriptor.recordingID != recording.id {
@@ -6105,11 +6106,16 @@ final class AppModel: ObservableObject {
         queue: MeetingCaptureChunkQueue
     ) -> @Sendable (AudioChunk, Double) -> Void {
         { [weak self, recorder, queue] chunk, level in
-            queue.enqueue { [weak self, recorder, weak queue] in
+            queue.enqueue(sampleCount: chunk.samples.count, onOverflow: { [weak self, recorder] in
+                await recorder.markWriteInterrupted()
+                await self?.handleMeetingAudioRecordingError(
+                    MeetingAudioStoreError.incompleteRecording, noteID: noteID, recordingID: recordingID
+                )
+            }) { [weak self, recorder, weak queue] in
                 do {
                     try await recorder.append(chunk, level: level)
                 } catch {
-                    await self?.handleMeetingAudioRecordingError(error, noteID: noteID)
+                    await self?.handleMeetingAudioRecordingError(error, noteID: noteID, recordingID: recordingID)
                 }
                 let overflow = queue?.offerForTranscription(chunk, level: level) == false
                 await self?.recordMeetingCaptureProgress(
@@ -6151,8 +6157,8 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func handleMeetingAudioRecordingError(_ error: Error, noteID: UUID) {
-        guard activeMeetingCaptureNoteID == noteID else { return }
+    private func handleMeetingAudioRecordingError(_ error: Error, noteID: UUID, recordingID: UUID) {
+        guard activeMeetingCaptureNoteID == noteID, activeMeetingRecordingID == recordingID else { return }
         stopMeetingCapture()
         updateMeetingTranscriptState(
             noteID: noteID,
@@ -6180,22 +6186,18 @@ final class AppModel: ObservableObject {
             timeout: MeetingTranscriptionTuning.finalizationTimeout, liveWorker: liveWorker
         ) {
         case .completed(let segments):
-            for segment in segments {
-                appendTranscriptSegment(
-                    labeledMeetingSegment(segment, source: source)
-                        .attributed(origin: origin, recordingID: recordingID),
-                    noteID: noteID
-                )
-            }
+            guard let noteID, let recordingID else { return false }
+            appendMeetingTranscriptSegments(segments, noteID: noteID, source: source,
+                                            origin: origin, recordingID: recordingID)
             return true
         case .failed(let message):
             lastError = message
-            appendTranscriptionProblemSegment(message, noteID: noteID, source: source, recordingID: recordingID)
+            reportMeetingTranscriptionProblem(message, noteID: noteID, recordingID: recordingID)
             return false
         case .timedOut:
             let message = "Meeting transcription took too long, so Cadence reset recording. Any completed transcript segments were kept."
             lastError = message
-            appendTranscriptionProblemSegment(message, noteID: noteID, source: source, recordingID: recordingID)
+            reportMeetingTranscriptionProblem(message, noteID: noteID, recordingID: recordingID)
             if meetingTranscriptionService === service {
                 meetingTranscriptionService = Self.makeMeetingTranscriptionService()
             }
@@ -6207,24 +6209,14 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func appendTranscriptionProblemSegment(
-        _ message: String,
-        noteID: UUID?,
-        source: MeetingCaptureSource,
-        recordingID: UUID?
-    ) {
-        guard let noteID else { return }
-        let segment = TranscriptSegment(
-            text: message,
-            startTime: 0,
-            endTime: 0,
-            speaker: .unknown,
-            captureSource: source,
-            origin: .liveDraft,
-            recordingID: recordingID
-        )
-        appendTranscriptSegment(segment, noteID: noteID)
-        selectedMeetingNoteID = noteID
+    private func reportMeetingTranscriptionProblem(_ message: String, noteID: UUID?, recordingID: UUID?) {
+        // A decoder error is status, never speech. Keep it out of summaries,
+        // exports and cited passages, and leave the user's selection alone.
+        guard let noteID, let recordingID,
+              let note = meetingNotes.first(where: { $0.id == noteID }),
+              let current = note.effectiveAudioRecordings.first(where: { $0.id == recordingID }),
+              current.effectiveState == .finalizing else { return }
+        updateMeetingTranscriptState(noteID: noteID, state: .finalizing, message: message)
     }
 
     private func labeledMeetingSegment(_ segment: TranscriptSegment) -> TranscriptSegment {

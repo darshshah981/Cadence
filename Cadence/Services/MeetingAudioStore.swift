@@ -28,6 +28,12 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
     private let lock = NSLock()
     private var tail: Task<Void, Never>?
     private var sealed = false
+    private var pendingSamples = 0
+    private var pendingOperations = 0
+    // At 16 kHz this holds at most 30 seconds of mono PCM. The separate
+    // operation limit also bounds overhead for very small input callbacks.
+    private let sampleLimit = 480_000
+    private let operationLimit = 1_024
 
     // The writer yields in file order. If recognition falls behind, keep
     // a continuous prefix and leave the complete file for the final pass.
@@ -43,14 +49,39 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
         return true
     }
 
-    func enqueue(_ operation: @escaping @Sendable () async -> Void) {
+    func enqueue(
+        sampleCount: Int = 0,
+        onOverflow: @escaping @Sendable () async -> Void = {},
+        _ operation: @escaping @Sendable () async -> Void
+    ) {
         lock.withLock {
             guard !sealed else { return }
             let previous = tail
-            tail = Task {
+            guard pendingOperations < operationLimit,
+                  (0...(sampleLimit - pendingSamples)).contains(sampleCount) else {
+                // Serialize the gap marker after the last admitted chunk and
+                // before drain returns, even when Stop races the overflow.
+                sealed = true
+                tail = Task {
+                    await previous?.value
+                    await onOverflow()
+                }
+                return
+            }
+            pendingOperations += 1
+            pendingSamples += sampleCount
+            tail = Task { [weak self] in
                 await previous?.value
                 await operation()
+                self?.complete(sampleCount: sampleCount)
             }
+        }
+    }
+
+    private func complete(sampleCount: Int) {
+        lock.withLock {
+            pendingOperations -= 1
+            pendingSamples -= sampleCount
         }
     }
 
@@ -284,6 +315,10 @@ actor MeetingAudioRecorder {
         self.removeFile = removeFile
         self.format = MeetingAudioStore.makePCMFormat()
         self.audioFile = try AVAudioFile(forWriting: fileURL, settings: format.settings)
+    }
+
+    func markWriteInterrupted() {
+        interruptedWrite = true
     }
 
     func append(_ chunk: AudioChunk, level: Double) throws {
