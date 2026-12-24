@@ -1417,6 +1417,12 @@ final class AppModel: ObservableObject {
         schedulePermissionRefreshBurst()
     }
 
+    var cancellableDictationID: String? { coordinator.cancellableSessionID }
+
+    func cancelDictation(sessionID: String) {
+        coordinator.cancelDictation(sessionID: sessionID)
+    }
+
     func showSettingsScreen() {
         analytics.track("screen_opened", properties: ["screen": "settings"])
         menuScreen = .settings

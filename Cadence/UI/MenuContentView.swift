@@ -55,6 +55,13 @@ struct MenuContentView: View {
             .padding(.top, 14)
             .padding(.bottom, 12)
 
+            if let sessionID = appModel.cancellableDictationID {
+                Button("Cancel dictation", role: .destructive) {
+                    appModel.cancelDictation(sessionID: sessionID)
+                }
+                .padding(.bottom, 10)
+            }
+
             if let statusModel {
                 StatusPillView(model: statusModel)
                     .padding(.horizontal, 16)

@@ -106,6 +106,11 @@ final class DictationCoordinator {
     private var startingMode: DictationTriggerMode?
     private var stoppedDuringStartup = false
     private var audioStream: SpeechAudioStream?
+    private var finalizingIngestion: Task<Bool, Never>?
+
+    var cancellableSessionID: String? {
+        state == .listening || state == .finalizing ? activeSessionID : nil
+    }
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
     private var latestAudioLevel = 0.0
@@ -521,7 +526,7 @@ final class DictationCoordinator {
             stoppedDuringStartup = true
             return
         }
-        guard state == .listening else { return }
+        guard state == .listening, let sessionID = activeSessionID else { return }
         activationFeedbackGate.handle(.stopped)
 
         let finalizeStartedAt = Date()
@@ -544,11 +549,16 @@ final class DictationCoordinator {
         )
         stopPreviewLoop()
 
+        var pendingTranscript: String?
         let ingestion = audioStream?.close(cancel: false)
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
         do {
-            guard await ingestion?.value == true else {
+            finalizingIngestion = ingestion
+            let complete = await ingestion?.value
+            guard activeSessionID == sessionID else { return }
+            finalizingIngestion = nil
+            guard complete == true else {
                 await transcriptionEngine.cancelSession()
                 throw SpeechAudioStream.Failure.overflow
             }
@@ -557,7 +567,9 @@ final class DictationCoordinator {
             let transcriptReadyStartedAt = Date()
             // Preview text is provisional. Only the engine can verify that
             // its decoded audio includes every sample accepted through stop.
-            if !(await transcriptionEngine.isPrepared()) {
+            let prepared = await transcriptionEngine.isPrepared()
+            guard activeSessionID == sessionID else { return }
+            if !prepared {
                 publishHUD(
                     visualState: .preparingModel,
                     subtitle: "The first setup can take a moment.",
@@ -576,6 +588,7 @@ final class DictationCoordinator {
             }
             let engineStartedAt = Date()
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
+            guard activeSessionID == sessionID else { return }
             dictationLogger.info(
                 "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
             )
@@ -613,9 +626,7 @@ final class DictationCoordinator {
             let finalTranscriptLatency = Date().timeIntervalSince(transcriptReadyStartedAt)
             let wordCount = Self.wordCount(in: finalText)
 
-            onTranscript?(finalText, activeSessionID)
-            incrementSuccessfulRecordingCount()
-            checkAndShowDragTooltip()
+            pendingTranscript = finalText
 
             var copiesToClipboard = isClipboardOnlySession
             var targetAssessment: DictationTargetCapabilityAssessment?
@@ -624,6 +635,7 @@ final class DictationCoordinator {
                     throw ApplicationTargetAuthorityError.noExternalTarget
                 }
                 try await targetAuthority.verify(activeTargetCapture)
+                guard activeSessionID == sessionID else { return }
                 let assessment = targetCapability.assessFocusedElement(
                     for: activeTargetCapture
                 )
@@ -636,6 +648,10 @@ final class DictationCoordinator {
                 )
             }
             state = .inserting
+            pendingTranscript = nil
+            onTranscript?(finalText, sessionID)
+            incrementSuccessfulRecordingCount()
+            checkAndShowDragTooltip()
             // Text insertion is normally shorter than a HUD content
             // transition. Keep the visible sequence stable—Transcribing moves
             // directly to Inserted instead of flashing an ephemeral label.
@@ -748,6 +764,9 @@ final class DictationCoordinator {
             state = .idle
             publishTerminalHUD(copiesToClipboard ? .copied : .success)
         } catch {
+            guard activeSessionID == sessionID else { return }
+            // A failed target check still leaves Copy Last available.
+            if let pendingTranscript { onTranscript?(pendingTranscript, sessionID) }
             dictationLogger.error(
                 "Cadence timing finalize failed total=\(Self.formatSeconds(Date().timeIntervalSince(finalizeStartedAt)), privacy: .public)s reason=\(Self.analyticsErrorReason(for: error), privacy: .public)"
             )
@@ -1006,39 +1025,38 @@ final class DictationCoordinator {
         self.voiceSessionLease = nil
     }
 
-    private func stopFromHUD() async {
-        guard activeTriggerMode == .tapToStartStop else { return }
-        await finishDictationIfNeeded()
-    }
-
-    private func cancelFromHUD() async {
-        guard activeTriggerMode == .tapToStartStop else { return }
-        guard state == .listening else { return }
-        activationFeedbackGate.handle(.cancelled)
-        state = .finalizing
-        let metrics = audioCaptureService.stopCapture()
-        stopPreviewLoop()
-        _ = await audioStream?.close(cancel: true).value
-        audioStream = nil
-        await transcriptionEngine.cancelSession()
-        releaseVoiceSessionLease()
-        analytics.track(
-            "dictation_cancelled",
-            properties: [
-                "sessionID": .string(activeSessionID ?? "unknown"),
-                "trigger": .string(activeTriggerMode?.rawValue ?? "unknown"),
-                "durationSeconds": .double(metrics.duration),
-                "speechSeconds": .double(
-                    metrics.sampleRate > 0 ? Double(metrics.speechFrameCount) / metrics.sampleRate : metrics.duration
-                )
-            ]
-        )
-        activeTriggerMode = nil
-        activeTargetApplication = nil
-        sessionStartedAt = nil
+    // Invalidate synchronously, before a suspended decoder can publish or type.
+    // Keep the voice lease until the old audio consumer has drained.
+    @discardableResult
+    func cancelDictation(sessionID: String) -> Task<Void, Never>? {
+        guard cancellableSessionID == sessionID else { return nil }
+        let listening = state == .listening
         activeSessionID = nil
-        state = .idle
-        transitionToLogoIdle()
+        state = .finalizing
+        if listening {
+            activationFeedbackGate.handle(.cancelled)
+            _ = audioCaptureService.stopCapture()
+        }
+        stopPreviewLoop()
+        let ingestion = audioStream?.close(cancel: true) ?? finalizingIngestion
+        audioStream = nil
+        finalizingIngestion = nil
+        ingestion?.cancel()
+        analytics.track("dictation_cancelled", properties: [
+            "sessionID": .string(sessionID),
+            "trigger": .string(activeTriggerMode?.rawValue ?? "unknown")
+        ])
+        return Task {
+            _ = await ingestion?.value
+            await transcriptionEngine.cancelSession()
+            releaseVoiceSessionLease()
+            activeTriggerMode = nil
+            activeTargetApplication = nil
+            isClipboardOnlySession = false
+            sessionStartedAt = nil
+            state = .idle
+            transitionToLogoIdle()
+        }
     }
 
     private func sessionAnalyticsProperties(triggerMode: DictationTriggerMode) -> [String: AnalyticsValue] {

@@ -4,6 +4,65 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: DictationTriggerMode.allCases)
+    func cancelRecordingStopsOnceAndDiscardsAudio(mode: DictationTriggerMode) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        await fixture.coordinator.startDictation(triggerMode: mode)
+        fixture.audio.emit(0.3)
+        let id = try #require(fixture.coordinator.cancellableSessionID)
+        let cleanup = try #require(fixture.coordinator.cancelDictation(sessionID: id))
+        #expect(fixture.coordinator.cancelDictation(sessionID: id) == nil)
+        await fixture.coordinator.finishDictation()
+        await cleanup.value
+        #expect(fixture.audio.stopCount == 1)
+        #expect(fixture.engine.cancelCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test(arguments: ["decode", "error", "verify", "clipboard"])
+    func cancellationRejectsLateCompletionDuringNextRecording(stage: String) async throws {
+        let fixture = DictationCoordinatorFixture(target: stage == "clipboard" ? nil : Self.capture())
+        let coordinator = fixture.coordinator
+        var history: [String] = []
+        coordinator.onTranscript = { text, _ in history.append(text) }
+        await coordinator.startDictation()
+        let id = try #require(coordinator.cancellableSessionID)
+        fixture.engine.suspendFinish = stage != "verify"
+        fixture.engine.failure = stage == "error" ? .noTranscript : nil
+        fixture.authority.suspendVerify = stage == "verify"
+        let finish = Task { await coordinator.finishDictation() }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while fixture.engine.finishContinuation == nil && fixture.authority.verifyContinuation == nil
+                && ContinuousClock.now < deadline { await Task.yield() }
+        let suspended = try #require(fixture.engine.finishContinuation ?? fixture.authority.verifyContinuation)
+        let cleanup = try #require(coordinator.cancelDictation(sessionID: id))
+        await cleanup.value
+        #expect(fixture.audio.stopCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        fixture.engine.suspendFinish = false
+        fixture.engine.failure = nil
+        fixture.engine.transcript = "New recording"
+        fixture.authority.suspendVerify = false
+        await coordinator.startDictation()
+        suspended.resume()
+        await finish.value
+        #expect(coordinator.cancelDictation(sessionID: id) == nil)
+        #expect(coordinator.cancellableSessionID != nil)
+        #expect(history.isEmpty)
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(fixture.feedback.completionCount == 0)
+        await coordinator.finishDictation()
+        #expect(history == ["New recording"])
+        if stage == "clipboard" {
+            #expect(fixture.pasteboard.value == "New recording ")
+        } else {
+            #expect(fixture.insertion.values == ["New recording "])
+        }
+    }
+
     @Test(arguments: [false, true])
     func delayedCaretMustStillMatchAfterFinalTargetVerification(moveAgain: Bool) async throws {
         let payload = "Ready 👩🏽‍💻"
@@ -1031,6 +1090,8 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
     private var captureSuspended = false
     private var captureContinuation: CheckedContinuation<Void, Never>?
     private(set) var verifyCount = 0
+    var suspendVerify = false
+    var verifyContinuation: CheckedContinuation<Void, Never>?
     var onVerify: ((Int) -> Void)?
     init(target: ApplicationTargetCapture?) { self.target = target }
     func capture(source: ApplicationTargetCapture.Source) async throws -> ApplicationTargetCapture {
@@ -1045,6 +1106,7 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
     func verify(_ capture: ApplicationTargetCapture) async throws {
         verifyCount += 1
         onVerify?(verifyCount)
+        if suspendVerify { await withCheckedContinuation { verifyContinuation = $0 } }
         if let verifyError { throw verifyError }
     }
     func activate(_ capture: ApplicationTargetCapture) -> Bool { true }
@@ -1100,6 +1162,8 @@ private final class DictationEngineFake: TranscriptionEngine {
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
     func isPrepared() async -> Bool { true }
     func prepare() async throws {}
+    var suspendFinish = false
+    var finishContinuation: CheckedContinuation<Void, Never>?
     var suspendStart = false
     var startContinuation: CheckedContinuation<Void, Never>?
     var samples: [Float] = []
@@ -1118,6 +1182,9 @@ private final class DictationEngineFake: TranscriptionEngine {
     func previewTranscript() async -> PreviewTranscript? { preview }
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
         finishedSamples = samples
+        let transcript = self.transcript
+        let failure = self.failure
+        if suspendFinish { await withCheckedContinuation { finishContinuation = $0 } }
         if let failure { throw failure }
         return .init(rawText: transcript, cleanedText: transcript, duration: 1)
     }
