@@ -223,7 +223,7 @@ The repository requires these before declaring the corresponding public release 
 - [ ] Complete five workdays of real use with at least 40 tasks, including 20 Slack, 20 certified Claude Code and six Respond/Edit actions. Require at least 90% with at most a light edit and zero wrong writes, silent profile switches, lost actionable drafts or privacy incidents.
 - [ ] Retain only aggregate real-use outcomes. Run the recursive privacy scan before attaching evidence. Record PASS, FAIL or NOT RUN for every gate.
 - [ ] Generate the immutable evidence manifest with `scripts/collect_adaptive_scribe_evidence.sh`. Confirm source, app, image and evidence match. A tooling check alone cannot pass a release gate.
-- [ ] Prepare release notes, minimum OS and permissions, install instructions, feature gates, known issues, rollback and support guidance.
+- [x] Prepare [draft release notes](../../cadence-candidate-notes.md), minimum OS and permissions, install instructions, feature gates, known issues, rollback and support guidance. Candidate identity, checksum and actual release approval remain open.
 - [ ] Obtain release-owner approval. If distribution is authorized, publish only the verified Release disk image and verify the downloaded artifact.
 
 ## 12 · Close the goal

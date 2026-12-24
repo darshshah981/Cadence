@@ -6,7 +6,7 @@ Cadence is a small menu bar app for push-to-talk dictation. Hold a shortcut, spe
 
 ## Development status
 
-Use the Documents checkout as the authoritative development workspace, with `main` as the shared baseline after the consolidation PR merges and a `codex/` branch for each new goal. See [current feature status and verification](docs/compose-current-status.md) and [the codebase guide](docs/codebase-guide.md). The recovery clone is a preserved historical copy, not a second place to develop. Context, memory, and conversation adapters are unfinished previews and default off; normal Dictation and Compose remain available.
+Continue from the shared main branch and the [completion checklist](docs/research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md). The [platform and editor matrix](docs/cadence-capabilities.md) distinguishes available features from previews. See [candidate notes](docs/cadence-candidate-notes.md), [development evidence](docs/cadence-development-evidence.md) and [the codebase guide](docs/codebase-guide.md). The latest source has no new signed-build or desktop verification. Context, memory and conversation adapters default off.
 
 ## Design
 
@@ -73,7 +73,7 @@ Cadence uses [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow) to o
 
 ## Privacy
 
-Cadence transcribes dictation locally. Compose sends transcript text only to the model provider you explicitly configure. Optional analytics are disabled by default and do not include audio, transcript text, vocabulary terms, exact shortcut keys, or dictated app names.
+Cadence transcribes dictation locally. Cloud Compose can send speech-derived text, expanded shortcuts, writing instructions and exact literals to the provider you explicitly configure. Project labels stay in local preferences. Optional analytics are disabled by default and do not include audio, transcript text, vocabulary terms, exact shortcut keys, or dictated app names.
 
 Read the privacy note: [docs/privacy.md](docs/privacy.md)
 

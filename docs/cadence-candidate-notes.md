@@ -1,0 +1,31 @@
+# Cadence candidate notes
+
+**Unreleased source through 52cdebf.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## What changes for writers
+
+- Use **Record words only** in the menu bar to keep a recording local without a writing model. Use **Stop and review** before inserting or copying. You can cancel while recording is starting.
+- Create a project style in **Settings → Compose → Project styles**. Choose it in the menu bar for one recording. For example, choose a formal tone, ask for a warmer revision, then ask for a shorter one. The new revision logic keeps the earlier spoken tone override on that branch. Undo returns to the previous version. Model adherence remains unmeasured.
+- If an editor loses focus, check the original document before adding more text. Cadence now checks foreground ownership at both ends of a Compose write. An editor can still drop or transform keystrokes.
+- The menu icon also reflects microphone checks and recording a missing ending. Compose timings distinguish listening, arrival of live audio and a waveform update. These timings do not measure physical key-down or the rendered screen.
+- Where saved memory is enabled, use **Record saved memory command** to inspect or correct a fact without a writing provider. Recovery requires the original saved TextEdit document and an unexpired draft. The active timer includes time asleep.
+
+## Requirements and permissions
+
+Cadence targets macOS 14 or later. Local speech needs downloaded weights. On-device model writing requires macOS 26 or later and a ready Apple Intelligence model on eligible hardware. Cloud writing needs a configured provider and network access. Microphone permits recording, Accessibility supports editor interaction, and Input Monitoring supports global shortcuts. macOS may require relaunching after access changes. Optional screen and meeting capture need distinct grants. Google Calendar needs a separate connection.
+
+Ordinary Compose and Dictation are available in the default feature set. Context, memory, document adapters and Meetings remain gated. Enabling a preview does not grant access to content. See [capabilities](cadence-capabilities.md) and [privacy](privacy.md) before enabling a provider or retaining facts.
+
+## Installation and rollback after approval
+
+Only use an approved signed, notarized release whose version and checksum match its published record. Save active work, finish recordings, quit Cadence and keep a private copy of the currently working app. Open the approved disk image, move Cadence to Applications, eject the image and open the installed app. Keep one active copy. Confirm the version and recheck permission status before using a shortcut. If macOS rejects the app, stop and report the version and warning. Do not bypass Gatekeeper.
+
+For rollback, finish or discard pending reviews explicitly, quit the candidate and restore the prior approved app to the same location. Leave preferences, credentials, encrypted records, meeting files and History intact. Earlier versions may ignore project styles. If a prior version cannot open a store, preserve it and return to the compatible app pending support. See [storage and ownership](cadence-session-ownership.md). Downgrade behavior still needs rehearsal.
+
+## Known issues and support
+
+The latest recorded desktop trial passed 13 of 18 cases. Two needed intervention, one produced different text, one changed the foreground app unexpectedly and one lost host identity. A separate TextEdit attempt produced only a prefix. These observations predate this candidate. A matching cursor offset cannot prove exact text. Never repeat a full paste until you have inspected what appeared.
+
+For a delivery issue, keep the original draft available, compare the destination and copy only missing words. If the boundary is unclear, compare manually. For support, record the Cadence and macOS versions, editor version, action, whether focus changed, and the category of the outcome. Recreate the problem with invented text before sharing anything. Omit actual speech, editor contents, names, paths, credentials and unreviewed diagnostics. Report packaging problems to the release owner before distribution.
+
+**Release decision remains open.** Complete the [signed-device and release gates](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [packaging requirements](release-checklist.md) before publishing. No comparison here establishes a speed or quality multiplier.
