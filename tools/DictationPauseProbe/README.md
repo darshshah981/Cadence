@@ -193,3 +193,24 @@ After seeing the first error, adding an explicit app-specific alias from
 control app’s raw text untouched. This is an exposed correction example,
 not a blind accuracy result. The fixed phrase also cannot distinguish
 different people genuinely named Nila and Neela within the same app.
+
+### App-aware text polishing
+
+Run `nice -n 15 bash tools/DictationPauseProbe/polish.sh` from a checkout
+containing commit `f1d7ce4f`. The probe compiles that polisher and the
+working copy with Swift optimization, sharing the current literal detector.
+It uses a synthetic Mail target, skips one warm-up pair per input, alternates
+order and checks the profile, suffix and exact insertion bytes on every pair.
+
+M1 Pro, 100 pairs per sample, in microseconds
+
+| Sample | Old median | New median | Old p95 | New p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Short | 118.46 | 43.88 | 187.62 | 70.17 |
+| Long | 1481.65 | 65.19 | 1892.58 | 85.42 |
+| Multilingual | 89.69 | 34.92 | 102.79 | 35.46 |
+| Quoted spaces, link, newline and tab | 45.60 | 45.75 | 60.42 | 52.08 |
+
+All four outputs matched. The final sample still needs whitespace cleanup
+and showed essentially unchanged median time. These measurements cover only
+formatting in memory. They exclude audio, transcription and editor delivery.

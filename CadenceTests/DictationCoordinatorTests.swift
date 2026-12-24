@@ -757,6 +757,18 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func writingPolishPreservesBytesAndSentenceThreshold() {
+        let mail = DictationTargetApplication(bundleIdentifier: "com.apple.mail", displayName: "Mail")
+        func insertion(_ text: String) -> String {
+            AppAwareTextPolisher.apply(to: text, configuration: .init(), targetApplication: mail).insertionText
+        }
+
+        #expect(insertion("Ask Zoë tomorrow") == "Ask Zoë tomorrow ")
+        #expect(insertion("Ask Zoe\u{308} again tomorrow").utf8.elementsEqual("Ask Zoe\u{308} again tomorrow. ".utf8))
+        #expect(insertion("  Keep\t“a  b”  here  ") == "Keep “a  b” here. ")
+    }
+
+    @Test
     func quotedVocabularyAndFillerWordsStayByteExact() {
         let settings = TranscriptionConfiguration(fillerWordPolicy: .remove, vocabularyText: "A$1: alpha")
         let spoken = "Um, alpha said “um,  alpha” and \u{60}alpha  beta\u{60} then alpha."

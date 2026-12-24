@@ -455,8 +455,9 @@ struct AppAwareTextPolisher {
         targetApplication: DictationTargetApplication?
     ) -> AppAwarePolishResult {
         let profile = Self.profile(for: targetApplication)
-        let baseText = SpokenLiteralSpans.transformProse(in: text, cleanInlineWhitespace)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
+        let baseText = hasCleanSpacing(text) ? text :
+            SpokenLiteralSpans.transformProse(in: text, cleanInlineWhitespace)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
 
         guard configuration.appAwarePolishingEnabled else {
             return AppAwarePolishResult(
@@ -573,6 +574,24 @@ struct AppAwareTextPolisher {
         exact.contains(bundleIdentifier) || fragments.contains { bundleIdentifier.contains($0) }
     }
 
+    // Speech normally arrives with single spaces. Unless a shortcut or
+    // another edit changed that, cleaning cannot modify even a literal span.
+    private static func hasCleanSpacing(_ text: String) -> Bool {
+        var previousSpace = true
+        for scalar in text.unicodeScalars {
+            if scalar == " " {
+                if previousSpace { return false }
+                previousSpace = true
+            } else {
+                if scalar.value < 32 || (scalar.value > 127 && CharacterSet.whitespacesAndNewlines.contains(scalar)) {
+                    return false
+                }
+                previousSpace = false
+            }
+        }
+        return !previousSpace
+    }
+
     private static func cleanInlineWhitespace(in text: String) -> String {
         text
             .components(separatedBy: .newlines)
@@ -587,7 +606,7 @@ struct AppAwareTextPolisher {
 
     private static func addSentencePunctuationIfNeeded(to text: String) -> String {
         guard !text.contains("\n") else { return text }
-        guard text.split(whereSeparator: \.isWhitespace).count >= 4 else { return text }
+        guard text.split(maxSplits: 3, whereSeparator: \.isWhitespace).count >= 4 else { return text }
         guard let lastScalar = text.unicodeScalars.last else { return text }
 
         let terminalPunctuation = CharacterSet(charactersIn: ".!?;:)]}\"'")
