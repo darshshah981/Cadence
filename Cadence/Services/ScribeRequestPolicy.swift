@@ -168,6 +168,9 @@ enum ScribeRequestPolicy {
             Return only the resulting draft. Preserve restrictions actually spoken by the user, but never add a new restriction.
             If the request asks to transform absent text, return that unresolved request unchanged.
             """)
+            if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript) {
+                sections.append(reminder)
+            }
         } else {
             if let note = ScribeDirectDraftPolicy.exactWordsNoteParts(in: request.spokenTranscript) {
                 sections.append("""
@@ -228,6 +231,37 @@ enum ScribeRequestPolicy {
         )
     }
 
+    /// Only standalone corrections in short status requests. A quote, a list
+    /// of dates or an explicit contrast must never be silently rewritten.
+    private static let weekdays = Set([
+        "monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"
+    ])
+
+    static func mentionedWeekdays(in text: String) -> Set<String> {
+        Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)).intersection(weekdays)
+    }
+
+    private static let shortUpdateCorrection = try! NSRegularExpression(
+        pattern: #"^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to|about)\s+[\p{L} -]{1,80})?[.!]\s+([a-z]+),\s+actually\s+([a-z]+)[.!](?:\s+(?:do not|don['’]t)\s+promise\s+(?:a\s+|the\s+)?([a-z]+)[.!]?)?$"#,
+        options: .caseInsensitive
+    )
+
+    private static func correctedUpdate(_ speech: String) -> (day: String, excludedPromise: String?)? {
+        guard speech.utf8.count <= 512,
+              let match = shortUpdateCorrection.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)),
+              let old = Range(match.range(at: 1), in: speech),
+              let new = Range(match.range(at: 2), in: speech),
+              mentionedWeekdays(in: speech).count == 2,
+              weekdays.contains(speech[old].lowercased()), weekdays.contains(speech[new].lowercased()),
+              speech[old].lowercased() != speech[new].lowercased() else { return nil }
+        return (String(speech[new]), Range(match.range(at: 3), in: speech).map { String(speech[$0]) })
+    }
+
+    private static func updateReminder(for speech: String) -> String? {
+        guard let update = correctedUpdate(speech) else { return nil }
+        return "Final day to include: \(update.day). Write one short sentence containing \(update.day). Address the named recipient if known. Express tentative plans as tentative. No signature, placeholder, new commitment or explanation."
+    }
+
     private static func localMemoryInput(
         for request: ScribeRequest, facts: [String]
     ) throws -> ProviderSafeScribeInput {
@@ -246,6 +280,9 @@ enum ScribeRequestPolicy {
             sections.append("Exact literals (JSON data):\n" + (try jsonString(
                 request.exactLiterals.map { ["id": $0.id, "value": $0.value] as [String: Any] }
             )))
+        }
+        if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript) {
+            sections.append(reminder)
         }
         return ProviderSafeScribeInput(
             systemMessage: system, userMessage: sections.joined(separator: "\n\n"),
@@ -406,7 +443,17 @@ enum ScribeRequestPolicy {
         spokenRequest: String,
         literalMutationAuthorization: String? = nil
     ) throws -> String {
-        let normalized = try ScribeOutputPolicy.normalizedOutput(output)
+        var normalized = try ScribeOutputPolicy.normalizedOutput(output)
+        // Short updates do not ask for a fill-in signature. Only remove an
+        // entire templated closing block, never an actual name or body text.
+        if requiredLiterals.isEmpty, normalized.hasSuffix("[Your Name]"),
+           correctedUpdate(spokenRequest) != nil,
+           let closing = normalized.range(
+               of: #"\r?\n\r?\n(?:Best|Regards|Best regards|Sincerely),\r?\n\[Your Name\]$"#,
+               options: [.regularExpression, .caseInsensitive]
+           ) {
+            normalized = try ScribeOutputPolicy.normalizedOutput(String(normalized[..<closing.lowerBound]))
+        }
         // These are internal request labels, not draft content. Reject rather
         // than deleting model prose; literal requests may legitimately quote them.
         for marker in internalPromptMarkers where normalized.localizedCaseInsensitiveContains(marker) {
@@ -712,6 +759,23 @@ enum ScribeRequestPolicy {
         spokenRequest: String,
         protectedValues: [String]
     ) throws {
+        if protectedValues.isEmpty, let update = correctedUpdate(spokenRequest) {
+            guard mentionedWeekdays(in: output) == [update.day.lowercased()],
+                  output.range(of: #"\[[^\]\n]{1,80}\]"#, options: .regularExpression) == nil else {
+                throw ScribeProviderError.invalidResult
+            }
+            if let subject = update.excludedPromise {
+                // A date for a tentative plan does not authorize a separate
+                // launch, delivery or other event the speaker excluded.
+                let stem = subject.lowercased() == "delivery" ? "deliver" : subject.lowercased()
+                let words = output.lowercased().split(whereSeparator: { !$0.isLetter })
+                if words.contains(where: { $0.hasPrefix(stem) }),
+                   output.range(of: #"\b(?:will|guaranteed|confirmed|scheduled|definitely|promis(?:e|ed)|moved to)\b|['’]ll\b"#,
+                                options: [.regularExpression, .caseInsensitive]) != nil {
+                    throw ScribeProviderError.invalidResult
+                }
+            }
+        }
         let parsed = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
         if namedCodingTask(in: spokenRequest, writing: parsed) != nil,
            output.range(of: #"^\s*(?:please\s+)?ask\s+(?:Codex|Claude)\s+to\b"#,

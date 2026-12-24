@@ -4,6 +4,19 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func shorteningCannotDropDeadlineOrTurnTentativePlansIntoCommitments() throws {
+        let request = makeRequest(instruction: "Shorter.", draft: "The workshop is tentatively planned for Monday.")
+        for draft in ["The workshop is tentative.", "The workshop is confirmed for Monday."] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeDraftRefinementPolicy.validateOutput(draft, for: request)
+            }
+        }
+        #expect(try ScribeDraftRefinementPolicy.validateOutput("Monday is tentative.", for: request) == "Monday is tentative.")
+        let reschedule = makeRequest(instruction: "Move it to Tuesday.", draft: "The workshop is on Monday.")
+        #expect(try ScribeDraftRefinementPolicy.validateOutput("Tuesday works.", for: reschedule) == "Tuesday works.")
+    }
+
+    @Test
     func shortNamedWarmthCueExcludesProtectedOrNegativeDrafts() throws {
         let cue = "open with Hi and the existing recipient name"
         for (instruction, draft) in [

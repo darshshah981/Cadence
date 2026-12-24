@@ -8,6 +8,44 @@ private final class ScribeFixtureBundle: NSObject {}
 
 struct ScribeTests {
     @Test
+    func shortUpdateDropsOnlyAnUnrequestedTemplateSignature() throws {
+        let speech = "Draft a short update for the group. Sunday, actually Monday."
+        let body = "Hi Jana,\n\nMonday is tentative."
+        let template = body + "\n\nBest,\n[Your Name]"
+        let signed = body + "\n\nBest,\nAli"
+        #expect(try ScribeRequestPolicy.validateOutput(
+            template, requiredLiterals: [], spokenRequest: speech
+        ) == body)
+        #expect(try ScribeRequestPolicy.validateOutput(
+            signed, requiredLiterals: [], spokenRequest: speech
+        ) == signed)
+        #expect(try ScribeRequestPolicy.validateOutput(
+            template, requiredLiterals: [], spokenRequest: "Write a signature template with [Your Name]."
+        ) == template)
+    }
+
+    @Test
+    func correctedBriefUpdateKeepsTheFinalDayAndRejectsInventedCommitments() throws {
+        let speech = "Write a brief update for the team. Tuesday, actually Wednesday. Don't promise delivery."
+        for bad in ["Tuesday, actually Wednesday.", "The plan is tentative.",
+                    "Delivery is confirmed for Wednesday.", "We will deliver on Wednesday.",
+                    "Wednesday is tentative. Best, [Your Name]"] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
+                    bad, spokenRequest: speech, protectedValues: []
+                )
+            }
+        }
+        try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
+            "Wednesday is tentative.", spokenRequest: speech, protectedValues: []
+        )
+        try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
+            "Tuesday, actually Wednesday.", spokenRequest: "Write exactly “Tuesday, actually Wednesday.”",
+            protectedValues: []
+        )
+    }
+
+    @Test
     func readOnlyCodingPromptProtectsWrittenPathsAndFlags() throws {
         let spoken = "Ask Codex to inspect `src/Auth.swift` with --no-cache without editing files."
         let existing = [ScribeExactLiteral(id: 7, value: "--no-cache", source: .alreadyExact)]

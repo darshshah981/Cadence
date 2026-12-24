@@ -202,6 +202,20 @@ enum ScribeDraftRefinementPolicy {
             spokenRequest: request.baseDraft + "\n" + request.token.instruction.utterance,
             literalMutationAuthorization: request.token.instruction.utterance
         )
+        // A pure shortening instruction cannot authorize a changed date or
+        // turn a tentative commitment into a definite one. Explicit edits
+        // such as rescheduling stay on the normal revision path.
+        let instruction = request.token.instruction.utterance.lowercased()
+            .trimmingCharacters(in: .whitespacesAndNewlines.union(.punctuationCharacters))
+        if ["shorter", "make it shorter", "make that shorter", "make this shorter", "shorten it"].contains(instruction) {
+            let tentative = #"\b(?:tentative(?:ly)?|provisional(?:ly)?|unconfirmed|not yet confirmed)\b"#
+            let options: String.CompareOptions = [.regularExpression, .caseInsensitive]
+            guard ScribeRequestPolicy.mentionedWeekdays(in: request.baseDraft) == ScribeRequestPolicy.mentionedWeekdays(in: output),
+                  request.baseDraft.range(of: tentative, options: options) == nil
+                    || output.range(of: tentative, options: options) != nil else {
+                throw ScribeProviderError.invalidResult
+            }
+        }
         // A literal can be byte-perfect while the message around it disappears.
         // Reject only near-bare-literal outputs from a substantive source; the
         // accepted prior draft remains available when a local model does this.
