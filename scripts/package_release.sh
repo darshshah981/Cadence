@@ -57,6 +57,8 @@ Usage: scripts/package_release.sh [--skip-notarization]
 Builds a Developer ID signed Cadence.app, creates a DMG, optionally submits it
 to Apple for notarization, staples the notarization ticket, validates Gatekeeper
 acceptance, and creates Build/Release/Cadence.dmg for distribution.
+With --skip-notarization, the image remains in a private Candidate.* folder
+under the name Cadence-pending.dmg. Never distribute that image.
 
 This script packages the Release app only. It must never be used to distribute
 Cadence Debug.app.
@@ -251,31 +253,49 @@ mkdir "$DMG_STAGING_DIR"
 ditto "$APP_PATH" "$DMG_STAGING_DIR/Cadence.app"
 ln -s /Applications "$DMG_STAGING_DIR/Applications"
 
-echo "Creating distribution DMG..."
+# The evidence collector and release operator both use Cadence.dmg.
+# Keep that path absent until all release gates have accepted this image.
+CANDIDATE_DIR="$(mktemp -d "$BUILD_DIR/Candidate.XXXXXXXX")"
+CANDIDATE_DMG="$CANDIDATE_DIR/Cadence-pending.dmg"
+echo "Creating candidate DMG at $CANDIDATE_DMG"
 hdiutil create \
   -volname "Cadence" \
   -srcfolder "$DMG_STAGING_DIR" \
   -format UDZO \
-  "$FINAL_DMG"
+  "$CANDIDATE_DMG"
 
 require_unchanged_source
 if [[ "$SKIP_NOTARIZATION" == "1" ]]; then
-  echo "Skipping notarization. DMG created without notarization."
+  echo "Local inspection only. This image is not approved for distribution."
+  OUTPUT_DMG="$CANDIDATE_DMG"
 else
   echo "Submitting to Apple notarization service..."
-  xcrun notarytool submit "$FINAL_DMG" \
+  xcrun notarytool submit "$CANDIDATE_DMG" \
     --keychain-profile "$NOTARY_PROFILE" \
     --wait
 
   echo "Stapling notarization ticket..."
-  xcrun stapler staple "$FINAL_DMG"
+  xcrun stapler staple "$CANDIDATE_DMG"
+  xcrun stapler validate "$CANDIDATE_DMG"
 
   echo "Validating Gatekeeper acceptance..."
-  spctl -a -vv -t open "$FINAL_DMG"
+  spctl -a -vv -t open "$CANDIDATE_DMG"
+  require_unchanged_source
+  if [[ -e "$FINAL_DMG" || -L "$FINAL_DMG" ]]; then
+    echo "Release destination changed. Candidate retained at $CANDIDATE_DMG" >&2
+    exit 1
+  fi
+  mv -n "$CANDIDATE_DMG" "$FINAL_DMG"
+  if [[ -e "$CANDIDATE_DMG" || ! -f "$FINAL_DMG" || -L "$FINAL_DMG" ]]; then
+    echo "Could not promote the accepted image. Inspect $CANDIDATE_DIR." >&2
+    exit 1
+  fi
+  rmdir "$CANDIDATE_DIR" || true
+  OUTPUT_DMG="$FINAL_DMG"
 fi
 
 echo "Source commit: $CADENCE_SOURCE_COMMIT"
-shasum -a 256 "$FINAL_DMG"
+shasum -a 256 "$OUTPUT_DMG"
 echo "Done:"
 echo "  App: $APP_PATH"
-echo "  DMG: $FINAL_DMG"
+echo "  DMG: $OUTPUT_DMG"

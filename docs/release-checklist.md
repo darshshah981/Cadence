@@ -13,6 +13,8 @@ Upload only:
 Build/Release/Cadence.dmg
 ```
 
+A local rehearsal with `--skip-notarization` leaves `Candidate.*/Cadence-pending.dmg`. A failed submission or validation can also leave a pending image. Never rename or distribute one. Use the release path only after a successful packaging run and match the source ID and image digest to the approved evidence.
+
 Do not upload:
 
 ```text
@@ -36,8 +38,8 @@ The script must:
 - Export `Cadence.app` and repeat that read-only check before packaging.
 - Sign with `Developer ID Application`.
 - Submit to Apple notarization.
-- Staple the notarization ticket.
-- Verify Gatekeeper acceptance for the DMG.
+- Staple and validate the notarization ticket.
+- Verify Gatekeeper acceptance for the DMG, recheck the source revision, then promote the accepted image to the release path without overwriting another output.
 
 ## Inspect a local build without launching it
 
