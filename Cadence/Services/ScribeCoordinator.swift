@@ -104,6 +104,7 @@ final class ScribeCoordinator {
         }
     }
     private(set) var literalTranscript: String?
+    private(set) var isTranscriptOnly = false
     private(set) var reviewedResult: ScribeResult?
     private(set) var failure: ScribeSessionFailure?
     private(set) var providerFailure: ScribeProviderFailure?
@@ -445,13 +446,17 @@ final class ScribeCoordinator {
 
     /// Starts the only supported Scribe acquisition flow: target-pinned direct
     /// dictation. Optional selected-text capture has a separate local-only gate.
-    func beginDirectDictation(captureSelectedText: Bool = true, actionID: UUID = UUID()) async throws {
+    func beginDirectDictation(
+        captureSelectedText: Bool = true, actionID: UUID = UUID(), transcriptOnly: Bool = false
+    ) async throws {
         guard !isStarting else { throw ScribeCoordinatorError.invalidState }
         let requestID = actionID
         performanceRecorder?.begin(actionID: requestID)
         do {
             try await prepareTarget()
-            try await beginDirectDictationAfterPreparation(requestID: requestID, captureSelectedText: captureSelectedText)
+            try await beginDirectDictationAfterPreparation(
+                requestID: requestID, captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly
+            )
         } catch {
             performanceRecorder?.finish(actionID: requestID, outcome: .failed)
             throw error
@@ -478,7 +483,9 @@ final class ScribeCoordinator {
         activeAttemptID = nil
     }
 
-    private func beginDirectDictationAfterPreparation(requestID: UUID, captureSelectedText: Bool) async throws {
+    private func beginDirectDictationAfterPreparation(
+        requestID: UUID, captureSelectedText: Bool, transcriptOnly: Bool
+    ) async throws {
         guard !isStarting,
               state == .idle || isTerminalState else {
             throw ScribeCoordinatorError.invalidState
@@ -491,16 +498,14 @@ final class ScribeCoordinator {
         actionRevision &+= 1
         let beginGeneration = generation
         activeRequestID = requestID
-        activeWritingDefaults = globalWritingDefaults().values
-
-        let providerAction: ScribeProviderActionSnapshot
-        if let activeProviderAction {
-            providerAction = activeProviderAction
-        } else {
-            providerAction = try await providerActionResolver()
+        isTranscriptOnly = transcriptOnly
+        if !transcriptOnly {
+            activeWritingDefaults = globalWritingDefaults().values
+            let action = try await providerActionResolver()
+            guard generation == beginGeneration, activeRequestID == requestID else { throw CancellationError() }
+            try action.validateForAcquisition()
+            activeProviderAction = action
         }
-        try providerAction.validateForAcquisition()
-        activeProviderAction = providerAction
 
         do {
             voiceLease = try sessionArbiter.acquire(for: .scribe)
@@ -517,19 +522,21 @@ final class ScribeCoordinator {
             let applicationTarget = capture.applicationTarget
             onTargetPin?(applicationTarget, applicationTarget.displayName)
             performanceRecorder?.mark(.targetPinned, actionID: requestID)
-            let recognizedEnvironmentID = environmentRecognizer.recognize(
-                target: capture.target,
-                signature: capture.recognitionSignature
-            )
-            resolvedEnvironment = WritingEnvironmentResolver.resolve(
-                recognizedEnvironmentID: recognizedEnvironmentID,
-                adaptationEnabled: adaptationEnabled(),
-                preferenceLoadResult: writingEnvironmentPreferences()
-            )
-            resolvedGuidance = applicationGuidanceResolver(
-                applicationTarget,
-                capture.recognitionSignature
-            )
+            if !transcriptOnly {
+                let recognizedEnvironmentID = environmentRecognizer.recognize(
+                    target: capture.target,
+                    signature: capture.recognitionSignature
+                )
+                resolvedEnvironment = WritingEnvironmentResolver.resolve(
+                    recognizedEnvironmentID: recognizedEnvironmentID,
+                    adaptationEnabled: adaptationEnabled(),
+                    preferenceLoadResult: writingEnvironmentPreferences()
+                )
+                resolvedGuidance = applicationGuidanceResolver(
+                    applicationTarget,
+                    capture.recognitionSignature
+                )
+            }
             try await transcriptionEngine.startSession()
             guard beginGeneration == generation else { throw CancellationError() }
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
@@ -540,6 +547,7 @@ final class ScribeCoordinator {
             try audio.start(audioCaptureService)
             state = .listening(requestID: requestID)
             performanceRecorder?.mark(.listening, actionID: requestID)
+            guard let providerAction = activeProviderAction, !transcriptOnly else { return }
             // Style lookup happens after audio is live and is frozen for this
             // recording. A verified app choice overrides only its own fields.
             let appChoices = applicationWritingDefaults(applicationTarget)
@@ -607,6 +615,10 @@ final class ScribeCoordinator {
             }
 
             literalTranscript = transcript
+            if isTranscriptOnly {
+                publishLiteralReview(transcript, requestID: requestID)
+                return
+            }
             let vocabularyProcessed = VocabularyPostProcessor.apply(
                 to: transcript,
                 configuration: localTextConfiguration
@@ -974,17 +986,34 @@ final class ScribeCoordinator {
         )
     }
 
+    var canReviewLiteralAfterProviderFailure: Bool {
+        guard case .failed = state, case .provider = failure,
+              !isRefining, reviewedResult == nil, activeCapture != nil,
+              literalRecoveryTranscript?.isEmpty == false else { return false }
+        return true
+    }
+
     func useLiteralTranscript() {
-        guard let requestID = activeRequestID,
-              let literalTranscript = literalRecoveryTranscript,
-              !literalTranscript.isEmpty,
-              reviewedResult == nil else { return }
-        let result = ScribeResult(requestID: requestID, text: literalTranscript)
+        guard case let .failed(id, _) = state, let requestID = activeRequestID, id == requestID,
+              let literalTranscript = literalRecoveryTranscript, !literalTranscript.isEmpty,
+              !isRefining, reviewedResult == nil, activeCapture != nil else { return }
+        // Selecting the original words ends all generation authority. Keep
+        // only the pinned target needed for the user's eventual Insert.
+        cancelOutstandingGeneration()
+        sessionMemoryContext?.clear(actionID: requestID)
+        persistentMemoryContext?.clear(actionID: requestID)
+        clearContent()
+        activeRequestID = requestID
+        self.literalTranscript = literalTranscript
+        isTranscriptOnly = true
+        publishLiteralReview(literalTranscript, requestID: requestID)
+    }
+
+    private func publishLiteralReview(_ text: String, requestID: UUID) {
+        let result = ScribeResult(requestID: requestID, text: text)
         reviewedResult = result
-        startDraftRevisionSession(result)
-        failure = nil
-        providerFailure = nil
         state = .reviewing(result)
+        performanceRecorder?.mark(.reviewReady, actionID: requestID)
     }
 
     /// Starts a new, independently pinned dictation action.  A retained draft
@@ -998,8 +1027,9 @@ final class ScribeCoordinator {
         // Capture the one-action choice before cancel clears the old state.
         // Exclusion must not be undone by the generic Record Again route.
         let captureSelectedText = !isSelectedTextSourceExcluded
+        let transcriptOnly = isTranscriptOnly
         await cancel()
-        try await beginDirectDictation(captureSelectedText: captureSelectedText)
+        try await beginDirectDictation(captureSelectedText: captureSelectedText, transcriptOnly: transcriptOnly)
     }
 
     /// The user explicitly discards the previous draft and supplies a complete
@@ -1632,7 +1662,7 @@ final class ScribeCoordinator {
         return ComposeHistoryDraft(
             requestID: reviewedResult.requestID,
             originalText: literalTranscript,
-            composedText: reviewedResult.text
+            composedText: isTranscriptOnly ? nil : reviewedResult.text
         )
     }
 
@@ -2164,6 +2194,7 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        isTranscriptOnly = false
         activeWritingDefaults = []
         isSelectedTextSourceExcluded = false
         isSelectedTextRewriteAction = false

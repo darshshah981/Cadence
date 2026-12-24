@@ -2,8 +2,8 @@
 # Current-source TextEdit identity and insertion proof using a synthetic file.
 set -euo pipefail
 
-if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" ) ]]; then
-  echo 'Usage: bash tools/ComposeTextEditSurfaceProbe/run.sh --check|--run' >&2
+if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" && "$1" != "--words" ) ]]; then
+  echo 'Usage: bash tools/ComposeTextEditSurfaceProbe/run.sh --check|--run|--words' >&2
   exit 2
 fi
 mode="$1"
@@ -39,6 +39,26 @@ printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' 
   > "$fixture_dir/Synthetic.txt"
 mkdir "$fixture_dir/Second"
 cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
+if [[ "$mode" == "--words" ]]; then
+  model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whisperkit-coreml/openai_whisper-base.en"
+  [[ -d "$model/TextDecoder.mlmodelc" ]] || { echo "Install Base English in Cadence first." >&2; exit 2; }
+  say -o "$fixture_dir/speech.wav" --data-format=LEI16@16000 \
+    "Please schedule the project review for Thursday afternoon. Actually, make that Friday morning."
+  python3 - "$fixture_dir" <<'PYTHON'
+from pathlib import Path
+import sys, wave
+root = Path(sys.argv[1])
+with wave.open(str(root / "speech.wav")) as audio:
+    assert audio.getnchannels() == 1 and audio.getsampwidth() == 2 and audio.getframerate() == 16000
+    (root / "speech.pcm").write_bytes(audio.readframes(audio.getnframes()))
+PYTHON
+  # Restrict only this child, leaving the Mac and other apps connected.
+  /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
+    "$binary" "$fixture_dir/Synthetic.txt" --words | tee "$run_dir/words.log"
+  grep -Fxq 'status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true' "$run_dir/words.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
 set +e
 probe_output="$("$binary" "$fixture_dir/Synthetic.txt" 2>/dev/null)"
 probe_status=$?

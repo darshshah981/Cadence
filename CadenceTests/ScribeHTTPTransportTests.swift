@@ -16,6 +16,23 @@ struct ScribeHTTPTransportTests {
     }
 
     @Test
+    func offlineStatusReturnsWithoutWaitingForTheGenerationDeadline() async {
+        let configuration = ScribeHTTPTransport.ephemeralConfiguration()
+        configuration.protocolClasses = [FixtureURLProtocol.self]
+        FixtureURLProtocol.handler = { instance in
+            instance.client?.urlProtocol(instance, didFailWithError: URLError(.notConnectedToInternet))
+        }
+        defer { FixtureURLProtocol.handler = nil }
+        let transport = ScribeHTTPTransport(configuration: configuration)
+        let request = URLRequest(url: URL(string: "https://fixture.example/offline")!)
+        let start = ContinuousClock.now
+        await #expect(throws: ScribeHTTPTransportError.url(.notConnectedToInternet)) {
+            try await transport.send(request, deadline: .seconds(30))
+        }
+        #expect(start.duration(to: .now) < .seconds(2))
+    }
+
+    @Test
     func transportCapsStreamingBodyBeforeCompletion() async {
         let configuration = ScribeHTTPTransport.ephemeralConfiguration()
         configuration.protocolClasses = [FixtureURLProtocol.self]

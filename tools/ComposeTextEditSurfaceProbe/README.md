@@ -11,6 +11,7 @@ From the repository root:
 ```sh
 bash tools/ComposeTextEditSurfaceProbe/run.sh --check
 bash tools/ComposeTextEditSurfaceProbe/run.sh --run
+bash tools/ComposeTextEditSurfaceProbe/run.sh --words
 ```
 
 `--check` builds the current Debug module and probe without opening an app.
@@ -39,3 +40,21 @@ canaries. A passing development probe is narrower than signed installed-app
 certification and does not test spoken commands, real Keychain access or model-written replacements.
 The coordinator tests separately exercise the command, provider boundary,
 refinement, Undo, deletion, expiration and single insertion.
+
+## Local speech without a writing provider
+
+Install the Base English model in Cadence before running `--words`. The wrapper
+synthesizes a Thursday request with a Friday correction using macOS speech.
+It runs the Debug probe with outbound IP connections denied to that process.
+This does not change the Mac's network settings or isolate system services.
+
+The probe feeds 16 kHz audio through the production Compose coordinator and
+WhisperKit, bypassing microphone hardware and the shortcut. It fails if any
+writing provider is resolved or called, if either document changes during
+review, if the transcript loses the two days or “morning”, or if TextEdit's
+readback differs from the reviewed transcript after explicit insertion.
+The second file must stay unchanged. The timing for review to event posting
+includes the verification reads before Insert. It excludes readback settling.
+The `words.log` file contains only timings and status. This exercises the
+transcript-only action directly. The unavailable-model button and cloud
+transport error are covered separately by rendered fixtures and native tests.

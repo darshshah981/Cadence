@@ -55,6 +55,7 @@ enum ScribeNotchFailureRecovery: Equatable, Sendable {
     case retryGeneration
     case setUpProvider
     case reviewProvider
+    case recordLocally
     case returnToTargetApp
     case openPermissions
 
@@ -104,6 +105,8 @@ enum ScribePillPresentation: Equatable, Sendable {
 struct ScribeNotchPresentation: Equatable, Sendable {
     let content: ScribeNotchContent
     let pill: ScribePillPresentation
+    var isTranscriptOnly = false
+    var offersLiteralReview = false
 
     var allowsReviewActions: Bool {
         switch content {
@@ -126,7 +129,9 @@ struct ScribeNotchPresentation: Equatable, Sendable {
         literalTranscript: String?,
         failureMessage: String?,
         canRetryGeneration: Bool = false,
-        failureRecovery: ScribeNotchFailureRecovery? = nil
+        failureRecovery: ScribeNotchFailureRecovery? = nil,
+        transcriptOnly: Bool = false,
+        offersLiteralReview: Bool = false
     ) -> Self {
         let literal = literalTranscript?
             .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -149,6 +154,9 @@ struct ScribeNotchPresentation: Equatable, Sendable {
                 pill: .transcribing
             )
         case let .reviewing(result):
+            if transcriptOnly {
+                return Self(content: .ready(result), pill: .scribed, isTranscriptOnly: true)
+            }
             return Self(
                 content: .replacing(source: literal ?? "", result: result),
                 pill: .transcribing
@@ -178,7 +186,8 @@ struct ScribeNotchPresentation: Equatable, Sendable {
                     recovery: failureRecovery
                         ?? (canRetryGeneration ? .retryGeneration : .none)
                 ),
-                pill: .failed
+                pill: .failed,
+                offersLiteralReview: offersLiteralReview && literal?.isEmpty == false
             )
         }
     }

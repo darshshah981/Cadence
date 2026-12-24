@@ -11,7 +11,9 @@ struct ScribeNotchFrameTests {
         "screen-ready-floating", "screen-unavailable-floating",
         "screen-provider-hardware", "screen-ready-hardware",
         "screen-entry-failure-hardware", "screen-entry-ready-floating",
-        "screen-choosing-floating", "screen-drafting-hardware"
+        "screen-choosing-floating", "screen-drafting-hardware",
+        "offline-hardware", "offline-floating", "words-only-hardware", "words-only-floating",
+        "record-locally-hardware", "record-locally-floating", "review-provider-hardware"
     ])
     func mainStatesStayInsideTheNotchCanvas(_ fixture: String) async throws {
         let reduced = fixture.hasPrefix("reduced")
@@ -20,7 +22,26 @@ struct ScribeNotchFrameTests {
         model.configureDisplay(hasHardwareNotch: fixture.hasSuffix("hardware"))
         model.setReducedMotion(reduced)
 
-        if fixture.hasPrefix("screen-entry-") {
+        if fixture.hasPrefix("offline-") || fixture.hasPrefix("review-provider-") {
+            model.apply(.project(
+                state: .failed(requestID: UUID(), error: .offline),
+                literalTranscript: "Please move the review to Friday.",
+                failureMessage: ScribeProviderError.offline.userMessage,
+                failureRecovery: fixture.hasPrefix("offline-") ? .retryGeneration : .reviewProvider,
+                offersLiteralReview: true
+            ))
+        } else if fixture.hasPrefix("record-locally-") {
+            model.apply(.project(
+                state: .failed(requestID: nil, error: .unavailable), literalTranscript: nil,
+                failureMessage: "Apple Intelligence is unavailable. Record your words on this Mac and review them before inserting.",
+                failureRecovery: .recordLocally
+            ))
+        } else if fixture.hasPrefix("words-only-") {
+            let result = ScribeResult(requestID: UUID(), text: "Please move the review to Friday.")
+            model.apply(.project(
+                state: .reviewing(result), literalTranscript: result.text, failureMessage: nil, transcriptOnly: true
+            ))
+        } else if fixture.hasPrefix("screen-entry-") {
             model.updateScreenDraftAvailability(true)
             if fixture.contains("failure") {
                 model.apply(.init(content: .failure(

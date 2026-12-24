@@ -2032,6 +2032,81 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func explicitWordsOnlyRecordingSkipsProviderContextCommandsAndAutomaticInsertion() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        let selection = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true), reader: reader,
+            permissions: { .init(accessibility: true) }
+        )
+        var preflights = 0
+        let phrase = "Cadence, remember for later that the client is Nila."
+        let fixture = ScribeCoordinatorFixture(
+            providerActionResolver: {
+                preflights += 1
+                throw ScribeProviderFailure(
+                    phase: .generation, category: .providerUnavailable, retryDisposition: .changeConfiguration
+                )
+            },
+            recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: selection,
+            applicationWritingDefaults: { _ in Issue.record("Unexpected writing defaults"); return [] },
+            providerDispatchAuthorization: { _ in Issue.record("Unexpected provider dispatch"); return false },
+            engine: RefinementSequenceEngine(texts: [phrase, "literal camel case parse I D end literal"])
+        )
+        let coordinator = fixture.coordinator
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        coordinator.installSessionMemoryContext(session)
+        coordinator.installPersistentMemoryContext(memory)
+        await #expect(throws: ScribeProviderFailure.self) { try await coordinator.beginDirectDictation() }
+        #expect(fixture.audio.startCount == 0)
+        try await coordinator.beginDirectDictation(transcriptOnly: true)
+        #expect(fixture.audio.isCapturing)
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == phrase)
+        #expect(coordinator.reviewedHistoryDraft()?.originalText == phrase)
+        #expect(coordinator.reviewedHistoryDraft()?.composedText == nil)
+        #expect(coordinator.isTranscriptOnly)
+        #expect(coordinator.activeProviderKind == nil)
+        #expect(!coordinator.canRefineReviewedDraft && !coordinator.canRetryGeneration)
+        #expect(coordinator.screenContextReviewCandidate == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(fixture.arbiter.activeKind == nil)
+        try await coordinator.reRecord()
+        await coordinator.finishRecording()
+        #expect(coordinator.reviewedResult?.text == "literal camel case parse I D end literal")
+        #expect(preflights == 1)
+        #expect(await reader.readCount == 0)
+        #expect(session.startedActionID == nil)
+        #expect(memory.prepared == nil)
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == ["literal camel case parse I D end literal"])
+        await #expect(throws: ScribeProviderFailure.self) { try await coordinator.beginDirectDictation() }
+        #expect(preflights == 2)
+        #expect(!coordinator.isTranscriptOnly)
+    }
+
+    @Test(arguments: [ScribeProviderError.offline, .timedOut, .unavailable])
+    func choosingYourWordsEndsProviderWorkWithoutSendingOrInsertingAgain(error: ScribeProviderError) async throws {
+        let fixture = ScribeCoordinatorFixture(providerResponses: [.failure(error), .success("Unexpected second draft")])
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        #expect(coordinator.failure == .provider(error))
+        #expect(coordinator.canReviewLiteralAfterProviderFailure)
+        #expect(coordinator.canRetryGeneration)
+        coordinator.useLiteralTranscript()
+        #expect(!coordinator.canRetryGeneration)
+        #expect(!coordinator.canRefineReviewedDraft)
+        #expect(coordinator.activeProviderKind == nil)
+        await coordinator.retryGeneration()
+        #expect(coordinator.reviewedResult?.text == "Spoken request")
+        #expect(fixture.context.insertedTexts.isEmpty)
+        try await coordinator.insertReviewedResult()
+        #expect(fixture.context.insertedTexts == ["Spoken request"])
+    }
+
+    @Test
     func ordinaryComposeFailureStillOffersExplicitLiteralRecovery() async throws {
         let fixture = ScribeCoordinatorFixture(providerResponses: [.failure(.invalidResult)])
         try await fixture.coordinator.beginDirectDictation()

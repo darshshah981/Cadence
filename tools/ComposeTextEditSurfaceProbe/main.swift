@@ -23,6 +23,7 @@ struct ComposeTextEditSurfaceProbe {
 
     private enum Failure: String, Error {
         case documentSwitch, heldDraft, wrongDocument, recoveryFailed, firstBinding, secondBinding, returnBinding, missingFact
+        case transcription, unexpectedProvider, prematureInsertion
         case blockedDesktop, accessibilityDenied, invalidFixture, wrongApplication
         case noFocusedEditor, cannotSetCaret, identityRejected
         case insertionRejected, selectedCaptureRejected, selectedReplacementRejected
@@ -31,13 +32,17 @@ struct ComposeTextEditSurfaceProbe {
 
     @MainActor
     static func main() async {
-        guard CommandLine.arguments.count == 2 else {
+        guard CommandLine.arguments.count == 2 || (CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "--words") else {
             print("status=invalid_arguments")
             exit(2)
         }
         do {
             try await run(documentURL: URL(fileURLWithPath: CommandLine.arguments[1]))
-            print("status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true")
+            if CommandLine.arguments.count == 3 {
+                print("status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true")
+            } else {
+                print("status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true")
+            }
         } catch let failure as Failure {
             print("status=failed reason=\(failure.rawValue) readback=\(readbackDiagnostic)")
             exit(1)
@@ -80,6 +85,10 @@ struct ComposeTextEditSurfaceProbe {
             throw Failure.wrongApplication
         }
 
+        if CommandLine.arguments.count == 3 {
+            try await verifyWords(app: app, original: document, sibling: sibling)
+            return
+        }
         let (editor, otherEditor) = try await verifyRecovery(app: app, original: document, sibling: sibling)
         // A successful event post is only an attempt. TextEdit's own AX value
         // must reach the exact synthetic result and remain so after settling.
@@ -122,6 +131,51 @@ struct ComposeTextEditSurfaceProbe {
         guard text(kAXValueAttribute as CFString, from: otherEditor) == initialText else {
             throw Failure.wrongDocument
         }
+    }
+
+    @MainActor
+    private static func verifyWords(app: NSRunningApplication, original: URL, sibling: URL) async throws {
+        let audio = try GeneratedSpeech(url: original.deletingLastPathComponent().appendingPathComponent("speech.pcm"))
+        let engine = WhisperKitTranscriptionEngine()
+        let started = ContinuousClock.now
+        try await engine.prepare()
+        let prepared = ContinuousClock.now
+        print("prepare=\(started.duration(to: prepared))")
+        let other = try await waitForOwnedEditor(app: app, document: sibling)
+        let editor = try await waitForOwnedEditor(app: app, document: original)
+        var caret = CFRange(location: initialText.utf16.count, length: 0)
+        guard let range = AXValueCreate(.cfRange, &caret),
+              AXUIElementSetAttributeValue(editor, kAXSelectedTextRangeAttribute as CFString, range) == .success
+        else { throw Failure.cannotSetCaret }
+        let provider = ForbiddenProvider()
+        var resolved = false
+        let coordinator = ScribeCoordinator(
+            audioCaptureService: audio, transcriptionEngine: engine, provider: provider,
+            providerActionResolver: { resolved = true; throw Failure.unexpectedProvider },
+            contextService: ScribeContextService(), sessionArbiter: VoiceSessionArbiter()
+        )
+        var pinnedToFixture = false
+        coordinator.onTargetPin = { target, _ in
+            pinnedToFixture = target.process.processIdentifier == app.processIdentifier
+        }
+        let acquiring = ContinuousClock.now
+        try await coordinator.beginDirectDictation(transcriptOnly: true)
+        let released = ContinuousClock.now
+        await coordinator.finishRecording()
+        let reviewed = ContinuousClock.now
+        print("acquire=\(acquiring.duration(to: released)) release_to_review=\(released.duration(to: reviewed))")
+        guard !resolved, await provider.count == 0 else { throw Failure.unexpectedProvider }
+        guard pinnedToFixture, coordinator.isTranscriptOnly,
+              let transcript = coordinator.reviewedResult?.text,
+              transcript.lowercased().contains("thursday"), transcript.lowercased().contains("friday"),
+              transcript.lowercased().contains("morning") else { throw Failure.transcription }
+        guard text(kAXValueAttribute as CFString, from: editor) == initialText,
+              text(kAXValueAttribute as CFString, from: other) == initialText else { throw Failure.prematureInsertion }
+        try await coordinator.insertReviewedResult()
+        let inserted = ContinuousClock.now
+        print("review_to_post=\(reviewed.duration(to: inserted))")
+        try await waitForExactText(initialText + transcript, in: editor, failure: .insertionReadbackMismatch)
+        guard text(kAXValueAttribute as CFString, from: other) == initialText else { throw Failure.wrongDocument }
     }
 
     @MainActor
@@ -323,5 +377,33 @@ private final class EphemeralProbeKey: ScribePersistentMemorySecurityBackend, @u
     }
     func randomKeyData() -> ScribePersistentMemorySecurityDataResult {
         SystemScribePersistentMemorySecurityBackend().randomKeyData()
+    }
+}
+
+private actor ForbiddenProvider: ScribeProvider {
+    nonisolated let capabilities = ScribeProviderCapabilities.mock
+    private(set) var count = 0
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        count += 1
+        throw ScribeProviderError.offline
+    }
+}
+
+private final class GeneratedSpeech: AudioCaptureServing {
+    private let samples: [Float]
+    init(url: URL) throws {
+        samples = try Data(contentsOf: url).withUnsafeBytes {
+            $0.bindMemory(to: Int16.self).map { Float($0) / 32_768 }
+        }
+    }
+    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        for start in stride(from: 0, to: samples.count, by: 1024) {
+            let chunk = Array(samples[start..<min(start + 1024, samples.count)])
+            chunkHandler(.init(samples: chunk, frameCount: chunk.count, sampleRate: 16_000), 0.4)
+        }
+    }
+    func stopCapture() -> AudioCaptureSessionMetrics {
+        .init(duration: Double(samples.count) / 16_000, frameCount: samples.count, sampleRate: 16_000,
+              speechDetected: true, speechFrameCount: samples.count, peakLevel: 0.5)
     }
 }

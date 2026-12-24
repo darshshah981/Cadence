@@ -10,6 +10,17 @@ Cadence records audio only while you are using Dictation, Compose voice capture,
 
 Cadence stores dictation transcripts locally on your Mac so you can copy them again from the menu bar. When you successfully insert or copy an ordinary transcript-only Compose result, Cadence also stores the final composed text and its original dictation together in local Dictation history. This lets the history preview show the final result while the entry detail preserves both versions. Choosing an unpolished fallback stores it as an ordinary dictation rather than labeling it as composed. Selected-text rewrites are excluded, as described below. Meeting notes, saved meeting audio, transcripts, and summaries stay local on your Mac. Transcript text is not sent to analytics.
 
+If Apple Intelligence cannot start, **Record words only** starts a new local
+transcription after an explicit click. It skips writing providers, selection,
+fact retrieval, commands and shortcut expansion. The local speech model must
+already be available for disconnected use. A provider failure after recording
+may instead offer **Use my words**. This releases the failed provider request
+and shows the original transcription for review. It cannot recall anything
+already sent. Selection rewrite instructions and saved-memory commands are
+ineligible. Both routes require an explicit Copy or Insert before saving the
+words as ordinary dictation. Record Again preserves this choice. A separate
+Compose invocation uses the configured provider.
+
 Current Compose speech, provider request, generated draft, and retry payload remain only in the active in-memory Compose session until you successfully insert or copy the result. At that point, ordinary transcript-only Compose saves only the original dictation and chosen output to local Dictation history. The selected-text preview below does not save its source or generated result to history, including after Copy or Insert. Cadence does not save failed, discarded, cancelled, or merely reviewed Compose drafts, and it does not write a separate content-bearing Compose recovery journal.
 
 ## Optional Local Selected-Text Preview

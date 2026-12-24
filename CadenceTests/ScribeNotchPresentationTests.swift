@@ -54,6 +54,32 @@ struct ScribeNotchPresentationTests {
         #expect(!projection.allowsReviewActions)
     }
 
+    @Test @MainActor
+    func transcriptRecoveryOffersReviewWithoutRepresentingSpeechAsModelOutput() {
+        let result = ScribeResult(requestID: requestID, text: "Original spoken words")
+        let failure = ScribeNotchPresentation.project(
+            state: .failed(requestID: requestID, error: .offline),
+            literalTranscript: result.text, failureMessage: "Offline",
+            canRetryGeneration: true, offersLiteralReview: true
+        )
+        #expect(failure.offersLiteralReview)
+        let missing = ScribeNotchPresentation.project(
+            state: .failed(requestID: requestID, error: .offline),
+            literalTranscript: nil, failureMessage: "Offline", offersLiteralReview: true
+        )
+        #expect(!missing.offersLiteralReview)
+        let ready = ScribeNotchPresentation.project(
+            state: .reviewing(result), literalTranscript: result.text, failureMessage: nil, transcriptOnly: true
+        )
+        let model = ScribeNotchViewModel()
+        model.apply(ready)
+        #expect(ready.content == .ready(result))
+        #expect(model.statusText == "Your words")
+        #expect(model.displayedResult == result.text)
+        #expect(!model.showsRefinementActions)
+        #expect(model.permitsReviewedInsertion)
+    }
+
     @Test
     func polishedResultMakesReviewActionsImmediatelyAvailable() {
         let result = ScribeResult(

@@ -118,6 +118,8 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRefine: (() -> Void)?
     var onUndoRefinement: (() -> Void)?
     var onCancelRefinement: (() -> Void)?
+    var onRecordLocally: (() -> Void)?
+    var onReviewTranscript: (() -> Void)?
     var onConfigureProvider: (() -> Void)?
     var onReturnToTargetApp: (() -> Void)?
     var onOpenPermissions: (() -> Void)?
@@ -142,6 +144,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     var showsRefinementActions: Bool {
+        guard !presentation.isTranscriptOnly else { return false }
         switch presentation.content {
         case .replacing, .ready, .insertionRecovery: return true
         default: return false
@@ -149,6 +152,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     private var readyStatusText: String {
+        if presentation.isTranscriptOnly { return "Your words" }
         if selectedTextReviewSource?.isUnchanged == true { return "No changes made" }
         return reviewNotice == nil ? "Composed" : "Draft kept"
     }
@@ -872,7 +876,7 @@ struct ScribeNotchView: View {
             ScribeScribingStatusView(isSlow: model.statusText == "Still composing")
         } else {
             HStack(spacing: 7) {
-                if model.statusText == "Composed" {
+                if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
                     Image(systemName: "checkmark")
                         .font(.system(size: 10, weight: .bold))
                         .foregroundStyle(FlowTheme.textPrimary)
@@ -936,9 +940,10 @@ struct ScribeNotchView: View {
             .lineSpacing(3)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .topLeading)
+            .padding(.horizontal, 13)
+            .padding(.vertical, 3)
         }
-        .contentMargins(.horizontal, 13, for: .scrollContent)
-        .contentMargins(.vertical, 8, for: .scrollContent)
+        .padding(.bottom, 4)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -1009,7 +1014,25 @@ struct ScribeNotchView: View {
                     }
                 }
                 Spacer(minLength: 0)
+                if model.presentation.offersLiteralReview {
+                    recoveryButton(
+                        "Use my words",
+                        help: "Review your transcript without asking the writing provider again",
+                        accessibilityIdentifier: "scribe-notch-review-transcript"
+                    ) { model.onReviewTranscript?() }
+                }
                 switch model.failureRecovery {
+                case .recordLocally:
+                    notchIconAction(
+                        systemName: "gearshape",
+                        label: "Review provider",
+                        accessibilityIdentifier: "scribe-notch-review-provider"
+                    ) { model.onConfigureProvider?() }
+                    recoveryButton(
+                        "Record words only",
+                        help: "Transcribe on this Mac and review before inserting",
+                        accessibilityIdentifier: "scribe-notch-record-locally"
+                    ) { model.onRecordLocally?() }
                 case .retryGeneration:
                     Button("Try again") {
                         model.onRetry?()
@@ -1078,7 +1101,6 @@ struct ScribeNotchView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .disabled(!model.canRefineReviewedDraft)
-                        .opacity(model.canRefineReviewedDraft ? 1 : 0.4)
                         .help(model.refinementHelp)
                         .accessibilityHint(model.refinementHelp)
                         .accessibilityIdentifier("scribe-notch-refine")
@@ -1087,7 +1109,6 @@ struct ScribeNotchView: View {
                         .buttonStyle(.plain)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .disabled(!model.canUndoRefinement)
-                        .opacity(model.canUndoRefinement ? 1 : 0.4)
                         .help("Restore the previous draft")
                         .accessibilityIdentifier("scribe-notch-undo-refinement")
                 }

@@ -3877,7 +3877,7 @@ final class AppModel: ObservableObject {
         guard featureFlags.scribeEnabled else { return }
         guard revalidateAdaptiveScribeReaders() else { return }
         switch scribeState {
-        case .idle, .succeeded, .cancelled, .failed:
+        case .idle, .succeeded, .cancelled, .failed, .memoryNotice:
             beginScribe(triggerMode: .tapToStartStop)
         case .listening:
             stopScribeRecording()
@@ -3888,7 +3888,7 @@ final class AppModel: ObservableObject {
 
     private func handleScribeShortcutPress() {
         switch scribeState {
-        case .idle, .succeeded, .cancelled, .failed:
+        case .idle, .succeeded, .cancelled, .failed, .memoryNotice:
             beginScribe(triggerMode: .holdToTalk)
         case .listening where activeScribeTriggerMode == .tapToStartStop:
             activeScribeTriggerMode = nil
@@ -3913,7 +3913,7 @@ final class AppModel: ObservableObject {
 
     private func handleScribeShortcutDoublePress() {
         switch scribeState {
-        case .idle, .succeeded, .cancelled, .failed:
+        case .idle, .succeeded, .cancelled, .failed, .memoryNotice:
             if activeScribeTriggerMode == .holdToTalk {
                 activeScribeTriggerMode = .tapToStartStop
                 scribeShortcutReleasePending = false
@@ -3931,7 +3931,7 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func beginScribe(triggerMode: DictationTriggerMode) {
+    private func beginScribe(triggerMode: DictationTriggerMode, transcriptOnly: Bool = false) {
         guard !isScribeReRecording else { return }
         guard revalidateAdaptiveScribeReaders() else { return }
 
@@ -3965,14 +3965,14 @@ final class AppModel: ObservableObject {
             }
 
             do {
-                if self.configuredScribeProviderKind == .legacyLocal {
+                if !transcriptOnly, self.configuredScribeProviderKind == .legacyLocal {
                     await self.scribeProviderV2Controller.reloadReadiness()
                     self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
                 }
                 self.scribePerformanceRecorder.mark(.providerPreflightCompleted, actionID: startupID)
                 try await self.scribeTranscriptionEngine.updateConfiguration(self.transcriptionConfiguration)
                 self.scribePerformanceRecorder.mark(.transcriptionConfigured, actionID: startupID)
-                try await self.scribeCoordinator.beginDirectDictation(actionID: startupID)
+                try await self.scribeCoordinator.beginDirectDictation(actionID: startupID, transcriptOnly: transcriptOnly)
                 recordingStarted = true
                 if let elapsed = self.scribePerformanceRecorder.elapsedNanoseconds(
                     for: .listening, actionID: startupID
@@ -3992,6 +3992,13 @@ final class AppModel: ObservableObject {
                 self.scribeShortcutReleasePending = false
                 await self.scribeProviderV2Controller.reloadReadiness()
                 self.scribeProviderReadiness = self.scribeProviderV2Controller.readiness
+                if error.category == .providerUnavailable, self.configuredScribeProviderKind == .legacyLocal {
+                    self.presentScribeStartFailure(
+                        "Apple Intelligence is unavailable. Record your words on this Mac and review them before inserting.",
+                        failureRecovery: .recordLocally
+                    )
+                    return
+                }
                 self.presentScribeStartFailure(
                     self.configuredScribeProviderKind == .legacyLocal
                         ? (OnDeviceScribeService.unavailableReason ?? error.userMessage)
@@ -4470,7 +4477,9 @@ final class AppModel: ObservableObject {
             failureMessage: resolvedFailureMessage,
             canRetryGeneration: scribeCoordinator.canRetryGeneration,
             failureRecovery: failureRecoveryOverride
-                ?? .providerRecovery(for: scribeCoordinator.providerFailure)
+                ?? .providerRecovery(for: scribeCoordinator.providerFailure),
+            transcriptOnly: scribeCoordinator.isTranscriptOnly,
+            offersLiteralReview: scribeCoordinator.canReviewLiteralAfterProviderFailure
         )
 
         #if DEBUG
@@ -4694,6 +4703,16 @@ final class AppModel: ObservableObject {
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         notchViewModel.onUndoRefinement = { [weak self] in self?.undoScribeRefinement() }
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
+        notchViewModel.onReviewTranscript = { [weak self] in
+            guard let self, self.scribeCoordinator.canReviewLiteralAfterProviderFailure else { return }
+            self.scribeCoordinator.useLiteralTranscript()
+        }
+        notchViewModel.onRecordLocally = { [weak self] in
+            guard let self, case .failed = self.scribeState,
+                  self.scribeNotchWindowController.viewModel.failureRecovery == .recordLocally,
+                  self.activeScribeTriggerMode == nil else { return }
+            self.beginScribe(triggerMode: .tapToStartStop, transcriptOnly: true)
+        }
         notchViewModel.onConfigureProvider = { [weak self] in
             self?.presentScribeProviderSetup()
         }

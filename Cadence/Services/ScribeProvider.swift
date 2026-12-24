@@ -25,11 +25,11 @@ enum ScribeProviderError: String, Error, Equatable, Sendable {
     var userMessage: String {
         switch self {
         case .unavailable:
-            return "Compose is unavailable right now. You can insert the literal transcript instead."
+            return "Compose is unavailable. You can review your recorded words instead."
         case .offline:
-            return "Compose is offline. Try again or insert the literal transcript."
+            return "Compose is offline. Use your words as recorded or try again."
         case .timedOut:
-            return "Compose took too long. Try again or insert the literal transcript."
+            return "Compose timed out. Use your words as recorded or try again."
         case .cancelled:
             return "Compose was cancelled."
         case .emptyResult:
