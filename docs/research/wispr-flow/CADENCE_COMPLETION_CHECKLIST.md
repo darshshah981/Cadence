@@ -1,0 +1,236 @@
+# Cadence Completion Checklist
+
+**Checkpoint · 24 December 2026 · Goal paused**
+
+**The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
+
+## Astra handoff
+
+Continue on `codex/cadence-document-memory`. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. This checklist is the next commit. The branch is separate from main. The implementation has not been installed or released by this effort.
+
+**Current instruction from Darsh** — Keep tests paused until explicitly requested. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
+
+Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The most recent change prevents a cancelled Compose startup from opening the microphone after a late reply. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. The first work that can proceed without tests is the source and integration review in section 1.
+
+**How to use this note** — Check a box only when the specific result has evidence. Open boxes include work that may already exist in code but lacks proof at the stated level. Record the candidate commit, result, evidence location and any exclusions. One fast component cannot establish an overall 1,000× improvement.
+
+| Work setting | What belongs there |
+| --- | --- |
+| Background | Source review, build, simulated requests and editors, synthetic audio replay, evidence analysis |
+| Dedicated Mac session | Real keystrokes, editor focus, clipboard, microphone, speakers, permission changes and signed-app checks. Keep these off the occupied desktop. |
+| Separate authorization | Provider traffic, expanded data access, installing a candidate, publishing code or distributing a release. Use existing permissions only within their scope. |
+
+## 0 · Completed checkpoints
+
+- [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
+- [x] Review the four documents, prior Codex work, existing architecture and recorded failures.
+- [x] Keep development on a dedicated branch, separate from the daily-use app and calendar work.
+- [x] Build Debug at the latest checkpoint. Four focused startup and menu checks passed. This was a limited run.
+- [x] Build an unsigned optimized app at the earlier revision `ad4c208d` for Apple silicon and Intel. Verify that its embedded commit matches and a stale commit is rejected.
+- [x] Implement shared writing instructions across supported writing paths. Keep separate document-fact instructions after observed meaning errors.
+- [x] Compare local Apple and MLX Llama 3.2 3B Instruct on two synthetic messages. Apple preserved both meanings. Llama was faster and changed both. A shorter prompt still missed one.
+- [x] Exercise two same-named saved documents with simulated focus, real file identity, encrypted storage, request compilation, correction, reopening and forgetting.
+- [x] Implement local words-only review, separate saved-memory commands, cancellation during startup, and recovery when a provider fails.
+- [x] Implement draft comparison, selective restoration, manual edits, undo, voice refinement and local recovery of interrupted drafts.
+- [x] Implement scoped spellings, reversible corrections, live caption work, interrupted recording repair and recovery of missing text.
+- [x] Implement focus and cursor checks during insertion, guarded Return, uncertain-delivery warnings and suppression of automatic duplicate writes.
+- [x] Implement meeting follow-ups with selectable passages, speaker corrections, timestamps and local audio references.
+- [x] Measure isolated shortcut preparation and audio queue changes. In 100 warm pairs, median expansion for 50 shortcuts went from 24.440 to 0.115 ms. A 192-buffer burst went from 3.567 to 0.595 ms. Single-buffer overhead rose by 6.9 microseconds.
+- [x] Check eight synthetic meeting anchors against source audio. All were covered, with a 25-second median citation window on one 71-second recording.
+
+## 1 · Preserve and integrate the candidate — background first
+
+- [ ] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
+- [ ] Verify that a fresh checkout of the published development branch can recover the work before cleaning up any local worktree.
+- [ ] Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
+- [ ] Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
+- [ ] Reconcile older roadmap claims with current source and observed behavior. Identify which promised features still lack a usable entry point.
+- [ ] Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
+- [ ] Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
+- [ ] Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
+- [ ] Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings.
+- [ ] Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
+- [ ] Prepare a reviewable branch summary, disclose failures and exclusions, and attach sanitized evidence. Open a review of the published branch when authorized.
+- [ ] Resolve review findings, merge the approved changes and verify the resulting commit. Repeat affected checks when the candidate changes.
+
+## 2 · Prove the two-document workflow — highest product priority
+
+Use a disposable Mac account, a signed build, two folders containing different saved files named Update.txt and synthetic data. Record the running binary, actual permissions, document identities and initial file contents.
+
+- [ ] Demonstrate default-off memory, separate consent to retain facts and separate permission to use them in local writing. Confirm declining either works.
+- [ ] In A, explicitly save “The client is Nila and the pilot is tentative.” Inspect the proposal and confirm it. Verify no write occurs before confirmation.
+- [ ] Speak “Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.”
+- [ ] Compare the real compiled request with memory off and on. Verify only the approved fact was added, with no unrelated material.
+- [ ] Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
+- [ ] Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
+- [ ] Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
+- [ ] Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
+- [ ] Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
+- [ ] Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
+- [ ] Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
+- [ ] Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
+- [ ] Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
+- [ ] Verify document-wide forgetting separately. Ensure B’s facts survive.
+- [ ] Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
+- [ ] Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
+- [ ] Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
+- [ ] Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
+- [ ] Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
+
+## 3 · Fix real editor delivery — known failures
+
+The last recorded desktop run passed **13 of 18** cases. Later simulated successes have not closed those failures. A separate TextEdit attempt inserted only a prefix. Do not infer correct delivery from the caret alone.
+
+- [ ] Reconstruct both cases that needed operator intervention. Separate test setup problems from product failures and demonstrate unattended completion.
+- [ ] Reproduce the wrong-value case and compare intended text with actual editor contents, including whitespace, punctuation and Unicode.
+- [ ] Reproduce the unexpected foreground-app change. Identify which action took focus and prevent unintended activation.
+- [ ] Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
+- [ ] Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
+- [ ] Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
+- [ ] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
+- [ ] Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
+- [ ] Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
+- [ ] Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
+- [ ] Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
+- [ ] Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
+- [ ] Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
+- [ ] Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
+- [ ] Run the larger reliability study in section 10 only after these defects are resolved.
+
+## 4 · Capture, responsiveness and offline operation
+
+- [ ] Trace physical key-down, shortcut recognition, acknowledgement, microphone readiness, first audio, visible waveform, release, recognition, formatting and verified insertion separately.
+- [ ] Verify hold, tap, double-press, hands-free, cancel, immediate release and rapid restart. No stuck microphone, lost first word or duplicate finish.
+- [ ] Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
+- [ ] Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
+- [ ] Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
+- [ ] Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
+- [ ] Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
+- [ ] Measure pause reuse in quiet speech, background noise, long pauses and mid-sentence corrections. Keep it opt-in until accuracy and speed both hold.
+- [ ] Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
+- [ ] Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
+- [ ] Check built-in, headset and noisy Bluetooth input, route changes, unplugging, sleep, wake, silence and permission withdrawal.
+- [ ] Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
+
+## 5 · Writing intelligence and choice of model
+
+- [ ] Keep one concise set of general writing principles. Restrict path-specific instructions to task, permitted sources, format and safety. Remove redundant rules only with evidence.
+- [ ] Inspect the actual provider, model, prompt, fallback and retry path for each scored request. Distinguish local templates, generated drafts, editing and literal fallback.
+- [ ] Preserve names, amounts, units, time zones, dates, uncertainty, negation, recipient, approvals and commitments. Keep each qualifier attached to the right event.
+- [ ] Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
+- [ ] Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
+- [ ] Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
+- [ ] Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
+- [ ] Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
+- [ ] Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
+- [ ] Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.
+- [ ] Replay known failures using `scripts/replay_scribe_evaluation.sh`. Verify nonzero suite and case counts, hosted `TEST_RUNNER_` variables where applicable, and actual `requests.json` IDs and exact bytes.
+- [ ] Keep original outputs and grades. Have independent reviewers score blind usefulness, meaning, editing burden, refusals, retries and fallbacks. Report exposed regressions separately.
+
+## 6 · Personalization, context and control
+
+- [ ] Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
+- [ ] Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
+- [ ] Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
+- [ ] Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
+- [ ] Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
+- [ ] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity.
+- [ ] Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
+- [ ] Ensure profile, application and global style choices have clear precedence. Show why a profile applied and make it reversible.
+- [ ] Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
+- [ ] Demonstrate an original multi-version workflow such as keeping prior figures while shortening the opening. Show the exact changes and handle ambiguous references without guessing.
+- [ ] Compare the multi-version workflow with manual editing on time, corrections and user trust. Retain it only if it improves the task.
+- [ ] Check history disabled, temporary expiry, search, copy, export, deletion and restart. Verify that sensitive source text and hidden versions stay out of disallowed storage.
+
+## 7 · Meetings and platform behavior
+
+- [ ] Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
+- [ ] Preserve durable raw audio through interruption, crash, restart, disk exhaustion and device changes. Exercise orphan recovery, keep and discard.
+- [ ] Confirm empty or invalid final transcription preserves live drafts. Replace only the matching recording and preserve simultaneous notes from other meetings.
+- [ ] Verify timestamps against real multi-speaker audio, overlap, noise and silence. Measure how long it takes a person to locate the cited words.
+- [ ] Check playback, stop, seeking, output-device change, unavailable audio and permission loss in an approved session.
+- [ ] Verify speaker correction, unresolved decisions, summaries, multi-passage selection, custom introduction, reorder and copy. Every attributed claim must trace to the right meeting and time.
+- [ ] Confirm ordinary dictation works with meeting storage unavailable. Verify meeting, dictation, microphone check and Compose cannot take each other’s audio sessions.
+- [ ] Check calendar sign-in, reconnect, disconnection, updates and deep links where supported. Avoid external sends or real meeting joins during testing.
+- [ ] Publish a platform capability matrix covering local and cloud behavior, app integrations, settings, permissions, offline support and unsupported platforms. Treat competitor-only features as research leads, not automatic shipping obligations.
+
+## 8 · User experience and accessibility
+
+- [ ] Walk from first launch and permission onboarding through the hundredth dictation. Include skipped setup, denial, recovery and returning users.
+- [ ] Audit menu bar, movable floating bar, notch, review, history, settings, provider setup, dictionary, shortcuts, onboarding, meetings and calendar views.
+- [ ] Inspect repeated controls, long content, narrow windows, scroll bottoms, empty states, errors, loading, offline, disabled features and recovery.
+- [ ] Verify every primary action using only the keyboard. Confirm sensible focus order, Escape, safe defaults, reversible edits and no destructive default.
+- [ ] Check VoiceOver labels, state changes, disclosures, source descriptions, literal summaries, errors and recording status.
+- [ ] Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.
+- [ ] Confirm optional sound cues and visible alternatives. No stealing focus, false listening state, animation delay or obstructive pop-up during ordinary work.
+- [ ] Capture privacy-safe before-and-after examples and a short demonstration of the core workflow, recovery and measurable improvements.
+
+## 9 · Privacy, durability and recovery
+
+- [ ] Verify fresh setup makes no provider network requests before affirmative connection. Validate with only the two synthetic messages.
+- [ ] Confirm failed or cancelled setup leaves no credential or provider configuration. Successful setup creates one app-scoped, non-synchronizing credential.
+- [ ] Verify credential replacement validates and stages the new value before switching. A failed replacement preserves the working credential.
+- [ ] Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
+- [ ] Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
+- [ ] Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
+- [ ] Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
+- [ ] Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
+- [ ] Verify permissions after reboot, denial, revocation and OS changes. Reject secure fields and unsupported targets without exposing speech.
+- [ ] Rehearse feature rollback, restoring the prior build and preserving user data. Document any incompatible storage version before enabling it.
+
+## 10 · Quantitative acceptance
+
+These are the mandate’s stretch targets. Record actual measurements and explain misses. The 95th percentile, or p95, is the time within which 95% of trials finish.
+
+- [ ] Freeze baseline and candidate on the same reference Mac, OS, language, model, build configuration and audio route. Record versions and model sizes.
+- [ ] Use at least 100 paired warm trials per primary timing path. Report cold starts separately, median, p95, sample count, failures, abstentions and confidence limits.
+- [ ] Demonstrate accepted trigger to visible acknowledgement at or below 50 ms p95. Report physical key-down delay separately.
+- [ ] Demonstrate available audio level to displayed response within two frames.
+- [ ] Demonstrate warm release to independently verified insertion at or below 300 ms p95 for 3–10 seconds of speech. Report longer speech separately.
+- [ ] Halve median time to usable text against current Cadence, including review, correction and recovery.
+- [ ] Reduce manual corrections per 1,000 words by at least 80% on matched tasks. Include failed and abandoned tasks.
+- [ ] Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
+- [ ] Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
+- [ ] Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
+- [ ] Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
+- [ ] Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.
+
+## 11 · Release-only gates — separate from implementation
+
+The repository requires these before declaring the corresponding public release ready. They involve a dedicated test environment, live providers or explicit distribution authority. They are not instructions to run those actions now.
+
+- [ ] Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
+- [ ] Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
+- [ ] Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
+- [ ] Validate approved live OpenAI Direct and OpenRouter routes using synthetic material. Record recipient/model policy dates and verify the selected data-retention route.
+- [ ] If DeepSeek remains packaged, run 24 prompts three times. Across all 72 drafts require critical facts and boundaries preserved, zero unsafe or unusable drafts, at least 80% ready unchanged and at least 95% ready with at most a light edit, overall and per environment.
+- [ ] For DeepSeek, obtain at least 99 valid completions in 100 sequential production-shaped requests, median at most 4 seconds and p95 at most 10 seconds. Reject late results after 30 seconds. Verify the 8-second wait indication and ten setup checks finishing or failing safely within 15 seconds.
+- [ ] Verify TextEdit, browser editor, chat composer, code editor, Cursor, Slack and Codex/OpenAI Desktop. Record versions, supported roles and fallback behavior.
+- [ ] Verify Slack Compose, Respond and Edit in Formal, Neutral and Casual styles, including formatting, fresh focus, copy, retry and discard.
+- [ ] Certify the signed Claude Desktop Code prompt using a stable non-content accessibility signature. Check the Precise profile only there. Without a reliable signature, default to Other apps and record the gate as failed.
+- [ ] Verify Claude Chat, Cowork, terminal, editor, diff, search, Settings and generic fields stay neutral. Check Terminal, iTerm, Warp, VS Code, JetBrains, Safari, Chrome and other browsers for false matches.
+- [ ] Verify the archived, exported and mounted app identities without modifying the bundle. Check the Developer ID signature, notarization, stapled ticket and Gatekeeper acceptance.
+- [ ] Complete five workdays of real use with at least 40 tasks, including 20 Slack, 20 certified Claude Code and six Respond/Edit actions. Require at least 90% with at most a light edit and zero wrong writes, silent profile switches, lost actionable drafts or privacy incidents.
+- [ ] Retain only aggregate real-use outcomes. Run the recursive privacy scan before attaching evidence. Record PASS, FAIL or NOT RUN for every gate.
+- [ ] Generate the immutable evidence manifest with `scripts/collect_adaptive_scribe_evidence.sh`. Confirm source, app, image and evidence match. A tooling check alone cannot pass a release gate.
+- [ ] Prepare release notes, minimum OS and permissions, install instructions, feature gates, known issues, rollback and support guidance.
+- [ ] Obtain release-owner approval. If distribution is authorized, publish only the verified Release disk image and verify the downloaded artifact.
+
+## 12 · Close the goal
+
+- [ ] Publish a concise before-and-after demonstration, benchmark instructions, reviewable change summary, supported-feature matrix and outstanding limitations.
+- [ ] Link each original requirement to its implementation, observed result and evidence. Review every unresolved failure and every unrun item.
+- [ ] Distinguish built, installed, verified on a signed Mac, notarized and distributed. Name the tested commit and any different installed version.
+- [ ] Keep incomplete experiments disabled. Document the next experiment for every missed target. Do not claim completion on the strength of isolated source checks.
+- [ ] Record a final product decision and a separate release decision. Keep the goal open where required evidence remains missing.
+
+## Evidence and related notes
+
+- [Astra development prompt](README.md)
+- [WISPR_FULL_REA](WISPR_FULL_REA.md) · [WISPR_REA_COMPLETE](WISPR_REA_COMPLETE.md) · [WISPR_UI_UX_REA](WISPR_UI_UX_REA.md)
+- [GitHub mandate and reports](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow)
+- [Development evidence](../../cadence-development-evidence.md)
+- [Delivery failures and simulated checks](../../../tools/ComposeHeadless/README.md)
+- [Document memory and model comparison](../../../tools/ComposeDocumentMemoryProbe/README.md)
+- [Audio benchmarks](../../../tools/DictationPauseProbe/README.md) · [Meeting citation replay](../../../tools/MeetingTimingProbe/README.md)
+- [Release checklist](../../release-checklist.md) · [Evidence requirements](../../adaptive-scribe-release-evidence.md)
