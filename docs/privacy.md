@@ -326,3 +326,24 @@ recording, Cadence stops before opening the microphone. If the target becomes
 secure during dictation, the final check blocks automatic copying, typing and
 Return. The completed dictation follows the normal local history policy.
 Some apps do not expose secure field metadata. Avoid dictating passwords.
+
+### Spoken Return and field identity
+
+When available, Dictation holds temporary Accessibility references to the
+focused field and its window for the current action. It compares those
+references before typing. If the field or window has changed, retrieve the
+transcript from local history. The comparison reads no editor text.
+
+The optional spoken Return command can send a message in some apps. It
+requires the same configured phrase at the beginning and end of capture.
+Cadence checks the transcript before vocabulary corrections and shortcut
+expansion. It treats common English negations, examples and questions as
+literal speech. Speech recognition and this phrase check can still make
+mistakes. Leave Return disabled when accidental submission would be costly.
+
+Cadence verifies the app, window, editable field and command setting again
+after typing. If it cannot verify them, it skips Return. Check the original
+field before trying again because some or all of the text may already be
+there. A matching Accessibility reference cannot confirm the content of the
+field or guarantee a particular cursor position. Ordinary text insertion
+remains available in editors that expose only application-level identity.

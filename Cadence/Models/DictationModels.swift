@@ -343,6 +343,16 @@ struct DictationCommandInterpretation: Equatable, Sendable {
 }
 
 enum DictationCommandInterpreter {
+    private static let literalCue = #"""
+    (?x)\b(?:
+        (?:not|never|don['’]t|do\s+not|cannot|can['’]t|shouldn['’]t|avoid)
+            (?:\s+(?:to|ever|actually|accidentally|just|yet|please|also|automatically)){0,3}
+        |(?:the\s+)?(?:words?|phrase|shortcut|command|trigger)(?:\s+is)?
+        |(?:say|type|write|spell|dictate|quote|literally)
+        |(?:how|why|when|where)\s+(?:do|can|would|should)\s+(?:i|we|you)
+    )$
+    """#
+
     static func interpret(
         _ text: String,
         pressEnterEnabled: Bool,
@@ -367,11 +377,17 @@ enum DictationCommandInterpreter {
             )
         }
 
-        return DictationCommandInterpretation(
-            text: String(text[..<commandRange.lowerBound])
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-            shouldPressReturn: true
-        )
+        let payload = String(text[..<commandRange.lowerBound])
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+        // A terminal phrase can be the object of a warning or an example.
+        // Limit the check to the immediately preceding clause so earlier
+        // negative statements don't cancel a separate explicit command.
+        let tail = String(payload.suffix(128))
+        if text.trimmingCharacters(in: .whitespacesAndNewlines).hasSuffix("?")
+            || tail.range(of: literalCue, options: [.regularExpression, .caseInsensitive]) != nil {
+            return DictationCommandInterpretation(text: text, shouldPressReturn: false)
+        }
+        return DictationCommandInterpretation(text: payload, shouldPressReturn: true)
     }
 }
 

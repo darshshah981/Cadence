@@ -16,6 +16,7 @@ enum CadenceError: LocalizedError {
     case clipboardWriteFailed
     case clipboardChanged
     case secureDictationTarget
+    case returnSkipped
 
     var errorDescription: String? {
         switch self {
@@ -31,6 +32,8 @@ enum CadenceError: LocalizedError {
             return "A dictation session is already in progress."
         case .clipboardChanged:
             return "Clipboard changed — use Copy Last"
+        case .returnSkipped:
+            return "Return skipped — check the original field"
         case .secureDictationTarget:
             return "Dictation stopped at a secure field"
         case .clipboardWriteFailed:
@@ -105,6 +108,8 @@ final class DictationCoordinator {
     private var activeSessionID: String?
     private var activeTargetApplication: DictationTargetApplication?
     private var activeTargetCapture: ApplicationTargetCapture?
+    private var pinnedFieldIsCurrent: (@MainActor () -> Bool)?
+    private var returnPhraseAtStart: String?
     private var clipboardGenerationAtStart: Int?
     private var isClipboardOnlySession = false
     private var firstPreviewTracked = false
@@ -333,6 +338,8 @@ final class DictationCoordinator {
             invalidateTerminalHUD()
             clearActiveTargetCapture()
             clipboardGenerationAtStart = pasteboardWriter.changeCount
+            returnPhraseAtStart = transcriptionConfiguration.pressEnterCommandEnabled
+                ? transcriptionConfiguration.pressEnterCommandPhrase : nil
             isClipboardOnlySession = false
             var permissions = permissionsService.snapshot()
             if !permissions.microphoneGranted {
@@ -355,8 +362,10 @@ final class DictationCoordinator {
                     releaseVoiceSessionLease()
                     return
                 }
-                guard !targetCapability.isSecureField(for: targetCapture) else {
-                    throw CadenceError.secureDictationTarget
+                switch targetCapability.inspectField(for: targetCapture) {
+                case .secure: throw CadenceError.secureDictationTarget
+                case let .pinned(check): pinnedFieldIsCurrent = check
+                case .unavailable: break
                 }
                 activeTargetCapture = targetCapture
                 activeTargetApplication = DictationTargetApplication(
@@ -409,7 +418,7 @@ final class DictationCoordinator {
                 return
             }
             // Model startup can suspend while the user moves into a password field.
-            if let capture = activeTargetCapture, targetCapability.isSecureField(for: capture) {
+            if let capture = activeTargetCapture, case .secure = targetCapability.inspectField(for: capture) {
                 await transcriptionEngine.cancelSession()
                 activeSessionID = nil
                 throw CadenceError.secureDictationTarget
@@ -554,7 +563,15 @@ final class DictationCoordinator {
             dictationLogger.info(
                 "Cadence timing finalEngine elapsed=\(Self.formatSeconds(Date().timeIntervalSince(engineStartedAt)), privacy: .public)s"
             )
-            correctedText = applyPostProcessing(to: transcript.cleanedText)
+            // Only the transcript can authorize Return. Saved macros and
+            // vocabulary corrections can produce arbitrary text, never commands.
+            let commandInterpretation = DictationCommandInterpreter.interpret(
+                transcript.cleanedText,
+                pressEnterEnabled: transcriptionConfiguration.pressEnterCommandEnabled
+                    && returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
+                commandPhrase: transcriptionConfiguration.pressEnterCommandPhrase
+            )
+            correctedText = applyPostProcessing(to: commandInterpretation.text)
             let personalizedText = ShortcutExpansionService.expand(
                 correctedText,
                 bundleIdentifier: activeTargetApplication?.bundleIdentifier,
@@ -562,13 +579,8 @@ final class DictationCoordinator {
                     ? personalizationStore.load().shortcuts
                     : []
             )
-            let commandInterpretation = DictationCommandInterpreter.interpret(
-                personalizedText,
-                pressEnterEnabled: transcriptionConfiguration.pressEnterCommandEnabled,
-                commandPhrase: transcriptionConfiguration.pressEnterCommandPhrase
-            )
             let polishResult = AppAwareTextPolisher.apply(
-                to: commandInterpretation.text,
+                to: personalizedText,
                 configuration: transcriptionConfiguration,
                 targetApplication: activeTargetApplication
             )
@@ -608,6 +620,9 @@ final class DictationCoordinator {
 
             let insertionStartedAt = Date()
             do {
+                if let pinnedFieldIsCurrent, !pinnedFieldIsCurrent() {
+                    throw ApplicationTargetAuthorityError.targetChanged
+                }
                 if copiesToClipboard || targetAssessment?.needsClipboardBackup == true {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
@@ -623,7 +638,18 @@ final class DictationCoordinator {
                         try await textInsertionService.insert(insertionText)
                     }
                     if commandInterpretation.shouldPressReturn,
-                       targetAssessment?.supportsCommandReturn != false {
+                       targetAssessment?.supportsCommandReturn == true {
+                        // Insertion can suspend or move focus. Never redirect Return,
+                        // even to another editable control in the very same window.
+                        guard let capture = activeTargetCapture,
+                              let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
+                        do { try await targetAuthority.verify(capture) }
+                        catch { throw CadenceError.returnSkipped }
+                        guard !Task.isCancelled,
+                              transcriptionConfiguration.pressEnterCommandEnabled,
+                              returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
+                              targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
+                              pinnedFieldIsCurrent() else { throw CadenceError.returnSkipped }
                         try await textInsertionService.pressReturn()
                     }
                 }
@@ -986,6 +1012,8 @@ final class DictationCoordinator {
     }
 
     private func clearActiveTargetCapture() {
+        pinnedFieldIsCurrent = nil
+        returnPhraseAtStart = nil
         clipboardGenerationAtStart = nil
         guard let capture = activeTargetCapture else { return }
         activeTargetCapture = nil
@@ -1028,7 +1056,8 @@ final class DictationCoordinator {
     }
 
     private func humanizedHUDMessage(for raw: String) -> String {
-        if raw == CadenceError.clipboardChanged.localizedDescription ||
+        if raw == CadenceError.returnSkipped.localizedDescription ||
+            raw == CadenceError.clipboardChanged.localizedDescription ||
             raw == CadenceError.secureDictationTarget.localizedDescription { return raw }
         let message = raw.lowercased()
         if message.contains("whisper did not return any transcript text") ||

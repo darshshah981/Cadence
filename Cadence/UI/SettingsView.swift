@@ -542,7 +542,7 @@ struct SettingsView: View {
                     description: nil,
                     isOn: pressEnterCommandBinding
                 )
-                .help("End a dictation with this phrase to press Return without typing the phrase.")
+                .help("Say the phrase at the end of dictation. Return requires the original editable field and may send a message. Shortcut expansions cannot trigger it.")
                 if appModel.transcriptionConfiguration.pressEnterCommandEnabled {
                     insetDivider
                     HStack(alignment: .center, spacing: 12) {

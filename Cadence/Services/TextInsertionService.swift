@@ -1,23 +1,31 @@
+import AppKit
 import ApplicationServices
 import Foundation
 
 protocol TextInsertionServing: AnyObject {
     func insert(_ text: String) async throws
-    func pressReturn() async throws
+    @MainActor func pressReturn() async throws
     func deleteLastInsertion() async throws
+}
+
+/// Ephemeral AX identity only. Never reads editor values or selection text.
+enum DictationFieldInspection {
+    case secure
+    case unavailable
+    case pinned(@MainActor () -> Bool)
 }
 
 @MainActor
 protocol DictationTargetCapabilityServing: AnyObject {
-    func isSecureField(for capture: ApplicationTargetCapture) -> Bool
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection
     func assessFocusedElement(
         for capture: ApplicationTargetCapture
     ) -> DictationTargetCapabilityAssessment
 }
 
 extension DictationTargetCapabilityServing {
-    func isSecureField(for capture: ApplicationTargetCapture) -> Bool {
-        assessFocusedElement(for: capture).reason == .secureTextRole
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
+        assessFocusedElement(for: capture).reason == .secureTextRole ? .secure : .unavailable
     }
 }
 
@@ -134,18 +142,34 @@ enum DictationTargetCapabilityPolicy {
 final class SystemDictationTargetCapabilityService: DictationTargetCapabilityServing {
     // Keep the pre-recording path limited to role metadata. Only set timeouts
     // on these local AX references, never on the system-wide object.
-    func isSecureField(for capture: ApplicationTargetCapture) -> Bool {
-        guard AXIsProcessTrusted() else { return false }
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
+        guard AXIsProcessTrusted() else { return .unavailable }
         let app = AXUIElementCreateApplication(capture.process.processIdentifier)
         guard AXUIElementSetMessagingTimeout(app, 0.01) == .success,
-              let field = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app) else { return false }
+              let field = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app) else { return .unavailable }
         func secure(_ element: AXUIElement) -> Bool {
             guard AXUIElementSetMessagingTimeout(element, 0.01) == .success else { return false }
             return stringAttribute(kAXRoleAttribute as CFString, from: element) == "AXSecureTextField"
                 || stringAttribute(kAXSubroleAttribute as CFString, from: element) == "AXSecureTextField"
         }
-        if secure(field) { return true }
-        return elementAttribute("AXEditableAncestor" as CFString, from: field).map(secure) ?? false
+        if secure(field) || elementAttribute("AXEditableAncestor" as CFString, from: field).map(secure) == true {
+            return .secure
+        }
+        let pid = capture.process.processIdentifier
+        var owner: pid_t = 0
+        guard AXUIElementGetPid(field, &owner) == .success, owner == pid,
+              let window = elementAttribute(kAXWindowAttribute as CFString, from: field) else {
+            return .unavailable
+        }
+        return .pinned { [weak self] in
+            guard let self, AXIsProcessTrusted(),
+                  let current = self.elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
+                  CFEqual(field, current),
+                  AXUIElementSetMessagingTimeout(current, 0.01) == .success,
+                  let currentWindow = self.elementAttribute(kAXWindowAttribute as CFString, from: current),
+                  CFEqual(currentWindow, window) else { return false }
+            return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
+        }
     }
 
     func assessFocusedElement(
@@ -316,15 +340,17 @@ final class TextInsertionService: TextInsertionServing {
 
     func deleteLastInsertion() async throws {
         guard !lastInsertedText.isEmpty else { return }
-        try await postModifiedKeystroke(keyCode: 6, modifiers: .maskCommand)
+        try postModifiedKeystroke(keyCode: 6, modifiers: .maskCommand)
         lastInsertedText = ""
     }
 
+    @MainActor
     func pressReturn() async throws {
+        try Task.checkCancellation()
         guard isAccessibilityTrusted() else {
             throw CadenceError.accessibilityPermissionMissing
         }
-        try await postModifiedKeystroke(keyCode: 36, modifiers: [])
+        try postModifiedKeystroke(keyCode: 36, modifiers: [])
     }
 
     private func postUnicodeString(_ text: String) async throws {
@@ -345,7 +371,7 @@ final class TextInsertionService: TextInsertionServing {
         }
     }
 
-    private func postModifiedKeystroke(keyCode: CGKeyCode, modifiers: CGEventFlags) async throws {
+    private func postModifiedKeystroke(keyCode: CGKeyCode, modifiers: CGEventFlags) throws {
         guard let source = CGEventSource(stateID: .hidSystemState),
               let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else {

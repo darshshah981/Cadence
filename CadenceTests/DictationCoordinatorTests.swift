@@ -340,6 +340,100 @@ struct DictationCoordinatorTests {
         #expect(fixture.audio.stopCount == 1)
     }
 
+    @Test(arguments: ["app", "secure", "field", "unknown"])
+    func returnRequiresTheSameEditableFieldAfterInsertion(_ change: String) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review this press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.insertion.afterInsert = { [weak fixture] in
+            switch change {
+            case "app": fixture?.authority.verifyError = .targetChanged
+            case "secure": fixture?.targetCapability.assessment = .notEditable(.secureTextRole)
+            case "field": fixture?.targetCapability.fieldID = UUID()
+            default: fixture?.targetCapability.assessment = .unknown(.roleUnavailable)
+            }
+        }
+        var error: String?
+        fixture.coordinator.onError = { error = $0 }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Review this")])
+        #expect(fixture.feedback.completionCount == 0)
+        #expect(error == "Return skipped — check the original field")
+        #expect(fixture.arbiter.activeKind == nil)
+    }
+
+    @Test
+    func unpinnedFieldCannotReceiveReturnEvenIfItLaterLooksEditable() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review this press enter")
+        fixture.targetCapability.fieldID = nil
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        await fixture.coordinator.startDictation()
+        fixture.targetCapability.fieldID = UUID()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Review this")])
+        #expect(fixture.feedback.completionCount == 0)
+    }
+
+    @Test
+    func enablingCommandDuringRecordingCannotReinterpretEarlierSpeech() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review this press enter")
+        await fixture.coordinator.startDictation()
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.first?.trimmingCharacters(in: .whitespaces) == "Review this press enter")
+        #expect(!fixture.insertion.events.contains(.pressReturn))
+    }
+
+    @Test
+    func explicitSpokenCommandStillWorksAfterShortcutPayloadExpansion() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Quick note, send now!")
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "Quick note", template: "Ready for review")
+        ], styleProfiles: []))
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        config.pressEnterCommandPhrase = "send now"
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Ready for review"), .pressReturn])
+        #expect(fixture.authority.verifyCount == 2)
+    }
+
+    @Test
+    func shortcutExpansionCannotCreateAReturnCommand() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Keyboard tip")
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: "Keyboard tip", template: "To continue press enter")
+        ], styleProfiles: []))
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.first?.trimmingCharacters(in: .whitespaces) == "To continue press enter")
+        #expect(!fixture.insertion.events.contains(.pressReturn))
+    }
+
+    @Test
+    func switchingEditableFieldsWhileSpeakingNeverRedirectsText() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        var recovered: String?
+        fixture.coordinator.onTranscript = { text, _ in recovered = text }
+        await fixture.coordinator.startDictation()
+        fixture.targetCapability.fieldID = UUID()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(recovered == "Keep this transcript")
+    }
+
     @Test
     func trailingPressEnterCommandIsRemovedAndReturnFollowsInsertedText() async throws {
         let fixture = DictationCoordinatorFixture(
@@ -373,6 +467,29 @@ struct DictationCoordinatorTests {
             $0.trimmingCharacters(in: .whitespacesAndNewlines)
         } == ["Send the update press enter"])
         #expect(!fixture.insertion.events.contains(.pressReturn))
+    }
+
+    @Test(arguments: [
+        "Do not press enter.", "Don’t press enter!", "Never press enter",
+        "How do I press enter?", "Please write the words press enter.",
+        "The shortcut is press enter.", "Tell them not to press enter.",
+        "Make sure you don’t accidentally press enter."
+    ])
+    func negatedOrMentionedReturnStaysLiteral(_ words: String) {
+        let parsed = DictationCommandInterpreter.interpret(words, pressEnterEnabled: true)
+        #expect(parsed == .init(text: words, shouldPressReturn: false))
+    }
+
+    @Test
+    func customReturnPhraseAlsoRespectsNegationAndSentenceBoundaries() {
+        let words = "Please do not send now."
+        #expect(!DictationCommandInterpreter.interpret(
+            words, pressEnterEnabled: true, commandPhrase: "send now"
+        ).shouldPressReturn)
+        let command = "We did not approve the change. Send now!"
+        #expect(DictationCommandInterpreter.interpret(
+            command, pressEnterEnabled: true, commandPhrase: "send now"
+        ).shouldPressReturn)
     }
 
     @Test
@@ -792,9 +909,11 @@ private final class DictationInsertionFake: TextInsertionServing {
 
     private(set) var values: [String] = []
     private(set) var events: [Event] = []
+    var afterInsert: (@MainActor () -> Void)?
     func insert(_ text: String) async throws {
         values.append(text)
         events.append(.insert(text))
+        await afterInsert?()
     }
     func pressReturn() async throws { events.append(.pressReturn) }
     func deleteLastInsertion() async throws {}
@@ -803,9 +922,16 @@ private final class DictationInsertionFake: TextInsertionServing {
 @MainActor
 private final class DictationTargetCapabilityFake: DictationTargetCapabilityServing {
     var assessment: DictationTargetCapabilityAssessment
+    var fieldID: UUID? = UUID()
 
     init(assessment: DictationTargetCapabilityAssessment) {
         self.assessment = assessment
+    }
+
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
+        if assessment.reason == .secureTextRole { return .secure }
+        guard let fieldID else { return .unavailable }
+        return .pinned { [weak self] in self?.fieldID == fieldID }
     }
 
     func assessFocusedElement(for capture: ApplicationTargetCapture) -> DictationTargetCapabilityAssessment {
