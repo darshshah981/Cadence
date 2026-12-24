@@ -344,6 +344,33 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func mixedDictationRepairsOnlyUnprotectedSpeechAndKeepsContext() async throws {
+        func dictate(_ speech: String) async throws -> String {
+            let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: speech)
+            try fixture.personalization.save(.init(shortcuts: [
+                .init(trigger: "team note", template: "Tuesday, actually Wednesday"),
+                .init(trigger: "Meet Friday", template: "Unexpected expansion")
+            ], styleProfiles: []))
+            _ = try await fixture.coordinator.updateTranscriptionConfiguration(
+                .init(resolveSpokenCorrections: true, vocabularyText: "Neela: Nila"))
+            await fixture.coordinator.startDictation()
+            await fixture.coordinator.finishDictation()
+            let inserted = try #require(fixture.insertion.values.first)
+            return inserted.trimmingCharacters(in: .whitespaces)
+        }
+
+        let mixed = "Meet Thursday, actually Friday. Send Nila team note and “Monday, actually Tuesday” at 2 pm, sorry 3 pm."
+        let delivered = try await dictate(mixed)
+        #expect(delivered == "Meet Friday. Send Neela Tuesday, actually Wednesday and “Monday, actually Tuesday” at 3 pm.")
+        let contrast = try await dictate("Compare team note with Thursday, actually Friday.")
+        #expect(contrast == "Compare Tuesday, actually Wednesday with Thursday, actually Friday.")
+        let split = "Meet Thursday “Nila” actually Friday."
+        let intact = try await dictate(split)
+        #expect(intact == split)
+        #expect(ScribeSpokenCorrections(mixed, protectedValues: []) == nil)
+    }
+
+    @Test
     func dictionaryCannotManufactureAnotherShortcutOrEditItsTemplate() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(),
             transcript: "nova then quick note then nova")

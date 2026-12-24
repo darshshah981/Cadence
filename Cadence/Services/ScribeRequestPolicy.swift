@@ -1353,19 +1353,56 @@ struct ScribeSpokenCorrections {
     private let required: [Value]
     private let revised: [Value]
 
+    // Evaluate context once, before a shortcut splits the utterance into
+    // editable fragments. Literal contents are opaque, but the object
+    // marker keeps the words on either side from forming a new phrase.
+    struct Context: Sendable {
+        let nonClock: Bool
+
+        init?(_ speech: String, excluding literals: [NSRange] = []) {
+            guard speech.utf8.count <= 8_192 else { return nil }
+            let text: String
+            if literals.isEmpty {
+                text = speech
+            } else {
+                var cursor = speech.startIndex
+                var masked = ""
+                for literal in literals {
+                    guard let span = Range(literal, in: speech), span.lowerBound >= cursor else { return nil }
+                    masked += speech[cursor..<span.lowerBound]
+                    masked += "\u{fffc}"
+                    cursor = span.upperBound
+                }
+                masked += speech[cursor...]
+                text = masked
+            }
+            guard ScribeSpokenCorrections.literalOrContrast.firstMatch(
+                in: text, range: NSRange(text.startIndex..., in: text)
+            ) == nil else { return nil }
+            nonClock = text.range(
+                of: #"\b(?:ratios?|scores?|timestamps?|timecodes?|aspect ratio|chapter|verse)\b"#,
+                options: [.regularExpression, .caseInsensitive]
+            ) != nil
+        }
+    }
+
+    static func hasRepairCue(_ speech: String) -> Bool {
+        speech.utf8.count <= 8_192 && speech.range(
+            of: #"\b(?:actually|sorry|i\s+mean|make\s+that|correction)\b"#,
+            options: [.regularExpression, .caseInsensitive]
+        ) != nil
+    }
+
     init?(_ speech: String, protectedValues: [String]) {
-        guard protectedValues.isEmpty, speech.utf8.count <= 8_192,
-              speech.range(of: #"\b(?:actually|sorry|i\s+mean|make\s+that|correction)\b"#,
-                           options: [.regularExpression, .caseInsensitive]) != nil,
-              Self.literalOrContrast.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)) == nil
-        else { return nil }
+        guard protectedValues.isEmpty, Self.hasRepairCue(speech), let context = Context(speech) else { return nil }
+        self.init(fragment: speech, context: context)
+    }
+
+    init?(fragment speech: String, context: Context) {
         var tokens = Self.values(in: speech)
         guard (2...32).contains(tokens.count) else { return nil }
         let source = speech as NSString
-        let nonClockContext = speech.range(
-            of: #"\b(?:ratios?|scores?|timestamps?|timecodes?|aspect ratio|chapter|verse)\b"#,
-            options: [.regularExpression, .caseInsensitive]
-        ) != nil
+        let nonClockContext = context.nonClock
         var removed = Set<Int>()
         for i in 1..<tokens.count where tokens[i - 1].family == tokens[i].family {
             if nonClockContext, tokens[i].family == "clock",

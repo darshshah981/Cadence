@@ -1091,12 +1091,14 @@ final class DictationCoordinator {
     private func finalEditor(
         for speech: String, vocabulary: VocabularyPostProcessor.Editor?
     ) -> VocabularyPostProcessor.Editor? {
-        guard transcriptionConfiguration.resolveSpokenCorrections else { return vocabulary }
+        guard transcriptionConfiguration.resolveSpokenCorrections,
+              ScribeSpokenCorrections.hasRepairCue(speech),
+              let context = ScribeSpokenCorrections.Context(speech, excluding: SpokenLiteralSpans.ranges(in: speech))
+        else { return vocabulary }
         return { prose in
-            // Expansion hands us fragments when a shortcut or literal is present.
-            // Only interpret a correction with its complete spoken context.
-            guard prose.utf8.elementsEqual(speech.utf8),
-                  let correction = ScribeSpokenCorrections(prose, protectedValues: []),
+            // Matches and command recognition are already fixed against the
+            // original speech. Never join a repair across a protected span.
+            guard let correction = ScribeSpokenCorrections(fragment: prose, context: context),
                   let resolved = try? correction.resolvedSpeech()
             else { return vocabulary?(prose) ?? prose }
             guard let edited = vocabulary?(resolved) else { return resolved }
