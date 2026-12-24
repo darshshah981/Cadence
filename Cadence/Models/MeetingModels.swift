@@ -134,6 +134,10 @@ struct MeetingAudioRecordingMetadata: Codable, Equatable, Identifiable, Sendable
     // Absent for legacy recordings. A known write gap makes a full
     // replacement unsafe even if the prefix remains readable.
     var hasAudioWriteGap: Bool?
+    // Older archives use .recorded for both interrupted work and an
+    // intentional revert. Only an explicit decision sets this marker.
+    var keptLiveDraft: Bool?
+    var isKeptDraft: Bool { effectiveState == .recorded && keptLiveDraft == true }
 
     var effectiveState: MeetingRecordingState {
         state ?? .final
@@ -367,9 +371,10 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
         if states.contains(.finalizationFailed) {
             return .finalizationFailed
         }
-        if states.contains(.recorded) {
+        if recordings.contains(where: { $0.effectiveState == .recorded && !$0.isKeptDraft }) {
             return storedState == .liveDraft ? .liveDraft : .finalizing
         }
+        if recordings.contains(where: { $0.isKeptDraft }) { return .liveDraft }
         return hasTranscript ? .final : .empty
     }
 
@@ -530,13 +535,31 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
         // Validate the complete batch before touching the live draft or its
         // retained snapshot. A retry may never import another recording.
         let ids = Set(segments.map(\.id))
-        guard !segments.isEmpty, ids.count == segments.count,
+        let recordings = effectiveAudioRecordings.filter { $0.id == recordingID }
+        guard recordings.count <= 1, recordings.first?.hasAudioWriteGap != true,
+              !segments.isEmpty, ids.count == segments.count,
+              zip(segments, segments.dropFirst()).allSatisfy({ $0.0.startTime <= $0.1.startTime }),
               segments.allSatisfy({
                   $0.recordingID == recordingID && $0.effectiveOrigin == .final &&
+                  $0.startTime.isFinite && $0.endTime.isFinite && $0.startTime >= 0 &&
+                  $0.endTime > $0.startTime && $0.endTime < Double(Int32.max) &&
+                  ($0.captureSource == nil || recordings.first == nil || $0.captureSource == recordings.first?.source) &&
                   !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
               }),
               !transcriptSegments.contains(where: { $0.recordingID != recordingID && ids.contains($0.id) })
         else { return false }
+        // Retrying a final pass must not strip manual attribution. Transfer
+        // only an exact turn boundary, never a name inferred from its words.
+        var replacement = segments
+        for named in transcriptSegments where named.recordingID == recordingID &&
+            named.effectiveOrigin == .final && named.speakerID != nil {
+            let targets = replacement.indices.filter {
+                replacement[$0].startTime == named.startTime && replacement[$0].endTime == named.endTime
+            }
+            guard targets.count == 1, let target = targets.first,
+                  replacement[target].speakerID == nil || replacement[target].speakerID == named.speakerID else { return false }
+            replacement[target].speakerID = named.speakerID
+        }
         let key = recordingID.uuidString
         let visibleDraftText = transcriptSegments
             .filter { $0.recordingID == recordingID && $0.effectiveOrigin == .liveDraft }
@@ -546,10 +569,13 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
             retainLiveDraftSnapshot(for: recordingID)
         }
         let draftText = retainedLiveDraftText(for: recordingID) ?? visibleDraftText
-        replaceSegmentsForRecording(recordingID: recordingID, with: segments)
+        replaceSegmentsForRecording(recordingID: recordingID, with: replacement)
 
         let finalText = segments.map(\.text).joined(separator: " ")
-        if draftText.isEmpty || !Self.isMaterialFinalPassChange(liveDraftText: draftText, finalText: finalText) {
+        // A single final block cannot represent several named turns. Never
+        // silently discard a user's attributions just because the words match.
+        let hasNamedTurns = retainedLiveDraftByRecording?[key]?.contains { $0.speakerID != nil } == true
+        if !hasNamedTurns && (draftText.isEmpty || !Self.isMaterialFinalPassChange(liveDraftText: draftText, finalText: finalText)) {
             retainedLiveDraftByRecording?.removeValue(forKey: key)
             if retainedLiveDraftByRecording?.isEmpty ?? true { retainedLiveDraftByRecording = nil }
         }
@@ -560,8 +586,20 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     /// that recording's final segments.
     mutating func revertFinalPass(for recordingID: UUID) {
         let key = recordingID.uuidString
-        guard let draft = retainedLiveDraftByRecording?[key] else { return }
+        guard let draft = retainedLiveDraftByRecording?[key], !draft.isEmpty,
+              draft.allSatisfy({ $0.recordingID == recordingID && $0.effectiveOrigin == .liveDraft }),
+              Set(draft.map(\.id)).count == draft.count else { return }
+        let restoredIDs = Set(draft.map(\.id))
+        guard !transcriptSegments.contains(where: {
+            $0.recordingID == recordingID ? $0.effectiveOrigin != .final : restoredIDs.contains($0.id)
+        }) else { return }
         let insertionIndex = transcriptSegments.firstIndex { $0.recordingID == recordingID }
+        let matches = effectiveAudioRecordings.indices.filter { effectiveAudioRecordings[$0].id == recordingID }
+        guard matches.count <= 1 else { return }
+        if let index = matches.first {
+            audioRecordings?[index].state = .recorded
+            audioRecordings?[index].keptLiveDraft = true
+        }
         transcriptSegments.removeAll {
             $0.recordingID == recordingID && $0.effectiveOrigin == .final
         }
@@ -598,9 +636,11 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     }
 
     mutating func renameSpeaker(id: UUID, to displayName: String) {
-        guard let index = effectiveSpeakers.firstIndex(where: { $0.id == id }) else { return }
-        if speakers == nil { speakers = [] }
-        speakers?[index].displayName = displayName
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, !name.contains(where: \.isNewline),
+              effectiveSpeakers.filter({ $0.id == id }).count == 1,
+              let index = effectiveSpeakers.firstIndex(where: { $0.id == id }) else { return }
+        speakers?[index].displayName = name
         updatedAt = Date()
     }
 
@@ -609,9 +649,18 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     mutating func mergeSpeakers(from sourceID: UUID, into targetID: UUID) {
         guard sourceID != targetID else { return }
         let speakerIDs = Set(effectiveSpeakers.map(\.id))
-        guard speakerIDs.contains(sourceID), speakerIDs.contains(targetID) else { return }
+        guard speakerIDs.count == effectiveSpeakers.count,
+              speakerIDs.contains(sourceID), speakerIDs.contains(targetID) else { return }
         for index in transcriptSegments.indices where transcriptSegments[index].speakerID == sourceID {
             transcriptSegments[index].speakerID = targetID
+        }
+        if let drafts = retainedLiveDraftByRecording {
+            for (key, var turns) in drafts where turns.contains(where: { $0.speakerID == sourceID }) {
+                for index in turns.indices where turns[index].speakerID == sourceID {
+                    turns[index].speakerID = targetID
+                }
+                retainedLiveDraftByRecording?[key] = turns
+            }
         }
         speakers?.removeAll { $0.id == sourceID }
         updatedAt = Date()
@@ -621,8 +670,8 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     /// it. Returns the new speaker's id, or nil if no turns were provided.
     @discardableResult
     mutating func splitSpeaker(from sourceID: UUID, named displayName: String, turnSegmentIDs: [UUID]) -> UUID? {
-        guard effectiveSpeakers.contains(where: { $0.id == sourceID }) else { return nil }
-        return assignNewSpeaker(named: displayName, turnSegmentIDs: turnSegmentIDs)
+        guard effectiveSpeakers.filter({ $0.id == sourceID }).count == 1 else { return nil }
+        return assignNewSpeaker(named: displayName, turnSegmentIDs: turnSegmentIDs, expectedSpeaker: sourceID)
     }
 
     /// Assigns the given turns to a newly named meeting-local Speaker. This is
@@ -633,12 +682,18 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     }
 
     @discardableResult
-    private mutating func assignNewSpeaker(named displayName: String, turnSegmentIDs: [UUID]) -> UUID? {
-        guard !turnSegmentIDs.isEmpty else { return nil }
-        let newSpeaker = MeetingSpeakerIdentity(displayName: displayName)
+    private mutating func assignNewSpeaker(named displayName: String, turnSegmentIDs: [UUID],
+                                           expectedSpeaker: UUID? = nil) -> UUID? {
+        let name = displayName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let turnIDSet = Set(turnSegmentIDs)
+        let selected = transcriptSegments.filter { turnIDSet.contains($0.id) }
+        guard !name.isEmpty, !name.contains(where: \.isNewline), !turnIDSet.isEmpty,
+              turnIDSet.count == turnSegmentIDs.count, selected.count == turnIDSet.count,
+              Set(selected.map(\.id)) == turnIDSet,
+              selected.allSatisfy({ $0.speakerID == expectedSpeaker }) else { return nil }
+        let newSpeaker = MeetingSpeakerIdentity(displayName: name)
         if speakers == nil { speakers = [] }
         speakers?.append(newSpeaker)
-        let turnIDSet = Set(turnSegmentIDs)
         for index in transcriptSegments.indices where turnIDSet.contains(transcriptSegments[index].id) {
             transcriptSegments[index].speakerID = newSpeaker.id
         }
@@ -656,7 +711,7 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
         if let usableRecordingIDs {
             let unavailableInterruptedIDs = Set(
                 recovered.effectiveAudioRecordings.compactMap { recording in
-                    interruptedStates.contains(recording.effectiveState) && !usableRecordingIDs.contains(recording.id)
+                    !recording.isKeptDraft && interruptedStates.contains(recording.effectiveState) && !usableRecordingIDs.contains(recording.id)
                         ? recording.id
                         : nil
                 }
@@ -664,7 +719,7 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
             if !unavailableInterruptedIDs.isEmpty {
                 recovered.audioRecordings?.removeAll { unavailableInterruptedIDs.contains($0.id) }
                 let hasUsableInterruptedRecording = recovered.effectiveAudioRecordings.contains {
-                    interruptedStates.contains($0.effectiveState) && usableRecordingIDs.contains($0.id)
+                    !$0.isKeptDraft && interruptedStates.contains($0.effectiveState) && usableRecordingIDs.contains($0.id)
                 }
                 if !hasUsableInterruptedRecording {
                     if recovered.transcriptSegments.isEmpty {
@@ -683,6 +738,12 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
         }
 
         let recordings = recovered.effectiveAudioRecordings
+        if recordings.contains(where: { $0.isKeptDraft }),
+           recordings.allSatisfy({ $0.isKeptDraft || $0.effectiveState == .final }) {
+            recovered.transcriptState = .liveDraft
+            recovered.transcriptStatusMessage = nil
+            return recovered
+        }
         let hasRecordingInProgress = recordings.contains { $0.effectiveState == .recording }
         let interruptedMidCaptureMessage = "Recording was interrupted. Your audio and draft transcript are saved — run the final transcript when ready."
 
@@ -706,7 +767,8 @@ struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
         }
         if recovered.transcriptState == .finalizationFailed {
             for index in recovered.effectiveAudioRecordings.indices
-            where interruptedStates.contains(recovered.effectiveAudioRecordings[index].effectiveState) {
+            where !recovered.effectiveAudioRecordings[index].isKeptDraft &&
+                  interruptedStates.contains(recovered.effectiveAudioRecordings[index].effectiveState) {
                 recovered.audioRecordings?[index].state = .finalizationFailed
             }
         }

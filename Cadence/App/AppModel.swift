@@ -2428,6 +2428,7 @@ final class AppModel: ObservableObject {
     /// recording's segments rather than duplicating them.
     func retryFinalTranscriptionPass(noteID: UUID, recordingID: UUID) {
         guard let note = meetingNotes.first(where: { $0.id == noteID }),
+              note.effectiveAudioRecordings.filter({ $0.id == recordingID }).count == 1,
               let recording = note.effectiveAudioRecordings.first(where: { $0.id == recordingID }),
               recording.hasAudioWriteGap != true, recording.effectiveState != .recording, recording.effectiveState != .finalizing,
               activeMeetingRecordingID != recordingID, meetingCaptureStopTask == nil else {
@@ -2448,32 +2449,41 @@ final class AppModel: ObservableObject {
     /// Restores the retained live-draft segments for a recording, discarding its
     /// final pass. The user's explicit "revert" action from the lineage affordance.
     func revertFinalPass(noteID: UUID, recordingID: UUID) {
-        guard let index = meetingNotes.firstIndex(where: { $0.id == noteID }) else { return }
-        guard meetingNotes[index].effectiveAudioRecordings
-            .first(where: { $0.id == recordingID })?.effectiveState != .finalizing else { return }
-        meetingNotes[index].revertFinalPass(for: recordingID)
-        if var recordings = meetingNotes[index].audioRecordings,
-           let recordingIndex = recordings.firstIndex(where: { $0.id == recordingID }) {
-            recordings[recordingIndex].state = .recorded
-            meetingNotes[index].audioRecordings = recordings
-        }
-        let updatedNote = meetingNotes[index]
-        meetingNotes.remove(at: index)
-        meetingNotes.insert(updatedNote, at: 0)
-        persistMeetingNote(updatedNote)
+        resolveTranscriptReview(noteID: noteID, recordingID: recordingID, keepLive: true)
     }
 
-    /// Accepts the final pass for a recording, clearing the retained draft so the
-    /// lineage affordance dismisses.
     func acceptFinalPass(noteID: UUID, recordingID: UUID) {
+        resolveTranscriptReview(noteID: noteID, recordingID: recordingID, keepLive: false)
+    }
+
+    private func resolveTranscriptReview(noteID: UUID, recordingID: UUID, keepLive: Bool) {
         guard let index = meetingNotes.firstIndex(where: { $0.id == noteID }) else { return }
-        guard meetingNotes[index].effectiveAudioRecordings
-            .first(where: { $0.id == recordingID })?.effectiveState != .finalizing else { return }
-        meetingNotes[index].acceptFinalPass(for: recordingID)
-        let updatedNote = meetingNotes[index]
+        var note = meetingNotes[index]
+        let matches = note.effectiveAudioRecordings.indices.filter { note.effectiveAudioRecordings[$0].id == recordingID }
+        guard matches.count == 1, let recordingIndex = matches.first,
+              [.final, .finalizationFailed].contains(note.effectiveAudioRecordings[recordingIndex].effectiveState),
+              note.retainedLiveDraftText(for: recordingID) != nil,
+              note.transcriptSegments.contains(where: { $0.recordingID == recordingID && $0.effectiveOrigin == .final })
+        else { return }
+        if keepLive {
+            note.revertFinalPass(for: recordingID)
+            guard note.retainedLiveDraftByRecording?[recordingID.uuidString] == nil else {
+                lastError = "Cadence could not safely restore this draft. Both versions were kept."
+                return
+            }
+        } else {
+            note.acceptFinalPass(for: recordingID)
+            note.audioRecordings?[recordingIndex].state = .final
+            note.audioRecordings?[recordingIndex].keptLiveDraft = nil
+        }
+        note.transcriptState = note.effectiveTranscriptState
+        if note.transcriptState != .finalizationFailed && note.transcriptState != .finalizing {
+            note.transcriptStatusMessage = nil
+        }
+        if note.summary != nil { note.summary = meetingSummaryService.generateSummary(for: note) }
         meetingNotes.remove(at: index)
-        meetingNotes.insert(updatedNote, at: 0)
-        persistMeetingNote(updatedNote)
+        meetingNotes.insert(note, at: 0)
+        persistMeetingNote(note)
     }
 
     func renameSpeaker(noteID: UUID, speakerID: UUID, displayName: String) {
@@ -6235,13 +6245,16 @@ final class AppModel: ObservableObject {
             guard let note = meetingNotes.first(where: { $0.id == noteID }) else { return false }
             let matches = note.effectiveAudioRecordings.filter { $0.id == recording.id }
             guard matches.count == 1, let current = matches.first else { return false }
-            return current.fileName == recording.fileName && current.createdAt == recording.createdAt
-                && current.source == recording.source && current.effectiveState == .finalizing
+            var expected = recording
+            expected.state = .finalizing
+            return current == expected
         }
         // The caller has already reserved this recording. Never reacquire
         // ownership here after a queued retry or an asynchronous live drain.
-        guard !Task.isCancelled, recording.hasAudioWriteGap != true, stillOwnsRecording() else { return }
+        guard stillOwnsRecording() else { return }
         do {
+            try Task.checkCancellation()
+            guard recording.hasAudioWriteGap != true else { throw MeetingAudioStoreError.incompleteRecording }
             if let descriptor = MeetingAudioStore.parseRecordingFileName(recording.fileName),
                descriptor.noteID != noteID || descriptor.recordingID != recording.id {
                 throw MeetingAudioStoreError.unsupportedAudioFormat
@@ -6250,6 +6263,7 @@ final class AppModel: ObservableObject {
                 recording: recording,
                 configuration: Self.meetingCaptureTranscriptionConfiguration(from: transcriptionConfiguration)
             )
+            try Task.checkCancellation()
             guard stillOwnsRecording() else { return }
             guard applyFinalTranscriptSegments(finalSegments, noteID: noteID, recordingID: recording.id) else {
                 throw WhisperEngineError.noTranscript
@@ -6280,6 +6294,7 @@ final class AppModel: ObservableObject {
         if var recordings = meetingNotes[index].audioRecordings,
            let recordingIndex = recordings.firstIndex(where: { $0.id == recordingID }) {
             recordings[recordingIndex].state = .final
+            recordings[recordingIndex].keptLiveDraft = nil
             meetingNotes[index].audioRecordings = recordings
         }
         if meetingNotes[index].usesDefaultTitle, let suggestedTitle = meetingNotes[index].suggestedTitle {
