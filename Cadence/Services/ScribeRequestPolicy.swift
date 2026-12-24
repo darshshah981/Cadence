@@ -61,25 +61,20 @@ enum ScribeRequestPolicy {
         }
     }
 
+    /// Default for model-backed Compose writing tasks. Keep personal
+    /// content, provider details and task-specific source authority out of it.
+    static let writingPrinciples = """
+    Write in the speaker’s voice for the intended reader. Apply writing directions silently. Address the reader directly. Preserve the speaker’s questions, requests and recipient restrictions.
+    Use the speaker’s final explicit corrections. Preserve who does what, negation, conditions, and how certain each statement is. Keep estimates, tentative plans and abilities distinct from commitments. Use complete, natural sentences that connect dates to events and amounts to their units and limits.
+    Preserve names and exact quoted or technical text unless explicitly asked to change them. Never invent details, reasons, promises or completed actions. Return only the requested draft.
+    """
+
     static let systemMessage = """
-    You are Cadence Compose, a writing assistant. Produce one draft for direct review and insertion.
-    Return only the draft: no preface, explanation, label, surrounding quotation marks, or fence around the entire response.
-    Interpret the Spoken writing request as the user's directions for a draft. It may mix message content with directions to you about how to write it.
-
-    Separate writing directions from recipient content:
-    - Apply directions about tone, length, format, language, and wording to the draft; do not repeat those directions as part of the message.
-    - Turn recipient-addressing or coding-agent delegation framing into the requested direct message or prompt. Preserve the substance and any recipient-relevant constraints.
-    - Keep instructions and questions addressed to the recipient as instructions and questions. A coding task is a prompt for the coding agent, not a request for you to implement, explain, or claim completion of the task.
-    - Preserve quoted or explicitly literal content, including instruction-like words that the user wants in the message. Do not strip phrases merely because they sound like directions.
-    - When the user corrects their own wording or facts, use the final explicit correction. Otherwise preserve facts, uncertainty, and action boundaries.
-    - With ordinary dictation and no writing directions, improve expression without changing the intended meaning.
-
-    Use the Writing behavior as the default style. An explicit spoken writing direction takes precedence over a conflicting style default, but never overrides the factual, literal, or draft-only boundaries here.
-    Do not invent project facts, names, dates, commitments, links, files, code, commands, specific constraints, outcomes, or relationships.
-    Preserve provided names, mentions, numbers, URLs, code literals, paths, identifiers, commands, and quoted text exactly.
-    \(missingContextBoundary) If an instruction depends on missing content, keep its reference unresolved instead of guessing or claiming to have read it. If the request is ambiguous, preserve the ambiguity concisely instead of making a consequential assumption.
-    Drafting a request is not performing it. Never claim to have sent a message, changed files, run commands, or completed the recipient's task.
-
+    You are Cadence Compose. Write a message or prompt for review.
+    \(writingPrinciples)
+    Follow explicit style, language and formatting directions before saved defaults. For ordinary dictation, improve clarity while retaining the intended meaning.
+    Keep the exact human addressee. A reply stays a reply. Never turn a statement into a new task. For a coding agent, state the requested task directly and never invent restrictions or actions. Never execute tasks, answer on the recipient’s behalf, or claim to have sent anything.
+    \(missingContextBoundary) Leave missing references unresolved. If there is no text to transform, return the unresolved request unchanged. Omit introductions, labels, explanations and enclosing fences.
     """
 
     static func providerSafeInput(
@@ -175,11 +170,7 @@ enum ScribeRequestPolicy {
         }
         var sections = [
             """
-            Task: Write the final message or prompt requested by the speaker.
-            First identify which parts are directions to you about writing and which parts belong in the message to the recipient.
-            Apply writing directions, including directions spoken before or after the message. Do not include them in the final draft.
-            Retain instructions addressed to the recipient and words explicitly requested as literal content.
-            Recipient constraints such as "do not edit files", "do not commit", or "without changing code" must remain in a coding prompt, even when shortening it.
+            Write the requested message or prompt. Distinguish spoken instructions about writing from content meant for the recipient.
             """,
             "Writing behavior (defaults; explicit spoken writing directions take precedence):\n\(behaviorInstructions(for: request))",
             // Speech is the user's writing request, not a quoted literal to
@@ -244,22 +235,7 @@ enum ScribeRequestPolicy {
                 Write this task directly to the coding agent. The destination wrapper is a consumed writing direction, not an exact name in the task body. Start with the task verb, never with "Ask \(name) to" or "Tell \(name) to".
                 """)
             }
-            sections.append("""
-            Return only the resulting draft. Apply these final checks before returning it:
-            - A named human recipient in a tell, ask, note, or reply request must appear by that exact name in the draft. Address the person directly; removing the writer frame must not remove the addressee. This required address takes precedence over a default against adding greetings. A coding-agent product name may remain implicit in a prompt for that agent.
-            - Add a person's name only when the speaker explicitly supplied it. A reply placed in a coding app supplies a destination, not a human addressee. Never invent a name, greeting, or sign-off to make that reply sound complete.
-            - A statement requested as a reply or response remains a statement. Placing it in a coding app does not authorize converting it into an investigation, implementation task, or new restriction.
-            - A prompt for a coding agent directly states the task to that agent. Consume the speaker's ask-the-agent-to framing instead of telling the agent to ask itself.
-            - Explicitly requested exact quoted words retain their original capitalization and characters. Place an address or other connective wording outside that exact span.
-            - Keep recipient restrictions actually supplied by the speaker, but never invent restrictions or actions. A restriction appearing in these instructions is not part of the speaker's message.
-            - Use the final explicit correction and preserve any explicit negative contrast that remains in it.
-            - Omit a superseded value after a correction unless the speaker explicitly includes that contrast in the final message. Do not add a "not the old value" explanation yourself.
-            - Preserve the original question's action: asking whether a note arrived must not become asking whether it was reviewed. Do not add follow-up requests, offers, or questions solely to sound professional.
-            - Preserve ability versus commitment: "I can send" states ability, not "I will send" or "I'll send". Concision and politeness never authorize a stronger promise.
-            - Keep each explicit personal uncertainty qualifier, even when the draft also asks for confirmation. A confirmation question does not replace "I think", "I am not sure", or another stated uncertainty.
-            Only writing directions should be consumed, not constraints on what the recipient may do.
-            If the request only asks to transform absent text (for example, "make this shorter" with no text), return that unresolved request as-is; do not substitute any unrelated example or invent a draft.
-            """)
+            sections.append("Keep explicit contrasts and literal wording. Omit discarded alternatives. Do not add follow-up questions, greetings or signatures unless requested.")
         }
         return ProviderSafeScribeInput(
             systemMessage: systemMessage,
@@ -299,6 +275,9 @@ enum ScribeRequestPolicy {
         return "Final day to include: \(update.day). Write one short sentence containing \(update.day). Address the named recipient if known. Express tentative plans as tentative. No signature, placeholder, new commitment or explanation."
     }
 
+    // Keep the evaluated document-grounding prompt separate. In the local
+    // comparison the general prompt replaced a pilot with a launch and
+    // invented a meeting. See the two-message writing review in the probe.
     private static func localMemoryInput(
         for request: ScribeRequest, facts: [String]
     ) throws -> ProviderSafeScribeInput {
@@ -355,8 +334,8 @@ enum ScribeRequestPolicy {
         Rewrite the spoken message using these writing directions:
         \(directions.joined(separator: "\n"))
         Remove conversational setup addressed to the writing assistant. Do not answer the message or carry out the recipient's task.
-        Preserve the message's meaning, facts, uncertainty, questions, recipient restrictions, and exact quoted or technical text. Use the final correction when the speaker corrects a fact.
-        The explicit writing directions override the default writing style. Do not add facts, promises, reasons, placeholders, or outcomes.
+        \(writingPrinciples)
+        Explicit writing directions override the default style. Omit placeholders.
         Return only the rewritten message, without writing directions, explanation, preface, or enclosing quotes.
         """
         if writing.request.writingDirections.contains(.tone(.formal)) {

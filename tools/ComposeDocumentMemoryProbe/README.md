@@ -201,3 +201,33 @@ Replay the six fixed model outputs and seven adversarial cases without model
 inference using `bash tools/ComposeHeadless/run.sh --draft-only --no-parallel`.
 The full headless suite also checks that a rejected commitment can be retried
 with the original transcript and one simulated recording.
+
+## Quick writing review
+
+For routine prompt edits, use the existing Debug build instructions above and
+run the two-message sample with the local provider.
+
+```sh
+nice -n 15 bash tools/ComposeDocumentMemoryProbe/run.sh --correction-pairs --writing-smoke --show-synthetic
+```
+
+Read both drafts. The client update should connect the tentative pilot to
+Friday in natural language. The other message should distinguish a confirmed
+briefing from an inspection that might move. Both examples use synthetic text.
+A passing exit status alone cannot judge the prose.
+
+Edit `ScribeRequestPolicy.writingPrinciples` for shared writing behavior.
+Direct drafts, local rewrites, revisions, selected text,
+grounded replies and screen-based drafts use it. Keep source permissions
+and the task definition specific to each path. No model receives additional
+context through the shared instructions.
+
+A prompt guides generation. It cannot guarantee factual consistency.
+During development a simulated provider returned a confirmed pilot from a
+tentative saved fact and the existing checks accepted it. The document-fact path
+retains its previous dedicated prompt. In the two-message trial the shared
+prompt first stranded Friday on its own line. A revised version changed the
+pilot into a launch and added “See you Friday.” The earlier dedicated prompt
+had kept the tentative pilot and Friday together. The other sample preserved
+the distinction between the two events in both runs. No new rejection rule
+was added for these examples.

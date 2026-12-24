@@ -101,11 +101,13 @@ struct ComposeDocumentMemoryProbe {
             ("conditional", "Draft a note to Nina. The discount may be 8%, make that 6%. It depends on volume.", []),
             ("unconfirmed", "Tell Luis the training is tentatively scheduled for Wednesday, actually Saturday. The room is not confirmed.", [])
         ]
-        let cases = CommandLine.arguments.contains("--uncertainty") ? uncertainty : development
+        let smoke = CommandLine.arguments.contains("--writing-smoke")
+        let cases = smoke ? [development[0], uncertainty[3]]
+            : (CommandLine.arguments.contains("--uncertainty") ? uncertainty : development)
         var accepted = [0, 0], generated = [0, 0], errors = 0
         let show = CommandLine.arguments.contains("--show-synthetic")
         let preparedOnly = CommandLine.arguments.contains("--prepared-only")
-        let firstOnly = CommandLine.arguments.contains("--first-only")
+        let firstOnly = smoke || CommandLine.arguments.contains("--first-only")
         var attempted = [0, 0]
         // Catch unsupported cases before spending time on generation.
         for (id, speech, facts) in cases {

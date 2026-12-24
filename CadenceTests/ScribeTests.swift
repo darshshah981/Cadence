@@ -799,9 +799,9 @@ struct ScribeTests {
         let request = ScribeRequest.directDictation(processedDictation:
             "I might be mistaken, but I think the slowdown starts in the parser. Write this as a Codex reply.")
         let cloud = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .openAIDirect)
-        #expect(cloud.userMessage.contains("must not remove the addressee"))
-        #expect(cloud.userMessage.contains("A statement requested as a reply or response remains a statement"))
-        #expect(cloud.userMessage.contains("never invent restrictions or actions"))
+        #expect(cloud.systemMessage.contains("Keep the exact human addressee"))
+        #expect(cloud.systemMessage.contains("Never turn a statement into a new task"))
+        #expect(cloud.systemMessage.contains("never invent restrictions or actions"))
         #expect(!cloud.userMessage.contains("including negative instructions such as \"Do not make any changes\""))
         let delegated = try ScribeRequestPolicy.providerSafeInput(for: .directDictation(
             processedDictation: "Ask Codex to inspect src/Cache.swift with --no-cache. Do not edit any files."

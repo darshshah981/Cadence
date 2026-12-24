@@ -4,6 +4,21 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func sharedWritingPrinciplesReachLocalAndAPIRequests() throws {
+        let request = ScribeRequest.directDictation(processedDictation: "Tell Mina the pilot might begin Monday.")
+        let inputs = try [
+            ScribeRequestPolicy.providerSafeInput(for: request, destination: .deepSeek),
+            ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal),
+            ScribeDraftRefinementPolicy.providerSafeInput(for: makeRequest(), destination: .legacyLocal)
+        ]
+        for input in inputs {
+            #expect(input.systemMessage.components(separatedBy: ScribeRequestPolicy.writingPrinciples).count == 2)
+            #expect(!input.systemMessage.contains("Mina"))
+            #expect(!input.userMessage.contains(ScribeRequestPolicy.writingPrinciples))
+        }
+    }
+
+    @Test
     func observedLocalDraftsKeepTheirTentativeTerms() throws {
         // Fixed synthetic model outputs captured before the clause check.
         for (speech, output) in [
