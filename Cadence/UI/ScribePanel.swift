@@ -25,6 +25,8 @@ final class ScribePanelViewModel: ObservableObject {
     @Published private(set) var sessionFactsReviewSource: ScribeSessionFactsReviewSource?
     @Published private(set) var selectedTextReviewSource: ScribeSelectedTextReviewSource?
     @Published private(set) var insertionOutcomeUncertain = false
+    @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
+    var onCopyUnsent: ((UUID) -> Void)?
     @Published private(set) var isInspectingSource = false
     @Published private(set) var isInspectingFacts = false
     var isInspectingContext: Bool { isInspectingSource || isInspectingFacts }
@@ -445,6 +447,10 @@ struct ScribePanelView: View {
                 detail: model.failureMessage ?? "Return to the original app and insertion point. Your draft is still here."
             )
             .accessibilityIdentifier("scribe-insertion-recovery-status")
+            if let recovery = model.unsentRecovery {
+                ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
+                    .disabled(model.isInspectingContext)
+            }
             ScrollView {
                 Text(result.text)
                     .font(.body)
@@ -468,6 +474,9 @@ struct ScribePanelView: View {
                 title: "Compose needs attention",
                 detail: model.failureMessage ?? "Compose could not finish this request."
             )
+            if let recovery = model.unsentRecovery {
+                ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
+            }
             actionGroup
         }
     }

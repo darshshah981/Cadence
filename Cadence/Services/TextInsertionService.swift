@@ -388,6 +388,8 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
 
 enum GuardedTextInsertionError: Error, Equatable, Sendable {
     case uncertainPartialInsertion
+    // The prior events may still be queued. No event for the suffix was attempted.
+    case stoppedBetweenBatches(postedUTF16: Int)
 }
 
 protocol UnicodeScalarEventPosting {
@@ -455,6 +457,7 @@ final class TextInsertionService: TextInsertionServing {
         var posted = 0
         var postedUTF16Count = 0
         var previousWasLineBreak = false
+        var checkpoint: Int?
         do {
             for scalar in text.unicodeScalars {
                 // Give focus changes and cancellation a chance to arrive.
@@ -463,7 +466,9 @@ final class TextInsertionService: TextInsertionServing {
                     await Task.yield()
                     try Task.checkCancellation()
                     guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+                    checkpoint = postedUTF16Count
                     try await checkingContinuation(postedUTF16Count)
+                    checkpoint = nil
                 }
                 try Task.checkCancellation()
                 try poster.post(scalar)
@@ -472,6 +477,7 @@ final class TextInsertionService: TextInsertionServing {
                 previousWasLineBreak = scalar == "\n" || scalar == "\r"
             }
         } catch {
+            if let checkpoint { throw GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: checkpoint) }
             guard posted == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
             throw error
         }

@@ -4437,6 +4437,38 @@ struct ScribeCoordinatorTests {
         #expect(fixture.context.insertedTexts == ["A polished update."])
     }
 
+    @Test(arguments: [true, false])
+    func copyUnsentUsesTheAttemptedVersionAndExpiresWithReview(original: Bool) async throws {
+        let speech = "Draft an update for the client."
+        let draft = "Nila, the pilot is tentative."
+        let fixture = ScribeCoordinatorFixture(provider: CapturingScribeProvider(resultText: draft),
+            engine: StubScribeTranscriptionEngine(text: speech))
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The client is Nila.")
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        fixture.context.insertionError = GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 16)
+        await #expect(throws: ScribeContextError.insertionUnconfirmed) {
+            if original { try await coordinator.insertUnpolishedResult() }
+            else { try await coordinator.insertReviewedResult() }
+        }
+        let recovery = try #require(coordinator.unsentRecovery)
+        #expect(recovery.usedOriginalWords == original)
+        #expect(coordinator.unsentTextForCopy(id: UUID()) == nil)
+        let remainder = try #require(coordinator.unsentTextForCopy(id: recovery.id))
+        let attempted = original ? speech : draft
+        #expect(String(attempted.prefix(16)) + remainder == attempted)
+        #expect(coordinator.takeReviewedDraftForCopy() == draft)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        if original { await coordinator.cancel() }
+        else { memory.permitsLocalDraftUse = false }
+        #expect(coordinator.unsentTextForCopy(id: recovery.id) == nil)
+        #expect(coordinator.unsentRecovery == nil)
+    }
+
     @Test
     func eventEmitterFailureRetainsReviewedDraftAndExplainsUncertainInsertion() async throws {
         let fixture = ScribeCoordinatorFixture(providerResponses: [.success("A polished update.")])
@@ -4450,6 +4482,7 @@ struct ScribeCoordinatorTests {
         }
         #expect(fixture.coordinator.state == .insertionRecovery(result))
         #expect(fixture.coordinator.failure == .context(.insertionUnconfirmed))
+        #expect(fixture.coordinator.unsentRecovery == nil)
         #expect(fixture.coordinator.insertionOutcomeUncertain)
         #expect(!fixture.coordinator.canRetryGeneration)
         #expect(!fixture.coordinator.canRefineReviewedDraft)

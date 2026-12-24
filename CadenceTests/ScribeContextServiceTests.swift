@@ -357,7 +357,7 @@ struct ScribeContextServiceTests {
         let capture = try service.capture()
         var checks: [Int] = []
         let prefix = "🌿" + String(repeating: "a", count: 15)
-        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 17)) {
             try await service.insert(prefix + "private ending", for: capture, selectedTextPreflight: { true },
                 checkingProgress: { count in
                     checks.append(count)
@@ -386,7 +386,7 @@ struct ScribeContextServiceTests {
         })
         let capture = try service.capture()
         var preflightCount = 0
-        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 6)) {
             try await service.insert("Hello\nPrivate note", for: capture, selectedTextPreflight: {
                 preflightCount += 1
                 return true

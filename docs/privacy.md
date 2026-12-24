@@ -72,6 +72,14 @@ Compose invocation uses the configured provider.
 
 Current Compose speech, provider request, generated draft, and retry payload remain only in the active in-memory Compose session until you successfully insert or copy the result. At that point, with history saving enabled, ordinary transcript-only Compose saves only the original dictation and chosen output to local Dictation history. The selected-text preview below does not save its source or generated result to history, including after Copy or Insert. Cadence does not save failed, discarded, cancelled, or merely reviewed Compose drafts, and it does not write a separate content-bearing Compose recovery journal.
 
+When an editor check interrupts Compose between batches, **Copy unsent**
+copies only the characters Cadence never attempted to type. Earlier keystrokes
+may still be missing from the editor. Check the destination before pasting.
+The recovery control retains a position in the current review, rechecks any
+required source permissions on use and expires when the review ends. Copying
+this fragment does not create a history item or save a draft to memory.
+The system clipboard receives the fragment only when you explicitly copy it.
+
 ## Optional Local Selected-Text Preview
 
 Selected-text context is off by default. It requires both the local-context switch and the separate TextEdit allowance, under the current disclosure. Accessibility permission alone does not enable it. TextEdit native text fields are the first provisional adapter; real Accessibility behavior and generation quality still require controlled verification. Browsers, unknown surfaces, secure fields, and other apps are unsupported in this preview.

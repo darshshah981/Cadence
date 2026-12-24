@@ -80,6 +80,8 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var sessionFactsReviewSource: ScribeSessionFactsReviewSource?
     @Published private(set) var selectedTextReviewSource: ScribeSelectedTextReviewSource?
     @Published private(set) var insertionOutcomeUncertain = false
+    @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
+    var onCopyUnsent: ((UUID) -> Void)?
     @Published private(set) var canUseScreenContext = false
     @Published private(set) var screenDraftPhase: ComposeScreenDraftReviewPhase = .idle
     @Published private(set) var isInspectingSource = false
@@ -418,6 +420,7 @@ final class ScribeNotchViewModel: ObservableObject {
         selectedTextContextStatus = nil
         sessionMemoryContextStatus = nil
         sessionFactsReviewSource = nil
+        unsentRecovery = nil
         selectedTextReviewSource = nil
         isInspectingSource = false
         isInspectingFacts = false
@@ -1246,7 +1249,9 @@ struct ScribeNotchView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if model.presentation.offersLiteralReview {
+                if let recovery = model.unsentRecovery {
+                    ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
+                } else if model.presentation.offersLiteralReview {
                     recoveryButton(
                         "Use my words",
                         help: "Review your transcript without asking the writing provider again",
@@ -1327,7 +1332,7 @@ struct ScribeNotchView: View {
                 ) {
                     model.onCopy?()
                 }
-                if model.showsRefinementActions {
+                if model.showsRefinementActions, model.unsentRecovery == nil {
                     Button("Refine") { model.onRefine?() }
                         .font(.system(size: 11, weight: .semibold))
                         .buttonStyle(.plain)
@@ -1354,13 +1359,17 @@ struct ScribeNotchView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                ScribeInsertActionButton(
-                    emphasisRevision: model.insertEmphasisRevision
-                ) {
-                    model.onInsert?()
+                if let recovery = model.unsentRecovery, case .insertionRecovery = model.presentation.content {
+                    ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
+                } else {
+                    ScribeInsertActionButton(
+                        emphasisRevision: model.insertEmphasisRevision
+                    ) {
+                        model.onInsert?()
+                    }
+                    .disabled(!model.permitsReviewedInsertion)
+                    .opacity(model.permitsReviewedInsertion ? 1 : 0.4)
                 }
-                .disabled(!model.permitsReviewedInsertion)
-                .opacity(model.permitsReviewedInsertion ? 1 : 0.4)
             }
         }
         .controlSize(.small)
@@ -1594,5 +1603,22 @@ private struct ScribeNotchAttachmentShoulder: Shape {
             path.closeSubpath()
         }
         return path
+    }
+}
+
+struct ScribeCopyUnsentButton: View {
+    let recovery: ScribeCoordinator.UnsentRecovery
+    let onCopy: ((UUID) -> Void)?
+
+    var body: some View {
+        Button(recovery.usedOriginalWords ? "Copy unsent original" : "Copy unsent") {
+            onCopy?(recovery.id)
+        }
+        .font(.system(size: 12, weight: .semibold))
+        .buttonStyle(.plain)
+        .foregroundStyle(FlowTheme.accent)
+        .help("Copy only the part Cadence never attempted to type. Check the editor before pasting.")
+        .accessibilityHint("Check the original app for missing or repeated words before pasting.")
+        .accessibilityIdentifier("scribe-copy-unsent")
     }
 }

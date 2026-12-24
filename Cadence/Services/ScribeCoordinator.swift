@@ -371,6 +371,12 @@ final class ScribeCoordinator {
     private var insertionCompleted = false
     private var insertionAttemptID: UUID?
     private(set) var insertionOutcomeUncertain = false
+    struct UnsentRecovery: Equatable, Sendable {
+        let id: UUID
+        let postedUTF16: Int
+        let usedOriginalWords: Bool
+    }
+    private(set) var unsentRecovery: UnsentRecovery?
     private var authorizedMemoryPostID: UUID?
     private var audioStream: SpeechAudioStream?
     private var isStarting = false
@@ -1986,10 +1992,29 @@ final class ScribeCoordinator {
             if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
             let recoveryError = ScribeContextError.insertionUnconfirmed
             insertionOutcomeUncertain = true
+            if case let GuardedTextInsertionError.stoppedBetweenBatches(offset) = error,
+               DictationUnsentText(text: result.text, postedUTF16: offset) != nil {
+                unsentRecovery = UnsentRecovery(id: attemptID, postedUTF16: offset, usedOriginalWords: source == .unpolished)
+            }
             failure = .context(recoveryError)
             state = source == .polished ? .insertionRecovery(result) : (reviewedResult.map(ScribeSessionState.insertionRecovery) ?? .failed(requestID: result.requestID, error: .unavailable))
             throw recoveryError
         }
+    }
+
+    /// Keep only an offset until the user chooses Copy. Use the exact attempted
+    /// version, including when the user inserted speech instead of the draft.
+    func unsentTextForCopy(id: UUID) -> String? {
+        guard let recovery = unsentRecovery, recovery.id == id, insertionOutcomeUncertain,
+              failure == .context(.insertionUnconfirmed) else { return nil }
+        switch state {
+        case .insertionRecovery: break
+        case .failed where recovery.usedOriginalWords: break
+        default: return nil
+        }
+        let text = recovery.usedOriginalWords ? takeUnpolishedDraftForCopy() : takeReviewedDraftForCopy()
+        guard let text, unsentRecovery == recovery else { return nil }
+        return DictationUnsentText(text: text, postedUTF16: recovery.postedUTF16)?.remainder
     }
 
     func takeReviewedDraftForCopy() -> String? {
@@ -2580,6 +2605,7 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        unsentRecovery = nil
         comparison = nil
         isTranscriptOnly = false
         activeWritingDefaults = []

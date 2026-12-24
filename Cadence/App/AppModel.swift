@@ -4523,6 +4523,8 @@ final class AppModel: ObservableObject {
                 return error.selectedTextRewriteMessage + " Compose has not changed your selected text."
             }
             return error.userMessage
+        case .context(.insertionUnconfirmed) where scribeCoordinator.unsentRecovery != nil:
+            return "Check the original app for missing words. Copy unsent includes only the text Cadence never tried to type."
         case let .context(error):
             return error.userMessage
         case let .voiceSessionBusy(kind):
@@ -4635,6 +4637,8 @@ final class AppModel: ObservableObject {
         let reviewSource = selectedTextContextStatus == nil ? nil : scribeCoordinator.selectedTextReviewSource
         scribeNotchWindowController.viewModel.updateSelectedTextReviewSource(reviewSource)
         scribePanelWindowController.viewModel.updateSelectedTextReviewSource(reviewSource)
+        scribeNotchWindowController.viewModel.unsentRecovery = scribeCoordinator.unsentRecovery
+        scribePanelWindowController.viewModel.unsentRecovery = scribeCoordinator.unsentRecovery
         let insertionOutcomeUncertain = scribeCoordinator.insertionOutcomeUncertain
         scribeNotchWindowController.viewModel.updateInsertionOutcomeUncertain(insertionOutcomeUncertain)
         scribePanelWindowController.viewModel.updateInsertionOutcomeUncertain(insertionOutcomeUncertain)
@@ -4861,6 +4865,10 @@ final class AppModel: ObservableObject {
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
         }
         viewModel.onInsertUnpolished = { [weak self] in self?.insertUnpolishedScribeResult() }
+        viewModel.onCopyUnsent = { [weak self] id in
+            guard let self, let text = self.scribeCoordinator.unsentTextForCopy(id: id) else { return }
+            self.commitScribeCopy(text, historyDraft: nil)
+        }
         viewModel.onCopyPolished = { [weak self] in self?.copyPolishedScribeResult() }
         viewModel.onCopyUnpolished = { [weak self] in self?.copyUnpolishedScribeResult() }
         viewModel.onClose = { [weak self] in
@@ -4939,6 +4947,7 @@ final class AppModel: ObservableObject {
             self?.cancelScribe(discardsReviewedDraft: true)
         }
         notchViewModel.onRetry = { [weak self] in self?.retryScribe() }
+        notchViewModel.onCopyUnsent = viewModel.onCopyUnsent
         notchViewModel.onRetryRefinement = viewModel.onRetryRefinement
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
         notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }

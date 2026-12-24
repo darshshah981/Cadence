@@ -527,6 +527,22 @@ With history saving off, the latest result stays available in memory for up to t
 
 Run the headless runner with `--dictation-only --no-parallel --filter longDictationStopsAfterTheFieldChangesAndKeepsAllWordsForRecovery`. A simulated field changes after 16 characters. The check covers the complete temporary text, uncertain delivery notice, original expiry, replacement by a new recording, rejection of a late notice and an untouched simulated clipboard. The test exercises coordinator callbacks and retention in memory. It does not verify live window behavior.
 
+### Recover the unsent part of a Compose draft
+
+When a continuation check stops delivery, **Copy unsent** uses the UTF-16
+position reported before the next batch. **Copy unsent original** uses the
+attempted recording transcript when that was the chosen insertion. Copying
+the full draft remains available. Neither choice retries insertion. A failure
+inside a character post gives no reliable boundary, so only the full copy
+remains. The same applies to a cut inside a grapheme or a whitespace-only tail.
+
+The headless filters `composeRechecksFocusAfterSuspendedProgress` and
+`composeStopsAfterNewline` check the production posting loop with a simulated
+editor. `copyUnsentUsesTheAttemptedVersionAndExpiresWithReview` checks both
+text sources, dismissal and revoked fact access. The test reads the candidate
+fragment in memory without writing to the system clipboard. It cannot prove
+how much of a queued prefix reached a live editor.
+
 ### Recover the unsent part of a dictation
 
 When a target check stops typing between batches, open the history entry or choose **Review** on the temporary result. Check the editor against the end of the attempted text. **Copy unsent text** copies only the portion Cadence never attempted. The editor may have missed some earlier characters too. The complete transcript remains available, and Cadence never sends a second paste automatically.
