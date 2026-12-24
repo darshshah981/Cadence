@@ -1294,6 +1294,14 @@ private struct StenoSpeechHistoryContent: View {
                         .font(.callout)
                         .fixedSize(horizontal: false, vertical: true)
                 }
+                if !appModel.unsavedHistoryIDs.isEmpty {
+                    let unsaved = appModel.unsavedHistoryIDs
+                    Button("Export unsaved results (\(unsaved.count))…") {
+                        appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: unsaved,
+                                                         expectedRevision: request.revision)
+                    }
+                    .help("Saves only unsaved entries, without separate Compose originals. Search filters do not apply.")
+                }
                 if !appModel.transcriptHistory.isEmpty || request.isActive { searchControls }
             }
             .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .leading)
@@ -1350,7 +1358,15 @@ private struct StenoSpeechHistoryContent: View {
                         }
                         .padding(.top, 20)
                     }
-                    if !request.isActive, !appModel.transcriptHistory.isEmpty {
+                    if request.isActive, completed == request, !matches.isEmpty {
+                        Button("Export matching results (\(matches.count))…") {
+                            guard completed == request, request == search else { return }
+                            appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: Set(matches.map(\.id)),
+                                                             expectedRevision: request.revision)
+                        }
+                        .help("Exports all matching results, including matches in original dictation. Separate originals are excluded.")
+                        .padding(.top, 16)
+                    } else if !request.isActive, !appModel.transcriptHistory.isEmpty {
                         Menu("Export history") {
                             Button("Saved results only…") { appModel.exportTranscriptHistory(includeOriginals: false) }
                             Button("Include original Compose dictation…") { appModel.exportTranscriptHistory() }
@@ -1883,7 +1899,7 @@ private struct TranscriptHistoryDetailView: View {
                         }
                     }
                     if deletionFailed {
-                        Text("Could not delete this version. Check the current entry and try again.")
+                        Text(appModel.historyStorageNotice ?? "Could not delete this version. Check the current entry and try again.")
                             .font(.callout)
                     }
                     if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }

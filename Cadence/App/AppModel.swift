@@ -205,6 +205,7 @@ final class AppModel: ObservableObject {
     }
     var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
     private var historyStorageBaseline: Data?
+    @Published private(set) var unsavedHistoryIDs = Set<UUID>()
     @Published private(set) var historyWriteWarning: String?
     var historySavingUnavailable: Bool { historyArchive.unreadable || historyWriteWarning != nil }
     var historyStorageNotice: String? {
@@ -2996,6 +2997,7 @@ final class AppModel: ObservableObject {
         if let data = next.data, !writeTranscriptHistory(data) { return false }
         let wasLatest = transcriptHistory.first?.id == snapshot.id
         historyArchive = next
+        unsavedHistoryIDs.remove(snapshot.id)
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
         if temporaryTranscriptID == nil {
             temporaryExpiry?.cancel()
@@ -3011,18 +3013,25 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    func exportTranscriptHistory(includeOriginals: Bool = true) {
-        guard !transcriptHistory.isEmpty else { return }
+    func exportTranscriptHistory(includeOriginals: Bool = true, limitingTo ids: Set<UUID>? = nil,
+                                 expectedRevision: UUID? = nil) {
         let revision = transcriptHistoryRevision
+        guard expectedRevision == nil || revision == expectedRevision else {
+            lastError = "History changed. Review the current entries and export again."
+            return
+        }
+        let entries = ids.map { selected in transcriptHistory.filter { selected.contains($0.id) } } ?? transcriptHistory
+        guard !entries.isEmpty, ids == nil || ids?.count == entries.count else { return }
 
         let panel = NSSavePanel()
         if let markdownType = UTType(filenameExtension: "md") {
             panel.allowedContentTypes = [markdownType]
         }
         panel.nameFieldStringValue = "Cadence-Dictation-History.md"
+        let count = entries.count == 1 ? "1 entry" : "\(entries.count) entries"
         panel.message = includeOriginals
-            ? "Includes original Compose dictation and final text. Choose a private location."
-            : "Includes saved results without separate Compose originals. Choose a private location."
+            ? "Export \(count), including original Compose dictation. Choose a private location."
+            : "Export \(count) without separate Compose originals. Choose a private location."
         panel.canCreateDirectories = true
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
@@ -3032,7 +3041,7 @@ final class AppModel: ObservableObject {
             return
         }
         do {
-            try TranscriptHistoryMarkdownFormatter.markdown(for: transcriptHistory, includeOriginals: includeOriginals)
+            try TranscriptHistoryMarkdownFormatter.markdown(for: entries, includeOriginals: includeOriginals)
                 .write(to: url, atomically: true, encoding: .utf8)
             lastError = nil
         } catch {
@@ -3293,7 +3302,7 @@ final class AppModel: ObservableObject {
             let current = self.transcriptHistory[index]
             guard current.deliveryNotice != notice || current.stoppedAfterUTF16 != stoppedAfter else { return }
             self.historyArchive.annotate(at: index, notice: notice, stoppedAfterUTF16: stoppedAfter)
-            self.persistTranscriptHistory()
+            self.persistTranscriptHistory(changed: current.id)
         }
 
         coordinator.onPreviewTranscript = { [weak self] preview in
@@ -6072,7 +6081,7 @@ final class AppModel: ObservableObject {
         replaceOriginalWords(with: DictationOriginal(recognized: recognized, item: item))
         lastTrackedCorrectionTranscriptID = nil
         lastTrackedCorrectionSessionID = nil
-        persistTranscriptHistory()
+        persistTranscriptHistory(changed: item.id)
         refreshHUDCanCopyLast()
     }
 
@@ -6085,7 +6094,7 @@ final class AppModel: ObservableObject {
               shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id) else { return }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
-        persistTranscriptHistory()
+        persistTranscriptHistory(changed: item.id)
         refreshHUDCanCopyLast()
     }
 
@@ -6863,13 +6872,17 @@ final class AppModel: ObservableObject {
         )
     }
 
-    private func persistTranscriptHistory() {
-        guard !historyArchive.unreadable else { return }
+    private func persistTranscriptHistory(changed id: UUID) {
+        guard !historyArchive.unreadable else {
+            unsavedHistoryIDs.insert(id)
+            return
+        }
         guard let data = historyArchive.data else {
+            unsavedHistoryIDs.insert(id)
             historyWriteWarning = "History could not be encoded. Export the entries you need before quitting."
             return
         }
-        _ = writeTranscriptHistory(data)
+        if !writeTranscriptHistory(data) { unsavedHistoryIDs.insert(id) }
     }
 
     // Compare against the original bytes, including padding and older
@@ -6887,7 +6900,8 @@ final class AppModel: ObservableObject {
             return false
         }
         historyStorageBaseline = data
-        historyWriteWarning = nil
+        if !unsavedHistoryIDs.isEmpty { unsavedHistoryIDs.removeAll() }
+        if historyWriteWarning != nil { historyWriteWarning = nil }
         return true
     }
 
