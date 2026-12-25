@@ -93,7 +93,7 @@ enum ScribeWritingDirection: Equatable, Sendable {
         case .reply:
             return "Write a clear, natural reply ready to paste. Return only the reply text without a heading, introduction, or destination label."
         case let .bullets(count):
-            return "Present the message as exactly \(count) bullet points."
+            return "Use \(count) distinct bullet points when supported. Use fewer if necessary. Never repeat a point, detach a condition or invent material to fill the list."
         case .avoidGivingReason:
             return "Do not add a reason, excuse, or explanation that the speaker did not provide."
         }

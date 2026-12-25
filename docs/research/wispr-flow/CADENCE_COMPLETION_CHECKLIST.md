@@ -34,6 +34,8 @@ The audit table and item classifications describe `8d0272f4`. The entries below 
 
 - **038, 062, 067, 070, 108** — System posting keeps a multi-scalar character of up to 16 UTF-16 units together except line breaks. Longer clusters keep the existing bounded path. Automatic clipboard writes recheck the session and target after staging. macOS still permits an external writer to race the final clipboard call. Exact text, recovery and Unicode remain unverified.
 
+- **020, 028, 048, 089, 091–093** — Coding claims compare the verb and object wording, with quoted and conditional framing. Single explicitly tentative facts constrain corrected weekday updates. Direct and style paths check recognized zone tokens. Counted bullets share one instruction and reject excess or duplicate points. The local fact prompt stays separate. Rephrasing can cause false rejections. Recipient identity, mixed claims, unsupported list content and the historical provider refusal still need evidence.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

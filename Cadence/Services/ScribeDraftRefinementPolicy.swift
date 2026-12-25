@@ -426,7 +426,8 @@ private enum RevisionFactGuard {
     }
 
     static func preservesFacts(in base: String, output: String) -> Bool {
-        guard signals(in: base, matching: figure) == signals(in: output, matching: figure),
+        guard ScribeRequestPolicy.timeZones(in: base) == ScribeRequestPolicy.timeZones(in: output),
+              signals(in: base, matching: figure) == signals(in: output, matching: figure),
               signals(in: base, matching: weekday) == signals(in: output, matching: weekday) else { return false }
         let qualifiers = signals(in: base, matching: qualification)
         guard qualifiers == signals(in: output, matching: qualification) else { return false }

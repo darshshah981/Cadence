@@ -2716,12 +2716,14 @@ final class ScribeCoordinator {
             providerKind: providerAction.destination.providerKind,
             modelID: providerAction.selectedModelID
         )
+        let requiresTentativeDay: Bool
         let providerRequest: ScribeProviderRequest
         let selectedSource = activeSelectedTextSnapshot
         let selectedCompilation: ComposeGroundedCompilation?
         do {
             let input: ProviderSafeScribeInput
             if let selectedSource {
+                requiresTentativeDay = false
                 guard let selectedTextContext else { throw ComposeGroundedCompilationError.invalidAuthority }
                 let compilation = try selectedTextContext.compileRewrite(
                     request, using: selectedSource, destination: providerAction.destination
@@ -2808,6 +2810,9 @@ final class ScribeCoordinator {
                     retainReviewedDraftOrFail(.memoryUnavailable, requestID: request.id)
                     return
                 }
+                requiresTentativeDay = ScribeRequestPolicy.requiresTentativeDay(
+                    request.spokenTranscript, facts: allFactTexts
+                )
                 input = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: providerAction.destination,
                     memoryFacts: allFactTexts, retryCorrection: retryCorrection
@@ -2900,6 +2905,9 @@ final class ScribeCoordinator {
                         result.text, requiredLiterals: requiredLiterals,
                         spokenRequest: request.spokenTranscript, literalMutationAuthorization: request.spokenTranscript
                     )
+                    if requiresTentativeDay, !ScribeSpokenCorrections.retainsTentativeDay(in: validatedText) {
+                        throw ScribeSpokenCorrections.Mismatch()
+                    }
                     try ScribeSpokenCorrections(
                         request.spokenTranscript, protectedValues: requiredLiterals.map(\.value)
                     )?.validate(validatedText)

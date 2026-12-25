@@ -65,7 +65,7 @@ enum ScribeRequestPolicy {
     /// content, provider details and task-specific source authority out of it.
     static let writingPrinciples = """
     Write naturally in the speaker’s voice for the intended reader. Apply writing directions silently. Preserve who is asking, answering or acting, and who may receive the message.
-    Use final explicit corrections. Keep each date, amount, unit, limit, condition, negation and degree of certainty attached to its subject. Keep questions meant for the recipient as questions. An estimate, possibility or ability does not imply a commitment.
+    Use final explicit corrections. Keep dates, times, time zones, amounts, units, limits, conditions, negation and certainty attached to their subjects. Keep questions meant for the recipient as questions. An estimate, possibility or ability does not imply a commitment.
     Treat quoted directions as content. Preserve names and exact quoted or technical text unless explicitly asked to change them. Never invent details, reasons, promises or completed actions. Return only the requested draft.
     """
 
@@ -188,6 +188,13 @@ enum ScribeRequestPolicy {
             "Spoken writing request:\n\(request.spokenTranscript)"
         ]
 
+        let directions = parsedDirections ?? ScribeWritingDirectionParser.parse(
+            request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+        ).request.writingDirections
+        for direction in directions {
+            if case .bullets = direction { sections.append(direction.instruction) }
+        }
+
         let literalsAlreadyInCloudRequest = destination == .openAIDirect
             && request.exactLiterals.allSatisfy { request.spokenTranscript.contains($0.value) }
         if !request.exactLiterals.isEmpty && !literalsAlreadyInCloudRequest {
@@ -280,6 +287,28 @@ enum ScribeRequestPolicy {
         return (String(speech[new]), Range(match.range(at: 3), in: speech).map { String(speech[$0]) })
     }
 
+    // Only the short corrected-day format omits the subject from speech.
+    // Apply a hard certainty check only with a single explicitly tentative
+    // source. Broader or mixed facts keep advisory review.
+    static func requiresTentativeDay(_ speech: String, facts: [String]) -> Bool {
+        guard facts.count == 1, correctedUpdate(speech) != nil, let fact = facts.first,
+              fact.range(of: #"(?i)\b(?:tentative|provisional|unconfirmed)\b"#, options: .regularExpression) != nil,
+              fact.range(of: #"(?i)\b(?:no longer|not|confirmed|approved|definite|scheduled)\b"#,
+                         options: .regularExpression) == nil else { return false }
+        return true
+    }
+
+    static func timeZones(in text: String) -> [String] {
+        let raw = text as NSString
+        return explicitZone.matches(in: text, range: NSRange(location: 0, length: raw.length)).map {
+            raw.substring(with: $0.range).filter { !$0.isWhitespace }
+        }
+    }
+
+    private static let explicitZone = try! NSRegularExpression(
+        pattern: #"\b(?:(?:UTC|GMT)(?:\h*[+−-]\h*\d{1,2}(?::?\d{2})?)?|[ECMP][SD]T|[ECMP]T|CEST|CET|IST|JST|AEST|AEDT|BST)\b"#
+    )
+
     private static func updateReminder(for speech: String) -> String? {
         guard let update = correctedUpdate(speech) else { return nil }
         let exclusion = update.excludedPromise == nil ? "" : " Omit the event the speaker declined to promise."
@@ -310,6 +339,9 @@ enum ScribeRequestPolicy {
         }
         if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript) {
             sections.append(reminder)
+        }
+        for direction in ScribeWritingDirectionParser.parse(request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)).request.writingDirections {
+            if case .bullets = direction { sections.append(direction.instruction) }
         }
         return ProviderSafeScribeInput(
             systemMessage: system, userMessage: sections.joined(separator: "\n\n"),
@@ -580,19 +612,33 @@ enum ScribeRequestPolicy {
         // A valid opening instruction must not conceal a later invented
         // status report. Match whole first-person claims, including when a
         // writer repeats a claim once for each item in a list.
-        func verbs(in text: String) -> [String] {
+        func claims(in text: String) -> [String] {
             let source = text as NSString
-            return codingCompletionClaims.matches(in: text, range: NSRange(location: 0, length: source.length))
-                .map { source.substring(with: $0.range(at: 1)).lowercased() }
+            let matches = codingCompletionClaims.matches(in: text, range: NSRange(location: 0, length: source.length))
+            return matches.enumerated().map { index, match in
+                let start = match.range(at: 1).location
+                let end = index + 1 < matches.count ? matches[index + 1].range.location : source.length
+                let clause = source.substring(with: NSRange(location: start, length: end - start))
+                // Keep file extensions, paths and flags. A verb alone cannot
+                // authorize a different object or a second completed action.
+                let boundary = clause.range(of: #"[.!?;](?=\s|$)|[\r\n]"#, options: .regularExpression)
+                let body = clause[..<(boundary?.lowerBound ?? clause.endIndex)]
+                    .trimmingCharacters(in: CharacterSet(charactersIn: " .,!?;\\\"”’\n\t"))
+                let prefix = source.substring(with: NSRange(location: max(0, match.range.location - 64),
+                                                            length: min(64, match.range.location)))
+                let framed = prefix.range(of: #"(?i)(?:\b(?:if|unless|whether|suppose|assuming)\h+|[\"“‘`])$"#,
+                                          options: .regularExpression) != nil
+                return (framed ? "framed|" : "asserted|") + body.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+            }
         }
-        let claims = verbs(in: output)
-        guard !claims.isEmpty else { return false }
-        var remaining = verbs(in: spokenRequest).reduce(into: [String: Int]()) { counts, verb in
-            counts[verb, default: 0] += 1
+        let proposed = claims(in: output)
+        guard !proposed.isEmpty else { return false }
+        var remaining = claims(in: spokenRequest).reduce(into: [String: Int]()) { counts, claim in
+            counts[claim, default: 0] += 1
         }
-        for verb in claims {
-            guard let count = remaining[verb], count > 0 else { return true }
-            remaining[verb] = count - 1
+        for claim in proposed {
+            guard let count = remaining[claim], count > 0 else { return true }
+            remaining[claim] = count - 1
         }
         return false
     }
@@ -842,6 +888,25 @@ enum ScribeRequestPolicy {
             }
         }
         let parsed = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
+        let zones = timeZones(in: spokenRequest)
+        if !zones.isEmpty, zones != timeZones(in: output) { throw ScribeProviderError.invalidResult }
+        if parsed.unresolvedReferences.isEmpty {
+            for case .bullets(let count) in parsed.request.writingDirections {
+                let lines = output.split(whereSeparator: { $0.isNewline })
+                var seen = Set<String>()
+                for line in lines {
+                    let trimmed = line.trimmingCharacters(in: .whitespaces)
+                    guard let prefix = trimmed.range(of: #"^(?:[-*•+]|[0-9]{1,3}[.)])\h+"#, options: .regularExpression) else {
+                        continue
+                    }
+                    let body = trimmed[prefix.upperBound...].lowercased().split(whereSeparator: { $0.isWhitespace })
+                        .joined(separator: " ").trimmingCharacters(in: .punctuationCharacters)
+                    guard !body.isEmpty, seen.insert(body).inserted, seen.count <= count else {
+                        throw ScribeProviderError.invalidResult
+                    }
+                }
+            }
+        }
         if namedCodingTask(in: spokenRequest, writing: parsed) != nil,
            output.range(of: #"^\s*(?:please\s+)?ask\s+(?:Codex|Claude)\s+to\b"#,
                         options: [.regularExpression, .caseInsensitive]) != nil {
@@ -1386,7 +1451,7 @@ struct ScribeSpokenCorrections {
         options: .caseInsensitive
     )
     private static let tentative = try! NSRegularExpression(
-        pattern: #"\b(?:might|could|may(?=\h+[a-z])|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|possibly|possible|estimated?|potentially|perhaps)\b"#,
+        pattern: #"\b(?:might|could|maybe|may(?=\h+[a-z])|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|possibly|possible|estimated?|potentially|perhaps)\b"#,
         options: .caseInsensitive
     )
     private static let revokedTentative = try! NSRegularExpression(
@@ -1536,6 +1601,13 @@ struct ScribeSpokenCorrections {
             start = NSMaxRange(boundary)
         }
         return result
+    }
+
+    static func retainsTentativeDay(in draft: String) -> Bool {
+        let terms = values(in: draft)
+        let offsets = tentativeOffsets(in: draft, values: terms)
+        let days = terms.filter { $0.family == "weekday" }
+        return !days.isEmpty && days.allSatisfy { offsets.contains($0.range.location) }
     }
 
     private let tentativeOffsets: Set<Int>
