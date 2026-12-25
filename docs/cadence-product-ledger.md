@@ -70,3 +70,9 @@ Reading the changes through `69c6711` exposed additional gaps to resolve before 
 **004, 038, 115, 117, 123–125.** Single-meeting search still parsed the full transcript synchronously in the button action and materialized every speaker row for at most four matches. A new request needs to supersede pending work. Changes during lookup must invalidate results before publication, and users need an accessible retry action.
 
 Resolved in source. MeetingAskAnswer now searches asynchronously and builds speaker rows only for matching transcript blocks. A new request, an edit, a changed note or Cancel makes the previous request ineligible to publish. Both search views expose Cancel and Escape. Search results with blank or multiline speaker labels withhold attribution. Review of the final paths found the request ID, current note and cancellation checks before publication. Initial evidence extraction still runs to a checkpoint on a cancelled query. Measure long-note responsiveness and confirm keyboard behavior after authorization.
+
+## Fourth review
+
+**038, 051, 062, 067, 072, 104, 108.** Document-memory revocation remembered that typing may already have begun. Selection revocation cleared derived text without carrying that warning. Selection preflight also used the generation and snapshot without the specific insertion attempt ID.
+
+Resolved in source. Each insertion owns its request, capture, generation and attempt. Selection checks surround revalidation, progress and final acknowledgement. Both contextual paths remember the preflight that could have allowed typing. Revocation still discards protected content, but carries a content-free warning to inspect the editor. The follow-up read caught a cancellation path that could report lost access after a memory-backed write. It now reports uncertain delivery. Reproduce revocation and cancellation before and after the first batch when authorized.

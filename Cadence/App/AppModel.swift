@@ -5273,6 +5273,8 @@ final class AppModel: ObservableObject {
                 return error.selectedTextRewriteMessage + " Compose has not changed your selected text."
             }
             return error.userMessage
+        case .context(.captureCleared) where scribeCoordinator.insertionOutcomeUncertain:
+            return "Access changed during insertion. Check the editor for text already entered before starting again."
         case .context(.insertionUnconfirmed) where scribeCoordinator.unsentRecovery != nil:
             return "Check the original app for missing words. Copy unsent includes only the text Cadence never tried to type."
         case let .context(error):

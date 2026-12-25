@@ -512,7 +512,7 @@ final class ScribeCoordinator {
         let usedOriginalWords: Bool
     }
     private(set) var unsentRecovery: UnsentRecovery?
-    private var authorizedMemoryPostID: UUID?
+    private var authorizedContextPostID: UUID?
     private var audioStream: SpeechAudioStream?
     private var isStarting = false
     private(set) var isPreparingPausedReview = false
@@ -2416,9 +2416,10 @@ final class ScribeCoordinator {
         guard !insertionCompleted, insertionAttemptID == nil, !insertionOutcomeUncertain else {
             throw ScribeCoordinatorError.insertionAlreadyCompleted
         }
-        guard let capture = activeCapture else {
+        guard let capture = activeCapture, activeRequestID == result.requestID else {
             throw ScribeCoordinatorError.invalidState
         }
+        try Task.checkCancellation()
         guard ensureSelectedTextAuthorization() else { throw ScribeContextError.captureCleared }
         if source == .polished {
             guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
@@ -2429,13 +2430,18 @@ final class ScribeCoordinator {
         insertionAttemptID = attemptID
         defer {
             if insertionAttemptID == attemptID { insertionAttemptID = nil }
-            if authorizedMemoryPostID == attemptID { authorizedMemoryPostID = nil }
+            if authorizedContextPostID == attemptID { authorizedContextPostID = nil }
         }
 
         // Selecting an action is terminal for any retained retry. A late
         // completion cannot replace, resurrect, or redirect this draft.
         cancelOutstandingGeneration()
         let insertionGeneration = generation
+        let ownsAttempt: @MainActor () -> Bool = { [weak self] in
+            guard let self else { return false }
+            return self.generation == insertionGeneration && self.insertionAttemptID == attemptID
+                && self.activeRequestID == result.requestID && self.activeCapture?.id == capture.id
+        }
         let selectedSource = source == .polished ? activeSelectedTextSnapshot : nil
         state = .inserting(requestID: result.requestID)
         performanceRecorder?.mark(.insertionAttempted, actionID: result.requestID)
@@ -2444,22 +2450,24 @@ final class ScribeCoordinator {
             var acknowledged = 0
             if let selectedSource {
                 inserted = try await contextService.insert(result.text, for: capture, selectedTextPreflight: { [weak self] in
-                    guard let self, self.generation == insertionGeneration,
+                    guard let self, ownsAttempt(), !Task.isCancelled,
                           self.activeSelectedTextSnapshot == selectedSource,
                           self.ensureSelectedTextAuthorization(),
                           let context = self.selectedTextContext else { return false }
                     let revalidation = await context.revalidateSelection(selectedSource)
-                    return revalidation == .current && self.generation == insertionGeneration
-                        && self.activeSelectedTextSnapshot == selectedSource
-                        && self.ensureSelectedTextAuthorization()
+                    guard revalidation == .current, ownsAttempt(), !Task.isCancelled,
+                          self.activeSelectedTextSnapshot == selectedSource,
+                          self.ensureSelectedTextAuthorization() else { return false }
+                    self.authorizedContextPostID = attemptID
+                    return true
                 }, checkingProgress: { [weak self] posted in
-                    guard let self, self.generation == insertionGeneration,
+                    guard let self, ownsAttempt(), !Task.isCancelled,
                           self.activeSelectedTextSnapshot == selectedSource,
                           self.ensureSelectedTextAuthorization(),
                           let context = self.selectedTextContext,
                           await context.replacementProgressReached(
                             selectedSource, posted: posted, acknowledged: acknowledged
-                          ), self.generation == insertionGeneration,
+                          ), ownsAttempt(), !Task.isCancelled,
                           self.activeSelectedTextSnapshot == selectedSource,
                           self.ensureSelectedTextAuthorization() else { return false }
                     acknowledged = posted
@@ -2469,9 +2477,7 @@ final class ScribeCoordinator {
                 // A draft can span many event batches. Revocation must stop
                 // the suffix even if the editor and its cursor are unchanged.
                 let stillAuthorized: @MainActor () -> Bool = { [weak self] in
-                    guard let self, self.generation == insertionGeneration,
-                          self.insertionAttemptID == attemptID,
-                          self.activeRequestID == result.requestID,
+                    guard let self, ownsAttempt(), !Task.isCancelled,
                           self.activeMemoryDraftFacts != nil || self.activePersistentDraftFacts != nil
                     else { return false }
                     return self.ensureMemoryDraftAuthorization()
@@ -2479,15 +2485,18 @@ final class ScribeCoordinator {
                 inserted = try await contextService.insert(
                     result.text, for: capture, selectedTextPreflight: { [weak self] in
                         guard stillAuthorized() else { return false }
-                        self?.authorizedMemoryPostID = attemptID
+                        self?.authorizedContextPostID = attemptID
                         return true
                     }, checkingProgress: { _ in stillAuthorized() }
                 )
+                if Task.isCancelled, authorizedContextPostID == attemptID {
+                    throw ScribeContextError.insertionUnconfirmed
+                }
                 guard stillAuthorized() else { throw ScribeContextError.captureCleared }
             } else {
                 inserted = try await contextService.insert(result.text, for: capture)
             }
-            guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+            guard ownsAttempt() else { throw ScribeContextError.captureCleared }
             guard inserted else {
                 throw ScribeContextError.unsupportedSelection
             }
@@ -2495,11 +2504,13 @@ final class ScribeCoordinator {
                 let reached = await selectedTextContext?.replacementProgressReached(
                     selectedSource, posted: result.text.utf16.count, acknowledged: acknowledged
                 )
-                guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+                guard ownsAttempt() else { throw ScribeContextError.captureCleared }
+                guard activeSelectedTextSnapshot == selectedSource, ensureSelectedTextAuthorization() else {
+                    throw ScribeContextError.captureCleared
+                }
                 guard reached == true else { throw ScribeContextError.insertionUnconfirmed }
             }
-            guard generation == insertionGeneration, insertionAttemptID == attemptID,
-                  activeRequestID == result.requestID, !Task.isCancelled else {
+            guard ownsAttempt(), !Task.isCancelled else {
                 throw ScribeContextError.insertionUnconfirmed
             }
             let observedCursor = contextService.observedInsertionProgress(for: capture)
@@ -2512,7 +2523,7 @@ final class ScribeCoordinator {
             state = .succeeded(requestID: result.requestID)
             return observedCursor || selectedSource != nil ? .cursorAdvanced : .eventsPosted
         } catch let error as ScribeContextError {
-            guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+            guard ownsAttempt() else { throw ScribeContextError.captureCleared }
             if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
             if error == .insertionUnconfirmed { insertionOutcomeUncertain = true }
             failure = .context(error)
@@ -2523,7 +2534,7 @@ final class ScribeCoordinator {
         } catch {
             // The event emitter can fail after posting some events. Do not
             // leave the session stuck in `inserting` or imply nothing landed.
-            guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
+            guard ownsAttempt() else { throw ScribeContextError.captureCleared }
             if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
             let recoveryError = ScribeContextError.insertionUnconfirmed
             insertionOutcomeUncertain = true
@@ -3218,7 +3229,7 @@ final class ScribeCoordinator {
         clearContent()
         insertionCompleted = false
         insertionAttemptID = nil
-        authorizedMemoryPostID = nil
+        authorizedContextPostID = nil
         insertionOutcomeUncertain = false
     }
 
@@ -3389,7 +3400,7 @@ final class ScribeCoordinator {
     }
 
     private func invalidateMemoryBackedDraft(requestID: UUID?) {
-        if let attempt = authorizedMemoryPostID, insertionAttemptID == attempt {
+        if let attempt = authorizedContextPostID, insertionAttemptID == attempt {
             insertionOutcomeUncertain = true
         }
         cancelOutstandingGeneration()
@@ -3406,6 +3417,9 @@ final class ScribeCoordinator {
         // Pending optional capture does not own the microphone or ordinary
         // speech. Once used, revoke every draft/version derived from it.
         guard isSelectedTextRewriteAction, activeRequestID == actionID else { return }
+        if let attempt = authorizedContextPostID, insertionAttemptID == attempt {
+            insertionOutcomeUncertain = true
+        }
         cancelOutstandingGeneration()
         clearContext()
         clearContent()
