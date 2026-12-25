@@ -126,6 +126,20 @@ All checkmarks above describe publication or source changes. The 13-of-18 deskto
 
 The last desktop result remains 13 of 18 with a separate partial TextEdit write. No new runtime evidence accompanies this batch.
 
+### Document memory and confirmation review
+
+- [x] Publish the six Compose follow-ups and checklist through [5d6791d9](https://github.com/darshshah981/Cadence/commit/5d6791d9e501cd2960fa39ea505807dbc6f485c4) on GitHub main.
+- [x] `1a1f917b` and `6a27c980` — Keep the replacement-file block on live TextEdit windows, give a replaced editor a fresh identity and limit how long Cadence probes for stale windows.
+- [x] `b7f0766a` and `525ed079` — Require the bound editor to be selected inside TextEdit for memory access. Separate unsupported document attributes from timeouts or invalid responses. Decline ambiguous file URLs.
+- [x] `6b3e3827` — Limit fact notices to two minutes or the first displayed expiry. Retire notices on sleep or user switching and invalidate document context when the app observes Accessibility withdrawal.
+- [x] `c828ad2f` and `9bebdee4` — Tie confirmations to the store deadline. Show the deadline in both reviews. Recheck document access after loading the store and match the active record IDs before document-wide removal.
+- [ ] On an authorized Mac, use two saved files with the same name. Switch the selected window while a Cadence control has focus. Switch to a search field, replace the editor, then return to the original file. Verify the other document cannot reveal, correct, forget or insert the first document’s facts.
+- [ ] Replace a file under its original window, fill the 16-window cache and try a seventeenth document. Include minimized windows, tabs, unresponsive Accessibility calls and a TextEdit relaunch. Record lost availability and latency separately from any cross-document access.
+- [ ] Check a fact expiring before confirmation, clock changes, sleep, user switching, permission withdrawal, competing writers and changed facts with an equal count. Inspect the actual store after cancellation and timeouts. Confirm the original draft remains recoverable only within its own lifetime.
+- [ ] Check deadline legibility, VoiceOver order and Escape in both review surfaces. Dismiss an old notice during a new request and confirm the newer recording continues.
+
+These are source changes. The two-document demonstration, desktop delivery failures and release checks remain open.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `37e4af29` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `6a27c980` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -34,6 +34,15 @@ Development resumed on main at `1a60cbe4`. The candidate through `37e4af29` has 
 | `93c60d3d` and `45242b92` | Preserve retry delays, distinguish generation errors from setup errors and separate recording startup from drafting. | Observe supported provider responses and verify wait expiry does not start work or steal focus. |
 | `1988fdba` and `37e4af29` | Keep correction mode through transport failures. Pin retries to the current review and protect saved revisions. | Compare actual prompts after interruption. Double-click, edit, undo, dismiss and revoke access while authorization is pending. |
 | `f00af445` | Compare recognized first-person completion verbs across the entire coding request and draft. | Review conditional and quoted wording, paraphrases and repeated actions with different targets. |
+| `1a1f917b`, `b7f0766a`, `525ed079`, `6a27c980` | Retain live TextEdit window identity, distinguish failed metadata reads and check the editor selected inside the host. | Exercise same-title files, 17 windows, hidden tabs, replacement, application restart and background review. Measure the added Accessibility calls. |
+| `6b3e3827` | Separate notice lifetime from fact retention. Retire document context on observed permission loss. | Observe actual notice dismissal and access withdrawal during generation, review and insertion. |
+| `c828ad2f` and `9bebdee4` | Show the store confirmation deadline. Check the current scope after loading, reject expired approval and compare reviewed record IDs before deleting a document’s facts. | Compare disposable records across expiry, rollback, external edits and late confirmation. Verify both review surfaces. |
+
+### Document identity review
+
+The previous 16-entry cache discarded its oldest window even when that window remained open after a file replacement. A subsequent visit could establish a new identity for stale visible text. The current reader retains that block and declines memory for an additional window if no slot can safely be reclaimed. It stops starting new retirement probes after 25 ms. An in-flight call can run longer. There is no measured latency result.
+
+A confirmed write checks document selection again after loading the stored records. macOS focus and a filesystem commit are separate operations. The remaining interval needs observation during the signed two-document exercise.
 
 ### What the earlier refusal showed
 

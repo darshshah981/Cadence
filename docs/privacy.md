@@ -516,13 +516,26 @@ requests cancellation, drops late replies and clears the draft and its
 revisions. Sleep or scheduling delays can defer the visible update.
 Copy and Insert independently check access.
 
-When a memory notice shows facts or chosen drafts, Cadence closes the
-whole notice at the first displayed record’s scheduled expiry. Ask again
-to see what remains. Closing the notice does not delete other records.
-Changing session memory preferences clears session notices. Saved memory
-invalidation clears saved notices. A pending correction or single-fact
-removal also closes when its source expires. Sleep and scheduling can
-delay these updates. Confirmation still checks the store independently.
+When a notice shows facts or chosen drafts, Cadence closes it after two
+minutes or when the first displayed record expires, whichever comes first.
+Done and Escape close it sooner. Sleep, screen sleep and switching users
+also dismiss these notices when the system delivers the notification.
+Closing a notice leaves the stored facts alone. Scheduling delays can
+affect when the change becomes visible.
+
+A save, correction or deletion normally allows 60 seconds for confirmation.
+An earlier record expiry can shorten this window. Both reviews show the
+deadline. After it passes, repeat the request to review the current records.
+Document-wide deletion checks the identities of the reviewed facts again.
+If Cadence observes Accessibility permission being withdrawn, it clears
+the paused draft and invalidates active document context. This does not
+erase the saved memory library.
+
+While a Cadence review control owns focus, TextEdit must still have the
+original editor selected for document memory access. Cadence uses window,
+editor and file metadata for this check. It does not need the document body.
+If the identity cannot be established, memory may be unavailable. This
+includes a new window when all 16 tracked windows are still live.
 
 For a short correction, say “Cadence, correct saved memory Nila should be
 Neela.” Cadence searches the current verified document’s explicit saved

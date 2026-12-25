@@ -1,6 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through 37e4af29.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 6a27c980.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Reviewing facts in TextEdit
+
+Keep the original saved document selected in TextEdit while reviewing a fact in Cadence. Save, correct and forget now show a confirmation deadline. If it passes, focus the document and repeat the request. Cadence asks you to review the current facts again.
+
+A notice showing facts closes within two minutes under normal scheduling. **Done** or Escape closes it sooner. On a paused draft, **Keep for recovery** closes the notice without extending the draft’s original deadline. Saved records keep their existing retention rules.
 
 ## When Compose cannot finish
 
