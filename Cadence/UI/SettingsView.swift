@@ -1179,8 +1179,9 @@ struct SettingsView: View {
 
             SettingsToggleRow(
                 title: "Share analytics",
-                description: nil,
-                isOn: analyticsEnabledBinding
+                description: "Sends product events, approximate counts and a random installation ID. Turning this off clears the ID on this Mac. Events already received cannot be recalled.",
+                isOn: analyticsEnabledBinding,
+                accessibilityIdentifier: "settings-share-analytics"
             )
             .help("Share product health signals. Audio, transcripts, custom words, and shortcuts are never included.")
 

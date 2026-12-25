@@ -351,7 +351,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
             configuration: configuration,
             redirectURI: redirectReceiver.redirectURI.absoluteString
         )
-        googleCalendarLogger.info("Opening Google sign-in redirectURI=\(oauthSession.redirectURI, privacy: .public)")
+        googleCalendarLogger.info("Opening Google sign-in")
         guard openAuthorizationURL(oauthSession.authURL) else {
             redirectReceiver.cancel()
             googleCalendarLogger.error("Failed to open Google sign-in URL")

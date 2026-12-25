@@ -80,6 +80,8 @@ These are implementation notes. All acceptance checks remain open until the requ
 
 - **020, 028, 048, 089, 091–093, 108, 157** — Saved facts now use the shared writing principles. Manual correction retries use tentative phrasing only when supported by the approved fact. A mismatched named update offers correction repair. Coding checks separate prohibited claims. Counts from one through ten and duplicate or excess list checks span direct, selected and revision paths, including Slack voice edits. No new automatic retries. Actual provider refusals and mixed directions still need review.
 
+- **133, 134** — Meeting files with unfamiliar top-level keys, malformed versions or undecodable bodies stay out of the editable inventory. Unknown fields also block staged restoration. Explicit analytics opt-out clears the local installation ID and Settings explains the boundary. Calendar sign-in no longer logs the redirect URI. Forward-compatible nested keys, backup recovery and traffic inspection remain open.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -123,11 +123,17 @@ final class MeetingStore {
             let decoded: MeetingNote
             do {
                 let header = try decoder.decode(Version.self, from: data)
-                guard (0...MeetingNote.currentSchemaVersion).contains(header.schemaVersion ?? 0) else {
+                guard header.hasKnownFields, header.hasSupportedVersion else {
                     deferred += 1
                     continue
                 }
-                decoded = try decoder.decode(MeetingNote.self, from: data)
+                // A valid header may precede enum cases or nested fields
+                // introduced by another build. Leave the file in place.
+                guard let note = try? decoder.decode(MeetingNote.self, from: data) else {
+                    deferred += 1
+                    continue
+                }
+                decoded = note
             } catch {
                 if (try? revision(of: fileURL)) == before,
                    let moved = try? self.quarantine(fileURL: fileURL, reason: "Invalid meeting note data") {
@@ -180,6 +186,7 @@ final class MeetingStore {
                   let before = try? revision(of: file),
                   let data = try? Data(contentsOf: file),
                   (try? revision(of: file)) == before,
+                  let version = try? decoder.decode(Version.self, from: data), version.hasKnownFields,
                   let header = try? decoder.decode(SavedIdentity.self, from: data),
                   header.schemaVersion == MeetingNote.currentSchemaVersion,
                   knownFiles[header.id] == nil,
@@ -203,7 +210,29 @@ final class MeetingStore {
         try fileManager.moveItem(at: staged, to: fileURL(for: save.noteID))
     }
 
-    private struct Version: Decodable { let schemaVersion: Int? }
+    private struct Version: Decodable {
+        private struct Key: CodingKey {
+            let stringValue: String
+            var intValue: Int? { nil }
+            init?(stringValue: String) { self.stringValue = stringValue }
+            init?(intValue: Int) { return nil }
+        }
+
+        let hasKnownFields: Bool
+        let hasSupportedVersion: Bool
+
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: Key.self)
+            hasKnownFields = fields.allKeys.allSatisfy { MeetingNote.CodingKeys(rawValue: $0.stringValue) != nil }
+            let header = try decoder.container(keyedBy: MeetingNote.CodingKeys.self)
+            if header.contains(.schemaVersion) {
+                let version = try? header.decode(Int.self, forKey: .schemaVersion)
+                hasSupportedVersion = version.map { (0...MeetingNote.currentSchemaVersion).contains($0) } ?? false
+            } else {
+                hasSupportedVersion = true
+            }
+        }
+    }
 
     /// Read-only preflight before removing audio. Do not reload, migrate,
     /// quarantine or refresh write baselines as a side effect of this check.
@@ -232,7 +261,7 @@ final class MeetingStore {
     }
 
     func save(_ note: MeetingNote) throws {
-        guard note.schemaVersion <= MeetingNote.currentSchemaVersion else { throw MeetingStoreError.incompatibleNote }
+        guard (0...MeetingNote.currentSchemaVersion).contains(note.schemaVersion) else { throw MeetingStoreError.incompatibleNote }
         var noteToSave = note
         noteToSave.schemaVersion = MeetingNote.currentSchemaVersion
         let data = try encoder.encode(noteToSave)

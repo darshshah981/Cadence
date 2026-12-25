@@ -180,8 +180,10 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
 
     func setEnabled(_ enabled: Bool) {
         let retiring: [URLSessionDataTask] = lock.withLock {
+            let optedOut = isEnabled && !enabled
             isEnabled = enabled
             guard !enabled else { return [] }
+            if optedOut { defaults.removeObject(forKey: Configuration.distinctIDDefaultsKey) }
             let tasks = Array(outstanding.values)
             outstanding.removeAll()
             return tasks
