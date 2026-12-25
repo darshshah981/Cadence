@@ -296,25 +296,32 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
-        ingest(chunk)
+        guard acceptingAudio, !Task.isCancelled, !chunk.samples.isEmpty else { return }
+        appendSamples(chunk)
+        considerPause()
     }
 
-    // One actor hop for a backlog. Keep the original audio boundaries for
-    // silence detection, pause scheduling and capture-time model loading.
+    // The batch is already available. A pause in its middle is obsolete
+    // when a later queued callback contains the speaker's correction.
     func appendQueuedAudio(_ chunks: [AudioChunk]) async {
-        for chunk in chunks {
+        guard acceptingAudio else { return }
+        let originalCount = samples.count
+        for chunk in chunks where !chunk.samples.isEmpty {
             guard !Task.isCancelled else { return }
-            ingest(chunk)
+            appendSamples(chunk)
         }
+        if samples.count > originalCount { considerPause() }
     }
 
-    private func ingest(_ chunk: AudioChunk) {
-        guard acceptingAudio else { return }
-        if samples.isEmpty, !chunk.samples.isEmpty { beginCaptureLoad() }
+    private func appendSamples(_ chunk: AudioChunk) {
+        if samples.isEmpty { beginCaptureLoad() }
         samples.append(contentsOf: chunk.samples)
+    }
+
+    private func considerPause() {
         let rate = Int(WhisperKit.sampleRate)
         guard isComposeEngine, configuration.livePreviewEnabled, configuration.trimSilence,
-              !includeAudioWindows, samples.count <= rate * 30, !chunk.samples.isEmpty,
+              !includeAudioWindows, samples.count <= rate * 30,
               injectedDecode != nil || pipeline != nil else { return }
         pauses.advance(in: samples)
         // Schedule at most once per captured pause and keep the five-second
@@ -335,7 +342,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
               let text = try? await candidate.task.value, !text.isEmpty,
               !Task.isCancelled, acceptingAudio, sessionID == owner, earlyDecode?.id == candidate.id,
               configuration == candidate.configuration else { return nil }
-        return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
+        return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text),
+                                 hypothesisID: candidate.id)
     }
 
     /// Display only. Excerpts are never placed in earlyDecode, even if all
@@ -356,7 +364,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let recent = Array(samples.suffix(rate * 12))
         let audio = TranscriptionAudioPreprocessor.preprocess(recent, configuration: settings)
         guard !audio.isEmpty, let result = try? await decode(audio, settings: settings),
-              !Task.isCancelled, sessionID == owner, lastExcerptEnd == end,
+              !Task.isCancelled, acceptingAudio, sessionID == owner, lastExcerptEnd == end,
               configuration == settings else { return nil }
         let text = Self.normalizeWhitespace(in: result.text)
         guard !text.isEmpty else { return nil }

@@ -695,9 +695,13 @@ struct PreviewTranscript: Sendable, Equatable {
     let composedText: String
 
     let isExcerpt: Bool
+    // Multiple requests can share one exact decoder input. A cached answer
+    // remains displayable but cannot confirm its own words.
+    let hypothesisID: UUID?
 
-    init(confirmedText: String, unconfirmedText: String, isExcerpt: Bool = false) {
+    init(confirmedText: String, unconfirmedText: String, isExcerpt: Bool = false, hypothesisID: UUID? = nil) {
         self.isExcerpt = isExcerpt
+        self.hypothesisID = hypothesisID
         self.confirmedText = confirmedText
         self.unconfirmedText = unconfirmedText
         composedText = confirmedText.isEmpty ? unconfirmedText :
@@ -719,8 +723,12 @@ struct PreviewTranscript: Sendable, Equatable {
 
     /// Display agreement only. Each new hypothesis replaces the whole previous
     /// one, including any formerly stable words that the decoder has revised.
-    func updating(with text: String) -> Self {
-        guard !isExcerpt else { return Self(confirmedText: "", unconfirmedText: text) }
+    func updating(with text: String, hypothesisID: UUID? = nil) -> Self {
+        let unconfirmed = Self(confirmedText: "", unconfirmedText: text, hypothesisID: hypothesisID)
+        guard !isExcerpt else { return unconfirmed }
+        if let hypothesisID, self.hypothesisID == hypothesisID {
+            return composedText.utf8.elementsEqual(text.utf8) ? self : unconfirmed
+        }
         let previous = composedText.split(separator: " ", omittingEmptySubsequences: false)
         let latest = text.split(separator: " ", omittingEmptySubsequences: false)
         var shared = 0
@@ -728,11 +736,11 @@ struct PreviewTranscript: Sendable, Equatable {
             guard !new.isEmpty, old.utf8.elementsEqual(new.utf8) else { break }
             shared += 1
         }
-        guard shared > 0 else { return Self(confirmedText: "", unconfirmedText: text) }
+        guard shared > 0 else { return unconfirmed }
         let prefix = latest.prefix(shared).joined(separator: " ")
         let tail = latest.dropFirst(shared).joined(separator: " ")
-        if tail.isEmpty && shared < latest.count { return Self(confirmedText: "", unconfirmedText: text) }
-        return Self(confirmedText: prefix, unconfirmedText: tail)
+        if tail.isEmpty && shared < latest.count { return unconfirmed }
+        return Self(confirmedText: prefix, unconfirmedText: tail, hypothesisID: hypothesisID)
     }
 }
 

@@ -2557,6 +2557,35 @@ struct DictationEarlyDecodeTests {
     )
 
     @Test
+    func cachedPreviewCannotConfirmItsOwnTextOrHideAChangedCaption() {
+        let first = UUID(), next = UUID()
+        let initial = PreviewTranscript(confirmedText: "", unconfirmedText: "Go go Thursday", hypothesisID: first)
+        let cached = initial.updating(with: "Go go Thursday", hypothesisID: first)
+        #expect(cached.confirmedText.isEmpty)
+        let independent = cached.updating(with: "Go go Friday", hypothesisID: next)
+        #expect(independent.confirmedText == "Go go")
+        #expect(independent.retainedPrefix(in: "Go Friday") == false)
+        let edited = independent.updating(with: "Go now Friday", hypothesisID: next)
+        #expect(edited.confirmedText.isEmpty && edited.composedText == "Go now Friday")
+    }
+
+    @Test
+    func aQueuedCorrectionRetiresThePauseInsideThatBatch() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine(isComposeEngine: true) { try await spy.decode($0) }
+        try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+        try await engine.startSession()
+        await engine.appendQueuedAudio([
+            speech,
+            .init(samples: Array(repeating: 0, count: 4_000), frameCount: 4_000, sampleRate: 16_000),
+            .init(samples: Array(repeating: 0.5, count: 1_600), frameCount: 1_600, sampleRate: 16_000)
+        ])
+        let final = try await engine.finishSession(metrics: metrics)
+        #expect(!final.reusedPreview)
+        #expect(await spy.count == 1)
+    }
+
+    @Test
     func identicalDecoderInputReusesWorkEvenWithExtraTrailingSilence() async throws {
         let spy = DecodeSpy()
         let engine = WhisperKitTranscriptionEngine { try await spy.decode($0) }

@@ -917,8 +917,10 @@ Separate shortcut rows measure elapsed time from the OS event to recognized
 Dictation press or release. A modifier hold can contribute to this delay.
 No key identity or event timestamp is retained in the report. Preview
 agreement counts whether the complete confirmed prefix survived formatting
-at a word boundary. Excerpts are excluded. The report keeps the outcome
-without storing either version of the text.
+at a word boundary. A cached decode cannot confirm its own opening.
+Excerpts are excluded. The report separates fresh final recognition from
+reuse of an identical decoder input and keeps the outcome without storing
+either version of the text.
 
 Start timing begins when the coordinator accepts a request, after shortcut
 recognition. The capture row ends when capture startup returns. The first

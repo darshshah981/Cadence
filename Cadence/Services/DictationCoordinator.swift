@@ -756,6 +756,7 @@ final class DictationCoordinator {
             timing.formatted = clock.nowNanoseconds()
             let finalText = polishResult.text
             timing.stablePrefixRetained = releasePreview.retainedPrefix(in: finalText)
+            timing.reusedPreview = transcript.reusedPreview
             let insertionText = commandInterpretation.shouldPressReturn
                 ? polishResult.text
                 : polishResult.insertionText
@@ -1224,7 +1225,7 @@ final class DictationCoordinator {
                     // time, so repeated words cannot establish prefix agreement.
                     let correctedPreview = preview.isExcerpt && !text.isEmpty
                         ? PreviewTranscript(confirmedText: "", unconfirmedText: "… " + text, isExcerpt: true)
-                        : self.latestPreview.updating(with: text)
+                        : self.latestPreview.updating(with: text, hypothesisID: preview.hypothesisID)
                     if !self.firstPreviewTracked, !correctedPreview.composedText.isEmpty, let sessionStartedAt = self.sessionStartedAt {
                         self.firstPreviewTracked = true
                         self.analytics.track(

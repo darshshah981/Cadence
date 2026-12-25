@@ -177,6 +177,7 @@ struct DictationStopTiming: Sendable {
     var outcome: Outcome = .cancelled
     var readyShortRecording = false
     var stablePrefixRetained: Bool?
+    var reusedPreview: Bool?
     var captureStarted: UInt64?
     var firstAudio: UInt64?
     var signalToMeter: UInt64?

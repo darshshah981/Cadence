@@ -124,7 +124,7 @@ struct DictationPauseProbe {
                         await engine.cancelSession()
                         throw WhisperEngineError.noTranscript
                     }
-                    previous = previous.updating(with: preview.composedText)
+                    previous = previous.updating(with: preview.composedText, hypothesisID: preview.hypothesisID)
                 }
                 await engine.cancelSession()
                 return previous

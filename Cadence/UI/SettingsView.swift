@@ -3094,9 +3094,16 @@ private struct DictationTimingReport: View {
                     Text("Recording timings appear after you stop a dictation.")
                 } else {
                     Text(outcomes).monospacedDigit()
-                    let prefixChecks = buffer.samples.compactMap(\.stablePrefixRetained)
-                    if !prefixChecks.isEmpty {
-                        Text("Stable preview prefix unchanged after formatting in \(prefixChecks.filter { $0 }.count) of \(prefixChecks.count) comparisons. Excludes recent excerpts. Changes can include intended edits.")
+                    let fresh = buffer.samples.filter { $0.reusedPreview == false }.compactMap(\.stablePrefixRetained)
+                    let reused = buffer.samples.filter { $0.reusedPreview == true }.compactMap(\.stablePrefixRetained)
+                    if !fresh.isEmpty {
+                        Text("Fresh final recognition kept the stable opening after formatting in \(fresh.filter { $0 }.count) of \(fresh.count) comparisons.")
+                    }
+                    if !reused.isEmpty {
+                        Text("Reused recognition kept the stable opening after formatting in \(reused.filter { $0 }.count) of \(reused.count) comparisons.")
+                    }
+                    if !fresh.isEmpty || !reused.isEmpty {
+                        Text("Only distinct full previews can establish a stable opening. Changes may include intentional edits.")
                     }
                     ForEach(DictationStopTiming.Interval.allCases, id: \.self) { interval in
                         LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))

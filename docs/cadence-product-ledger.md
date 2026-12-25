@@ -255,3 +255,9 @@ A capture owns its converter, counters, buffered onset and failure notification.
 **038, 077, 124–125.** A quiet buffer can arrive well before the meter receives a live level. Both timing reports previously ended their waveform measurement before drawing any bars.
 
 The Compose report separates the first converted buffer, meter input and waveform request. Both reports compute an additional recording-specific interval from first signal to the first live Canvas drawing. The draw records no levels or text. Decorative, superseded and missing draws cannot supply a later recording’s endpoint. The deferred specification covers a draw arriving after Stop. Physical input, actual screen presentation, refresh rate and the cost of this instrumentation remain unmeasured.
+
+## Review 31
+
+**038, 077, 083.** A repeat request for the same early decode could promote that answer to a stable prefix. A queued batch could also schedule a full preview at an internal pause despite a correction already in that batch.
+
+Full previews carry an in-memory hypothesis ID through caption editing and the offline comparison. Cached results can refresh captions without confirming themselves. Compose evaluates pause eligibility at the end of each available batch. Excerpt publication checks that recording is still active. The timing report separates prefix agreement after fresh recognition from exact-input reuse. Added unrun specifications for cached wording, repeated words and a correction inside one batch. Tail splicing remains experimental and disabled. Real first and last words, corrections, time and energy require separate evidence.
