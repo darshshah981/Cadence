@@ -5197,7 +5197,9 @@ final class AppModel: ObservableObject {
 
     private func copyPolishedScribeResult() {
         guard let copy = scribeCoordinator.prepareReviewedCopy() else { return }
-        commitScribeCopy(copy.text, historyDraft: copy.history) { [self] in
+        commitScribeCopy(copy.text, historyDraft: copy.history, authorized: { [self] in
+            scribeCoordinator.stillOwnsCopy(copy)
+        }) { [self] in
             scribeCoordinator.noteReviewedDraftCopied(copy)
         }
     }
@@ -5205,19 +5207,26 @@ final class AppModel: ObservableObject {
     private func copyUnpolishedScribeResult() {
         guard let text = scribeCoordinator.takeUnpolishedDraftForCopy(),
               let historyDraft = scribeCoordinator.unpolishedHistoryDraft() else { return }
-        commitScribeCopy(text, historyDraft: historyDraft)
+        commitScribeCopy(text, historyDraft: historyDraft, authorized: { [self] in
+            scribeCoordinator.activeRequestID == historyDraft.requestID
+                && scribeCoordinator.takeUnpolishedDraftForCopy()?.utf8.elementsEqual(text.utf8) == true
+        })
     }
 
     private func commitScribeCopy(
-        _ text: String, historyDraft: ComposeHistoryDraft?, onCopied: (() -> Void)? = nil
+        _ text: String, historyDraft: ComposeHistoryDraft?, authorized: @MainActor () -> Bool,
+        onCopied: (() -> Void)? = nil
     ) {
-        ComposeCopyCommit.perform(text, onCopied: { [self] in
-            onCopied?()
-            if let historyDraft { appendComposeDraftToHistory(historyDraft) }
-            scribeNotchWindowController.showCopyFeedback("Copied to clipboard")
-        }, onFailure: { [self] in
-            scribeNotchWindowController.showCopyFeedback("Couldn't copy — try again")
-        })
+        let board = SystemTextPasteboardWriter()
+        let outcome = board.replaceContents(with: text, ifUnchangedSince: board.changeCount, authorized: authorized)
+        guard outcome == .copied else {
+            let message = outcome == .ownershipChanged ? "Copy stopped. Check the draft and clipboard." : "Couldn't copy — try again"
+            scribeNotchWindowController.showCopyFeedback(message)
+            return
+        }
+        onCopied?()
+        if let historyDraft { appendComposeDraftToHistory(historyDraft) }
+        scribeNotchWindowController.showCopyFeedback("Copied to clipboard")
     }
 
     private var scribeFailureMessage: String? {
@@ -5654,7 +5663,9 @@ final class AppModel: ObservableObject {
         viewModel.onInsertUnpolished = { [weak self] in self?.insertUnpolishedScribeResult() }
         viewModel.onCopyUnsent = { [weak self] id in
             guard let self, let text = self.scribeCoordinator.unsentTextForCopy(id: id) else { return }
-            self.commitScribeCopy(text, historyDraft: nil)
+            self.commitScribeCopy(text, historyDraft: nil, authorized: {
+                self.scribeCoordinator.unsentTextForCopy(id: id)?.utf8.elementsEqual(text.utf8) == true
+            })
         }
         viewModel.onCopyPolished = { [weak self] in self?.copyPolishedScribeResult() }
         viewModel.onCopyUnpolished = { [weak self] in self?.copyUnpolishedScribeResult() }
@@ -5709,7 +5720,10 @@ final class AppModel: ObservableObject {
         notchViewModel.onCopyScreenDraft = { [weak self] phaseID in
             guard let self, self.scribeScreenDraftReviewController.phaseID == phaseID,
                   let text = self.scribeScreenDraftReviewController.copyableDraft() else { return }
-            self.commitScribeCopy(text, historyDraft: nil)
+            self.commitScribeCopy(text, historyDraft: nil, authorized: {
+                self.scribeScreenDraftReviewController.phaseID == phaseID
+                    && self.scribeScreenDraftReviewController.copyableDraft()?.utf8.elementsEqual(text.utf8) == true
+            })
         }
         notchViewModel.onCancelScreenDraft = { [weak self] phaseID in
             guard let self, self.scribeScreenDraftReviewController.phaseID == phaseID else { return }

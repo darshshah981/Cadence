@@ -557,13 +557,24 @@ final class ScribeContextService: ScribeContextServing {
             if foreground != pid {
                 // Only an explicit handoff from our own review can restore
                 // focus. Never reactivate over an unrelated foreground app.
-                guard foreground == transientControlProcessIdentifier,
+                // A process alone cannot tell us which window would receive
+                // the handoff. Keep Copy and manual return available.
+                guard activeCapture.fallbackFieldIsCurrent != nil,
+                      foreground == transientControlProcessIdentifier,
                       processAuthority.verify(activeCapture.runtimeIdentity),
                       !Task.isCancelled, frontmostProcessIdentifier() == foreground,
                       targetAuthority.activate(capture.applicationTarget) else {
                     throw ScribeContextError.targetChanged
                 }
                 try await Task.sleep(for: insertionFocusSettleDelay)
+                guard activeCaptures[capture.id]?.verificationToken == capture.verificationToken,
+                      processAuthority.verify(activeCapture.runtimeIdentity),
+                      activeCapture.fallbackFieldIsCurrent?() == true else {
+                    throw ScribeContextError.targetChanged
+                }
+                // Require stability across an event-loop turn, as on the
+                // pinned AX route. reservePosting checks again after awaits.
+                await Task.yield()
             }
             guard frontmostProcessIdentifier() == pid,
                   activeCaptures[capture.id]?.verificationToken == capture.verificationToken else {

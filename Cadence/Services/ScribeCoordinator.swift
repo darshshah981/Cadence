@@ -2572,6 +2572,12 @@ final class ScribeCoordinator {
 
     func takeReviewedDraftForCopy() -> String? { prepareReviewedCopy()?.text }
 
+    func stillOwnsCopy(_ copy: ReviewedCopy) -> Bool {
+        guard let current = prepareReviewedCopy() else { return false }
+        return current.revision == copy.revision && current.requestID == copy.requestID
+            && current.versionID == copy.versionID && current.text.utf8.elementsEqual(copy.text.utf8)
+    }
+
     func noteReviewedDraftCopied(_ copy: ReviewedCopy) {
         guard copy.revision == presentationRevision, copy.requestID == activeRequestID,
               copy.versionID == draftRevisionSession?.currentVersion.id,
