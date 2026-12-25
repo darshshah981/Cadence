@@ -1097,15 +1097,41 @@ final class DictationCoordinator {
         hudController.update(with: hudState)
     }
 
+    // Permission prompts, target capture and model preparation can all suspend
+    // before .listening. Cancellation drops the public token before that work
+    // drains, so the starting mode is the last owner to relinquish the HUD.
+    var canYieldPresentation: Bool {
+        startingMode == nil && activeSessionID == nil && (state == .idle || isErrorState)
+    }
+
+    var canRefreshIdleLogo: Bool {
+        canYieldPresentation && terminalHUDTask == nil && state == .idle
+    }
+
     private func transitionToLogoIdle() {
         clearActiveTargetCapture()
+        if isErrorState { state = .idle }
         onHUDChange?(HUDState.logoIdle)
         hudController.update(with: .logoIdle)
     }
 
     func presentLogoIdle() {
-        guard state == .idle else { return }
+        guard state == .idle, canYieldPresentation else { return }
+        invalidateTerminalHUD()
         transitionToLogoIdle()
+    }
+
+    // A Compose action can begin during the brief delivery or error notice.
+    // Retire the old pin and timer without drawing a logo over the new action.
+    func claimPresentationForCompose() -> Bool {
+        guard canYieldPresentation else { return false }
+        if terminalHUDTask != nil {
+            invalidateTerminalHUD()
+            clearActiveTargetCapture()
+            if isErrorState { state = .idle }
+            onHUDChange?(.logoIdle)
+        }
+        return true
     }
 
     private func invalidateTerminalHUD() {
@@ -1128,8 +1154,8 @@ final class DictationCoordinator {
         terminalHUDTask = Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(displayMilliseconds))
             guard let self, !Task.isCancelled, self.hudPresentationGeneration == generation else { return }
-            self.transitionToLogoIdle()
             self.terminalHUDTask = nil
+            self.transitionToLogoIdle()
         }
     }
 

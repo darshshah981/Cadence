@@ -2100,6 +2100,29 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func idleRefreshCannotEraseAStartingTargetOrOutliveAComposeHandoff() async {
+        let capture = Self.capture()
+        let fixture = DictationCoordinatorFixture(target: capture)
+        var cleared: [UUID] = []
+        fixture.coordinator.onTargetClear = { cleared.append($0) }
+        fixture.engine.suspendStart = true
+        let start = Task { await fixture.coordinator.startDictation() }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        #expect(!fixture.coordinator.canRefreshIdleLogo)
+        fixture.coordinator.presentLogoIdle()
+        #expect(!fixture.coordinator.claimPresentationForCompose())
+        #expect(cleared.isEmpty)
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.values.count == 1)
+        #expect(!fixture.coordinator.canRefreshIdleLogo)
+        #expect(fixture.coordinator.claimPresentationForCompose())
+        #expect(fixture.coordinator.canRefreshIdleLogo)
+        #expect(cleared == [capture.id])
+    }
+
+    @Test
     func targetPinsAtAcceptedCaptureAndClearsOnlyExactTokenAtIdle() async {
         let capture = Self.capture()
         let fixture = DictationCoordinatorFixture(target: capture)

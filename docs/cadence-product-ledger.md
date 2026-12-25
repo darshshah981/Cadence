@@ -177,3 +177,9 @@ Resolved in source for the notch action row. The published revision changes even
 **038, 062, 064, 067, 070, 072, 108.** Copying the complete Compose result after a partial insertion discarded the recovery warning in History. A stopping point from a polished draft must never be applied to the original dictation, or vice versa.
 
 Resolved in source. The copy action rechecks the presentation before and after authorization. Eligible copies carry the warning, with the boundary tied to the attempted request, version and source. History and temporary recovery validate character boundaries and preserve exact text for this path. The automatic spacing separator used by ordinary Dictation remains outside the saved transcript. No persistent field or permission was added. The new coordinator example is unrun. Confirm exact editor bytes, expiry, clipboard ownership and protected-source exclusions independently.
+
+## Review 18
+
+**027, 038, 051, 062, 065–066, 072, 077.** Refreshing the idle bar while model startup was suspended could erase the field pin, selection, Return setting and clipboard generation. An older delivery timer could also hide a new Compose action, and a dismissed error could leave an interrupted refinement waiting indefinitely.
+
+DictationCoordinator reserves presentation through suspended startup and cancellation, including the interval after the public cancel token is gone. Permission, visibility and motion-preview refreshes also respect Compose and terminal feedback. Compose can retire the prior timer and pin without redrawing the logo. Dismissing an error returns the session to idle while preserving the separate error message. A suspended-start example is recorded in DictationCoordinatorTests and remains unrun. Observe foreground identity, editor contents and startup timing on an authorized Mac.

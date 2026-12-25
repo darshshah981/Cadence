@@ -122,6 +122,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 062, 064, 067, 070, 072, 108** — Full copies after uncertain Compose delivery retain a warning. Only a copy of the attempted version can carry a known stopping point into saved or temporary History. Check both sources, including deletion, expiry, clipboard conflicts and a partially typed Unicode sequence.
 
+- **027, 038, 051, 062, 065–066, 072, 077** — Idle refreshes now wait for startup, cancellation and delivery feedback. Compose retires the prior notice when taking over the status bar. Still observe focus, capture identity, actual text and key-to-waveform timing during overlapping actions.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

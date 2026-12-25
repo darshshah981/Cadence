@@ -1544,7 +1544,7 @@ final class AppModel: ObservableObject {
         }
 
         applyHUDIdleVisibilityPolicy()
-        if permissions.allRequiredGranted, hudVisibility.showsIdleBar, isDictationIdle {
+        if permissions.allRequiredGranted, hudVisibility.showsIdleBar, canRefreshIdleLogo {
             coordinator.presentLogoIdle()
         }
     }
@@ -2836,11 +2836,7 @@ final class AppModel: ObservableObject {
         setHUDMotionTuning(.default)
     }
 
-    private var canPreviewHUDMotion: Bool {
-        if state == .idle { return true }
-        if case .error = state { return true }
-        return false
-    }
+    private var canPreviewHUDMotion: Bool { canRefreshIdleLogo }
 
     func previewHUDMotionTransition() {
         guard canPreviewHUDMotion else { return }
@@ -3399,7 +3395,7 @@ final class AppModel: ObservableObject {
     func showCadenceBar() {
         hudVisibilityController.show()
         analytics.track("hud_visibility_changed", properties: ["action": "show"])
-        if permissions.allRequiredGranted, isDictationIdle {
+        if permissions.allRequiredGranted, canRefreshIdleLogo {
             coordinator.presentLogoIdle()
         }
     }
@@ -3409,7 +3405,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             self.hudVisibility = visibility
             self.applyHUDIdleVisibilityPolicy()
-            if visibility.showsIdleBar, self.permissions.allRequiredGranted, self.isDictationIdle {
+            if visibility.showsIdleBar, self.permissions.allRequiredGranted, self.canRefreshIdleLogo {
                 self.coordinator.presentLogoIdle()
             }
         }
@@ -3425,8 +3421,17 @@ final class AppModel: ObservableObject {
     }
 
     private var isDictationIdle: Bool {
-        if case .idle = state { return true }
-        return false
+        state == .idle && coordinator.canYieldPresentation
+    }
+
+    private var canRefreshIdleLogo: Bool {
+        guard coordinator.canRefreshIdleLogo, interruptedScribeRefinement == nil else { return false }
+        switch scribeState {
+        case .idle, .cancelled, .succeeded, .persistentMemoryProposal, .persistentMemoryForgetProposal, .memoryNotice:
+            return true
+        default:
+            return false
+        }
     }
 
     func setDictationActivationSoundEnabled(_ enabled: Bool) {
@@ -5519,7 +5524,7 @@ final class AppModel: ObservableObject {
         for state: ScribeSessionState,
         failureMessage: String? = nil
     ) {
-        guard interruptedScribeRefinement == nil else { return }
+        guard interruptedScribeRefinement == nil, coordinator.canYieldPresentation else { return }
         let visualState = ScribeHUDProjection.visualState(
             for: state,
             replacementCompleted: scribeReplacementCompleted,
@@ -5543,6 +5548,7 @@ final class AppModel: ObservableObject {
             return
         }
 
+        guard coordinator.claimPresentationForCompose() else { return }
         let localLabel = scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
             : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac"
                 : (scribeCoordinator.usesProjectStyle ? "Project style · One recording" : ""))
