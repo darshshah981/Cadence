@@ -3549,7 +3549,7 @@ final class AppModel: ObservableObject {
         }
 
         hudController.viewModel.onCopyRecovery = { [weak self] id, choice in
-            guard let self else { return }
+            guard let self, let target = self.hudController.viewModel.copyTarget, target.id == id else { return }
             let copied: Bool
             if self.historyRetention.usesArchive {
                 copied = HUDCopyLastAction.perform(history: self.transcriptHistory, displayedID: id) { item in
@@ -3564,7 +3564,7 @@ final class AppModel: ObservableObject {
                     copied = self.copyTemporaryTranscript(id)
                 }
             }
-            if copied { self.hudController.showCopyConfirmation() }
+            self.hudController.showCopyResult(copied, choice: choice, for: target)
         }
 
         hudController.viewModel.onUndoDictionaryAddition = { [weak self] id in

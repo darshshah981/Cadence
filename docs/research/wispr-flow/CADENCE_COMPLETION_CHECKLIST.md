@@ -158,6 +158,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **077, 124–125, 134** — Removed temporary per-frame logging and unbounded waveform arrays. The optional Debug report keeps only the most recent 1,024 intervals after warmup. Timing and visual acceptance are still open.
 
+- **038, 062, 067, 072, 124** — The tray now checks the displayed revision after a copy and distinguishes failed, full, partial and unsent copies in its icon, help and accessibility feedback. Clipboard contention and spoken feedback still need observation.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -49,16 +49,19 @@ struct IdleExpandedTray: View {
                 model.requestCopy(.full, from: target)
             }
         } label: {
-            Image(systemName: model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle")
+            Image(systemName: model.copyFeedback == .failed ? "xmark.circle" :
+                    (model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle"))
                 .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(model.showCopyConfirmation ? FlowTheme.success : FlowTheme.accent)
+                .foregroundStyle(model.copyFeedback == .failed ? FlowTheme.error :
+                    (model.showCopyConfirmation ? FlowTheme.success : FlowTheme.accent))
                 .frame(width: 28, height: 28)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .frame(width: 28, height: 28)
-        .help(warning)
-        .accessibilityLabel("Recover interrupted dictation")
+        .help(model.copyFeedback?.rawValue ?? warning)
+        .accessibilityLabel(target.notice == .interrupted ? "Recover interrupted dictation" : "Review dictation delivery")
+        .accessibilityValue(Text(model.copyFeedback?.rawValue ?? ""))
         .accessibilityHint(Text(warning))
         .accessibilityIdentifier("hud-recover-dictation")
     }
@@ -67,7 +70,11 @@ struct IdleExpandedTray: View {
         let label = target?.copyLabel ?? "Copy last transcription"
         return Button(action: { model.requestCopy(.full, from: target) }) {
             Group {
-                if model.showCopyConfirmation {
+                if model.copyFeedback == .failed {
+                    Image(systemName: "xmark.circle")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(FlowTheme.error)
+                } else if model.showCopyConfirmation {
                     Image(systemName: "checkmark")
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(FlowTheme.success)
@@ -82,8 +89,9 @@ struct IdleExpandedTray: View {
         .buttonStyle(HUDControlButtonStyle())
         .disabled(!model.canCopyLast)
         .opacity(model.canCopyLast ? 1.0 : 0.4)
-        .help(label)
+        .help(model.copyFeedback?.rawValue ?? label)
         .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(model.copyFeedback?.rawValue ?? ""))
         .accessibilityHint(model.canCopyLast ? "Copies the most recent transcript to clipboard" : "No transcripts available")
     }
 

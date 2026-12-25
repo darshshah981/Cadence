@@ -1428,13 +1428,18 @@ final class HUDWindowController {
 
     private var copyConfirmationTask: Task<Void, Never>?
 
-    func showCopyConfirmation() {
+    func showCopyResult(_ copied: Bool, choice: HUDViewModel.RecoveryCopy, for target: HUDViewModel.CopyTarget) {
+        guard let feedback = viewModel.recordCopyResult(copied, choice: choice, for: target) else { return }
         copyConfirmationTask?.cancel()
-        viewModel.showCopyConfirmation = true
         copyConfirmationTask = Task { @MainActor [weak self] in
-            do { try await Task.sleep(for: .seconds(1.2)) } catch { return }
-            self?.viewModel.showCopyConfirmation = false
+            do { try await Task.sleep(for: .seconds(copied ? 1.2 : 4)) } catch { return }
+            self?.viewModel.clearCopyFeedback()
         }
+        NSAccessibility.post(
+            element: NSApp as Any,
+            notification: .announcementRequested,
+            userInfo: [.announcement: feedback.rawValue]
+        )
     }
 
     private func installClickAwayMonitor() {
@@ -1551,7 +1556,7 @@ final class HUDViewModel: ObservableObject {
     var onCopyRecovery: ((UUID, RecoveryCopy) -> Void)?
 
     func updateCopyTarget(id: UUID?, hasUnsentText: Bool, notice: DictationDeliveryNotice? = nil) {
-        showCopyConfirmation = false
+        clearCopyFeedback()
         copyTarget = id.map { CopyTarget(id: $0, notice: notice, hasUnsentText: hasUnsentText) }
     }
 
@@ -1561,7 +1566,34 @@ final class HUDViewModel: ObservableObject {
         onCopyRecovery?(current.id, choice)
     }
 
-    @Published var showCopyConfirmation = false
+    enum CopyFeedback: String {
+        case copied = "Transcript copied."
+        case partial = "Partial transcript copied. Check for missing words."
+        case unsent = "Unsent text copied. Check where typing stopped before pasting."
+        case review = "Full transcript copied. Check the editor before pasting."
+        case failed = "Couldn’t copy. Review the transcript in History before pasting."
+    }
+
+    @Published private(set) var copyFeedback: CopyFeedback?
+    var showCopyConfirmation: Bool { copyFeedback != nil && copyFeedback != .failed }
+
+    // Clipboard access can run other code synchronously. Recheck the exact
+    // review after the write so a replacement never inherits its result.
+    func recordCopyResult(_ copied: Bool, choice: RecoveryCopy, for target: CopyTarget) -> CopyFeedback? {
+        guard state.visualState == .idle, copyTarget?.revision == target.revision else { return nil }
+        let result: CopyFeedback
+        if !copied { result = .failed }
+        else if choice == .unsent { result = .unsent }
+        else if target.notice == .interrupted { result = .partial }
+        else { result = target.requiresReview ? .review : .copied }
+        copyFeedback = result
+        return result
+    }
+
+    func clearCopyFeedback() {
+        if copyFeedback != nil { copyFeedback = nil }
+    }
+
     @Published var dictionaryFeedback: DictionaryFeedback = .idle
     @Published var dictionaryUndoID: UUID?
     var onUndoDictionaryAddition: ((UUID) -> Void)?
@@ -1797,6 +1829,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     func apply(_ state: HUDState) {
+        if state.visualState != .idle { clearCopyFeedback() }
         let wasIdle = self.state.visualState == .idle
         self.state = state
         if state.visualState != .idle, wasIdle, isExpanded {

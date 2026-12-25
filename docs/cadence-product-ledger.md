@@ -285,3 +285,9 @@ The default Calendar transport now uses an ephemeral session, refuses redirects,
 **077, 124–125, 134.** Temporary HUD diagnostics retained a growing list of display intervals, logged transitions publicly and sorted those intervals when animation ended. A second collector still accumulated intervals in release builds.
 
 Removed the temporary instrumentation. Detailed frame collection is opt-in in Debug only, bounded to the most recent 1,024 samples and reset at the start of a new frame sequence. The single live-draw measurement and normal animation clock are independent of this feature. The new windowing example remains unrun. No throughput, latency or display claim follows from this edit.
+
+## Review 36
+
+**038, 062, 067, 072, 124.** A failed tray copy could leave the previous success checkmark visible. A successful suffix looked the same as a full transcript, and a result could outlive the review that requested it.
+
+Check the target revision and idle state again after the clipboard call. Replace feedback on each result, clear it on a new target or recording and announce only a fixed description of the outcome. The recovery instructions remain available without reading any other app. Added unrun model examples for failure, stale feedback and partial recovery.
