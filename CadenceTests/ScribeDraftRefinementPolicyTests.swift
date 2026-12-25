@@ -398,6 +398,18 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func aCorrectionCannotTurnARequiredApprovalIntoACompletedOne() throws {
+        let check = try #require(ScribeSpokenCorrections(
+            "Tell Max the pilot might start Tuesday, actually Friday. We still need approval.", protectedValues: []
+        ))
+        try check.validate("Max, the pilot might start Friday if it is approved.")
+        for change in ["The pilot might start Friday.", "The pilot might start Friday. We need no approval.",
+                       "The pilot might start Friday. Approval is pending. It is already approved."] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try check.validate(change) }
+        }
+    }
+
+    @Test
     func styleRevisionCannotEraseTheBoundSubjectOrRestoreAnExcludedEvent() throws {
         let binding = try #require(ScribeRequestPolicy.tentativeUpdateBinding(
             "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.",
@@ -422,6 +434,12 @@ struct ScribeDraftRefinementPolicyTests {
         let changes = [
             ("The cap is $1,250.50 per month.", "Cap is $12,500.50 per month."),
             ("The cap is $1,250.50 per month.", "Cap is $1,250.50 per year."),
+            ("The plan costs $15 per seat per year.", "The plan costs $15 per seat per month."),
+            ("The pilot starts June 18.", "The pilot starts July 18."),
+            ("The report is due 18 September.", "The report is due 18 November."),
+            ("We need the owner’s approval.", "We received the owner’s approval."),
+            ("We need Mira’s approval.", "We need Jae’s approval."),
+            ("We can ship on Friday.", "We’ll ship on Friday."),
             ("Allow at most 12 hours.", "Allow at least 12 hours."),
             ("Expect −2.5% this quarter.", "Expect 2.5% this quarter."),
             ("We need 8 GB.", "We need 8 MB."),
@@ -454,6 +472,9 @@ struct ScribeDraftRefinementPolicyTests {
             ("We cannot promise 12 seats.", "We can’t promise 12 seats.", "Make it shorter."),
             ("The charge is $1,250.50 per month.", "Charge is $1,250.50 per month.", "Shorter."),
             ("We may ship on Friday.", "We might ship Friday.", "Make it shorter."),
+            ("We will meet on June 18.", "We’ll meet June 18.", "Make it shorter."),
+            ("We still need approval.", "Approval is pending.", "Make it shorter."),
+            ("We need the owner’s approval.", "We need approval from the owner.", "Make it clearer."),
             ("The limit is 8 GB.", "Limit is 8GB.", "Shorter."),
             ("Please send 8 kits.", "Please send 12 kits.", "Change 8 to 12."),
             ("We cannot accept.", "We can accept.", "Say we can accept now."),

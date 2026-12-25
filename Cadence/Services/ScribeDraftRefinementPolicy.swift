@@ -381,17 +381,41 @@ private enum RevisionFactGuard {
         (?:\h*(?:[%‰]|(?:a\.?m|p\.?m|thousand|million|billion|trillion|[kmb]|bn|bps|
             percent|USD|EUR|GBP|INR|CAD|AUD|JPY|[kmgt]?i?b|km|cm|mm|kg|mg|ml|lbs?|oz|
             ms|secs?|mins?|hrs?|seconds?|minutes?|hours?|days?|weeks?|months?|years?)\b))?
-        (?:\h*(?:/|per\h+)(?:hour|day|week|month|quarter|year|user|seat)\b)?
+        (?:\h*(?:/\h*|per\h+)(?:minute|hour|day|week|month|quarter|year|user|seat|person|license|item|unit|project)\b){0,3}
+        (?:\h+(?:hourly|daily|weekly|monthly|quarterly|annually|yearly)\b)?
         """#
     )
     private static let weekday = try! NSRegularExpression(
         pattern: #"(?i)\b(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday)\b"#
     )
     private static let qualification = try! NSRegularExpression(
-        pattern: #"(?i)\b(?:not yet confirmed|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|pending|might|may|possibly|possible|perhaps|could|maybe|estimated?|approximately|no longer|never|no|not|cannot|without|\p{L}+n['’]t)\b"#
+        pattern: #"(?i)\b(?:not yet confirmed|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|pending|might|may|possibly|possible|perhaps|could|maybe|estimated?|approximately|no longer|never|no|not|cannot|without|\p{L}+n['’]t|confirmed|approved|guaranteed|will(?!\h+not\b)|(?:i|we|they|you|it|he|she)['’]ll|unless|only\h+if|subject\h+to|depends?\h+on)\b"#
     )
 
-    private static func signals(in text: String, matching pattern: NSRegularExpression) -> [String] {
+    // Match only dates with a numeric day. “May I” and “June said” are
+    // otherwise indistinguishable from a month in isolation.
+    private static let calendarDate = try! NSRegularExpression(
+        pattern: #"""
+        (?ix)\b(?:(\d{1,2})(?:st|nd|rd|th)?\h+(?:of\h+)?)?
+        (jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|
+         sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b
+        (?:\.?\h+(\d{1,2})(?:st|nd|rd|th)?\b)?
+        """#
+    )
+
+    private static func calendarDates(in text: String) -> [String] {
+        let source = text as NSString
+        return calendarDate.matches(in: text, range: NSRange(location: 0, length: source.length)).compactMap { match in
+            let before = match.range(at: 1), after = match.range(at: 3)
+            let day = before.location == NSNotFound ? after : before
+            guard day.location != NSNotFound else { return nil }
+            let month = source.substring(with: match.range(at: 2)).lowercased().prefix(3)
+            return String(month) + "-" + source.substring(with: day)
+        }
+    }
+
+    private static func signals(in input: String, matching pattern: NSRegularExpression) -> [String] {
+        let text = pattern === qualification ? ScribeApprovalDependency.normalizingRequirements(in: input) : input
         let string = text as NSString
         return pattern.matches(in: text, range: NSRange(location: 0, length: string.length)).map {
             let value = string.substring(with: $0.range).lowercased()
@@ -401,7 +425,9 @@ private enum RevisionFactGuard {
                  "maybe", "estimate", "estimated", "approximately":
                 return "uncertain"
             case "no longer", "never", "no", "not", "cannot", "without": return "negative"
+            case "will": return "commitment"
             default:
+                if value.hasSuffix("'ll") || value.hasSuffix("’ll") { return "commitment" }
                 if value.hasSuffix("n't") || value.hasSuffix("n’t") { return "negative" }
                 return value.filter { !$0.isWhitespace }
             }
@@ -451,7 +477,9 @@ private enum RevisionFactGuard {
     }
 
     static func preservesFacts(in base: String, output: String) -> Bool {
-        guard ScribeRequestPolicy.timeZones(in: base) == ScribeRequestPolicy.timeZones(in: output),
+        guard ScribeApprovalDependency.preservesRequirement(in: base, output: output),
+              calendarDates(in: base) == calendarDates(in: output),
+              ScribeRequestPolicy.timeZones(in: base) == ScribeRequestPolicy.timeZones(in: output),
               signals(in: base, matching: figure) == signals(in: output, matching: figure),
               signals(in: base, matching: weekday) == signals(in: output, matching: weekday) else { return false }
         let qualifiers = signals(in: base, matching: qualification)

@@ -134,6 +134,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **028, 048, 091, 108** — Style-only revisions now preserve a bound recipient, plan, day and excluded event when those constraints still describe the current draft. A changed fact remains editable. Check shortening, cancellation, Undo, recovery and explicit changes with authorized document facts.
 
+- **028, 089, 091–093, 108** — Correction and style review now check pending approval independently of approval already granted. Revisions compare calendar months, compound billing bases and commitment wording. Verify legitimate paraphrases, ambiguous clauses, time zones, negative conditions and mixed-language dates with independent samples.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

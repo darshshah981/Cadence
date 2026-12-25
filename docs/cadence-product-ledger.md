@@ -213,3 +213,9 @@ DirectDraftReview now checks the live draft and both synthetic arms against the 
 **028, 048, 091, 108.** An accepted fact-grounded update could lose the project or change the addressee during “Shorter” while its day and hedge remained unchanged. A later edit could also reintroduce an event the speaker declined to promise.
 
 At revision acceptance the coordinator derives the original narrow binding from the current authorized facts. A presentation edit must preserve it if it still describes the current draft. A previous explicit or manual factual change can supersede it. The binding is neither stored with the revision nor sent to a provider. The document recovery example now keeps the subject, and a separate unrun example records the omissions as failures. Verify prompt output, Undo and corrected names after reopening the document.
+
+## Review 24
+
+**028, 089, 091–093, 108.** The same digits could pass a style edit after a change of calendar month or the second part of a billing period. A conditional approval could become a completed one, or an ability could become a promise.
+
+Revision review compares numeric dates with their month, compound billing units, approval dependencies and future commitments including contractions. A spoken repair also checks a clear outstanding approval and a named approver. Conditional phrases are masked before checking for grants. Unrelated mixed approvals do not trigger a guessed binding. The new examples are specifications only. Review paraphrases, possible false rejections, multiple approvers and international formats independently.

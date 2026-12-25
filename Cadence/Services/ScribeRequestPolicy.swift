@@ -1549,6 +1549,56 @@ enum ScribeWrittenRelativeFilePolicy {
     }
 }
 
+/// A requirement for approval can survive a change of wording. Compare the
+/// status only when the source clearly requires approval and does not also
+/// describe a separate approval already received.
+enum ScribeApprovalDependency {
+    private static let required = try! NSRegularExpression(
+        pattern: #"""
+        (?ix)\b(?:
+            (?:we|i|they|you|it|this|that)\h+(?:still\h+)?(?:need(?:s)?|require(?:s)?)\h+
+            |(?<!not\h)(?<!n['’]t\h)(?<!longer\h)(?:awaiting|pending|requires?|subject\h+to|waiting\h+for|dependent\h+on)\h+
+        )(?:(?:the|our|your|their)\h+)?(?:(?!(?:no|not|without|zero)\b)[\p{L}\p{M}’'-]+\h+){0,3}approval\b
+        |\bapproval\h+(?:is\h+)?(?:still\h+)?(?:needed|required|pending|outstanding)\b
+        |\b(?:only\h+)?if\h+(?:(?:it|this|that)\h+is\h+)?approved\b
+        """#
+    )
+    private static let granted = try! NSRegularExpression(
+        pattern: #"(?i)\b(?:approval\h+(?:(?:has\h+been|is|was)\h+)?(?:granted|received|secured|given)|(?:got|received|secured|obtained)\h+(?:(?:the|our|your|their)\h+)?approval|(?:is|was|has\h+been)\h+(?:already\h+|now\h+)?approved)\b"#
+    )
+
+    private static let approver = try! NSRegularExpression(
+        pattern: #"(?i)\b([\p{L}\p{M}-]+)['’]s\h+approval\b|\bapproval\h+from\h+(?:the\h+)?([\p{L}\p{M}-]+)\b"#
+    )
+
+    private static func approvers(in text: String) -> [String] {
+        let raw = text as NSString
+        return approver.matches(in: text, range: NSRange(location: 0, length: raw.length)).map {
+            let first = $0.range(at: 1)
+            return raw.substring(with: first.location == NSNotFound ? $0.range(at: 2) : first).lowercased()
+        }
+    }
+
+    // Normalize before looking for grants. The words “is approved” inside
+    // “if it is approved” are part of the condition, not evidence of approval.
+    static func normalizingRequirements(in text: String) -> String {
+        required.stringByReplacingMatches(
+            in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " pending "
+        )
+    }
+
+    static func preservesRequirement(in original: String, output: String) -> Bool {
+        func includesGrant(_ text: String) -> Bool {
+            granted.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
+        }
+        let source = normalizingRequirements(in: original)
+        guard !source.utf8.elementsEqual(original.utf8), !includesGrant(source) else { return true }
+        let revised = normalizingRequirements(in: output)
+        return !revised.utf8.elementsEqual(output.utf8) && !includesGrant(revised)
+            && approvers(in: original) == approvers(in: output)
+    }
+}
+
 /// Evidence from the current direct request only. The original transcription
 /// remains intact for recovery. A correction never mutates a stored fact.
 struct ScribeSpokenCorrections {
@@ -2003,6 +2053,7 @@ struct ScribeSpokenCorrections {
     func validate(_ output: String) throws {
         // Protect every recognized spoken group, including terms outside the
         // correction. Unspoken groups may come from authorized document facts.
+        guard ScribeApprovalDependency.preservesRequirement(in: speech, output: output) else { throw Mismatch() }
         let values = Self.values(in: output)
         let actual = Dictionary(grouping: values, by: \.comparisonGroup)
         let tentative = tentativeOffsets.isEmpty ? [] : Self.tentativeOffsets(in: output, values: values)
