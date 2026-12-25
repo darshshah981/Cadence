@@ -93,7 +93,9 @@ targets:
         TEST_TARGET_NAME: Cadence
       configs:
         Debug:
-          PRODUCT_BUNDLE_IDENTIFIER: com.darshshah.CadenceUITests
+          # Keep containers separate when switching from ad hoc to a development signature.
+          CADENCE_UI_RUNNER_ID: com.darshshah.CadenceUITests
+          PRODUCT_BUNDLE_IDENTIFIER: $(CADENCE_UI_RUNNER_ID)
     scheme:
       testTargets:
         - CadenceUITests

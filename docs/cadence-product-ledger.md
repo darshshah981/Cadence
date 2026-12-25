@@ -353,3 +353,9 @@ Activated only the test process through its own Accessibility element, required 
 **068, 075, 083, 085, 101.** The historical audio queue benchmark no longer compiled because it extracted the old concrete class without its observer protocol. The original editor and hosted focus failures also needed direct replays.
 
 Restored the original observer declaration to the isolated reference implementation. The replacement queue matched the reference in 100 pairs each at 1, 32 and 192 buffers. The [verification record](cadence-verification.md) documents four completed comparisons, including a negative result for decoder prompts. Retain the unhinted path. Queue ownership and full overflow behavior still require their own checks.
+
+## Review 47
+
+**039, 121, 151.** A development-signed UI runner hit the sandbox access list of an older ad hoc runner before it reached XCTest. Sharing that container is unnecessary.
+
+The generated project now accepts a runner-only CADENCE_UI_RUNNER_ID override. Its default is unchanged. The signed run used a separate development container and retained the app identity. Xcode timed out before the initial automation authorization arrived. A subsequent authenticated run reached actual cases and exposed provider setup and History navigation failures. No app storage migration or permission override is needed.

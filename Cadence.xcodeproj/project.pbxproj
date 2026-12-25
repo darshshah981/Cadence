@@ -1746,6 +1746,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
+				CADENCE_UI_RUNNER_ID = com.darshshah.CadenceUITests;
 				COMBINE_HIDPI_IMAGES = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -1753,7 +1754,7 @@
 					"@executable_path/Frameworks",
 					"@loader_path/Frameworks",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.darshshah.CadenceUITests;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(CADENCE_UI_RUNNER_ID)";
 				SDKROOT = macosx;
 				TEST_TARGET_NAME = Cadence;
 			};
