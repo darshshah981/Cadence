@@ -102,7 +102,17 @@ final class AdaptiveScribeUITests: XCTestCase {
         adaptationToggle.click()
         XCTAssertNotEqual(String(describing: adaptationToggle.value!), initialToggleValue)
         XCTAssertTrue(app.buttons["settings-add-application"].exists)
-        XCTAssertTrue(app.buttons["scribe-provider-setup"].exists)
+        // The settings fixture starts with an active local provider.
+        // Replacement belongs in Manage. The setup fixture separately
+        // exercises a library with no provider selected.
+        let manage = app.descendants(matching: .any)["scribe-provider-manage"]
+        scrollToExistence(manage, in: app)
+        XCTAssertTrue(manage.isHittable)
+        manage.click()
+        let replace = app.buttons["scribe-provider-setup"]
+        scrollToExistence(replace, in: app)
+        XCTAssertTrue(replace.isHittable)
+        XCTAssertEqual(replace.label, "Replace")
 
         attachScreenshot(app: app, name: "scribe-app-profiles")
     }
@@ -560,26 +570,26 @@ final class AdaptiveScribeUITests: XCTestCase {
         scrollToExistence(builtin, in: app)
         XCTAssertTrue(builtin.waitForExistence(timeout: 3))
         builtin.click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
         app.buttons["Cancel"].click()
 
         let custom = app.buttons["settings-edit-application-BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"]
         scrollToExistence(custom, in: app)
         custom.click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
         let disclosure = app.descendants(matching: .any)["settings-customize-instructions"]
         disclosure.click()
         XCTAssertTrue(app.staticTexts["Keep fixture messages brief."].waitForExistence(timeout: 3))
         app.buttons["Restore preset"].click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.exists)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.exists)
         app.buttons["Cancel"].click()
 
         custom.click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
         app.buttons["Restore preset"].click()
         app.buttons["settings-save-application-prompt"].click()
         custom.click()
-        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
         app.buttons["Cancel"].click()
     }
 
@@ -637,12 +647,15 @@ final class AdaptiveScribeUITests: XCTestCase {
             app.launchArguments = ["--scribe-fixture", "setup", "--scribe-fixture-width", String(width)]
             app.launch()
             openSettings(in: app)
+            XCTAssertTrue(app.descendants(matching: .any)[
+                width < 560 ? "settings-category-selector" : "settings-category-rail"
+            ].waitForExistence(timeout: 3))
             selectSettingsCategory("scribe", in: app)
 
-            let status = app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Choose a provider")).firstMatch
+            let status = app.staticTexts["scribe-provider-status-title"]
             scrollToExistence(status, in: app)
             XCTAssertTrue(status.waitForExistence(timeout: 3))
-            XCTAssertEqual(app.staticTexts.containing(NSPredicate(format: "value CONTAINS %@", "Choose a provider")).count, 1)
+            XCTAssertEqual(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Choose a provider")).count, 1)
             XCTAssertFalse(app.staticTexts["Setup needed"].exists)
             XCTAssertFalse(app.staticTexts["Ready to draft"].exists)
             let setup = app.buttons["scribe-provider-setup"]
@@ -728,8 +741,14 @@ final class AdaptiveScribeUITests: XCTestCase {
     @MainActor
     private func scrollToExistence(_ element: XCUIElement, in app: XCUIApplication) {
         let scrollView = app.scrollViews.firstMatch
-        for _ in 0..<6 where !element.exists {
-            scrollView.scroll(byDeltaX: 0, deltaY: 360)
+        guard scrollView.waitForExistence(timeout: 2) else {
+            XCTFail("Missing settings scroll view")
+            return
+        }
+        for _ in 0..<10 {
+            if element.exists, element.isHittable { return }
+            let above = element.exists && element.frame.maxY <= scrollView.frame.minY
+            scrollView.scroll(byDeltaX: 0, deltaY: above ? 270 : -270)
         }
     }
 

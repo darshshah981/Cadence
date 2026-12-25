@@ -33,6 +33,11 @@ enum ScribeLaunchFixtures {
         return ScribeLaunchFixture(rawValue: arguments[index + 1])
     }
 
+    static var settingsContentWidth: CGFloat? {
+        guard current == .settings || current == .setup else { return nil }
+        return panelWidth ?? 720
+    }
+
     static var disablesLegacyProvider: Bool {
         current == .setup
     }

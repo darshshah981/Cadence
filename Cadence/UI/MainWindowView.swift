@@ -17,9 +17,7 @@ final class MainWindowController: NSWindowController {
 
     convenience init() {
         #if DEBUG
-        let fixtureContentWidth = ScribeLaunchFixtures.current == .settings
-            ? (ScribeLaunchFixtures.panelWidth ?? 720)
-            : nil
+        let fixtureContentWidth = ScribeLaunchFixtures.settingsContentWidth
         let fixtureWindowWidth = fixtureContentWidth.map { $0 + 221 }
         #endif
         let window = NSWindow(
@@ -275,7 +273,7 @@ struct MainWindowView: View {
             // Fixture windows include the main sidebar and its divider. Pin the
             // settings detail itself so GeometryReader receives the requested
             // 520/559/560/720 content width without a one-point split-view loss.
-            .frame(width: ScribeLaunchFixtures.current == .settings ? ScribeLaunchFixtures.panelWidth : nil)
+            .frame(width: ScribeLaunchFixtures.settingsContentWidth)
             #endif
             .background(FlowTheme.background)
         }
@@ -2098,6 +2096,9 @@ private struct TranscriptHistoryDetailView: View {
             }
         }
         .background(FlowTheme.background)
+        // Give the container its own element so its identifier does not
+        // replace Back, Copy or Delete on the individual controls.
+        .accessibilityElement(children: .contain)
         .accessibilityIdentifier(item.isComposeResult ? "compose-history-detail" : "dictation-history-detail")
     }
 

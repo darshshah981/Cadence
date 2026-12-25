@@ -154,10 +154,10 @@ struct ScribeProviderManagementView: View {
                         setupButton
                     }
                     Spacer(minLength: 0)
-                    CadenceActionButton(title: "Remove", role: .destructive) {
-                        pendingRemoval = active
-                    }
-                    .accessibilityIdentifier("scribe-provider-remove")
+                    CadenceActionButton(
+                        title: "Remove", role: .destructive,
+                        accessibilityIdentifier: "scribe-provider-remove"
+                    ) { pendingRemoval = active }
                 }
             }
             .padding(.top, 12)
@@ -182,9 +182,9 @@ struct ScribeProviderManagementView: View {
     private var setupButton: some View {
         CadenceActionButton(
             title: appModel.configuredScribeProviderKind == nil ? "Set up" : "Replace",
-            role: .secondary
+            role: .secondary,
+            accessibilityIdentifier: "scribe-provider-setup"
         ) { appModel.presentScribeProviderSetup() }
-        .accessibilityIdentifier("scribe-provider-setup")
     }
 
     private var setupPlacement: ScribeProviderSetupPlacement {

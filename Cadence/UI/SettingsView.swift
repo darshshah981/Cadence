@@ -76,8 +76,7 @@ struct SettingsView: View {
     /// decision so 559/560 breakpoints are deterministic on CI runners.
     private var fixtureLayoutWidth: CGFloat? {
         #if DEBUG
-        guard ScribeLaunchFixtures.current == .settings else { return nil }
-        return ScribeLaunchFixtures.panelWidth
+        return ScribeLaunchFixtures.settingsContentWidth
         #else
         return nil
         #endif

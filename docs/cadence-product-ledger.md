@@ -371,3 +371,9 @@ All isolated Debug runtimes now route credential reads, staging, enumeration and
 **017, 028, 047–048, 089, 092, 095.** On the exposed date correction, a local model sometimes invented an event, time or fill-in signature. Merely supplying resolved fields did not reliably keep the day attached to the right plan. The two-arm tool also returned success for rejected drafts.
 
 Prepare a short local sentence only for a fully constrained day edit. One authorized fact may supply a matching role, person, plan and exact tentative status. Unrelated, ambiguous, styled or protected input retains its original policy. Explicit model repair starts with the grounded sentence. Both attempts still face the original output checks. The corrected local comparison returned the revised day alone or the named tentative Friday pilot in both arms. The six targeted suites passed 408 tests, including request and exclusion boundaries. Earlier model refusals remain evidence. A forced arm does not establish user repair.
+
+## Review 50
+
+**071, 121–125, 128.** The History detail container displaced the identifiers for Back and Copy. The provider setup fixture used the unpinned window width. Some navigation assertions searched the descendants of a text node rather than its own value.
+
+Group History controls as separate accessibility children, pass stable identifiers through the provider buttons, and share the same Debug-only layout width for setup and settings. Use the actual provider state to test Set up versus Replace. An independent Accessibility client launched the signed Debug fixture and exercised two History details with six correctly distinct controls, four setup choices, disclosure before credentials, dismissal, active provider management and adaptation. The full XCTest rerun and a human VoiceOver review remain separate.
