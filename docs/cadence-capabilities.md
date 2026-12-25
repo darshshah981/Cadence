@@ -1,8 +1,13 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `bf22fd41` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This inventory covers local main through `c35718c8`. The [unsigned Debug build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Later Calendar, inspector and verification-tool changes remain uncompiled. No runtime or release result covers this candidate. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## Changes since the source audit
+
+- **Delivery and recovery.** The tray and History distinguish completed copies from failed attempts. A partial or uncertain insertion keeps its warning. Recent Transcripts offers a separate unsent suffix where a boundary is known. A copy confirmation says nothing about text in another app.
+- **Writing and meetings.** Direct drafts and revisions check recognized recipients, dates, approvals and references. Meeting answers rank the same passages they display and use consistent source ranges. People still need to review ambiguous claims.
+- **Calendar and source review.** Reminder titles are off by default and can be enabled for the current session in Calendar context. The Compose facts inspector requests focus on Keep my drafts when multiple versions are at risk. These changes followed the build.
+- **Desktop evidence.** The [controlled insertion suite](../tools/ComposeTestHost/README.md#opt-in-production-integration-harness) now requests a separately identified fixture for the cross-app case. It still requires an available desktop. No controlled fixture can certify an external editor.
 
 - Temporary recovery checks the displayed boundary before copying. Compose retires stale shortcut registrations, checks the rendered review revision and keeps uncertain drafts open after copying. Editor delivery still requires independent readback.
 

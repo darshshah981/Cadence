@@ -122,7 +122,7 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 ### Implementation after 7275897f
 
-The [review ledger](../../cadence-product-ledger.md#review-17) separates source findings from deferred observations. All 32 partial product criteria remain open.
+[Reviews 17–41](../../cadence-product-ledger.md#review-17) cover all 32 partial product rows. The [single Debug build](../../cadence-development-evidence.md#single-headless-build) succeeded after review 37 at `25810531`. The Calendar and inspector edits in reviews 38–39 and the verification tools in reviews 40–41 followed the build. The latest source is `c35718c8`. No new acceptance box is checked.
 
 - **038, 062, 064, 067, 070, 072, 108** — Full copies after uncertain Compose delivery retain a warning. Only a copy of the attempted version can carry a known stopping point into saved or temporary History. Check both sources, including deletion, expiry, clipboard conflicts and a partially typed Unicode sequence.
 
@@ -176,7 +176,7 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 ## Astra handoff
 
-Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
+Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
 
 **Verification is paused again.** Darsh authorized one pass, used for the unsigned Debug build at `25810531`. Do not run another build, tests, benchmarks, desktop automation or applications without new authorization. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
 

@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The pass from `7275897f` includes one unsigned arm64 Debug build at `25810531` and no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. Source review continued from `7275897f` through `c35718c8`. The [one unsigned arm64 Debug build](#single-headless-build) covers `25810531`. The four source changes after that build are uncompiled. No tests ran. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -97,6 +97,8 @@ Development resumed on main at `1a60cbe4`. The pass from `7275897f` includes one
 | `bbf57453`, `2434395d` | Separate Calendar transport and errors from provider content. Remove continuous frame logging. | Inspect actual caches, sign-out, diagnostics and performance. |
 | `5964a109`, `25810531` | Give tray and History copies independent feedback and recovery choices. | Check the clipboard, menu, keyboard access and announcements with competing writes. |
 | `ce40ad03`, `6b6aaf76` | Hide meeting titles by default, retire late reminders and focus safe Compose inspector actions. | After the build. Compile, observe withdrawal on sign-out and check keyboard and VoiceOver behavior. |
+| `65d8e1e0` | Replace the insertion suite’s external editor with a second controlled bundle. Require exact case identities and observations from both hosts. | After the build. Check setup, both runners, missing evidence and focus on a dedicated Mac. Real editor certification stays separate. |
+| `c35718c8` | Require complete waveform observations and compare accepted wording in deferred examples. Make immutable test metadata available without actor isolation. | After the build. Compile and run only when authorized. |
 
 ### Single headless build
 
@@ -113,7 +115,8 @@ On 2026-12-25 one authorized `xcodebuild build-for-testing` invocation returned 
 The quiet log printed nine contradictory “failed with exit code 0” messages alongside warnings. Both executable products linked and the command returned zero. This was a successful compilation with warnings. It establishes no runtime behavior. The log contained warnings at 20 distinct Swift file locations, including repeated diagnostics from generated test macros.
 
 - The Calendar notification callback and three older SwiftUI change observers prompted reviews [38](cadence-product-ledger.md#review-38) and [39](cadence-product-ledger.md#review-39). Their corrections followed the build.
-- The remaining warnings concerned legacy Compose intent compatibility, Foundation Models option naming, noninteractive Keychain access, a deprecated test-only activation option, weak test references, actor isolation, ignored validator outputs and an optional waveform observation. Keep noninteractive key access and existing model behavior intact when planning compatibility changes.
+- The deprecated test-only activation option led to [review 40](cadence-product-ledger.md#review-40). The optional waveform observation, ignored validator outputs and test fixture isolation prompted [review 41](cadence-product-ledger.md#review-41). The changed sources were not recompiled.
+- Other warnings concern legacy Compose intent compatibility, Foundation Models option naming, noninteractive Keychain access and an intentionally weak test reference. Keep the existing behavior until migration can be checked. A strong reference would invalidate the deallocation example.
 
 [040](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-040) has partial evidence. [001](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-001), [041](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-041) and [151](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-151) remain open. Further verification requires separate authorization. The compiler did not evaluate standalone probes or the desktop runner.
 

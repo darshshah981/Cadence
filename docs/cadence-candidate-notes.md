@@ -1,8 +1,13 @@
 # Cadence candidate notes
 
-**Unreleased source through bf22fd41.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through c35718c8.** An [unsigned Debug build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Calendar, Compose inspector and verification-tool changes followed that build. Those changes remain uncompiled. No runtime checks ran. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+- If typing stops, check the destination first. Recent Transcripts can offer just the unsent ending when Cadence knows where it stopped posting. A failed History copy now offers Retry copy. A previously successful copy may still be on your clipboard.
+- Compose checks whether edits preserve tentative plans, approvals, billing periods and quoted coding claims. Slack drafts check supplied mentions and links. These checks can still reject valid wording or miss a change in meaning.
+- Meeting answers tie dates and amounts to the passage shown. When audio input is interrupted, Cadence tries to preserve the portion already recorded. Check the source before relying on a recap.
+- Calendar reminders hide titles by default. To show them for this session, turn on **Show meeting titles in notifications** under Calendar context. Titles may appear on the Lock Screen. Quitting or changing connections resets this choice.
 
 - Compose preserves the full draft when you check the editor after copying an unsent ending. Copy feedback distinguishes the ending from the full text. A failure no longer enables dismissal on the next outside click.
 

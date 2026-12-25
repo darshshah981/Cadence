@@ -2,7 +2,7 @@
 
 The first 16 reviews began at [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). Reviews 17–41 continued on local main from `7275897f`. **All 32 items received source review. None has new acceptance evidence.** Each item links to its checklist criterion. The review numbers lead to the specific changes and remaining risks.
 
-See the [candidate evidence](cadence-development-evidence.md#source-changes-after-the-main-handoff) for the scope and result of the single compilation pass. Historical editor failures remain open, and release stays on hold.
+The [single unsigned build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531` after review 37. Reviews 38–41 cover later, uncompiled changes through `c35718c8`. No test cases ran. Historical editor failures remain open, and release stays on hold.
 
 | Item | Source reviewed | Reviews | Change in source | Still needed |
 | --- | --- | --- | --- | --- |
@@ -80,7 +80,7 @@ Resolved in source. MeetingAskAnswer now searches asynchronously and builds spea
 Resolved in source. Each insertion owns its request, capture, generation and attempt. Selection checks surround revalidation, progress and final acknowledgement. Both contextual paths remember the preflight that could have allowed typing. Revocation still discards protected content, but carries a content-free warning to inspect the editor. The follow-up read caught a cancellation path that could report lost access after a memory-backed write. It now reports uncertain delivery. Reproduce revocation and cancellation before and after the first batch when authorized.
 
 
-## Handoff after source review
+## Historical handoff after review four
 
 The review covered all 32 rows through `35b27a4b`. The [evidence log](cadence-development-evidence.md) records the implementation commits. Reinspection traced clipboard writes to the staged authorization check, selection and cursor reads to object comparison, both search views to request cancellation, and contextual insertion callbacks to attempt ownership. No executable verification was performed.
 
