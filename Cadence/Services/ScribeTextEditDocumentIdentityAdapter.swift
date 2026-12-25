@@ -155,6 +155,7 @@ final class ScribeTextEditDocumentIdentityAdapter: ScribeConversationBindingCapt
 final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentIdentityReading {
     private struct WindowState {
         let process: ApplicationProcessIdentity
+        let owner: NSRunningApplication
         let window: AXUIElement
         let editor: AXUIElement
         let incarnation: UUID
@@ -163,11 +164,12 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
 
     private var windows: [WindowState] = []
     private let maximumWindows = 16
+    private var retirementCursor = 0
     private let messageTimeout: Float = 0.025
 
     func capture(process: ApplicationProcessIdentity) -> ScribeTextEditDocumentObservation? {
         guard process.bundleIdentifier == ScribeTextEditDocumentIdentityAdapter.bundleIdentifier,
-              validProcess(process, requiresActive: true), AXIsProcessTrusted() else { return nil }
+              let owner = verifiedApplication(process, requiresActive: true), AXIsProcessTrusted() else { return nil }
         let application = AXUIElementCreateApplication(process.processIdentifier)
         guard let editor = element(kAXFocusedUIElementAttribute as CFString, from: application),
               let window = element(kAXWindowAttribute as CFString, from: editor),
@@ -182,7 +184,8 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
         // A transient inability to inspect a running process is not proof
         // of termination. Keep its replacement-file fences intact.
         windows.removeAll {
-            $0.process.processIdentifier == process.processIdentifier && $0.process.launchDate != process.launchDate
+            $0.owner.isTerminated ||
+                ($0.process.processIdentifier == process.processIdentifier && $0.process.launchDate != process.launchDate)
         }
         if let index = windows.firstIndex(where: {
             $0.process.processIdentifier == process.processIdentifier && CFEqual($0.window, window)
@@ -194,7 +197,7 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
             if previous.process != process || !CFEqual(previous.editor, editor) {
                 // A new editor in the same window needs its own binding.
                 // Never retarget a previous action's evidence in place.
-                windows[index] = WindowState(process: process, window: window, editor: editor,
+                windows[index] = WindowState(process: process, owner: owner, window: window, editor: editor,
                     incarnation: UUID(), identityFence: previous.identityFence)
             }
             return observation(windows[index])
@@ -203,25 +206,44 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
         // Eviction by age can make an invalidated, still-open window look
         // new. Absence from AXWindows alone is inconclusive (tabs, Spaces).
         if windows.count >= maximumWindows {
-            guard let retired = windows.firstIndex(where: { state in
-                let status = AXUIElementSetMessagingTimeout(state.window, messageTimeout)
-                guard status == .success else { return status == .invalidUIElement }
-                var role: CFTypeRef?
-                return AXUIElementCopyAttributeValue(state.window, kAXRoleAttribute as CFString, &role) == .invalidUIElement
-            }) else { return nil }
-            windows.remove(at: retired)
+            guard retireInvalidWindow(in: process, application: application) else { return nil }
         }
-        let state = WindowState(process: process, window: window, editor: editor,
+        let state = WindowState(process: process, owner: owner, window: window, editor: editor,
                                 incarnation: UUID(), identityFence: .init(documentID: documentID))
         windows.append(state)
         return observation(state)
+    }
+
+    /// Keep capacity checks off the usual capture path. At capacity, skip
+    /// known-open windows and stop probing after one messaging interval.
+    private func retireInvalidWindow(in process: ApplicationProcessIdentity, application: AXUIElement) -> Bool {
+        let deadline = ContinuousClock.now.advanced(by: .milliseconds(25))
+        guard let open = attribute(kAXWindowsAttribute as CFString, from: application) as? [AXUIElement],
+              open.count <= 128 else { return false }
+        for _ in windows.indices {
+            guard ContinuousClock.now < deadline else { break }
+            let index = retirementCursor % windows.count
+            retirementCursor = (index + 1) % windows.count
+            let candidate = windows[index]
+            if candidate.process.processIdentifier == process.processIdentifier,
+               open.contains(where: { CFEqual($0, candidate.window) }) { continue }
+            let status = AXUIElementSetMessagingTimeout(candidate.window, messageTimeout)
+            var role: CFTypeRef?
+            let result = status == .success
+                ? AXUIElementCopyAttributeValue(candidate.window, kAXRoleAttribute as CFString, &role)
+                : status
+            guard result == .invalidUIElement else { continue }
+            windows.remove(at: index)
+            return true
+        }
+        return false
     }
 
     func refresh(for binding: ScribeConversationActionBinding) -> ScribeTextEditDocumentObservation? {
         guard let incarnation = binding.windowIncarnation,
               binding.tabIncarnation == nil,
               let state = windows.first(where: { $0.incarnation == incarnation && $0.process == binding.process }),
-              validProcess(state.process, requiresActive: false), AXIsProcessTrusted(),
+              verifiedApplication(state.process, requiresActive: false) != nil, AXIsProcessTrusted(),
               windowIsStillOpen(state.window, in: state.process),
               belongsToProcess(state.window, state.process),
               belongsToProcess(state.editor, state.process),
@@ -252,7 +274,7 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
               documentID: state.identityFence.documentID)
     }
 
-    private func validProcess(_ process: ApplicationProcessIdentity, requiresActive: Bool) -> Bool {
+    private func verifiedApplication(_ process: ApplicationProcessIdentity, requiresActive: Bool) -> NSRunningApplication? {
         guard let launchDate = process.launchDate,
               process.bundleURL == ScribeTextEditDocumentIdentityAdapter.bundleURL,
               let app = NSRunningApplication(processIdentifier: process.processIdentifier),
@@ -260,8 +282,8 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
               !requiresActive || app.isActive,
               app.bundleIdentifier == process.bundleIdentifier,
               app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == process.bundleURL,
-              app.launchDate == launchDate else { return false }
-        return true
+              app.launchDate == launchDate else { return nil }
+        return app
     }
 
     private func belongsToProcess(_ element: AXUIElement, _ process: ApplicationProcessIdentity) -> Bool {
