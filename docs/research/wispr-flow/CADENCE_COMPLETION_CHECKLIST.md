@@ -22,6 +22,12 @@ GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f
 
 [Browse the audit by status and section](../../cadence-source-audit.md). The follow-up log has 33 open checks that overlap the 136 open items in sections 1–12. Historical checkpoints are 15 of 15 checked. Counts describe checklist rows, not unique features, hours remaining or release readiness. No acceptance result changed during this source-only review.
 
+## Product follow-up after the audit
+
+The audit table and item classifications describe `8d0272f4`. The entries below track subsequent source work. All acceptance checks remain open pending the specified evidence. IDs can overlap across changes.
+
+- **112** — Pause stops capture, drains the take and finishes transcription before Resume becomes available in Meetings and the status menu. Resume checks the note, permissions, source and saved take and starts a separate file. Finish leaves the recording in place. The pause control lasts for this app session only. Check permission denial, an interrupted save, cancellation and actual silence during the gap.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

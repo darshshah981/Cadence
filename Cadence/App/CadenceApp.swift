@@ -105,9 +105,16 @@ private struct CadenceMenuBarMenu: View {
         if appModel.featureFlags.granolaEnabled {
             Divider()
             if let recordingID = appModel.stoppableMeetingRecordingID {
+                if appModel.systemAudioCaptureState == .capturing {
+                    Button("Pause meeting recording") { appModel.pauseMeetingCapture(recordingID: recordingID) }
+                }
                 Button(appModel.systemAudioCaptureState == .starting ? "Cancel meeting start" : "Stop meeting recording") {
                     appModel.stopMeetingCapture(recordingID: recordingID)
                 }
+            } else if let pause = appModel.pausedMeeting, !appModel.systemAudioCaptureState.isCaptureBusy {
+                Button("Resume meeting · " + pause.source.displayName) { appModel.resumeMeetingCapture(pause) }
+                    .disabled(appModel.unsavedMeetingNoteIDs.contains(pause.noteID))
+                Button("Finish paused meeting") { appModel.finishPausedMeeting(pause) }
             }
             upcomingSection
         }

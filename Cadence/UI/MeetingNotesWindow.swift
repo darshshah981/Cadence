@@ -161,6 +161,29 @@ struct MeetingNotesView: View {
                 )
             }
 
+            if appModel.isFinishingMeetingSegment {
+                ProgressView("Finishing recording and transcript…").controlSize(.small).padding(10)
+            } else if let pause = appModel.pausedMeeting, !appModel.systemAudioCaptureState.isCaptureBusy {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Recording paused · " + pause.source.displayName, systemImage: "pause.circle")
+                    Text("Resume starts a new segment in the original note. Finish keeps the saved audio.")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                    if case .failed(let message) = appModel.systemAudioCaptureState {
+                        Text(message).foregroundStyle(FlowTheme.error)
+                    }
+                    HStack {
+                        if appModel.selectedMeetingNoteID == pause.noteID {
+                            Button("Resume") { appModel.resumeMeetingCapture(pause) }
+                                .disabled(appModel.unsavedMeetingNoteIDs.contains(pause.noteID))
+                                .accessibilityIdentifier("meeting-resume")
+                        } else {
+                            Button("Go to paused note") { appModel.selectMeetingNote(id: pause.noteID) }
+                        }
+                        Button("Finish") { appModel.finishPausedMeeting(pause) }
+                            .accessibilityIdentifier("meeting-finish-paused")
+                    }
+                }.frame(maxWidth: .infinity, alignment: .leading).padding(12)
+            }
             if let selectedNote {
                 let recordingID = appModel.stoppableMeetingRecordingID
                 let source = appModel.meetingCaptureSource
@@ -170,6 +193,10 @@ struct MeetingNotesView: View {
                     excerptPlayer: appModel.meetingExcerptPlayer,
                     permissions: appModel.permissions,
                     captureState: appModel.systemAudioCaptureState,
+                    captureBlocked: appModel.isFinishingMeetingSegment || appModel.pausedMeeting != nil,
+                    onPause: {
+                        if let recordingID { appModel.pauseMeetingCapture(recordingID: recordingID) }
+                    },
                     captureSource: appModel.meetingCaptureSource,
                     captureSession: appModel.meetingCaptureSession,
                     captureLevel: appModel.systemAudioCaptureLevel,
@@ -743,6 +770,8 @@ private struct MeetingNoteEditor: View {
     let excerptPlayer: MeetingExcerptPlayer
     let permissions: PermissionsSnapshot
     let captureState: SystemAudioCaptureState
+    let captureBlocked: Bool
+    let onPause: () -> Void
     let captureSource: MeetingCaptureSource
     let captureSession: MeetingCaptureSessionSummary?
     let captureLevel: Double
@@ -788,7 +817,7 @@ private struct MeetingNoteEditor: View {
 
                     if isBackgroundCaptureVisible {
                         backgroundCaptureBanner
-                    } else {
+                    } else if !captureBlocked || captureState.isCaptureBusy {
                         captureBar
                     }
 
@@ -1229,7 +1258,12 @@ private struct MeetingNoteEditor: View {
                 }
             }
 
-            captureSourceMenu
+            if captureState == .capturing {
+                MeetingInlineButton(title: "Pause", systemImage: "pause.fill",
+                                    accessibilityIdentifier: "meeting-pause") { onPause() }
+            } else {
+                captureSourceMenu
+            }
 
             if let captureStatusText {
                 Text(captureStatusText)

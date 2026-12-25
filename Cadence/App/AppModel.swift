@@ -356,6 +356,13 @@ final class AppModel: ObservableObject {
     private var lastTrackedCorrectionSessionID: String?
     @Published private var meetingMicrophoneCaptureActive = false
     @Published private var meetingSystemAudioCaptureActive = false
+    struct PausedMeeting: Equatable {
+        let noteID: UUID
+        let recordingID: UUID
+        let source: MeetingCaptureSource
+    }
+    @Published private(set) var pausedMeeting: PausedMeeting?
+    @Published private(set) var isFinishingMeetingSegment = false
     private var activeMeetingCaptureNoteID: UUID?
     private var activeMeetingRecordingID: UUID?
     private var activeMeetingAudioRecorder: MeetingAudioRecorder?
@@ -1810,6 +1817,7 @@ final class AppModel: ObservableObject {
             return
         }
         meetingNotes.remove(at: index)
+        if pausedMeeting?.noteID == id { pausedMeeting = nil }
         unsavedMeetingNoteIDs.remove(id)
         let remaining = meetingNotes.flatMap(\.effectiveAudioRecordings)
         let referenced = Set(remaining.map(\.fileName))
@@ -2097,7 +2105,7 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func startCalendarEventCapture(_ event: GoogleCalendarEvent, join: Bool = false) -> MeetingNote? {
-        guard isCurrentCalendarEvent(event), activeMeetingRecordingID == nil,
+        guard isCurrentCalendarEvent(event), pausedMeeting == nil, activeMeetingRecordingID == nil,
               meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
               !join || event.meetingURL.map(GoogleCalendarEvent.isMeetingLink) == true,
               let note = prepareMeetingNote(for: event) else { return nil }
@@ -2178,7 +2186,7 @@ final class AppModel: ObservableObject {
     }
 
     func setMeetingCaptureSource(_ source: MeetingCaptureSource) {
-        guard meetingCaptureSource != source, activeMeetingRecordingID == nil else { return }
+        guard pausedMeeting == nil, meetingCaptureSource != source, activeMeetingRecordingID == nil else { return }
         guard !systemAudioCaptureState.isCaptureBusy else { return }
         meetingCaptureSource = source
         defaults.set(source.rawValue, forKey: PreferenceKey.meetingCaptureSource)
@@ -2215,8 +2223,32 @@ final class AppModel: ObservableObject {
         selectedMeetingNoteID = activeMeetingCaptureNoteID
     }
 
+    func pauseMeetingCapture(recordingID: UUID) {
+        guard recordingID == stoppableMeetingRecordingID, systemAudioCaptureState == .capturing,
+              meetingCaptureStartTask == nil, let noteID = activeMeetingCaptureNoteID else { return }
+        finishMeetingCapture(pausing: PausedMeeting(noteID: noteID, recordingID: recordingID, source: meetingCaptureSource))
+    }
+
+    func finishPausedMeeting(_ pause: PausedMeeting) {
+        guard pausedMeeting == pause, !systemAudioCaptureState.isCaptureBusy else { return }
+        pausedMeeting = nil
+    }
+
+    func resumeMeetingCapture(_ pause: PausedMeeting) {
+        guard pausedMeeting == pause, pause.source == meetingCaptureSource,
+              let note = meetingNotes.first(where: { $0.id == pause.noteID }),
+              note.effectiveAudioRecordings.contains(where: { $0.id == pause.recordingID }),
+              !unsavedMeetingNoteIDs.contains(note.id), !systemAudioCaptureState.isCaptureBusy else { return }
+        selectedMeetingNoteID = note.id
+        beginMeetingSegment(resuming: pause)
+    }
+
     func startMeetingCaptureForSelectedMeeting() {
-        guard featureFlags.granolaEnabled else { return }
+        beginMeetingSegment(resuming: nil)
+    }
+
+    private func beginMeetingSegment(resuming pause: PausedMeeting?) {
+        guard featureFlags.granolaEnabled, pausedMeeting == pause else { return }
         guard meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
               activeMeetingRecordingID == nil, !systemAudioCaptureState.isCaptureBusy else { return }
         if selectedMeetingNoteID == nil {
@@ -2348,6 +2380,7 @@ final class AppModel: ObservableObject {
                     self.meetingSystemAudioCaptureActive = true
                 }
                 try Task.checkCancellation()
+                self.pausedMeeting = nil
                 self.systemAudioCaptureState = .capturing
                 self.lastError = nil
             } catch {
@@ -2416,6 +2449,10 @@ final class AppModel: ObservableObject {
     }
 
     func stopMeetingCapture() {
+        finishMeetingCapture(pausing: nil)
+    }
+
+    private func finishMeetingCapture(pausing pause: PausedMeeting?) {
         guard meetingCaptureStopTask == nil else { return }
         guard systemAudioCaptureState.isCaptureBusy ||
             activeMeetingCaptureNoteID != nil ||
@@ -2433,7 +2470,10 @@ final class AppModel: ObservableObject {
         analytics.track("meeting_capture_stopped", properties: ["source": .string(meetingCaptureSource.rawValue)])
         meetingCaptureStopTask = Task { @MainActor [weak self] in
             guard let self else { return }
-            defer { self.meetingCaptureStopTask = nil }
+            defer {
+                self.meetingCaptureStopTask = nil
+                self.isFinishingMeetingSegment = false
+            }
             await starting?.value
             guard self.activeMeetingRecordingID != nil else { return }
             let noteID = self.activeMeetingCaptureNoteID
@@ -2467,6 +2507,7 @@ final class AppModel: ObservableObject {
             if self.meetingTranscriptionService === service {
                 self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
             }
+            self.isFinishingMeetingSegment = true
             self.activeMeetingCaptureNoteID = nil
             self.activeMeetingRecordingID = nil
             self.activeMeetingAudioRecorder = nil
@@ -2504,6 +2545,13 @@ final class AppModel: ObservableObject {
                     noteID: noteID,
                     recording: recording
                 )
+                // Pause closes a whole take. The next segment gets its own
+                // recorder, permission checks, lease and timestamp origin.
+                if let pause, pause.noteID == noteID, pause.recordingID == recording.id,
+                   recording.frameCount > 0, recording.hasAudioWriteGap != true,
+                   self.meetingNotes.contains(where: { $0.id == noteID }) {
+                    self.pausedMeeting = pause
+                }
             }
         }
     }
