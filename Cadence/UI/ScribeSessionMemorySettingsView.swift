@@ -73,7 +73,7 @@ struct ScribeSessionMemorySettingsView: View {
             )
             .disabled(!appModel.scribeSessionMemoryPreferences.permitsTextEditUse)
 
-            Text("Only the reviewed Compose draft you chose is remembered after a successful Copy or confirmed Insert. It is labeled as a draft, never treated as a fact or proof of delivery, and is excluded from generation. Inspect or forget it by voice; it expires within 30 minutes. Turning this control off clears session memory for all documents.")
+            Text("Copy remembers an eligible draft after the clipboard write succeeds. After Insert, Cadence remembers the draft only when “Require original cursor” is on and the cursor reaches the expected position. Cadence can’t confirm what the editor received. These drafts stay out of generation and expire within 30 minutes. Turning this off clears session memory for all documents.")
                 .font(.system(size: 12))
                 .foregroundStyle(FlowTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)

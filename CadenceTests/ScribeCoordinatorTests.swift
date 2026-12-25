@@ -1936,8 +1936,8 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
 
-    @Test
-    func reviewedLocalDraftChoiceIsRecordedOnlyAfterCopyOrConfirmedInsert() async throws {
+    @Test(arguments: [false, true])
+    func reviewedLocalDraftChoiceRequiresCopyOrObservedProgress(progress: Bool) async throws {
         let fixture = ScribeCoordinatorFixture(
             provider: CapturingScribeProvider(resultText: "Hello, how are you?"),
             engine: StubScribeTranscriptionEngine(text: "Write a greeting.")
@@ -1951,8 +1951,9 @@ struct ScribeCoordinatorTests {
         #expect(memory.chosenDraftSelections.isEmpty)
         fixture.coordinator.noteReviewedDraftCopied()
         #expect(memory.chosenDraftSelections == [.copied])
+        fixture.context.simulatesFinalCursor = progress
         try await fixture.coordinator.insertReviewedResult()
-        #expect(memory.chosenDraftSelections == [.copied, .inserted])
+        #expect(memory.chosenDraftSelections == (progress ? [.copied, .inserted] : [.copied]))
     }
 
     @Test
@@ -6213,6 +6214,10 @@ private actor ControllableScribeEngine: TranscriptionEngine {
 
 @MainActor
 private final class StubScribeContextService: ScribeContextServing {
+    var simulatesFinalCursor = false
+    func observedInsertionProgress(for capture: ScribeContextSnapshot) -> Bool {
+        simulatesFinalCursor && !insertedTexts.isEmpty
+    }
     private let selectedText: String
     private let bundleIdentifier: String
     private let recognitionSignature: TargetRecognitionSignature?

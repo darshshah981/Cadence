@@ -2473,7 +2473,9 @@ final class ScribeCoordinator {
                 guard reached == true else { throw ScribeContextError.insertionUnconfirmed }
             }
             insertionCompleted = true
-            if source == .polished { recordReviewedDraftChoice(.inserted, result: result) }
+            if source == .polished, contextService.observedInsertionProgress(for: capture) {
+                recordReviewedDraftChoice(.inserted, result: result)
+            }
             clearContext()
             clearContent()
             state = .succeeded(requestID: result.requestID)

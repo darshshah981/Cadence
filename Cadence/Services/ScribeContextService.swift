@@ -98,6 +98,7 @@ enum ScribeCursorCopyReason {
 
 @MainActor
 protocol ScribeContextServing: AnyObject {
+    func observedInsertionProgress(for capture: ScribeContextSnapshot) -> Bool
     func cursorCopyReason(for capture: ScribeContextSnapshot) -> ScribeCursorCopyReason?
     func prepareTarget() async throws
     func validateRecordingTarget(_ capture: ScribeContextSnapshot, allowingReviewFocus: Bool) throws
@@ -115,6 +116,9 @@ protocol ScribeContextServing: AnyObject {
 }
 
 extension ScribeContextServing {
+    // Event delivery alone cannot establish cursor progress.
+    func observedInsertionProgress(for capture: ScribeContextSnapshot) -> Bool { false }
+
     func validateRecordingTarget(_ capture: ScribeContextSnapshot, allowingReviewFocus: Bool) throws {
         let valid = allowingReviewFocus
             ? try verifyTargetAllowingComposeReviewFocus(for: capture)
@@ -170,6 +174,7 @@ final class ScribeContextService: ScribeContextServing {
         let mode: CaptureMode
         let cursorPolicyID: UUID
         var cursor: DictationSelectionPin?
+        var observedFinalCursor = false
     }
 
     private var cursorPolicyID = UUID()
@@ -645,6 +650,15 @@ final class ScribeContextService: ScribeContextServing {
               frontmostProcessIdentifier() == capture.target.processIdentifier else {
             throw ScribeContextError.insertionUnconfirmed
         }
+        // Record only the outcome of the existing opt-in cursor check. No
+        // editor text or cursor coordinates enter session memory.
+        activeCaptures[capture.id]?.observedFinalCursor = cursor != nil && !text.isEmpty
+    }
+
+    func observedInsertionProgress(for capture: ScribeContextSnapshot) -> Bool {
+        guard let active = activeCaptures[capture.id], active.verificationToken == capture.verificationToken,
+              active.cursorPolicyID == cursorPolicyID, active.cursor != nil else { return false }
+        return active.observedFinalCursor
     }
 
     private func reservePosting(for capture: ScribeContextSnapshot) throws {
