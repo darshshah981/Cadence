@@ -130,9 +130,9 @@ A confirmed write checks document selection again after loading the stored recor
 
 The [document memory probe](../tools/ComposeDocumentMemoryProbe/README.md) deliberately compiled both arms for the tentative pilot. The first passed and the local model declined the second. The later first-attempt run omitted that second arm. Neither observation establishes how the current retry instruction performs. Keep the saved-fact prompt separate and compare it with the same facts and speech before changing defaults.
 
-## Remaining work by checklist section
+## Historical handoff before the integrated pass
 
-All integrated runtime results for this candidate are **NOT RUN**. The source rows above identify what changed. The following map keeps earlier observations separate from the next decision.
+At this handoff, integrated checks had yet to run. The table records the decisions as they stood then. For later results, see the [full hosted and interface checks](cadence-verification.md#item-041), [controlled editor rerun](cadence-verification.md#item-075) and [current checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md).
 
 | Sections | Current source and historical evidence | Decision still open |
 | --- | --- | --- |
@@ -269,7 +269,7 @@ nice -n 15 bash tools/ComposeHeadless/run.sh --no-parallel \
 
 ## Release decision and recovery
 
-Keep this branch in development. The [most recent recorded desktop run](../tools/ComposeHeadless/README.md)
+This historical decision remains a development hold. The [desktop run at that revision](../tools/ComposeHeadless/README.md)
 passed 13 of 18 cases. Two runs required intervention, one value mismatched,
 the foreground app changed unexpectedly once and one host identity changed.
 A separate TextEdit trial delivered only a prefix before a successful retry.

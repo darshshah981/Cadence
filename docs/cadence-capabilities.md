@@ -1,12 +1,27 @@
 # Cadence platform and editor capabilities
 
-This inventory covers local main through `c35718c8`. The [unsigned Debug build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Later Calendar, inspector and verification-tool changes remain uncompiled. No runtime or release result covers this candidate. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This inventory maps the macOS source inspected at `bef56fcd`. It describes available entry points and the conditions for using them. The [verification record](cadence-verification.md) identifies what ran, on which revision, and with which limitations. The [earlier 13-of-18 desktop result](../tools/ComposeHeadless/README.md) and the later [18-of-18 controlled run](cadence-verification.md#item-075) remain separate. Neither certifies a third-party editor. The installed Developer ID release has its own source revision.
+
+## Availability at a glance
+
+| Status | Capability | What changes availability |
+| --- | --- | --- |
+| Default-on | Dictation, menu and shortcut surfaces, capture and recovery, model setup, dictionary and text shortcuts, local settings and History controls | Speech requires an installed model and microphone permission. Insertion needs a suitable target and system access. History retention, clipboard output and shortcut choices follow user preferences. |
+| Default-on | Compose entry points, words-only capture, review, manual edits, comparison, version controls, retry, recovery and original-words fallback | Compose can be disabled. Actual generation needs a ready writing route. The local Apple route requires eligible hardware, OS and system model. Review, retry and replacement actions also depend on the current request. |
+| Opt-in | Saved writing providers, connection and model discovery, project styles, app profiles, writing preferences, clipboard actions, original-cursor enforcement, optional capture aids and analytics | Configuration or a specific user action is required. An app profile supplies style. It gives no permission to read that app. Disabling Compose preserves the separate Privacy removal path. |
+| Experimental, off | Selected text, window recognition and screen review | Compose and the context gate must both be enabled. OS access, a supported surface and the relevant per-action approvals remain necessary. A screen review is local and copy-only. |
+| Experimental, off | Document adapters, session facts, chosen drafts, saved facts, corrections, fact review, exclusion and paused draft recovery | Context is the parent of the memory and adapter gates. Persistent memory requires both gates and its own switch. TextEdit must supply verified document identity. Retention and local writing use have separate approvals. |
+| Experimental, off | Meetings, local playback, speaker edits, transcript comparison, search, recaps, citations, follow-ups, reports, recording recovery and Calendar | The Meetings gate is independent of Compose. Calendar uses its own account and authorization. Recording has separate permission checks. Joining and recording are distinct actions. |
+| Fixture-only | Synthetic setup, settings, History, review, listening, generation, errors and recovery screens, simulated editors, controlled speech and writing probes | Debug launch fixtures use disposable state. Standalone tools and the MLX comparison are development aids. Passing a fixture does not make the corresponding live service available. |
+| Unavailable | Non-macOS clients, certified conversation or code-editor identity, project-wide memory, generalized cloud screen or fact access, auto-send, a selectable bundled Llama or Muse model | These capabilities have no supported production route in this repository. A generic editable field may still accept reviewed text. |
+
+The [feature resolver](../Cadence/Models/CadenceFeatureFlags.swift) sets the parent gates. [Adaptive reader validity](../Cadence/Services/AdaptiveScribeFeatureGates.swift) can further restrict writes when a local configuration is unreadable. [Debug fixture definitions](../Cadence/App/ScribeLaunchFixtures.swift) and [release isolation checks](../CadenceTests/ReleaseFixtureIsolationTests.swift) separate synthetic launch states from product capabilities. The tables below describe each entry point and the fallback when evidence is missing.
 
 ## Changes since the source audit
 
 - **Delivery and recovery.** The tray and History distinguish completed copies from failed attempts. A partial or uncertain insertion keeps its warning. Recent Transcripts offers a separate unsent suffix where a boundary is known. A copy confirmation says nothing about text in another app.
 - **Writing and meetings.** Direct drafts and revisions check recognized recipients, dates, approvals and references. Meeting answers rank the same passages they display and use consistent source ranges. People still need to review ambiguous claims.
-- **Calendar and source review.** Reminder titles are off by default and can be enabled for the current session in Calendar context. The Compose facts inspector requests focus on Keep my drafts when multiple versions are at risk. These changes followed the build.
+- **Calendar and source review.** Reminder titles are off by default and can be enabled for the current session in Calendar context. The Compose facts inspector requests focus on Keep my drafts when multiple versions are at risk. The original build preceded these changes.
 - **Desktop evidence.** The [controlled insertion suite](../tools/ComposeTestHost/README.md#opt-in-production-integration-harness) now requests a separately identified fixture for the cross-app case. It still requires an available desktop. No controlled fixture can certify an external editor.
 
 - Temporary recovery checks the displayed boundary before copying. Compose retires stale shortcut registrations, checks the rendered review revision and keeps uncertain drafts open after copying. Editor delivery still requires independent readback.
@@ -15,7 +30,7 @@ This inventory covers local main through `c35718c8`. The [unsigned Debug build](
 
 Recognition now closes the audio buffer before finalization waits for the model. Optional Compose pause detection measures fixed windows of recorded audio. A pause never authorizes splicing separate results into the delivered text. Refreshing a TextEdit selection retires prior capture permission. Recognized Slack tone and length edits check supplied mentions, channel references, links and code in order. The extra checks can reject an edit if a model reformats a reference.
 
-The [product review ledger](cadence-product-ledger.md) covers all 32 open product criteria. The latest changes recheck copy permissions and recovery versions, preserve whitespace-only endings and warn about possible partial typing if selection access changes. Editors that expose accessibility parents from another process may no longer support automatic capture.
+The [product review ledger](cadence-product-ledger.md) tracks the 32 product criteria from the handoff and the follow-up findings. The latest changes recheck copy permissions and recovery versions, preserve whitespace-only endings and warn about possible partial typing if selection access changes. Editors that expose accessibility parents from another process may no longer support automatic capture.
 
 Meeting search now offers cancellation and filters ambiguous sources before ranking. It uses keyword overlap, so inspect the source before treating a result as a decision. Unknown nested meeting fields defer editing and restoration. Counted list requests with supplied material reject prose-only output. These stricter checks may reject some otherwise useful drafts.
 
@@ -23,7 +38,7 @@ The [third source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#thir
 
 This pass also extends writing rules to revisions and selected text, checks numeric details in meeting answers and clears the local installation identifier on analytics opt-out. Shortcut timing and preview agreement are local diagnostics. No live field hints were enabled.
 
-The [second source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#second-source-pass-from-54497a76) covers the remaining 32 partial product items. These changes await verification.
+The [second source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#second-source-pass-from-54497a76) covers the 32 product items that were partial at that checkpoint. See the verification record for later results.
 
 - If Compose cannot identify the original field, return to the editor yourself or use Copy. Cadence will not bring that app forward on process identity alone. Copy stops if the reviewed version or clipboard ownership changes during staging.
 - Meetings searches current passages across segment boundaries. Markdown flags saved recaps that differ from a fresh local summary. Follow-up email generation uses the current projection when the saved one differs.
@@ -71,7 +86,7 @@ Saved writing providers remain visible after disabling. Users can explicitly rea
 | Ask notes and reports | Experimental Meetings workspace. Local keyword ranking over current notes and transcript passages. The global view also searches titles. Up to eight results across notes and four within a note. | No generative question answering or speaker identification. A match is an excerpt. Explicit English labels drive action and decision extraction. A transcript time can cover an entire recording. |
 | Calendar | Experimental Meetings workspace. Separately configured desktop OAuth. Join, Start recording and Join and record are distinct menu actions. | Offline use requires a matching unexpired cache. New sign-ins use a fresh scope. HTTPS meeting detection recognizes Meet, Zoom and Teams hosts. Sign-in and refresh require network access. |
 | Diagnostics | Local timing rows report stage counts. Optional analytics are separate. Separate rows cover the meter request and the first live waveform drawing by Cadence. Display timing still needs observation. | No performance claim from source. Timing samples lack draft text and audio. Provider event categories alone cannot establish a specific model or payload. |
-| Other platforms and experiments | This repository targets native macOS. Prior universal binaries do not certify the new source on either architecture. | No shipped Windows, Linux, browser extension or mobile client here. The MLX Llama comparison, simulated editors, fixture screens and evaluation tools are development work. Muse editor evidence does not establish a packaged Muse model. |
+| Other platforms and experiments | This repository targets native macOS. Building both slices establishes compilation. Runtime evidence in this pass is from Apple silicon. | No shipped Windows, Linux, browser extension or mobile client here. The MLX Llama comparison, simulated editors, fixture screens and evaluation tools are development work. Muse editor evidence does not establish a packaged Muse model. |
 
 ## Reading older roadmaps
 

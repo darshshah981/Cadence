@@ -127,3 +127,8 @@ The Debug service host no longer starts the production model, global listeners o
 ### Spoken punctuation and saved facts
 
 An offline Base English transcription of the synthetic pilot request preserved the intended words but joined clauses with commas. The former parser required periods, so the approved local sentence was bypassed. It also rejected a period after the wake word. The correction grammar now accepts those clause boundaries only for the complete bounded instruction, and the standalone recovery command accepts the observed period. Tests for recognition variants, quotations, additional actions, mismatched roles and conflicting days passed. The separate signed TextEdit voice run recovered the paused draft with two recognized clips and one provider dispatch. The initial update used the prepared local sentence. This result does not grade unconstrained model writing.
+
+## Capability inventory
+
+<a name="item-036"></a>
+**036 · Mapped at `bef56fcd`.** The [capability map](cadence-capabilities.md#availability-at-a-glance) groups the detailed feature and editor rows by default availability, opt-in setup, preview gates, Debug fixtures and unavailable routes. The source review traced the parent switches in `CadenceFeatureFlags`, configuration validity, menu and settings entry points, and the separate Debug fixture definitions. `CadenceFeatureFlagTests`, `AdaptiveScribeFeatureGateTests` and `ReleaseFixtureIsolationTests` passed on the integrated native run at `26db9399`. The later Debug entry and appearance changes require a fresh build. This criterion is the inventory. Live editor support and distribution remain separate decisions.

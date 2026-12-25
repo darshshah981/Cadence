@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**105 of 254 checked. 149 remain open.** Of the original 169, 20 now have direct evidence for the stated criterion.
+**106 of 254 checked. 148 remain open.** Of the original 169, 21 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 79 | 24 | 0 | **103** |
-| Evidence, review and release | 3 | 22 | 21 | **46** |
-| **Total** | 82 | 46 | 21 | **149** |
+| Evidence, review and release | 3 | 21 | 21 | **45** |
+| **Total** | 82 | 45 | 21 | **148** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -189,6 +189,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **041, 121–125, 151** — Verified the requested rendered light and dark appearance on the sampled review panels, scrolled the app profiles pane, checked 72 palette pairs and passed seven keyboard cases. The Debug service host avoids production listeners and eager model loading. Full interface and accessibility coverage remains open.
 
 - **046, 048, 054** — Real Base English recognition joined the corrected date clauses with commas and sometimes placed a period after the wake word. The revised bounded grammar and a signed voice recovery passed. The full app menu and relaunch checks are separate.
+
+- **036** — Mapped default, opt-in, experimental, fixture-only and unavailable paths in the [capability inventory](../../cadence-capabilities.md#availability-at-a-glance). The earlier 13-of-18 desktop result now points to the separate controlled rerun.
 
 ## Astra handoff
 
@@ -406,7 +408,7 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 - [x] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
 - [x] <a name="task-034"></a>**[034 · Verified](../../cadence-verification.md#item-034)** · evidence — Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
 - [ ] <a name="task-035"></a>**[035 · Partially implemented](../../cadence-source-audit.md#item-035)** · evidence — Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
-- [ ] <a name="task-036"></a>**[036 · Partially implemented](../../cadence-source-audit.md#item-036)** · evidence — Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
+- [x] <a name="task-036"></a>**[036 · Verified](../../cadence-verification.md#item-036)** · evidence — Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
 - [x] Reconcile older roadmap claims with current source and observed behavior. The [U1–U18 review](../../compose-current-status.md) identifies missing entry points, superseded observations and unverified claims. Live certification remains open.
 - [ ] <a name="task-037"></a>**[037 · Partially implemented](../../cadence-source-audit.md#item-037)** · evidence — Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
 - [ ] <a name="task-038"></a>**[038 · Partially implemented](../../cadence-source-audit.md#item-038)** · product — Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.

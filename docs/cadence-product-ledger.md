@@ -461,3 +461,9 @@ Checked the rendered theme, corrected contrast and action padding, isolated serv
 **046, 048, 054.** A real offline transcription kept the intended words but replaced sentence boundaries with commas. The saved-fact correction path missed the request. A period after the wake word also broke standalone recovery.
 
 Accepted those narrow punctuation variants, kept the complete utterance anchored and added rejection controls. The grammar tests and a signed process-level TextEdit voice recovery passed. The current development candidate still needs a full integrated replay.
+
+## Review 65
+
+**036, 042, 075.** The capability inventory still presented the original 13-of-18 desktop result as current and conflated availability with the outcome of a build.
+
+Mapped the parent switches and permissions to each family of entry points, preserved the original failures as history and linked to the integrated results. External editor certification and installed-release parity remain open.
