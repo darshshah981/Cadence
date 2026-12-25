@@ -120,6 +120,11 @@ struct MeetingFinalPassChallenge: Identifiable, Equatable, Sendable {
 }
 
 struct MeetingAudioRecordingMetadata: Codable, Equatable, Identifiable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case id, fileName, source, createdAt, duration, frameCount, sampleRate, speechDetected, speechFrameCount
+        case peakLevel, state, hasAudioWriteGap, keptLiveDraft, sourceIsUnknown
+    }
+
     var id: UUID
     var fileName: String
     var source: MeetingCaptureSource
@@ -805,6 +810,10 @@ enum TranscriptSpeaker: String, Codable, Sendable {
 /// derived from the audio source, while a `MeetingSpeakerIdentity` is a
 /// user-assigned (or user-corrected) person the user can rename, merge, or split.
 struct MeetingSpeakerIdentity: Codable, Equatable, Identifiable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case id, displayName
+    }
+
     var id: UUID
     var displayName: String
 
@@ -815,6 +824,11 @@ struct MeetingSpeakerIdentity: Codable, Equatable, Identifiable, Sendable {
 }
 
 struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case id, text, startTime, endTime, speaker, captureSource, createdAt, origin
+        case recordingID, speakerID, audioWindows
+    }
+
     var id: UUID
     var text: String {
         didSet {
@@ -908,6 +922,10 @@ struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
 }
 
 struct MeetingSummary: Codable, Equatable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case overview, decisions, actionItems, openQuestions, followUpDraft, generatedAt
+    }
+
     var overview: String
     var decisions: [String]
     var actionItems: [MeetingActionItem]
@@ -954,6 +972,10 @@ struct MeetingSummaryConfiguration: Codable, Equatable, Sendable {
 }
 
 struct MeetingActionItem: Codable, Equatable, Identifiable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case id, text, owner, dueDate, isComplete
+    }
+
     var id: UUID
     var text: String
     var owner: String?

@@ -640,6 +640,10 @@ struct AudioCaptureSessionMetrics: Sendable {
 /// Offsets refer to cleaned transcript text. No parallel copy of the transcript
 /// or audio is retained. Times bound decoder input, not individual words.
 struct TranscriptAudioWindow: Codable, Equatable, Sendable {
+    enum CodingKeys: String, CodingKey {
+        case startUTF8, endUTF8, startTime, endTime
+    }
+
     let startUTF8: Int
     let endUTF8: Int
     let startTime: TimeInterval

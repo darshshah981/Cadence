@@ -218,19 +218,52 @@ final class MeetingStore {
             init?(intValue: Int) { return nil }
         }
 
+        // Use the same keys as the actual encoders. A successful decode
+        // alone would silently drop additions made by a newer client.
+        private struct KnownObject<Keys: CodingKey>: Decodable {
+            init(from decoder: Decoder) throws {
+                let fields = try decoder.container(keyedBy: Key.self)
+                for key in fields.allKeys {
+                    guard Keys(stringValue: key.stringValue) != nil else {
+                        throw MeetingStoreError.incompatibleNote
+                    }
+                    switch key.stringValue {
+                    case "audioWindows":
+                        _ = try fields.decodeIfPresent([KnownObject<TranscriptAudioWindow.CodingKeys>].self, forKey: key)
+                    case "actionItems":
+                        _ = try fields.decodeIfPresent([KnownObject<MeetingActionItem.CodingKeys>].self, forKey: key)
+                    default: break
+                    }
+                }
+            }
+        }
+
+        private static func inspectChildren(_ header: KeyedDecodingContainer<MeetingNote.CodingKeys>) throws {
+            typealias Segment = KnownObject<TranscriptSegment.CodingKeys>
+            _ = try header.decodeIfPresent([Segment].self, forKey: .transcriptSegments)
+            _ = try header.decodeIfPresent([String: [Segment]].self, forKey: .retainedLiveDraftByRecording)
+            _ = try header.decodeIfPresent(KnownObject<MeetingSummary.CodingKeys>.self, forKey: .summary)
+            _ = try header.decodeIfPresent([KnownObject<MeetingAudioRecordingMetadata.CodingKeys>].self, forKey: .audioRecordings)
+            _ = try header.decodeIfPresent([KnownObject<MeetingSpeakerIdentity.CodingKeys>].self, forKey: .speakers)
+        }
+
         let hasKnownFields: Bool
         let hasSupportedVersion: Bool
 
         init(from decoder: Decoder) throws {
             let fields = try decoder.container(keyedBy: Key.self)
-            hasKnownFields = fields.allKeys.allSatisfy { MeetingNote.CodingKeys(rawValue: $0.stringValue) != nil }
+            let knownRoot = fields.allKeys.allSatisfy { MeetingNote.CodingKeys(rawValue: $0.stringValue) != nil }
             let header = try decoder.container(keyedBy: MeetingNote.CodingKeys.self)
+            let supported: Bool
             if header.contains(.schemaVersion) {
                 let version = try? header.decode(Int.self, forKey: .schemaVersion)
-                hasSupportedVersion = version.map { (0...MeetingNote.currentSchemaVersion).contains($0) } ?? false
+                supported = version.map { (0...MeetingNote.currentSchemaVersion).contains($0) } ?? false
             } else {
-                hasSupportedVersion = true
+                supported = true
             }
+            hasSupportedVersion = supported
+            // Unknown children are deferred in place, never quarantined.
+            hasKnownFields = supported && knownRoot && (try? Self.inspectChildren(header)) != nil
         }
     }
 

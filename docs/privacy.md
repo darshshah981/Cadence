@@ -16,6 +16,12 @@ Cadence requests local weights during ordinary preparation and checks the tokeni
 
 ## Meeting playback and recovered files
 
+Before editing a meeting or restoring a staged save, Cadence checks the JSON
+keys in the note, recordings, speakers, transcript segments, retained drafts,
+audio windows, summary and action items. Unknown keys defer the file in place
+so an older encoder cannot silently discard them. This check does not encrypt
+the files or provide a backup.
+
 Citation playback reads a local recording window that can include nearby voices. Anyone who can hear the selected output may hear that speech. Stop playback before changing devices. Cadence requests a stop on audio engine reconfiguration, and the timing of that stop remains unverified.
 
 When a live draft is retained for comparison, its text and speaker labels remain in the meeting note. Choosing a version can remove the alternative after saving. The note can record that you deliberately kept the draft or that a newly relinked recording has no known capture source.
