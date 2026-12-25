@@ -485,3 +485,9 @@ Added consent-gated three-process workflows for menu recovery, spoken recovery a
 **049–050, 123–125.** The source inspector implied that generation always ran and marked corrections without identifying original facts. A passing coordinator alone did not establish what was visible before a destructive regeneration.
 
 Clarified the local document scope and displayed the provenance and expiration for each source. A signed inspector fixture exercised Keep, Escape, selection reset and explicit confirmation. The independent three-process speech route passed shortening, comparison, exact Undo and exclusion without deleting the saved record. The verification record preserves the runner warnings and the split between fixture and production checks.
+
+## Review 69
+
+**041, 051, 166–167.** The handoff split current results, original scope and outstanding actions across the checklist, source audit and repair history. Several earlier reports also referred to a different installed app.
+
+Added the [169-item ledger](cadence-169-ledger.md) and a read-only reconciliation command, `python3 -B scripts/check_cadence_ledger.py`. It matched 115 product rows and 54 evidence rows. The link pass found 386 distinct local targets and the negative checks rejected four damaged samples. Recorded the latest universal build and the distinct installed revision. Kept the interrupted menu rerun and the remaining release gates open.

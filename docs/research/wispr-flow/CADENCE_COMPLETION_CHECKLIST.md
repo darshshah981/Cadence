@@ -6,15 +6,17 @@
 
 ## Current open work
 
+[Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement.
+
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**117 of 254 checked. 137 remain open.** Of the original 169, 32 now have direct evidence for the stated criterion.
+**119 of 254 checked. 135 remain open.** Of the original 169, 34 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 68 | 24 | 0 | **92** |
-| Evidence, review and release | 3 | 21 | 21 | **45** |
-| **Total** | 71 | 45 | 21 | **137** |
+| Evidence, review and release | 3 | 19 | 21 | **43** |
+| **Total** | 71 | 43 | 21 | **135** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -197,6 +199,10 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **044–047, 052–053, 056–057, 060** — The signed workflow used real TextEdit windows, synthetic on-device speech, three process lifetimes and an isolated encrypted store. It checked consent, prompt isolation, interruption, cross-document refusal and both deletion scopes. Hosted deadline and correction-lineage checks also passed. The probe uses a temporary key and is separate from an installed-app relaunch.
 
 - **049–050** — Passed the signed inspector check, the spoken refinement and exclusion workflow, and 369 focused native cases. The inspector now distinguishes original and corrected facts. Compare and Undo matched the exact reviewed bytes.
+
+- **167** — Recorded the clean 67c3450b universal builds, signed Debug launch, 1,655 native passes with one independent editor skip, and signed audio smoke. The installed Developer ID app was still aed7e29a. The new source has not been installed, notarized or distributed.
+
+- **166** — Joined all 169 original IDs to their source mappings, findings, evidence and remaining work. The [ledger check](../../../scripts/check_cadence_ledger.py) detects missing IDs, misdirected evidence, stale totals and incomplete rows.
 
 ## Astra handoff
 
@@ -604,8 +610,8 @@ The repository requires these before declaring the corresponding public release 
 ## 12 · Close the goal
 
 - [ ] <a name="task-165"></a>**[165 · Partially implemented](../../cadence-source-audit.md#item-165)** · evidence — Publish a concise before-and-after demonstration, benchmark instructions, reviewable change summary, supported-feature matrix and outstanding limitations.
-- [ ] <a name="task-166"></a>**[166 · Partially implemented](../../cadence-source-audit.md#item-166)** · evidence — Link each original requirement to its implementation, observed result and evidence. Review every unresolved failure and every unrun item.
-- [ ] <a name="task-167"></a>**[167 · Partially implemented](../../cadence-source-audit.md#item-167)** · evidence — Distinguish built, installed, verified on a signed Mac, notarized and distributed. Name the tested commit and any different installed version.
+- [x] <a name="task-166"></a>**[166 · Verified](../../cadence-verification.md#item-166)** · evidence — Link each original requirement to its implementation, observed result and evidence. Review every unresolved failure and every unrun item.
+- [x] <a name="task-167"></a>**[167 · Verified](../../cadence-verification.md#item-167)** · evidence — Distinguish built, installed, verified on a signed Mac, notarized and distributed. Name the tested commit and any different installed version.
 - [ ] <a name="task-168"></a>**[168 · Partially implemented](../../cadence-source-audit.md#item-168)** · evidence — Keep incomplete experiments disabled. Document the next experiment for every missed target. Do not claim completion on the strength of isolated source checks.
 - [ ] <a name="task-169"></a>**[169 · Not started](../../cadence-source-audit.md#item-169)** · evidence — Record a final product decision and a separate release decision. Keep the goal open where required evidence remains missing.
 
