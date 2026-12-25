@@ -1928,8 +1928,10 @@ final class AppModel: ObservableObject {
     }
 
     func copyGoogleOAuthRedirectURI() {
-        NSPasteboard.general.clearContents()
-        NSPasteboard.general.setString(googleOAuthRedirectURI, forType: .string)
+        guard SystemTextPasteboardWriter().replaceContents(with: googleOAuthRedirectURI) else {
+            lastError = "Could not copy the redirect address. Try copying it again."
+            return
+        }
         analytics.track("google_oauth_redirect_uri_copied")
     }
 

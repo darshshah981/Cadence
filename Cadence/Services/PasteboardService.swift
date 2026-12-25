@@ -6,10 +6,22 @@ protocol TextPasteboardWriting {
     func replaceContents(with text: String) -> Bool
 }
 
+enum PasteboardWriteOutcome: Equatable {
+    case copied, ownershipChanged, failed
+}
+
 @MainActor
 protocol DictationPasteboardWriting: TextPasteboardWriting {
     // Metadata only. Automatic backup never reads the prior clipboard payload.
     var changeCount: Int { get }
+    func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome
+}
+
+extension DictationPasteboardWriting {
+    func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome {
+        guard changeCount == generation else { return .ownershipChanged }
+        return replaceContents(with: text) ? .copied : .failed
+    }
 }
 
 @MainActor
@@ -18,10 +30,21 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
 
     @discardableResult
     func replaceContents(with text: String) -> Bool {
-        guard !text.isEmpty else { return false }
+        replaceContents(with: text, ifUnchangedSince: changeCount) == .copied
+    }
+
+    func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome {
+        guard !text.isEmpty else { return .failed }
         let pasteboard = NSPasteboard.general
-        pasteboard.clearContents()
-        return pasteboard.setString(text, forType: .string)
+        guard pasteboard.changeCount == generation else { return .ownershipChanged }
+        // Stage the item before relinquishing the existing clipboard. Never
+        // read or replay another application's payload as a recovery action.
+        let item = NSPasteboardItem()
+        guard item.setString(text, forType: .string) else { return .failed }
+        guard pasteboard.changeCount == generation else { return .ownershipChanged }
+        let claimed = pasteboard.clearContents()
+        guard pasteboard.changeCount == claimed else { return .ownershipChanged }
+        return pasteboard.writeObjects([item]) ? .copied : .failed
     }
 }
 

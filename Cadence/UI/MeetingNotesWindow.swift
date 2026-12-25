@@ -2615,9 +2615,8 @@ private struct MeetingFollowUpPanel: View {
                             feedback = "Source changed. Nothing copied."
                             return
                         }
-                        let board = NSPasteboard.general
-                        board.clearContents()
-                        feedback = board.setString(verified, forType: .string) ? "Draft copied." : "Copy failed."
+                        feedback = SystemTextPasteboardWriter().replaceContents(with: verified)
+                            ? "Draft copied." : "Copy failed. Check the clipboard before trying again."
                     }
                 }
                 if let feedback { Text(feedback).font(.caption) }

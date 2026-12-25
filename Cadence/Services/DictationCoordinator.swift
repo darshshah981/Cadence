@@ -815,11 +815,11 @@ final class DictationCoordinator {
                 if !insertionText.isEmpty && (copiesToClipboard || targetAssessment?.needsClipboardBackup == true) {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
-                    guard clipboardGenerationAtStart == pasteboardWriter.changeCount else {
-                        throw CadenceError.clipboardChanged
-                    }
-                    guard pasteboardWriter.replaceContents(with: insertionText) else {
-                        throw CadenceError.clipboardWriteFailed
+                    guard let clipboardGenerationAtStart else { throw CadenceError.clipboardChanged }
+                    switch pasteboardWriter.replaceContents(with: insertionText, ifUnchangedSince: clipboardGenerationAtStart) {
+                    case .copied: break
+                    case .ownershipChanged: throw CadenceError.clipboardChanged
+                    case .failed: throw CadenceError.clipboardWriteFailed
                     }
                     // A synchronous pasteboard transaction can outlive the
                     // original focus. Never carry its earlier check into typing.
