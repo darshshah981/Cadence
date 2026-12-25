@@ -52,24 +52,58 @@ struct MeetingEvidence {
 
     let blocks: [TranscriptSegment]
     let entries: [Entry]
-    // Index original IDs before collapsing overlapping duplicate text.
-    // An ambiguous record can contribute to a recap but cannot be cited.
-    let uniqueSourceIndices: [UUID: Int]
+    // Only IDs unique in the original transcript can identify a displayed
+    // block. An overlapping live fragment may extend its time range.
+    let uniqueBlockIndices: [UUID: Int]
+
+    private init(blocks: [TranscriptSegment], entries: [Entry], indices: [UUID: Int]) {
+        self.blocks = blocks
+        self.entries = entries
+        uniqueBlockIndices = indices
+    }
 
     init(note: MeetingNote) {
-        var result = Self.entries(in: note.userNotes, segmentID: nil)
+        self = Self.collect(note: note, checkpoint: {})
+    }
+
+    static func forSearch(in note: MeetingNote) -> Self? {
+        try? collect(note: note) { try Task.checkCancellation() }
+    }
+
+    private static func collect(note: MeetingNote, checkpoint: () throws -> Void) rethrows -> Self {
+        try checkpoint()
+        var result = try entries(in: note.userNotes, segmentID: nil, checkpoint: checkpoint)
         var indices = [UUID: Int]()
         var ambiguous = Set<UUID>()
-        let collapsed = TranscriptSegment.collapsed(note.transcriptSegments) { index, id in
+        let collapsed = try TranscriptSegment.collapsed(note.transcriptSegments) { index, id in
+            try checkpoint()
             if indices.updateValue(index, forKey: id) != nil { ambiguous.insert(id) }
         }
-        for id in ambiguous { indices.removeValue(forKey: id) }
-        uniqueSourceIndices = indices
-        blocks = collapsed
-        for segment in collapsed {
-            result.append(contentsOf: Self.entries(in: segment.text, segmentID: segment.id))
+        indices.removeAll(keepingCapacity: true)
+        for (index, segment) in collapsed.enumerated() {
+            try checkpoint()
+            if !ambiguous.contains(segment.id) { indices[segment.id] = index }
+            result.append(contentsOf: try entries(in: segment.text, segmentID: segment.id, checkpoint: checkpoint))
         }
-        entries = result
+        try checkpoint()
+        return Self(blocks: collapsed, entries: result, indices: indices)
+    }
+
+    func blockLabel(for id: UUID, in note: MeetingNote) -> String? {
+        guard let index = uniqueBlockIndices[id] else { return nil }
+        let block = blocks[index]
+        let timing = MeetingFollowUpSource.reference(for: block, in: note, blockNumber: index + 1)
+        let speaker = MeetingFollowUpSource.speakerName(for: block, in: note)
+        let attribution = speaker.map { "labeled " + $0 } ?? "speaker unconfirmed"
+        if let timing { return timing + " · " + attribution }
+        var fallback = "Transcript block \(index + 1)"
+        if let recordingID = block.recordingID { fallback += " · " + Self.recordingLabel(recordingID, in: note) }
+        return fallback + " · timing unavailable · " + attribution
+    }
+
+    func citation(for entry: Entry, in note: MeetingNote) -> String? {
+        guard let id = entry.segmentID else { return "Notes · " + entry.lineLabel }
+        return blockLabel(for: id, in: note).map { $0 + " · " + entry.lineLabel }
     }
 
     private static let labels: [(String, Kind)] = [
@@ -78,23 +112,35 @@ struct MeetingEvidence {
         ("question:", .question), ("open question:", .question)
     ]
 
-    private static func entries(in text: String, segmentID: UUID?) -> [Entry] {
+    private static func entries(
+        in text: String, segmentID: UUID?, checkpoint: () throws -> Void
+    ) rethrows -> [Entry] {
         var result = [Entry]()
-        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        let lines = try text.split(omittingEmptySubsequences: false) { character in
+            if character.isNewline { try checkpoint() }
+            return character.isNewline
+        }
         for (offset, line) in lines.enumerated() {
+            try checkpoint()
             let number = offset + 1
-            // A period can introduce a qualification. Keep it with its
-            // marked statement until a new explicit label begins.
-            var parts = [String]()
-            for piece in String(line).components(separatedBy: ". ") {
-                let lower = piece.trimmingCharacters(in: .whitespaces).lowercased()
-                if parts.isEmpty || labels.contains(where: { lower.hasPrefix($0.0) }) {
-                    parts.append(piece)
-                } else {
-                    parts[parts.count - 1] += ". " + piece
-                }
+            // Keep qualifiers and terminating punctuation. Split only when
+            // the next sentence starts an explicit marker on this same line.
+            var parts = [Substring]()
+            var start = line.startIndex
+            var scan = start
+            while let punctuation = line[scan...].firstIndex(where: { ".!?。！？؟".contains($0) }) {
+                try checkpoint()
+                scan = line.index(after: punctuation)
+                guard scan < line.endIndex, line[scan].isWhitespace else { continue }
+                let tail = line[scan...].drop(while: \.isWhitespace)
+                guard labels.contains(where: { tail.prefix($0.0.count).lowercased() == $0.0 }) else { continue }
+                parts.append(line[start..<scan])
+                start = tail.startIndex
+                scan = start
             }
+            parts.append(line[start...])
             for (position, part) in parts.enumerated() {
+                try checkpoint()
                 let quote = part.trimmingCharacters(in: .whitespaces)
                 guard !quote.isEmpty else { continue }
                 let lower = quote.lowercased()
@@ -246,7 +292,7 @@ struct MeetingEvidence {
         var best = [(entry: Entry, score: Int)]()
         for entry in entries {
             if Task.isCancelled { return [] }
-            if let id = entry.segmentID, uniqueSourceIndices[id] == nil { continue }
+            if let id = entry.segmentID, uniqueBlockIndices[id] == nil { continue }
             guard let score = parsed.score(entry) else { continue }
             let index = best.firstIndex { $0.score < score } ?? best.count
             guard index < 4 else { continue }
@@ -297,31 +343,16 @@ struct MeetingRecapSources {
     init?(summary: MeetingSummary, note: MeetingNote) {
         let evidence = MeetingEvidence(note: note)
         guard summary.reflects(note, evidence: evidence) else { return nil }
-        var blocks = [UUID: (number: Int, segment: TranscriptSegment)]()
-        for (index, block) in evidence.blocks.enumerated() where evidence.uniqueSourceIndices[block.id] != nil {
-            blocks[block.id] = (index + 1, block)
-        }
         var labels = [UUID: String]()
         func resolve(_ entry: MeetingEvidence.Entry) -> Citation {
-            let span = entry.lineLabel
             guard let id = entry.segmentID else {
-                return Citation(label: "Notes · \(span)", original: entry.sourceLines)
+                return Citation(label: "Notes · " + entry.lineLabel, original: entry.sourceLines)
             }
-            guard let block = blocks[id] else {
+            guard let label = labels[id] ?? evidence.blockLabel(for: id, in: note) else {
                 return Citation(label: "Source ambiguous", original: nil)
             }
-            let label: String
-            if let existing = labels[id] {
-                label = existing
-            } else {
-                let timing = MeetingFollowUpSource.reference(for: block.segment, in: note, blockNumber: block.number)
-                let speaker = MeetingFollowUpSource.speakerName(for: block.segment, in: note)
-                let attribution = speaker.map { "labeled " + $0 } ?? "speaker unconfirmed"
-                let fallback = "Transcript block \(block.number) · timing unavailable"
-                label = (timing ?? fallback) + " · " + attribution
-                labels[id] = label
-            }
-            return Citation(label: label + " · " + span, original: entry.sourceLines)
+            labels[id] = label
+            return Citation(label: label + " · " + entry.lineLabel, original: entry.sourceLines)
         }
         overview = evidence.entries.first.map(resolve)
         var grouped = [MeetingEvidence.Kind: [Citation]]()

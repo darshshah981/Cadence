@@ -893,13 +893,17 @@ struct TranscriptSegment: Codable, Equatable, Identifiable, Sendable {
         return !text.isEmpty && text.utf8.elementsEqual(next.text.utf8)
     }
 
+    static func collapsed(_ segments: [TranscriptSegment]) -> [TranscriptSegment] {
+        collapsed(segments) { _, _ in }
+    }
+
     static func collapsed(
-        _ segments: [TranscriptSegment], observingSource: (Int, UUID) -> Void = { _, _ in }
-    ) -> [TranscriptSegment] {
+        _ segments: [TranscriptSegment], observingSource: (Int, UUID) throws -> Void
+    ) rethrows -> [TranscriptSegment] {
         var result = [TranscriptSegment]()
         result.reserveCapacity(segments.count)
         for (index, segment) in segments.enumerated() {
-            observingSource(index, segment.id)
+            try observingSource(index, segment.id)
             if let index = result.indices.last, result[index].canExtend(with: segment) {
                 result[index].endTime = max(result[index].endTime, segment.endTime)
             } else {

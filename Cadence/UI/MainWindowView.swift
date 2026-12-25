@@ -773,6 +773,7 @@ private struct StenoGlobalAskContent: View {
     @State private var question = ""
     @State private var answer: GlobalAskAnswer?
     @State private var submittedQuestion: String?
+    @State private var notesChanged = false
     @State private var requestID = UUID()
     @State private var isSearching = false
 
@@ -789,7 +790,10 @@ private struct StenoGlobalAskContent: View {
                     ProgressView("Searching local notes…")
                     Button("Cancel search") { cancelLookup() }
                         .keyboardShortcut(.cancelAction)
-                } else if let answer {
+                } else if notesChanged {
+                    Button("Notes changed. Search again") { submit() }
+                        .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                } else if let answer, answer.revision == appModel.meetingNotesRevision {
                     globalAnswerView(answer)
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
@@ -811,8 +815,13 @@ private struct StenoGlobalAskContent: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .background(FlowTheme.background)
-        .onChange(of: appModel.meetingNotes) { cancelLookup() }
-        .onChange(of: question) {
+        .onChange(of: appModel.meetingNotesRevision) {
+            guard submittedQuestion != nil else { return }
+            cancelLookup()
+            notesChanged = true
+        }
+        .onChange(of: Data(question.utf8)) {
+            notesChanged = false
             guard let submittedQuestion else { return }
             let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
             if !text.utf8.elementsEqual(submittedQuestion.utf8) { cancelLookup() }
@@ -820,9 +829,13 @@ private struct StenoGlobalAskContent: View {
         .task(id: requestID) {
             guard let submittedQuestion else { return }
             let id = requestID
-            let notes = appModel.meetingNotes
-            let result = await GlobalAskAnswer.search(question: submittedQuestion, notes: notes)
-            guard !Task.isCancelled, id == requestID, appModel.meetingNotes == notes else { return }
+            let revision = appModel.meetingNotesRevision
+            let result = await GlobalAskAnswer.search(
+                question: submittedQuestion, notes: appModel.meetingNotes, revision: revision
+            )
+            guard !Task.isCancelled, id == requestID, revision == appModel.meetingNotesRevision,
+                  question.trimmingCharacters(in: .whitespacesAndNewlines).utf8.elementsEqual(submittedQuestion.utf8)
+            else { return }
             answer = result
             isSearching = false
         }
@@ -905,26 +918,23 @@ private struct StenoGlobalAskContent: View {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(Array(answer.matches.enumerated()), id: \.element.id) { index, match in
                         Button {
-                            guard let current = appModel.meetingNotes.first(where: { $0.id == match.noteID }),
+                            guard answer.revision == appModel.meetingNotesRevision,
+                                  let current = appModel.meetingNotes.first(where: { $0.id == match.noteID }),
                                   current.updatedAt == match.revision else { return }
                             onOpenNote(current)
                         } label: {
                             VStack(alignment: .leading, spacing: 5) {
-                                HStack {
-                                    Text(match.title)
-                                        .font(.system(size: 13.5, weight: .semibold))
-                                        .foregroundStyle(FlowTheme.textPrimary)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    Text(match.source)
-                                        .font(.system(size: 11.5, weight: .medium))
-                                        .foregroundStyle(FlowTheme.textTertiary)
-                                }
-
-                                Text(match.snippet)
+                                Text(verbatim: match.title)
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(FlowTheme.textPrimary)
+                                Text(verbatim: match.source)
+                                    .font(.system(size: 11.5, weight: .medium))
+                                    .foregroundStyle(FlowTheme.textSecondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                Text(verbatim: match.snippet)
                                     .font(.system(size: 12.5))
                                     .foregroundStyle(FlowTheme.textSecondary)
-                                    .lineLimit(2)
+                                    .fixedSize(horizontal: false, vertical: true)
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 13)
@@ -956,6 +966,7 @@ private struct StenoGlobalAskContent: View {
         let trimmed = question.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         answer = nil
+        notesChanged = false
         submittedQuestion = trimmed
         isSearching = true
         requestID = UUID()
@@ -2207,37 +2218,29 @@ private struct GlobalAskMatch: Identifiable, Equatable, Sendable {
 }
 
 private struct GlobalAskAnswer: Equatable, Sendable {
+    let revision: UInt64
     let question: String
     let answer: String
     let matches: [GlobalAskMatch]
 
-    nonisolated static func search(question: String, notes: [MeetingNote]) async -> GlobalAskAnswer? {
+    nonisolated static func search(question: String, notes: [MeetingNote], revision: UInt64) async -> GlobalAskAnswer? {
         let query = MeetingEvidence.Query(question)
         var best = [(match: GlobalAskMatch, score: Int)]()
         var count = 0
         for note in notes {
             guard !Task.isCancelled else { return nil }
-            let evidence = MeetingEvidence(note: note)
+            guard let evidence = MeetingEvidence.forSearch(in: note) else { return nil }
             let title = MeetingEvidence.Entry(segmentID: nil, kind: .passage,
                                               quote: note.displayTitle, body: note.displayTitle)
             for offset in 0...evidence.entries.count {
                 let entry = offset == 0 ? title : evidence.entries[offset - 1]
                 guard !Task.isCancelled else { return nil }
-                if let id = entry.segmentID, evidence.uniqueSourceIndices[id] == nil { continue }
+                if let id = entry.segmentID, evidence.uniqueBlockIndices[id] == nil { continue }
                 guard let score = query.score(entry) else { continue }
                 let index = best.firstIndex { $0.score < score } ?? best.count
                 count += 1
                 guard index < 8 else { continue }
-                var source = offset == 0 ? "Title" : "Notes"
-                if let id = entry.segmentID {
-                    guard let position = evidence.uniqueSourceIndices[id] else { continue }
-                    let segment = note.transcriptSegments[position]
-                    source = segment.effectiveOrigin == .liveDraft ? "Live draft" : "Transcript"
-                    if let recordingID = segment.recordingID {
-                        source += " · " + MeetingEvidence.recordingLabel(recordingID, in: note)
-                    }
-                    source += " · " + MeetingEvidence.timestamp(segment.startTime.rounded(.down))
-                }
+                guard let source = offset == 0 ? "Title" : evidence.citation(for: entry, in: note) else { continue }
                 let match = GlobalAskMatch(noteID: note.id, revision: note.updatedAt, title: note.displayTitle,
                                            source: source, snippet: query.excerpt(entry.quote))
                 best.insert((match, score), at: index)
@@ -2246,7 +2249,7 @@ private struct GlobalAskAnswer: Equatable, Sendable {
         }
         let answer = count == 0 ? "No matching passages. Try a name, a number or a phrase from your notes."
             : "Showing \(best.count) of \(count) matching passages for “\(question)”."
-        return GlobalAskAnswer(question: question, answer: answer, matches: best.map { $0.match })
+        return GlobalAskAnswer(revision: revision, question: question, answer: answer, matches: best.map { $0.match })
     }
 }
 

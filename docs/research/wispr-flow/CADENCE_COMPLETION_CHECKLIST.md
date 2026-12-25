@@ -126,6 +126,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 051, 062, 067, 072, 108, 124, 134** — Compose now displays “Check text” for event-only delivery. The insertion owner passes eligible History content to storage once, and the original recovery guidance survives the caller’s return. Check announcements, preservation of each draft and exclusion of contextual content with History on and off.
 
+- **004, 038, 115, 117, 123–125** — Both meeting searches, marked reports and recaps use the same collapsed block times, speaker checks and line references. Interrupted searches can stop during extraction. Global results retire on a note publication, including byte-only edits. Check cancellation speed, source accuracy, speaker changes, question punctuation, narrow layouts and accessible retry.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

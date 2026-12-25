@@ -225,7 +225,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var pendingMeetingSaves: [MeetingStore.PendingSave] = []
     @Published private(set) var meetingStorageNotice: String?
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
-    @Published private(set) var meetingNotes: [MeetingNote]
+    // A search result belongs to one publication, including byte-only edits
+    // that compare equal under Swift's canonical Unicode comparison.
+    private(set) var meetingNotesRevision: UInt64 = 0
+    @Published private(set) var meetingNotes: [MeetingNote] {
+        didSet { meetingNotesRevision &+= 1 }
+    }
     @Published private(set) var selectedMeetingNoteID: UUID?
     @Published private(set) var keptOrphanedRecordings: [OrphanedMeetingRecording] = []
     private var conflictingRecoveryIDs = Set<UUID>()

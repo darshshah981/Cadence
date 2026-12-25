@@ -895,7 +895,7 @@ private struct MeetingNoteEditor: View {
                 lookupNeedsRefresh = true
             }
         }
-        .onChange(of: askQuestion) {
+        .onChange(of: Data(askQuestion.utf8)) {
             let text = askQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
             if let request = lookup, !request.question.utf8.elementsEqual(text.utf8) { lookup = nil }
             if let previous = askAnswer, !previous.question.utf8.elementsEqual(text.utf8) { askAnswer = nil }
@@ -2090,7 +2090,7 @@ private struct MeetingNoteEditor: View {
     }
 
     private func reportText(for template: MeetingReportTemplate) -> String {
-        MeetingReportFormatter.report(template: template, note: note, transcriptRuns: transcriptRuns)
+        MeetingReportFormatter.report(template: template, note: note)
     }
 
     private static func durationDescription(frameCount: Int, sampleRate: Double = 16_000) -> String {
@@ -2351,7 +2351,8 @@ private struct MeetingAskAnswer: Equatable, Sendable {
     nonisolated static func answer(question: String, note: MeetingNote) async -> MeetingAskAnswer? {
         guard !Task.isCancelled else { return nil }
         let query = MeetingEvidence.Query(question)
-        let entries = MeetingEvidence(note: note).matches(query)
+        guard let evidence = MeetingEvidence.forSearch(in: note) else { return nil }
+        let entries = evidence.matches(query)
         guard !Task.isCancelled else { return nil }
         let ids = Set(entries.compactMap(\.segmentID))
         let runs = ids.isEmpty ? [] : TranscriptRun.makeRuns(from: note, including: ids)
@@ -2363,10 +2364,11 @@ private struct MeetingAskAnswer: Equatable, Sendable {
                 // Duplicate identifiers cannot establish a unique passage.
                 let sources = runs.filter { $0.id == id }
                 guard sources.count == 1, let run = sources.first else { continue }
-                lines.append("[\(run.citation(in: note))] \(query.excerpt(entry.quote))")
+                guard let citation = evidence.citation(for: entry, in: note) else { continue }
+                lines.append("[\(citation)] \(query.excerpt(entry.quote))")
                 if !matches.contains(where: { $0.id == id }) { matches.append(run) }
             } else {
-                lines.append("[Notes] \(query.excerpt(entry.quote))")
+                lines.append("[Notes · \(entry.lineLabel)] \(query.excerpt(entry.quote))")
             }
         }
         let answer = lines.isEmpty
@@ -2429,47 +2431,32 @@ private struct MeetingAskAnswerView: View {
 private enum MeetingReportFormatter {
     static func report(
         template: MeetingReportTemplate,
-        note: MeetingNote,
-        transcriptRuns: [TranscriptRun]
+        note: MeetingNote
     ) -> String {
         switch template {
         case .standard:
             return MeetingMarkdownFormatter.markdown(for: note).trimmingCharacters(in: .whitespacesAndNewlines)
         case .decisionLog:
-            return decisionLog(note: note, transcriptRuns: transcriptRuns)
+            return markedReport(note: note, kind: .decision, title: "Decision Log",
+                                empty: "No decisions have been explicitly marked.")
         case .actionPlan:
-            return markedReport(note: note, transcriptRuns: transcriptRuns, kind: .action,
+            return markedReport(note: note, kind: .action,
                                 title: "Action Plan", empty: "No actions have been explicitly marked.")
         case .followUpEmail:
             return followUpEmail(note: note)
         }
     }
 
-    private static func decisionLog(note: MeetingNote, transcriptRuns: [TranscriptRun]) -> String {
-        markedReport(note: note, transcriptRuns: transcriptRuns, kind: .decision,
-                     title: "Decision Log", empty: "No decisions have been explicitly marked.")
-    }
-
-    private static func markedReport(note: MeetingNote, transcriptRuns: [TranscriptRun],
-                                     kind: MeetingEvidence.Kind, title: String, empty: String) -> String {
+    private static func markedReport(note: MeetingNote, kind: MeetingEvidence.Kind, title: String, empty: String) -> String {
         var lines = [MeetingMarkdownFormatter.heading(for: note, report: title), ""]
-        let byID = Dictionary(grouping: transcriptRuns, by: \.id)
         var omitted = 0
         let evidence = MeetingEvidence(note: note)
         for entry in evidence.entries where entry.kind == kind {
-            let source: String
-            if let id = entry.segmentID {
-                guard evidence.uniqueSourceIndices[id] != nil,
-                      let sources = byID[id], sources.count == 1, let run = sources.first else {
-                    omitted += 1
-                    continue
-                }
-                source = run.citation(in: note)
-            } else {
-                source = "Notes"
+            guard let citation = evidence.citation(for: entry, in: note) else {
+                omitted += 1
+                continue
             }
             let prefix = kind == .action ? "- [ ] " : "- "
-            let citation = source + " · " + entry.lineLabel
             lines.append(prefix + LiteralMarkdown.inline(citation) + " — " + LiteralMarkdown.inline(entry.body))
         }
         if omitted > 0 { lines.append("Some passages had ambiguous sources and were omitted (\(omitted)).") }
@@ -2621,29 +2608,6 @@ private struct TranscriptRun: Identifiable, Equatable, Sendable {
         endTime = segment.endTime
         segmentCount = ids.count
         segmentIDs = ids
-    }
-
-    func citation(in note: MeetingNote) -> String {
-        var fields = [String]()
-        if let recordingID {
-            fields.append(MeetingEvidence.recordingLabel(recordingID, in: note))
-        } else {
-            fields.append("Transcript")
-        }
-        fields.append(timeDescription)
-        if origin == .liveDraft { fields.append("live draft") }
-        if let speakerID, let speakerDisplayName,
-           !speakerDisplayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-           !speakerDisplayName.contains(where: \.isNewline),
-           note.effectiveSpeakers.filter({ $0.id == speakerID }).count == 1,
-           note.effectiveSpeakers.filter({
-               $0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(speakerDisplayName) == .orderedSame
-           }).count == 1 {
-            fields.append("labeled " + speakerDisplayName)
-        } else {
-            fields.append("speaker unconfirmed")
-        }
-        return fields.joined(separator: " · ")
     }
 
     var timeDescription: String {

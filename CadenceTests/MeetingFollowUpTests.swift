@@ -3,6 +3,27 @@ import Testing
 @testable import Cadence
 
 struct MeetingFollowUpTests {
+    @Test
+    func searchUsesCollapsedTimesOriginalLinesAndUnambiguousSources() throws {
+        let first = TranscriptSegment(text: "Decision: Pilot on Friday.\nOnly if approved. Question: Who approves?",
+                                      startTime: 3.9, endTime: 6.2, origin: .liveDraft)
+        var second = first
+        second.id = UUID()
+        second.startTime = 5
+        second.endTime = 8.1
+        var note = MeetingNote(transcriptSegments: [first, second])
+        let evidence = try #require(MeetingEvidence.forSearch(in: note))
+        let decision = try #require(evidence.matches(.init("decisions")).first)
+        #expect(decision.body == "Pilot on Friday. Only if approved.")
+        let citation = try #require(evidence.citation(for: decision, in: note))
+        #expect(citation.contains("00:03–00:09"))
+        #expect(citation.contains("speaker unconfirmed"))
+        #expect(citation.contains("lines 1–2"))
+        #expect(evidence.matches(.init("questions")).first?.body == "Who approves?")
+        note.transcriptSegments[1].id = first.id
+        #expect(MeetingEvidence(note: note).matches(.init("decisions")).isEmpty)
+    }
+
     private func fixture() -> MeetingNote {
         let recording = UUID()
         return MeetingNote(
