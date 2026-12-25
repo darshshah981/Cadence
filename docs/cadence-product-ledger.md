@@ -437,3 +437,9 @@ Give each read and delete its own noninteractive authentication context and keep
 **017, 028, 048, 095.** A forced second request alone could not establish what the user’s Retry action actually sent.
 
 Ran the opt-in pilot with the Apple model and a deliberately invalid first candidate. Both coordinator requests matched the expected system and user bytes, with new attempt identity and the same recording. All three approved drafts preserved the tentative Friday pilot. Keep the historical refusal and unseen quality gates separate.
+
+## Review 61
+
+**027, 040, 051, 063, 064.** The standalone controls previously lacked a repeatable way to prove they used the same development signer as the module under test.
+
+Added opt-in signing for the host and TextEdit probes. A dry signing rehearsal covered one and two generated executables and used the exact certificate extracted from the Debug app. The default remains available without a development identity. The isolated signing rehearsal makes no editor delivery claim.

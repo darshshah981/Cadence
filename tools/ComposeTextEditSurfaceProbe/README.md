@@ -83,3 +83,7 @@ includes the verification reads before Insert. It excludes readback settling.
 The `words.log` file contains only timings and status. This exercises the
 transcript-only action directly. The unavailable-model button and cloud
 transport error are covered separately by rendered fixtures and native tests.
+
+## Development signing
+
+Set `CADENCE_PROBE_DEVELOPMENT_SIGNING=1` on the command that runs this probe or the standalone ComposeTestHost integration runner to use the project's Apple Development identity. The script verifies the Debug app, signs only its locally built executables and synthetic hosts, and compares their leaf certificates with the app's. A missing or unsuitable identity stops the run. No installation, permission change, notarization or publication occurs. The default build still works without an Apple Development identity.

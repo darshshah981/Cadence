@@ -15,6 +15,7 @@ esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$root"
+source "$root/tools/compose_probe_signing.sh"
 evidence="$root/Build/ComposeRoadmap/U17-textedit-surface"
 derived="${CADENCE_INTEGRATION_DERIVED_DATA:-$root/.derived-data-contracts}"
 products="$derived/Build/Products/Debug"
@@ -24,7 +25,7 @@ mkdir -p "$evidence"
 
 xcodegen generate > "$evidence/xcodegen.log" 2>&1
 xcodebuild build -project Cadence.xcodeproj -scheme Cadence -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath "$derived" CODE_SIGNING_ALLOWED=NO \
+  -destination 'platform=macOS' -derivedDataPath "$derived" "${probe_build_settings[@]}" \
   > "$evidence/build.log" 2>&1
 xcrun swiftc -parse-as-library -swift-version 5 \
   -I "$products" -F "$products/PackageFrameworks" \
@@ -32,6 +33,7 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/Cadence Debug.app/Contents/MacOS" \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   tools/ComposeTextEditSurfaceProbe/main.swift "$library" -o "$binary"
+sign_compose_probe_artifacts "$products/Cadence Debug.app" "$binary"
 
 if [[ "$mode" == "--check" ]]; then
   echo 'TextEdit production-service probe compiled; no app launched.'
@@ -77,14 +79,14 @@ probe_status=$?
 set -e
 
 python3 - "$report_path" "$probe_output" "$probe_status" \
-  "$library" "$binary" <<'PY'
+  "$library" "$binary" "${CADENCE_PROBE_DEVELOPMENT_SIGNING:-0}" <<'PY'
 import hashlib
 import json
 from pathlib import Path
 import subprocess
 import sys
 
-report_path, output, exit_status, library, binary = sys.argv[1:]
+report_path, output, exit_status, library, binary, signing = sys.argv[1:]
 success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true" and exit_status == "0"
 allowed_failures = {
     "guardedStop", "blockedDesktop", "accessibilityDenied", "invalidFixture", "wrongApplication",
@@ -115,6 +117,7 @@ def command(*args):
 report = {
     "schemaVersion": 1,
     "syntheticOnly": True,
+    "verifiedDevelopmentSignature": signing == "1",
     "status": status,
     "failureReason": "none" if success else failure,
     "readbackDiagnostic": readback,
@@ -136,7 +139,7 @@ report = {
     "cadenceDebugLibrarySHA256": sha(library),
     "probeExecutableSHA256": sha(binary),
     "limitations": [
-        "Development Debug module, not a signed Cadence candidate.",
+        "Development probe linked to the Debug module. Release acceptance remains separate.",
         "Two synthetic documents, an ephemeral key and a fixed draft. No microphone or writing model.",
     ],
 }

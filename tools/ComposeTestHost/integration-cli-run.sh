@@ -11,6 +11,7 @@ mode="$1"
 source_dir="$(cd "$(dirname "$0")" && pwd)"
 repo_dir="$(cd "$source_dir/../.." && pwd)"
 cd "$repo_dir"
+source "$repo_dir/tools/compose_probe_signing.sh"
 
 derived_data="${CADENCE_INTEGRATION_DERIVED_DATA:-$repo_dir/.derived-data-contracts}"
 products="$derived_data/Build/Products/Debug"
@@ -26,7 +27,7 @@ mkdir -p "$runner_dir"
 
 xcodegen generate > "$runner_dir/xcodegen.log" 2>&1
 xcodebuild build -project Cadence.xcodeproj -scheme Cadence -configuration Debug \
-  -destination 'platform=macOS' -derivedDataPath "$derived_data" CODE_SIGNING_ALLOWED=NO \
+  -destination 'platform=macOS' -derivedDataPath "$derived_data" "${probe_build_settings[@]}" \
   > "$runner_dir/build.log" 2>&1
 bash "$source_dir/build.sh" > "$runner_dir/host-build.log" 2>&1
 
@@ -41,6 +42,9 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   "$repo_dir/CadenceTests/ComposeInsertionIntegrationTests.swift" \
   "$app_macos/Cadence Debug.debug.dylib" \
   -o "$runner"
+sign_compose_probe_artifacts "$products/Cadence Debug.app" "$runner" \
+  "$repo_dir/Build/ComposeTestHost/ComposeTestHost.app" \
+  "$repo_dir/Build/ComposeTestHost/ComposeAlternateHost.app"
 
 if [[ "$mode" == "--check" ]]; then
   printf 'Standalone production insertion runner compiled: %s\n' "$runner"
