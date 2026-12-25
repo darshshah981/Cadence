@@ -201,3 +201,9 @@ MeetingEvidence now indexes unique collapsed blocks and supplies the attribution
 **004, 091, 115, 117.** One final transcript can hold a whole call. The old ranker could find a project at one end and an unrelated price at the other, then show the first occurrence of the price.
 
 The local and global rankers now return the exact excerpt they scored. Numeric matches require all requested values and a matching subject term, if supplied, within a sentence and recognized continuations or a bounded passage in a long turn. The parser keeps amounts, times and dates intact. A subject within the same sentence still cannot prove a semantic relationship. Recheck mixed topics, changed terms, sentence boundaries and long-note cost with authorized evidence. The repeated-price source example is unrun.
+
+## Review 22
+
+**028, 048, 089, 091–093.** The development comparison skipped the live recipient and tentative-subject binding. The live review rejected the previously recorded two-sentence pilot draft, accepted a hyphenated name extension and could accept a new follow-up promise. The fact-free control could return the weekday alone.
+
+DirectDraftReview now checks the live draft and both synthetic arms against the original speech. It shares a single direction parse across recipient, uncertainty and instruction checks. Only an immediately preceding introduction can supply the subject for “it”. A role-only correction without facts asks for a complete date correction and rejects bare days, invented named greetings, numbers and common confirmation claims. The existing saved-fact cue and shared writing principles are preserved. These structural checks cannot establish semantic fidelity. The historical refusal stays open. Compare both model arms and an actual repair on authorized hardware, including multilingual phrasing and benign negative statements.

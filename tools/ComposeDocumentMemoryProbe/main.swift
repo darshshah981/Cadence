@@ -53,12 +53,9 @@ struct ComposeDocumentMemoryProbe {
             let result = try await provider.generate(.init(id: request.id, input: input))
             print("Synthetic local draft facts=\(index) elapsed=\(start.duration(to: clock.now))")
             do {
-                let text = try ScribeRequestPolicy.validateOutput(
-                    result.text, requiredLiterals: [], spokenRequest: speech, literalMutationAuthorization: speech
-                )
-                try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(text, spokenRequest: speech, protectedValues: [])
-                try ScribeRequestPolicy.validateDirectDraftUncertainty(text, spokenRequest: speech, protectedValues: [])
-                try ScribeRequestPolicy.validateDirectDraftRecipient(text, spokenRequest: speech, protectedValues: [])
+                let text = try ScribeRequestPolicy.DirectDraftReview(
+                    request: request, facts: index == 1 ? [fact] : []
+                ).validate(result.text)
                 print(text)
                 let lower = text.lowercased()
                 let expected = index == 1
@@ -148,9 +145,7 @@ struct ComposeDocumentMemoryProbe {
         for (index, item) in cases.enumerated() {
             let (id, speech, facts) = item
             let request = ScribeRequest.directDictation(processedDictation: speech)
-            guard let corrections = ScribeSpokenCorrections(speech, protectedValues: []) else {
-                throw ScribeProviderError.invalidResult
-            }
+            let reviewPolicy = ScribeRequestPolicy.DirectDraftReview(request: request, facts: facts)
             for arm in firstOnly ? [0] : [index % 2, 1 - index % 2] {
                 let original = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: arm == 1
@@ -190,17 +185,7 @@ struct ComposeDocumentMemoryProbe {
                 var status = "accepted"
                 var review = result.text
                 do {
-                    let text = try ScribeRequestPolicy.validateOutput(
-                        result.text, requiredLiterals: [], spokenRequest: speech, literalMutationAuthorization: speech
-                    )
-                    review = text
-                    try corrections.validate(text)
-                    try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(text, spokenRequest: speech, protectedValues: [])
-                    try ScribeRequestPolicy.validateDirectDraftUncertainty(text, spokenRequest: speech, protectedValues: [])
-                    try ScribeRequestPolicy.validateDirectDraftRecipient(text, spokenRequest: speech, protectedValues: [])
-                    try ScribeRecipientRestrictionPolicy.validate(
-                        output: text, requirements: ScribeRecipientRestrictionPolicy.extract(from: speech)
-                    )
+                    review = try reviewPolicy.validate(result.text)
                     accepted[arm] += 1
                 } catch is ScribeSpokenCorrections.Mismatch { status = "correctionMismatch" }
                 catch { status = "rejected" }

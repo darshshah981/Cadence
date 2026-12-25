@@ -111,7 +111,8 @@ enum ScribeRequestPolicy {
         // The short-update compiler already includes the final day on the
         // first attempt. Resolving the day removes that cue on retry, so
         // restore it once without adding a second correction checklist.
-        if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
+        if destination == .legacyLocal,
+           let reminder = updateReminder(for: request.spokenTranscript, hasFacts: !memoryFacts.isEmpty) {
             if !retryCorrection && input.userMessage.hasSuffix(reminder) { return input }
             var guidance = reminder
             if retryCorrection && !memoryFacts.isEmpty {
@@ -313,18 +314,23 @@ enum ScribeRequestPolicy {
 
         func accepts(_ draft: String) -> Bool {
             let name = NSRegularExpression.escapedPattern(for: recipient)
-            let address = #"(?i)^\s*(?:(?:hi|hello|hey|dear|good morning|good afternoon|good evening)[,\s]+)?"#
-                + name + #"(?=[\s,:!—–-]|$)"#
+            let address = #"^\s*(?:(?i:hi|hello|hey|dear|good morning|good afternoon|good evening)[,\s]+)?"#
+                + name + #"(?=[\s,:!—–]|-\h|$)"#
             guard draft.range(of: address, options: .regularExpression) != nil else { return false }
-            // A different sentence mentioning the subject cannot establish
-            // what the corrected day refers to.
-            let clauses = draft.replacingOccurrences(
-                of: #"(?i)\h+(?:but|whereas|while|however|instead|although)\h+"#,
-                with: "\n", options: .regularExpression
+            let clauses = ScribeSpokenCorrections.clauseBreak.stringByReplacingMatches(
+                in: draft, range: NSRange(draft.startIndex..., in: draft), withTemplate: "\n"
             )
+            // A single preceding introduction can supply the subject for
+            // “It is tentative”. Never inherit through another claim.
+            let introduction = #"(?i)\b(?:update|note|word)\h+(?:on|about|regarding)\h+(?:the\h+)?"#
+                + NSRegularExpression.escapedPattern(for: subject) + #"\h*$"#
+            var introducedPlan = false
             var grounded = false
             for sentence in clauses.components(separatedBy: CharacterSet(charactersIn: ".!?;\n。！？")) {
                 let words = sentence.lowercased().split { !$0.isLetter }.map(String.init)
+                guard !words.isEmpty else { continue }
+                let refersToPlan = introducedPlan && words.first == "it"
+                introducedPlan = sentence.range(of: introduction, options: .regularExpression) != nil
                 let namesPlan = words.contains(subject.lowercased())
                 let namesDay = words.contains(day.lowercased())
                 let status = sentence.replacingOccurrences(
@@ -334,10 +340,10 @@ enum ScribeRequestPolicy {
                 // The short-update contract has only one plan. A valid first
                 // sentence cannot authorize a later reversal, even by pronoun.
                 if status.range(
-                    of: #"(?i)\b(?:confirmed|definitely|guaranteed|finalized|approved|locked\h+in|will\h+happen|(?:not|no\h+longer)\h+(?:tentative|provisional|unconfirmed))\b"#,
+                    of: #"(?i)\b(?:confirmed|definitely|guaranteed|finalized|approved|cancelled|canceled|locked\h+in|will\h+(?:happen|proceed|start|begin)|(?:i|we)(?:['’]ll|\h+will)|(?:not|no\h+longer)\h+(?:tentative|provisional|unconfirmed))\b"#,
                     options: .regularExpression
                 ) != nil { return false }
-                if namesPlan && namesDay && ScribeSpokenCorrections.retainsTentativeDay(in: sentence) {
+                if (namesPlan || refersToPlan) && namesDay && ScribeSpokenCorrections.retainsTentativeDay(in: sentence) {
                     grounded = true
                 }
             }
@@ -366,10 +372,11 @@ enum ScribeRequestPolicy {
         pattern: #"\b(?:(?:UTC|GMT)(?:\h*[+−-]\h*\d{1,2}(?::?\d{2})?)?|[ECMP][SD]T|[ECMP]T|CEST|CET|IST|JST|AEST|AEDT|BST)\b"#
     )
 
-    private static func updateReminder(for speech: String) -> String? {
+    private static func updateReminder(for speech: String, hasFacts: Bool = false) -> String? {
         guard let update = correctedUpdate(speech) else { return nil }
         let exclusion = update.excludedPromise == nil ? "" : " Omit the event the speaker declined to promise."
-        return "Final day to include: \(update.day). Address the recipient if known. Write one short sentence. Keep the plan’s status and conditions.\(exclusion) No signature or placeholder."
+        let unknown = hasFacts ? "" : " When only the day is known, write a complete date correction without inventing a name, event or confirmation."
+        return "Final day to include: \(update.day). Address the recipient if known. Write one short sentence. Keep the plan’s status and conditions.\(unknown)\(exclusion) No signature or placeholder."
     }
 
     // Keep the evaluated document-grounding prompt separate. In the local
@@ -395,7 +402,7 @@ enum ScribeRequestPolicy {
                 request.exactLiterals.map { ["id": $0.id, "value": $0.value] as [String: Any] }
             )))
         }
-        if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript) {
+        if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript, hasFacts: true) {
             sections.append(reminder)
         }
         for direction in ScribeWritingDirectionParser.parse(request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)).request.writingDirections {
@@ -552,6 +559,63 @@ enum ScribeRequestPolicy {
         // The only egress data is compiled guidance, processed dictation, and
         // literal metadata. Context/target/provider identity never crosses this boundary.
         guard request.context == nil else { throw ScribeProviderError.invalidResult }
+    }
+
+    /// The live path and the offline comparison must review the same draft
+    /// against the original speech, even after a retry changes the prompt.
+    /// Retain only the narrow binding needed for review, never the fact list.
+    struct DirectDraftReview {
+        private let speech: String
+        private let literals: [ScribeExactLiteral]
+        private let binding: TentativeUpdateBinding?
+        private let requiresHedge: Bool
+        private let dayOnly: Bool
+
+        init(request: ScribeRequest, facts: [String]) {
+            speech = request.spokenTranscript
+            literals = request.exactLiterals
+            binding = ScribeRequestPolicy.tentativeUpdateBinding(request.spokenTranscript, facts: facts)
+            requiresHedge = ScribeRequestPolicy.requiresTentativeDay(request.spokenTranscript, facts: facts)
+            // An unnamed role and a corrected weekday provide no authority
+            // for a new event, recipient name or promise. Other speech and
+            // multiple facts stay on the ordinary review path.
+            dayOnly = facts.isEmpty && request.exactLiterals.isEmpty
+                && ScribeRequestPolicy.correctedUpdate(request.spokenTranscript) != nil
+                && request.spokenTranscript.range(
+                    of: #"(?i)^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to)\s+(?:the\s+)?(?:client|customer|recipient|manager|lead))?[.!]"#,
+                    options: .regularExpression
+                ) != nil
+        }
+
+        func validate(_ candidate: String) throws -> String {
+            let output = try ScribeRequestPolicy.validateOutput(
+                candidate, requiredLiterals: literals, spokenRequest: speech, literalMutationAuthorization: speech
+            )
+            guard binding?.accepts(output) != false,
+                  !requiresHedge || ScribeSpokenCorrections.retainsTentativeDay(in: output) else {
+                throw ScribeSpokenCorrections.Mismatch()
+            }
+            if dayOnly {
+                let words = output.split { !$0.isLetter }
+                guard words.count >= 3, !output.contains(where: \.isNumber),
+                      output.range(
+                        of: #"(?i)\b(?:confirmed|scheduled|booked|approved|agreed|guaranteed|definitely|finalized|will)\b|['’]ll\b|^\s*(?:hi|hello|hey|dear)\h+(?!there\b)\p{L}"#,
+                        options: .regularExpression
+                      ) == nil else { throw ScribeSpokenCorrections.Mismatch() }
+            }
+            let protected = literals.map(\.value)
+            try ScribeSpokenCorrections(speech, protectedValues: protected)?.validate(output)
+            let parsed = ScribeWritingDirectionParser.parse(speech, protectedValues: protected)
+            try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
+                output, spokenRequest: speech, protectedValues: protected, parsed: parsed
+            )
+            try ScribeRequestPolicy.validateDirectDraftUncertainty(output, writing: parsed)
+            try ScribeRequestPolicy.validateDirectDraftRecipient(output, spokenRequest: speech, protectedValues: protected, parsed: parsed)
+            try ScribeRecipientRestrictionPolicy.validate(
+                output: output, requirements: ScribeRecipientRestrictionPolicy.extract(from: speech)
+            )
+            return output
+        }
     }
 
     static func validateOutput(
@@ -942,6 +1006,15 @@ enum ScribeRequestPolicy {
         spokenRequest: String,
         protectedValues: [String]
     ) throws {
+        try validateDirectDraftDirectionSeparation(
+            output, spokenRequest: spokenRequest, protectedValues: protectedValues,
+            parsed: ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
+        )
+    }
+
+    private static func validateDirectDraftDirectionSeparation(
+        _ output: String, spokenRequest: String, protectedValues: [String], parsed: ScribeWritingDirectionParser.Result
+    ) throws {
         if protectedValues.isEmpty, let update = correctedUpdate(spokenRequest) {
             guard mentionedWeekdays(in: output) == [update.day.lowercased()],
                   output.range(of: #"\[[^\]\n]{1,80}\]"#, options: .regularExpression) == nil else {
@@ -965,7 +1038,6 @@ enum ScribeRequestPolicy {
                 }
             }
         }
-        let parsed = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
         let zones = timeZones(in: spokenRequest)
         if !zones.isEmpty, zones != timeZones(in: output) { throw ScribeProviderError.invalidResult }
         if parsed.unresolvedReferences.isEmpty {
@@ -1020,7 +1092,14 @@ enum ScribeRequestPolicy {
     static func validateDirectDraftUncertainty(
         _ output: String, spokenRequest: String, protectedValues: [String]
     ) throws {
-        let writing = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
+        try validateDirectDraftUncertainty(
+            output, writing: ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
+        )
+    }
+
+    private static func validateDirectDraftUncertainty(
+        _ output: String, writing: ScribeWritingDirectionParser.Result
+    ) throws {
         let qualifiers = formalUncertaintyQualifiers(in: writing)
         for kind in Set(qualifiers.map(\.kind)) {
             let requiredCount = qualifiers.filter { $0.kind == kind }.count
@@ -1078,6 +1157,15 @@ enum ScribeRequestPolicy {
         spokenRequest: String,
         protectedValues: [String]
     ) throws {
+        try validateDirectDraftRecipient(
+            output, spokenRequest: spokenRequest, protectedValues: protectedValues,
+            parsed: ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
+        )
+    }
+
+    private static func validateDirectDraftRecipient(
+        _ output: String, spokenRequest: String, protectedValues: [String], parsed: ScribeWritingDirectionParser.Result
+    ) throws {
         // A trailing question can keep the parser from assigning a recipient
         // frame. Check the explicit addressee before relying on that frame.
         if protectedValues.isEmpty, output.lowercased().hasPrefix("call"),
@@ -1086,7 +1174,6 @@ enum ScribeRequestPolicy {
                         options: [.regularExpression, .caseInsensitive]) != nil {
             throw ScribeProviderError.invalidResult
         }
-        let parsed = ScribeWritingDirectionParser.parse(spokenRequest, protectedValues: protectedValues)
         if let recipient = parsed.request.recipientFrame?.recipient,
            case .named(let name) = recipient,
            !(isExplicitCodingRequest(spokenRequest) && ["Codex", "Claude"].contains(where: {

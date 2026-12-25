@@ -2774,8 +2774,7 @@ final class ScribeCoordinator {
             providerKind: providerAction.destination.providerKind,
             modelID: providerAction.selectedModelID
         )
-        let tentativeBinding: ScribeRequestPolicy.TentativeUpdateBinding?
-        let requiresTentativeDay: Bool
+        let directReview: ScribeRequestPolicy.DirectDraftReview?
         let providerRequest: ScribeProviderRequest
         let selectedSource = activeSelectedTextSnapshot
         let isSlackTarget = activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
@@ -2783,8 +2782,7 @@ final class ScribeCoordinator {
         do {
             let input: ProviderSafeScribeInput
             if let selectedSource {
-                tentativeBinding = nil
-                requiresTentativeDay = false
+                directReview = nil
                 guard let selectedTextContext else { throw ComposeGroundedCompilationError.invalidAuthority }
                 let compilation = try selectedTextContext.compileRewrite(
                     request, using: selectedSource, destination: providerAction.destination
@@ -2871,12 +2869,7 @@ final class ScribeCoordinator {
                     retainReviewedDraftOrFail(.memoryUnavailable, requestID: request.id)
                     return
                 }
-                tentativeBinding = ScribeRequestPolicy.tentativeUpdateBinding(
-                    request.spokenTranscript, facts: allFactTexts
-                )
-                requiresTentativeDay = ScribeRequestPolicy.requiresTentativeDay(
-                    request.spokenTranscript, facts: allFactTexts
-                )
+                directReview = .init(request: request, facts: allFactTexts)
                 input = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: providerAction.destination,
                     memoryFacts: allFactTexts, retryCorrection: retryCorrection
@@ -2925,8 +2918,6 @@ final class ScribeCoordinator {
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
         }
         performanceRecorder?.mark(.generationStarted, actionID: request.id)
-        let recipientRestrictions = ScribeRecipientRestrictionPolicy.extract(from: selectedSource?.selectedText ?? request.spokenTranscript)
-        let requiredLiterals = selectedSource.map { ComposeSelectedTextRewritePolicy.protectedLiterals(in: $0.selectedText) } ?? request.exactLiterals
         softWaitTask?.cancel()
         if !immediateLocalDraft {
             softWaitTask = Task { @MainActor [weak self, generationSoftWait] in
@@ -2969,32 +2960,8 @@ final class ScribeCoordinator {
                     ).request.writingDirections
                     try ScribeRequestPolicy.validateBulletShape(validatedText, directions: directions)
                 } else {
-                    validatedText = try ScribeRequestPolicy.validateOutput(
-                        result.text, requiredLiterals: requiredLiterals,
-                        spokenRequest: request.spokenTranscript, literalMutationAuthorization: request.spokenTranscript
-                    )
-                    if tentativeBinding?.accepts(validatedText) == false {
-                        throw ScribeSpokenCorrections.Mismatch()
-                    }
-                    if requiresTentativeDay, !ScribeSpokenCorrections.retainsTentativeDay(in: validatedText) {
-                        throw ScribeSpokenCorrections.Mismatch()
-                    }
-                    try ScribeSpokenCorrections(
-                        request.spokenTranscript, protectedValues: requiredLiterals.map(\.value)
-                    )?.validate(validatedText)
-                    try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
-                        validatedText, spokenRequest: request.spokenTranscript,
-                        protectedValues: requiredLiterals.map(\.value)
-                    )
-                    try ScribeRequestPolicy.validateDirectDraftUncertainty(
-                        validatedText, spokenRequest: request.spokenTranscript,
-                        protectedValues: requiredLiterals.map(\.value)
-                    )
-                    try ScribeRequestPolicy.validateDirectDraftRecipient(
-                        validatedText, spokenRequest: request.spokenTranscript,
-                        protectedValues: requiredLiterals.map(\.value)
-                    )
-                    try ScribeRecipientRestrictionPolicy.validate(output: validatedText, requirements: recipientRestrictions)
+                    guard let directReview else { throw ScribeProviderError.invalidResult }
+                    validatedText = try directReview.validate(result.text)
                 }
                 if isSlackTarget {
                     try ScribeRequestPolicy.validateSlackBroadcasts(validatedText, sources: [request.spokenTranscript])

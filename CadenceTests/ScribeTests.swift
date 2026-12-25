@@ -8,6 +8,32 @@ private final class ScribeFixtureBundle: NSObject {}
 
 struct ScribeTests {
     @Test
+    func directReviewKeepsOneGroundedPlanAcrossAnIntroductionAndRejectsAddedPromises() throws {
+        let request = ScribeRequest.directDictation(
+            processedDictation: "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
+        )
+        let review = ScribeRequestPolicy.DirectDraftReview(
+            request: request, facts: ["The client is Nila and the pilot is tentative."]
+        )
+        let supported = "Hi Nila,\n\nI wanted to give you an update on the pilot. It is tentatively scheduled for Friday."
+        #expect(try review.validate(supported) == supported)
+        for altered in [
+            "Hi Nila-Rose, the pilot is tentative for Friday.",
+            "Hi Nila, the pilot is pending and the review might happen on Friday.",
+            "Hi Nila, the pilot is tentative for Friday. I’ll follow up.",
+            "Hi Nila, the pilot is tentative for Friday. It is confirmed."
+        ] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try review.validate(altered) }
+        }
+        let noFacts = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+        for unsupported in ["Friday.", "Hi Nila, the date is Friday.", "Friday is confirmed."] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) { try noFacts.validate(unsupported) }
+        }
+        let neutral = "A quick update: the revised day is Friday."
+        #expect(try noFacts.validate(neutral) == neutral)
+    }
+
+    @Test
     func shortUpdateDropsOnlyAnUnrequestedTemplateSignature() throws {
         let speech = "Draft a short update for the group. Sunday, actually Monday."
         let body = "Hi Jana,\n\nMonday is tentative."

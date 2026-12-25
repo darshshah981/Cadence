@@ -59,6 +59,10 @@ the installed daily-use app alone.
    and failures separately. No guessed identity, clipboard overwrite, automatic
    send, or second paste after an uncertain result is acceptable.
 
+## Review policy after change 7275897f
+
+The two-arm comparison and correction pairs now use the same direct-draft review as Compose. Each arm is evaluated against the original speech and the facts provided for that arm. The synthetic sample checks remain additional review prompts. A forced retry is still a counterfactual. Record a user-initiated repair separately, including whether the earlier draft was available and which instruction was actually used. The observations below predate this change.
+
 ## Observed development run
 
 On macOS 26.6.2 arm64 with Xcode 27.3, the exposed example initially returned
