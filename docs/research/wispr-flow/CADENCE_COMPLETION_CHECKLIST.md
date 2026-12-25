@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**152 of 254 checked. 102 remain open.** Of the original 169, 67 now have direct evidence for the stated criterion.
+**155 of 254 checked. 99 remain open.** Of the original 169, 70 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 40 | 19 | 0 | **59** |
+| Product behavior | 37 | 19 | 0 | **56** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 43 | 38 | 21 | **102** |
+| **Total** | 40 | 38 | 21 | **99** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -240,6 +240,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **013, 018, 019** — [Maintenance and retry evidence](../../cadence-verification.md#item-013) covers denied keys, removal with Compose off, interrupted repairs and a stale Retry fix. Real sleep remains open.
 
+- **015, 016, 032, 113** — [Transcript and export checks](../../cadence-verification.md#item-015) covered both saved choices, real Trash restoration and two local Markdown readers. The broader recording survival checks remain open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -342,8 +344,8 @@ These six source commits follow the published seven. The 13-of-18 desktop result
 - [x] `8175e56d` — Show recovered file details, recheck file identity and note ownership, then move confirmed unattached recordings to Trash.
 - [x] `8a451100` — Skip decoding completed audio during recovery, retain links to unreadable files, avoid inferring speakers from filenames and decline playback for known gaps or truncated recordings.
 - [ ] <a name="task-014"></a>**[014 · Implemented but unverified](../../cadence-source-audit.md#item-014)** · product — After authorization, seek across both ends of a citation, replace the playing clip, switch outputs and sleep or wake during playback. Check audible boundaries, stale callbacks, keyboard navigation, VoiceOver and narrow views.
-- [ ] <a name="task-015"></a>**[015 · Implemented but unverified](../../cadence-source-audit.md#item-015)** · product — Interrupt capture and finalization, merge speakers, change the reviewed note before confirming, retry with shifted timestamps and reopen each saved choice. Compare text, labels and summaries against the original records.
-- [ ] <a name="task-016"></a>**[016 · Implemented but unverified](../../cadence-source-audit.md#item-016)** · product — Use disposable files to distinguish a missing directory, denied access, truncated audio and a newly relinked file. Replace the file during confirmation, fail the Trash operation and restore a trashed copy. Check that every still-owned recording survives.
+- [x] <a name="task-015"></a>**[015 · Verified](../../cadence-verification.md#item-015)** · product — Interrupt capture and finalization, merge speakers, change the reviewed note before confirming, retry with shifted timestamps and reopen each saved choice. Compare text, labels and summaries against the original records.
+- [x] <a name="task-016"></a>**[016 · Verified](../../cadence-verification.md#item-016)** · product — Use disposable files to distinguish a missing directory, denied access, truncated audio and a newly relinked file. Replace the file during confirmation, fail the Trash operation and restore a trashed copy. Check that every still-owned recording survives.
 
 All checkmarks above describe publication or source changes. The 13-of-18 desktop result and partial TextEdit write remain unresolved.
 
@@ -406,7 +408,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Add an Unsaved filter and explicit retry of the current eligible archive. Preserve outside edits and offer export when saving is unavailable (`dc8f035e`).
 - [x] Recheck microphone permission after startup. Cancel ending capture on source loss, leaving the review, sleep and user switching. Keep take-specific controls outside scrolling content and expose recording activity in the native menu (`7abadafc`, `a27d010d`, `fa2b7724`).
 - [x] <a name="task-031"></a>**[031 · Verified](../../cadence-verification.md#item-031)** · product — After authorization, inspect original-only matches, stale searches, unsaved filters, partial archives, competing writes and delayed readback. Reopen after retry and compare stored entries. Confirm no temporary result reaches search or export.
-- [ ] <a name="task-032"></a>**[032 · Implemented but unverified](../../cadence-source-audit.md#item-032)** · product — Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
+- [x] <a name="task-032"></a>**[032 · Verified](../../cadence-verification.md#item-032)** · product — Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
 - [ ] <a name="task-033"></a>**[033 · Implemented but unverified](../../cadence-source-audit.md#item-033)** · product — Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
 
 ### Copy, session retention and screen preview

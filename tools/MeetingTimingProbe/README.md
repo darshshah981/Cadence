@@ -47,3 +47,11 @@ needed for audible playback and output-device changes.
 ## Long-note search
 
 Run `CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/MeetingTimingProbe/run.sh --search` against a current Debug library. This arm uses no recording, speech model, real note or editor. It builds 1,500 synthetic note lines and a final three-line conditional decision. Nine passes check exact source lines and the selected segment for subject, amount and date queries. The timer reports collection, each query and Markdown formatting separately. The timings exclude view rendering and disk access. Compare like configurations on the same machine.
+
+### Recording ownership
+
+Run `bash tools/MeetingTimingProbe/run.sh --recovery` on macOS with a current Debug build. It uses only generated sample values in a private temporary directory. It denies access to that directory, creates conflicting claims and replacements, and exercises the real macOS Trash with one synthetic CAF. Restoration uses only the resulting URL supplied by Foundation. The probe never searches Trash or accesses a normal Cadence library. A failure to restore or to verify the bytes fails the check.
+
+### Literal Markdown exports
+
+Run `bash tools/MeetingTimingProbe/run.sh --markdown` with a current Debug build, Node.js and a local copy of Marked. If Node cannot resolve `marked` from this directory, set `CADENCE_MARKED_MODULE` to the installed ESM entry file. The check uses Foundation and Marked offline, inspects each result as data, tests a uniquely named pasteboard and times nine format-and-write operations for each long export. It never opens the rendered HTML, loads remote images or uses the general clipboard.

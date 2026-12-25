@@ -297,6 +297,10 @@ final class MeetingAudioStore {
         let inode: UInt64
         let bytes: Int64
         let modified: Date
+        // A process can rewrite bytes in place and restore the old modification
+        // time. The kernel change stamp still invalidates an open confirmation.
+        let changedSeconds: Int
+        let changedNanos: Int
 
         // The filename contains only two validated UUIDs and the extension.
         var keepKey: String {
@@ -314,18 +318,26 @@ final class MeetingAudioStore {
               let inode = attributes[.systemFileNumber] as? NSNumber,
               let bytes = attributes[.size] as? NSNumber,
               let modified = attributes[.modificationDate] as? Date else { return nil }
+        var info = stat()
+        guard lstat(url.path, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              info.st_uid == geteuid(), info.st_nlink == 1,
+              UInt64(info.st_ino) == inode.uint64Value, info.st_size == bytes.int64Value else { return nil }
         return RecoveryFile(recording: orphan, volume: volume.uint64Value, inode: inode.uint64Value,
-                            bytes: bytes.int64Value, modified: modified)
+                            bytes: bytes.int64Value, modified: modified,
+                            changedSeconds: Int(info.st_ctimespec.tv_sec), changedNanos: Int(info.st_ctimespec.tv_nsec))
     }
 
-    func trashReviewedRecording(_ file: RecoveryFile) throws {
+    @discardableResult
+    func trashReviewedRecording(_ file: RecoveryFile) throws -> URL? {
         guard let files = recordingInventory(),
               files.compactMap({ Self.parseRecordingFileName($0.lastPathComponent) })
                 .filter({ $0.id == file.recording.id }) == [file.recording],
               let url = regularAudioURL(fileName: file.recording.fileName),
               recoveryFile(for: file.recording) == file else { throw MeetingAudioStoreError.incompleteRecording }
         // A volume without Trash support must never fall back to permanent removal.
-        try fileManager.trashItem(at: url, resultingItemURL: nil)
+        var moved: NSURL?
+        try fileManager.trashItem(at: url, resultingItemURL: &moved)
+        return moved as URL?
     }
 
     @discardableResult

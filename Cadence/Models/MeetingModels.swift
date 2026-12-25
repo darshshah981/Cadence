@@ -230,6 +230,41 @@ enum MeetingRecordingRecovery {
     }
 }
 
+/// The confirmation owns the reviewed note and recording. Revalidate both
+/// when applying a choice, even if the view has refreshed in the meantime.
+struct MeetingTranscriptDecision {
+    let snapshot: MeetingNote
+    let recordingID: UUID
+    let keepLive: Bool
+
+    func resolved(current: MeetingNote, summarize: (MeetingNote) -> MeetingSummary) -> MeetingNote? {
+        guard current == snapshot else { return nil }
+        var note = current
+        let matches = note.effectiveAudioRecordings.indices.filter { note.effectiveAudioRecordings[$0].id == recordingID }
+        guard matches.count == 1, let recordingIndex = matches.first,
+              [.final, .finalizationFailed].contains(note.effectiveAudioRecordings[recordingIndex].effectiveState),
+              note.retainedLiveDraftText(for: recordingID) != nil,
+              note.transcriptSegments.contains(where: { $0.recordingID == recordingID && $0.effectiveOrigin == .final })
+        else { return nil }
+        if keepLive {
+            note.revertFinalPass(for: recordingID)
+            guard note.retainedLiveDraftByRecording?[recordingID.uuidString] == nil else {
+                return nil
+            }
+        } else {
+            note.acceptFinalPass(for: recordingID)
+            note.audioRecordings?[recordingIndex].state = .final
+            note.audioRecordings?[recordingIndex].keptLiveDraft = nil
+        }
+        note.transcriptState = note.effectiveTranscriptState
+        if note.transcriptState != .finalizationFailed && note.transcriptState != .finalizing {
+            note.transcriptStatusMessage = nil
+        }
+        if note.summary != nil { note.summary = summarize(note) }
+        return note
+    }
+}
+
 struct MeetingNote: Codable, Equatable, Identifiable, Sendable {
     static let currentSchemaVersion = 1
 

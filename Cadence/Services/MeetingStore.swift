@@ -338,6 +338,15 @@ final class MeetingStore {
         return true
     }
 
+    /// Hold the same lock used by save and restore between the last ownership
+    /// check and an audio move. A new note can claim an orphan at any time.
+    func withCurrentInventory<T>(_ operation: () throws -> T) throws -> T {
+        try withWriteLock {
+            guard inventoryIsCurrent() else { throw MeetingStoreError.incompatibleNote }
+            return try operation()
+        }
+    }
+
     private func checkExistingFile(_ url: URL, id: UUID) throws {
         guard isDirectory(directoryURL), let known = knownFiles[id], try revision(of: url) == known else {
             throw MeetingStoreError.incompatibleNote

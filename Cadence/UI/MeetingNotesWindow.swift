@@ -245,14 +245,7 @@ struct MeetingNotesView: View {
                         guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.retryFinalTranscriptionPass(noteID: selectedNote.id, recordingID: recordingID)
                     },
-                    onRevertFinalPass: { recordingID in
-                        guard appModel.selectedMeetingNote == selectedNote else { return }
-                        appModel.revertFinalPass(noteID: selectedNote.id, recordingID: recordingID)
-                    },
-                    onAcceptFinalPass: { recordingID in
-                        guard appModel.selectedMeetingNote == selectedNote else { return }
-                        appModel.acceptFinalPass(noteID: selectedNote.id, recordingID: recordingID)
-                    },
+                    onResolveTranscript: appModel.resolveTranscriptReview,
                     onRenameSpeaker: { speakerID, displayName in
                         guard appModel.selectedMeetingNote == selectedNote else { return }
                         appModel.renameSpeaker(noteID: selectedNote.id, speakerID: speakerID, displayName: displayName)
@@ -675,14 +668,9 @@ private struct MeetingTranscriptReview: View {
     let challenge: MeetingFinalPassChallenge
     let currentNote: () -> MeetingNote?
     let retry: (UUID) -> Void
-    let revert: (UUID) -> Void
-    let accept: (UUID) -> Void
+    let resolve: (MeetingTranscriptDecision) -> Bool
 
-    private struct Decision {
-        let snapshot: MeetingNote
-        let keepLive: Bool
-    }
-    @State private var decision: Decision?
+    @State private var decision: MeetingTranscriptDecision?
     @State private var comparing = false
     @State private var changed = false
 
@@ -735,11 +723,11 @@ private struct MeetingTranscriptReview: View {
             get: { decision != nil }, set: { if !$0 { decision = nil } }
         ), titleVisibility: .visible, presenting: decision) { choice in
             Button(choice.keepLive ? "Keep live draft" : "Keep final transcript", role: .destructive) {
-                guard currentNote() == choice.snapshot, choice.snapshot == note else {
+                guard choice.recordingID == id, choice.snapshot == note, resolve(choice) else {
                     changed = true
                     return
                 }
-                if choice.keepLive { revert(id) } else { accept(id) }
+                changed = false
             }
             Button("Cancel", role: .cancel) {}
         } message: { choice in
@@ -761,9 +749,9 @@ private struct MeetingTranscriptReview: View {
             .accessibilityIdentifier("final-pass-retry-\(id.uuidString)")
         }
         if hasBoth {
-            Button("Keep live draft") { decision = Decision(snapshot: note, keepLive: true) }
+            Button("Keep live draft") { decision = MeetingTranscriptDecision(snapshot: note, recordingID: id, keepLive: true) }
                 .accessibilityIdentifier("final-pass-revert-\(id.uuidString)")
-            Button("Keep final transcript") { decision = Decision(snapshot: note, keepLive: false) }
+            Button("Keep final transcript") { decision = MeetingTranscriptDecision(snapshot: note, recordingID: id, keepLive: false) }
                 .accessibilityIdentifier("final-pass-keep-\(id.uuidString)")
         }
     }
@@ -806,8 +794,7 @@ private struct MeetingNoteEditor: View {
     let onRequestScreenRecording: () -> Void
     let onGenerateSummary: () -> Void
     let onRetryFinalTranscription: (UUID) -> Void
-    let onRevertFinalPass: (UUID) -> Void
-    let onAcceptFinalPass: (UUID) -> Void
+    let onResolveTranscript: (MeetingTranscriptDecision) -> Bool
     let onRenameSpeaker: (UUID, String) -> Void
     let onMergeSpeakers: (UUID, UUID) -> Void
     let onSplitSpeaker: (UUID, String, [UUID]) -> Void
@@ -1551,7 +1538,7 @@ private struct MeetingNoteEditor: View {
 
     private func finalPassChallengeRow(_ challenge: MeetingFinalPassChallenge) -> some View {
         MeetingTranscriptReview(note: note, challenge: challenge, currentNote: currentNote,
-                                retry: onRetryFinalTranscription, revert: onRevertFinalPass, accept: onAcceptFinalPass)
+                                retry: onRetryFinalTranscription, resolve: onResolveTranscript)
     }
 
     private func requestRenameSpeaker(for run: TranscriptRun) {

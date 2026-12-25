@@ -1525,6 +1525,83 @@ struct CadenceTests {
         #expect(note.transcriptSegments.map(\.text) == ["Other recording final", "Fresh final"])
     }
 
+    @Test(arguments: [MeetingRecordingState.recording, .finalizing], [true, false])
+    func interruptedTranscriptChoicePreservesNamedTurnsAndSummary(
+        interruption: MeetingRecordingState, keepLive: Bool
+    ) throws {
+        let directory = temporaryMeetingStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let service = MeetingSummaryService()
+        let noteID = UUID(), recordingID = UUID()
+        let speaker = MeetingSpeakerIdentity(displayName: "Uma")
+        let duplicate = MeetingSpeakerIdentity(displayName: "Uma (second input)")
+        let clip = MeetingAudioRecordingMetadata(
+            id: recordingID, fileName: MeetingAudioStore.recordingFileName(noteID: noteID, recordingID: recordingID),
+            source: .systemAudio, duration: 4, frameCount: 64_000, state: interruption
+        )
+        let live = TranscriptSegment(text: "Decision: Wait for clearance before the May rehearsal.",
+                                     startTime: 0, endTime: 4, origin: .liveDraft,
+                                     recordingID: recordingID, speakerID: duplicate.id)
+        let final = TranscriptSegment(text: "Decision: Move to June only if the safety review clears.",
+                                      startTime: 0, endTime: 4, origin: .final,
+                                      recordingID: recordingID, speakerID: duplicate.id)
+        var interrupted = MeetingNote(id: noteID, title: "Rehearsal", transcriptSegments: [live],
+                                      transcriptState: interruption == .recording ? .liveDraft : .finalizing,
+                                      audioRecordings: [clip], speakers: [speaker, duplicate])
+        interrupted.summary = service.generateSummary(for: interrupted)
+        try MeetingStore(directoryURL: directory).save(interrupted)
+        let writer = try MeetingStore(directoryURL: directory)
+        let original = try #require(try writer.loadNotes().first)
+        var reviewed = original.recoveredAfterInterruptedCapture(usableRecordingIDs: [recordingID])
+        try #require(reviewed.effectiveTranscriptState == .finalizationFailed)
+        let applied = reviewed.applyFinalSegments([final], forRecording: recordingID)
+        try #require(applied)
+        reviewed.audioRecordings?[0].state = .final
+        reviewed.transcriptState = .final
+        reviewed.summary = service.generateSummary(for: reviewed)
+        let stale = MeetingTranscriptDecision(snapshot: reviewed, recordingID: recordingID, keepLive: keepLive)
+        reviewed.mergeSpeakers(from: duplicate.id, into: speaker.id)
+        #expect(stale.resolved(current: reviewed, summarize: service.generateSummary) == nil)
+        #expect(reviewed.retainedLiveDraftByRecording?[recordingID.uuidString]?.first?.speakerID == speaker.id)
+        #expect(reviewed.transcriptSegments.first?.speakerID == speaker.id)
+        let stable = reviewed
+        var shifted = final
+        shifted.startTime = 0.11
+        shifted.speakerID = nil
+        let acceptedShift = reviewed.applyFinalSegments([shifted], forRecording: recordingID)
+        #expect(!acceptedShift)
+        #expect(reviewed == stable)
+        shifted.startTime = 0
+        let acceptedOriginal = reviewed.applyFinalSegments([shifted], forRecording: recordingID)
+        try #require(acceptedOriginal)
+        #expect(reviewed.transcriptSegments.first?.speakerID == speaker.id)
+
+        let choice = MeetingTranscriptDecision(snapshot: reviewed, recordingID: recordingID, keepLive: keepLive)
+        var edited = reviewed
+        edited.userNotes = "Written after confirmation opened"
+        #expect(choice.resolved(current: edited, summarize: service.generateSummary) == nil)
+        let selected = try #require(choice.resolved(current: reviewed, summarize: service.generateSummary))
+        try writer.save(selected)
+        let reopened = try #require(try MeetingStore(directoryURL: directory).loadNotes().first)
+        let saved = reopened.recoveredAfterInterruptedCapture(usableRecordingIDs: [recordingID])
+        let expected = keepLive ? live : final
+        #expect(saved.transcriptSegments.map(\.id) == [expected.id])
+        #expect(saved.transcriptSegments.map(\.text) == [expected.text])
+        #expect(saved.transcriptSegments.map(\.effectiveOrigin) == [expected.effectiveOrigin])
+        #expect(saved.transcriptSegments.map(saved.resolvedSpeakerLabel) == ["Uma"])
+        #expect(saved.effectiveSpeakers == [speaker])
+        #expect(saved.effectiveAudioRecordings.first?.isKeptDraft == keepLive)
+        #expect(saved.effectiveTranscriptState == (keepLive ? .liveDraft : .final))
+        #expect(saved.finalPassChallenges.isEmpty && saved.retainedLiveDraftByRecording == nil)
+        let expectedSummary = try #require(keepLive ? original.summary : stable.summary)
+        let actualSummary = try #require(saved.summary)
+        #expect(actualSummary.overview == expected.text)
+        #expect(actualSummary.overview == expectedSummary.overview)
+        #expect(actualSummary.decisions == expectedSummary.decisions && actualSummary.decisions.count == 1)
+        #expect(actualSummary.followUpDraft == expectedSummary.followUpDraft)
+        #expect(actualSummary.openQuestions.isEmpty && actualSummary.actionItems.isEmpty)
+    }
+
     @Test
     func meetingNoteRetainsAndRevertsLiveDraftWhenFinalDiffers() {
         let recordingID = UUID()

@@ -617,3 +617,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **013, 018, 019.** Invalidating a provider left its old delay timer active. A stale review could offer Retry after the account was gone.
 
 [Native checks](cadence-verification.md#item-013) verified cancellation, fresh retry authority, byte-stable correction repair, protected deletion and failed reopening without key creation. Machine sleep remains outstanding.
+
+## Review 91
+
+**015, 016, 032, 113.** A recording could gain a new owner between preflight and Trash. Size and modification time alone could also miss a replacement in place.
+
+[The ownership check](cadence-verification.md#item-016) now shares the note writer lock and compares the kernel change stamp. Transcript confirmation carries its original recording and note to commit. Both saved choices, real Trash restoration and offline export readers passed. Physical capture interruptions remain open.

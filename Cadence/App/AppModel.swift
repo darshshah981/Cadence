@@ -1805,12 +1805,14 @@ final class AppModel: ObservableObject {
               meetingStorageNotice == nil, unsavedMeetingNoteIDs.isEmpty,
               !meetingNotes.contains(where: { note in
                   note.effectiveAudioRecordings.contains { $0.id == orphan.id || $0.fileName == orphan.fileName }
-              }), meetingStore.inventoryIsCurrent() else {
+              }) else {
             recordingRecoveryNotice = "Cadence couldn’t confirm that this audio is unattached. Save pending edits and reopen Cadence to refresh recovery."
             return
         }
         do {
-            try meetingAudioStore.trashReviewedRecording(file)
+            try meetingStore.withCurrentInventory {
+                _ = try meetingAudioStore.trashReviewedRecording(file)
+            }
             recordingRecoveryNotice = nil
             reviewedRecoveryFiles.removeValue(forKey: orphan.fileName)
             recoverableOrphanedRecordings.removeAll { $0 == orphan }
@@ -1870,8 +1872,9 @@ final class AppModel: ObservableObject {
         let protectedIDs = conflictingRecoveryIDs.union(remaining.map(\.id))
         let removed = review.note.effectiveAudioRecordings.isEmpty || (
             meetingStorageNotice == nil && unsavedMeetingNoteIDs.isEmpty
-            && meetingStore.inventoryIsCurrent()
-            && meetingAudioStore.deleteReviewedRecordings(review, preserving: referenced, protectedIDs: protectedIDs)
+            && (try? meetingStore.withCurrentInventory {
+                meetingAudioStore.deleteReviewedRecordings(review, preserving: referenced, protectedIDs: protectedIDs)
+            }) == true
         )
         lastError = removed ? nil : "The note was deleted, but some audio remains. Review recovered recordings on the next launch."
 
@@ -2647,44 +2650,15 @@ final class AppModel: ObservableObject {
         }
     }
 
-    /// Restores the retained live-draft segments for a recording, discarding its
-    /// final pass. The user's explicit "revert" action from the lineage affordance.
-    func revertFinalPass(noteID: UUID, recordingID: UUID) {
-        resolveTranscriptReview(noteID: noteID, recordingID: recordingID, keepLive: true)
-    }
-
-    func acceptFinalPass(noteID: UUID, recordingID: UUID) {
-        resolveTranscriptReview(noteID: noteID, recordingID: recordingID, keepLive: false)
-    }
-
-    private func resolveTranscriptReview(noteID: UUID, recordingID: UUID, keepLive: Bool) {
-        guard let index = meetingNotes.firstIndex(where: { $0.id == noteID }) else { return }
-        var note = meetingNotes[index]
-        let matches = note.effectiveAudioRecordings.indices.filter { note.effectiveAudioRecordings[$0].id == recordingID }
-        guard matches.count == 1, let recordingIndex = matches.first,
-              [.final, .finalizationFailed].contains(note.effectiveAudioRecordings[recordingIndex].effectiveState),
-              note.retainedLiveDraftText(for: recordingID) != nil,
-              note.transcriptSegments.contains(where: { $0.recordingID == recordingID && $0.effectiveOrigin == .final })
-        else { return }
-        if keepLive {
-            note.revertFinalPass(for: recordingID)
-            guard note.retainedLiveDraftByRecording?[recordingID.uuidString] == nil else {
-                lastError = "Cadence could not safely restore this draft. Both versions were kept."
-                return
-            }
-        } else {
-            note.acceptFinalPass(for: recordingID)
-            note.audioRecordings?[recordingIndex].state = .final
-            note.audioRecordings?[recordingIndex].keptLiveDraft = nil
-        }
-        note.transcriptState = note.effectiveTranscriptState
-        if note.transcriptState != .finalizationFailed && note.transcriptState != .finalizing {
-            note.transcriptStatusMessage = nil
-        }
-        if note.summary != nil { note.summary = meetingSummaryService.generateSummary(for: note) }
+    func resolveTranscriptReview(_ decision: MeetingTranscriptDecision) -> Bool {
+        guard let index = meetingNotes.firstIndex(where: { $0.id == decision.snapshot.id }),
+              selectedMeetingNoteID == decision.snapshot.id,
+              let note = decision.resolved(current: meetingNotes[index], summarize: meetingSummaryService.generateSummary)
+        else { return false }
         meetingNotes.remove(at: index)
         meetingNotes.insert(note, at: 0)
         persistMeetingNote(note)
+        return true
     }
 
     func renameSpeaker(noteID: UUID, speakerID: UUID, displayName: String) {
