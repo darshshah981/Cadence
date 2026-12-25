@@ -1875,18 +1875,27 @@ final class AppModel: ObservableObject {
         generateSummary(for: noteID)
     }
 
-    func copySelectedMeetingNoteMarkdown() {
-        guard let note = selectedMeetingNote else { return }
-        guard SystemTextPasteboardWriter().replaceContents(with: MeetingMarkdownFormatter.markdown(for: note)) else {
-            lastError = "Could not copy the meeting. Your note is still available."
-            return
+    func copySelectedMeetingNoteMarkdown(reviewed note: MeetingNote) -> MeetingMarkdownDelivery {
+        guard selectedMeetingNote?.matchesReviewedReport(note) == true else { return .noteChanged }
+        let board = SystemTextPasteboardWriter()
+        let generation = board.changeCount
+        let text = MeetingMarkdownFormatter.markdown(for: note)
+        let result = board.replaceContents(with: text, ifUnchangedSince: generation) { [self] in
+            selectedMeetingNote?.matchesReviewedReport(note) == true
         }
-        analytics.track("meeting_note_markdown_copied")
+        switch result {
+        case .copied:
+            analytics.track("meeting_note_markdown_copied")
+            return .copied
+        case .ownershipChanged:
+            return selectedMeetingNote?.matchesReviewedReport(note) == true ? .clipboardChanged : .noteChanged
+        case .failed:
+            return .copyFailed
+        }
     }
 
-    func exportSelectedMeetingNoteMarkdown() {
-        guard let note = selectedMeetingNote else { return }
-
+    func exportSelectedMeetingNoteMarkdown(reviewed note: MeetingNote) -> MeetingMarkdownDelivery {
+        guard selectedMeetingNote?.matchesReviewedReport(note) == true else { return .noteChanged }
         let panel = NSSavePanel()
         if let markdownType = UTType(filenameExtension: "md") {
             panel.allowedContentTypes = [markdownType]
@@ -1894,18 +1903,14 @@ final class AppModel: ObservableObject {
         panel.nameFieldStringValue = "\(Self.sanitizedFilename(note.displayTitle)).md"
         panel.canCreateDirectories = true
 
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-
-        guard selectedMeetingNote == note else {
-            lastError = "The meeting changed. Review the current note and export again."
-            return
-        }
+        guard panel.runModal() == .OK, let url = panel.url else { return .cancelled }
+        guard selectedMeetingNote?.matchesReviewedReport(note) == true else { return .noteChanged }
         do {
             try MeetingMarkdownFormatter.markdown(for: note).write(to: url, atomically: true, encoding: .utf8)
-            lastError = nil
             analytics.track("meeting_note_markdown_exported")
+            return .exported
         } catch {
-            lastError = error.localizedDescription
+            return .exportFailed
         }
     }
 

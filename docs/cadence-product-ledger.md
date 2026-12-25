@@ -123,3 +123,9 @@ Resolved in source for recognized presentation edits. The local refinement promp
 **004, 115, 117, 123–125.** The saved summary looked up speaker runs after collapsing adjacent segments. Two segments with the same ID could then look like one source. Markdown put the transcript after the recap but did not connect each decision, action or question to its source. In the app reviewers could see a timestamp but could not inspect the corresponding lines alongside a claim. Canonically equivalent Unicode changes could also pass the saved-summary freshness check.
 
 Resolved in source. MeetingRecapSources compares the current summary projection byte for byte and uses the same ordering as the generator. Decisions, actions, questions and the overview can disclose their original lines, with a line span and a block or recording range for transcript material. The mapping excludes duplicate source IDs before attributing speakers. The Markdown formatter reuses the same labels and leaves stale recaps visibly flagged. Source slices stay in memory. Check source accuracy, accessibility, large notes and real timestamps independently. This does not establish speaker identity or word-level alignment.
+
+## Ninth review
+
+**038, 062, 108, 117, 123–125, 134.** The meeting header copied a newly formatted note without rechecking its source after clipboard staging. The export panel checked ordinary string equality only, and filesystem errors flowed into a shared error string that could contain a personal path. The meeting editor itself lacked copy and export outcome messages.
+
+Resolved in source. Copy rechecks the selected note after staging and export rechecks it when the panel returns. The editor reports changes, clipboard conflicts and delivery failures without disclosing filesystem paths. Reports and pending Ask results compare the reviewed snapshot including exact text bytes. A live clipboard race, save errors, and VoiceOver feedback still require authorization.

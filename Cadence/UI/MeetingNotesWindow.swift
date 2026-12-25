@@ -270,12 +270,10 @@ struct MeetingNotesView: View {
                         appModel.assignSpeaker(noteID: selectedNote.id, displayName: displayName, segmentIDs: segmentIDs)
                     },
                     onCopyMarkdown: {
-                        guard appModel.selectedMeetingNote == selectedNote else { return }
-                        appModel.copySelectedMeetingNoteMarkdown()
+                        appModel.copySelectedMeetingNoteMarkdown(reviewed: selectedNote)
                     },
                     onExportMarkdown: {
-                        guard appModel.selectedMeetingNote == selectedNote else { return }
-                        appModel.exportSelectedMeetingNoteMarkdown()
+                        appModel.exportSelectedMeetingNoteMarkdown(reviewed: selectedNote)
                     },
                     onBack: onBack
                 )
@@ -813,8 +811,8 @@ private struct MeetingNoteEditor: View {
     let onMergeSpeakers: (UUID, UUID) -> Void
     let onSplitSpeaker: (UUID, String, [UUID]) -> Void
     let onAssignSpeaker: (String, [UUID]) -> Void
-    let onCopyMarkdown: () -> Void
-    let onExportMarkdown: () -> Void
+    let onCopyMarkdown: () -> MeetingMarkdownDelivery
+    let onExportMarkdown: () -> MeetingMarkdownDelivery
     let onBack: (() -> Void)?
     @State private var selectedMode: MeetingWorkspaceMode = .notes
     @State private var selectedReportTemplate: MeetingReportTemplate = .standard
@@ -823,6 +821,7 @@ private struct MeetingNoteEditor: View {
     @State private var combinedDraft = MeetingFollowUpDraft()
     @State private var unavailableFollowUpID: UUID?
     @State private var reportFeedback: String?
+    @State private var deliveryFeedback: String?
     @State private var askQuestion = ""
     @State private var askAnswer: MeetingAskAnswer?
     private struct Lookup: Identifiable {
@@ -888,6 +887,7 @@ private struct MeetingNoteEditor: View {
         }
         .onChange(of: selectedReportTemplate) { reportFeedback = nil }
         .onChange(of: note.updatedAt) {
+            deliveryFeedback = nil
             reportFeedback = nil
             if lookup != nil || askAnswer != nil {
                 lookup = nil
@@ -913,13 +913,14 @@ private struct MeetingNoteEditor: View {
                   askQuestion.trimmingCharacters(in: .whitespacesAndNewlines).utf8.elementsEqual(request.question.utf8)
             else { return }
             lookup = nil
-            guard let result, currentNote() == snapshot else {
+            guard let result, currentNote()?.matchesReviewedReport(snapshot) == true else {
                 lookupNeedsRefresh = true
                 return
             }
             askAnswer = result
         }
         .onChange(of: note.id) {
+            deliveryFeedback = nil
             reportFeedback = nil
             speakerEditRequest = nil
             pendingDeletion = nil
@@ -967,6 +968,19 @@ private struct MeetingNoteEditor: View {
         selectedMode == .ask
     }
 
+    private func showDelivery(_ outcome: MeetingMarkdownDelivery) {
+        guard currentNote()?.id == note.id else { return }
+        switch outcome {
+        case .copied: deliveryFeedback = "Meeting copied as Markdown."
+        case .exported: deliveryFeedback = "Meeting exported as Markdown."
+        case .cancelled: deliveryFeedback = nil
+        case .noteChanged: deliveryFeedback = "The meeting changed. Review the latest note and try again."
+        case .clipboardChanged: deliveryFeedback = "The clipboard changed. Copy again when ready."
+        case .copyFailed: deliveryFeedback = "Copy failed. Your note is still available."
+        case .exportFailed: deliveryFeedback = "Export failed. Check available space and choose a writable folder."
+        }
+    }
+
     private var header: some View {
         VStack(alignment: .leading, spacing: 18) {
             if let onBack {
@@ -1003,12 +1017,13 @@ private struct MeetingNoteEditor: View {
                         title: "Copy",
                         systemImage: "doc.on.doc",
                         accessibilityIdentifier: "meeting-note-copy-markdown-button",
-                        action: onCopyMarkdown
+                        action: { showDelivery(onCopyMarkdown()) }
                     )
+                    .accessibilityLabel("Copy meeting as Markdown")
 
                     Menu {
                         Button {
-                            onExportMarkdown()
+                            showDelivery(onExportMarkdown())
                         } label: {
                             Label("Export Markdown", systemImage: "square.and.arrow.down")
                         }
@@ -1040,6 +1055,13 @@ private struct MeetingNoteEditor: View {
                     .accessibilityLabel("More note actions")
                     .accessibilityIdentifier("meeting-note-actions-menu")
                 }
+            }
+
+            if let deliveryFeedback {
+                Text(deliveryFeedback)
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("meeting-markdown-feedback")
             }
 
             ViewThatFits(in: .horizontal) {
@@ -1637,17 +1659,13 @@ private struct MeetingNoteEditor: View {
                     Spacer()
 
                     MeetingInlineButton(title: "Copy", systemImage: "doc.on.doc") {
-                        guard template == selectedReportTemplate, currentNote() == note else {
+                        guard template == selectedReportTemplate, currentNote()?.matchesReviewedReport(note) == true else {
                             reportFeedback = "The report changed. Review it before copying."
                             return
                         }
                         let board = SystemTextPasteboardWriter()
                         let outcome = board.replaceContents(with: reportText, ifUnchangedSince: board.changeCount) {
-                            guard template == selectedReportTemplate, let latest = currentNote(),
-                                  latest.id == note.id else { return false }
-                            let current = MeetingReportFormatter.report(template: template, note: latest,
-                                                                       transcriptRuns: TranscriptRun.makeRuns(from: latest))
-                            return current.utf8.elementsEqual(reportText.utf8)
+                            template == selectedReportTemplate && currentNote()?.matchesReviewedReport(note) == true
                         }
                         reportFeedback = outcome == .copied ? "Report copied." : "Copy stopped. Check the report and clipboard."
                     }

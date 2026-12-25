@@ -252,7 +252,10 @@ extension MeetingSummary {
     /// Compare the actual projection, ignoring regenerated IDs and generation
     /// time. A saved draft from a different title must also be reviewed.
     func reflects(_ note: MeetingNote, evidence: MeetingEvidence) -> Bool {
-        let fresh = LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence)
+        matchesProjection(LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence))
+    }
+
+    fileprivate func matchesProjection(_ fresh: MeetingSummary) -> Bool {
         func identical(_ lhs: [String], _ rhs: [String]) -> Bool {
             lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { left, right in
                 left.utf8.elementsEqual(right.utf8)
@@ -389,6 +392,30 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
 
         lines.append("Thanks,")
         return lines.joined(separator: "\n")
+    }
+}
+
+enum MeetingMarkdownDelivery {
+    case copied, exported, cancelled, noteChanged, clipboardChanged, copyFailed, exportFailed
+}
+
+extension MeetingNote {
+    /// Swift String equality allows equivalent Unicode spellings. Sharing a
+    /// reviewed version must also preserve the bytes of its displayed fields.
+    func matchesReviewedReport(_ other: MeetingNote) -> Bool {
+        guard id == other.id, updatedAt == other.updatedAt, self == other,
+              title.utf8.elementsEqual(other.title.utf8),
+              userNotes.utf8.elementsEqual(other.userNotes.utf8),
+              zip(transcriptSegments, other.transcriptSegments).allSatisfy({ lhs, rhs in
+                  lhs.text.utf8.elementsEqual(rhs.text.utf8)
+              }),
+              zip(speakers ?? [], other.speakers ?? []).allSatisfy({ lhs, rhs in
+                  lhs.displayName.utf8.elementsEqual(rhs.displayName.utf8)
+              }) else { return false }
+        if let summary, let saved = other.summary {
+            return summary.matchesProjection(saved)
+        }
+        return true
     }
 }
 
