@@ -6,6 +6,8 @@ Keep the existing coordinators and move irreversible operations behind narrow ow
 
 | Operation | Owner and retirement rule | Residual risk to investigate |
 | --- | --- | --- |
+| Recording startup | After model loading, check cancellation, session ownership and the live destination before opening the microphone. Saved-fact refinement can allow Cadence review focus. | An app-only target cannot distinguish fields. Focus can change after the last check. |
+| Clipboard transfer | Automatic backup retains the session’s initial change counter. Prepare the item before clearing and use the returned counter to check ownership again. | A competing writer can intervene. Failure after clearing can lose the previous item. |
 | Audio | Voice lease plus stream identity. Stop capture, drain or cancel ingestion, finish the engine and release that lease. A missing-ending recorder has its own indicator ID. | Delayed driver callbacks, device changes and competing meeting sessions. |
 | Speech models | One app-owned install task tracks the explicitly chosen model across screens. Cancellation requests retirement before another download can start. Capture and startup use local folders. | The dependency can finish writing files after cancellation. Inspect cache replacement and tokenizer fallback before claiming network isolation. |
 | Provider changes | Connection, activation, removal and startup reconciliation share a process-local lock. The library save commits the connection. Retain keys that may still belong to a saved configuration. | A second process is outside the lock. If the library is unreadable, defer destructive cleanup. Reconcile against the readable library before removing orphaned keys. |

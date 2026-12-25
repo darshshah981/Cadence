@@ -140,6 +140,17 @@ The last desktop result remains 13 of 18 with a separate partial TextEdit write.
 
 These are source changes. The two-document demonstration, desktop delivery failures and release checks remain open.
 
+### Editor recovery and recording ownership
+
+- [x] Publish the previous eight commits and checklist through [37db6dbb](https://github.com/darshshah981/Cadence/commit/37db6dbb7e49ec3b8e3bf093c02569d4272046c2) to GitHub main.
+- [x] Let people compare two to eight exact, possibly overlapping endings in saved or temporary transcript recovery. Require an explicit choice and resolve the cut again before copying (`af9a212f`).
+- [x] Stage clipboard items before clearing and check the change counter at handoff. Never retry over a newer owner (`472afc9f`).
+- [x] Recheck the live app and pinned field after speech startup. Limit explicit return to the original app instance. Remove forced window and field changes and unused global Undo and demo typing paths (`252ae51e`, `ca383d74`).
+- [x] Separate failed field checks from unsupported attributes. Recheck Compose and refinement destinations before microphone start and resample available cursor evidence before further typing and final acknowledgement (`bd66b973`, `ad47867e`).
+- [ ] After authorization, interrupt model loading with cancellation, permission loss, a secure field, another window, a relaunched host and a timed-out Accessibility reply. Include app-only captures, Cadence review focus and editors with missing ranges. Check microphone and lease cleanup.
+- [ ] Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
+- [ ] Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

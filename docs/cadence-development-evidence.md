@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `6a27c980` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `ad47867e` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -37,6 +37,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `6a27c980` has 
 | `1a1f917b`, `b7f0766a`, `525ed079`, `6a27c980` | Retain live TextEdit window identity, distinguish failed metadata reads and check the editor selected inside the host. | Exercise same-title files, 17 windows, hidden tabs, replacement, application restart and background review. Measure the added Accessibility calls. |
 | `6b3e3827` | Separate notice lifetime from fact retention. Retire document context on observed permission loss. | Observe actual notice dismissal and access withdrawal during generation, review and insertion. |
 | `c828ad2f` and `9bebdee4` | Show the store confirmation deadline. Check the current scope after loading, reject expired approval and compare reviewed record IDs before deleting a document’s facts. | Compare disposable records across expiry, rollback, external edits and late confirmation. Verify both review surfaces. |
+| `af9a212f`, `472afc9f` | Review repeated endings and re-resolve the selected suffix at copy time. Stage the clipboard item and compare ownership before writing. | Compare exact Unicode, overlapping matches, expired history and competing clipboard changes. Clearing and writing remain separate operations. |
+| `252ae51e`, `ca383d74` | Check live process identity during startup and activation. Remove forced field restoration and unrelated app fallback. | Switch windows or relaunch the host while loading. Check focus, audio and cancellation cleanup. |
+| `bd66b973`, `ad47867e` | Distinguish metadata failures from unsupported attributes. Recheck recording authority after startup and cursor progress around posting. | Exercise denied access, slow hosts, secure ancestors and absent ranges. Compare editor contents independently and measure latency. |
 
 ### Document identity review
 

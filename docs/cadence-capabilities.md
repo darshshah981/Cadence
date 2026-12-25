@@ -1,6 +1,6 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `6a27c980` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `ad47867e` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## What runs where
 
@@ -10,6 +10,8 @@ Saved writing providers remain visible after disabling. Users can explicitly rea
 | --- | --- | --- |
 | Speech model setup | Onboarding or Settings → Dictation → Writing Style. Choose Download for the displayed model. Meetings use Base English even if Dictation and Compose use another model. | File presence does not establish successful recognition. The legacy Medium preference still uses Small. Cached loading checks tokenizer files before handing them to WhisperKit. Offline behavior awaits network observation. |
 | Dictation by shortcut | Core. WhisperKit transcribes on the Mac. Dictionary corrections, shortcut expansion and formatting run locally. | macOS 14+ is the app target. A compatible speech model must be present for offline recognition. Microphone access is required. Global shortcuts and insertion can require Input Monitoring and Accessibility. |
+| Interrupted typing in History | Enter the last visible words and compare up to eight matches. Copy the text after the selected match from a saved or temporary transcript. | More matches require a longer phrase. The user checks the editor. No automatic retry or proof of receipt. |
+| Recording destination | Dictation and Compose recheck the destination after loading speech recognition. Failed identity and security reads can block recording or delivery. | Application-only captures cannot establish field identity. An editor may require manual focus or copying. |
 | Capture and recovery | Optional live captions, pause transcription, original words, incomplete-transcript review and Record ending. The ending is reviewed separately before Append. | Earlier audio that was never captured cannot be recovered. A microphone check and an ending recording share the voice session controls. |
 | Compose by shortcut | Enabled in the default feature set. Uses the chosen writing provider, with some locally prepared drafts. Review precedes insertion. | Apple Intelligence requires an eligible Mac, macOS 26+ and a ready model. An unavailable writing model can leave local words-only capture usable. No automatic cloud upgrade is intended. |
 | Menu bar → Record words only | Local speech and review without acquiring a writing provider. Use Stop and review, then Copy or Insert. | Still requires speech weights and the recording and target permissions. This mode does not interpret memory commands. |

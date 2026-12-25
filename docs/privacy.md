@@ -631,6 +631,12 @@ current clipboard text and adds it to vocabulary.
 
 ### Automatic dictation backup
 
+Cadence prepares the text item before clearing the clipboard and checks
+ownership again before writing. Clearing and writing are separate macOS
+operations. A competing copy can still race a write, and a failed write
+after clearing can leave the old contents unavailable. Cadence does not
+read or restore the old contents to repair this.
+
 At the start of dictation, Cadence records the macOS clipboard change counter
 for that session. This check reads no clipboard content. If there is no external
 target or the target is noneditable, Cadence normally copies the result.
@@ -679,6 +685,18 @@ information still support ordinary typing. Check the text and press Return
 yourself in those editors.
 
 ### Interrupted typing
+
+For recovery, enter the last words you see in the editor. History searches
+the transcript locally, including overlapping matches. If two to eight
+matches exist, choose one by comparing the surrounding words. More matches
+require a longer phrase. The choice is temporary. Copy checks the transcript
+again and copies only the remainder. This step reads no editor text. With
+history off, recovery depends on the temporary transcript still being available.
+
+Cadence checks the destination again after speech recognition loads. Failed
+field identity or security reads can stop recording or delivery. Unsupported
+attributes may leave only application-level evidence. Returning to the
+original app does not force a particular window or field into focus.
 
 During a long Unicode insertion, Dictation and Compose recheck the destination
 after each group of up to 16 Unicode scalars and after a line break if more

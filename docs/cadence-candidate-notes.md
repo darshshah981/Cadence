@@ -1,6 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through 6a27c980.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through ad47867e.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Recovering after interrupted typing
+
+Check the last words in the editor. If History finds several matches, compare the words on both sides and choose where typing stopped. For more than eight matches, enter a longer phrase. Review the remainder before copying it. Cadence cannot tell which characters the editor accepted.
+
+If focus changes while speech recognition loads, recording may stop before the microphone opens. Focus the intended field and try again. Returning to an editor can require selecting its original window yourself. A clipboard change can also prevent an automatic backup. Use Copy Last while the transcript is available.
 
 ## Reviewing facts in TextEdit
 
