@@ -1936,15 +1936,12 @@ final class AppModel: ObservableObject {
         panel.nameFieldStringValue = "\(Self.sanitizedFilename(note.displayTitle)).md"
         panel.canCreateDirectories = true
 
-        guard panel.runModal() == .OK, let url = panel.url else { return .cancelled }
-        guard selectedMeetingNote?.matchesReviewedReport(note) == true else { return .noteChanged }
-        do {
-            try MeetingMarkdownFormatter.markdown(for: note).write(to: url, atomically: true, encoding: .utf8)
-            analytics.track("meeting_note_markdown_exported")
-            return .exported
-        } catch {
-            return .exportFailed
-        }
+        let destination = panel.runModal() == .OK ? panel.url : nil
+        let outcome = MeetingMarkdownDelivery.export(
+            reviewed: note, current: selectedMeetingNote, destination: destination
+        )
+        if outcome == .exported { analytics.track("meeting_note_markdown_exported") }
+        return outcome
     }
 
     func connectGoogleCalendar() {

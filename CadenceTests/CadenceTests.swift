@@ -648,6 +648,98 @@ struct CadenceTests {
     }
 
     @Test
+    func deniedMeetingSavePreservesNewerEditsAndInterruptedExportNeverOverwrites() throws {
+        let root = temporaryMeetingStoreURL()
+        let fm = FileManager.default
+        let store = try MeetingStore(directoryURL: root)
+        func access(_ mode: Int) throws {
+            try fm.setAttributes([.posixPermissions: mode], ofItemAtPath: root.path)
+        }
+        defer { try? access(0o700); try? fm.removeItem(at: root) }
+        let original = MeetingNote(title: "Timing", userNotes: "Confirmed initial note")
+        try store.save(original)
+        let file = root.appendingPathComponent(original.id.uuidString + ".json")
+        let before = try Data(contentsOf: file)
+        let destination = root.appendingPathComponent("Earlier.md")
+        let prior = Data("Earlier export must survive.".utf8)
+        try prior.write(to: destination)
+        var current = original
+        current.userNotes = "First unsaved edit"
+        try access(0o500)
+        #expect(throws: (any Error).self) { try store.save(current) }
+        #expect(try Data(contentsOf: file) == before)
+        #expect(MeetingMarkdownDelivery.export(reviewed: current, current: current, destination: destination) == .exportFailed)
+        #expect(try Data(contentsOf: destination) == prior)
+        let reviewed = current
+        current.userNotes = "Newer unsaved edit with Zoe\u{308}."
+        try access(0o700)
+        #expect(MeetingMarkdownDelivery.export(reviewed: reviewed, current: current, destination: destination) == .noteChanged)
+        #expect(MeetingMarkdownDelivery.export(reviewed: current, current: current, destination: nil) == .cancelled)
+        var differentBytes = current
+        differentBytes.userNotes = current.userNotes.precomposedStringWithCanonicalMapping
+        #expect(current == differentBytes && !current.matchesReviewedReport(differentBytes))
+        #expect(MeetingMarkdownDelivery.export(reviewed: current, current: differentBytes, destination: destination) == .noteChanged)
+        #expect(try Data(contentsOf: destination) == prior)
+        try store.save(current)
+        let reopened = try #require(try MeetingStore(directoryURL: root).loadNotes().first)
+        #expect(reopened.userNotes.utf8.elementsEqual(current.userNotes.utf8))
+        #expect(MeetingMarkdownDelivery.export(reviewed: reopened, current: reopened, destination: destination) == .exported)
+        #expect(try Data(contentsOf: destination) == Data(MeetingMarkdownFormatter.markdown(for: reopened).utf8))
+        #expect(try !String(contentsOf: destination, encoding: .utf8).contains(reviewed.userNotes))
+    }
+
+    @Test
+    func interruptedFirstSaveAndQuarantineProtectAudioUntilEachOwnerIsKnown() throws {
+        let root = temporaryMeetingStoreURL()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try MeetingStore(directoryURL: root)
+        let noteID = UUID(), clipID = UUID()
+        let metadata = MeetingAudioRecordingMetadata(
+            id: clipID, fileName: MeetingAudioStore.recordingFileName(noteID: noteID, recordingID: clipID),
+            source: .microphone, state: .recorded
+        )
+        var staged = MeetingNote(id: noteID, title: "Interrupted", audioRecordings: [metadata])
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        let pending = root.appendingPathComponent(".\(UUID().uuidString).pending")
+        try encoder.encode(staged).write(to: pending, options: .atomic)
+        let initial = try store.loadNotesWithDiagnostics()
+        let old = try #require(initial.pendingSaves.first)
+        #expect(initial.notes.isEmpty && !store.inventoryIsCurrent())
+        staged.title = "Current title"
+        let latest = try encoder.encode(staged)
+        try latest.write(to: pending, options: .atomic)
+        do {
+            try store.restorePending(old)
+            Issue.record("The pending note changed before restoration")
+        } catch MeetingStoreError.incompatibleNote {}
+        #expect(try Data(contentsOf: pending) == latest)
+        let updated = try #require(try store.loadNotesWithDiagnostics().pendingSaves.first)
+        try store.restorePending(updated)
+        #expect(!store.inventoryIsCurrent())
+        let broken = root.appendingPathComponent("truncated.json")
+        let damagedBytes = Data(latest.prefix(19))
+        try damagedBytes.write(to: broken)
+        let restarted = try MeetingStore(directoryURL: root)
+        let load = try restarted.loadNotesWithDiagnostics()
+        let owner = try #require(load.notes.first)
+        let quarantined = try #require(load.quarantinedFiles.first)
+        #expect(owner.title == staged.title && owner.effectiveAudioRecordings.first?.id == clipID)
+        let moved = root.appendingPathComponent("Quarantine").appendingPathComponent(quarantined.quarantineFileName)
+        #expect(try Data(contentsOf: moved) == damagedBytes)
+        let next = try MeetingStore(directoryURL: root)
+        let reloaded = try next.loadNotesWithDiagnostics()
+        #expect(reloaded.notes.map(\.id) == [noteID] && reloaded.deferredFileCount == 1)
+        var reachedRemoval = false
+        do {
+            try next.withCurrentInventory { reachedRemoval = true }
+            Issue.record("An owner in quarantine must prevent removal")
+        } catch MeetingStoreError.incompatibleNote {}
+        #expect(!reachedRemoval)
+        #expect(try Data(contentsOf: moved) == damagedBytes)
+    }
+
+    @Test
     func meetingStoreSavesLoadsUpdatesAndDeletesNotes() throws {
         let store = try MeetingStore(directoryURL: temporaryMeetingStoreURL())
         var note = MeetingNote(

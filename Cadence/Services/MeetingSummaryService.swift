@@ -518,6 +518,21 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
 
 enum MeetingMarkdownDelivery {
     case copied, exported, cancelled, noteChanged, clipboardChanged, copyFailed, exportFailed
+
+    /// Complete a save-panel request against the current note. A cancelled or
+    /// stale review must never open the destination, even if it already exists.
+    static func export(reviewed: MeetingNote, current: MeetingNote?, destination: URL?) -> Self {
+        guard let destination else { return .cancelled }
+        guard current?.matchesReviewedReport(reviewed) == true else { return .noteChanged }
+        do {
+            try MeetingMarkdownFormatter.markdown(for: reviewed).write(
+                to: destination, atomically: true, encoding: .utf8
+            )
+            return .exported
+        } catch {
+            return .exportFailed
+        }
+    }
 }
 
 extension MeetingNote {

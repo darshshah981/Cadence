@@ -635,3 +635,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **021, 022, 102.** A same-name document test alone did not exercise Find, a focused review panel, real tab switching or the full 16-window cache.
 
 [Signed inspection](cadence-verification.md#item-021) exercised those cases, a replaced file, a deliberately unresponsive fixture, a second process and actual dictionary selection. The extra document remained unavailable only until a slot opened.
+
+## Review 94
+
+**002.** Saving a meeting and exporting its reviewed text can be interrupted independently. A staged first save can still own a recording even when another note is corrupt.
+
+[The combined recovery pass](cadence-verification.md#item-002) exercised these conditions, queue pressure, late recognition, stopped startup, superseded versions and package source drift. Export now has a single completion path for cancellation, changed text and failed writes.

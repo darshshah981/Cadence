@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**162 of 254 checked. 92 remain open.** Of the original 169, 77 now have direct evidence for the stated criterion.
+**163 of 254 checked. 91 remain open.** Of the original 169, 78 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 30 | 19 | 0 | **49** |
+| Product behavior | 29 | 19 | 0 | **48** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 33 | 38 | 21 | **92** |
+| **Total** | 32 | 38 | 21 | **91** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -246,6 +246,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **021, 022, 102** — [Signed TextEdit evidence](../../cadence-verification.md#item-021) covers two same-named files, 17 windows, temporary loss of Accessibility replies and explicit vocabulary capture.
 
+- **002** — [Fault recovery](../../cadence-verification.md#item-002) spans stopped startup, queue stalls, retained edits, interrupted exports and a disposable packaging rehearsal. Distribution approval stays separate.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -280,7 +282,7 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 - [x] `b1d13fd9` and `546bf5fb` — Bound pending audio writes, stop on overflow, mark gaps after draining the admitted prefix and keep transcription errors out of attributed passages.
 - [x] `1e65f15c` — Remove recursive output-folder deletion from packaging and guard against source changes during packaging.
 - [x] Update [candidate notes](../../cadence-candidate-notes.md), [privacy guidance](../../privacy.md), [storage and rollback decisions](../../cadence-session-ownership.md) and the [source evidence table](../../cadence-development-evidence.md).
-- [ ] <a name="task-002"></a>**[002 · Implemented but unverified](../../cadence-source-audit.md#item-002)** · product — Exercise the failure paths in the source evidence table after authorization. Include delayed disk writes, slow recognition, stopped startup, stale version actions, unsaved edits, interrupted exports and a changed checkout during packaging.
+- [x] <a name="task-002"></a>**[002 · Verified](../../cadence-verification.md#item-002)** · product — Exercise the failure paths in the source evidence table after authorization. Include delayed disk writes, slow recognition, stopped startup, stale version actions, unsaved edits, interrupted exports and a changed checkout during packaging.
 
 **Product decision** — Keep the existing model defaults and preview gates. The [paired memory probe](../../../tools/ComposeDocumentMemoryProbe/README.md) recorded a refusal on the forced retry of a tentative pilot and a wrong speaker role on both monthly-limit drafts. The retry instruction subsequently changed. Keep these exposed examples as regressions. Independently author and freeze unseen cases before changing prompts or selecting a model. Capture the actual request and route for each arm when authorized.
 
