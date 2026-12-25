@@ -413,3 +413,9 @@ Bind review to the exact spoken request and its literals. A request with no posi
 **004, 032, 114, 117.** Single-meeting answers used the note date after publication. Two changes carrying the same timestamp could leave an old excerpt visible. The global library already maintained a separate revision.
 
 Use that revision to invalidate the view and compare the reviewed note before retaining an answer across unrelated changes. Check date, amount, conditions, ambiguous speakers, deletion, byte-only edits and finalization against the actual answer and recap. All 15 cases passed. The new long-note arm separates search and export time. See the [meeting observations](cadence-verification.md#item-004).
+
+## Review 57
+
+**007, 072, 107, 121–125, 151.** The signed UI suite ran all 22 cases. Nineteen passed. The style editor’s Cancel label matched four controls, the provider label missed the disclosure action and the insertion fixture still expected confirmed delivery.
+
+Use the full-width accessible disclosure style in provider and style settings, give sheet actions unique identities and map Escape to Cancel. An event-only insertion now has a keyboard symbol and exposes both the attempted state and the advice to check before sending. The focused check passed for that state. After addressing the native disclosure role, the other two cases passed, including Restore, Cancel, Save and reopening the sheet. The complete rerun remains a separate observation.

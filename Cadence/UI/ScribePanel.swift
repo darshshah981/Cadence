@@ -532,10 +532,11 @@ struct ScribePanelView: View {
 
     private var successView: some View {
         VStack(alignment: .leading, spacing: 12) {
-            statusView(
-                icon: "checkmark.circle.fill",
+            CadenceStatusRow(
+                symbol: "keyboard",
                 title: "Insertion attempted in \(model.targetDisplayName)",
-                detail: "Cadence sent the draft as keystrokes. Check that it appeared before sending."
+                detail: "Cadence sent the draft as keystrokes. Check that it appeared before sending.",
+                accessibilityIdentifier: "scribe-insertion-attempt-status"
             )
             actionGroup
         }

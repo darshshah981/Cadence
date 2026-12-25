@@ -110,6 +110,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         XCTAssertTrue(manage.isHittable)
         manage.click()
         let replace = app.buttons["scribe-provider-setup"]
+        XCTAssertTrue(replace.waitForExistence(timeout: 3))
         scrollToExistence(replace, in: app)
         XCTAssertTrue(replace.isHittable)
         XCTAssertEqual(replace.label, "Replace")
@@ -409,7 +410,7 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
-    func testSuccessFixtureUsesExactInsertedCopy() throws {
+    func testAttemptedInsertionAsksForEditorCheckBeforeSending() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "--scribe-fixture", "success",
@@ -419,7 +420,12 @@ final class AdaptiveScribeUITests: XCTestCase {
 
         XCTAssertTrue(app.descendants(matching: .any)["scribe-fixture-success"]
             .waitForExistence(timeout: 8))
-        XCTAssertTrue(app.staticTexts["Inserted into original app"].exists)
+        let status = app.descendants(matching: .any)["scribe-insertion-attempt-status"]
+        XCTAssertTrue(status.waitForExistence(timeout: 3))
+        XCTAssertEqual(status.label, "Insertion attempted in original app")
+        XCTAssertEqual(status.value as? String,
+                       "Cadence sent the draft as keystrokes. Check that it appeared before sending.")
+        XCTAssertFalse(app.staticTexts["Inserted into original app"].exists)
         XCTAssertFalse(app.staticTexts.matching(NSPredicate(
             format: "label CONTAINS[c] %@",
             "copy"
@@ -569,28 +575,40 @@ final class AdaptiveScribeUITests: XCTestCase {
         let builtin = app.buttons["settings-edit-application-AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"]
         scrollToExistence(builtin, in: app)
         XCTAssertTrue(builtin.waitForExistence(timeout: 3))
+        let cancel = app.buttons["settings-cancel-application-prompt"]
+        let restore = app.buttons["settings-restore-application-prompt"]
+        let state = app.staticTexts["settings-style-customization-state"]
+        func expectState(_ expected: String) {
+            XCTAssertTrue(state.waitForExistence(timeout: 3))
+            XCTAssertEqual(state.value as? String, expected)
+        }
         builtin.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
-        app.buttons["Cancel"].click()
+        expectState("Built-in instructions")
+        cancel.click()
+        XCTAssertTrue(waitForNonexistence(cancel))
 
         let custom = app.buttons["settings-edit-application-BBBBBBBB-BBBB-BBBB-BBBB-BBBBBBBBBBBB"]
         scrollToExistence(custom, in: app)
         custom.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
+        expectState("Customized instructions")
         let disclosure = app.descendants(matching: .any)["settings-customize-instructions"]
+        XCTAssertTrue(disclosure.waitForExistence(timeout: 3))
         disclosure.click()
         XCTAssertTrue(app.staticTexts["Keep fixture messages brief."].waitForExistence(timeout: 3))
-        app.buttons["Restore preset"].click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.exists)
-        app.buttons["Cancel"].click()
+        restore.click()
+        expectState("Built-in instructions")
+        cancel.click()
+        XCTAssertTrue(waitForNonexistence(cancel))
 
         custom.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Customized instructions")).firstMatch.waitForExistence(timeout: 3))
-        app.buttons["Restore preset"].click()
+        expectState("Customized instructions")
+        restore.click()
         app.buttons["settings-save-application-prompt"].click()
+        XCTAssertTrue(waitForNonexistence(cancel))
         custom.click()
-        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "value CONTAINS %@", "Built-in instructions")).firstMatch.waitForExistence(timeout: 3))
-        app.buttons["Cancel"].click()
+        expectState("Built-in instructions")
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(waitForNonexistence(cancel))
     }
 
     @MainActor

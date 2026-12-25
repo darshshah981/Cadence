@@ -1960,12 +1960,15 @@ private struct ApplicationPromptEditorSheet: View {
                 }
                 .buttonStyle(CadenceActionButtonStyle(role: .quiet))
                 .controlSize(.small)
+                .accessibilityIdentifier("settings-restore-application-prompt")
 
                 Spacer()
 
                 Button("Cancel") { dismiss() }
                     .buttonStyle(CadenceActionButtonStyle(role: .secondary))
                     .controlSize(.small)
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("settings-cancel-application-prompt")
                 Button("Save") { save() }
                     .buttonStyle(CadenceActionButtonStyle(role: .primary))
                     .controlSize(.small)
@@ -2089,8 +2092,10 @@ private struct ApplicationPromptEditorSheet: View {
                 .padding(.top, 8)
             } label: {
                 Text("Customize instructions")
-                    .accessibilityIdentifier("settings-customize-instructions")
             }
+            .disclosureGroupStyle(CadenceDisclosureGroupStyle(
+                accessibilityIdentifier: "settings-customize-instructions"
+            ))
 
             if let validationMessage {
                 Text(validationMessage)

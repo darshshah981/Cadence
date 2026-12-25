@@ -163,10 +163,10 @@ struct ScribeProviderManagementView: View {
             .padding(.top, 12)
         } label: {
             Text("Manage")
-                .accessibilityIdentifier("scribe-provider-manage")
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(FlowTheme.textPrimary)
         }
+        .disclosureGroupStyle(CadenceDisclosureGroupStyle(accessibilityIdentifier: "scribe-provider-manage"))
         .padding(12)
     }
 
