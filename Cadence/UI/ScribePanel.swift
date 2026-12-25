@@ -635,8 +635,6 @@ struct ScribePanelView: View {
              && model.selectedTextReviewSource?.isUnchanged != true)
                 || (action.route != .insert && action.route != .insertUnpolished)
         }
-        let usesVerticalLayout = model.panelWidth < CadenceDesignMetrics.compactActionBreakpoint
-            || actions.count > 4
         return CadenceActionGroup(
             actions: actions,
             layoutWidth: model.panelWidth,
@@ -649,11 +647,8 @@ struct ScribePanelView: View {
         .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scribe-action-group")
-        .accessibilityValue(
-            usesVerticalLayout
-                ? "Vertical"
-                : "Horizontal"
-        )
+        .accessibilityLabel("Draft actions")
+        .accessibilityValue(Text("\(actions.filter { $0.canActivate }.count) available"))
     }
 
     private func perform(_ route: ScribeActionRoute) {

@@ -350,6 +350,7 @@ private struct MeetingRecoverySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Recording recovery", systemImage: "waveform.badge.exclamationmark").font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text("Cadence couldn’t safely link these files to a note. Keep leaves the audio on this Mac.")
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             if let notice { Text(notice).font(.callout).foregroundStyle(FlowTheme.error) }
@@ -370,12 +371,9 @@ private struct MeetingRecoverySection: View {
                             Text(verbatim: recording.fileName)
                                 .font(.caption.monospaced()).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
-                            HStack {
-                                Button(file == nil || hasConflict(recording) ? "Keep for this session" : "Keep") { onKeep(recording) }
-                                    .accessibilityIdentifier("meeting-recovery-keep-\(recording.id.uuidString)")
-                                Button("Move to Trash…", role: .destructive) { pending = file }
-                                    .disabled(file == nil || hasConflict(recording))
-                                    .accessibilityIdentifier("meeting-recovery-discard-\(recording.id.uuidString)")
+                            ViewThatFits(in: .horizontal) {
+                                HStack { recoveryActions(for: recording, file: file) }
+                                VStack(alignment: .leading) { recoveryActions(for: recording, file: file) }
                             }
                             .controlSize(.small)
                         }
@@ -390,7 +388,7 @@ private struct MeetingRecoverySection: View {
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), titleVisibility: .visible, presenting: pending) { file in
             Button("Move to Trash", role: .destructive) {
-                guard reviewedFile(file.recording) == file else { return }
+                guard reviewedFile(file.recording) == file, !hasConflict(file.recording) else { return }
                 onDiscard(file.recording)
             }
             Button("Cancel", role: .cancel) {}
@@ -403,6 +401,20 @@ private struct MeetingRecoverySection: View {
         .overlay(alignment: .bottom) { Divider() }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meeting-recovery-section")
+    }
+
+    @ViewBuilder
+    private func recoveryActions(for recording: OrphanedMeetingRecording, file: MeetingAudioStore.RecoveryFile?) -> some View {
+        let blocked = file == nil || hasConflict(recording)
+        Button(blocked ? "Keep for this session" : "Keep") { onKeep(recording) }
+            .accessibilityValue(Text(verbatim: recording.fileName))
+            .accessibilityHint("Leaves the recording on this Mac.")
+            .accessibilityIdentifier("meeting-recovery-keep-\(recording.id.uuidString)")
+        Button("Move to Trash…", role: .destructive) { pending = file }
+            .disabled(blocked)
+            .accessibilityValue(Text(verbatim: recording.fileName))
+            .accessibilityHint("Review the recording details before moving it to Trash.")
+            .accessibilityIdentifier("meeting-recovery-discard-\(recording.id.uuidString)")
     }
 
     private func description(_ file: MeetingAudioStore.RecoveryFile) -> String {

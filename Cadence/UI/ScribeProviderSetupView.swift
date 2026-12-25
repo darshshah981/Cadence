@@ -454,12 +454,12 @@ struct ScribeProviderSetupView: View {
                     model.submitAdvancedConfiguration()
                 }
             case .disclosure:
-                CadenceActionButton(title: "I understand", role: .primary, isDefault: true) {
+                CadenceActionButton(title: "I understand", role: .primary) {
                     acceptDisclosure()
                 }
                 .disabled(validationTask != nil)
             case .credential:
-                CadenceActionButton(title: connectTitle, role: .primary, isDefault: true) {
+                CadenceActionButton(title: connectTitle, role: .primary) {
                     connect()
                 }
                 .disabled(validationTask != nil || ((model.choice == .openAI || model.choice == .openRouter) && model.selectedModel.isEmpty))

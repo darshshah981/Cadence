@@ -62,6 +62,8 @@ The linked audit preserves the original classifications at `8d0272f4`. See the [
 
 - **101, 104** — Screen text and field-specific grants require the approved action, capture, process, app and surface. The screen controller supplies that binding. The offline vocabulary comparison rechecks permission before decoding and before consuming results. No field content was collected and no comparison was run. General live field adapters remain disabled.
 
+- **123–125** — Shared actions wrap labels, strengthen increased-contrast borders, remove press scaling under reduced motion and skip disabled controls. When a focused action disappears, only Copy or Close can inherit focus. Consent and provider connection no longer use Return by default. Recovery buttons adapt to narrow widths and VoiceOver identifies the file. Actual navigation, announcements and multi-display layout remain unverified.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

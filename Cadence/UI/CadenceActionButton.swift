@@ -94,6 +94,7 @@ struct CadenceActionButtonStyle: ButtonStyle {
     @Environment(\.controlSize) private var controlSize
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -107,14 +108,14 @@ struct CadenceActionButtonStyle: ButtonStyle {
                 in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             )
             .overlay {
-                if showsBorder {
+                if showsBorder || contrast == .increased {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .stroke(borderColor, lineWidth: 1)
+                        .stroke(contrast == .increased ? Color.primary : borderColor, lineWidth: contrast == .increased ? 2 : 1)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : (contrast == .increased ? 0.72 : 0.45))
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
             .animation(
                 FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceMotion),
                 value: configuration.isPressed
@@ -251,7 +252,9 @@ struct CadenceActionButton: View {
         let button = actionButton
             .disabled(!isEnabled || isLoading)
             .accessibilityIdentifier(accessibilityIdentifier)
+            .accessibilityLabel(Text(verbatim: title))
             .accessibilityValue(isLoading ? "Loading" : "")
+            .accessibilityHint(role == .destructive ? "Destructive action" : "")
 
         switch keyboardShortcut {
         case .none:
@@ -288,8 +291,8 @@ struct CadenceActionButton: View {
                     .controlSize(.small)
                     .accessibilityHidden(true)
             }
-            Text(title)
-                .lineLimit(2)
+            Text(verbatim: title)
+                .fixedSize(horizontal: false, vertical: true)
         }
     }
 
@@ -309,7 +312,7 @@ struct CadenceActionGroup: View {
     @ViewBuilder
     var body: some View {
         Group {
-            if layoutWidth < CadenceDesignMetrics.compactActionBreakpoint {
+            if layoutWidth < CadenceDesignMetrics.compactActionBreakpoint || actions.count > 4 {
                 verticalActions
             } else {
                 ViewThatFits(in: .horizontal) {
@@ -319,6 +322,13 @@ struct CadenceActionGroup: View {
                     verticalActions
                 }
             }
+        }
+        .onChange(of: actions) { _, updated in
+            guard let focusedActionID, !updated.contains(where: { $0.id == focusedActionID && $0.canActivate }) else { return }
+            // Do not steal focus from the editor or move it to Insert or Discard.
+            self.focusedActionID = updated.first {
+                $0.canActivate && ($0.route == .copyPolished || $0.route == .copyUnpolished || $0.route == .close)
+            }?.id
         }
         #if DEBUG
         .overlay(alignment: .topTrailing) {
@@ -352,9 +362,10 @@ struct CadenceActionGroup: View {
                 descriptor: descriptor,
                 accessibilityIdentifier: Self.actionAccessibilityIdentifier(descriptor.id)
             ) {
+                guard descriptor.canActivate else { return }
                 perform(descriptor.route)
             }
-            .focusable(true)
+            .focusable(descriptor.canActivate)
             .focused($focusedActionID, equals: descriptor.id)
         }
     }
