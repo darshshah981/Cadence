@@ -268,14 +268,28 @@ final class MeetingStore {
         let normalizedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         guard !normalizedQuery.isEmpty else { return notes }
 
+        let overlap = normalizedQuery.contains(" ") ? normalizedQuery.count : 0
         return notes.filter { note in
             // Every local recap derives from these passages. Avoid joining a
             // whole meeting on each keystroke or matching removed summary text.
             if note.title.localizedCaseInsensitiveContains(normalizedQuery)
                 || note.userNotes.localizedCaseInsensitiveContains(normalizedQuery) { return true }
-            return note.transcriptSegments.contains {
-                $0.text.localizedCaseInsensitiveContains(normalizedQuery)
+            var boundary = ""
+            for segment in note.transcriptSegments {
+                if segment.text.localizedCaseInsensitiveContains(normalizedQuery) { return true }
+                guard overlap > 0 else { continue }
+                // Preserve phrase matches across any number of short blocks.
+                // Carry at most one query length, never a second transcript.
+                if !boundary.isEmpty {
+                    let bridge = boundary + " " + String(segment.text.prefix(overlap))
+                    if bridge.localizedCaseInsensitiveContains(normalizedQuery) { return true }
+                    let suffix = segment.text.suffix(overlap)
+                    boundary = suffix.startIndex == segment.text.startIndex ? String(bridge.suffix(overlap)) : String(suffix)
+                } else {
+                    boundary = String(segment.text.suffix(overlap))
+                }
             }
+            return false
         }
     }
 

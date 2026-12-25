@@ -50,7 +50,11 @@ The linked audit preserves the original classifications at `8d0272f4`. See the [
 
 - **028, 048, 092** — For one explicit role, name and tentative subject, matching short updates now require a direct address and the subject, corrected day and uncertainty in one sentence. Retry guidance keeps unknown events hypothetical. Mixed facts do not trigger this binding. Natural paraphrases may be rejected. The historical refusal and model behavior remain unverified.
 
-- **004, 115, 117** — Search short-circuits on current title, notes and transcript passages without indexing obsolete recap text. Follow-up email generation refreshes a mismatched projection in memory. Markdown keeps the saved version with a review warning and adds recording ranges, live status and ambiguous-source labels. Search now matches within individual segments. Long-note timing and real speaker evidence are deferred.
+### Second source pass from `54497a76`
+
+This pass covers the remaining 32 partial product rows. Each entry describes a source change. No runtime gate has been cleared.
+
+- **004, 115, 117** — Search short-circuits on current title, notes and transcript passages without indexing obsolete recap text. Follow-up email generation refreshes a mismatched projection in memory. Markdown keeps the saved version with a review warning and adds recording ranges, live status and ambiguous-source labels. Phrase search carries a bounded overlap across transcript segments. Long-note timing and real speaker evidence are deferred.
 
 - **027, 038, 051, 062, 064–067, 070, 072, 108** — Compose no longer reactivates a process-only destination from review. A pinned fallback field must survive activation and a scheduling turn. Polished, original, unsent and screen copies renew their own request, version or phase and compare exact UTF-8 before replacing the clipboard. A changed owner stops copying. Desktop failures, external writer races and exact text remain unverified.
 
