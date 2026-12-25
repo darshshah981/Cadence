@@ -1,8 +1,10 @@
 # Cadence candidate notes
 
-**Unreleased source through 96f237b3.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through e894df66.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+- Expand a current meeting recap to read the lines behind a decision, action or question. The editor warns when the note changes during sharing. Decision logs and action plans include line references and keep pasted Markdown literal.
 
 Recognition now closes the audio buffer before finalization waits for the model. Optional Compose pause detection measures fixed windows of recorded audio. A pause never authorizes splicing separate results into the delivered text. Refreshing a TextEdit selection retires prior capture permission. Recognized Slack tone and length edits check supplied mentions, channel references, links and code in order. The extra checks can reject an edit if a model reformats a reference.
 

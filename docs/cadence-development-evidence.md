@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `96f237b3` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `e894df66` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -78,6 +78,10 @@ Development resumed on main at `1a60cbe4`. The candidate through `96f237b3` has 
 | `94225061`, `c522e939` | Seal the audio buffer before recognition awaits work. Detect 320 ms pauses in complete 10 ms windows and add two isolated, automatically located split comparisons. | Observe overlapping cancellation, late buffers, warm and cold latency, stable prefix agreement and final words. No split result is used in production. |
 | `b42e47de`, `96d10803` | Rotate selected-text permission on every capture, compare receipts on refresh, reject duplicate grant IDs and restrict nearby text to one action and surface. | Inspect delayed refresh, revoked permissions and category exclusions on an authorized Mac. No new live context readers are connected. |
 | `96f237b3` | Preserve Slack references in presentation edits and check broadcast counts inside and outside code. | Compare unchanged references, active notifications, quoted examples and over-rejections across the three styles. |
+| `3e2e2835` | Current recap claims disclose original lines. Markdown includes citations. | Check duplicate IDs, edited summaries, timing, speaker labels and navigation with real recordings. |
+| `2d60b496` | Meeting copy and export recheck the reviewed source and report the outcome in the editor. | Observe changes during clipboard staging and panel presentation, cancellation and failed writes. |
+| `0fbf23d7` | Recognized conditions stay with a preceding claim when a new marker follows. Owner syntax comes from the marked line. | Compare the wording with the original and check mistaken attribution and omitted conditions. |
+| `e894df66` | Compact reports quote source text literally and include line references. Email subjects flatten line breaks. | Inspect Markdown rendering, accessibility and exact draft content. |
 
 The [32-item ledger](cadence-product-ledger.md) distinguishes source changes from observations that still need authorization. None of these revisions was built or run in this review.
 

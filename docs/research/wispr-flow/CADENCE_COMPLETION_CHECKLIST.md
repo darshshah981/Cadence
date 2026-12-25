@@ -6,7 +6,7 @@
 
 ## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `96f237b3`.
+The original audit covers revision 8d0272f4. GitHub main now includes the subsequent work through [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `e894df66`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -101,6 +101,10 @@ GitHub [main at d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e90
 - **089, 091, 093, 157** — Slack presentation edits check ordered references and code. A code sample cannot authorize a broadcast outside code. Review actual app rendering and false rejections before accepting this behavior.
 
 The [ledger](../../cadence-product-ledger.md#fifth-review) records the findings and source resolutions. No runtime result or checklist classification changed.
+
+### Meeting review through e894df66
+
+The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace recap citations, report sharing, conditional language and Markdown handling. Items 004, 038, 062, 108, 115, 117, 123–125 and 134 still need independent observations. All 32 partial product items have now had source review. No acceptance box changed. The work after d4d9e908 is local until published.
 
 ## Astra handoff
 
