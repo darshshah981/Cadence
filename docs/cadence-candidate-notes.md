@@ -1,6 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through 991aa71f.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 59e2b853.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Changes since the source audit
+
+- **Meetings** saves each paused take separately. Resume uses the same note and audio source after finalization. The paused state lasts for the app session. Recaps can show recording ranges and warn about ambiguous speakers or stale summaries. An eligible unfinished first save can be restored without overwriting an existing note.
+- **Compose** marks event-only delivery for editor review. Check the destination before retrying. Selected-text refresh and replacement recording ask before discarding a draft. The Claude Code automatic profile remains unavailable without a certified signature.
+- **Dictation** separates time spent posting text from waiting for final cursor progress. Cursor movement alone cannot establish exact text. Split-tail recognition and field hints remain offline comparison tools only.
 
 ## Reviewing private context
 

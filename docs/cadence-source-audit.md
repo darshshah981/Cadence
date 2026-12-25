@@ -2,6 +2,8 @@
 
 [Completion checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) · [Audited revision 8d0272f4](https://github.com/darshshah981/Cadence/tree/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28)
 
+**Historical snapshot.** The [current checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#current-open-work) tracks subsequent work and classification changes. The counts and source links here remain pinned to the reviewed revision.
+
 This review covers the 169 open acceptance items at the published revision. Follow a number to its original requirement. Source links point to the audited revision. A source path establishes what can be inspected in code. It cannot establish a correct runtime result. No tests, builds, benchmarks, applications, provider requests or desktop automation were run for this audit.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |

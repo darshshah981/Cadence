@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `991aa71f` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `59e2b853` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -53,6 +53,12 @@ Development resumed on main at `1a60cbe4`. The candidate through `991aa71f` has 
 | `f35b368e`, `914e501b` | Bind Delete Note to the reviewed note and files. Require a known revision for replacement. Defer unfinished first saves and uncertain inventories. | Change notes during confirmation, swap audio, race a new file, interrupt staging and restore from backup. Check refusal and recovery with disposable files. |
 | `9f584000`, `6973733a` | Corrected short updates reject named excluded events even without promise words. Explicit local fact retries give a day-only fallback. Recognized style edits compare clause qualifiers against individual figures and weekdays. | Revisit the earlier model refusal, benign negated mentions, alternate event names, two events on one day, joined sentences and time abbreviations. No new generation or acceptance result. |
 | `8449fd23`, `a9544ec9`, `5802fdd4`, `991aa71f` | Separate unclear subjects from firmer wording, scroll to warnings, retire obsolete fact controls and reuse warning categories within one review. | Check both review surfaces with keyboard and VoiceOver, long facts, manual edits, Undo, expiry, delayed dismissal and stale regeneration. Measure refresh cost separately. |
+| `9e70c71c`, `38522115`, `df7871f0` | Separate takes on pause, source ranges on recap entries, explicit recovery of a staged first save. | Check gap audio, attribution, duplicate sources, changed files, relaunch and recording ownership. |
+| `b9f2a483`, `fbdc8eca` | Pin available fallback fields, label event-only writes, post short composed characters together and refresh clipboard authority. | Independently inspect both editors, focus, Unicode, delayed writes and clipboard races. The five failures and partial write remain open. |
+| `abb51469`, `59e2b853` | Bind coding claims to objects and narrow corrected updates to a named recipient and tentative subject when the saved fact is explicit. | Compare initial, retry and user-repair drafts, counterfactuals, paraphrases, time zones, list limits and legitimate refusals. |
+| `b7b5c336`, `a649ae81` | Limit analytics, separate OCR grants and add a field-scoped synthetic vocabulary comparison. | Review outgoing data and revocation, denied surfaces and unrelated suggestions. No new live field collection. |
+| `74daf618`, `e257a580` | Add Slack drafting guidance, unify automatic Claude matching, confirm draft replacement and expose paused meeting actions. | Check Slack modes, keyboard, VoiceOver and scaled layouts. Claude certification remains blocked without signed evidence. |
+| `29ca3232` | Separate the final cursor wait and prepare synthetic final-tail comparisons. | Measure actual display and editor behavior separately. A known silent split cannot establish safe live segmentation. |
 
 ### Document identity review
 

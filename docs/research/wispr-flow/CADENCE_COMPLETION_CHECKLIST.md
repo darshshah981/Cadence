@@ -4,17 +4,17 @@
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
-## Source audit of open work
+## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item now links to its source finding and outstanding work.
+GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `59e2b853`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 82 | 33 | 0 | **115** |
+| Product behavior | 83 | 32 | 0 | **115** |
 | Evidence, review and release | 6 | 23 | 25 | **54** |
-| **Total** | 88 | 56 | 25 | **169** |
+| **Total** | 89 | 55 | 25 | **169** |
 
-**Start with [33 partial product items](../../cadence-source-audit.md#partial-product-work).** They include overlapping reports of the same problems. The most consequential are the unresolved editor writes, gaps in preserving meaning during edits, and missing meeting pause and resume. The [25 not-started items](../../cadence-source-audit.md#not-started) are current-candidate studies, evidence or decisions. Every product row has at least one relevant implementation. Several combine that work with capabilities still missing.
+All [33 original partial product items](../../cadence-source-audit.md#partial-product-work) received source work or a way to collect missing evidence. [112](#task-112) moved to implemented but unverified because meeting pause and resume now have product controls and a recording lifecycle. **32 product items remain partial.** Several describe the same unresolved editor writes. The other major gaps include preserving meaning across varied drafts, finding safe speech boundaries, independent permissions, speaker attribution, recovery and application certification. The [25 not-started items](../../cadence-source-audit.md#not-started) are current-candidate studies, evidence or decisions. Every product row has at least one relevant implementation. Several combine that work with capabilities still missing.
 
 - **[Implemented but unverified](../../cadence-source-audit.md#implemented-but-unverified)** means the product path or requested verification tool is present. The required observation is still missing.
 - **[Partially implemented](../../cadence-source-audit.md#partially-implemented)** means a specific part is missing, a failure is unresolved, or only part of a requested review or measurement exists.
@@ -24,7 +24,7 @@ GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f
 
 ## Product follow-up after the audit
 
-The audit table and item classifications describe `8d0272f4`. The entries below track subsequent source work. All acceptance checks remain open pending the specified evidence. IDs can overlap across changes.
+The linked audit preserves the original classifications at `8d0272f4`. See the [development evidence](../../cadence-development-evidence.md#source-changes-after-the-main-handoff) for follow-up commit IDs and the observations still needed. All acceptance checks remain open pending the specified evidence. IDs can overlap across changes.
 
 - **112** — Pause stops capture, drains the take and finishes transcription before Resume becomes available in Meetings and the status menu. Resume checks the note, permissions, source and saved take and starts a separate file. Finish leaves the recording in place. The pause control lasts for this app session only. Check permission denial, an interrupted save, cancellation and actual silence during the gap.
 
@@ -40,7 +40,7 @@ The audit table and item classifications describe `8d0272f4`. The entries below 
 
 - **133** — Meetings offers explicit restore for a unique, readable current-schema staged note. It rechecks identity, revision and conflicts before moving the original file. Recording disposal stays blocked until a fresh inventory. Backup, downgrade and fault-injection evidence remain open.
 
-- **157, 158** — Slack writing now distinguishes supplied quotes from outgoing commitments and preserves mentions, links and code across styles. No incoming thread is captured. Both automatic Claude resolvers use one catalog and reject role-only, secure or ambiguous matches. Claude certification gate failed closed because no signed-app signature is established. Slack mode coverage and signed desktop checks remain open.
+- **157, 158** — Slack guidance now asks the model to distinguish supplied quotes from outgoing commitments and to preserve mentions, links and code across styles. No incoming thread is captured. Both automatic Claude resolvers use one catalog and reject role-only, secure or ambiguous matches. Claude certification gate failed closed because no signed-app signature is established. Slack mode coverage and signed desktop checks remain open.
 
 - **112, 123–125** — Source inspection focuses Done, returns focus on dismissal, stacks actions and asks before replacing a draft. The menu exposes pause status, source, resume and finish with spoken hints. Full keyboard, VoiceOver, scaled layout and display checks remain deferred.
 
@@ -56,7 +56,7 @@ Start directly from `main`. No branch switch is needed. The 134 implementation c
 
 **Current instruction from Darsh** — Do not run tests, benchmarks, builds or desktop automation, or launch applications, until explicitly authorized. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
 
-Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The last change before the handoff prevents a cancelled Compose startup from opening the microphone after a late reply. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. Use the implementation log below to continue the source review.
+Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The [product follow-up](#product-follow-up-after-the-audit) records changes since the audit. Prioritize independent editor evidence once authorized. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. Use the implementation log below to continue the source review.
 
 **How to use this note** — Check a box only when the specific result has evidence. Open boxes include work that may already exist in code but lacks proof at the stated level. Record the candidate commit, result, evidence location and any exclusions. One fast component cannot establish an overall 1,000× improvement.
 
@@ -367,7 +367,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 7 · Meetings and platform behavior
 
-- [ ] <a name="task-112"></a>**[112 · Partially implemented](../../cadence-source-audit.md#item-112)** · product — Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
+- [ ] <a name="task-112"></a>**[112 · Implemented but unverified](../../cadence-source-audit.md#item-112)** · product — Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
 - [ ] <a name="task-113"></a>**[113 · Implemented but unverified](../../cadence-source-audit.md#item-113)** · product — Preserve durable raw audio through interruption, crash, restart, disk exhaustion and device changes. Exercise orphan recovery, keep and discard.
 - [ ] <a name="task-114"></a>**[114 · Implemented but unverified](../../cadence-source-audit.md#item-114)** · product — Confirm empty or invalid final transcription preserves live drafts. Replace only the matching recording and preserve simultaneous notes from other meetings.
 - [ ] <a name="task-115"></a>**[115 · Partially implemented](../../cadence-source-audit.md#item-115)** · product — Verify timestamps against real multi-speaker audio, overlap, noise and silence. Measure how long it takes a person to locate the cited words.

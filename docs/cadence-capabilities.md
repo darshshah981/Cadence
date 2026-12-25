@@ -1,6 +1,12 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `991aa71f` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `59e2b853` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+
+## Changes since the source audit
+
+- **Meetings** saves each paused take separately. Resume uses the same note and audio source after finalization. The paused state lasts for the app session. Recaps can show recording ranges and warn about ambiguous speakers or stale summaries. An eligible unfinished first save can be restored without overwriting an existing note.
+- **Compose** marks event-only delivery for editor review. Check the destination before retrying. Selected-text refresh and replacement recording ask before discarding a draft. The Claude Code automatic profile remains unavailable without a certified signature.
+- **Dictation** separates time spent posting text from waiting for final cursor progress. Cursor movement alone cannot establish exact text. Split-tail recognition and field hints remain offline comparison tools only.
 
 ## What runs where
 

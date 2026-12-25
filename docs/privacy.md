@@ -2,6 +2,12 @@
 
 Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud Compose drafting has a separate, explicit provider-consent boundary.
 
+## Meeting segments and editor context
+
+Pausing closes a recording and finishes processing its saved audio. Resuming starts a separate recording on the same note. When a first save is interrupted, Meetings can offer to move the staged note into place. Audio cleanup stays blocked until a fresh inventory. The restore action does not upload the note.
+
+When full editor identification is unavailable, Compose can use Accessibility field and window identity to check the destination without reading its text or selection range. The screen preview requires authorization for both the image and local text recognition. Sending extracted text still requires separate approval. The field vocabulary comparison uses generated examples only.
+
 ## Downloading speech models
 
 The unreleased candidate offers a Download action during onboarding and in Settings → Dictation → Writing Style. WhisperKit requests model and tokenizer files from Hugging Face. The host can observe the requested model and ordinary network metadata. The setup action takes no microphone audio. Cancelling can leave files on this Mac and cannot recall a request already sent.
@@ -429,7 +435,9 @@ Analytics do not include:
 - Raw error messages.
 - Saved meeting audio.
 
-Analytics can be turned off at any time in Cadence Settings.
+Events include a timestamp and a random installation identifier stored in preferences. Cadence creates that identifier on the first eligible analytics send after opt-in and can reuse an existing identifier. Only allowlisted event names and coarse properties are sent. Session IDs and exact measurements are excluded.
+
+Turning analytics off in Settings cancels tracked requests. It cannot recall events already received and does not erase the existing installation identifier.
 
 Compose's local diagnostic ring is separate from analytics. It contains at most 200 events and seven days of minute-rounded, closed-enum setup/generation/recovery outcomes. It contains no content, app or writing-environment identity, key, endpoint/model detail, prompt/response, raw error, stable device/account ID, or exact timestamp. It is never uploaded automatically. Settings lets you inspect the disclosure, export the JSON to a location you choose, or clear the ring.
 
