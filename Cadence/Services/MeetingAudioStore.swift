@@ -265,6 +265,12 @@ final class MeetingAudioStore {
         let inode: UInt64
         let bytes: Int64
         let modified: Date
+
+        // The filename contains only two validated UUIDs and the extension.
+        var keepKey: String {
+            [recording.fileName, String(volume), String(inode), String(bytes),
+             String(modified.timeIntervalSinceReferenceDate.bitPattern)].joined(separator: "|")
+        }
     }
 
     func recoveryFile(for orphan: OrphanedMeetingRecording) -> RecoveryFile? {

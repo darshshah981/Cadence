@@ -98,7 +98,7 @@ final class AppModel: ObservableObject {
         static let savesTranscriptHistory = "Cadence.savesTranscriptHistory"
         static let showsShortcutDock = "Cadence.showsShortcutDock"
         static let meetingCaptureSource = "Cadence.meetingCaptureSource"
-        static let acknowledgedOrphanRecordingIDs = "Cadence.acknowledgedOrphanRecordingIDs"
+        static let keptMeetingRecordingFiles = "Cadence.keptMeetingRecordingFiles.v2"
         static let appearancePreference = "Cadence.appearancePreference"
         static let firstSuccessfulDictationTracked = "Cadence.firstSuccessfulDictationTracked"
         static let didMigrateToFastDefaults = "FlowState.didMigrateToFastDefaults"
@@ -226,6 +226,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
+    @Published private(set) var keptOrphanedRecordings: [OrphanedMeetingRecording] = []
     private var conflictingRecoveryIDs = Set<UUID>()
     private var reviewedRecoveryFiles: [String: MeetingAudioStore.RecoveryFile] = [:]
     @Published private(set) var recordingRecoveryNotice: String?
@@ -467,6 +468,8 @@ final class AppModel: ObservableObject {
         self.meetingStore = meetingStore
         self.meetingAudioStore = meetingAudioStore
         var loadedMeetingNotes: [MeetingNote] = []
+        var reviewFiles = [String: MeetingAudioStore.RecoveryFile]()
+        var keptOrphans = [OrphanedMeetingRecording]()
         var visibleRecoverableOrphans: [OrphanedMeetingRecording] = []
         var storageMessage: String?
         var unsavedRecoveryIDs = Set<UUID>()
@@ -494,15 +497,21 @@ final class AppModel: ObservableObject {
                         do { try meetingStore.save(recovered) }
                         catch { unsavedRecoveryIDs.insert(recovered.id) }
                     }
-                    let acknowledged = OrphanRecordingAcknowledgements.load(
-                        defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-                    )
-                    let remaining = OrphanRecordingAcknowledgements.reconcile(
-                        acknowledged, detectedOrphans: recovery.recoverableOrphans
-                    )
-                    defaults.set(remaining.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-                    visibleRecoverableOrphans = recovery.recoverableOrphans.filter {
-                        recovery.conflictingRecordingIDs.contains($0.id) || !remaining.contains($0.id)
+                    // UUID-only reminders from older versions cannot establish
+                    // which file was reviewed. Leave them intact for downgrade.
+                    let kept = Set(defaults.stringArray(forKey: PreferenceKey.keptMeetingRecordingFiles) ?? [])
+                    for orphan in recovery.recoverableOrphans {
+                        let file = meetingAudioStore.recoveryFile(for: orphan)
+                        reviewFiles[orphan.fileName] = file
+                        if let file, !recovery.conflictingRecordingIDs.contains(orphan.id), kept.contains(file.keepKey) {
+                            keptOrphans.append(orphan)
+                        } else {
+                            visibleRecoverableOrphans.append(orphan)
+                        }
+                    }
+                    let currentKeys = keptOrphans.compactMap { reviewFiles[$0.fileName]?.keepKey }
+                    if Set(currentKeys) != kept {
+                        defaults.set(currentKeys, forKey: PreferenceKey.keptMeetingRecordingFiles)
                     }
                 }
             } catch {
@@ -514,9 +523,8 @@ final class AppModel: ObservableObject {
         self.meetingNotes = loadedMeetingNotes
         self.selectedMeetingNoteID = loadedMeetingNotes.first?.id
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
-        self.reviewedRecoveryFiles = Dictionary(uniqueKeysWithValues: visibleRecoverableOrphans.compactMap { orphan in
-            meetingAudioStore.recoveryFile(for: orphan).map { (orphan.fileName, $0) }
-        })
+        self.reviewedRecoveryFiles = reviewFiles
+        self.keptOrphanedRecordings = keptOrphans
         self.systemAudioCaptureService = SystemAudioCaptureService()
         self.meetingMicrophoneCaptureService = AudioCaptureService()
         self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
@@ -1711,18 +1719,32 @@ final class AppModel: ObservableObject {
 
     func keepOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
         guard recoverableOrphanedRecordings.contains(orphan) else { return }
-        var acknowledged = OrphanRecordingAcknowledgements.load(
-            defaults.stringArray(forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-        )
-        // Legacy acknowledgements are keyed by UUID. A collision must not
-        // dismiss both files on the next launch.
-        if !recordingHasConflict(orphan) {
-            acknowledged.insert(orphan.id)
-            defaults.set(acknowledged.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
+        if !recordingHasConflict(orphan), let file = reviewedRecording(orphan) {
+            guard meetingAudioStore.recoveryFile(for: orphan) == file else {
+                recordingRecoveryNotice = "The recording changed. Reopen Cadence to review the current file."
+                return
+            }
+            keptOrphanedRecordings.append(orphan)
+            saveKeptRecordingKeys()
+        } else {
+            reviewedRecoveryFiles.removeValue(forKey: orphan.fileName)
         }
         recordingRecoveryNotice = nil
-        reviewedRecoveryFiles.removeValue(forKey: orphan.fileName)
         recoverableOrphanedRecordings.removeAll { $0 == orphan }
+    }
+
+    private func saveKeptRecordingKeys() {
+        let keys = keptOrphanedRecordings.compactMap { reviewedRecoveryFiles[$0.fileName]?.keepKey }
+        defaults.set(keys, forKey: PreferenceKey.keptMeetingRecordingFiles)
+    }
+
+    func reviewKeptRecordings() {
+        guard !keptOrphanedRecordings.isEmpty else { return }
+        recoverableOrphanedRecordings = (recoverableOrphanedRecordings + keptOrphanedRecordings)
+            .sorted { $0.fileName < $1.fileName }
+        keptOrphanedRecordings.removeAll()
+        saveKeptRecordingKeys()
+        recordingRecoveryNotice = nil
     }
 
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) {

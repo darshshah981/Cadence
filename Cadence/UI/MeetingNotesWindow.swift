@@ -142,6 +142,14 @@ struct MeetingNotesView: View {
                     .padding(12)
                     .accessibilityIdentifier("meeting-storage-notice")
             }
+            if !appModel.keptOrphanedRecordings.isEmpty {
+                Button("Review kept recordings (\(appModel.keptOrphanedRecordings.count))") {
+                    appModel.reviewKeptRecordings()
+                }
+                .help("Restore reminders for all kept recordings. Audio files stay in place.")
+                .accessibilityIdentifier("meeting-recovery-review-kept")
+                .padding(.vertical, 6)
+            }
             if !appModel.recoverableOrphanedRecordings.isEmpty {
                 MeetingRecoverySection(
                     recordings: appModel.recoverableOrphanedRecordings,
@@ -329,7 +337,7 @@ private struct MeetingRecoverySection: View {
                                 .font(.caption.monospaced()).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack {
-                                Button(hasConflict(recording) ? "Keep for this session" : "Keep") { onKeep(recording) }
+                                Button(file == nil || hasConflict(recording) ? "Keep for this session" : "Keep") { onKeep(recording) }
                                     .accessibilityIdentifier("meeting-recovery-keep-\(recording.id.uuidString)")
                                 Button("Move to Trash…", role: .destructive) { pending = file }
                                     .disabled(file == nil || hasConflict(recording))
