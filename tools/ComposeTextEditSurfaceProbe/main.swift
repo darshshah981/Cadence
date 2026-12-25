@@ -25,6 +25,7 @@ struct ComposeTextEditSurfaceProbe {
     private static var mode: String { CommandLine.arguments.dropFirst(2).first ?? "--run" }
 
     enum Failure: String, Error {
+        case lateReply, privateCopy, movedRange
         case cleanup, invalidStore, wrongProposal, privacy, wrongRequest, correction, forget, unexpectedReview
         case invalidSpeech, refinement, comparison, undo, unexpectedRecovery, secondInsertion
         case documentSwitch, heldDraft, wrongDocument, recoveryFailed, firstBinding, secondBinding, returnBinding, missingFact
@@ -41,6 +42,9 @@ struct ComposeTextEditSurfaceProbe {
         guard ProcessInfo.processInfo.environment["CADENCE_ALLOW_TEXTEDIT_FOCUS"] == "1" else {
             print("status=blocked reason=desktop_focus_not_authorized")
             exit(2)
+        }
+        if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--private-copy" {
+            exit(WorkflowClipboardPeer.replaceSentinel(token: CommandLine.arguments[2]) ? 0 : 1)
         }
         guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded"].contains(mode)
             || TextEditWorkflow.Phase(rawValue: mode) != nil) else {
@@ -98,7 +102,7 @@ struct ComposeTextEditSurfaceProbe {
               sibling.resolvingSymlinksInPath() == sibling else { throw Failure.invalidFixture }
         let engine: WhisperKitTranscriptionEngine?
         if let phase = TextEditWorkflow.Phase(rawValue: mode),
-           phase == .menu || phase == .voice || phase == .refine {
+           phase == .menu || phase == .voice || phase == .refine || phase == .timeout {
             stage = "speechSetup"
             let speech = WhisperKitTranscriptionEngine()
             try await speech.prepare()

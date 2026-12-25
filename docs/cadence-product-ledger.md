@@ -563,3 +563,9 @@ Bound the complete quotation once and distinguished first-person, team, fragment
 **028, 092.** The record of an earlier local-model refusal lacked a matched replay against the revised writing path.
 
 Rebuilt the revision that reported the decline. The [matched comparison](cadence-verification.md#item-092) reproduced the old provider refusal in both orders. The current forced retry returned an accurate tentative plan both times. A separate run reached the real Retry action after one controlled wrong draft. Preserved the unexplained historical decline and added literal collision coverage.
+
+## Review 82
+
+**062.** Timeout recovery, a moved selection and a concurrent clipboard change had only been exercised separately.
+
+The [new signed timeout route](cadence-verification.md#item-062) held the local provider’s correctly bound result through timeout and cancellation, changed a private pasteboard in a second process and moved the selection in TextEdit. Both documents and the other copy survived. Original words remained recoverable until cancellation. The guard was explicitly enabled for these fixtures.

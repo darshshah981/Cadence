@@ -93,6 +93,7 @@ or later. Choose the route being checked.
 CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow --allow-desktop-focus
 CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow-voice --allow-desktop-focus
 CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow-refine --allow-desktop-focus
+CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow-timeout --allow-desktop-focus
 ```
 
 Each invocation creates two same-named files. Three independent probe
@@ -113,6 +114,16 @@ the approved synthetic fact for the spoken request.
 - The refinement route checks the saved source, its deadline, a spoken
   request to shorten the draft, comparison, Undo, and a request without the
   fact. The retrieved record must still exist and both editors stay unchanged.
+
+- The timeout route enables the original-cursor guard for this fixture. It
+  holds a correctly bound local answer until the two-second timeout, chooses
+  the original words and moves the actual TextEdit selection. It requires an
+  insertion refusal before any event. A separate signed process changes a
+  private pasteboard while the draft copy is pending. Only a fresh UUID with
+  a matching synthetic sentinel is accepted. The runner then releases the
+  old response, checks that the new clipboard content survives and verifies
+  that the original words remain available until dismissal. No step reads
+  or writes the general pasteboard.
 
 The Python driver denies outbound IP connections to each child. A random
 32-byte key goes through standard input. It uses an ephemeral key backend,

@@ -15,6 +15,7 @@ final class TextEditWorkflow {
         case menu = "--workflow-menu"
         case voice = "--workflow-voice"
         case refine = "--workflow-refine"
+        case timeout = "--workflow-timeout"
     }
     private typealias Probe = ComposeTextEditSurfaceProbe
     private typealias Failure = Probe.Failure
@@ -106,7 +107,8 @@ final class TextEditWorkflow {
         }
         try await verifyErasure()
         guard let engine else { throw Failure.invalidSpeech }
-        try await verifySpeechAndReview(engine: engine)
+        if phase == .timeout { try await verifyTimeout(engine: engine) }
+        else { try await verifySpeechAndReview(engine: engine) }
     }
     #endif
 
@@ -318,6 +320,104 @@ final class TextEditWorkflow {
     }
 
     #if canImport(FoundationModels)
+    @available(macOS 26.0, *)
+    private func verifyTimeout(engine: WhisperKitTranscriptionEngine) async throws {
+        Probe.stage = "timeoutSetup"
+        let audio = try WorkflowAudio(root: root, phase: phase)
+        let other = try await Probe.waitForOwnedEditor(app: app, document: sibling)
+        let editor = try await focusOriginal()
+        service.requiresOriginalCursor = true
+        let provider = WorkflowDelayedWriter()
+        defer { Task { await provider.release() } }
+        let coordinator = ScribeCoordinator(
+            audioCaptureService: audio, transcriptionEngine: engine, provider: provider,
+            contextService: service, sessionArbiter: VoiceSessionArbiter(), generationTimeout: .seconds(2)
+        )
+        owner.coordinator = coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        let id = UUID()
+        try await coordinator.beginDirectDictation(captureSelectedText: false, actionID: id)
+        await coordinator.finishRecording()
+
+        Probe.stage = "timedOut"
+        guard coordinator.failure == .provider(.timedOut), coordinator.canReviewLiteralAfterFailure,
+              coordinator.reviewedResult == nil, let actual = coordinator.literalRecoveryTranscript,
+              Self.words(actual) == Self.words(Self.speech),
+              let request = await provider.request, request.id == id,
+              request.input.userMessage.contains(Self.fact), !request.input.userMessage.contains("Omar"),
+              let pending = await provider.heldText, Self.validPilot(pending, client: "Nila") else {
+            throw Failure.lateReply
+        }
+        coordinator.useLiteralTranscript()
+        guard coordinator.isTranscriptOnly, !coordinator.canRetryGeneration,
+              coordinator.sessionFactsReviewSource == nil,
+              coordinator.reviewedResult?.text.utf8.elementsEqual(actual.utf8) == true else {
+            throw Failure.unexpectedRecovery
+        }
+
+        Probe.stage = "moveSelection"
+        var selection = CFRange(location: 0, length: 9)
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier,
+              Probe.text(kAXValueAttribute as CFString, from: editor) == Probe.initialText,
+              let range = AXValueCreate(.cfRange, &selection),
+              AXUIElementSetAttributeValue(editor, kAXSelectedTextRangeAttribute as CFString, range) == .success,
+              Probe.text(kAXSelectedTextAttribute as CFString, from: editor) == "SYNTHETIC" else {
+            throw Failure.movedRange
+        }
+        do {
+            try await coordinator.insertReviewedResult()
+            throw Failure.unsafeReplay
+        } catch ScribeContextError.cursorUnverified {}
+        guard let copy = coordinator.prepareReviewedCopy(),
+              coordinator.stillOwnsCopy(copy), copy.text.utf8.elementsEqual(actual.utf8) else {
+            throw Failure.unexpectedRecovery
+        }
+
+        // Another signed process changes only this unique private board while
+        // the original, correctly bound answer is still held by the provider.
+        Probe.stage = "privateCopy"
+        let token = UUID()
+        let board = WorkflowClipboardPeer.board(token)
+        defer { board.releaseGlobally() }
+        let writer = SystemTextPasteboardWriter(pasteboard: board)
+        guard writer.replaceContents(with: token.uuidString) else { throw Failure.privateCopy }
+        let initial = writer.changeCount
+        try await WorkflowClipboardPeer.copyInOtherProcess(token)
+        let changed = writer.changeCount
+        guard initial != changed, board.string(forType: .string) == WorkflowClipboardPeer.newValue else {
+            throw Failure.privateCopy
+        }
+
+        Probe.stage = "lateReply"
+        await provider.release()
+        for _ in 0..<100 {
+            if await provider.returnedAfterCancellation { break }
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        guard await provider.returnedAfterCancellation else { throw Failure.lateReply }
+        try await Task.sleep(for: .milliseconds(100))
+        let outcome = writer.replaceContents(with: copy.text, ifUnchangedSince: initial) {
+            coordinator.stillOwnsCopy(copy)
+        }
+        guard outcome == .ownershipChanged, writer.changeCount == changed,
+              board.string(forType: .string) == WorkflowClipboardPeer.newValue,
+              coordinator.stillOwnsCopy(copy), coordinator.isTranscriptOnly,
+              coordinator.reviewedResult?.text.utf8.elementsEqual(actual.utf8) == true,
+              coordinator.takeUnpolishedDraftForCopy()?.utf8.elementsEqual(actual.utf8) == true,
+              coordinator.sessionFactsReviewSource == nil,
+              Probe.text(kAXSelectedTextAttribute as CFString, from: editor) == "SYNTHETIC",
+              Probe.text(kAXValueAttribute as CFString, from: editor) == Probe.initialText,
+              Probe.text(kAXValueAttribute as CFString, from: other) == Probe.initialText,
+              audio.starts == 1, delivery.writeCount == 0, delivery.returnCount == 0 else {
+            throw Failure.unexpectedRecovery
+        }
+        await coordinator.cancel()
+        guard coordinator.prepareReviewedCopy() == nil, !coordinator.stillOwnsCopy(copy),
+              writer.changeCount == changed else { throw Failure.unsafeReplay }
+        print("timeout=true moved_selection_refused=true original_preserved=true late_reply_ignored=true")
+        print("private_peer_changed=true peer_copy_preserved=true no_event=true sibling_unchanged=true")
+    }
+
     @available(macOS 26.0, *)
     private func verifySpeechAndReview(engine: WhisperKitTranscriptionEngine) async throws {
         Probe.stage = "speechSetup"
@@ -695,3 +795,73 @@ private actor WorkflowWriter: ScribeProvider {
     }
 }
 #endif
+
+/// Simulates an uncooperative provider. The reply was produced and bound by
+/// the local provider before the timeout. Its contents and ID stay intact.
+#if canImport(FoundationModels)
+@available(macOS 26.0, *)
+private actor WorkflowDelayedWriter: ScribeProvider {
+    private let local = FoundationModelsScribeProvider()
+    nonisolated var capabilities: ScribeProviderCapabilities { local.capabilities }
+    private(set) var request: ScribeProviderRequest?
+    private(set) var heldText: String?
+    private(set) var returnedAfterCancellation = false
+    private var wait: CheckedContinuation<Void, Never>?
+    private var released = false
+
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        guard self.request == nil else { throw ScribeProviderError.invalidResult }
+        self.request = request
+        let result = try await local.generate(request)
+        heldText = result.text
+        if !released { await withCheckedContinuation { wait = $0 } }
+        returnedAfterCancellation = Task.isCancelled
+        return result
+    }
+
+    func release() {
+        released = true
+        wait?.resume()
+        wait = nil
+    }
+}
+#endif
+
+/// Both processes derive a private board name from a fresh UUID. The peer
+/// accepts no pasteboard name or content argument and checks the sentinel.
+@MainActor
+enum WorkflowClipboardPeer {
+    static let newValue = "Synthetic copy from a second process"
+
+    static func board(_ id: UUID) -> NSPasteboard {
+        NSPasteboard(name: .init("com.example.Cadence.Workflow." + id.uuidString))
+    }
+
+    static func replaceSentinel(token: String) -> Bool {
+        guard let id = UUID(uuidString: token), id.uuidString == token else { return false }
+        let privateBoard = board(id)
+        let writer = SystemTextPasteboardWriter(pasteboard: privateBoard)
+        let generation = writer.changeCount
+        guard privateBoard.string(forType: .string) == token else { return false }
+        return writer.replaceContents(with: newValue, ifUnchangedSince: generation) == .copied
+    }
+
+    static func copyInOtherProcess(_ id: UUID) async throws {
+        let peer = Process()
+        peer.executableURL = URL(fileURLWithPath: CommandLine.arguments[0]).standardizedFileURL
+        peer.arguments = ["--private-copy", id.uuidString]
+        peer.standardInput = FileHandle.nullDevice
+        peer.standardOutput = FileHandle.nullDevice
+        peer.standardError = FileHandle.nullDevice
+        try peer.run()
+        defer { if peer.isRunning { peer.terminate() } }
+        for _ in 0..<500 {
+            if !peer.isRunning { break }
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        guard !peer.isRunning, peer.terminationReason == .exit, peer.terminationStatus == 0,
+              peer.processIdentifier != ProcessInfo.processInfo.processIdentifier else {
+            throw ComposeTextEditSurfaceProbe.Failure.privateCopy
+        }
+    }
+}

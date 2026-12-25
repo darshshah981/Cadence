@@ -30,7 +30,7 @@ def main():
     if os.getenv("CADENCE_ALLOW_TEXTEDIT_FOCUS") != "1" or len(sys.argv) != 4:
         raise SystemExit("Use run.sh with explicit desktop consent.")
     binary, directory, route = Path(sys.argv[1]).resolve(), Path(sys.argv[2]).resolve(), sys.argv[3]
-    if route not in ("menu", "voice", "refine"):
+    if route not in ("menu", "voice", "refine", "timeout"):
         raise SystemExit("Unknown review route")
     if (binary != Path(__file__).resolve().parents[2] / "Build/ComposeRoadmap/U17-textedit-surface/compose-textedit-probe"
             or directory.parent != Path("/private/tmp")

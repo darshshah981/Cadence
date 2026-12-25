@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**131 of 254 checked. 123 remain open.** Of the original 169, 46 now have direct evidence for the stated criterion.
+**132 of 254 checked. 122 remain open.** Of the original 169, 47 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 60 | 20 | 0 | **80** |
+| Product behavior | 60 | 19 | 0 | **79** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 63 | 39 | 21 | **123** |
+| **Total** | 63 | 38 | 21 | **122** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -221,6 +221,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **020** — [Checked 56 labeled coding drafts](../../cadence-verification.md#item-020). Fixed missed claims in quotations, conditions, passive outcomes and added actions. All final examples are exposed regressions.
 
 - **028, 092** — [Replayed the historical refusal](../../cadence-verification.md#item-092) in both orders. The current first draft, forced rewrite and user retry kept the pilot tentative. The old refusal’s cause remains unknown.
+
+- **062** — [One signed workflow](../../cadence-verification.md#item-062) combined a timed-out reply, moved selection, private clipboard change and late answer. Neither editor changed.
 
 ## Astra handoff
 
@@ -470,7 +472,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [ ] <a name="task-059"></a>**[059 · Implemented but unverified](../../cadence-source-audit.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
 - [x] <a name="task-060"></a>**[060 · Verified](../../cadence-verification.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
 - [x] <a name="task-061"></a>**[061 · Verified](../../cadence-verification.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
-- [ ] <a name="task-062"></a>**[062 · Partially implemented](../../cadence-source-audit.md#item-062)** · product — Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
+- [x] <a name="task-062"></a>**[062 · Verified](../../cadence-verification.md#item-062)** · product — Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
 
 ## 3 · Fix real editor delivery — known failures
 

@@ -6,15 +6,15 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 35 | 60 | 20 | 0 | 80 | 115 |
+| Product | 36 | 60 | 19 | 0 | 79 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 46 | 63 | 39 | 21 | 123 | 169 |
+| **All items** | 47 | 63 | 38 | 21 | 122 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (5 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
-- [044–062  Two-document workflow](#section-044) (17 of 19 verified)
+- [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (3 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (3 of 12 verified)
@@ -104,7 +104,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [059](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-059) | [Revocation across the draft lifecycle](cadence-source-audit.md#item-059) | Product | [Implemented but unverified](cadence-source-audit.md#item-059) | Expiry and revocation guards exist for saved sources and review. Cancellation tests cover selected transitions. | Withdraw access during generation, refinement, copy and insertion. Recheck the displayed versions after sleep and clock changes. |
 | [060](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-060) | [Paused-draft lifetime](cadence-source-audit.md#item-060) | Product | [Verified](cadence-verification.md#item-060) | The two-minute ceiling, earlier 30-second fact deadline, immediate discard, wrong ID and consent withdrawal were exercised. | — |
 | [061](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-061) | [Offline use without memory](cadence-source-audit.md#item-061) | Product | [Verified](cadence-verification.md#item-061) | Offline Dictation and words-only review matched the speech. A missing speech model stopped startup. A simulated writer outage preserved the words. | — |
-| [062](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-062) | [Timeout and changed selection](cadence-source-audit.md#item-062) | Product | [Partially implemented](cadence-source-audit.md#item-062) | There are separate controls for stale responses, changed targets and clipboard ownership. | Combine a delayed result with a moved selection and an intervening copy. Confirm permitted original words remain recoverable. |
+| [062](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-062) | [Timeout and changed selection](cadence-source-audit.md#item-062) | Product | [Verified](cadence-verification.md#item-062) | The signed two-document run kept original words, blocked a moved selection and preserved a second process’s private clipboard write. | — |
 
 <a name="section-063"></a>
 ## Editor delivery

@@ -4,13 +4,13 @@ set -euo pipefail
 
 case "${1:-}" in
   --check) [[ $# -eq 1 ]] || exit 2 ;;
-  --run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine)
+  --run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout)
     if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
       echo 'Stopped before build. This opens two TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine) --allow-desktop-focus' >&2; exit 2 ;;
+  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout) --allow-desktop-focus' >&2; exit 2 ;;
 esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
