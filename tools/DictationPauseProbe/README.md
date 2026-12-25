@@ -191,7 +191,9 @@ dictionary plus a single synthetic field hint. Separate temporary approvals
 cover nearby text and hint use for the same action and field. Both are checked
 before preparing the hint and on either side of decoding. The report shows
 case-sensitive whole-word matches before and after spelling correction and
-omits the decoded sentences. Friday conflicts
+omits the decoded sentences. The unrelated counts include repeated occurrences
+of the other clip’s terms, ignoring case, before and after spelling correction.
+Prompt bytes include the leading tokenizer space. Friday conflicts
 with the second recording. Inspect unrelated insertions, field and prompt
 byte counts, preparation time, decode time, exact matches and empty results.
 The final vocabulary editor is held constant across arms. A successful exit indicates probe completion only.

@@ -89,6 +89,10 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
                 throw SelectionCaptureError.unavailable
             }
             let window = try elementAttribute(kAXWindowAttribute as CFString, from: field, limiter: limiter)
+            var windowPID: pid_t = 0
+            guard AXUIElementGetPid(window, &windowPID) == .success, windowPID == pid else {
+                throw SelectionCaptureError.unavailable
+            }
             _ = try inspectMetadata(from: field, owner: pid, limiter: limiter, dictionaryOnly: true)
             let range = try selectedRange(from: field, limiter: limiter)
             guard range.isValid, range.length <= budget.maximumUTF8Bytes else {
@@ -98,13 +102,14 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         }
         let before = try focused()
         guard before.range.length > 0 else { return nil }
-        guard app.isActive, let text = try attribute(kAXSelectedTextAttribute as CFString,
+        guard AXIsProcessTrusted(), !app.isTerminated, app.isActive, let text = try attribute(kAXSelectedTextAttribute as CFString,
             from: before.field, limiter: limiter) as? String,
             text.utf8.count <= budget.maximumUTF8Bytes, text.utf16.count == before.range.length else {
             throw SelectionCaptureError.unavailable
         }
         let after = try focused()
-        guard app.isActive, !app.isTerminated, CFEqual(before.field, after.field),
+        try limiter.check()
+        guard AXIsProcessTrusted(), app.isActive, !app.isTerminated, CFEqual(before.field, after.field),
               CFEqual(before.window, after.window), before.range == after.range else {
             throw SelectionCaptureError.unavailable
         }

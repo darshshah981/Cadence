@@ -65,7 +65,8 @@ struct VocabularyProbe {
                     captured = terms.utf8.count
                     prompt += ", " + terms
                 }
-                let tokens = prompt.isEmpty ? [] : tokenizer.encode(text: " " + prompt).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+                let decoderInput = prompt.isEmpty ? "" : " " + prompt
+                let tokens = decoderInput.isEmpty ? [] : tokenizer.encode(text: decoderInput).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
                 guard (arm == .none || !tokens.isEmpty), tokens.count <= 24 else { exit(2) }
                 var options = WhisperKitTranscriptionEngine.decodeOptions(for: settings, sampleCount: audio.count)
                 if !tokens.isEmpty { options.promptTokens = tokens }
@@ -81,7 +82,7 @@ struct VocabularyProbe {
                 try checkReceipt()
                 let raw = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                 let final = VocabularyPostProcessor.apply(to: raw, configuration: settings, bundleIdentifier: app)
-                guard !final.contains("UnrelatedCanary") else { exit(2) }
+                guard !raw.localizedCaseInsensitiveContains("UnrelatedCanary"), !final.localizedCaseInsensitiveContains("UnrelatedCanary") else { exit(2) }
                 if raw.isEmpty { empty += 1 }
                 if arm == .none {
                     let corrected = VocabularyPostProcessor.apply(to: raw, configuration: scoped, bundleIdentifier: app)
@@ -96,8 +97,12 @@ struct VocabularyProbe {
                     let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
                     return wanted.map { "\($0)=\(words.contains($0))" }.joined(separator: ",")
                 }
-                let unrelated = forbidden.contains { final.localizedCaseInsensitiveContains($0) }
-                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(prompt.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) unrelated=\(unrelated) exact=\(final == expected) rawSpellings=\(matches(raw)) finalSpellings=\(matches(final))")
+                func unrelatedCount(_ text: String) -> Int {
+                    let blocked = Set(forbidden.map { $0.lowercased() })
+                    return text.split { !$0.isLetter && !$0.isNumber }
+                        .filter { blocked.contains($0.lowercased()) }.count
+                }
+                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(decoderInput.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) rawUnrelated=\(unrelatedCount(raw)) finalUnrelated=\(unrelatedCount(final)) exact=\(final == expected) rawSpellings=\(matches(raw)) finalSpellings=\(matches(final))")
             }
         }
         print("emptyDecodes=\(empty) of 6")
