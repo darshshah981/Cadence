@@ -14,6 +14,7 @@ struct ScribeSelectedTextSourceControl: View {
     let onRefresh: (UUID) -> Void
     let onPresentationChange: (Bool) -> Void
     @State private var isPresented = false
+    @FocusState private var triggerFocused: Bool
 
     var body: some View {
         Button {
@@ -29,6 +30,7 @@ struct ScribeSelectedTextSourceControl: View {
             .foregroundStyle(FlowTheme.textSecondary)
         }
         .buttonStyle(.plain)
+        .focused($triggerFocused)
         .help("Inspect the selection used by this draft")
         .accessibilityLabel("Inspect selected-text source")
         .accessibilityValue(source.status)
@@ -39,7 +41,10 @@ struct ScribeSelectedTextSourceControl: View {
                 onRecordNewMessage: { id in isPresented = false; onRecordNewMessage(id) },
                 onRefresh: { id in isPresented = false; onRefresh(id) })
         }
-        .onChange(of: isPresented) { onPresentationChange($0) }
+        .onChange(of: isPresented) { _, open in
+            onPresentationChange(open)
+            if !open { triggerFocused = true }
+        }
         .onChange(of: source.id) { _ in isPresented = false }
         .onDisappear { onPresentationChange(false) }
     }
@@ -56,12 +61,17 @@ struct ScribeSelectedTextSourceInspector: View {
     let onRecordNewMessage: (UUID) -> Void
     let onRefresh: (UUID) -> Void
 
+    private enum Replacement { case record, refresh }
+    @State private var replacement: Replacement?
+    @FocusState private var doneFocused: Bool
+
     var body: some View {
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Text("Source for this draft").font(.headline)
+                    Text("Source for this draft").font(.headline).accessibilityAddTraits(.isHeader)
                     Spacer()
                     Button("Done", action: onDone)
+                        .focused($doneFocused)
                         .keyboardShortcut(.cancelAction)
                 }
                 Text(source.isExcluded ? source.exclusionMessage : "This complete selection was processed on this Mac. It is not saved to history.")
@@ -76,12 +86,11 @@ struct ScribeSelectedTextSourceInspector: View {
                         .accessibilityIdentifier(identifier + "-source")
                 }
                 .frame(maxHeight: 180)
-                HStack {
+                VStack(alignment: .leading, spacing: 8) {
                     Text("Complete selection")
                         .font(.caption2).foregroundStyle(.secondary)
-                    Spacer()
                     if source.isExcluded {
-                        Button("Record new message") { onRecordNewMessage(source.id) }
+                        Button("Record new message") { replacement = .record }
                             .help("Discard this draft and record the complete replacement message. This recording will not read selected text.")
                             .accessibilityHint("Discards this draft. Selected-text capture is off for the new recording.")
                             .accessibilityIdentifier(identifier + "-record-new-message")
@@ -91,14 +100,31 @@ struct ScribeSelectedTextSourceInspector: View {
                     }
                 }
                 if !source.isExcluded {
-                    Button("Refresh selection") { onRefresh(source.id) }
+                    Button("Refresh selection") { replacement = .refresh }
                         .help("Discard this draft, read the current selection in the original field, and apply the same spoken edit again.")
                         .accessibilityHint("Discards this draft and creates a new draft from the current selection. Does not record your voice.")
                         .accessibilityIdentifier(identifier + "-refresh")
                 }
             }
             .padding(16)
-            .frame(width: 340)
+            .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
+            .onAppear { doneFocused = true }
+            .onChange(of: source.id) { _, _ in replacement = nil }
+            .alert("Replace this draft?", isPresented: Binding(
+                get: { replacement != nil }, set: { if !$0 { replacement = nil } }
+            ), presenting: replacement) { action in
+                Button("Keep draft", role: .cancel) { doneFocused = true }
+                Button(action == .record ? "Record new message" : "Refresh selection", role: .destructive) {
+                    switch action {
+                    case .record: onRecordNewMessage(source.id)
+                    case .refresh: onRefresh(source.id)
+                    }
+                }
+            } message: { action in
+                Text(action == .record
+                     ? "This discards the current draft and starts recording without selected text."
+                     : "This discards the current draft and reads the selection in the original field again.")
+            }
     }
 }
 

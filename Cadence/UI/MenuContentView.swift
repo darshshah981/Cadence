@@ -224,6 +224,10 @@ struct MenuContentView: View {
             }
         }
 
+        if appModel.pausedMeeting != nil, appModel.state == .idle {
+            return MenuHeaderStatus(text: "Meeting paused", color: FlowTheme.teal)
+        }
+
         if !appModel.permissions.allRequiredGranted {
             return MenuHeaderStatus(text: "Setup needed", color: FlowTheme.accent)
         }
@@ -541,6 +545,23 @@ private struct HomeDashboardView: View {
                 }
                 .buttonStyle(.plain)
                 .help("Open meeting history")
+                .accessibilityLabel("Open meeting history")
+            }
+
+            if let id = appModel.stoppableMeetingRecordingID, appModel.systemAudioCaptureState == .capturing {
+                Button("Pause meeting recording") { appModel.pauseMeetingCapture(recordingID: id) }
+                    .accessibilityHint("Stops capture and saves this segment before you can resume.")
+            } else if let pause = appModel.pausedMeeting, !appModel.systemAudioCaptureState.isCaptureBusy {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Meeting paused · " + pause.source.displayName, systemImage: "pause.circle")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Resume recording") { appModel.resumeMeetingCapture(pause) }
+                        .disabled(appModel.isFinishingMeetingSegment || appModel.unsavedMeetingNoteIDs.contains(pause.noteID))
+                        .accessibilityHint("Starts a new segment on the same note and audio source.")
+                    Button("Finish paused meeting") { appModel.finishPausedMeeting(pause) }
+                        .accessibilityHint("Keeps saved segments and ends the pause.")
+                }
+                .accessibilityElement(children: .contain)
             }
 
             HomeCard {
