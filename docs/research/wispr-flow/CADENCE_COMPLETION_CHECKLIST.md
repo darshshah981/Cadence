@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**129 of 254 checked. 125 remain open.** Of the original 169, 44 now have direct evidence for the stated criterion.
+**131 of 254 checked. 123 remain open.** Of the original 169, 46 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 60 | 22 | 0 | **82** |
+| Product behavior | 60 | 20 | 0 | **80** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 63 | 41 | 21 | **125** |
+| **Total** | 63 | 39 | 21 | **123** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -220,6 +220,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **020** — [Checked 56 labeled coding drafts](../../cadence-verification.md#item-020). Fixed missed claims in quotations, conditions, passive outcomes and added actions. All final examples are exposed regressions.
 
+- **028, 092** — [Replayed the historical refusal](../../cadence-verification.md#item-092) in both orders. The current first draft, forced rewrite and user retry kept the pilot tentative. The old refusal’s cause remains unknown.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -374,7 +376,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Require direct rename or removal wording with an exact operand. Check whole identifiers and reject additional internal prompt labels absent from the source (`aebc5e1a`, `47e09f95`).
 - [x] Update the shared writing principles and remove the duplicate local corrected-day instruction. Keep the saved-fact system prompt separate. No provider or default changed (`47e09f95`).
 - [x] Release the coordinator’s baseline for a fully excluded store and clean up failed transfers. Ask before discarding multiple versions and check the full version list at regeneration (`5e69803c`, `1f55d1eb`).
-- [ ] <a name="task-028"></a>**[028 · Partially implemented](../../cadence-source-audit.md#item-028)** · product — After authorization, compare the same tentative pilot with the first request, forced retry and actual user repair. Check prompt labels, recipient questions, quoted and negated directions, prefix collisions, case, Unicode and compound edits. Keep the historical refusal open.
+- [x] <a name="task-028"></a>**[028 · Verified](../../cadence-verification.md#item-028)** · product — After authorization, compare the same tentative pilot with the first request, forced retry and actual user repair. Check prompt labels, recipient questions, quoted and negated directions, prefix collisions, case, Unicode and compound edits. Keep the historical refusal open.
 - [ ] <a name="task-029"></a>**[029 · Implemented but unverified](../../cadence-source-audit.md#item-029)** · product — Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
 - [ ] <a name="task-030"></a>**[030 · Implemented but unverified](../../cadence-source-audit.md#item-030)** · product — Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
 
@@ -510,7 +512,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-089"></a>**[089 · Partially implemented](../../cadence-source-audit.md#item-089)** · product — Keep one concise set of general writing principles. Restrict path-specific instructions to task, permitted sources, format and safety. Remove redundant rules only with evidence.
 - [ ] <a name="task-090"></a>**[090 · Partially implemented](../../cadence-source-audit.md#item-090)** · evidence — Inspect the actual provider, model, prompt, fallback and retry path for each scored request. Distinguish local templates, generated drafts, editing and literal fallback.
 - [ ] <a name="task-091"></a>**[091 · Partially implemented](../../cadence-source-audit.md#item-091)** · product — Preserve names, amounts, units, time zones, dates, uncertainty, negation, recipient, approvals and commitments. Keep each qualifier attached to the right event.
-- [ ] <a name="task-092"></a>**[092 · Partially implemented](../../cadence-source-audit.md#item-092)** · product — Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
+- [x] <a name="task-092"></a>**[092 · Verified](../../cadence-verification.md#item-092)** · product — Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
 - [ ] <a name="task-093"></a>**[093 · Partially implemented](../../cadence-source-audit.md#item-093)** · product — Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
 - [ ] <a name="task-094"></a>**[094 · Implemented but unverified](../../cadence-source-audit.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
 - [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.

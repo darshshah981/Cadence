@@ -6,18 +6,18 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 33 | 60 | 22 | 0 | 82 | 115 |
+| Product | 35 | 60 | 20 | 0 | 80 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 44 | 63 | 41 | 21 | 125 | 169 |
+| **All items** | 46 | 63 | 39 | 21 | 123 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (4 of 33 verified)
+- [001–033  Follow-up review](#section-001) (5 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (17 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (3 of 12 verified)
-- [089–100  Writing intelligence](#section-089) (2 of 12 verified)
+- [089–100  Writing intelligence](#section-089) (3 of 12 verified)
 - [101–111  Personalization](#section-101) (1 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (1 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (0 of 8 verified)
@@ -58,7 +58,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [025](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-025) | [Cancelled model startup](cadence-source-audit.md#item-025) | Product | [Implemented but unverified](cadence-source-audit.md#item-025) | Startup rechecks the target and current action before recording. | Combine permission loss, host relaunch, secure controls and delayed Accessibility with cancellation. Check the microphone lease. |
 | [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Implemented but unverified](cadence-source-audit.md#item-026) | Manual boundary selection and clipboard generation checks are implemented. | Test overlapping phrases, more than eight matches, Unicode and expiry. Intervene during staging, clearing and a failed write. |
 | [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Partially implemented](cadence-source-audit.md#item-027) | A controlled rerun passed all 18 cases. TextEdit reproduced a bounded stop and refused blind replay. | Repeat the historical intervention and focus cases under the same signer. Isolate extra field-read time from typing. |
-| [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | [Counterfactual writing repair](cadence-source-audit.md#item-028) | Product | [Partially implemented](cadence-source-audit.md#item-028) | The exposed local pilot passed first attempt, forced generation and explicit retry. | Compare with the archived refusal. Check quoted directions, Unicode, prefix collisions and conflicting edits independently. |
+| [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | [Counterfactual writing repair](cadence-source-audit.md#item-028) | Product | [Verified](cadence-verification.md#item-028) | First request, forced rewrite and Retry preserved the tentative plan. Literal, question, label and compound-edit checks passed. | — |
 | [029](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-029) | [Fact warning accuracy](cadence-source-audit.md#item-029) | Product | [Implemented but unverified](cadence-source-audit.md#item-029) | The inspector can flag missing, strengthened and mismatched claims. | Score different events, repeated dates and changed limits. Time review and check warnings in both keyboard and VoiceOver paths. |
 | [030](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-030) | [Mixed-source exclusion](cadence-source-audit.md#item-030) | Product | [Implemented but unverified](cadence-source-audit.md#item-030) | Single-source exclusion kept the saved record. The inspector rejected an unconfirmed discard. | Mix session and saved facts. Exercise retry, failed transfer, version branching, Undo, Redo and expiry. |
 | [031](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-031) | [History search and unsaved work](cadence-source-audit.md#item-031) | Product | [Implemented but unverified](cadence-source-audit.md#item-031) | Search and export use scoped history and distinguish unconfirmed writes. | Race background search with a second writer. Inspect filtered IDs after retry and restart. Exclude temporary results. |
@@ -152,7 +152,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [089](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-089) | [One writing policy](cadence-source-audit.md#item-089) | Product | [Partially implemented](cadence-source-audit.md#item-089) | The main local and API writing paths share general principles. Task-specific guidance still varies by route. | Compare the remaining instructions against matched examples before consolidating or removing any rule. |
 | [090](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-090) | [Actual route for each draft](cadence-source-audit.md#item-090) | Evidence | [Partially implemented](cadence-source-audit.md#item-090) | The exposed local replay separates generated and prepared outputs and records the production review result. | Bind each scored result to its observed provider, model, retry, fallback and any subsequent edit. |
 | [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) | [Meaning and commitments](cadence-source-audit.md#item-091) | Product | [Partially implemented](cadence-source-audit.md#item-091) | Date binding and revision checks protect selected names, figures, qualifiers and approvals. The pilot and shorter version passed. | Evaluate multi-event drafts and omissions against independent references. Record each critical meaning change. |
-| [092](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-092) | [Historical refusal](cadence-source-audit.md#item-092) | Product | [Partially implemented](cadence-source-audit.md#item-092) | A forced local rewrite and actual retry succeeded for the approved pilot. The older counterfactual refusal remains distinct. | Replay the archived refusal with the old and revised prompt. Grade whether the answer helps without adding a promise. |
+| [092](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-092) | [Historical refusal](cadence-source-audit.md#item-092) | Product | [Verified](cadence-verification.md#item-092) | The old retry declined twice. The current retry twice kept Nila, Friday and a tentative pilot without a promise. The old cause is unknown. | — |
 | [093](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-093) | [Bullets, literal code and hostile text](cadence-source-audit.md#item-093) | Product | [Partially implemented](cadence-source-audit.md#item-093) | Counted-list and literal checks exist. The on-device screen evaluation exercised embedded instructions. | Run a matched corpus with insufficient source material, quoted directions, code and spoken corrections. Score each omission. |
 | [094](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-094) | [Literal wording versus commands](cadence-source-audit.md#item-094) | Product | [Implemented but unverified](cadence-source-audit.md#item-094) | Command parsing has bounded instructions. Native cases reject some literal Return commands and expansions. | Dictate the exact delete-paragraph example with selection, meeting, dictionary and shortcut context. Observe zero actions. |
 | [095](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-095) | [Keep the fact prompt separate](cadence-source-audit.md#item-095) | Product | [Verified](cadence-verification.md#item-095) | The exposed saved-fact evaluation inspected prompt bytes, the initial local draft, forced generation and explicit repair. No model default changed. | — |

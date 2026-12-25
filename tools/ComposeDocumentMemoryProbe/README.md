@@ -331,3 +331,19 @@ pilot draft still changes the meaning. Friday becomes the reporting date,
 and “unchanged” assumes a prior status. Both passed the automated checks.
 For this reason the compact prompt remains an experiment. A zero exit code
 only establishes that the existing validators accepted the outputs.
+
+## Replay the refused pilot
+
+Build two clean Debug products in separate DerivedData directories using the command above. Build the first from a separate checkout of `b82a80dc04e98153fefad3fe818725f79042beb8`, which recorded the refusal. Build the second at the current checkout's HEAD. From the current checkout run
+
+```sh
+export CADENCE_PILOT_BASELINE_DERIVED_DATA=/path/to/old/DerivedData
+export CADENCE_INTEGRATION_DERIVED_DATA=/path/to/current/DerivedData
+bash tools/ComposeDocumentMemoryProbe/compare_pilot.sh --run
+```
+
+The runner checks each app's source stamp, links the same fixture to each product separately and runs each case in a new process with outbound IP connections denied. The order reverses for the second round. The historical fixture follows the checks used by that revision's correction probe. Current drafts use Compose's direct review. Only the fixed synthetic speech and fact enter the comparison.
+
+Inspect `revisions.txt` and `results.jsonl` in the printed directory. Each row identifies the revision arm, prepared or generated path, input byte counts and digests, provider outcome, and available draft and review text. Read the result to check who, what and when, and whether the plan remains tentative. A provider decline and a rejected draft are different results. Neither establishes a cause. This replays the old software on today's local model assets.
+
+Run `ScribeCoordinatorTests.localPilotComparesPreparedDraftForcedGenerationAndCoordinatorRetry` with `TEST_RUNNER_CADENCE_EVAL_DOCUMENT_RETRY=1` separately to exercise the user's retry action after a controlled wrong answer. The [comparison record](../../docs/cadence-verification.md#item-092) preserves the old refusal and distinguishes these paths.

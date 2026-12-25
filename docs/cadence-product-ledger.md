@@ -557,3 +557,9 @@ Carry the displayed revision into the final ownership check. Re-resolve recovery
 **020.** Shortening an approved multi-sentence report could change its meaning without changing the last verb and object. The validator also missed passive results and standalone completion claims.
 
 Bound the complete quotation once and distinguished first-person, team, fragment and outcome claims. In [two labeled sets](cadence-verification.md#item-020) the original missed eight of 21 unsupported drafts. A second set exposed one more miss after the first change. All 56 exposed cases passed the final replay with no false alarms. No model preference or provider instructions changed.
+
+## Review 81
+
+**028, 092.** The record of an earlier local-model refusal lacked a matched replay against the revised writing path.
+
+Rebuilt the revision that reported the decline. The [matched comparison](cadence-verification.md#item-092) reproduced the old provider refusal in both orders. The current forced retry returned an accurate tentative plan both times. A separate run reached the real Retry action after one controlled wrong draft. Preserved the unexplained historical decline and added literal collision coverage.

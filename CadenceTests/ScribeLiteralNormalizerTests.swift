@@ -18,6 +18,29 @@ struct ScribeLiteralNormalizerTests {
     }
 
     @Test
+    func exactNamesMustRemainWholeWhenAnotherLiteralSharesTheirPrefix() throws {
+        let name = "parseID"
+        let related = "parseID_v2"
+        let speech = "Please compare parseID and parseID_v2 without changing either name."
+        let literals = [name, related].enumerated().map {
+            ScribeExactLiteral(id: $0.offset, value: $0.element, source: .alreadyExact)
+        }
+        let valid = "Compare \(related) with \(name)."
+        #expect(try ScribeRequestPolicy.validateOutput(
+            valid, requiredLiterals: literals, spokenRequest: speech
+        ) == valid)
+        for output in [
+            "Compare parseID_v2.", "Compare parseId with parseID_v2.",
+            "Compare parseIDé with parseID_v2.", "Compare éparseID with parseID_v2.",
+            "Compare parseID\u{0301} with parseID_v2.", "Compare parseID with parseID_v20."
+        ] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.validateOutput(output, requiredLiterals: literals, spokenRequest: speech)
+            }
+        }
+    }
+
+    @Test
     func protectedUnicodeLiteralsRequireExactBytesRatherThanVisualEquivalence() throws {
         let decomposed = "src/cafe\u{0301}.swift"
         let composed = "src/café.swift"

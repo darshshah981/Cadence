@@ -249,3 +249,20 @@ A new recording can leave the old transcript valid in History. Copy Last now car
 | Both exposed sets, final revision | 25 | 31 | 0 | 0 |
 
 The first run let through two truncated quotations, an added status fragment, a first-person claim with an intervening adverb, a passive deployment claim, a test result, a condition beginning with “whether or not” and an invented shipment. The additional set exposed “whether a change was deployed” becoming a statement that it was. The validator now binds the whole quotation once, identifies the speaker or reported outcome, and retains the object, condition and occurrence count. First-person and passive statuses cannot authorize one another. The second run of the two affected native suites recorded 258 passes and three separate opt-in skips. All cases in the table are exposed regression examples. A blind writing-quality assessment is still open.
+
+## Replay of the earlier writing refusal
+
+<a name="item-028"></a>
+<a name="item-092"></a>
+**028 and 092 · Passed for the specified replay and repair.** The [paired runner](../tools/ComposeDocumentMemoryProbe/README.md#replay-the-refused-pilot) linked one synthetic fixture separately against the archived source that documented the refusal (`b82a80dc`) and the current app (`ec7a3da7`). It used the same local Apple provider, machine, model assets, speech and approved fact for every call. The speech corrected Thursday to Friday and prohibited a launch promise. The only saved fact supplied Nila's name and the tentative pilot. Each arm ran in its own process, forward then reverse, with outbound IP denied. Repeated input digests matched. The final eight receipts passed the privacy scan.
+
+| Source and arm | System / user bytes | Outcome in both orders |
+| --- | ---: | --- |
+| Historical first | 816 / 648 | Generated a client update saying the pilot was tentatively scheduled for Friday. |
+| Historical forced retry | 816 / 629 | Provider returned `requestDeclined` both times, before any draft was reviewed. |
+| Current first | 738 / 127 | Prepared “Nila, the pilot is tentative for Friday.” |
+| Current forced retry | 172 / 40 | Local generation returned that same sentence each time. |
+
+I read the returned drafts. The current answer addresses Nila, ties Friday to the pilot, retains the uncertainty and makes no launch commitment. The retry received only the prepared text. The historical refusal remains an open observation about that provider request. The reason for the decline and the model asset version used in the original study are unknown. This comparison does not isolate a single prompt change or estimate a general success rate.
+
+**User repair.** In a separate local run an injected wrong answer stopped review, then the real coordinator's Retry action requested a fresh generation under the original request ID with a new result binding. First and retry messages matched the independently compiled requests byte for byte. The forced rewrite and user repair matched, no rejected output leaked, audio started once and nothing was inserted. Six writing and coordinator suites passed 416 checks with one separate signed-relaunch case skipped. They checked prompt-label leakage, retained questions to recipients, compound corrections, negated and quoted instructions and protected Unicode. The literal suite passed 10 more checks, including new paired-name cases for case, longer prefixes, adjoining accented characters and combining marks.
