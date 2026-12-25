@@ -24,6 +24,7 @@ struct MeetingStoreLoadResult: Equatable, Sendable {
     var notes: [MeetingNote]
     var quarantinedFiles: [QuarantinedMeetingFile]
     var deferredFileCount = 0
+    var pendingSaves: [MeetingStore.PendingSave] = []
 
     static let empty = MeetingStoreLoadResult(notes: [], quarantinedFiles: [])
 }
@@ -33,7 +34,7 @@ final class MeetingStore {
     private let fileManager: FileManager
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
-    private struct FileRevision: Equatable {
+    fileprivate struct FileRevision: Equatable, Sendable {
         let volume: UInt64
         let inode: UInt64
         let bytes: UInt64
@@ -154,7 +155,52 @@ final class MeetingStore {
             return lhs.updatedAt > rhs.updatedAt
         }
 
-        return MeetingStoreLoadResult(notes: sortedNotes, quarantinedFiles: quarantinedFiles, deferredFileCount: deferred)
+        return MeetingStoreLoadResult(notes: sortedNotes, quarantinedFiles: quarantinedFiles, deferredFileCount: deferred,
+                                      pendingSaves: pendingSaves(in: entries))
+    }
+
+    struct PendingSave: Equatable, Sendable, Identifiable {
+        let id: UUID
+        let noteID: UUID
+        let title: String
+        fileprivate let revision: FileRevision
+    }
+
+    private struct SavedIdentity: Decodable {
+        let id: UUID
+        let schemaVersion: Int
+    }
+
+    private func pendingSaves(in entries: [URL]) -> [PendingSave] {
+        let candidates = entries.compactMap { file -> PendingSave? in
+            let name = file.lastPathComponent
+            guard name.hasSuffix(".pending"),
+                  let id = UUID(uuidString: String(name.dropFirst().dropLast(8))),
+                  name == ".\(id.uuidString).pending",
+                  let before = try? revision(of: file),
+                  let data = try? Data(contentsOf: file),
+                  (try? revision(of: file)) == before,
+                  let header = try? decoder.decode(SavedIdentity.self, from: data),
+                  header.schemaVersion == MeetingNote.currentSchemaVersion,
+                  knownFiles[header.id] == nil,
+                  !fileManager.fileExists(atPath: fileURL(for: header.id).path),
+                  let note = try? decoder.decode(MeetingNote.self, from: data), note.id == header.id
+            else { return nil }
+            return PendingSave(id: id, noteID: note.id, title: note.title, revision: before)
+        }
+        let groups = Dictionary(grouping: candidates, by: \.noteID)
+        return candidates.filter { groups[$0.noteID]?.count == 1 }
+            .sorted { $0.revision.modified > $1.revision.modified }
+    }
+
+    // Leave the live write and audio inventories unchanged until the next launch.
+    func restorePending(_ save: PendingSave) throws {
+        guard isDirectory(directoryURL) else { throw MeetingStoreError.incompatibleNote }
+        let entries = try fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil)
+        let staged = directoryURL.appendingPathComponent(".\(save.id.uuidString).pending")
+        guard pendingSaves(in: entries).contains(save), try revision(of: staged) == save.revision
+        else { throw MeetingStoreError.incompatibleNote }
+        try fileManager.moveItem(at: staged, to: fileURL(for: save.noteID))
     }
 
     private struct Version: Decodable { let schemaVersion: Int? }

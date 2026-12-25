@@ -38,6 +38,8 @@ The audit table and item classifications describe `8d0272f4`. The entries below 
 
 - **134** — Production analytics now allow only named events and coarse categories, omit session IDs and exact counts, defer identifier creation until opt-in, reject redirects and cancel outstanding tasks on opt-out. Raw analytics and Calendar launch errors were removed from public logs. Prior requests cannot be recalled. Crash reports, caches and support artifacts still need the privacy review.
 
+- **133** — Meetings offers explicit restore for a unique, readable current-schema staged note. It rechecks identity, revision and conflicts before moving the original file. Recording disposal stays blocked until a fresh inventory. Backup, downgrade and fault-injection evidence remain open.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

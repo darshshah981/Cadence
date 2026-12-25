@@ -142,6 +142,14 @@ struct MeetingNotesView: View {
                     .padding(12)
                     .accessibilityIdentifier("meeting-storage-notice")
             }
+            ForEach(appModel.pendingMeetingSaves) { save in
+                Button("Restore unfinished note “\(save.title)”") {
+                    appModel.restorePendingMeetingSave(save)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHint("Restores the staged note without replacing a saved note. Reopen Cadence to load it.")
+                .padding(.horizontal, 12)
+            }
             if !appModel.keptOrphanedRecordings.isEmpty {
                 Button("Review kept recordings (\(appModel.keptOrphanedRecordings.count))") {
                     appModel.reviewKeptRecordings()

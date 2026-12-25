@@ -222,6 +222,7 @@ final class AppModel: ObservableObject {
         guard historyArchive.unreadable else { return nil }
         return "Cadence couldn’t safely open saved history. The original is unchanged. New entries last until you quit. Export them to keep a copy."
     }
+    @Published private(set) var pendingMeetingSaves: [MeetingStore.PendingSave] = []
     @Published private(set) var meetingStorageNotice: String?
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
@@ -474,6 +475,7 @@ final class AppModel: ObservableObject {
         let meetingAudioStore = MeetingAudioStore(deferredDirectory: root.appendingPathComponent("MeetingAudio", isDirectory: true))
         self.meetingStore = meetingStore
         self.meetingAudioStore = meetingAudioStore
+        var pendingSaves: [MeetingStore.PendingSave] = []
         var loadedMeetingNotes: [MeetingNote] = []
         var reviewFiles = [String: MeetingAudioStore.RecoveryFile]()
         var keptOrphans = [OrphanedMeetingRecording]()
@@ -483,6 +485,7 @@ final class AppModel: ObservableObject {
         if featureFlags.granolaEnabled {
             do {
                 let result = try meetingStore.loadNotesWithDiagnostics()
+                pendingSaves = result.pendingSaves
                 loadedMeetingNotes = result.notes
                 if result.deferredFileCount > 0 || !result.quarantinedFiles.isEmpty {
                     // An unread note may still own a recording. Never offer its
@@ -525,6 +528,7 @@ final class AppModel: ObservableObject {
                 storageMessage = "Meeting storage is unavailable. Check disk space and folder access, then reopen Cadence. Dictation remains available."
             }
         }
+        self.pendingMeetingSaves = pendingSaves
         self.meetingStorageNotice = storageMessage
         self.unsavedMeetingNoteIDs = unsavedRecoveryIDs
         self.meetingNotes = loadedMeetingNotes
@@ -1752,6 +1756,18 @@ final class AppModel: ObservableObject {
         keptOrphanedRecordings.removeAll()
         saveKeptRecordingKeys()
         recordingRecoveryNotice = nil
+    }
+
+    func restorePendingMeetingSave(_ save: MeetingStore.PendingSave) {
+        guard pendingMeetingSaves.contains(save), !unsavedMeetingNoteIDs.contains(save.noteID),
+              !meetingNotes.contains(where: { $0.id == save.noteID }) else { return }
+        do {
+            try meetingStore.restorePending(save)
+            pendingMeetingSaves.removeAll { $0 == save }
+            meetingStorageNotice = "Restored the note. Reopen Cadence to load it and check recording ownership. Audio recovery remains paused."
+        } catch {
+            meetingStorageNotice = "Couldn’t restore this note safely. Reopen Cadence to refresh the list. Audio recovery remains paused."
+        }
     }
 
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
