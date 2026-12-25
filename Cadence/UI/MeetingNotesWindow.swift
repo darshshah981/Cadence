@@ -825,6 +825,13 @@ private struct MeetingNoteEditor: View {
     @State private var reportFeedback: String?
     @State private var askQuestion = ""
     @State private var askAnswer: MeetingAskAnswer?
+    private struct Lookup: Identifiable {
+        let id = UUID()
+        let noteID: UUID
+        let question: String
+    }
+    @State private var lookup: Lookup?
+    @State private var lookupNeedsRefresh = false
     @State private var isTranscriptSourceExpanded = false
     @State private var speakerEditRequest: SpeakerEditRequest?
     @State private var pendingDeletion: MeetingAudioStore.DeletionReview?
@@ -880,7 +887,38 @@ private struct MeetingNoteEditor: View {
             }
         }
         .onChange(of: selectedReportTemplate) { reportFeedback = nil }
-        .onChange(of: note.updatedAt) { reportFeedback = nil }
+        .onChange(of: note.updatedAt) {
+            reportFeedback = nil
+            if lookup != nil || askAnswer != nil {
+                lookup = nil
+                askAnswer = nil
+                lookupNeedsRefresh = true
+            }
+        }
+        .onChange(of: askQuestion) {
+            let text = askQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
+            if let request = lookup, !request.question.utf8.elementsEqual(text.utf8) { lookup = nil }
+            if let previous = askAnswer, !previous.question.utf8.elementsEqual(text.utf8) { askAnswer = nil }
+            lookupNeedsRefresh = false
+        }
+        .task(id: lookup?.id) {
+            guard let request = lookup, !Task.isCancelled else { return }
+            guard let snapshot = currentNote(), snapshot.id == request.noteID else {
+                lookup = nil
+                lookupNeedsRefresh = true
+                return
+            }
+            let result = await MeetingAskAnswer.answer(question: request.question, note: snapshot)
+            guard !Task.isCancelled, lookup?.id == request.id,
+                  askQuestion.trimmingCharacters(in: .whitespacesAndNewlines).utf8.elementsEqual(request.question.utf8)
+            else { return }
+            lookup = nil
+            guard let result, currentNote() == snapshot else {
+                lookupNeedsRefresh = true
+                return
+            }
+            askAnswer = result
+        }
         .onChange(of: note.id) {
             reportFeedback = nil
             speakerEditRequest = nil
@@ -891,6 +929,8 @@ private struct MeetingNoteEditor: View {
             transcriptSearchText = ""
             askQuestion = ""
             askAnswer = nil
+            lookup = nil
+            lookupNeedsRefresh = false
             isTranscriptSourceExpanded = false
             selectedMode = .notes
         }
@@ -1535,12 +1575,15 @@ private struct MeetingNoteEditor: View {
                 detail: "Search current notes and transcript passages on this Mac. Results show their sources."
             )
 
-            if let askAnswer, askAnswer.noteID == note.id {
-                if askAnswer.revision == note.updatedAt {
-                    MeetingAskAnswerView(answer: askAnswer)
-                } else {
-                    Button("Meeting changed. Search again") { submitAskQuestion() }
-                }
+            if lookup != nil {
+                ProgressView("Searching this meeting…")
+                Button("Cancel search") { lookup = nil }
+                    .keyboardShortcut(.cancelAction)
+            } else if lookupNeedsRefresh || (askAnswer != nil && askAnswer?.revision != note.updatedAt) {
+                Button("Meeting changed. Search again") { submitAskQuestion() }
+                    .disabled(askQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            } else if let askAnswer, askAnswer.noteID == note.id {
+                MeetingAskAnswerView(answer: askAnswer)
             } else {
                 EmptyWorkspaceState(
                     systemImage: "sparkle.magnifyingglass",
@@ -2025,8 +2068,9 @@ private struct MeetingNoteEditor: View {
     private func submitAskQuestion() {
         let question = askQuestion.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !question.isEmpty else { return }
-        guard let latest = currentNote(), latest.id == note.id else { return }
-        askAnswer = MeetingAskAnswer.answer(question: question, note: latest)
+        askAnswer = nil
+        lookupNeedsRefresh = false
+        lookup = Lookup(noteID: note.id, question: question)
         selectedMode = .ask
     }
 
@@ -2250,17 +2294,21 @@ private struct EmptyWorkspaceState: View {
     }
 }
 
-private struct MeetingAskAnswer: Equatable {
+private struct MeetingAskAnswer: Equatable, Sendable {
     let noteID: UUID
     let revision: Date
     let question: String
     let answer: String
     let matches: [TranscriptRun]
 
-    static func answer(question: String, note: MeetingNote) -> MeetingAskAnswer {
+    nonisolated static func answer(question: String, note: MeetingNote) async -> MeetingAskAnswer? {
+        guard !Task.isCancelled else { return nil }
         let query = MeetingEvidence.Query(question)
         let entries = MeetingEvidence(note: note).matches(query)
-        let runs = TranscriptRun.makeRuns(from: note)
+        guard !Task.isCancelled else { return nil }
+        let ids = Set(entries.compactMap(\.segmentID))
+        let runs = ids.isEmpty ? [] : TranscriptRun.makeRuns(from: note, including: ids)
+        guard !Task.isCancelled else { return nil }
         var matches = [TranscriptRun]()
         var lines = [String]()
         for entry in entries {
@@ -2473,7 +2521,7 @@ private struct SpeakerNameSheet: View {
     }
 }
 
-private struct TranscriptRun: Identifiable, Equatable {
+private struct TranscriptRun: Identifiable, Equatable, Sendable {
     let id: UUID
     let text: String
     let speaker: TranscriptSpeaker?
@@ -2488,21 +2536,26 @@ private struct TranscriptRun: Identifiable, Equatable {
     let segmentCount: Int
     let segmentIDs: [UUID]
 
-    static func makeRuns(from note: MeetingNote) -> [TranscriptRun] {
+    static func makeRuns(from note: MeetingNote, including idsToInclude: Set<UUID>? = nil) -> [TranscriptRun] {
         var runs = [TranscriptRun]()
         var current: TranscriptSegment?
         var ids = [UUID]()
         for segment in note.transcriptSegments {
+            if idsToInclude != nil && Task.isCancelled { return [] }
             if let previous = current, previous.canExtend(with: segment) {
                 current?.endTime = max(previous.endTime, segment.endTime)
                 ids.append(segment.id)
             } else {
-                if let current { runs.append(TranscriptRun(segment: current, in: note, ids: ids)) }
+                if let current, idsToInclude?.contains(current.id) != false {
+                    runs.append(TranscriptRun(segment: current, in: note, ids: ids))
+                }
                 current = segment
                 ids = [segment.id]
             }
         }
-        if let current { runs.append(TranscriptRun(segment: current, in: note, ids: ids)) }
+        if let current, idsToInclude?.contains(current.id) != false {
+            runs.append(TranscriptRun(segment: current, in: note, ids: ids))
+        }
         return runs
     }
 
@@ -2532,6 +2585,8 @@ private struct TranscriptRun: Identifiable, Equatable {
         fields.append(timeDescription)
         if origin == .liveDraft { fields.append("live draft") }
         if let speakerID, let speakerDisplayName,
+           !speakerDisplayName.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+           !speakerDisplayName.contains(where: \.isNewline),
            note.effectiveSpeakers.filter({ $0.id == speakerID }).count == 1,
            note.effectiveSpeakers.filter({
                $0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(speakerDisplayName) == .orderedSame

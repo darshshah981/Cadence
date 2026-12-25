@@ -64,3 +64,9 @@ Reading the changes through `69c6711` exposed additional gaps to resolve before 
 | 004, 115, 117 | A repeated segment ID could still take one of four local answer slots before rejection. The global view indexed every transcript a second time. | Resolved in source. The collapse pass indexes original IDs once. Both searches exclude ambiguous IDs before ranking and marked reports count omissions. |
 
 **Reinspection.** Selection and cursor reads now retain both original objects until comparison. The saved and temporary recovery views have entry-specific IDs. Matching offsets reset on a byte change. Global search, meeting answers and marked reports all consult the same unique source index. These are source findings only.
+
+## Third review
+
+**004, 038, 115, 117, 123–125.** Single-meeting search still parsed the full transcript synchronously in the button action and materialized every speaker row for at most four matches. A new request needs to supersede pending work. Changes during lookup must invalidate results before publication, and users need an accessible retry action.
+
+Resolved in source. MeetingAskAnswer now searches asynchronously and builds speaker rows only for matching transcript blocks. A new request, an edit, a changed note or Cancel makes the previous request ineligible to publish. Both search views expose Cancel and Escape. Search results with blank or multiline speaker labels withhold attribution. Review of the final paths found the request ID, current note and cancellation checks before publication. Initial evidence extraction still runs to a checkpoint on a cancelled query. Measure long-note responsiveness and confirm keyboard behavior after authorization.

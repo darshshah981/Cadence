@@ -787,6 +787,8 @@ private struct StenoGlobalAskContent: View {
 
                 if isSearching {
                     ProgressView("Searching local notes…")
+                    Button("Cancel search") { cancelLookup() }
+                        .keyboardShortcut(.cancelAction)
                 } else if let answer {
                     globalAnswerView(answer)
                 } else {
@@ -809,11 +811,11 @@ private struct StenoGlobalAskContent: View {
             .frame(maxWidth: .infinity, alignment: .top)
         }
         .background(FlowTheme.background)
-        .onChange(of: appModel.meetingNotes) {
-            answer = nil
-            submittedQuestion = nil
-            requestID = UUID()
-            isSearching = false
+        .onChange(of: appModel.meetingNotes) { cancelLookup() }
+        .onChange(of: question) {
+            guard let submittedQuestion else { return }
+            let text = question.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !text.utf8.elementsEqual(submittedQuestion.utf8) { cancelLookup() }
         }
         .task(id: requestID) {
             guard let submittedQuestion else { return }
@@ -941,6 +943,13 @@ private struct StenoGlobalAskContent: View {
                 }
             }
         }
+    }
+
+    private func cancelLookup() {
+        answer = nil
+        submittedQuestion = nil
+        requestID = UUID()
+        isSearching = false
     }
 
     private func submit() {

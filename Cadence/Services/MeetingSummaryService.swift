@@ -224,6 +224,7 @@ struct MeetingEvidence {
     func matches(_ parsed: Query) -> [Entry] {
         var best = [(entry: Entry, score: Int)]()
         for entry in entries {
+            if Task.isCancelled { return [] }
             if let id = entry.segmentID, uniqueSourceIndices[id] == nil { continue }
             guard let score = parsed.score(entry) else { continue }
             let index = best.firstIndex { $0.score < score } ?? best.count
