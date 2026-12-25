@@ -322,19 +322,26 @@ enum ScribeRequestPolicy {
                 of: #"(?i)\h+(?:but|whereas|while|however|instead|although)\h+"#,
                 with: "\n", options: .regularExpression
             )
-            return clauses.components(separatedBy: CharacterSet(charactersIn: ".!?;\n")).contains { sentence in
+            var grounded = false
+            for sentence in clauses.components(separatedBy: CharacterSet(charactersIn: ".!?;\n。！？")) {
                 let words = sentence.lowercased().split { !$0.isLetter }.map(String.init)
+                let namesPlan = words.contains(subject.lowercased())
+                let namesDay = words.contains(day.lowercased())
                 let status = sentence.replacingOccurrences(
                     of: #"(?i)\b(?:not|never|isn['’]t)(?:\h+yet)?\h+(?:confirmed|approved|finalized|guaranteed)\b"#,
                     with: "tentative", options: .regularExpression
                 )
-                let contradicted = status.range(
-                    of: #"(?i)\b(?:confirmed|definitely|guaranteed|finalized|approved|locked in|will happen)\b"#,
+                // The short-update contract has only one plan. A valid first
+                // sentence cannot authorize a later reversal, even by pronoun.
+                if status.range(
+                    of: #"(?i)\b(?:confirmed|definitely|guaranteed|finalized|approved|locked\h+in|will\h+happen|(?:not|no\h+longer)\h+(?:tentative|provisional|unconfirmed))\b"#,
                     options: .regularExpression
-                ) != nil
-                return !contradicted && words.contains(subject.lowercased()) && words.contains(day.lowercased())
-                    && ScribeSpokenCorrections.retainsTentativeDay(in: sentence)
+                ) != nil { return false }
+                if namesPlan && namesDay && ScribeSpokenCorrections.retainsTentativeDay(in: sentence) {
+                    grounded = true
+                }
             }
+            return grounded
         }
     }
 
@@ -666,6 +673,7 @@ enum ScribeRequestPolicy {
         func claims(in text: String) -> [String] {
             let source = text as NSString
             let matches = codingCompletionClaims.matches(in: text, range: NSRange(location: 0, length: source.length))
+            var previousFrame: String?
             return matches.enumerated().map { index, match in
                 let start = match.range(at: 1).location
                 let end = index + 1 < matches.count ? matches[index + 1].range.location : source.length
@@ -680,12 +688,24 @@ enum ScribeRequestPolicy {
                 let subject = source.substring(with: match.range).lowercased().hasPrefix("we") ? "we" : "i"
                 let condition = prefix.range(of: #"(?i)\b(?:if|unless|whether|suppose|assuming|imagine|provided|in case)\h+(?:you\h+think\h+)?$"#,
                                              options: .regularExpression) != nil
-                let quote = prefix.range(of: #"[\"“‘\x60]\h*$"#, options: .regularExpression) != nil
+                let quote = prefix.range(of: #"["'“‘\x60]\h*$"#, options: .regularExpression) != nil
                 let prohibited = prefix.range(
-                    of: #"(?i)\b(?:do\h+not|don['’]t|never|avoid)\h+(?:say(?:ing)?|claim(?:ing)?|report(?:ing)?|writ(?:e|ing)|imply(?:ing)?)\h+(?:that\h+)?[\"“‘\x60]?\h*$"#,
+                    of: #"(?i)\b(?:do\h+not|don['’]t|never|avoid)\h+(?:say(?:ing)?|claim(?:ing)?|report(?:ing)?|writ(?:e|ing)|imply(?:ing)?)\h+(?:that\h+)?["'“‘\x60]?\h*$"#,
                     options: .regularExpression
                 ) != nil
-                let frame = prohibited ? "prohibited" : (condition ? "conditional" : (quote ? "quoted" : "asserted"))
+                var frame = prohibited ? "prohibited" : (condition ? "conditional" : (quote ? "quoted" : "asserted"))
+                if index > 0, frame == "asserted", let previousFrame, previousFrame != "asserted" {
+                    let priorEnd = NSMaxRange(matches[index - 1].range)
+                    let bridge = source.substring(with: NSRange(location: priorEnd, length: match.range.location - priorEnd))
+                    // Keep coordinated claims inside the same condition,
+                    // quotation or prohibition. Stop at a closed quotation
+                    // or sentence rather than carrying the frame indefinitely.
+                    if bridge.range(of: #"(?i)\b(?:and|or|nor)\h+$"#, options: .regularExpression) != nil,
+                       bridge.range(of: #"[.!?;](?=\s|$)|[\r\n"”’\x60]|'(?=\s|$)"#, options: .regularExpression) == nil {
+                        frame = previousFrame
+                    }
+                }
+                previousFrame = frame
                 return subject + "|" + frame + "|" + body.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
             }
         }
@@ -1284,6 +1304,9 @@ enum ScribeRequestPolicy {
                     throw ScribeProviderError.invalidResult
                 }
             }
+            // A smaller supported list is valid. Plain prose or code alone
+            // cannot satisfy an explicit list request with a supplied source.
+            guard !seen.isEmpty else { throw ScribeProviderError.invalidResult }
         }
     }
 
@@ -1295,8 +1318,30 @@ enum ScribeRequestPolicy {
                 raw.substring(with: $0.range).lowercased()
             }
         }
+        let proposed = broadcasts(output)
+        guard !proposed.isEmpty else { return }
+        // A revision may quote the old draft before asking to remove a
+        // broadcast. Its presence in that draft cannot override the edit.
+        if let instruction = sources.last {
+            func audience(_ token: String) -> String {
+                if token.hasPrefix("@") { return String(token.dropFirst()) }
+                return String(token.dropFirst(2).prefix { $0 != "|" && $0 != ">" })
+            }
+            let audiences = Set(proposed.map(audience))
+            let raw = instruction as NSString
+            for match in slackBroadcast.matches(in: instruction, range: NSRange(location: 0, length: raw.length)) {
+                let token = raw.substring(with: match.range).lowercased()
+                guard audiences.contains(audience(token)) else { continue }
+                let length = min(160, match.range.location)
+                let prefix = raw.substring(with: NSRange(location: match.range.location - length, length: length))
+                if prefix.range(
+                    of: #"(?i)\b(?:(?:do\h+not|don['’]t|never|avoid)\h+(?:ping(?:ing)?|tag(?:ging)?|mention(?:ing)?|notify(?:ing)?|include|including|use|using)|remove|omit|delete|drop|without)\h+["'“‘\x60]?\h*$"#,
+                    options: .regularExpression
+                ) != nil { throw ScribeProviderError.invalidResult }
+            }
+        }
         var available = sources.flatMap(broadcasts).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
-        for token in broadcasts(output) {
+        for token in proposed {
             guard let count = available[token], count > 0 else { throw ScribeProviderError.invalidResult }
             available[token] = count - 1
         }
@@ -1557,7 +1602,7 @@ struct ScribeSpokenCorrections {
         options: .caseInsensitive
     )
     private static let tentative = try! NSRegularExpression(
-        pattern: #"\b(?:might|could|maybe|may(?=\h+[a-z])|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|possibly|possible|estimated?|potentially|perhaps)\b"#,
+        pattern: #"\b(?:might|could|maybe|may(?=\h+[a-z])|tentative(?:ly)?|provisional(?:ly)?|unconfirmed|possibly|possible|estimated?|potentially|perhaps|(?:not|isn['’]t)(?:\h+yet)?\h+(?:confirmed|approved|finalized|guaranteed))\b"#,
         options: .caseInsensitive
     )
     private static let revokedTentative = try! NSRegularExpression(
