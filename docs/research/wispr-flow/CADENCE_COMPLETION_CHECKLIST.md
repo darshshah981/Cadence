@@ -151,6 +151,17 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [ ] Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
 - [ ] Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
 
+### Writing accuracy and draft ownership
+
+- [x] Push the seven editor and recovery commits, including the checklist, through [6da93474](https://github.com/darshshah981/Cadence/commit/6da934747842cf08ae6fe419c77e1e35a96f04e4) to GitHub main.
+- [x] Compare tentative facts with individual draft clauses. Distinguish possible overstatement from a missing or rephrased detail in both review surfaces (`63011af4`).
+- [x] Require direct rename or removal wording with an exact operand. Check whole identifiers and reject additional internal prompt labels absent from the source (`aebc5e1a`, `47e09f95`).
+- [x] Update the shared writing principles and remove the duplicate local corrected-day instruction. Keep the saved-fact system prompt separate. No provider or default changed (`47e09f95`).
+- [x] Release the coordinator’s baseline for a fully excluded store and clean up failed transfers. Ask before discarding multiple versions and check the full version list at regeneration (`5e69803c`, `1f55d1eb`).
+- [ ] After authorization, compare the same tentative pilot with the first request, forced retry and actual user repair. Check prompt labels, recipient questions, quoted and negated directions, prefix collisions, case, Unicode and compound edits. Keep the historical refusal open.
+- [ ] Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
+- [ ] Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

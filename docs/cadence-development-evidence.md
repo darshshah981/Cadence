@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `ad47867e` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `1f55d1eb` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -40,6 +40,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `ad47867e` has 
 | `af9a212f`, `472afc9f` | Review repeated endings and re-resolve the selected suffix at copy time. Stage the clipboard item and compare ownership before writing. | Compare exact Unicode, overlapping matches, expired history and competing clipboard changes. Clearing and writing remain separate operations. |
 | `252ae51e`, `ca383d74` | Check live process identity during startup and activation. Remove forced field restoration and unrelated app fallback. | Switch windows or relaunch the host while loading. Check focus, audio and cancellation cleanup. |
 | `bd66b973`, `ad47867e` | Distinguish metadata failures from unsupported attributes. Recheck recording authority after startup and cursor progress around posting. | Exercise denied access, slow hosts, secure ancestors and absent ranges. Compare editor contents independently and measure latency. |
+| `63011af4` | Index draft clauses for local review. Compare recognized figures within one clause or use shared words for facts without figures. | Check wrong subject, matching dates, absent facts, multilingual wording, false warnings and review latency. |
+| `aebc5e1a`, `47e09f95` | Check whole identifiers and direct mutation instructions. Revise shared principles and use one final-day cue in a local short update. | Inspect actual prompts and outputs on approved routes. Compare literal content, refusals, discarded values, role reversal and output labels. |
+| `5e69803c`, `1f55d1eb` | Release dropped memory sources and bind confirmation to the retained revision list. | Interrupt each store transfer, change versions during review, retry without facts and inspect actual data lifetimes. |
 
 ### Document identity review
 

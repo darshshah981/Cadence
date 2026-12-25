@@ -467,15 +467,25 @@ Tools in this editor for drafts that used facts.
 In the draft’s fact inspector, select **Leave out of next draft** beside
 one or more facts. Identical copies in saved and session memory are linked.
 Changing the checkboxes makes no model request. Choose **Regenerate with**
-the remaining count to replace the draft in one step. **Regenerate without
+the remaining count to replace the draft. **Regenerate without
 facts** uses only the original speech and writing settings. Regeneration
-discards manual edits and refinements. Closing the inspector with **Done**
-leaves the draft unchanged.
+discards manual edits and refinements. If several versions exist, Cadence
+asks before discarding them. **Keep my drafts** and **Done** leave the
+versions unchanged. Once discarded, edits cannot be restored by Undo,
+even if the new generation fails.
 
 Later exclusions accumulate and retries keep them. Cadence checks that
 the draft version and the included sources are still current. Removing a
 fact from a request leaves both memory stores unchanged. Information you
-spoke yourself can still appear in the new draft.
+spoke yourself can still appear in the new draft. When all facts from one
+store are excluded, the new action drops its comparison copy for that
+store. A partially used store keeps its complete snapshot in memory to
+detect changes. Only the included facts enter the new writing request.
+
+The fact inspector compares tentative details with draft wording on this
+Mac. The indicators are suggestions for review. An omitted detail or a
+paraphrase may be flagged, and unrelated statements can share a date or
+word. This comparison makes no additional provider request.
 
 For recognized on-device style and reply-drafting commands, Cadence separates the writing direction
 from the message before requesting a rewrite. It retains the full original

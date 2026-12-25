@@ -1,12 +1,20 @@
 # Cadence candidate notes
 
-**Unreleased source through ad47867e.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 1f55d1eb.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Recovering after interrupted typing
 
 Check the last words in the editor. If History finds several matches, compare the words on both sides and choose where typing stopped. For more than eight matches, enter a longer phrase. Review the remainder before copying it. Cadence cannot tell which characters the editor accepted.
 
 If focus changes while speech recognition loads, recording may stop before the microphone opens. Focus the intended field and try again. Returning to an editor can require selecting its original window yourself. A clipboard change can also prevent an automatic backup. Use Copy Last while the transcript is available.
+
+## Keeping the intended meaning
+
+When Compose highlights a tentative fact, compare it with the draft. The inspector distinguishes wording that may sound firmer from a detail it could not locate. A paraphrase can trigger a warning. Two events with the same date can still be confused.
+
+If several versions exist, regenerating with fewer facts asks before discarding them. Choose **Keep my drafts** to go back. Regeneration starts from the original speech, so it can lose manual edits even if the next request fails.
+
+To change a protected identifier, give one direct instruction such as “Rename the identifier parseID to readID.” A longer request may need manual editing. Review the exact spelling before insertion.
 
 ## Reviewing facts in TextEdit
 

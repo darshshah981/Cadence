@@ -6,6 +6,7 @@ Keep the existing coordinators and move irreversible operations behind narrow ow
 
 | Operation | Owner and retirement rule | Residual risk to investigate |
 | --- | --- | --- |
+| Fact exclusions | Bind the chosen fact IDs to the action, current version and retained version IDs. Finish the synchronous transfer before waiting for the provider. Release fully excluded sources and preserve the complete comparison snapshot for each partially used store. | Regeneration discards prior edits on confirmation. Check failed transfers and provider failure after discard. |
 | Recording startup | After model loading, check cancellation, session ownership and the live destination before opening the microphone. Saved-fact refinement can allow Cadence review focus. | An app-only target cannot distinguish fields. Focus can change after the last check. |
 | Clipboard transfer | Automatic backup retains the session’s initial change counter. Prepare the item before clearing and use the returned counter to check ownership again. | A competing writer can intervene. Failure after clearing can lose the previous item. |
 | Audio | Voice lease plus stream identity. Stop capture, drain or cancel ingestion, finish the engine and release that lease. A missing-ending recorder has its own indicator ID. | Delayed driver callbacks, device changes and competing meeting sessions. |
