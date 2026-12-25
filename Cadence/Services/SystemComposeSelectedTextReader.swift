@@ -89,7 +89,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
                 throw SelectionCaptureError.unavailable
             }
             let window = try elementAttribute(kAXWindowAttribute as CFString, from: field, limiter: limiter)
-            _ = try inspectMetadata(from: field, limiter: limiter, dictionaryOnly: true)
+            _ = try inspectMetadata(from: field, owner: pid, limiter: limiter, dictionaryOnly: true)
             let range = try selectedRange(from: field, limiter: limiter)
             guard range.isValid, range.length <= budget.maximumUTF8Bytes else {
                 throw SelectionCaptureError.unavailable
@@ -134,7 +134,6 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         // this adapter cannot alter the existing insertion service's timing.
         let application = AXUIElementCreateApplication(process.processIdentifier)
         let element = try elementAttribute(kAXFocusedUIElementAttribute as CFString, from: application, limiter: limiter)
-        let window = try elementAttribute(kAXWindowAttribute as CFString, from: element, limiter: limiter)
         var pid: pid_t = 0
         guard AXUIElementGetPid(element, &pid) == .success,
               pid == process.processIdentifier,
@@ -144,11 +143,16 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
               target.source.target.processIdentifier == pid else {
             throw ComposeContentCaptureFailure.targetChanged
         }
+        let window = try elementAttribute(kAXWindowAttribute as CFString, from: element, limiter: limiter)
+        var windowPID: pid_t = 0
+        guard AXUIElementGetPid(window, &windowPID) == .success, windowPID == pid else {
+            throw ComposeContentCaptureFailure.targetChanged
+        }
         let token = "\(pid):\(CFHash(window)):\(CFHash(element))"
         guard token == target.source.verificationToken else {
             throw ComposeContentCaptureFailure.targetChanged
         }
-        let signature = try inspectMetadata(from: element, limiter: limiter)
+        let signature = try inspectMetadata(from: element, owner: pid, limiter: limiter)
         guard signature == target.source.recognitionSignature else {
             throw ComposeContentCaptureFailure.targetChanged
         }
@@ -156,7 +160,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
     }
 
     private static func inspectMetadata(
-        from element: AXUIElement, limiter: AttributeBudget, dictionaryOnly: Bool = false
+        from element: AXUIElement, owner: pid_t, limiter: AttributeBudget, dictionaryOnly: Bool = false
     ) throws -> TargetRecognitionSignature {
         let role = try stringAttribute(kAXRoleAttribute as CFString, from: element, limiter: limiter)
         let subrole = try stringAttribute(kAXSubroleAttribute as CFString, from: element, limiter: limiter, optional: true)
@@ -170,6 +174,10 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
                 throw ComposeContentCaptureFailure.unsupportedSurface
             }
             let editable = unsafeDowncast(editableValue, to: AXUIElement.self)
+            var editablePID: pid_t = 0
+            guard AXUIElementGetPid(editable, &editablePID) == .success, editablePID == owner else {
+                throw ComposeContentCaptureFailure.targetChanged
+            }
             try rejectSecure(
                 role: stringAttribute(kAXRoleAttribute as CFString, from: editable, limiter: limiter),
                 subrole: stringAttribute(kAXSubroleAttribute as CFString, from: editable, limiter: limiter, optional: true)
@@ -182,6 +190,10 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         for index in 0..<limiter.budget.maximumMetadataNodes {
             guard !visited.contains(where: { CFEqual($0, current) }) else {
                 throw ComposeContentCaptureFailure.metadataBudgetExceeded
+            }
+            var nodePID: pid_t = 0
+            guard AXUIElementGetPid(current, &nodePID) == .success, nodePID == owner else {
+                throw ComposeContentCaptureFailure.targetChanged
             }
             visited.append(current)
             let ancestorRole = try stringAttribute(kAXRoleAttribute as CFString, from: current, limiter: limiter)

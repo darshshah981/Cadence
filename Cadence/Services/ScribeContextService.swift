@@ -879,10 +879,10 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             throw ScribeContextError.noFocusedTarget
         }
         guard let pinnedOwner, !pinnedOwner.isTerminated else { throw ScribeContextError.targetChanged }
-        return try snapshot(
-            focusedElement: focusedElement,
-            window: window
-        )
+        let result = try snapshot(focusedElement: focusedElement, window: window)
+        guard result.target.processIdentifier == pinnedOwner.processIdentifier,
+              !pinnedOwner.isTerminated else { throw ScribeContextError.targetChanged }
+        return result
     }
 
     func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot {
@@ -948,7 +948,7 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             recognitionSignature: TargetRecognitionSignature(
                 role: role,
                 subrole: subrole,
-                identifierAncestry: copyIdentifierAncestry(from: focusedElement)
+                identifierAncestry: try copyIdentifierAncestry(from: focusedElement, owner: processIdentifier)
             )
         )
     }
@@ -975,7 +975,11 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
         guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
               !owner.isTerminated, !Task.isCancelled else { throw ScribeContextError.targetChanged }
         if front == processIdentifier { return }
-        guard front == ProcessInfo.processInfo.processIdentifier, owner.activate(options: []) else {
+        guard front == ProcessInfo.processInfo.processIdentifier,
+              let current = try? copyElementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
+              CFEqual(current, pinnedElement), !owner.isTerminated, !Task.isCancelled,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == front,
+              owner.activate(options: []) else {
             throw ScribeContextError.targetChanged
         }
     }
@@ -1012,11 +1016,15 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
         return (focusedElement, window)
     }
 
-    private func copyIdentifierAncestry(from element: AXUIElement) -> [String] {
+    private func copyIdentifierAncestry(from element: AXUIElement, owner: pid_t) throws -> [String] {
         var identifiers: [String] = []
         var current: AXUIElement? = element
         for _ in 0..<6 {
             guard let candidate = current else { break }
+            var pid: pid_t = 0
+            guard AXUIElementGetPid(candidate, &pid) == .success, pid == owner else {
+                throw ScribeContextError.targetChanged
+            }
             if let identifier = copyStringAttribute(kAXIdentifierAttribute as CFString, from: candidate),
                !identifier.isEmpty {
                 identifiers.append(identifier)
