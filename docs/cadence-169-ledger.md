@@ -6,19 +6,19 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 63 | 33 | 19 | 0 | 52 | 115 |
+| Product | 66 | 30 | 19 | 0 | 49 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 74 | 36 | 38 | 21 | 95 | 169 |
+| **All items** | 77 | 33 | 38 | 21 | 92 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (16 of 33 verified)
+- [001–033  Follow-up review](#section-001) (18 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (5 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
-- [101–111  Personalization](#section-101) (7 of 11 verified)
+- [101–111  Personalization](#section-101) (8 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (2 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (0 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (5 of 10 verified)
@@ -51,8 +51,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [018](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-018) | [Rate limits and delayed retry](cadence-source-audit.md#item-018) | Product | [Implemented but unverified](cadence-source-audit.md#item-018) | Seven delay outcomes passed after a stale Retry fix. Automatic sends and capture starts stayed at zero. | Sleep the Mac across a real deadline. Check the review, capture and request counts on wake. |
 | [019](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-019) | [Double retry and stale edits](cadence-source-audit.md#item-019) | Product | [Verified](cadence-verification.md#item-019) | The interrupted correction and double retry preserved bytes, subject and limits. Old controls failed after edits, Undo and exclusion. | — |
 | [020](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-020) | [Unsupported coding claims](cadence-source-audit.md#item-020) | Product | [Verified](cadence-verification.md#item-020) | The first 36 examples exposed eight missed claims. A further 20 exposed one more. The final replay had zero misses or false alarms across all 56. | — |
-| [021](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-021) | [Two documents with one filename](cadence-source-audit.md#item-021) | Product | [Implemented but unverified](cadence-source-audit.md#item-021) | Same-name documents passed real insertion, selection replacement, correction, deletion and fresh-process recovery checks. | Switch windows with a review control in front, focus Find, and replace the editor before returning. |
-| [022](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-022) | [Window identity under pressure](cadence-source-audit.md#item-022) | Product | [Implemented but unverified](cadence-source-audit.md#item-022) | The identity reader has a bounded window cache and rejects ambiguous identity. | Fill all 16 slots, add a seventeenth window and measure latency and refusals after a file swap, minimized tab or relaunch. |
+| [021](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-021) | [Two documents with one filename](cadence-source-audit.md#item-021) | Product | [Verified](cadence-verification.md#item-021) | Two same-name files, review focus, Find, new editors and relaunch passed. The sibling could not read, alter, forget or receive the draft. | — |
+| [022](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-022) | [Window identity under pressure](cadence-source-audit.md#item-022) | Product | [Verified](cadence-verification.md#item-022) | Sixteen identities stayed distinct. The 17th waited for a free slot. Minimize, tabs, replacement, stalled replies and relaunch passed. | — |
 | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) | [Fact proposal races](cadence-source-audit.md#item-023) | Product | [Implemented but unverified](cadence-source-audit.md#item-023) | Proposal deadlines and revision checks are implemented. The short supporting deadline passed in isolation. | Inspect storage after expiry, concurrent equal-count updates, permission loss, clock changes, sleep and user switching. |
 | [024](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-024) | [Accessible confirmation deadlines](cadence-source-audit.md#item-024) | Product | [Implemented but unverified](cadence-source-audit.md#item-024) | Both review surfaces show time-limited actions. The facts inspector passed Escape in one fixture. | Check spoken order, deadline readability and stale dismissal while a second recording is active on each surface. |
 | [025](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-025) | [Cancelled model startup](cadence-source-audit.md#item-025) | Product | [Implemented but unverified](cadence-source-audit.md#item-025) | Startup rechecks the target and current action before recording. | Combine permission loss, host relaunch, secure controls and delayed Accessibility with cancellation. Check the microphone lease. |
@@ -168,7 +168,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
 | [101](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-101) | [Vocabulary hint comparison](cadence-source-audit.md#item-101) | Product | [Verified](cadence-verification.md#item-101) | Six decoder calls compared no hints, dictionary alone and field-specific hints. The result did not support enabling field hints. | — |
-| [102](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-102) | [Scoped vocabulary learning](cadence-source-audit.md#item-102) | Product | [Implemented but unverified](cadence-source-audit.md#item-102) | Global and app-scoped vocabulary, selection capture and reversal are implemented. | Correct a History item, undo it and switch applications. Check for any unintended learning outside the chosen scope. |
+| [102](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-102) | [Scoped vocabulary learning](cadence-source-audit.md#item-102) | Product | [Verified](cadence-verification.md#item-102) | Real TextEdit dictionary capture, app scoping, History corrections and Undo passed. No scoped expansion crossed applications. | — |
 | [103](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-103) | [Disable spoken shortcuts](cadence-source-audit.md#item-103) | Product | [Verified](cadence-verification.md#item-103) | Dictation and Compose honored changes during recording. Full and excerpt captions kept shortcut templates private. | — |
 | [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) | [Context permissions](cadence-source-audit.md#item-104) | Product | [Partially implemented](cadence-source-audit.md#item-104) | Feature gates and per-source consent limit selection, document and screen context. | Independently grant and deny each metadata, filename, nearby-text, code, screenshot and recognized-text permission. |
 | [105](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-105) | [Separate data boundaries](cadence-source-audit.md#item-105) | Product | [Verified](cadence-verification.md#item-105) | One pinned 960 × 272 window and local OCR passed. Storage, grants and four outbound request bodies were checked separately. | — |

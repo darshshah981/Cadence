@@ -139,3 +139,11 @@ instance. No test sends a message or changes TextEdit preferences.
 ## Development signing
 
 Set `CADENCE_PROBE_DEVELOPMENT_SIGNING=1` on the command that runs this probe or the standalone ComposeTestHost integration runner to use the project's Apple Development identity. The script verifies the Debug app, signs only its locally built executables and synthetic hosts, and compares their leaf certificates with the app's. A missing or unsuitable identity stops the run. No installation, permission change, notarization or publication occurs. The default build still works without an Apple Development identity.
+
+## Window identity under pressure
+
+The basic signed run also checks the explicit selection and current-application dictionary readers. A different document with the same filename must reject correction or deletion of the first document's fact.
+
+Use `--focus --allow-desktop-focus` to check two windows, Find, minimize and restore, an active review panel, tab switching, a stalled Accessibility reply and a fresh TextEdit process. Use `--windows --allow-desktop-focus` to include the 16-window limit, the next document, replacement at the same path and retirement of a closed editor. Both use the English “Window” and “Merge All Windows” menu commands and require an unlocked, authorized Mac desktop.
+
+These opt-in runs start their own TextEdit instance. The timeout check briefly suspends only that verified fixture process. It resumes it before evaluating the result. In the 17-document run, compare lost availability and latency separately from wrong-document access. The extra document must remain unavailable while all slots are occupied and must receive its own identity after a slot closes. No visible document is evicted just to make room.

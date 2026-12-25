@@ -629,3 +629,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **001, 021, 030, 106, 107.** The individual source and preference checks did not establish what survived interrupted insertion, a new branch or a profile change during refinement.
 
 [The combined checks](cadence-verification.md#item-001) captured five mixed-source requests, eight style requests, a backward and forward clock change and a separate signed clipboard writer. Native and three-process TextEdit observations are recorded separately.
+
+## Review 93
+
+**021, 022, 102.** A same-name document test alone did not exercise Find, a focused review panel, real tab switching or the full 16-window cache.
+
+[Signed inspection](cadence-verification.md#item-021) exercised those cases, a replaced file, a deliberately unresponsive fixture, a second process and actual dictionary selection. The extra document remained unavailable only until a slot opened.

@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**159 of 254 checked. 95 remain open.** Of the original 169, 74 now have direct evidence for the stated criterion.
+**162 of 254 checked. 92 remain open.** Of the original 169, 77 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 33 | 19 | 0 | **52** |
+| Product behavior | 30 | 19 | 0 | **49** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 36 | 38 | 21 | **95** |
+| **Total** | 33 | 38 | 21 | **92** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -244,6 +244,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **001, 021, 030, 106, 107** — [Clock, style and memory evidence](../../cadence-verification.md#item-001) includes the actual signed inspector and two three-process TextEdit workflows. Additional window and field changes remain under 021.
 
+- **021, 022, 102** — [Signed TextEdit evidence](../../cadence-verification.md#item-021) covers two same-named files, 17 windows, temporary loss of Accessibility replies and explicit vocabulary capture.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -373,8 +375,8 @@ The last desktop result remains 13 of 18 with a separate partial TextEdit write.
 - [x] `b7f0766a` and `525ed079` — Require the bound editor to be selected inside TextEdit for memory access. Separate unsupported document attributes from timeouts or invalid responses. Decline ambiguous file URLs.
 - [x] `6b3e3827` — Limit fact notices to two minutes or the first displayed expiry. Retire notices on sleep or user switching and invalidate document context when the app observes Accessibility withdrawal.
 - [x] `c828ad2f` and `9bebdee4` — Tie confirmations to the store deadline. Show the deadline in both reviews. Recheck document access after loading the store and match the active record IDs before document-wide removal.
-- [ ] <a name="task-021"></a>**[021 · Implemented but unverified](../../cadence-source-audit.md#item-021)** · product — On an authorized Mac, use two saved files with the same name. Switch the selected window while a Cadence control has focus. Switch to a search field, replace the editor, then return to the original file. Verify the other document cannot reveal, correct, forget or insert the first document’s facts.
-- [ ] <a name="task-022"></a>**[022 · Implemented but unverified](../../cadence-source-audit.md#item-022)** · product — Replace a file under its original window, fill the 16-window cache and try a seventeenth document. Include minimized windows, tabs, unresponsive Accessibility calls and a TextEdit relaunch. Record lost availability and latency separately from any cross-document access.
+- [x] <a name="task-021"></a>**[021 · Verified](../../cadence-verification.md#item-021)** · product — On an authorized Mac, use two saved files with the same name. Switch the selected window while a Cadence control has focus. Switch to a search field, replace the editor, then return to the original file. Verify the other document cannot reveal, correct, forget or insert the first document’s facts.
+- [x] <a name="task-022"></a>**[022 · Verified](../../cadence-verification.md#item-022)** · product — Replace a file under its original window, fill the 16-window cache and try a seventeenth document. Include minimized windows, tabs, unresponsive Accessibility calls and a TextEdit relaunch. Record lost availability and latency separately from any cross-document access.
 - [ ] <a name="task-023"></a>**[023 · Implemented but unverified](../../cadence-source-audit.md#item-023)** · product — Check a fact expiring before confirmation, clock changes, sleep, user switching, permission withdrawal, competing writers and changed facts with an equal count. Inspect the actual store after cancellation and timeouts. Confirm the original draft remains recoverable only within its own lifetime.
 - [ ] <a name="task-024"></a>**[024 · Implemented but unverified](../../cadence-source-audit.md#item-024)** · product — Check deadline legibility, VoiceOver order and Escape in both review surfaces. Dismiss an old notice during a new request and confirm the newer recording continues.
 
@@ -547,7 +549,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 ## 6 · Personalization, context and control
 
 - [x] <a name="task-101"></a>**[101 · Verified](../../cadence-verification.md#item-101)** · product — Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
-- [ ] <a name="task-102"></a>**[102 · Implemented but unverified](../../cadence-source-audit.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
+- [x] <a name="task-102"></a>**[102 · Verified](../../cadence-verification.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
 - [x] <a name="task-103"></a>**[103 · Verified](../../cadence-verification.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
 - [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
 - [x] <a name="task-105"></a>**[105 · Verified](../../cadence-verification.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.

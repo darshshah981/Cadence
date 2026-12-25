@@ -14,7 +14,7 @@ private let textEditProbeLogger = Logger(
 /// TextEdit process and reads only the document it created for this run.
 @main
 struct ComposeTextEditSurfaceProbe {
-    private static let applicationURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
+    static let applicationURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         .standardizedFileURL.resolvingSymlinksInPath()
     static let initialText = "SYNTHETIC TextEdit document for Cadence insertion verification.\n"
     private static let insertedText = "Nila, Friday is tentative."
@@ -46,21 +46,48 @@ struct ComposeTextEditSurfaceProbe {
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--private-copy" {
             exit(WorkflowClipboardPeer.replaceSentinel(token: CommandLine.arguments[2]) ? 0 : 1)
         }
-        guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded"].contains(mode)
+        guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded", "--windows", "--focus"].contains(mode)
             || TextEditWorkflow.Phase(rawValue: mode) != nil) else {
             print("status=invalid_arguments")
             exit(2)
         }
+        if mode == "--windows" || mode == "--focus" {
+            runWithReviewControl()
+            return
+        }
+        await performMode()
+    }
+
+    /// The window probe hosts a real key panel. AppKit must be processing
+    /// activation and focus events while the async checks are suspended.
+    @MainActor
+    private static func runWithReviewControl() {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.accessory)
+        Task { @MainActor in
+            await performMode()
+            exit(0)
+        }
+        app.run()
+        exit(1)
+    }
+
+    @MainActor
+    private static func performMode() async {
         do {
             try await run(documentURL: URL(fileURLWithPath: CommandLine.arguments[1]))
             if let phase = TextEditWorkflow.Phase(rawValue: mode) {
                 print("status=passed phase=\(phase.rawValue)")
+            } else if mode == "--focus" {
+                print("status=passed owned_windows=2 review_focus=true relaunch_isolated=true")
+            } else if mode == "--windows" {
+                print("status=passed owned_windows=17 overflow_refused=true relaunch_isolated=true")
             } else if mode == "--guarded" {
                 print("status=passed prefix_utf16=16 replacement_prefix_utf16=16 replay_refused=true unsent_exact=true unicode_exact=true caret=true sibling_unchanged=true")
             } else if mode == "--words" {
                 print("status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true")
             } else {
-                print("status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true")
+                print("status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true dictionary_capture=true")
             }
         } catch let stopped as GuardedTextInsertionError {
             let posted: String
@@ -100,6 +127,10 @@ struct ComposeTextEditSurfaceProbe {
             .appendingPathComponent(document.lastPathComponent)
         guard (try? String(contentsOf: sibling, encoding: .utf8)) == initialText,
               sibling.resolvingSymlinksInPath() == sibling else { throw Failure.invalidFixture }
+        if mode == "--windows" || mode == "--focus" {
+            try await verifyWindowPressure(document: document, sibling: sibling, pressure: mode == "--windows")
+            return
+        }
         let engine: WhisperKitTranscriptionEngine?
         if let phase = TextEditWorkflow.Phase(rawValue: mode),
            phase == .menu || phase == .voice || phase == .refine || phase == .timeout {
@@ -138,7 +169,7 @@ struct ComposeTextEditSurfaceProbe {
     }
 
     @MainActor
-    private static func closeOwnedInstance(_ app: NSRunningApplication, documents: [URL]) async -> Bool {
+    static func closeOwnedInstance(_ app: NSRunningApplication, documents: [URL]) async -> Bool {
         if app.isTerminated { return true }
         let application = AXUIElementCreateApplication(app.processIdentifier)
         func currentWindows() -> [AXUIElement]? {
@@ -161,7 +192,7 @@ struct ComposeTextEditSurfaceProbe {
         var closing: AXUIElement?
         var emptySamples = 0
         var unavailableAfterClose = 0
-        for _ in 0..<100 {
+        for _ in 0..<max(100, documents.count * 15) {
             if app.isTerminated { return true }
             guard let windows = currentWindows() else {
                 // A closing AX window can briefly lose its document attribute
@@ -262,6 +293,11 @@ struct ComposeTextEditSurfaceProbe {
               AXUIElementSetAttributeValue(
                   editor, kAXSelectedTextRangeAttribute as CFString, selectedRange
               ) == .success else { throw Failure.cannotSetCaret }
+        let dictionary = SelectionCaptureService()
+        guard let plain = try dictionary.capture(from: .accessibility), plain.text == sourceText,
+              plain.applicationID == nil, let scoped = try dictionary.capture(from: .currentApp),
+              scoped.text == sourceText, scoped.applicationID == ScribeTextEditDocumentIdentityAdapter.bundleIdentifier
+        else { throw Failure.selectedCaptureRejected }
         let selectedService = ScribeContextService()
         try await selectedService.prepareTarget()
         let selectedCapture = try selectedService.capture()
@@ -526,7 +562,11 @@ struct ComposeTextEditSurfaceProbe {
         action = UUID()
         let second = try await bind(sibling, failure: .secondBinding)
         guard runtime.recover(actionID: action, capture: second) == nil,
-              try runtime.inspect(actionID: action, capture: second).isEmpty else { throw Failure.wrongDocument }
+              try runtime.inspect(actionID: action, capture: second).isEmpty,
+              (try? runtime.prepareCorrection(oldFact: fact, newFact: "The client is Mira.",
+                                              actionID: action, capture: second)) == nil,
+              (try? runtime.prepareForgetCurrentDocument(matching: fact, actionID: action, capture: second)) == nil
+        else { throw Failure.wrongDocument }
         runtime.clear(actionID: action)
         service.clear(second)
         action = UUID()

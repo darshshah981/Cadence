@@ -4,13 +4,13 @@ set -euo pipefail
 
 case "${1:-}" in
   --check) [[ $# -eq 1 ]] || exit 2 ;;
-  --run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout)
+  --run|--words|--guarded|--windows|--focus|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout)
     if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
-      echo 'Stopped before build. This opens two TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
+      echo 'Stopped before build. This opens synthetic TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout) --allow-desktop-focus' >&2; exit 2 ;;
+  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--windows|--focus|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout) --allow-desktop-focus' >&2; exit 2 ;;
 esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -33,6 +33,7 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/Cadence Debug.app/Contents/MacOS" \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   tools/ComposeTextEditSurfaceProbe/main.swift tools/ComposeTextEditSurfaceProbe/Workflow.swift \
+  tools/ComposeTextEditSurfaceProbe/WindowPressure.swift \
   "$library" -o "$binary"
 sign_compose_probe_artifacts "$products/Cadence Debug.app" "$binary"
 
@@ -75,6 +76,18 @@ printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' 
   > "$fixture_dir/Synthetic.txt"
 mkdir "$fixture_dir/Second"
 cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
+if [[ "$mode" == "--focus" ]]; then
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --focus | tee "$run_dir/focus.log"
+  grep -Fxq 'status=passed owned_windows=2 review_focus=true relaunch_isolated=true' "$run_dir/focus.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
+if [[ "$mode" == "--windows" ]]; then
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --windows | tee "$run_dir/windows.log"
+  grep -Fxq 'status=passed owned_windows=17 overflow_refused=true relaunch_isolated=true' "$run_dir/windows.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
 if [[ "$mode" == --workflow* ]]; then
   route="${mode#--workflow-}"
   if [[ "$mode" == "--workflow" ]]; then route=menu; fi
@@ -124,7 +137,7 @@ import subprocess
 import sys
 
 report_path, output, exit_status, library, binary, signing = sys.argv[1:]
-success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true" and exit_status == "0"
+success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true dictionary_capture=true" and exit_status == "0"
 allowed_failures = {
     "guardedStop", "blockedDesktop", "accessibilityDenied", "invalidFixture", "wrongApplication",
     "noFocusedEditor", "cannotSetCaret", "identityRejected", "insertionRejected",
@@ -162,6 +175,7 @@ report = {
     "postedUTF16": bounded_offset("posted"),
     "observedPrefixUTF16": bounded_offset("observed"),
     "identityVerified": success,
+    "dictionarySelectionVerified": success,
     "scopedRecoveryVerified": success,
     "exactInsertionObserved": success,
     "selectedTextVerified": success,
@@ -174,6 +188,7 @@ report = {
     "adapterSourceSHA256": sha("Cadence/Services/ScribeTextEditDocumentIdentityAdapter.swift"),
     "probeSourceSHA256": sha("tools/ComposeTextEditSurfaceProbe/main.swift"),
     "workflowSourceSHA256": sha("tools/ComposeTextEditSurfaceProbe/Workflow.swift"),
+    "windowProbeSourceSHA256": sha("tools/ComposeTextEditSurfaceProbe/WindowPressure.swift"),
     "cadenceDebugLibrarySHA256": sha(library),
     "probeExecutableSHA256": sha(binary),
     "limitations": [
@@ -187,6 +202,9 @@ PY
 
 "$root/scripts/verify_scribe_privacy_canaries.sh" "$evidence"
 echo "Evidence: $report_path"
-if [[ "$probe_status" -ne 0 || "$probe_output" != 'status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true' ]]; then
-  exit 1
-fi
+# The signed probe status and its complete expected output were checked
+# together when writing the report. Do not maintain a second success string.
+python3 -B - "$report_path" <<'PY'
+import json, pathlib, sys
+sys.exit(0 if json.loads(pathlib.Path(sys.argv[1]).read_text())["status"] == "passed" else 1)
+PY
