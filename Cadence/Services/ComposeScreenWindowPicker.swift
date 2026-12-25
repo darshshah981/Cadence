@@ -82,9 +82,34 @@ enum ComposeScreenWindowPickerPolicy {
 /// provider use, and the action's surface eligibility. No filter is retained
 /// after the choice completes.
 @MainActor
-final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosing,
-    @preconcurrency SCContentSharingPickerObserver {
+final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosing {
+    // AppKit can deliver a queued callback after observer removal. A fresh
+    // observer per presentation prevents that callback from resolving a new
+    // continuation, even when both choices belong to the same Compose action.
+    @MainActor
+    private final class Choice: NSObject, @preconcurrency SCContentSharingPickerObserver {
+        weak var owner: SystemComposeScreenWindowPicker?
+
+        func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
+            guard let owner, owner.pending?.choice === self, picker === owner.picker, stream == nil else { return }
+            owner.finish(.failure(ComposeScreenWindowPickerError.cancelled))
+        }
+
+        func contentSharingPicker(_ picker: SCContentSharingPicker, didUpdateWith filter: SCContentFilter,
+                                  for stream: SCStream?) {
+            guard let owner, owner.pending?.choice === self, picker === owner.picker, stream == nil else { return }
+            owner.accept(filter)
+        }
+
+        func contentSharingPickerStartDidFailWithError(_ error: Error) {
+            guard let owner, owner.pending?.choice === self else { return }
+            composeScreenWindowPickerLogger.debug("System window picker unavailable")
+            owner.finish(.failure(ComposeScreenWindowPickerError.unavailable))
+        }
+    }
+
     private struct Pending {
+        let choice: Choice
         let actionID: UUID
         let capture: ScribeContextSnapshot
         let expectedFrame: CGRect
@@ -125,8 +150,14 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
               isCurrent(actionID: actionID, capture: capture) else {
             throw ComposeScreenWindowPickerError.targetChanged
         }
+        let choice = Choice()
+        choice.owner = self
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: ComposeScreenWindowPickerError.cancelled)
+                    return
+                }
                 guard pending == nil, !picker.isActive,
                       enabled(), isCurrent(actionID: actionID, capture: capture) else {
                     continuation.resume(throwing: ComposeScreenWindowPickerError.targetChanged)
@@ -134,7 +165,7 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
                 }
                 let priorConfiguration = picker.defaultConfiguration
                 pending = .init(
-                    actionID: actionID, capture: capture,
+                    choice: choice, actionID: actionID, capture: capture,
                     expectedFrame: expectedFrame,
                     priorConfiguration: priorConfiguration, priorActive: picker.isActive,
                     continuation: continuation
@@ -144,7 +175,7 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
                 configuration.excludedBundleIDs = [Bundle.main.bundleIdentifier ?? "Cadence"]
                 configuration.allowsChangingSelectedContent = false
                 picker.defaultConfiguration = configuration
-                picker.add(self)
+                picker.add(choice)
                 picker.isActive = true
                 timeoutTask = Task { @MainActor [weak self] in
                     do {
@@ -152,28 +183,21 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
                     } catch {
                         return
                     }
+                    guard self?.pending?.choice === choice else { return }
                     self?.finish(.failure(ComposeScreenWindowPickerError.timedOut))
                 }
                 picker.present(using: .window)
             }
         } onCancel: {
             Task { @MainActor [weak self] in
+                guard self?.pending?.choice === choice else { return }
                 self?.finish(.failure(ComposeScreenWindowPickerError.cancelled))
             }
         }
     }
 
-    func contentSharingPicker(_ picker: SCContentSharingPicker, didCancelFor stream: SCStream?) {
-        guard picker === self.picker, stream == nil else { return }
-        finish(.failure(ComposeScreenWindowPickerError.cancelled))
-    }
-
-    func contentSharingPicker(
-        _ picker: SCContentSharingPicker,
-        didUpdateWith filter: SCContentFilter,
-        for stream: SCStream?
-    ) {
-        guard picker === self.picker, stream == nil, let pending else { return }
+    private func accept(_ filter: SCContentFilter) {
+        guard let pending else { return }
         guard enabled(), isCurrent(actionID: pending.actionID, capture: pending.capture),
               processIsCurrent(pending.capture.applicationTarget.process) else {
             finish(.failure(ComposeScreenWindowPickerError.targetChanged))
@@ -203,13 +227,6 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
         }
     }
 
-    func contentSharingPickerStartDidFailWithError(_ error: Error) {
-        // Platform errors may contain names or private metadata. Collapse them
-        // to a fixed category before surfacing or logging anything.
-        composeScreenWindowPickerLogger.debug("System window picker unavailable")
-        finish(.failure(ComposeScreenWindowPickerError.unavailable))
-    }
-
     private func isCurrent(actionID: UUID, capture: ScribeContextSnapshot) -> Bool {
         currentActionID() == actionID && currentCapture() == capture
     }
@@ -229,7 +246,8 @@ final class SystemComposeScreenWindowPicker: NSObject, ComposeScreenWindowChoosi
         self.pending = nil
         timeoutTask?.cancel()
         timeoutTask = nil
-        picker.remove(self)
+        picker.remove(pending.choice)
+        pending.choice.owner = nil
         picker.defaultConfiguration = pending.priorConfiguration
         picker.isActive = pending.priorActive
         pending.continuation.resume(with: result)
