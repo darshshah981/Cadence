@@ -5119,7 +5119,7 @@ final class AppModel: ObservableObject {
         case .memoryAmbiguous:
             return "This document has several saved facts. Say which issue you want an update on, then try again. No new draft was generated."
         case .persistentMemoryUnavailable:
-            return "Saved memory is unavailable or this document changed. No fact was saved. Review Saved memory in Compose Settings."
+            return "Cadence could not confirm the memory change. Check the saved document and review its facts before trying again."
         case .literalRepair:
             return "Cadence could not resolve an exact literal. Use the spoken words, record the request again, or cancel Compose."
         case .missingSource:

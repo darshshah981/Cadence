@@ -301,6 +301,10 @@ struct ScribePanelView: View {
                          ? "Save this fact for this document?"
                          : "Correct this saved fact?")
                         .font(.headline)
+                    if let deadline = proposal.confirmationDeadline {
+                        Text("Confirm by \(deadline.formatted(date: .omitted, time: .standard)).")
+                            .font(.caption)
+                    }
                     Text("Only the exact fact below will be encrypted on this Mac for up to 30 days. It will not be added to Compose history or sent to a writing provider.")
                         .font(.caption)
                         .foregroundStyle(FlowTheme.textSecondary)
@@ -330,6 +334,10 @@ struct ScribePanelView: View {
             VStack(alignment: .leading, spacing: 12) {
                 Text(proposal.title)
                     .font(.headline)
+                if let deadline = proposal.confirmationDeadline {
+                    Text("Confirm by \(deadline.formatted(date: .omitted, time: .standard)).")
+                        .font(.caption)
+                }
                 ScrollView {
                     Text(verbatim: proposal.detail)
                         .foregroundStyle(FlowTheme.textSecondary)

@@ -952,7 +952,8 @@ final class ScribeCoordinator {
                         activePersistentMemoryProposal = proposal
                         state = .persistentMemoryProposal(.init(
                             requestID: requestID, proposalID: proposal.token.id,
-                            fact: proposal.record.text
+                            fact: proposal.record.text,
+                            confirmationDeadline: proposal.confirmationDeadline
                         ))
                         scheduleMemoryDisplayExpiry(
                             at: proposal.confirmationDeadline ?? proposal.record.expiresAt, requestID: requestID
@@ -963,17 +964,16 @@ final class ScribeCoordinator {
                             actionID: requestID, capture: capture
                         )
                         activePersistentMemoryProposal = correction.proposal
+                        let deadline = min(correction.previous.expiresAt,
+                                           correction.proposal.confirmationDeadline ?? correction.proposal.record.expiresAt)
                         state = .persistentMemoryProposal(.init(
                             requestID: requestID,
                             proposalID: correction.proposal.token.id,
                             fact: correction.proposal.record.text,
-                            replacingFact: correction.previous.text
+                            replacingFact: correction.previous.text,
+                            confirmationDeadline: deadline
                         ))
-                        scheduleMemoryDisplayExpiry(
-                            at: min(correction.previous.expiresAt,
-                                    correction.proposal.confirmationDeadline ?? correction.proposal.record.expiresAt),
-                            requestID: requestID
-                        )
+                        scheduleMemoryDisplayExpiry(at: deadline, requestID: requestID)
                     case .inspectCurrentDocument:
                         let facts = try memory.inspect(actionID: requestID, capture: capture)
                         let detail = facts.isEmpty
@@ -1008,7 +1008,8 @@ final class ScribeCoordinator {
                             state = .persistentMemoryForgetProposal(.init(
                                 requestID: requestID,
                                 proposalID: proposal.token.id,
-                                factCount: proposal.activeFactCount, selectedFact: proposal.selectedRecord?.text
+                                factCount: proposal.activeFactCount, selectedFact: proposal.selectedRecord?.text,
+                                confirmationDeadline: proposal.confirmationDeadline
                             ))
                             if let deadline = proposal.confirmationDeadline ?? proposal.selectedRecord?.expiresAt {
                                 scheduleMemoryDisplayExpiry(at: deadline, requestID: requestID)
@@ -1206,7 +1207,7 @@ final class ScribeCoordinator {
               proposal.record.text == review.fact,
               let memory = persistentMemoryContext else { return false }
         guard displayBudget?.expired() != true else {
-            failPersistentMemoryAction(requestID: review.requestID)
+            expireMemoryDisplay(requestID: review.requestID)
             return false
         }
         do {
@@ -1241,7 +1242,7 @@ final class ScribeCoordinator {
               proposal.token.id == id, proposal.selectedRecord?.text == review.selectedFact,
               let memory = persistentMemoryContext else { return false }
         guard displayBudget?.expired() != true else {
-            failPersistentMemoryAction(requestID: review.requestID)
+            expireMemoryDisplay(requestID: review.requestID)
             return false
         }
         do {
@@ -1397,7 +1398,10 @@ final class ScribeCoordinator {
             if notice.isPausedDraft { discardPausedDraft(requestID: requestID) }
             else { state = .idle }
         case .persistentMemoryProposal, .persistentMemoryForgetProposal:
-            failPersistentMemoryAction(requestID: requestID)
+            clearContext()
+            clearContent()
+            state = .memoryNotice(.init(requestID: requestID, title: "Confirmation expired",
+                detail: "No change was made. Focus the saved document and repeat the request to review it again."))
         default:
             break
         }

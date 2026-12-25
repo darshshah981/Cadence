@@ -550,6 +550,9 @@ final class ScribeNotchViewModel: ObservableObject {
             } else {
                 displayedResult = "Save this exact fact for this document for up to 30 days?\n\n\(proposal.fact)"
             }
+            if let deadline = proposal.confirmationDeadline {
+                displayedResult = "Confirm by \(deadline.formatted(date: .omitted, time: .standard)).\n\n" + displayedResult
+            }
             sourceOpacity = 0
             resultOpacity = 1
             withAnimation(reducedMotion ? nil : ScribeNotchMotion.content) {
@@ -559,6 +562,9 @@ final class ScribeNotchViewModel: ObservableObject {
             statusText = proposal.title
             displayedSource = ""
             displayedResult = proposal.detail
+            if let deadline = proposal.confirmationDeadline {
+                displayedResult = "Confirm by \(deadline.formatted(date: .omitted, time: .standard)).\n\n" + displayedResult
+            }
             sourceOpacity = 0
             resultOpacity = 1
             withAnimation(reducedMotion ? nil : ScribeNotchMotion.content) {

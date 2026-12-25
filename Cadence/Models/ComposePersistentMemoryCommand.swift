@@ -68,6 +68,7 @@ struct ComposePersistentMemoryReviewProposal: Equatable, Sendable {
     let proposalID: UUID
     let fact: String
     var replacingFact: String? = nil
+    var confirmationDeadline: Date? = nil
 }
 
 struct ComposePersistentMemoryForgetReview: Equatable, Sendable {
@@ -75,6 +76,7 @@ struct ComposePersistentMemoryForgetReview: Equatable, Sendable {
     let proposalID: UUID
     let factCount: Int
     var selectedFact: String? = nil
+    var confirmationDeadline: Date? = nil
 
     var title: String { selectedFact == nil ? "Forget saved facts?" : "Forget this saved fact?" }
     var confirmLabel: String { selectedFact == nil ? "Forget facts" : "Forget fact" }
