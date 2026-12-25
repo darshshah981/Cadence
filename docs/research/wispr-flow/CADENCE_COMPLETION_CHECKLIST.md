@@ -60,6 +60,8 @@ The linked audit preserves the original classifications at `8d0272f4`. See the [
 
 - **077, 083** — Settings separates audio drain, final recognition and formatting. Preview pauses use a monotonic clock, skip vocabulary preparation for superseded results and never inherit prefix agreement from sliding excerpts. Finalization still requires the complete recording. Physical key, visible frame, editor and tail comparisons remain deferred.
 
+- **101, 104** — Screen text and field-specific grants require the approved action, capture, process, app and surface. The screen controller supplies that binding. The offline vocabulary comparison rechecks permission before decoding and before consuming results. No field content was collected and no comparison was run. General live field adapters remain disabled.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -69,6 +69,9 @@ struct ScribeContextCaptureGrant: Equatable, Sendable {
     let scope: ScribeContextAccessScope
     let categories: Set<ScribeContextCaptureCategory>
     let window: ScribeContextGrantWindow
+    // Short-lived grants follow the approved invocation, even if a later
+    // request identifies the same application, field and process.
+    var invocation: ScribeContextActionBinding? = nil
 }
 
 enum ScribeContextRetentionDestination: Equatable, Sendable {

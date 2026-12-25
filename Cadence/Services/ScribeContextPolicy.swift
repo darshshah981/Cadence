@@ -154,6 +154,10 @@ enum ScribeContextPolicy {
         }
         let needsSurface = [ScribeContextCaptureCategory.fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary].contains(category)
         guard let grant = policy.captureGrants.first(where: { grant in
+            if let approved = grant.invocation, approved != action { return false }
+            if needsSurface || category == .screenText {
+                guard grant.invocation == action, action.target.processIdentifier > 0 else { return false }
+            }
             if needsSurface, case .application = grant.scope { return false }
             if category == .screenText, !grant.categories.contains(.screenshot) { return false }
             return !policy.revokedGrantIDs.contains(grant.id)

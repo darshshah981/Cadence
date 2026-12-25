@@ -32,7 +32,8 @@ struct VocabularyProbe {
         )
         let policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [
             .init(id: UUID(), scope: .surface(bundleIdentifier: app, opaqueSurfaceID: "synthetic.schedule"),
-                  categories: [.fieldVocabulary], window: .init(acceptedAt: Date(), expiresAt: Date().addingTimeInterval(600)))
+                  categories: [.fieldVocabulary], window: .init(acceptedAt: Date(), expiresAt: Date().addingTimeInterval(600)),
+                  invocation: action)
         ])
         let request = ScribeContextPolicyRequest(action: action, operation: .capture(.fieldVocabulary))
         let permissions = ScribeContextPlatformPermissions(accessibility: true)
@@ -53,11 +54,13 @@ struct VocabularyProbe {
                 let preparation = ContinuousClock.now
                 var prompt = arm == .none ? "" : hint
                 var captured = 0
+                var receipt: ScribeContextAccessAuthorization?
                 if arm == .field {
                     let authorization = try ScribeContextPolicy.authorize(request, using: policy, permissions: permissions, at: Date())
                     // The field fixture deliberately conflicts with Thursday in the negative control.
                     let terms = "Friday"
                     try ScribeContextPolicy.revalidate(authorization, for: request, using: policy, permissions: permissions, at: Date())
+                    receipt = authorization
                     captured = terms.utf8.count
                     prompt += ", " + terms
                 }
@@ -65,9 +68,16 @@ struct VocabularyProbe {
                 guard (arm == .none || !tokens.isEmpty), tokens.count <= 24 else { exit(2) }
                 var options = WhisperKitTranscriptionEngine.decodeOptions(for: settings, sampleCount: audio.count)
                 if !tokens.isEmpty { options.promptTokens = tokens }
+                func checkReceipt() throws {
+                    if let receipt {
+                        try ScribeContextPolicy.revalidate(receipt, for: request, using: policy, permissions: permissions, at: Date())
+                    }
+                }
+                try checkReceipt()
                 let start = ContinuousClock.now
                 let results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
                 let elapsed = start.duration(to: .now)
+                try checkReceipt()
                 let raw = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
                 let final = VocabularyPostProcessor.apply(to: raw, configuration: settings, bundleIdentifier: app)
                 guard !final.contains("UnrelatedCanary") else { exit(2) }
