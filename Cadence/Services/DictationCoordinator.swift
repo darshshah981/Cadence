@@ -1542,8 +1542,15 @@ final class DictationEndingRecorder: ObservableObject {
     }
 
     var onRecordingChanged: ((Bool) -> Void)?
+    var onCaptureOwnershipChanged: ((DictationEndingRecorder, Bool) -> Void)?
+    func discardIfSourceExpired() {
+        if !isCurrent() { discard() }
+    }
     @Published private(set) var phase: Phase = .idle {
         didSet {
+            let owned = oldValue == .starting || oldValue == .recording
+            let owns = phase == .starting || phase == .recording
+            if owned != owns { onCaptureOwnershipChanged?(self, owns) }
             if (oldValue == .recording) != (phase == .recording) {
                 onRecordingChanged?(phase == .recording)
             }
@@ -1583,6 +1590,11 @@ final class DictationEndingRecorder: ObservableObject {
                 guard phase == .starting, isCurrent() else { throw CancellationError() }
                 try await engine.startSession()
                 guard phase == .starting, isCurrent() else { throw CancellationError() }
+                guard permissions.snapshot().microphoneGranted else {
+                    await engine.cancelSession()
+                    finish(.failed("Microphone access changed. Your copy is unchanged."))
+                    return
+                }
                 let audio = SpeechAudioStream(engine: engine) { _, _ in }
                 stream = audio
                 try audio.start(capture) { [weak self] active in

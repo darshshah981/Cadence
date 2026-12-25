@@ -1081,6 +1081,7 @@ private struct UnsentDictationReview: View {
 private struct InterruptedCopyEditor: View {
     let original: String
     let copy: (String) -> Bool
+    @Environment(\.controlActiveState) private var controlState
     @StateObject private var recorder: DictationEndingRecorder
 
     init(original: String, appModel: AppModel, source: InterruptedDictationSource) {
@@ -1196,9 +1197,16 @@ private struct InterruptedCopyEditor: View {
         }
         .privacySensitive()
         .onDisappear { discard() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
-            if recorder.phase == .starting || recorder.phase == .recording { recorder.discard() }
+        .onChange(of: controlState) { _, state in
+            if state == .inactive { cancelCapture() }
         }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didResignActiveNotification)) { _ in
+            cancelCapture()
+        }
+    }
+
+    private func cancelCapture() {
+        if recorder.phase == .starting || recorder.phase == .recording { recorder.discard() }
     }
 
     private func discard() {
@@ -1337,7 +1345,9 @@ private struct StenoSpeechHistoryContent: View {
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
                 }
-                if !appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil {
+                // The list stays mounted behind detail. Remove its recorder
+                // explicitly so a hidden review cannot keep the microphone.
+                if selectedID == nil && (!appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil) {
                     TemporaryTranscriptControls(appModel: appModel)
                 }
                 if let notice = appModel.historyStorageNotice {

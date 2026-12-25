@@ -171,6 +171,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var projectStyles: [ComposeProjectStyle] = []
     @Published private(set) var projectStylesUnavailable = false
     @Published private var endingRecordingID: UUID?
+    private var activeEndingCapture: DictationEndingRecorder?
     @Published private var checkingMicrophone = false
     @Published private(set) var scribeGlobalWritingDefaults = ComposeGlobalWritingDefaults()
     @Published private(set) var scribeGlobalWritingDefaultsUnavailable = false
@@ -3021,6 +3022,7 @@ final class AppModel: ObservableObject {
         historyArchive = next
         unsavedHistoryIDs.remove(snapshot.id)
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
+        activeEndingCapture?.discardIfSourceExpired()
         if temporaryTranscriptID == nil {
             temporaryExpiry?.cancel()
             temporaryExpiry = nil
@@ -3097,6 +3099,7 @@ final class AppModel: ObservableObject {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
         historyRetention.forget(id)
+        activeEndingCapture?.discardIfSourceExpired()
         refreshHUDCanCopyLast()
     }
 
@@ -3126,6 +3129,10 @@ final class AppModel: ObservableObject {
             guard let self else { return false }
             return source.isCurrent(archive: self.historyArchive, retention: self.historyRetention)
         }
+        recorder.onCaptureOwnershipChanged = { [weak self] owner, active in
+            if active { self?.activeEndingCapture = owner }
+            else if self?.activeEndingCapture === owner { self?.activeEndingCapture = nil }
+        }
         recorder.onRecordingChanged = { [weak self] recording in
             if recording { self?.endingRecordingID = id }
             else if self?.endingRecordingID == id { self?.endingRecordingID = nil }
@@ -3147,8 +3154,10 @@ final class AppModel: ObservableObject {
                                dictationSession: String? = nil, notice: DictationDeliveryNotice? = nil) -> Bool {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
-        guard !historyRetention.route(text, permit: permit, sourceID: sourceID,
-                                      dictationSession: dictationSession, notice: notice) else { return true }
+        let archive = historyRetention.route(text, permit: permit, sourceID: sourceID,
+                                             dictationSession: dictationSession, notice: notice)
+        activeEndingCapture?.discardIfSourceExpired()
+        if archive { return true }
         replaceOriginalWords(with: nil)
         if let entry = historyRetention.temporary {
             let id = entry.id
@@ -3396,7 +3405,10 @@ final class AppModel: ObservableObject {
             .merge(with: workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
                    workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
             .receive(on: RunLoop.main)
-            .sink { [weak self] _ in self?.scribeCoordinator.hideMemoryNoticeOnSleep() }
+            .sink { [weak self] _ in
+                self?.activeEndingCapture?.discard()
+                self?.scribeCoordinator.hideMemoryNoticeOnSleep()
+            }
             .store(in: &cancellables)
 
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
