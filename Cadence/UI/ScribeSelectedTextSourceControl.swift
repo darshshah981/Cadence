@@ -115,7 +115,7 @@ struct ScribeSessionFactsControl: View {
     private var hint: String {
         needsReview
             ? source.status + ". Check whether the draft preserves tentative details."
-            : "Inspect the facts used by this draft"
+            : "Inspect the facts supplied for this draft"
     }
 
     var body: some View {
@@ -132,7 +132,7 @@ struct ScribeSessionFactsControl: View {
         }
         .buttonStyle(.plain)
         .help(hint)
-        .accessibilityLabel("Inspect facts used by this draft")
+        .accessibilityLabel("Inspect facts supplied for this draft")
         .accessibilityValue(needsReview ? hint : source.status)
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isPresented, arrowEdge: .top) {
@@ -158,6 +158,8 @@ struct ScribeSessionFactsInspector: View {
     let onDone: () -> Void
     let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
 
+    @AccessibilityFocusState private var focusedWarning: Int?
+    @State private var lastWarning: Int?
     @State private var excluded: Set<UUID> = []
     @State private var pendingExclusion: ScribeSessionFactsReviewSource.Exclusion?
 
@@ -170,7 +172,7 @@ struct ScribeSessionFactsInspector: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Facts used for this draft").font(.headline)
+                Text("Facts supplied for this draft").font(.headline)
                 Spacer()
                 Button("Done", action: onDone)
                     .keyboardShortcut(.cancelAction)
@@ -189,57 +191,77 @@ struct ScribeSessionFactsInspector: View {
                     .font(.caption2)
                     .foregroundStyle(.secondary)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    ForEach(Array(source.facts.enumerated()), id: \.offset) { index, fact in
-                        VStack(alignment: .leading, spacing: 4) {
-                            if let detail = source.detail(at: index) {
-                                let scope = detail.kind == .saved ? "Saved" : "Session"
-                                let origin = detail.corrected ? scope + " · Corrected" : scope
-                                let expiry = detail.expiresAt.formatted(date: .abbreviated, time: .shortened)
-                                Text("\(origin) · Expires \(expiry)")
-                                    .font(.caption.weight(.medium))
-                                    .foregroundStyle(.secondary)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier(identifier + "-expiry-\(index)")
-                            }
-                            if let reason = source.factReviewReasons[index] {
-                                let cue: String = switch reason {
-                                case .firmerWording: "The draft may sound more certain. Check the wording."
-                                case .unclearSubject: "A value matches, but it may refer to a different subject. Check what it describes."
-                                case .noClearMatch: "Couldn’t match this tentative detail. It may be omitted or rephrased."
-                                }
-                                Label(cue, systemImage: "exclamationmark.triangle")
-                                    .font(.caption.weight(.medium))
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .accessibilityIdentifier(identifier + "-certainty-\(index)")
-                            }
-                            Text(fact)
-                                .font(.body)
-                                .textSelection(.enabled)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .accessibilityIdentifier(identifier + "-fact-\(index)")
-                            if source.allowsRegeneration, source.facts.count > 1 {
-                                let group = source.matchingRecordIDs(at: index)
-                                Toggle(group.count > 1 ? "Leave out identical copies" : "Leave out of next draft",
-                                       isOn: Binding(
-                                        get: { excluded.contains(source.recordIDs[index]) },
-                                        set: { omit in
-                                            pendingExclusion = nil
-                                            if omit { excluded.formUnion(group) }
-                                            else { excluded.subtract(group) }
+            ScrollViewReader { proxy in
+                VStack(alignment: .leading, spacing: 8) {
+                    let warnings = source.factReviewReasons.keys.sorted()
+                    if let first = warnings.first {
+                        let next = warnings.first(where: { $0 > (lastWarning ?? -1) }) ?? first
+                        Button {
+                            proxy.scrollTo(next, anchor: .top)
+                            lastWarning = next
+                            focusedWarning = next
+                        } label: {
+                            Label(warnings.count == 1 ? "Show detail to check" : "Next detail to check (\(warnings.count) total)",
+                                  systemImage: "exclamationmark.triangle")
+                        }
+                        .accessibilityHint("Go to fact \(next + 1) of \(source.facts.count)")
+                        .accessibilityIdentifier(identifier + "-next-warning")
+                    }
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 10) {
+                            ForEach(Array(source.facts.enumerated()), id: \.offset) { index, fact in
+                                VStack(alignment: .leading, spacing: 4) {
+                                    if let detail = source.detail(at: index) {
+                                        let scope = detail.kind == .saved ? "Saved" : "Session"
+                                        let origin = detail.corrected ? scope + " · Corrected" : scope
+                                        let expiry = detail.expiresAt.formatted(date: .abbreviated, time: .shortened)
+                                        Text("\(origin) · Expires \(expiry)")
+                                            .font(.caption.weight(.medium))
+                                            .foregroundStyle(.secondary)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .accessibilityIdentifier(identifier + "-expiry-\(index)")
+                                    }
+                                    if let reason = source.factReviewReasons[index] {
+                                        let cue: String = switch reason {
+                                        case .firmerWording: "The draft may sound more certain. Check the wording."
+                                        case .unclearSubject: "A value matches, but it may refer to a different subject. Check what it describes."
+                                        case .noClearMatch: "Couldn’t match this tentative detail. It may be omitted or rephrased."
                                         }
-                                       ))
-                                    .toggleStyle(.checkbox)
-                                    .font(.caption)
-                                    .accessibilityLabel("Leave out fact \(index + 1) and any identical copies")
-                                    .accessibilityIdentifier(identifier + "-exclude-fact-\(index)")
+                                        Label(cue, systemImage: "exclamationmark.triangle")
+                                            .font(.caption.weight(.medium))
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .accessibilityIdentifier(identifier + "-certainty-\(index)")
+                                            .accessibilityFocused($focusedWarning, equals: index)
+                                    }
+                                    Text(fact)
+                                        .font(.body)
+                                        .textSelection(.enabled)
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .accessibilityIdentifier(identifier + "-fact-\(index)")
+                                    if source.allowsRegeneration, source.facts.count > 1 {
+                                        let group = source.matchingRecordIDs(at: index)
+                                        Toggle(group.count > 1 ? "Leave out identical copies" : "Leave out of next draft",
+                                               isOn: Binding(
+                                                get: { excluded.contains(source.recordIDs[index]) },
+                                                set: { omit in
+                                                    pendingExclusion = nil
+                                                    if omit { excluded.formUnion(group) }
+                                                    else { excluded.subtract(group) }
+                                                }
+                                               ))
+                                            .toggleStyle(.checkbox)
+                                            .font(.caption)
+                                            .accessibilityLabel("Leave out fact \(index + 1) and any identical copies")
+                                            .accessibilityIdentifier(identifier + "-exclude-fact-\(index)")
+                                    }
+                                }
+                                .id(index)
                             }
                         }
                     }
+                    .frame(maxHeight: 180)
                 }
             }
-            .frame(maxHeight: 180)
             if source.allowsRegeneration {
                 let remaining = source.recordIDs.count - excluded.count
                 if let pendingExclusion {
