@@ -1729,6 +1729,24 @@ final class ScribeCoordinator {
     }
 
     private func regenerateExcludingSessionFacts(sourceID id: UUID, recordIDs: Set<UUID>?) async -> Bool {
+        guard !Task.isCancelled else { return false }
+        switch prepareFactExclusion(sourceID: id, recordIDs: recordIDs) {
+        case .stale: return false
+        case .invalidated: return true
+        case let .ready(request, provider, revision):
+            await startGeneration(request, providerAction: provider, generation: revision)
+            return true
+        }
+    }
+
+    private enum FactExclusionPreparation {
+        case stale, invalidated
+        case ready(ScribeRequest, ScribeProviderActionSnapshot, Int)
+    }
+
+    // Keep the previous draft and full fact arrays out of the suspended
+    // provider call. The new action needs only sources it still reads.
+    private func prepareFactExclusion(sourceID id: UUID, recordIDs: Set<UUID>?) -> FactExclusionPreparation {
         guard isReviewingDraft, !isStarting, !isRefining, !insertionOutcomeUncertain,
               let oldRequest = activeRequest, let oldResult = reviewedResult,
               oldResult.requestID == oldRequest.id, oldRequest.id == id,
@@ -1736,23 +1754,23 @@ final class ScribeCoordinator {
               activeSelectedTextSnapshot == nil,
               let capture = activeCapture, let providerAction = activeProviderAction,
               providerAction.destination == .legacyLocal,
-              ensureMemoryDraftAuthorization() else { return false }
+              ensureMemoryDraftAuthorization() else { return .stale }
         let activeSession = activeMemoryDraftFacts
         let activeSaved = activePersistentDraftFacts
         let activeIDs = (activeSession?.recordIDs ?? []) + (activeSaved?.recordIDs ?? [])
         guard (activeSession == nil || activeSession?.recordIDs.count == activeSession?.texts.count),
               (activeSaved == nil || activeSaved?.recordIDs.count == activeSaved?.texts.count) else {
-            return false
+            return .stale
         }
         if let recordIDs {
-            guard !recordIDs.isEmpty, recordIDs.isSubset(of: Set(activeIDs)) else { return false }
+            guard !recordIDs.isEmpty, recordIDs.isSubset(of: Set(activeIDs)) else { return .stale }
         }
         let fullSession = memoryExclusionBaseline ?? activeSession
         let fullSaved = persistentExclusionBaseline ?? activeSaved
         let fullIDs = (fullSession?.recordIDs ?? []) + (fullSaved?.recordIDs ?? [])
         guard (fullSession == nil || fullSession?.recordIDs.count == fullSession?.texts.count),
               (fullSaved == nil || fullSaved?.recordIDs.count == fullSaved?.texts.count),
-              Set(fullIDs).count == fullIDs.count else { return false }
+              Set(fullIDs).count == fullIDs.count else { return .stale }
         let fullPairs = Array(zip(fullSession?.recordIDs ?? [], fullSession?.texts ?? []))
             + Array(zip(fullSaved?.recordIDs ?? [], fullSaved?.texts ?? []))
         let activePairs = Array(zip(activeSession?.recordIDs ?? [], activeSession?.texts ?? []))
@@ -1767,7 +1785,7 @@ final class ScribeCoordinator {
             selectedIDs = Set(fullIDs)
         }
         let excludedIDs = memoryExcludedRecordIDs.union(selectedIDs)
-        guard excludedIDs.isSubset(of: Set(fullIDs)) else { return false }
+        guard excludedIDs.isSubset(of: Set(fullIDs)) else { return .stale }
         let retainsSession = fullSession?.recordIDs.contains { !excludedIDs.contains($0) } == true
         let retainsSaved = fullSaved?.recordIDs.contains { !excludedIDs.contains($0) } == true
 
@@ -1777,8 +1795,8 @@ final class ScribeCoordinator {
                   generation == previousGeneration, activeRequestID == id,
                   isReviewingDraft, !insertionOutcomeUncertain,
                   activeCapture == capture, reviewedResult == oldResult,
-                  ensureMemoryDraftAuthorization() else { return false }
-        } catch { return false }
+                  ensureMemoryDraftAuthorization() else { return .stale }
+        } catch { return .stale }
 
         // Excluding facts changes the request ID, not the origin of the speech.
         // A recovered draft still refers to an earlier recording.
@@ -1814,9 +1832,14 @@ final class ScribeCoordinator {
         isPersistentMemoryCommandAction = recoveredFromMemory
         if retainsSession || retainsSaved { factBudget = retainedBudget }
         memoryExcludedActionID = requestID
-        memoryExclusionBaseline = fullSession
-        persistentExclusionBaseline = fullSaved
-        memoryExcludedRecordIDs = excludedIDs
+        // A partially retained store still needs its complete snapshot for
+        // equality checks. A nil baseline prevents any read of a dropped store,
+        // including on retry. Keep only exclusions belonging to live baselines.
+        memoryExclusionBaseline = retainsSession ? fullSession : nil
+        persistentExclusionBaseline = retainsSaved ? fullSaved : nil
+        let baselineIDs = (memoryExclusionBaseline?.recordIDs ?? [])
+            + (persistentExclusionBaseline?.recordIDs ?? [])
+        memoryExcludedRecordIDs = excludedIDs.intersection(baselineIDs)
         memoryDraftSnapshotResolved = !retainsSession
         persistentDraftSnapshotResolved = !retainsSaved
         if retainsSession,
@@ -1824,21 +1847,25 @@ final class ScribeCoordinator {
                 from: oldRequest.id, to: requestID,
                 capture: capture, destination: providerAction.destination
            ) != true {
+            // The other store can still belong to the old action. Normal
+            // invalidation only clears the newly published request ID.
+            sessionMemoryContext?.clear(actionID: oldRequest.id)
+            persistentMemoryContext?.clear(actionID: oldRequest.id)
             invalidateMemoryBackedDraft(requestID: requestID)
-            return true
+            return .invalidated
         }
         if retainsSaved,
            persistentMemoryContext?.rebindAction(
                 from: oldRequest.id, to: requestID, capture: capture
            ) != true {
+            persistentMemoryContext?.clear(actionID: oldRequest.id)
             invalidateMemoryBackedDraft(requestID: requestID)
-            return true
+            return .invalidated
         }
         performanceRecorder?.begin(actionID: requestID)
         performanceRecorder?.mark(.targetPinned, actionID: requestID)
         state = .generating(requestID: requestID)
-        await startGeneration(request, providerAction: providerAction, generation: newGeneration)
-        return true
+        return .ready(request, providerAction, newGeneration)
     }
 
     /// Refinement consumes only this in-memory draft. It never prepares or
