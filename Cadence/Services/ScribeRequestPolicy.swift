@@ -1381,8 +1381,8 @@ struct ScribeSpokenCorrections {
     // Keep uncertainty attached to the clause containing the figure.
     // A hedge about a second appointment cannot excuse a firm promise
     // about the first. Never split a decimal or a spoken repair chain.
-    private static let clauseBreak = try! NSRegularExpression(
-        pattern: #"[.!?;](?=\s|$)|[\r\n]+|,\h+(?:(?:and|or)\h+)?(?:we|they|he|she|it|the|our)\b|\b(?:but|whereas|while|however)\b"#,
+    static let clauseBreak = try! NSRegularExpression(
+        pattern: #"[.!?;](?=\s|$)|[\r\n]+|(?:,\h+(?:(?:and|or)\h+)?|\band\h+)(?=(?:we|they|he|she|it|the|our)\b|\p{L}+\h+(?:is|are|was|were|might|could|will|may)\b)|\b(?:but|whereas|while|however)\b"#,
         options: .caseInsensitive
     )
     private static let tentative = try! NSRegularExpression(
