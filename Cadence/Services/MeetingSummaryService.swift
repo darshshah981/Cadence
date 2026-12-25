@@ -37,8 +37,13 @@ struct MeetingEvidence {
         let kind: Kind
         let quote: String
         let body: String
+        // A slice of the original logical lines, including indentation,
+        // punctuation, and intervening newlines. Never saved in MeetingNote.
+        var sourceLines: Substring?
+        var lineNumbers: ClosedRange<Int> = 1...1
     }
 
+    let blocks: [TranscriptSegment]
     let entries: [Entry]
     // Index original IDs before collapsing overlapping duplicate text.
     // An ambiguous record can contribute to a recap but cannot be cited.
@@ -53,6 +58,7 @@ struct MeetingEvidence {
         }
         for id in ambiguous { indices.removeValue(forKey: id) }
         uniqueSourceIndices = indices
+        blocks = collapsed
         for segment in collapsed {
             result.append(contentsOf: Self.entries(in: segment.text, segmentID: segment.id))
         }
@@ -67,7 +73,9 @@ struct MeetingEvidence {
 
     private static func entries(in text: String, segmentID: UUID?) -> [Entry] {
         var result = [Entry]()
-        for line in text.components(separatedBy: .newlines) {
+        let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+        for (offset, line) in lines.enumerated() {
+            let number = offset + 1
             let continuation = line.trimmingCharacters(in: .whitespaces).lowercased()
             if let previous = result.last, previous.kind == .decision || previous.kind == .action,
                ["only if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
@@ -76,13 +84,15 @@ struct MeetingEvidence {
                 let suffix = " " + line.trimmingCharacters(in: .whitespaces)
                 result[result.count - 1] = Entry(segmentID: segmentID,
                     kind: suffix.contains(where: { "?？؟".contains($0) }) ? .question : previous.kind,
-                    quote: previous.quote + suffix, body: previous.body + suffix)
+                    quote: previous.quote + suffix, body: previous.body + suffix,
+                    sourceLines: text[lines[previous.lineNumbers.lowerBound - 1].startIndex..<line.endIndex],
+                    lineNumbers: previous.lineNumbers.lowerBound...number)
                 continue
             }
             // A period can introduce a qualification. Keep it with its
             // marked statement until a new explicit label begins.
             var parts = [String]()
-            for piece in line.components(separatedBy: ". ") {
+            for piece in String(line).components(separatedBy: ". ") {
                 let lower = piece.trimmingCharacters(in: .whitespaces).lowercased()
                 if parts.isEmpty || labels.contains(where: { lower.hasPrefix($0.0) }) {
                     parts.append(piece)
@@ -101,7 +111,8 @@ struct MeetingEvidence {
                 if quote.contains("?") || quote.contains("？") || quote.contains("؟") {
                     kind = .question
                 }
-                result.append(Entry(segmentID: segmentID, kind: kind, quote: quote, body: body))
+                result.append(Entry(segmentID: segmentID, kind: kind, quote: quote, body: body,
+                                    sourceLines: line, lineNumbers: number...number))
             }
         }
         return result
@@ -242,13 +253,71 @@ extension MeetingSummary {
     /// time. A saved draft from a different title must also be reviewed.
     func reflects(_ note: MeetingNote, evidence: MeetingEvidence) -> Bool {
         let fresh = LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence)
-        return overview == fresh.overview && decisions == fresh.decisions
-            && openQuestions == fresh.openQuestions && followUpDraft == fresh.followUpDraft
+        func identical(_ lhs: [String], _ rhs: [String]) -> Bool {
+            lhs.count == rhs.count && zip(lhs, rhs).allSatisfy { left, right in
+                left.utf8.elementsEqual(right.utf8)
+            }
+        }
+        return overview.utf8.elementsEqual(fresh.overview.utf8) && identical(decisions, fresh.decisions)
+            && identical(openQuestions, fresh.openQuestions) && followUpDraft.utf8.elementsEqual(fresh.followUpDraft.utf8)
             && actionItems.count == fresh.actionItems.count
             && zip(actionItems, fresh.actionItems).allSatisfy { saved, current in
-                saved.text == current.text && saved.owner == current.owner
+                saved.text.utf8.elementsEqual(current.text.utf8)
+                    && saved.owner.map { Data($0.utf8) } == current.owner.map { Data($0.utf8) }
                     && saved.dueDate == current.dueDate && saved.isComplete == current.isComplete
             }
+    }
+}
+
+/// Resolve only claims reproduced from the current note, in the same order
+/// as the local summary provider. Never search by claim text or guess which
+/// of two identical quotes is the source.
+struct MeetingRecapSources {
+    struct Citation {
+        let label: String
+        let original: Substring?
+    }
+
+    let overview: Citation?
+    let byKind: [MeetingEvidence.Kind: [Citation]]
+
+    init?(summary: MeetingSummary, note: MeetingNote) {
+        let evidence = MeetingEvidence(note: note)
+        guard summary.reflects(note, evidence: evidence) else { return nil }
+        var blocks = [UUID: (number: Int, segment: TranscriptSegment)]()
+        for (index, block) in evidence.blocks.enumerated() where evidence.uniqueSourceIndices[block.id] != nil {
+            blocks[block.id] = (index + 1, block)
+        }
+        var labels = [UUID: String]()
+        func resolve(_ entry: MeetingEvidence.Entry) -> Citation {
+            let lines = entry.lineNumbers
+            let span = lines.lowerBound == lines.upperBound
+                ? "line \(lines.lowerBound)" : "lines \(lines.lowerBound)–\(lines.upperBound)"
+            guard let id = entry.segmentID else {
+                return Citation(label: "Notes · \(span)", original: entry.sourceLines)
+            }
+            guard let block = blocks[id] else {
+                return Citation(label: "Source ambiguous", original: nil)
+            }
+            let label: String
+            if let existing = labels[id] {
+                label = existing
+            } else {
+                let timing = MeetingFollowUpSource.reference(for: block.segment, in: note, blockNumber: block.number)
+                let speaker = MeetingFollowUpSource.speakerName(for: block.segment, in: note)
+                let attribution = speaker.map { "labeled " + $0 } ?? "speaker unconfirmed"
+                let fallback = "Transcript block \(block.number) · timing unavailable"
+                label = (timing ?? fallback) + " · " + attribution
+                labels[id] = label
+            }
+            return Citation(label: label + " · " + span, original: entry.sourceLines)
+        }
+        overview = evidence.entries.first.map(resolve)
+        var grouped = [MeetingEvidence.Kind: [Citation]]()
+        for entry in evidence.entries where entry.kind != .passage {
+            grouped[entry.kind, default: []].append(resolve(entry))
+        }
+        byKind = grouped
     }
 }
 
@@ -338,7 +407,8 @@ enum MeetingMarkdownFormatter {
         ]
 
         if let summary = note.summary {
-            if !summary.reflects(note, evidence: MeetingEvidence(note: note)) {
+            let sources = MeetingRecapSources(summary: summary, note: note)
+            if sources == nil {
                 lines += ["**Saved recap needs review.** The summary and follow-up below differ from the current source. Check the original notes and transcript before sharing.", ""]
             }
             lines += [
@@ -348,14 +418,17 @@ enum MeetingMarkdownFormatter {
                 ""
             ]
 
-            lines += section("Decisions", items: summary.decisions)
+            if let first = sources?.overview {
+                lines += [LiteralMarkdown.block("Source · " + first.label), ""]
+            }
+            lines += section("Decisions", items: summary.decisions, citations: sources?.byKind[.decision])
             lines += section("Action Items", items: summary.actionItems.map { item in
                 if let owner = item.owner, !owner.isEmpty {
                     return "\(owner): \(item.text)"
                 }
                 return item.text
-            })
-            lines += section("Open Questions", items: summary.openQuestions)
+            }, citations: sources?.byKind[.action])
+            lines += section("Open Questions", items: summary.openQuestions, citations: sources?.byKind[.question])
 
             if !summary.followUpDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                 lines += [
@@ -394,12 +467,16 @@ enum MeetingMarkdownFormatter {
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
     }
 
-    private static func section(_ title: String, items: [String]) -> [String] {
+    private static func section(
+        _ title: String, items: [String], citations: [MeetingRecapSources.Citation]?
+    ) -> [String] {
         guard !items.isEmpty else { return [] }
-        return [
-            "## \(title)",
-            ""
-        ] + [LiteralMarkdown.block(items.map { "- \($0)" }.joined(separator: "\n")), ""]
+        let content = items.enumerated().map { index, item in
+            let claim = "- " + item
+            guard let citations, citations.count == items.count else { return claim }
+            return claim + "\n  Source · " + citations[index].label
+        }
+        return ["## \(title)", "", LiteralMarkdown.block(content.joined(separator: "\n")), ""]
     }
 
     private static func transcriptLine(for segment: TranscriptSegment, in note: MeetingNote) -> String {

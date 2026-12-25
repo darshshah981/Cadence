@@ -1349,40 +1349,32 @@ private struct MeetingNoteEditor: View {
             )
 
             if let summary = visibleSummary {
-                let evidence = MeetingEvidence(note: note)
-                let aligned = summary.reflects(note, evidence: evidence)
-                let runs = Dictionary(grouping: transcriptRuns, by: \.id)
-                let citations = aligned ? evidence.entries.map { entry -> String in
-                    guard let id = entry.segmentID else { return "Notes" }
-                    guard let sources = runs[id], sources.count == 1, let run = sources.first else {
-                        return "Source ambiguous"
-                    }
-                    return run.citation(in: note)
-                } : []
-                if !aligned {
+                let sources = MeetingRecapSources(summary: summary, note: note)
+                if sources == nil {
                     Label("This saved summary differs from the current notes or transcript. Regenerate it before relying on its sources.",
                           systemImage: "exclamationmark.triangle")
                         .font(.callout).fixedSize(horizontal: false, vertical: true)
-                } else if let first = citations.first {
-                    Text(first).font(.caption).foregroundStyle(.secondary)
                 }
-                Text(summary.overview)
+                Text(verbatim: summary.overview)
                     .font(.system(size: 16))
                     .foregroundStyle(FlowTheme.textPrimary)
                     .lineSpacing(3)
                     .fixedSize(horizontal: false, vertical: true)
 
+                if let first = sources?.overview {
+                    MeetingRecapCitationView(citation: first)
+                }
+
                 SummaryMetricStrip(summary: summary, transcriptCount: transcriptRuns.count)
 
-                let sources = Dictionary(grouping: zip(evidence.entries, citations).map { ($0.0.kind, $0.1) }, by: { $0.0 })
-                summaryList(title: "Decisions", items: summary.decisions, sources: sources[.decision]?.map { $0.1 } ?? [])
+                summaryList(title: "Decisions", items: summary.decisions, sources: sources?.byKind[.decision] ?? [])
                 summaryList(title: "Action Items", items: summary.actionItems.map { item in
                     if let owner = item.owner, !owner.isEmpty {
                         return "\(owner): \(item.text)"
                     }
                     return item.text
-                }, sources: sources[.action]?.map { $0.1 } ?? [])
-                summaryList(title: "Open Questions", items: summary.openQuestions, sources: sources[.question]?.map { $0.1 } ?? [])
+                }, sources: sources?.byKind[.action] ?? [])
+                summaryList(title: "Open Questions", items: summary.openQuestions, sources: sources?.byKind[.question] ?? [])
             } else {
                 EmptyWorkspaceState(
                     systemImage: "doc.text.magnifyingglass",
@@ -1393,10 +1385,11 @@ private struct MeetingNoteEditor: View {
                 )
             }
         }
+        .id(note.id)
     }
 
     @ViewBuilder
-    private func summaryList(title: String, items: [String], sources: [String]) -> some View {
+    private func summaryList(title: String, items: [String], sources: [MeetingRecapSources.Citation]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
@@ -1405,13 +1398,17 @@ private struct MeetingNoteEditor: View {
                     .textCase(.uppercase)
 
                 ForEach(items.indices, id: \.self) { index in
-                    if sources.indices.contains(index) {
-                        Text(sources[index]).font(.caption).foregroundStyle(.secondary)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: "• " + items[index])
+                            .font(.callout)
+                            .foregroundStyle(FlowTheme.textPrimary)
+                            .fixedSize(horizontal: false, vertical: true)
+                        if sources.indices.contains(index) {
+                            MeetingRecapCitationView(citation: sources[index])
+                        }
                     }
-                    Text("- \(items[index])")
-                        .font(.system(size: 12))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .contain)
+                    .padding(.vertical, 4)
                 }
             }
         }
@@ -2291,6 +2288,38 @@ private struct EmptyWorkspaceState: View {
             RoundedRectangle(cornerRadius: 8, style: .continuous)
                 .stroke(FlowTheme.border, lineWidth: 1)
         )
+    }
+}
+
+private struct MeetingRecapCitationView: View {
+    let citation: MeetingRecapSources.Citation
+    @State private var expanded = false
+
+    var body: some View {
+        Group {
+            if let original = citation.original {
+                DisclosureGroup(isExpanded: $expanded) {
+                    if expanded {
+                        Text(verbatim: String(original))
+                            .font(.callout)
+                            .textSelection(.enabled)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.vertical, 6)
+                    }
+                } label: {
+                    Text(verbatim: "Source · " + citation.label)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .accessibilityHint("Shows the original lines for this summary item.")
+            } else {
+                Label("Source ambiguous", systemImage: "exclamationmark.triangle")
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.caption)
+        .foregroundStyle(FlowTheme.textSecondary)
+        .privacySensitive()
     }
 }
 
