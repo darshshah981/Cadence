@@ -8,6 +8,13 @@ struct ComposeHistoryDraft: Equatable, Sendable {
     var historyPermit: UUID? = nil
     var isManualEdit = false
 
+    /// Carry only the attempted boundary through the existing history path.
+    /// A nil boundary still means that the editor should be checked.
+    struct Recovery: Equatable, Sendable {
+        let stoppedAfterUTF16: Int?
+    }
+    var recovery: Recovery? = nil
+
     var finalText: String {
         composedText ?? originalText
     }

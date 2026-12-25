@@ -510,6 +510,8 @@ final class ScribeCoordinator {
         let id: UUID
         let postedUTF16: Int
         let usedOriginalWords: Bool
+        let requestID: UUID
+        let versionID: UUID?
     }
     private(set) var unsentRecovery: UnsentRecovery?
     private var authorizedContextPostID: UUID?
@@ -2429,6 +2431,7 @@ final class ScribeCoordinator {
         let insertedMemoryDraft = source == .polished
             && (activeMemoryDraftFacts != nil || activePersistentDraftFacts != nil)
         let attemptID = UUID()
+        let attemptedVersion = draftRevisionSession?.currentVersion.id
         insertionAttemptID = attemptID
         defer {
             if insertionAttemptID == attemptID { insertionAttemptID = nil }
@@ -2542,7 +2545,10 @@ final class ScribeCoordinator {
             insertionOutcomeUncertain = true
             if case let GuardedTextInsertionError.stoppedBetweenBatches(offset) = error,
                DictationUnsentText(text: result.text, postedUTF16: offset) != nil {
-                unsentRecovery = UnsentRecovery(id: attemptID, postedUTF16: offset, usedOriginalWords: source == .unpolished)
+                unsentRecovery = UnsentRecovery(
+                    id: attemptID, postedUTF16: offset, usedOriginalWords: source == .unpolished,
+                    requestID: result.requestID, versionID: attemptedVersion
+                )
             }
             failure = .context(recoveryError)
             state = source == .polished ? .insertionRecovery(result) : (reviewedResult.map(ScribeSessionState.insertionRecovery) ?? .failed(requestID: result.requestID, error: .unavailable))
@@ -2553,8 +2559,7 @@ final class ScribeCoordinator {
     /// Keep only an offset until the user chooses Copy. Use the exact attempted
     /// version, including when the user inserted speech instead of the draft.
     func unsentTextForCopy(id: UUID) -> String? {
-        guard let recovery = unsentRecovery, recovery.id == id, insertionOutcomeUncertain,
-              failure == .context(.insertionUnconfirmed) else { return nil }
+        guard let recovery = currentUnsentRecovery, recovery.id == id else { return nil }
         switch state {
         case .insertionRecovery: break
         case .failed where recovery.usedOriginalWords: break
@@ -2563,6 +2568,25 @@ final class ScribeCoordinator {
         let text = recovery.usedOriginalWords ? takeUnpolishedDraftForCopy() : takeReviewedDraftForCopy()
         guard let text, unsentRecovery == recovery else { return nil }
         return DictationUnsentText(text: text, postedUTF16: recovery.postedUTF16)?.remainder
+    }
+
+    private var currentUnsentRecovery: UnsentRecovery? {
+        guard insertionOutcomeUncertain, failure == .context(.insertionUnconfirmed),
+              let recovery = unsentRecovery, activeRequestID == recovery.requestID,
+              recovery.usedOriginalWords || recovery.versionID == draftRevisionSession?.currentVersion.id
+        else { return nil }
+        return recovery
+    }
+
+    private func historyRecovery(for source: InsertSource) -> ComposeHistoryDraft.Recovery? {
+        guard insertionOutcomeUncertain else { return nil }
+        // The original speech and the reviewed draft can have completely
+        // different lengths. An offset belongs to exactly one of them.
+        guard let recovery = currentUnsentRecovery,
+              recovery.usedOriginalWords == (source == .unpolished) else {
+            return .init(stoppedAfterUTF16: nil)
+        }
+        return .init(stoppedAfterUTF16: recovery.postedUTF16)
     }
 
     // Copy is one synchronous operation. Decide content and archive eligibility
@@ -2632,12 +2656,15 @@ final class ScribeCoordinator {
               let literalTranscript = literalRecoveryTranscript,
               !literalTranscript.isEmpty else { return nil }
         let manual = draftRevisionSession?.currentVersion.source == .manualEdit
+        let sameAsSpeech = isTranscriptOnly && !manual
+            && literalTranscript.utf8.elementsEqual(reviewedResult.text.utf8)
         return ComposeHistoryDraft(
             requestID: reviewedResult.requestID,
             originalText: literalTranscript,
-            composedText: isTranscriptOnly && !manual ? nil : reviewedResult.text,
+            composedText: sameAsSpeech ? nil : reviewedResult.text,
             historyPermit: recordingHistoryPermit,
-            isManualEdit: manual
+            isManualEdit: manual,
+            recovery: historyRecovery(for: .polished)
         )
     }
 
@@ -2655,7 +2682,8 @@ final class ScribeCoordinator {
             requestID: requestID,
             originalText: literalTranscript,
             composedText: nil,
-            historyPermit: recordingHistoryPermit
+            historyPermit: recordingHistoryPermit,
+            recovery: historyRecovery(for: .unpolished)
         )
     }
 

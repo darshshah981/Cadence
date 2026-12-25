@@ -761,6 +761,12 @@ field identity or security reads can stop recording or delivery. Unsupported
 attributes may leave only application-level evidence. Returning to the
 original app does not force a particular window or field into focus.
 
+If you copy a full Compose draft after an uncertain insertion, its eligible
+History entry or temporary copy keeps the warning. Only the attempted version
+can carry a known stopping point. This is a count within Cadence’s own draft,
+not the cursor position in the external app. Copying only the unsent ending
+creates no additional History entry. Context exclusions still apply.
+
 During a long Unicode insertion, Dictation and Compose recheck the destination
 after each group of up to 16 Unicode scalars and after a line break if more
 text remains. Cadence checks early to keep joined emoji and accented letters

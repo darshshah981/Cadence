@@ -349,17 +349,26 @@ enum TranscriptHistoryPolicy {
         existing history: [TranscriptHistoryItem],
         createdAt: Date = .now
     ) -> TranscriptHistoryItem? {
-        let finalText = draft.isManualEdit ? draft.finalText : draft.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
+        // Trimming would change the coordinate system of the attempted write.
+        let finalText = draft.isManualEdit || draft.recovery != nil
+            ? draft.finalText : draft.finalText.trimmingCharacters(in: .whitespacesAndNewlines)
         let originalText = draft.originalText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !finalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, !originalText.isEmpty else { return nil }
 
-        return TranscriptHistoryItem(
+        var item = TranscriptHistoryItem(
             id: draft.requestID,
             text: finalText,
             createdAt: history.first(where: { $0.id == draft.requestID })?.createdAt ?? createdAt,
             analyticsSessionID: nil,
             composeOriginalText: draft.composedText == nil ? nil : originalText
         )
+        if let recovery = draft.recovery {
+            item.deliveryNotice = .checkEditor
+            item.stoppedAfterUTF16 = DictationUnsentText(
+                text: finalText, postedUTF16: recovery.stoppedAfterUTF16
+            )?.postedUTF16
+        }
+        return item
     }
 
     static func initialVisibleCount(totalCount: Int) -> Int {
@@ -568,10 +577,12 @@ struct TranscriptHistoryRetention {
 
     /// False means no archive mutation or persistent history side effects.
     mutating func route(_ text: String, permit captured: UUID?, sourceID: UUID? = nil, dictationSession: String? = nil,
-                        notice: DictationDeliveryNotice? = nil, now: ContinuousClock.Instant = .now) -> Bool {
+                        notice: DictationDeliveryNotice? = nil, stoppedAfterUTF16: Int? = nil,
+                        now: ContinuousClock.Instant = .now) -> Bool {
         usesArchive = captured != nil && captured == permit
         temporary = usesArchive ? nil : Temporary(deadline: now + .seconds(120), text: text, sourceID: sourceID,
-                                                  dictationSession: dictationSession, notice: notice)
+                                                  dictationSession: dictationSession, notice: notice,
+                                                  stoppedAfterUTF16: stoppedAfterUTF16)
         return usesArchive
     }
 

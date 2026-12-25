@@ -3315,11 +3315,13 @@ final class AppModel: ObservableObject {
     }
 
     private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil,
-                               dictationSession: String? = nil, notice: DictationDeliveryNotice? = nil) -> Bool {
+                               dictationSession: String? = nil, notice: DictationDeliveryNotice? = nil,
+                               stoppedAfterUTF16: Int? = nil) -> Bool {
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
         let archive = historyRetention.route(text, permit: permit, sourceID: sourceID,
-                                             dictationSession: dictationSession, notice: notice)
+                                             dictationSession: dictationSession, notice: notice,
+                                             stoppedAfterUTF16: stoppedAfterUTF16)
         activeEndingCapture?.discardIfSourceExpired()
         if archive { return true }
         replaceOriginalWords(with: nil)
@@ -5247,14 +5249,19 @@ final class AppModel: ObservableObject {
     ) {
         let revision = scribeCoordinator.presentationRevision
         let board = SystemTextPasteboardWriter()
-        let outcome = board.replaceContents(with: text, ifUnchangedSince: board.changeCount, authorized: authorized)
+        let outcome = board.replaceContents(with: text, ifUnchangedSince: board.changeCount) { [self] in
+            guard revision == scribeCoordinator.presentationRevision, authorized() else { return false }
+            return revision == scribeCoordinator.presentationRevision
+        }
         guard outcome == .copied else {
             guard revision == scribeCoordinator.presentationRevision else { return }
             let message = outcome == .ownershipChanged ? "Copy stopped. Check the draft and clipboard." : "Couldn't copy — try again"
             scribeNotchWindowController.showReviewFeedback(message)
             return
         }
+        guard revision == scribeCoordinator.presentationRevision else { return }
         onCopied?()
+        guard revision == scribeCoordinator.presentationRevision else { return }
         if let historyDraft { appendComposeDraftToHistory(historyDraft) }
         guard revision == scribeCoordinator.presentationRevision else { return }
         if unsentOnly {
@@ -6445,7 +6452,7 @@ final class AppModel: ObservableObject {
         if delivery == .eventsPosted { item.deliveryNotice = .checkEditor }
         guard !historyArchive.wasRemoved(item.id),
               shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id,
-                            notice: item.deliveryNotice) else { return }
+                            notice: item.deliveryNotice, stoppedAfterUTF16: item.stoppedAfterUTF16) else { return }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory(changed: item.id)

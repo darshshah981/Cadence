@@ -6,7 +6,7 @@
 
 ## Current open work
 
-The original audit covers revision 8d0272f4. GitHub main includes the 23 follow-up commits through [3bc38685](https://github.com/darshshah981/Cadence/commit/3bc38685cb57c6176c7d3bd7f2d30eb53ad67495). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `bf22fd41`.
+The original audit covers revision 8d0272f4. The next implementation pass started from [7275897f](https://github.com/darshshah981/Cadence/commit/7275897fd87218532be23f334a4c7c16e84a266c) on main. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table tracks acceptance separately from the source work listed below.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -115,6 +115,12 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 ### Compose review through bf22fd41
 
 [Reviews 14–16](../../cadence-product-ledger.md#fourteenth-review) cover 038, 051, 062, 067, 072, 077, 108 and 123. Shortcut registrations and visible actions are bound to their review. An error or a copy after uncertain delivery keeps the full draft available while the user checks the editor. Verify keyboard and pointer events across draft replacement, outside clicks after a failed copy and actual focus in both documents. All acceptance items remain open for these reviews.
+
+### Implementation after 7275897f
+
+The [review ledger](../../cadence-product-ledger.md#review-17) separates source findings from deferred observations. All 32 partial product criteria remain open.
+
+- **038, 062, 064, 067, 070, 072, 108** — Full copies after uncertain Compose delivery retain a warning. Only a copy of the attempted version can carry a known stopping point into saved or temporary History. Check both sources, including deletion, expiry, clipboard conflicts and a partially typed Unicode sequence.
 
 ## Astra handoff
 

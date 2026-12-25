@@ -171,3 +171,9 @@ Resolved in source. Only an ordinary successful copy starts outside-click dismis
 **038, 051, 062, 108, 123.** The visible notch controls resolved their action against the coordinator at click time. A delayed click could start an action on a replacement review before the downstream revision check captured its initial version.
 
 Resolved in source for the notch action row. The published revision changes even when the new review contains identical text. Copy, Insert, Discard, Refine and untargeted recovery actions compare their rendered revision before dispatch. Existing request, proposal and recovery IDs remain in force. Verify with queued clicks, Undo and repeat requests in the signed app.
+
+## Review 17
+
+**038, 062, 064, 067, 070, 072, 108.** Copying the complete Compose result after a partial insertion discarded the recovery warning in History. A stopping point from a polished draft must never be applied to the original dictation, or vice versa.
+
+Resolved in source. The copy action rechecks the presentation before and after authorization. Eligible copies carry the warning, with the boundary tied to the attempted request, version and source. History and temporary recovery validate character boundaries and preserve exact text for this path. The automatic spacing separator used by ordinary Dictation remains outside the saved transcript. No persistent field or permission was added. The new coordinator example is unrun. Confirm exact editor bytes, expiry, clipboard ownership and protected-source exclusions independently.

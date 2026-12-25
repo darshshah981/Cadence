@@ -834,7 +834,7 @@ struct TranscriptHistoryItem: Identifiable, Codable, Equatable, Sendable {
     private var deliveryNoticeCode: String?
     var stoppedAfterUTF16: Int?
     var unsentText: DictationUnsentText? {
-        guard deliveryNotice == .checkEditor, !isComposeResult else { return nil }
+        guard deliveryNotice == .checkEditor else { return nil }
         return DictationUnsentText(text: text, postedUTF16: stoppedAfterUTF16)
     }
     var deliveryNotice: DictationDeliveryNotice? {

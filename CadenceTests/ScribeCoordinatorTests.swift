@@ -5069,6 +5069,36 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.unsentRecovery == nil)
     }
 
+    @Test(arguments: [true, false])
+    func recoveryCopiesKeepTheBoundaryOnlyOnTheAttemptedVersion(original: Bool) async throws {
+        let speech = "Draft an update for the client."
+        let polished = "A polished update for the client."
+        let fixture = ScribeCoordinatorFixture(provider: CapturingScribeProvider(resultText: polished),
+            engine: StubScribeTranscriptionEngine(text: speech))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        fixture.context.insertionError = GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 16)
+        await #expect(throws: ScribeContextError.insertionUnconfirmed) {
+            if original { try await coordinator.insertUnpolishedResult() }
+            else { try await coordinator.insertReviewedResult() }
+        }
+        let raw = try #require(coordinator.unpolishedHistoryDraft())
+        let edited = try #require(coordinator.prepareReviewedCopy()?.history)
+        let attempted = try #require(TranscriptHistoryPolicy.historyItem(for: original ? raw : edited, existing: []))
+        let other = try #require(TranscriptHistoryPolicy.historyItem(for: original ? edited : raw, existing: []))
+        #expect(attempted.deliveryNotice == .checkEditor)
+        #expect(other.deliveryNotice == .checkEditor)
+        #expect(other.unsentText == nil)
+        let expected = String((original ? speech : polished).dropFirst(16))
+        #expect(attempted.unsentText?.remainder == expected)
+        var retention = TranscriptHistoryRetention(enabled: false)
+        _ = retention.route(attempted.text, permit: nil, sourceID: attempted.id,
+                            notice: attempted.deliveryNotice, stoppedAfterUTF16: attempted.stoppedAfterUTF16)
+        let id = try #require(retention.temporary?.id)
+        #expect(retention.unsentText(for: id)?.remainder == expected)
+    }
+
     @Test
     func eventEmitterFailureRetainsReviewedDraftAndExplainsUncertainInsertion() async throws {
         let fixture = ScribeCoordinatorFixture(providerResponses: [.success("A polished update.")])
