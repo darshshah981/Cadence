@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 72 | 24 | 19 | 0 | 43 | 115 |
+| Product | 73 | 23 | 19 | 0 | 42 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 83 | 27 | 38 | 21 | 86 | 169 |
+| **All items** | 84 | 26 | 38 | 21 | 85 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (21 of 33 verified)
+- [001–033  Follow-up review](#section-001) (22 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -38,7 +38,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [005](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-005) | [Provider setup traffic](cadence-source-audit.md#item-005) | Product | [Verified](cadence-verification.md#item-005) | Observed all 13 approved setup requests in order, zero fallback and separate loopback, save and cleanup timings. | — |
 | [006](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-006) | [Staged credential cleanup](cadence-source-audit.md#item-006) | Product | [Verified](cadence-verification.md#item-006) | Startup cleanup serialized three overlapping operations. Denial, failed save and cancellation preserved the correct owner. | — |
 | [007](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-007) | [Accessible provider recovery](cadence-source-audit.md#item-007) | Product | [Implemented but unverified](cadence-source-audit.md#item-007) | The saved-provider controls and guarded recovery path exist. | Use keyboard and VoiceOver, cancel during preparation, revoke memory and deliver both late success and error. |
-| [008](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-008) | [Offline model loading](cadence-source-audit.md#item-008) | Product | [Implemented but unverified](cadence-source-audit.md#item-008) | Startup checks local model assets. Offline synthetic speech worked with installed weights. | Trace startup and download traffic, swap or corrupt a tokenizer during loading, and measure cold start and parsing. |
+| [008](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-008) | [Offline model loading](cadence-source-audit.md#item-008) | Product | [Verified](cadence-verification.md#item-008) | All four tokenizers matched. Offline startup, switches and damaged assets made zero requests. One explicit request cancelled. | — |
 | [009](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-009) | [Restored model preferences](cadence-source-audit.md#item-009) | Product | [Implemented but unverified](cadence-source-audit.md#item-009) | Four restored settings cases preserved custom dictionary bytes, unknown and legacy models. Signed onboarding passed. | Complete the keyboard and VoiceOver review of refinement and separate meeting setup. |
 | [010](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-010) | [Packaging failure rehearsal](cadence-source-audit.md#item-010) | Product | [Verified](cadence-verification.md#item-010) | Disposable packaging trials covered failed submissions, ticket handling, concurrent outputs and source drift. No real distribution occurred. | — |
 | [011](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-011) | [Spoken Return and field safety](cadence-source-audit.md#item-011) | Product | [Verified](cadence-verification.md#item-011) | Four signed editor runs confirmed literal and revoked commands, unchanged clipboard, exact Unicode and unmodified Return. | — |

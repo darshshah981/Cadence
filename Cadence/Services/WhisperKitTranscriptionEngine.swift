@@ -1,7 +1,6 @@
 import Foundation
 import OSLog
 @preconcurrency import WhisperKit
-@preconcurrency import Tokenizers
 
 private let whisperKitLogger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "Cadence",
@@ -16,8 +15,8 @@ struct SpeechModelSetupError: LocalizedError {
 }
 
 // WhisperKit 0.18 can ask the Hub for a tokenizer even with download=false.
-// Match its local lookup order and parse the first candidate before allowing
-// the library to load it. A corrupt higher-priority file must block fallback.
+// Match its local lookup order, then retain the one verified local parse.
+// A corrupt higher-priority file must block fallback.
 private final class CachedSpeechPipeline: WhisperKit {
     static func tokenizerDirectory(_ variant: String, base: URL, folder: URL) -> URL? {
         let relative = "models/openai/whisper-\(variant)"
@@ -45,9 +44,11 @@ private final class CachedSpeechPipeline: WhisperKit {
             throw SpeechModelSetupError(model: model)
         }
         try Task.checkCancellation()
-        _ = try await AutoTokenizer.from(modelFolder: local)
+        let localTokenizer = try await LocalSpeechTokenizer.load(folder: local, model: model)
         try Task.checkCancellation()
-        try await super.loadTokenizerIfNeeded()
+        textDecoder.isModelMultilingual = vocabulary != 51864
+        // WhisperKit synchronizes the decoder in the tokenizer setter.
+        tokenizer = localTokenizer
     }
 }
 
@@ -93,15 +94,17 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var lastPauseAttempt: Int?
     private var lastExcerptEnd: Int?
     private let includeAudioWindows: Bool
+    private let modelStoreOverride: URL?
     private struct DecodeResult: Sendable {
         let text: String
         var chunks: [(text: String, seek: Double?)] = []
     }
 
-    init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false,
+    init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false, modelStoreOverride: URL? = nil,
          decode: (@Sendable ([Float]) async throws -> String)? = nil) {
         self.isComposeEngine = isComposeEngine
         self.includeAudioWindows = includeAudioWindows
+        self.modelStoreOverride = modelStoreOverride
         injectedDecode = decode
     }
 
@@ -161,7 +164,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// This operation owns no samples and never changes the selected model.
     func installSpeechModel(_ model: WhisperModelOption) async throws {
         try Task.checkCancellation()
-        let base = try Self.modelStoreDirectory()
+        let base = try Self.modelStoreDirectory(override: modelStoreOverride)
         let name = Self.modelName(for: model)
         let installed = try await Self.load(name, base: base, folder: nil)
         try Task.checkCancellation()
@@ -185,8 +188,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
               pipeline == nil, prepareTask == nil, captureLoad == nil else { return }
         let model = configuration.model
         let owner = sessionID
-        captureLoad = Task.detached(priority: .utility) { [weak self] in
-            guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false),
+        captureLoad = Task.detached(priority: .utility) { [weak self, modelStoreOverride] in
+            guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false, override: modelStoreOverride),
                   let folder = Self.localSpeechFolder(for: model, in: base),
                   let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder),
                   !Task.isCancelled else { return }
@@ -230,7 +233,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
         let startedAt = Date()
         let model = configuration.model
-        let downloadBase = try Self.modelStoreDirectory(create: false)
+        let downloadBase = try Self.modelStoreDirectory(create: false, override: modelStoreOverride)
         guard let local = Self.localSpeechFolder(for: model, in: downloadBase) else {
             throw SpeechModelSetupError(model: model)
         }
@@ -287,7 +290,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         try Task.checkCancellation()
         guard owner == sessionID else { throw CancellationError() }
         if injectedDecode == nil, pipeline == nil {
-            let base = try Self.modelStoreDirectory(create: false)
+            let base = try Self.modelStoreDirectory(create: false, override: modelStoreOverride)
             guard Self.localSpeechFolder(for: configuration.model, in: base) != nil else {
                 throw SpeechModelSetupError(model: configuration.model)
             }
@@ -556,7 +559,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             return "WhisperKit \(Self.displayModelName(for: configuration.model)) \(pipeline.modelState.description.lowercased())"
         }
 
-        if let base = try? Self.modelStoreDirectory(create: false),
+        if let base = try? Self.modelStoreDirectory(create: false, override: modelStoreOverride),
            Self.localSpeechFolder(for: configuration.model, in: base) == nil {
             return "Speech model unavailable · Set up \(configuration.model.recognitionModel.displayName) in Settings"
         }
@@ -622,7 +625,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
     }
 
-    private static func modelStoreDirectory(create: Bool = true) throws -> URL {
+    private static func modelStoreDirectory(create: Bool = true, override: URL? = nil) throws -> URL {
+        if let override {
+            if create { try FileManager.default.createDirectory(at: override, withIntermediateDirectories: true) }
+            return override
+        }
         let applicationSupport = try FileManager.default.url(
             for: .applicationSupportDirectory,
             in: .userDomainMask,

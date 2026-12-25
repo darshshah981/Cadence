@@ -653,3 +653,9 @@ The audio boundary rechecks grants before capture and releases stale request sta
 **009, 120.** An onboarding test that always resets its preferences cannot exercise a returning user. A restored preferences domain can also contain a newer model name and a customized dictionary.
 
 The signed walkthrough now crosses three app processes. The independent runner checks the persisted state before [100 exact deliveries and 99 stale controls](cadence-verification.md#item-120). Four migration scenarios preserved user choices, including unknown values and dictionary bytes. The separate meeting setup and spoken review in 009 remain open.
+
+## Review 97
+
+**008.** The dependency could re-open the same vocabulary and fall back to a network request after the app had validated its first read.
+
+Use one local tokenizer and reject revisions that change during parsing. [Offline observations](cadence-verification.md#item-008) include all four vocabularies, damaged assets, switching, explicit cancellation and repeated preparation.

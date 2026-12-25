@@ -242,6 +242,7 @@
 		B2C09CCA6E85520FBEA892CA /* ComposeWritingPreferenceModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17E989AB3E3E428A0982C0B1 /* ComposeWritingPreferenceModels.swift */; };
 		B2C7E2B40F2B0073968E4DD5 /* meaning-independent-2026-09-30-l.json in Resources */ = {isa = PBXBuildFile; fileRef = 5DF2161C7F16090F9DDB494C /* meaning-independent-2026-09-30-l.json */; };
 		B30C9C8D4BDF7B89FF8D859A /* ComposeContentCaptureService.swift in Sources */ = {isa = PBXBuildFile; fileRef = D91489D2B1FF89EE42DF82D8 /* ComposeContentCaptureService.swift */; };
+		B48F42799B2CE93BAFEFDACD /* LocalSpeechTokenizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7121287073287BBED423274A /* LocalSpeechTokenizer.swift */; };
 		B5F5D4EFD2B3B21F0F298B55 /* ComposeSessionMemoryPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3930EEBEA410BBC0249A684C /* ComposeSessionMemoryPreferences.swift */; };
 		B61EFD617B4E75AC083EF588 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07592451F56FA01E1134A310 /* AppDelegate.swift */; };
 		B63CD9B003A0D838885F8A7C /* meaning-independent-2026-09-30-e.json in Resources */ = {isa = PBXBuildFile; fileRef = 83ECAA0EA13DC8561441DCFC /* meaning-independent-2026-09-30-e.json */; };
@@ -511,6 +512,7 @@
 		6F2BFAA7F18FA965074DE033 /* ScribeProviderControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeProviderControllerTests.swift; sourceTree = "<group>"; };
 		704D6545890B1EC52E640297 /* ScribePersistentMemoryDomainStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribePersistentMemoryDomainStore.swift; sourceTree = "<group>"; };
 		7105ED14351F3C33D8377A16 /* AdaptiveScribeFeatureGates.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AdaptiveScribeFeatureGates.swift; sourceTree = "<group>"; };
+		7121287073287BBED423274A /* LocalSpeechTokenizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LocalSpeechTokenizer.swift; sourceTree = "<group>"; };
 		72A10D695A114C7E0915E054 /* openai-independent-2026-10-02-c.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "openai-independent-2026-10-02-c.json"; sourceTree = "<group>"; };
 		73D41ACBE50F4A8CC1BA1BBB /* ScribeSessionMemoryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeSessionMemoryStoreTests.swift; sourceTree = "<group>"; };
 		74D31167C2A859EE0ABCF3AB /* MenuContentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MenuContentView.swift; sourceTree = "<group>"; };
@@ -1041,6 +1043,7 @@
 				9996810D696746CB2E5DA171 /* HUDVisibilityService.swift */,
 				FC22C16A79401A6870742A6E /* HUDWindowController.swift */,
 				CB880D8B79990891536D52EE /* InstalledApplicationCatalogService.swift */,
+				7121287073287BBED423274A /* LocalSpeechTokenizer.swift */,
 				CB40F5DFBCB574CACFAFA572 /* MeetingAudioStore.swift */,
 				BAAE902E9A7F2F2906C91892 /* MeetingDetectionService.swift */,
 				0738EECF8CC35F6E2FAC3C7B /* MeetingFinalTranscriptionService.swift */,
@@ -1402,6 +1405,7 @@
 				D3E5CC707DAEC25A40DF8435 /* HotkeyService.swift in Sources */,
 				FDBC510D1CB0219D26DE217F /* IdleExpandedTray.swift in Sources */,
 				D3AB89D6A83961EDB90487C8 /* InstalledApplicationCatalogService.swift in Sources */,
+				B48F42799B2CE93BAFEFDACD /* LocalSpeechTokenizer.swift in Sources */,
 				FB42AB240E3A107E5126D3C0 /* MainWindowView.swift in Sources */,
 				A5F36020AF84151664929781 /* MeetingAudioStore.swift in Sources */,
 				57F06125EB560A0004973BDA /* MeetingDetectionService.swift in Sources */,

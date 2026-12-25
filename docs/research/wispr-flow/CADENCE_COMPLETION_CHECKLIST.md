@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**168 of 254 checked. 86 remain open.** Of the original 169, 83 now have direct evidence for the stated criterion.
+**169 of 254 checked. 85 remain open.** Of the original 169, 84 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 24 | 19 | 0 | **43** |
+| Product behavior | 23 | 19 | 0 | **42** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 27 | 38 | 21 | **86** |
+| **Total** | 26 | 38 | 21 | **85** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -252,6 +252,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **120** — [Three signed app launches and the 100-dictation journey](../../cadence-verification.md#item-120) covered skip, resume, permission recovery and obsolete controls.
 
+- **008** — [Offline speech evidence](../../cadence-verification.md#item-008) covers file replacement, switching, preparation timing and one intercepted install request through cancellation.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -325,7 +327,7 @@ These four implementation commits follow the published six. All integrated check
 - [x] `0fa17b1c` and `a3a65e70` — Check the local tokenizer before handing it to WhisperKit. Regenerate project metadata with XcodeGen. The project diff adds Tokenizers at the already resolved version and reassigns a PermissionFlow build reference. No package resolution, compilation or target execution was performed.
 - [x] `600a2dfd` — Preserve restored preferences during startup, limit quality reset to model and decoding choices, and write only changed fields. Ignore stale settings callbacks.
 - [x] `90ce2325` — Keep inspection images outside the release path until notarization, ticket validation, Gatekeeper and the final source check succeed.
-- [ ] <a name="task-008"></a>**[008 · Implemented but unverified](../../cadence-source-audit.md#item-008)** · product — After authorization, capture network destinations during fresh startup, offline use, quality switching, explicit download and cancellation. Include missing or corrupt tokenizer files and a file replaced between preflight and library load. Confirm no automatic Hub retry. Measure the extra tokenizer parse and cold start. Keep this open until observed.
+- [x] <a name="task-008"></a>**[008 · Verified](../../cadence-verification.md#item-008)** · product — After authorization, capture network destinations during fresh startup, offline use, quality switching, explicit download and cancellation. Include missing or corrupt tokenizer files and a file replaced between preflight and library load. Confirm no automatic Hub retry. Measure the extra tokenizer parse and cold start. Keep this open until observed.
 - [ ] <a name="task-009"></a>**[009 · Implemented but unverified](../../cadence-source-audit.md#item-009)** · product — Exercise restored settings with missing migration flags, an unknown model, the legacy Medium choice and a customized dictionary. Check onboarding, Compose refinement and a separate Base English meeting download with keyboard and VoiceOver.
 - [x] <a name="task-010"></a>**[010 · Verified](../../cadence-verification.md#item-010)** · product — Rehearse failed submission, invalid ticket, skipped notarization, concurrent output creation and source drift in isolated packaging directories. Check that only the accepted image receives the release name and earlier artifacts remain recoverable.
 
