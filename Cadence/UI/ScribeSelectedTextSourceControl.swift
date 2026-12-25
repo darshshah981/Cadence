@@ -111,10 +111,10 @@ struct ScribeSessionFactsControl: View {
     let onPresentationChange: (Bool) -> Void
     @State private var isPresented = false
 
-    private var needsReview: Bool { !source.tentativeFactIndices.isEmpty }
+    private var needsReview: Bool { !source.factReviewReasons.isEmpty }
     private var hint: String {
         needsReview
-            ? source.status + ". The draft may sound more certain than the facts. Compare the wording."
+            ? source.status + ". Check whether the draft preserves tentative details."
             : "Inspect the facts used by this draft"
     }
 
@@ -196,8 +196,11 @@ struct ScribeSessionFactsInspector: View {
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier(identifier + "-expiry-\(index)")
                             }
-                            if source.tentativeFactIndices.contains(index) {
-                                Label("This fact sounds tentative. Does the draft make a promise?", systemImage: "exclamationmark.triangle")
+                            if let reason = source.factReviewReasons[index] {
+                                let cue = reason == .firmerWording
+                                    ? "The draft may sound more certain. Check the wording."
+                                    : "Couldn’t match this tentative detail. It may be omitted or rephrased."
+                                Label(cue, systemImage: "exclamationmark.triangle")
                                     .font(.caption.weight(.medium))
                                     .fixedSize(horizontal: false, vertical: true)
                                     .accessibilityIdentifier(identifier + "-certainty-\(index)")

@@ -12,7 +12,8 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     let recordIDs: [UUID]
     let kind: Kind
     let versionID: UUID?
-    let tentativeFactIndices: Set<Int>
+    let factReviewReasons: [Int: ScribeSpokenCorrections.FactReviewReason]
+    var tentativeFactIndices: Set<Int> { Set(factReviewReasons.keys) }
 
     struct Exclusion: Sendable {
         let sourceID: UUID
@@ -44,9 +45,9 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
         self.providerAvailable = providerAvailable
         self.details = details
         self.versionID = versionID
-        tentativeFactIndices = reviewedText.map {
-            ScribeSpokenCorrections.tentativeFactsToReview(facts, draft: $0)
-        } ?? []
+        factReviewReasons = reviewedText.map {
+            ScribeSpokenCorrections.factReviewReasons(facts, draft: $0)
+        } ?? [:]
         self.id = id
         self.facts = facts
         self.kind = kind

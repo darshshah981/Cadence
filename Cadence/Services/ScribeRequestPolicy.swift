@@ -1338,16 +1338,104 @@ struct ScribeSpokenCorrections {
         options: .caseInsensitive
     )
 
-    // A missing hedge is a reason to compare with the source, not proof of
-    // a contradiction. The draft may intentionally omit an entire fact.
-    static func tentativeFactsToReview(_ facts: [String], draft: String) -> Set<Int> {
-        func hasTentativeLanguage(_ text: String) -> Bool {
-            let range = NSRange(text.startIndex..., in: text)
-            return tentative.firstMatch(in: text, range: range) != nil
-                && revokedTentative.firstMatch(in: text, range: range) == nil
+    // Review only. A missing match can mean an intentional omission or a
+    // paraphrase. Never use this heuristic to authorize or reject a draft.
+    enum FactReviewReason: Equatable, Sendable {
+        case firmerWording, noClearMatch
+    }
+
+    private struct ReviewClause {
+        let tentative: Bool
+        let figures: Set<String>
+        let words: Set<String>
+    }
+
+    private static let reviewFillers: Set<String> = [
+        "that", "this", "with", "from", "they", "them", "have", "will", "would", "should",
+        "could", "might", "possibly", "perhaps", "tentative", "tentatively", "possible",
+        "estimated", "estimate", "provisional", "provisionally", "potentially", "unconfirmed",
+        "about", "still", "their", "your", "ours", "there", "been", "were", "only", "also"
+    ]
+
+    private static func reviewClauses(_ text: String) -> [ReviewClause] {
+        let full = NSRange(text.startIndex..., in: text)
+        let source = text as NSString
+        let breaks = clauseBreak.matches(in: text, range: full).map(\.range)
+        let figures = values(in: text)
+        var index = 0
+        var start = 0
+        var clauses: [ReviewClause] = []
+        for boundary in breaks + [NSRange(location: full.length, length: 0)] {
+            // A clock such as 9 a.m. can include the final period.
+            if index < figures.count, figures[index].range.location < boundary.location,
+               NSMaxRange(figures[index].range) > NSMaxRange(boundary) { continue }
+            let span = NSRange(location: start, length: boundary.location - start)
+            start = NSMaxRange(boundary)
+            guard span.length > 0 else { continue }
+            var keys = Set<String>()
+            while index < figures.count, NSMaxRange(figures[index].range) <= start {
+                let value = figures[index]
+                keys.insert(value.family + "|" + value.comparisonKey)
+                index += 1
+            }
+            let words = source.substring(with: span).lowercased().split { !$0.isLetter }
+                .filter { $0.count >= 4 }.map(String.init)
+            clauses.append(ReviewClause(
+                tentative: tentative.firstMatch(in: text, range: span) != nil
+                    && revokedTentative.firstMatch(in: text, range: span) == nil,
+                figures: keys, words: Set(words).subtracting(reviewFillers)
+            ))
         }
-        guard !hasTentativeLanguage(draft) else { return [] }
-        return Set(facts.indices.filter { hasTentativeLanguage(facts[$0]) })
+        return clauses
+    }
+
+    static func factReviewReasons(_ facts: [String], draft: String) -> [Int: FactReviewReason] {
+        let pending = facts.map { fact -> [ReviewClause] in
+            let range = NSRange(fact.startIndex..., in: fact)
+            guard tentative.firstMatch(in: fact, range: range) != nil else { return [] }
+            return reviewClauses(fact).filter(\.tentative)
+        }
+        guard pending.contains(where: { !$0.isEmpty }) else { return [:] }
+        let clauses = reviewClauses(draft)
+        // Index once per review. A word in a definite statement must stay
+        // visible even if it also occurs in a tentative one elsewhere.
+        var qualifiedWords = Set<String>()
+        var firmWords = Set<String>()
+        var byFigure: [String: [Int]] = [:]
+        for (offset, clause) in clauses.enumerated() {
+            if clause.tentative { qualifiedWords.formUnion(clause.words) }
+            else { firmWords.formUnion(clause.words) }
+            for figure in clause.figures { byFigure[figure, default: []].append(offset) }
+        }
+        var reasons: [Int: FactReviewReason] = [:]
+        for (index, claims) in pending.enumerated() {
+            for claim in claims {
+                var qualified = false
+                if let key = claim.figures.first {
+                    // A match needs all recognized terms in the same clause.
+                    for offset in byFigure[key] ?? [] {
+                        let clause = clauses[offset]
+                        guard claim.figures.isSubset(of: clause.figures) else { continue }
+                        if !clause.tentative {
+                            reasons[index] = .firmerWording
+                            break
+                        }
+                        qualified = true
+                    }
+                } else if !claim.words.isDisjoint(with: firmWords) {
+                    reasons[index] = .firmerWording
+                } else {
+                    qualified = !claim.words.isDisjoint(with: qualifiedWords)
+                }
+                if reasons[index] == .firmerWording { break }
+                if !qualified { reasons[index] = .noClearMatch }
+            }
+        }
+        return reasons
+    }
+
+    static func tentativeFactsToReview(_ facts: [String], draft: String) -> Set<Int> {
+        Set(factReviewReasons(facts, draft: draft).keys)
     }
 
     private static func tentativeOffsets(in text: String, values: [Value]) -> Set<Int> {
