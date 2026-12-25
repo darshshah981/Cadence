@@ -17,7 +17,8 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         let before = try Self.inspectTarget(target, limiter: limiter)
         let range = try Self.selectedRange(from: before.element, limiter: limiter)
         guard range.isValid else { throw ComposeContentCaptureFailure.invalidSelection }
-        _ = try Self.inspectTarget(target, limiter: limiter)
+        let after = try Self.inspectTarget(target, limiter: limiter)
+        try before.validateSameField(as: after)
         try limiter.check()
         return range
     }
@@ -57,6 +58,9 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         guard rangeBefore.length <= budget.maximumUTF8Bytes else {
             throw ComposeContentCaptureFailure.contextTooLarge
         }
+        guard AXIsProcessTrusted() else {
+            throw ComposeContentCaptureFailure.policy(.missingPlatformPermission)
+        }
         guard let text = try attribute(
             kAXSelectedTextAttribute as CFString, from: before.element, limiter: limiter
         ) as? String else { throw ComposeContentCaptureFailure.unsupportedAttribute }
@@ -64,6 +68,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
             throw ComposeContentCaptureFailure.contextTooLarge
         }
         let after = try inspectTarget(target, limiter: limiter)
+        try before.validateSameField(as: after)
         let rangeAfter = try selectedRange(from: after.element, limiter: limiter)
         try limiter.check()
         return ComposeSelectedTextRead(
@@ -119,6 +124,13 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
     private struct InspectedTarget {
         let identity: ComposeContentSourceIdentity
         let element: AXUIElement
+        let window: AXUIElement
+
+        func validateSameField(as other: Self) throws {
+            guard CFEqual(element, other.element), CFEqual(window, other.window) else {
+                throw ComposeContentCaptureFailure.targetChanged
+            }
+        }
     }
 
     private static func inspectTarget(
@@ -161,7 +173,11 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         guard signature == target.source.recognitionSignature else {
             throw ComposeContentCaptureFailure.targetChanged
         }
-        return InspectedTarget(identity: target.source, element: element)
+        guard AXIsProcessTrusted() else {
+            throw ComposeContentCaptureFailure.policy(.missingPlatformPermission)
+        }
+        guard app.isActive, !app.isTerminated else { throw ComposeContentCaptureFailure.targetChanged }
+        return InspectedTarget(identity: target.source, element: element, window: window)
     }
 
     private static func inspectMetadata(

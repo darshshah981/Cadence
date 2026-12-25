@@ -52,3 +52,15 @@ Starting point [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e90
 **038, 077, 083.** Short modifier taps that generate a press on release were measured from key-up. The pending gesture now owns its initial timestamp and work identifier. Cancelled callbacks cannot claim a later gesture. Preview agreement checks the complete UTF-8 prefix and a Unicode whitespace boundary, excluding excerpts. Punctuation changes remain changes. This is not physical keyboard or display evidence. Compare visible frames, repeats, corrections and final-tail accuracy separately.
 
 **020, 028, 048, 089, 091–093, 157.** The first valid sentence previously hid a later reversal of a tentative update. The narrow single-plan validator now checks every clause and recognizes explicit non-confirmation. Coordinated first-person coding claims carry their quotation, prohibition or condition until a boundary. Supplied-source bullet requests reject prose-only output while allowing fewer supported points. Slack broadcast removal applies even to a prior draft and alternate markup. Shared writingPrinciples remain in direct, saved-fact, selected, revision and screen paths. No prompt rule was removed without evidence. Review corner cases including quoted negatives, technical lists, mixed languages, first attempt versus retry and actual user repair. Historical refusal and counterfactual gates remain open.
+
+## Second review
+
+Reading the changes through `69c6711` exposed additional gaps to resolve before handoff.
+
+| Item | Follow-up finding | Disposition |
+| --- | --- | --- |
+| 051, 062, 066, 104 | The selection and cursor adapters compared hashes across reads. A target with a colliding token could replace the original accessibility object. | Resolved in source. Both paths compare the actual field and window and recheck process and permission state. |
+| 064, 067, 108, 124, 134 | The recovery view used the entire transcript as its SwiftUI identifier. Identical text in a separate entry could preserve a previous match and feedback. | Resolved in source. Saved entry identity now uses the UUID. A bytewise version change clears the match and feedback. |
+| 004, 115, 117 | A repeated segment ID could still take one of four local answer slots before rejection. The global view indexed every transcript a second time. | Resolved in source. The collapse pass indexes original IDs once. Both searches exclude ambiguous IDs before ranking and marked reports count omissions. |
+
+**Reinspection.** Selection and cursor reads now retain both original objects until comparison. The saved and temporary recovery views have entry-specific IDs. Matching offsets reset on a byte change. Global search, meeting answers and marked reports all consult the same unique source index. These are source findings only.

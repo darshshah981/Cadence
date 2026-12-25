@@ -2266,7 +2266,6 @@ private struct MeetingAskAnswer: Equatable {
         for entry in entries {
             if let id = entry.segmentID {
                 // Duplicate identifiers cannot establish a unique passage.
-                guard note.transcriptSegments.lazy.filter({ $0.id == id }).prefix(2).count == 1 else { continue }
                 let sources = runs.filter { $0.id == id }
                 guard sources.count == 1, let run = sources.first else { continue }
                 lines.append("[\(run.citation(in: note))] \(query.excerpt(entry.quote))")
@@ -2361,10 +2360,12 @@ private enum MeetingReportFormatter {
         var lines = ["# \(title): \(note.displayTitle)", ""]
         let byID = Dictionary(grouping: transcriptRuns, by: \.id)
         var omitted = 0
-        for entry in MeetingEvidence(note: note).entries where entry.kind == kind {
+        let evidence = MeetingEvidence(note: note)
+        for entry in evidence.entries where entry.kind == kind {
             let source: String
             if let id = entry.segmentID {
-                guard let sources = byID[id], sources.count == 1, let run = sources.first else {
+                guard evidence.uniqueSourceIndices[id] != nil,
+                      let sources = byID[id], sources.count == 1, let run = sources.first else {
                     omitted += 1
                     continue
                 }

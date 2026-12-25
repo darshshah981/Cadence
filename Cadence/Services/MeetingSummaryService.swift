@@ -40,10 +40,20 @@ struct MeetingEvidence {
     }
 
     let entries: [Entry]
+    // Index original IDs before collapsing overlapping duplicate text.
+    // An ambiguous record can contribute to a recap but cannot be cited.
+    let uniqueSourceIndices: [UUID: Int]
 
     init(note: MeetingNote) {
         var result = Self.entries(in: note.userNotes, segmentID: nil)
-        for segment in TranscriptSegment.collapsed(note.transcriptSegments) {
+        var indices = [UUID: Int]()
+        var ambiguous = Set<UUID>()
+        let collapsed = TranscriptSegment.collapsed(note.transcriptSegments) { index, id in
+            if indices.updateValue(index, forKey: id) != nil { ambiguous.insert(id) }
+        }
+        for id in ambiguous { indices.removeValue(forKey: id) }
+        uniqueSourceIndices = indices
+        for segment in collapsed {
             result.append(contentsOf: Self.entries(in: segment.text, segmentID: segment.id))
         }
         entries = result
@@ -214,6 +224,7 @@ struct MeetingEvidence {
     func matches(_ parsed: Query) -> [Entry] {
         var best = [(entry: Entry, score: Int)]()
         for entry in entries {
+            if let id = entry.segmentID, uniqueSourceIndices[id] == nil { continue }
             guard let score = parsed.score(entry) else { continue }
             let index = best.firstIndex { $0.score < score } ?? best.count
             guard index < 4 else { continue }

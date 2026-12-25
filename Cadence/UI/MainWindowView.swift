@@ -978,6 +978,14 @@ private struct RecoveryTail: View {
 }
 
 private struct DictationRemainderReview: View {
+    // Text is a comparison value only. Keep it out of SwiftUI identifiers.
+    private struct Version: Equatable {
+        let text: String
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.text.utf8.elementsEqual(rhs.text.utf8)
+        }
+    }
+
     let text: String
     let copy: (String, Int?) -> Bool
     @State private var ending = ""
@@ -1054,6 +1062,11 @@ private struct DictationRemainderReview: View {
             .padding(.vertical, 6)
         }
         .privacySensitive()
+        .onChange(of: Version(text: text)) { _, _ in
+            ending = ""
+            selected = nil
+            copied = nil
+        }
     }
 
     @ViewBuilder
@@ -2037,7 +2050,7 @@ private struct TranscriptHistoryDetailView: View {
                         DictationRemainderReview(text: item.text) {
                             appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .saved(item))
                         }
-                        .id(Data(item.text.utf8))
+                        .id(item.id)
                     }
                     if let unsent = item.unsentText {
                         UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)
@@ -2191,22 +2204,17 @@ private struct GlobalAskAnswer: Equatable, Sendable {
             let evidence = MeetingEvidence(note: note)
             let title = MeetingEvidence.Entry(segmentID: nil, kind: .passage,
                                               quote: note.displayTitle, body: note.displayTitle)
-            var indexed = [UUID: Int]()
-            var ambiguous = Set<UUID>()
-            for (index, segment) in note.transcriptSegments.enumerated() {
-                if indexed.updateValue(index, forKey: segment.id) != nil { ambiguous.insert(segment.id) }
-            }
             for offset in 0...evidence.entries.count {
                 let entry = offset == 0 ? title : evidence.entries[offset - 1]
                 guard !Task.isCancelled else { return nil }
-                if let id = entry.segmentID, ambiguous.contains(id) || indexed[id] == nil { continue }
+                if let id = entry.segmentID, evidence.uniqueSourceIndices[id] == nil { continue }
                 guard let score = query.score(entry) else { continue }
                 let index = best.firstIndex { $0.score < score } ?? best.count
                 count += 1
                 guard index < 8 else { continue }
                 var source = offset == 0 ? "Title" : "Notes"
                 if let id = entry.segmentID {
-                    guard let position = indexed[id] else { continue }
+                    guard let position = evidence.uniqueSourceIndices[id] else { continue }
                     let segment = note.transcriptSegments[position]
                     source = segment.effectiveOrigin == .liveDraft ? "Live draft" : "Transcript"
                     if let recordingID = segment.recordingID {
