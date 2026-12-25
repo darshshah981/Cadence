@@ -1,8 +1,10 @@
 # Cadence candidate notes
 
-**Unreleased source through 35b27a4b.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 96f237b3.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+Recognition now closes the audio buffer before finalization waits for the model. Optional Compose pause detection measures fixed windows of recorded audio. A pause never authorizes splicing separate results into the delivered text. Refreshing a TextEdit selection retires prior capture permission. Recognized Slack tone and length edits check supplied mentions, channel references, links and code in order. The extra checks can reject an edit if a model reformats a reference.
 
 The [product review ledger](cadence-product-ledger.md) covers all 32 open product criteria. The latest changes recheck copy permissions and recovery versions, preserve whitespace-only endings and warn about possible partial typing if selection access changes. Editors that expose accessibility parents from another process may no longer support automatic capture.
 

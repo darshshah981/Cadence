@@ -6,7 +6,7 @@
 
 ## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `35b27a4b`.
+GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `96f237b3`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -93,6 +93,14 @@ GitHub [main at d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e90
 - Reviewed recovery, permissions, draft validation, meeting citations, shortcut timing, storage, privacy and accessible controls.
 - Rechecked field identity, version isolation and duplicate citations. Moved single-meeting search off the UI thread and added cancellation. Preserved a warning if permission changes after typing may have started.
 - All 32 acceptance criteria remain open. Live model comparison, exact editor delivery, audio, latency, assistive technology and recovery studies are deferred. The Claude Code signature catalog remains empty.
+
+### Follow-up reviews through 96f237b3
+
+- **038, 062, 077, 083** — Session ownership now closes audio input before finalization suspends. Compose measures quiet intervals independently of callback length. Two unrun synthetic comparisons locate an internal pause, compare successive previews and check the joined ending against a full decode. Live recognition still requires the full input or an exact match.
+- **038, 062, 101, 104, 108, 134** — Each TextEdit selection refresh retires older permission receipts. Nearby text requires action-specific field consent. Capture-only exclusions and duplicate receipt detection now apply across the policy. No additional editor content is collected.
+- **089, 091, 093, 157** — Slack presentation edits check ordered references and code. A code sample cannot authorize a broadcast outside code. Review actual app rendering and false rejections before accepting this behavior.
+
+The [ledger](../../cadence-product-ledger.md#fifth-review) records the findings and source resolutions. No runtime result or checklist classification changed.
 
 ## Astra handoff
 

@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `35b27a4b` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `96f237b3` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -75,6 +75,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `35b27a4b` has 
 | `56c65855` | Defer unfamiliar nested meeting objects in normal and pending files. | Measure load cost and inspect interrupted writes, backups and restoration on disposable data. |
 | `421b8cba`, `6d0eaca8`, `8fd0b9ac` | Filter ambiguous citations before ranking, qualify numeric queries and support cancellable meeting searches. | Compare real source passages and time ranges, then assess responsiveness, keyboard use, VoiceOver and scaling. |
 | `69c67116` | Carry conditions across coding claims, reject contradictory single-plan updates and enforce counted list structure and Slack broadcast removals. | Compare first attempts and repairs on independent examples. Assess false rejections and missed paraphrases. |
+| `94225061`, `c522e939` | Seal the audio buffer before recognition awaits work. Detect 320 ms pauses in complete 10 ms windows and add two isolated, automatically located split comparisons. | Observe overlapping cancellation, late buffers, warm and cold latency, stable prefix agreement and final words. No split result is used in production. |
+| `b42e47de`, `96d10803` | Rotate selected-text permission on every capture, compare receipts on refresh, reject duplicate grant IDs and restrict nearby text to one action and surface. | Inspect delayed refresh, revoked permissions and category exclusions on an authorized Mac. No new live context readers are connected. |
+| `96f237b3` | Preserve Slack references in presentation edits and check broadcast counts inside and outside code. | Compare unchanged references, active notifications, quoted examples and over-rejections across the three styles. |
 
 The [32-item ledger](cadence-product-ledger.md) distinguishes source changes from observations that still need authorization. None of these revisions was built or run in this review.
 
