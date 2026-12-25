@@ -32,10 +32,15 @@ struct ShortcutFeedbackLatencyTests {
                         break
                     }
                 }
-                metrics["\(name)_\(fps)_audio_response_ms"] = try #require(firstResponse)
+                // Force an actual value before the optional dictionary setter.
+                // A missing response must fail this case, never remove a key.
+                let response: Double = try #require(firstResponse, "No live \(name) response at \(fps) Hz")
+                metrics["\(name)_\(fps)_audio_response_ms"] = response
             }
         }
-        metrics["audio_response_ms"] = metrics.values.max()
+        try #require(metrics.count == 4)
+        let slowest: Double = try #require(metrics.values.max())
+        metrics["audio_response_ms"] = slowest
         metrics["completed"] = 1
         let json = try JSONSerialization.data(withJSONObject: metrics, options: [.sortedKeys])
         print("SHORTCUT_FEEDBACK_METRICS " + String(decoding: json, as: UTF8.self))

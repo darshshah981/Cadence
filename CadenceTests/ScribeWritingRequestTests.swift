@@ -108,10 +108,10 @@ struct ScribeWritingRequestTests {
                 requiredLiterals: [], spokenRequest: rate
             )
         }
-        try ScribeRequestPolicy.validateOutput(
-            "The rate rose by 6%, not by 6 percentage points.",
-            requiredLiterals: [], spokenRequest: rate
-        )
+        let expectedRate = "The rate rose by 6%, not by 6 percentage points."
+        #expect(try ScribeRequestPolicy.validateOutput(
+            expectedRate, requiredLiterals: [], spokenRequest: rate
+        ) == expectedRate)
     }
 
     @Test
@@ -931,15 +931,15 @@ struct ScribeWritingRequestTests {
                 spokenRequest: "The meeting was Monday, and the demo is scheduled for Thursday. Write this formally."
             )
         }
-        try ScribeRequestPolicy.validateOutput(
-            "The meeting took place on Monday, and the demo is scheduled for Wednesday.",
-            requiredLiterals: [], spokenRequest: speech
-        )
-        try ScribeRequestPolicy.validateOutput(
-            "The meeting was scheduled for Monday, and the demo is scheduled for Wednesday.",
-            requiredLiterals: [],
+        let completed = "The meeting took place on Monday, and the demo is scheduled for Wednesday."
+        #expect(try ScribeRequestPolicy.validateOutput(
+            completed, requiredLiterals: [], spokenRequest: speech
+        ) == completed)
+        let scheduled = "The meeting was scheduled for Monday, and the demo is scheduled for Wednesday."
+        #expect(try ScribeRequestPolicy.validateOutput(
+            scheduled, requiredLiterals: [],
             spokenRequest: "The meeting was scheduled for Monday and the demo is scheduled for Wednesday."
-        )
+        ) == scheduled)
     }
 
     @Test

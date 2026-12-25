@@ -1098,7 +1098,7 @@ private final class ActionScopeFixture {
 
 @MainActor
 private final class ActionScopeFixtureAdapter: ScribeConversationBindingCapturing {
-    static let bundleIdentifier = "com.apple.TextEdit"
+    nonisolated static let bundleIdentifier = "com.apple.TextEdit"
     let registration = ScribeConversationAdapterRegistration(
         adapterID: .init(rawValue: "textedit-test-adapter")!, schemaVersion: 1,
         source: .nativeIntegration, hostBundleIdentifier: bundleIdentifier,

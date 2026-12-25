@@ -172,6 +172,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **027, 051, 064–067, 070, 072** — The opt-in insertion suite now uses two controlled bundle identities for its cross-app case. It requires settled focus, complete field counters, no unintended Return or button action, and all 18 named cases. It still needs a dedicated desktop. Neither the revised suite nor the independent TextEdit probe ran.
 
+- **077, 091, 104** — Follow-up source changes require all four modeled waveform observations, compare accepted wording for dates and percentages and remove a test fixture’s actor-isolation dependency. These examples have not been compiled or run since the edit.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
