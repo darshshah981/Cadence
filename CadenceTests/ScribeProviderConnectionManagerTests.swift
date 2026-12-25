@@ -471,6 +471,32 @@ struct ScribeProviderConnectionManagerV2Tests {
     }
 
     @Test
+    func cancellingDuringSetupOwnershipCheckReportsCancellationBeforeValidation() async throws {
+        let fixture = try U5ConnectionDoubles(securityAccepted: true)
+        let receipt = await fixture.authority.issueEphemeral(
+            providerKind: .advanced, recipientOrigin: "https://custom.example",
+            routingPolicy: .providerControlledSingleModel, retentionPolicy: .providerControlled,
+            dataPolicy: .providerControlled
+        )
+        let checking = U5AsyncGate()
+        let candidate = fixture.candidate(receipt: receipt)
+        let manager = fixture.manager
+        let action = Task {
+            try await manager.connect(candidate: candidate, credential: "synthetic", attemptFence: {
+                await checking.wait()
+                return false
+            }) { _, _ in Issue.record("Cancelled setup reached validation") }
+        }
+        await checking.waitUntilEntered()
+        action.cancel()
+        await checking.release()
+        await #expect(throws: CancellationError.self) { try await action.value }
+        #expect(fixture.library.saveCount == 0)
+        #expect(await fixture.vault.staged.isEmpty)
+        #expect(await manager.publishedLibrary == nil)
+    }
+
+    @Test
     func cancelledQueuedAttemptCannotWriteOrPublishAfterTheLockBecomesAvailable() async throws {
         let library = U5LibraryStore()
         let legacy = U5LegacyStore()
@@ -516,7 +542,15 @@ struct ScribeProviderConnectionManagerV2Tests {
                 candidate: helper.candidate(receipt: secondReceipt), credential: "second"
             ) { _, _ in }
         }
-        await Task.yield()
+        #if DEBUG
+        // Wait for the actual queue boundary. A single yield can cancel
+        // during receipt validation and never exercise lock handoff.
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while await reconciler.transactionMutex.waitingCount == 0, ContinuousClock.now < deadline {
+            await Task.yield()
+        }
+        #expect(await reconciler.transactionMutex.waitingCount == 1)
+        #endif
         second.cancel()
         await publicationGate.release()
         _ = try await first.value

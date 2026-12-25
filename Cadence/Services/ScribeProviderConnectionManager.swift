@@ -158,6 +158,10 @@ actor ScribeProviderTransactionMutex {
     private var locked = false
     private var waiters: [Waiter] = []
 
+    #if DEBUG
+    var waitingCount: Int { waiters.count }
+    #endif
+
     func lock() async throws {
         try Task.checkCancellation()
         if !locked { locked = true; return }
@@ -239,11 +243,13 @@ actor ScribeProviderV2ConnectionManager {
         currentAttempt = attempt
         defer { if currentAttempt == attempt { currentAttempt = nil } }
         guard candidate.kind == .openAIDirect || candidate.kind == .openRouter,
-              proof.matches(candidate, setupRevision: setupRevision),
-              await attemptFence(), currentAttempt == attempt, !Task.isCancelled,
-              await consumeProof() else {
+              proof.matches(candidate, setupRevision: setupRevision) else {
             throw ScribeProviderConnectionError.validationFailed
         }
+        try await checkAttempt(attempt, fence: attemptFence)
+        let consumed = await consumeProof()
+        try Task.checkCancellation()
+        guard consumed else { throw ScribeProviderConnectionError.validationFailed }
         return try await connectCore(
             attempt: attempt,
             candidate: candidate,
@@ -275,6 +281,20 @@ actor ScribeProviderV2ConnectionManager {
         )
     }
 
+    /// A superseded screen and a cancelled task have different recovery
+    /// semantics. The caller can cancel while the setup owner is suspended.
+    /// Check on both sides and keep the final ownership check on this actor.
+    private func checkAttempt(
+        _ attempt: UUID, fence: @Sendable () async -> Bool
+    ) async throws {
+        try Task.checkCancellation()
+        let permitted = await fence()
+        try Task.checkCancellation()
+        guard permitted, currentAttempt == attempt else {
+            throw ScribeProviderConnectionError.staleAttempt
+        }
+    }
+
     private func connectCore(
         attempt: UUID,
         candidate: ScribeProviderConnectionCandidate,
@@ -285,27 +305,20 @@ actor ScribeProviderV2ConnectionManager {
         guard inheritedAccessibilityAccepted else {
             throw ScribeProviderConnectionError.securityDecisionRequired
         }
-        guard await consentAuthority.verify(candidate.consentReceipt),
-              candidate.hasValidMaterialConsent else {
+        let authorized = await consentAuthority.verify(candidate.consentReceipt)
+        try Task.checkCancellation()
+        guard authorized, candidate.hasValidMaterialConsent else {
             throw ScribeProviderConnectionError.consentRequired
         }
-        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-            throw ScribeProviderConnectionError.staleAttempt
-        }
+        try await checkAttempt(attempt, fence: attemptFence)
         let expectedLibrary = libraryStore.load()
         if case .rejected = expectedLibrary { throw ScribeProviderConnectionError.retainedStoreUnreadable }
         if let validate { try await validate(candidate, credential) }
-        try Task.checkCancellation()
-        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-            throw ScribeProviderConnectionError.staleAttempt
-        }
+        try await checkAttempt(attempt, fence: attemptFence)
 
         try await mutex.lock()
         do {
-            try Task.checkCancellation()
-            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-                throw ScribeProviderConnectionError.staleAttempt
-            }
+            try await checkAttempt(attempt, fence: attemptFence)
             guard libraryStore.load() == expectedLibrary else { throw ScribeProviderConnectionError.staleAttempt }
             let result = try await commitLocked(
                 attempt: attempt,
@@ -332,23 +345,15 @@ actor ScribeProviderV2ConnectionManager {
         credential: String,
         attemptFence: @escaping @Sendable () async -> Bool
     ) async throws -> ScribeProviderLibraryConfiguration {
-        try Task.checkCancellation()
-        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-            throw ScribeProviderConnectionError.staleAttempt
-        }
+        try await checkAttempt(attempt, fence: attemptFence)
         guard case .available = await reconciler.protectedReferences() else {
             throw ScribeProviderConnectionError.retainedStoreUnreadable
         }
-        guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-            throw ScribeProviderConnectionError.staleAttempt
-        }
+        try await checkAttempt(attempt, fence: attemptFence)
         _ = try ScribeValidationBudget.remaining()
         let staged = try await vault.stageCandidate(credential)
         do {
-            try Task.checkCancellation()
-            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-                throw ScribeProviderConnectionError.staleAttempt
-            }
+            try await checkAttempt(attempt, fence: attemptFence)
             let previous: ScribeProviderLibrary
             switch libraryStore.load() {
             case .absent: previous = ScribeProviderLibrary(revision: 0, configurations: [], activeConfigurationID: nil)
@@ -366,10 +371,7 @@ actor ScribeProviderV2ConnectionManager {
                 configurations: replaced + [connected],
                 activeConfigurationID: connected.id
             )
-            try Task.checkCancellation()
-            guard await attemptFence(), currentAttempt == attempt, !Task.isCancelled else {
-                throw ScribeProviderConnectionError.staleAttempt
-            }
+            try await checkAttempt(attempt, fence: attemptFence)
             // Re-read after the final suspension. A validation result cannot
             // overwrite a different saved configuration.
             switch libraryStore.load() {

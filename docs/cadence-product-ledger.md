@@ -377,3 +377,9 @@ Prepare a short local sentence only for a fully constrained day edit. One author
 **071, 121–125, 128.** The History detail container displaced the identifiers for Back and Copy. The provider setup fixture used the unpinned window width. Some navigation assertions searched the descendants of a text node rather than its own value.
 
 Group History controls as separate accessibility children, pass stable identifiers through the provider buttons, and share the same Debug-only layout width for setup and settings. Use the actual provider state to test Set up versus Replace. An independent Accessibility client launched the signed Debug fixture and exercised two History details with six correctly distinct controls, four setup choices, disclosure before credentials, dismissal, active provider management and adaptation. The full XCTest rerun and a human VoiceOver review remain separate.
+
+## Review 51
+
+**005, 006, 038, 130.** A full run caught a cancelled provider connection surfacing as a stale setup attempt. The original test yielded once, so it could cancel during validation without ever reaching the mutex.
+
+Distinguish task cancellation from changed setup ownership on each side of the asynchronous check. Preserve publication for a save that already committed. Exercise cancellation inside the ownership check, and require the queued case to reach the lock before cancellation. All 44 targeted tests passed across five suites. No remote provider request was used.
