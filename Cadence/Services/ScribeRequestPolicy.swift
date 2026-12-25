@@ -1397,7 +1397,7 @@ struct ScribeSpokenCorrections {
     // Review only. A missing match can mean an intentional omission or a
     // paraphrase. Never use this heuristic to authorize or reject a draft.
     enum FactReviewReason: Equatable, Sendable {
-        case firmerWording, noClearMatch
+        case firmerWording, unclearSubject, noClearMatch
     }
 
     private struct ReviewClause {
@@ -1410,7 +1410,9 @@ struct ScribeSpokenCorrections {
         "that", "this", "with", "from", "they", "them", "have", "will", "would", "should",
         "could", "might", "possibly", "perhaps", "tentative", "tentatively", "possible",
         "estimated", "estimate", "provisional", "provisionally", "potentially", "unconfirmed",
-        "about", "still", "their", "your", "ours", "there", "been", "were", "only", "also"
+        "about", "still", "their", "your", "ours", "there", "been", "were", "only", "also",
+        "planned", "planning", "scheduled", "start", "starts", "starting", "happen", "happens",
+        "likely", "maybe", "approximately", "around", "currently", "remain", "remains"
     ]
 
     private static func reviewClauses(_ text: String) -> [ReviewClause] {
@@ -1429,17 +1431,28 @@ struct ScribeSpokenCorrections {
             start = NSMaxRange(boundary)
             guard span.length > 0 else { continue }
             var keys = Set<String>()
+            var words = Set<String>()
+            var cursor = span.location
+            func collectWords(before end: Int) {
+                guard end > cursor else { return }
+                let chunk = source.substring(with: NSRange(location: cursor, length: end - cursor))
+                for word in chunk.lowercased().split(whereSeparator: { !$0.isLetter }) where word.count >= 4 {
+                    words.insert(String(word))
+                }
+            }
             while index < figures.count, NSMaxRange(figures[index].range) <= start {
                 let value = figures[index]
                 keys.insert(value.family + "|" + value.comparisonKey)
+                // The day or price unit cannot also be the subject match.
+                collectWords(before: value.range.location)
+                cursor = NSMaxRange(value.range)
                 index += 1
             }
-            let words = source.substring(with: span).lowercased().split { !$0.isLetter }
-                .filter { $0.count >= 4 }.map(String.init)
+            collectWords(before: NSMaxRange(span))
             clauses.append(ReviewClause(
                 tentative: tentative.firstMatch(in: text, range: span) != nil
                     && revokedTentative.firstMatch(in: text, range: span) == nil,
-                figures: keys, words: Set(words).subtracting(reviewFillers)
+                figures: keys, words: words.subtracting(reviewFillers)
             ))
         }
         return clauses
@@ -1467,11 +1480,16 @@ struct ScribeSpokenCorrections {
         for (index, claims) in pending.enumerated() {
             for claim in claims {
                 var qualified = false
+                var unclearSubject = false
                 if let key = claim.figures.first {
                     // A match needs all recognized terms in the same clause.
                     for offset in byFigure[key] ?? [] {
                         let clause = clauses[offset]
                         guard claim.figures.isSubset(of: clause.figures) else { continue }
+                        if !claim.words.isEmpty && claim.words.isDisjoint(with: clause.words) {
+                            unclearSubject = true
+                            continue
+                        }
                         if !clause.tentative {
                             reasons[index] = .firmerWording
                             break
@@ -1484,7 +1502,10 @@ struct ScribeSpokenCorrections {
                     qualified = !claim.words.isDisjoint(with: qualifiedWords)
                 }
                 if reasons[index] == .firmerWording { break }
-                if !qualified { reasons[index] = .noClearMatch }
+                if !qualified {
+                    if unclearSubject { reasons[index] = .unclearSubject }
+                    else if reasons[index] == nil { reasons[index] = .noClearMatch }
+                }
             }
         }
         return reasons

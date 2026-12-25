@@ -204,9 +204,11 @@ struct ScribeSessionFactsInspector: View {
                                     .accessibilityIdentifier(identifier + "-expiry-\(index)")
                             }
                             if let reason = source.factReviewReasons[index] {
-                                let cue = reason == .firmerWording
-                                    ? "The draft may sound more certain. Check the wording."
-                                    : "Couldn’t match this tentative detail. It may be omitted or rephrased."
+                                let cue: String = switch reason {
+                                case .firmerWording: "The draft may sound more certain. Check the wording."
+                                case .unclearSubject: "A value matches, but it may refer to a different subject. Check what it describes."
+                                case .noClearMatch: "Couldn’t match this tentative detail. It may be omitted or rephrased."
+                                }
                                 Label(cue, systemImage: "exclamationmark.triangle")
                                     .font(.caption.weight(.medium))
                                     .fixedSize(horizontal: false, vertical: true)
