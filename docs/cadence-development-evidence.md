@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `e894df66` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `bf22fd41` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -82,6 +82,11 @@ Development resumed on main at `1a60cbe4`. The candidate through `e894df66` has 
 | `2d60b496` | Meeting copy and export recheck the reviewed source and report the outcome in the editor. | Observe changes during clipboard staging and panel presentation, cancellation and failed writes. |
 | `0fbf23d7` | Recognized conditions stay with a preceding claim when a new marker follows. Owner syntax comes from the marked line. | Compare the wording with the original and check mistaken attribution and omitted conditions. |
 | `e894df66` | Compact reports quote source text literally and include line references. Email subjects flatten line breaks. | Inspect Markdown rendering, accessibility and exact draft content. |
+| `51cfddd9` | Temporary recovery checks the reviewed suffix and stopping point before copying. | Inspect changed offsets, expiry, invisible whitespace and stale confirmation. |
+| `4c5ee300` | The poster retains a known stopping point while waiting between batches. | Interrupt at the permission checks and during an event. Compare exact editor contents. |
+| `e0c50b94` | Retire keyboard sessions and Carbon registrations when the review changes. | Queue Copy, Escape and Return across successive drafts and a transition into failure. |
+| `d9d5342f` | Failed copy and uncertain delivery keep Compose open during outside clicks. | Check actual pasteboard contents, late clicks, message visibility and draft retention. |
+| `bf22fd41` | Visible notch actions check the rendered revision. | Compare queued and current actions across Undo, duplicate text and a replacement request. |
 
 The [32-item ledger](cadence-product-ledger.md) distinguishes source changes from observations that still need authorization. None of these revisions was built or run in this review.
 

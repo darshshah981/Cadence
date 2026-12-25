@@ -1,8 +1,10 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `e894df66` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `bf22fd41` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## Changes since the source audit
+
+- Temporary recovery checks the displayed boundary before copying. Compose retires stale shortcut registrations, checks the rendered review revision and keeps uncertain drafts open after copying. Editor delivery still requires independent readback.
 
 - Current local recaps map claims to original lines. Duplicate transcript IDs prevent attribution. Recognized continuations remain within one source block. Compact Markdown reports include line references. Copy and export compare the current note with the reviewed snapshot. These checks do not establish speaker identity, word timing or successful delivery.
 

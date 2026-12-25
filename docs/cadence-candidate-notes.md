@@ -1,8 +1,10 @@
 # Cadence candidate notes
 
-**Unreleased source through e894df66.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through bf22fd41.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+- Compose preserves the full draft when you check the editor after copying an unsent ending. Copy feedback distinguishes the ending from the full text. A failure no longer enables dismissal on the next outside click.
 
 - Expand a current meeting recap to read the lines behind a decision, action or question. The editor warns when the note changes during sharing. Decision logs and action plans include line references and keep pasted Markdown literal.
 

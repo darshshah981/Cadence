@@ -6,7 +6,7 @@
 
 ## Current open work
 
-The original audit covers revision 8d0272f4. GitHub main includes the 23 follow-up commits through [3bc38685](https://github.com/darshshah981/Cadence/commit/3bc38685cb57c6176c7d3bd7f2d30eb53ad67495). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `e894df66`.
+The original audit covers revision 8d0272f4. GitHub main includes the 23 follow-up commits through [3bc38685](https://github.com/darshshah981/Cadence/commit/3bc38685cb57c6176c7d3bd7f2d30eb53ad67495). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `bf22fd41`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -111,6 +111,10 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 [Review 12](../../cadence-product-ledger.md#twelfth-review) covers items 038, 062, 067, 072, 108 and 124. Temporary copy now requires the same reviewed stopping point and text. Check a changed stopping point, expiry during copy, whitespace and feedback in the signed app when authorized. The actual editor contents remain unknown until independently read back.
 
 [Review 13](../../cadence-product-ledger.md#thirteenth-review) covers the shared Dictation and Compose event poster. It retains a stopping point across permission and cancellation checks between batches, then drops that guarantee before posting. Items 038, 062, 067, 070 and 072 still require interruption and readback evidence.
+
+### Compose review through bf22fd41
+
+[Reviews 14–16](../../cadence-product-ledger.md#fourteenth-review) cover 038, 051, 062, 067, 072, 077, 108 and 123. Shortcut registrations and visible actions are bound to their review. An error or a copy after uncertain delivery keeps the full draft available while the user checks the editor. Verify keyboard and pointer events across draft replacement, outside clicks after a failed copy and actual focus in both documents. All acceptance items remain open for these reviews.
 
 ## Astra handoff
 
