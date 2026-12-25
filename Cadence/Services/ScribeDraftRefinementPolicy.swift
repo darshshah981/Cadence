@@ -153,6 +153,9 @@ enum ScribeDraftRefinementPolicy {
             + "\n\nMessage to edit:\n" + request.baseDraft
             + "\n\nEdited message:"
         let voice = ScribeWritingDirectionParser.parse(request.token.instruction.utterance).request.writingDirections
+        for case let .bullets(count) in voice {
+            system += "\n" + ScribeWritingDirection.bullets(count: count).instruction
+        }
         let saved = ComposePreferenceResolver.globalInstructions(request.writingDefaults, currentVoice: voice)
         return ProviderSafeScribeInput(systemMessage: system + (saved.isEmpty ? "" : "\nWriting defaults:\n" + saved), userMessage: user)
     }
@@ -256,6 +259,8 @@ enum ScribeDraftRefinementPolicy {
             spokenRequest: request.baseDraft + "\n" + request.token.instruction.utterance,
             literalMutationAuthorization: request.token.instruction.utterance
         )
+        let directions = ScribeWritingDirectionParser.parse(request.token.instruction.utterance).request.writingDirections
+        try ScribeRequestPolicy.validateBulletShape(output, directions: directions)
         // A literal can be byte-perfect while the message around it disappears.
         // Reject only near-bare-literal outputs from a substantive source; the
         // accepted prior draft remains available when a local model does this.

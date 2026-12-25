@@ -2915,13 +2915,17 @@ final class ScribeCoordinator {
                         )
                     } ?? normalized
                     validatedText = try ComposeContextCompiler.validateOutput(effective, for: selectedCompilation)
+                    let directions = ScribeWritingDirectionParser.parse(
+                        request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
+                    ).request.writingDirections
+                    try ScribeRequestPolicy.validateBulletShape(validatedText, directions: directions)
                 } else {
                     validatedText = try ScribeRequestPolicy.validateOutput(
                         result.text, requiredLiterals: requiredLiterals,
                         spokenRequest: request.spokenTranscript, literalMutationAuthorization: request.spokenTranscript
                     )
                     if tentativeBinding?.accepts(validatedText) == false {
-                        throw ScribeProviderError.invalidResult
+                        throw ScribeSpokenCorrections.Mismatch()
                     }
                     if requiresTentativeDay, !ScribeSpokenCorrections.retainsTentativeDay(in: validatedText) {
                         throw ScribeSpokenCorrections.Mismatch()
