@@ -611,3 +611,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **018, 105, 132.** A provider delay accepted signed integers and the privacy page misstated the first authenticated request. Context needed separate checks for pixels, local recognition, storage and transfer.
 
 [The boundary checks](cadence-verification.md#item-105) observed a single synthetic window, actual Vision extraction and every permitted cloud payload. The corrected delay syntax passed. Request expiry remains distinct from the parser.
+
+## Review 90
+
+**013, 018, 019.** Invalidating a provider left its old delay timer active. A stale review could offer Retry after the account was gone.
+
+[Native checks](cadence-verification.md#item-013) verified cancellation, fresh retry authority, byte-stable correction repair, protected deletion and failed reopening without key creation. Machine sleep remains outstanding.

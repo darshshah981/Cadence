@@ -158,11 +158,15 @@ final class ScribeCoordinator {
     var onProviderRetryAvailable: (() -> Void)?
     private var retryWake: Task<Void, Never>?
     private(set) var providerRetryDeadline: ContinuousClock.Instant?
+    private func cancelProviderRetryWake() {
+        retryWake?.cancel()
+        retryWake = nil
+        providerRetryDeadline = nil
+    }
+
     private(set) var providerFailure: ScribeProviderFailure? {
         didSet {
-            retryWake?.cancel()
-            retryWake = nil
-            providerRetryDeadline = nil
+            cancelProviderRetryWake()
             guard let providerFailure, providerFailure.retryDisposition == .manualAfterWait,
                   let delay = providerFailure.retryAfterSeconds, delay > 0 else { return }
             let deadline = ContinuousClock.now.advanced(by: .seconds(min(delay, 86_400)))
@@ -187,6 +191,7 @@ final class ScribeCoordinator {
     private(set) var resolvedGuidance: ResolvedScribeGuidance?
     private(set) var exactLiterals: [ScribeExactLiteral] = []
     var canRetryGeneration: Bool {
+        guard activeProviderAction != nil else { return false }
         // Regenerating from the initial speech starts a new revision store.
         // Preserve both sides of Undo, even after returning to version one.
         if let session = draftRevisionSession {
@@ -742,6 +747,9 @@ final class ScribeCoordinator {
     }
 
     func invalidateProviderWork() {
+        // A saved account may disappear while a delayed retry is pending.
+        // Nothing from that account may re-enable a control in the next one.
+        cancelProviderRetryWake()
         if let actionID = activeRequestID { selectedTextAccessRevoked(actionID: actionID) }
         selectedTextContext?.clear(actionID: nil)
         sessionMemoryContext?.clear(actionID: activeRequestID)

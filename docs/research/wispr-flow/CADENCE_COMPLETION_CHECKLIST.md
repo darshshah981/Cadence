@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**150 of 254 checked. 104 remain open.** Of the original 169, 65 now have direct evidence for the stated criterion.
+**152 of 254 checked. 102 remain open.** Of the original 169, 67 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 42 | 19 | 0 | **61** |
+| Product behavior | 40 | 19 | 0 | **59** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 45 | 38 | 21 | **104** |
+| **Total** | 43 | 38 | 21 | **102** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -238,6 +238,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **018, 105, 132** — [A pinned-window capture and four provider routes](../../cadence-verification.md#item-105) passed independently. The provider delay parser also rejected the two malformed headers that had previously passed.
 
+- **013, 018, 019** — [Maintenance and retry evidence](../../cadence-verification.md#item-013) covers denied keys, removal with Compose off, interrupted repairs and a stale Retry fix. Real sleep remains open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -327,7 +329,7 @@ The six source and project commits above follow the published five. Full feature
 - [x] Reconcile the historical U1–U18 roadmap with [current entry points and gaps](../../compose-current-status.md#current-source-and-remaining-roadmap-gaps). Installed behavior remains unverified.
 - [ ] <a name="task-011"></a>**[011 · Implemented but unverified](../../cadence-source-audit.md#item-011)** · product — Once authorized, exercise a standalone command with a populated clipboard, a nonempty selection, an unavailable field and a changed shortcut. Revoke Return and re-enable it during recording. Change field security while cursor progress is pending. Compare exact Unicode bytes and real modifier behavior in the original editor.
 - [x] <a name="task-012"></a>**[012 · Verified](../../cadence-verification.md#item-012)** · product — With disposable archives, cover unknown fields, duplicate IDs, external edits, failed writes, interrupted deletion and concurrent writers. Compare unsaved and filtered exports to the selected IDs, including original-only matches. Confirm stale save panels refuse to export.
-- [ ] <a name="task-013"></a>**[013 · Implemented but unverified](../../cadence-source-audit.md#item-013)** · product — On a disposable store, deny key access, interrupt maintenance and fail reopening after a committed deletion. Check the paused draft disappears, retry provisions nothing and Privacy removal works with Compose off.
+- [x] <a name="task-013"></a>**[013 · Verified](../../cadence-verification.md#item-013)** · product — On a disposable store, deny key access, interrupt maintenance and fail reopening after a committed deletion. Check the paused draft disappears, retry provisions nothing and Privacy removal works with Compose off.
 
 These six source commits follow the published seven. The 13-of-18 desktop result and separate partial TextEdit delivery are still unresolved. No new runtime evidence accompanies these changes.
 
@@ -355,7 +357,7 @@ All checkmarks above describe publication or source changes. The 13-of-18 deskto
 - [x] Trace the [prior refusal](../../../tools/ComposeDocumentMemoryProbe/README.md#development-observation-on-macos-2662-build-25g83) to the second arm of a paired comparison. The tentative pilot’s first response was accepted. The probe explicitly requested the second arm regardless of the first result.
 - [x] <a name="task-017"></a>**[017 · Verified](../../cadence-verification.md#item-017)** · product — Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
 - [ ] <a name="task-018"></a>**[018 · Implemented but unverified](../../cadence-source-audit.md#item-018)** · product — Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
-- [ ] <a name="task-019"></a>**[019 · Implemented but unverified](../../cadence-source-audit.md#item-019)** · product — Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
+- [x] <a name="task-019"></a>**[019 · Verified](../../cadence-verification.md#item-019)** · product — Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
 - [x] <a name="task-020"></a>**[020 · Verified](../../cadence-verification.md#item-020)** · product — Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
 
 The last desktop result remains 13 of 18 with a separate partial TextEdit write. No new runtime evidence accompanies this batch.

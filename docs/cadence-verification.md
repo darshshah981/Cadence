@@ -377,3 +377,15 @@ The consent, capture, compiler and review tests independently refused an unappro
 The setup and Settings disclosures matched the allowed content and exclusions. [Privacy documentation](privacy.md) incorrectly placed every first network request after Connect, despite the separate authenticated catalog search. It now describes discovery, eligibility, validation and optional normalized guidance. The documentation regression and four-route check both passed. Requests were inspected at the production transport handoff with fixture responses. No commercial provider received data.
 
 **018 · Partial verification.** The first header run exposed two malformed delays accepted by the integer parser, `+7` and `-0`. Only unsigned ASCII decimal seconds are now accepted on that path. Seconds, upper and lower bounds, HTTP dates, invalid calendar dates and malformed values passed after the change. The surrounding wait, revocation and wake behavior requires separate evidence.
+
+## Encrypted maintenance and interrupted corrections
+
+<a name="item-013"></a>
+<a name="item-019"></a>
+**013 · Maintenance and removal.** The app-hosted encrypted store ran 19 document and return scenarios. Three had an interrupted draft and injected access failures or a disabled feature. A denied deletion removed the paused draft and its menu handle, preserved the original record and failed a non-provisioning reopen. Denying the key read after the empty manifest committed surfaced one maintenance failure. With access restored a fresh runtime found no record. Explicit Privacy removal also worked with Compose disabled. No retry provisioned another key, inserted text or sent a second request. The maintenance suite exercised authorization loss between cycles. All fixtures used disposable directories and a controlled key backend.
+
+**019 · Interrupted correction.** A provider returned the rejected Tuesday draft, timed out on repair and suspended the manual retry. A second click made no additional request. The repair and retry used identical UTF-8 inputs and fresh request identities, retained Mira, the final Friday correction and the $650 ceiling, and omitted the rejected proposal. Stale review actions failed after editing and Undo. The companion source-exclusion case invalidated a pending retry without changing the previous draft's attribution.
+
+The native run recorded 237 passes and one opt-in skip. The separate signed relaunch passed from clean source at `04b89205` in two processes, including the 120-second expiry and offline preference checks for 097 and 111.
+
+**018 · Still open.** Deadline expiry wrongly published Retry after account invalidation even though it did not send. Cadence now cancels the timer and requires a current action. Seven delay outcomes passed, including a visible review, dismissal, replacement, revocation, literal recovery, quota and refusal. Only the current review became eligible, and none started a capture or a second request. Lifecycle callbacks ran in process. Actual machine sleep through the deadline is outstanding.

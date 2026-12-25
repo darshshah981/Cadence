@@ -469,6 +469,118 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func retryDelayUpdatesOnlyTheCurrentReviewAndNeverStartsAnAction() async throws {
+        enum End: CaseIterable { case leaveOpen, dismiss, changeAccount, revoke, useWords, quota, refused }
+        struct Before {
+            let count: Int
+            let state: ScribeSessionState
+            let review: String?
+        }
+        var observations = [(End, ScribeCoordinatorFixture, DelayedProviderFixture, Before, () -> (Int, Int))]()
+        for end in End.allCases {
+            let failure = ScribeProviderFailure(
+                phase: .generation, category: end == .quota ? .balanceRequired : end == .refused ? .providerRejected : .rateLimited,
+                retryDisposition: end == .refused ? .none : .manualAfterWait, retryAfterSeconds: 1
+            )
+            let provider = DelayedProviderFixture(failure: failure)
+            let fixture = ScribeCoordinatorFixture(provider: provider)
+            let control = fixture.coordinator
+            var updates = 0, events = 0
+            control.onProviderRetryAvailable = { updates += 1 }
+            control.onStateChange = { _ in events += 1 }
+            try await control.beginDirectDictation()
+            await control.finishRecording()
+            try #require(control.providerFailure == failure)
+            #expect(!control.canRetryGeneration)
+            await control.retryGeneration()
+            #expect(await provider.count == 1)
+            switch end {
+            case .dismiss: await control.dismissPanel()
+            case .changeAccount: control.invalidateProviderWork()
+            case .revoke: await control.cancel()
+            case .useWords: control.useLiteralTranscript()
+            default: break
+            }
+            control.hideMemoryNoticeOnSleep()
+            let prior = Before(count: events, state: control.state, review: control.reviewedResult?.text)
+            observations.append((end, fixture, provider, prior, { (updates, events) }))
+        }
+        try await Task.sleep(for: .milliseconds(1_250))
+        for (end, fixture, provider, before, counts) in observations {
+            let control = fixture.coordinator
+            control.refreshMemoryDeadlines()
+            let (updates, events) = counts()
+            #expect(updates == (end == .leaveOpen ? 1 : 0), "Unexpected retry notification for \(end)")
+            #expect(events == before.count && control.state == before.state)
+            #expect(control.reviewedResult?.text == before.review)
+            #expect(await provider.count == 1)
+            #expect(fixture.audio.startCount == 1 && fixture.arbiter.activeKind == nil)
+            #expect(fixture.context.insertedTexts.isEmpty)
+            #expect(control.canRetryGeneration == (end == .leaveOpen), "Unexpected retry authority for \(end)")
+            if end == .leaveOpen {
+                await control.retryGeneration()
+                #expect(await provider.count == 2)
+                #expect(control.reviewedResult?.text == "Retry by hand")
+            }
+            await control.cancel()
+        }
+    }
+
+    @Test
+    func interruptedCorrectionRepairAndDoubleRetryKeepOnlyTheFinalTerms() async throws {
+        let speech = "Tell Mira the call is Tuesday, actually Wednesday, sorry Friday. Spend at most $500, actually $650."
+        let provider = PausedCorrectionRepair()
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        let control = fixture.coordinator
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        try #require(control.failure == .spokenCorrectionMismatch)
+        let firstFailure = try #require(control.literalFailureGeneration)
+        await control.retryGeneration()
+        try #require(control.failure == .provider(.timedOut))
+        let secondFailure = try #require(control.literalFailureGeneration)
+        let retry = Task { await control.retryGeneration() }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while await !provider.waiting, ContinuousClock.now < deadline { await Task.yield() }
+        guard await provider.waiting else {
+            await provider.release()
+            await control.cancel()
+            Issue.record("The authorized repair never reached its provider")
+            return
+        }
+        await control.retryGeneration()
+        control.reviewFailedRecording(generation: firstFailure)
+        control.reviewFailedRecording(generation: secondFailure)
+        await provider.release()
+        await retry.value
+        let calls = await provider.requests
+        try #require(calls.count == 3)
+        #expect(calls[1].id == calls[2].id && calls[1].resultBinding != calls[2].resultBinding)
+        #expect(calls[1].input.systemMessage.utf8.elementsEqual(calls[2].input.systemMessage.utf8))
+        #expect(calls[1].input.userMessage.utf8.elementsEqual(calls[2].input.userMessage.utf8))
+        #expect(calls[1].input.preparedDraft == calls[2].input.preparedDraft)
+        let compiled = [calls[2].input.systemMessage, calls[2].input.userMessage,
+                        calls[2].input.preparedDraft ?? ""].joined(separator: "\n")
+        for value in ["Mira", "Friday", "at most $650"] { #expect(compiled.contains(value)) }
+        for stale in ["Tuesday", "Wednesday", "$500", "rejected-proposal"] { #expect(!compiled.contains(stale)) }
+        try #require(control.reviewedResult?.text == "Mira, the call is Friday. Spend at most $650.")
+        let original = try #require(control.editableDraft)
+        let initialCopy = try #require(control.prepareReviewedCopy())
+        try control.editReviewedDraft("Mira, Friday. Spend at most $650.", baseVersionID: original.id)
+        let edited = try #require(control.editableDraft)
+        #expect(!control.stillOwnsCopy(initialCopy))
+        let editedCopy = try #require(control.prepareReviewedCopy())
+        control.undoRefinement()
+        #expect(!control.stillOwnsCopy(editedCopy))
+        #expect(!control.authorizeDraftEdit(baseVersionID: edited.id))
+        control.reviewFailedRecording(generation: secondFailure)
+        #expect(control.reviewedResult?.text == original.text && control.literalTranscript == speech)
+        #expect(fixture.audio.startCount == 1 && fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.count == 3)
+        await control.cancel()
+    }
+
+    @Test
     func correctionRetryCompilesOnlyFinalTermsAndNeverReplaysRejectedText() async throws {
         let speech = "Tell Mira the call is Tuesday, actually Wednesday, sorry Friday. Spend at most $500, actually $650."
         let answer = "Mira, the call is Friday. Spend at most $650."
@@ -717,6 +829,7 @@ struct ScribeCoordinatorTests {
     enum ReturnScenario: CaseIterable {
         case uninterrupted, switched, memoryOnly, reviewHere, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
         case renamed, moved, savedAs, duplicate, replacedAtPath, unsaved, fileReadRevoked
+        case reopenDenied, eraseAfterRollback, eraseDenied
 
         var changesFileDuringGeneration: Bool {
             switch self {
@@ -806,6 +919,9 @@ struct ScribeCoordinatorTests {
         }
         var commands = interrupted ? [recover, request, recover] : [request]
         if scenario.changesFileDuringGeneration { commands = [request] }
+        if scenario == .reopenDenied || scenario == .eraseAfterRollback || scenario == .eraseDenied {
+            commands = ["Cadence, what do you remember for this document?"]
+        }
         if scenario == .documentForgotten {
             commands.insert("Cadence, forget saved facts for this document.", at: 2)
         }
@@ -829,17 +945,19 @@ struct ScribeCoordinatorTests {
         preferences.useFactsInLocalDrafts = true
         let now = Date.now
         let backend = DomainKeyBackend()
+        final class Access { var enabled = true }
+        let access = Access()
         func makeRuntime() throws -> ComposePersistentMemoryRuntime {
             try ComposePersistentMemoryRuntime(
                 consent: ComposePersistentMemoryConsentController(
-                    preferences: preferences, enabled: { true }, now: { now }
+                    preferences: preferences, enabled: { access.enabled }, now: { now }
                 ),
                 domainStore: ScribePersistentMemoryDomainStore(
                     directoryURL: directory.appendingPathComponent("Memory", isDirectory: true),
                     applicationBundleIdentifier: "com.example.CadenceTests"
                 ),
                 adapter: ScribeTextEditDocumentIdentityAdapter(reader: reader),
-                enabled: { true }, permissions: { .init(accessibility: reader.trusted, screenRecording: false) },
+                enabled: { access.enabled }, permissions: { .init(accessibility: reader.trusted, screenRecording: false) },
                 actionIsCurrent: { [weak coordinator] in coordinator?.activeRequestID == $0 },
                 targetIsCurrent: { _ in reader.focused }, now: { now.addingTimeInterval(reader.elapsed) },
                 onInvalidated: { [weak coordinator] in coordinator?.persistentMemoryDidInvalidate() },
@@ -878,6 +996,64 @@ struct ScribeCoordinatorTests {
             #expect(fixture.context.insertedTexts.isEmpty)
             reader.focused = true
             reader.trusted = true
+            if scenario == .reopenDenied || scenario == .eraseAfterRollback || scenario == .eraseDenied {
+                try #require(runtime.pausedDraft != nil && menuHandle != nil)
+                let provisions = backend.provisionAttempts
+                var unavailable = 0
+                runtime.onMaintenanceUnavailable = { unavailable += 1 }
+                if scenario == .eraseDenied {
+                    backend.denyReads(after: 0)
+                    #expect(throws: (any Error).self) { try runtime.forgetAll(authority: .confirmedByUser) }
+                    #expect(!runtime.isOpen && runtime.pausedDraft == nil && menuHandle == nil)
+                    #expect(throws: (any Error).self) { try runtime.openExisting() }
+                    backend.denyReads(after: nil)
+                    try #require(try runtime.openExisting())
+                } else {
+                    if scenario == .reopenDenied {
+                        // Forget reads once at preflight and once for the encrypted
+                        // transaction. Fail the next read in the first maintenance
+                        // cycle, after the empty manifest has been committed.
+                        backend.denyReads(after: 2)
+                    } else {
+                        access.enabled = false
+                        var disabled = preferences
+                        disabled.isEnabled = false
+                        runtime.updatePreferences(disabled)
+                        #expect(!runtime.isOpen)
+                    }
+                    try #require(try runtime.forgetAll(authority: .confirmedByUser))
+                    #expect(!runtime.isOpen && runtime.pausedDraft == nil && menuHandle == nil)
+                    if scenario == .reopenDenied {
+                        #expect(unavailable == 1 && runtime.maintenanceFailure == .unavailable)
+                        #expect(throws: (any Error).self) { try runtime.openExisting() }
+                        backend.denyReads(after: nil)
+                    } else {
+                        #expect(try !runtime.openExisting())
+                        access.enabled = true
+                    }
+                }
+                #expect(backend.provisionAttempts == provisions)
+                await coordinator.cancel()
+                let fresh = try makeRuntime()
+                try #require(try fresh.openExisting())
+                coordinator.installPersistentMemoryContext(fresh)
+                try await coordinator.beginDirectDictation(mode: .savedMemory)
+                await coordinator.finishRecording()
+                guard case let .memoryNotice(check) = coordinator.state else {
+                    Issue.record("Expected a fresh store inspection")
+                    return
+                }
+                if scenario == .eraseDenied {
+                    #expect(check.detail.contains(fact))
+                } else {
+                    #expect(check.detail == "Nothing is saved for this document.")
+                }
+                #expect(backend.provisionAttempts == provisions)
+                #expect(await provider.requests.count == 1)
+                #expect(fixture.context.insertedTexts.isEmpty)
+                await coordinator.cancel()
+                return
+            }
             if scenario.changesFileDuringGeneration {
                 await coordinator.cancel()
                 // The original document's fact must not be retrieved even
@@ -7113,6 +7289,40 @@ private actor PilotRepairProvider: ScribeProvider {
     }
 }
 #endif
+
+private actor DelayedProviderFixture: ScribeProvider {
+    nonisolated let capabilities = ScribeProviderCapabilities.mock
+    private let failure: ScribeProviderFailure
+    private(set) var count = 0
+    init(failure: ScribeProviderFailure) { self.failure = failure }
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        count += 1
+        if count == 1 { throw failure }
+        return .init(requestID: request.id, text: "Retry by hand", binding: request.resultBinding)
+    }
+}
+
+private actor PausedCorrectionRepair: ScribeProvider {
+    nonisolated let capabilities = ScribeProviderCapabilities.mock
+    private(set) var requests = [ScribeProviderRequest]()
+    private var gate: CheckedContinuation<Void, Never>?
+    var waiting: Bool { gate != nil }
+    private var released = false
+    func release() { released = true; gate?.resume(); gate = nil }
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        requests.append(request)
+        switch requests.count {
+        case 1: return .init(requestID: request.id, text: "Mira, Tuesday. Spend at most $650. rejected-proposal.",
+                             binding: request.resultBinding)
+        case 2: throw ScribeProviderError.timedOut
+        case 3:
+            if !released { await withCheckedContinuation { gate = $0 } }
+            return .init(requestID: request.id, text: "Mira, the call is Friday. Spend at most $650.",
+                         binding: request.resultBinding)
+        default: throw ScribeProviderError.invalidResult
+        }
+    }
+}
 
 private actor RefinementSequenceProvider: ScribeProvider {
     nonisolated let capabilities = ScribeProviderCapabilities.mock

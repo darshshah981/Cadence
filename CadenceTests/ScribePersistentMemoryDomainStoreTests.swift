@@ -197,6 +197,10 @@ final class DomainKeyBackend: ScribePersistentMemorySecurityBackend, @unchecked 
     private let lock = NSLock()
     private var items: [String: Data] = [:]
     private var callCount = 0
+    private var readsBeforeDenial: Int?
+    private var creations = 0
+    var provisionAttempts: Int { lock.withLock { creations } }
+    func denyReads(after successfulReads: Int?) { lock.withLock { readsBeforeDenial = successfulReads } }
     var calls: Int { lock.withLock { callCount } }
     func simulateExternalKeyLoss() { lock.withLock { items.removeAll() } }
     private func identity(_ values: [String: Any]) -> String {
@@ -205,6 +209,10 @@ final class DomainKeyBackend: ScribePersistentMemorySecurityBackend, @unchecked 
     func copy(_ query: [String: Any]) -> ScribePersistentMemorySecurityDataResult {
         lock.withLock {
             callCount += 1
+            if let allowed = readsBeforeDenial {
+                guard allowed > 0 else { return .init(status: errSecInteractionNotAllowed, data: nil) }
+                readsBeforeDenial = allowed - 1
+            }
             let value = items[identity(query)]
             return .init(status: value == nil ? errSecItemNotFound : errSecSuccess, data: value)
         }
@@ -212,6 +220,7 @@ final class DomainKeyBackend: ScribePersistentMemorySecurityBackend, @unchecked 
     func add(_ attributes: [String: Any]) -> OSStatus {
         lock.withLock {
             callCount += 1
+            creations += 1
             let id = identity(attributes)
             guard items[id] == nil else { return errSecDuplicateItem }
             items[id] = attributes[kSecValueData as String] as? Data
@@ -222,6 +231,10 @@ final class DomainKeyBackend: ScribePersistentMemorySecurityBackend, @unchecked 
         lock.withLock { callCount += 1; items.removeValue(forKey: identity(query)); return errSecSuccess }
     }
     func randomKeyData() -> ScribePersistentMemorySecurityDataResult {
-        lock.withLock { callCount += 1; return .init(status: errSecSuccess, data: Data(repeating: 91, count: 32)) }
+        lock.withLock {
+            callCount += 1
+            creations += 1
+            return .init(status: errSecSuccess, data: Data(repeating: 91, count: 32))
+        }
     }
 }
