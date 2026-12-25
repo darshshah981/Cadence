@@ -1223,7 +1223,7 @@ final class ScribeCoordinator {
               let capture = activeCapture,
               let proposal = activePersistentMemoryProposal,
               proposal.token.id == id,
-              proposal.record.text == review.fact,
+              proposal.record.text.utf8.elementsEqual(review.fact.utf8),
               let memory = persistentMemoryContext else { return false }
         guard displayBudget?.expired() != true else {
             expireMemoryDisplay(requestID: review.requestID)

@@ -14,6 +14,9 @@ struct ScribePersistentMemoryRevisionToken: Equatable, Sendable {
     let storeIncarnation: UUID
     let revision: UInt64
     let scopeKey: ScribeConversationMemoryKey
+    // Local, transient identity of the authenticated file. An absent
+    // store is distinct from a saved empty store at the same revision.
+    var snapshotDigest: Data? = nil
 }
 
 struct ScribePersistentMemorySaveProposal: Equatable, Sendable {

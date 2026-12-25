@@ -31,6 +31,16 @@ Visible Save, correction, and forget actions must confirm the same proposal
 before the encrypted store changes. A forget proposal includes a revision token:
 a new save after review makes its confirmation stale and preserves the newer
 records. Cancellation or a stale action cannot save.
+
+The source also binds the review to a digest of the authenticated encrypted
+file. That digest stays with the current operation and is excluded from the
+stored manifest. A replacement with the same revision still requires a new
+review. Unknown fields in the outer file, manifest, record, origin or source
+details block editing. Writes compare the current encrypted file again
+before replacing it and check the bytes afterward. A failed readback means
+the outcome is uncertain. Inspect the saved facts before retrying. The
+check cannot guarantee disk durability or prevent another application from
+changing the file after the comparison.
 Another default-off setting permits relevant explicit saved facts in a local
 Apple Intelligence draft for the same verified document. The spoken request
 selects at most six facts within an 8,192-byte budget. A cloud destination

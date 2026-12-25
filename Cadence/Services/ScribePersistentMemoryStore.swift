@@ -20,7 +20,72 @@ final class ScribePersistentMemoryStore {
         var revision: UInt64
         var records: [ScribeSessionMemoryRecord]
         var supersededRecordIDs: Set<UUID>
+        var snapshotDigest: Data? = nil
+
+        private enum CodingKeys: String, CodingKey {
+            case schemaVersion, storeID, revision, records, supersededRecordIDs
+        }
     }
+
+    // Decode the known schema and inspect actual keys in the same decoder.
+    // Unknown fields are a downgrade boundary even if the version was not
+    // advanced. Never deserialize and then rewrite a partial projection.
+    private struct StoredField: CodingKey {
+        let stringValue: String
+        var intValue: Int? { nil }
+        init?(stringValue: String) { self.stringValue = stringValue }
+        init?(intValue: Int) { return nil }
+
+        static func inspect(_ decoder: Decoder, allowing fields: Set<String>) throws {
+            let keys = try decoder.container(keyedBy: Self.self).allKeys
+            guard keys.allSatisfy({ fields.contains($0.stringValue) }) else {
+                throw ScribePersistentMemoryError.unknownSchema
+            }
+        }
+    }
+
+    private struct StoredEnvelope: Decodable {
+        let value: ScribePersistentMemoryEnvelope
+
+        init(from decoder: Decoder) throws {
+            try StoredField.inspect(decoder, allowing: ["schemaVersion", "nonce", "ciphertext", "tag"])
+            value = try ScribePersistentMemoryEnvelope(from: decoder)
+        }
+    }
+
+    private struct StoredManifest: Decodable {
+        let value: Manifest
+        private enum Root: String, CodingKey { case records }
+        private enum Row: String, CodingKey { case origin, provenance }
+
+        init(from decoder: Decoder) throws {
+            try StoredField.inspect(decoder, allowing: ["schemaVersion", "storeID", "revision", "records", "supersededRecordIDs"])
+            let fields = try decoder.container(keyedBy: Root.self)
+            var rows = try fields.nestedUnkeyedContainer(forKey: .records)
+            while !rows.isAtEnd {
+                let row = try rows.superDecoder()
+                try StoredField.inspect(row, allowing: [
+                    "id", "scopeKey", "text", "topics", "provenance", "origin", "createdAt", "expiresAt", "supersedesRecordID"
+                ])
+                let record = try row.container(keyedBy: Row.self)
+                try StoredField.inspect(record.superDecoder(forKey: .origin), allowing: ["actionID", "captureID"])
+                let provenance = try record.nestedContainer(keyedBy: StoredField.self, forKey: .provenance)
+                guard provenance.allKeys.count == 1, let kind = provenance.allKeys.first else {
+                    throw ScribePersistentMemoryError.unknownSchema
+                }
+                let allowed: Set<String>
+                switch kind.stringValue {
+                case "explicitUser": allowed = ["statementID"]
+                case "observedSource": allowed = ["snapshotID", "category"]
+                case "chosenDraft": allowed = ["draftID", "selection", "derivedFrom"]
+                default: throw ScribePersistentMemoryError.unknownSchema
+                }
+                try StoredField.inspect(provenance.superDecoder(forKey: kind), allowing: allowed)
+            }
+            value = try Manifest(from: decoder)
+        }
+    }
+
     private struct Environment {
         let now: Date
         let policy: ScribeContextPolicySnapshot
@@ -115,6 +180,7 @@ final class ScribePersistentMemoryStore {
     ) throws {
         let environment = try currentEnvironment()
         guard let pending = pendingSaves.removeValue(forKey: proposal.token.id), pending.proposal == proposal,
+              pending.proposal.record.text.utf8.elementsEqual(proposal.record.text.utf8),
               pending.access == access, proposal.token.storeIncarnation == incarnation else {
             throw ScribePersistentMemoryError.staleToken
         }
@@ -188,7 +254,11 @@ final class ScribePersistentMemoryStore {
                                 authenticatedBytes: Data?) throws {
         let environment = try currentEnvironment()
         guard let lease = readLeases[result.token.id], lease.result == result, lease.access == access,
-              result.token.storeIncarnation == incarnation else { throw ScribePersistentMemoryError.staleToken }
+              result.token.storeIncarnation == incarnation,
+              zip(lease.result.records, result.records).allSatisfy({ $0.0.text.utf8.elementsEqual($0.1.text.utf8) }),
+              zip(lease.result.supersededLineage, result.supersededLineage).allSatisfy({
+                  $0.0.text.utf8.elementsEqual($0.1.text.utf8)
+              }) else { throw ScribePersistentMemoryError.staleToken }
         try validate(access)
         try revalidate(lease.authorization, environment)
         for record in result.records + result.supersededLineage {
@@ -364,11 +434,13 @@ final class ScribePersistentMemoryStore {
     }
 
     private func token(_ manifest: Manifest, scope: ScribeConversationMemoryKey) -> ScribePersistentMemoryRevisionToken {
-        .init(id: UUID(), storeID: manifest.storeID, storeIncarnation: incarnation, revision: manifest.revision, scopeKey: scope)
+        .init(id: UUID(), storeID: manifest.storeID, storeIncarnation: incarnation,
+              revision: manifest.revision, scopeKey: scope, snapshotDigest: manifest.snapshotDigest)
     }
 
     private func validate(_ token: ScribePersistentMemoryRevisionToken, against manifest: Manifest) throws {
-        guard token.storeIncarnation == incarnation, token.storeID == manifest.storeID, token.revision == manifest.revision else {
+        guard token.storeIncarnation == incarnation, token.storeID == manifest.storeID,
+              token.revision == manifest.revision, token.snapshotDigest == manifest.snapshotDigest else {
             throw ScribePersistentMemoryError.staleToken
         }
     }
@@ -398,20 +470,24 @@ final class ScribePersistentMemoryStore {
             return (.init(schemaVersion: Self.schema, storeID: emptyStoreID, revision: 0, records: [], supersededRecordIDs: []), key, nil)
         }
         let envelope: ScribePersistentMemoryEnvelope
-        do { envelope = try JSONDecoder().decode(ScribePersistentMemoryEnvelope.self, from: data) }
+        do { envelope = try JSONDecoder().decode(StoredEnvelope.self, from: data).value }
+        catch let error as ScribePersistentMemoryError { throw error }
         catch { throw ScribePersistentMemoryError.unreadable }
         guard envelope.schemaVersion == Self.schema else { throw ScribePersistentMemoryError.unknownSchema }
         guard envelope.nonce.count == 12, envelope.tag.count == 16,
               envelope.ciphertext.count <= limits.maximumPlaintextBytes else { throw ScribePersistentMemoryError.unreadable }
-        let manifest: Manifest
+        var manifest: Manifest
         do {
             let sealed = try AES.GCM.SealedBox(nonce: AES.GCM.Nonce(data: envelope.nonce), ciphertext: envelope.ciphertext, tag: envelope.tag)
             let plaintext = try AES.GCM.open(sealed, using: key, authenticating: Self.authenticatedHeader)
             guard plaintext.count <= limits.maximumPlaintextBytes else { throw ScribePersistentMemoryError.capacityExceeded }
-            manifest = try JSONDecoder().decode(Manifest.self, from: plaintext)
+            manifest = try JSONDecoder().decode(StoredManifest.self, from: plaintext).value
+        } catch let error as ScribePersistentMemoryError {
+            throw error
         } catch { throw ScribePersistentMemoryError.unreadable }
         guard manifest.schemaVersion == Self.schema else { throw ScribePersistentMemoryError.unknownSchema }
         try validateManifest(manifest)
+        manifest.snapshotDigest = Data(SHA256.hash(data: data))
         hasObservedFile = true
         return (manifest, key, data)
     }
@@ -488,8 +564,17 @@ final class ScribePersistentMemoryStore {
             ))
         } catch { throw ScribePersistentMemoryError.unreadable }
         guard encoded.count <= limits.maximumFileBytes else { throw ScribePersistentMemoryError.capacityExceeded }
+        // An external replacement can ignore our advisory lock. Recheck
+        // the exact snapshot after authorization callbacks and encryption.
+        let current = try files.read(at: url, maximumBytes: limits.maximumFileBytes)
+        guard current.map({ Data(SHA256.hash(data: $0)) }) == manifest.snapshotDigest else {
+            throw ScribePersistentMemoryError.staleToken
+        }
         try files.writeAtomically(encoded, to: url)
         hasObservedFile = true
+        guard try files.read(at: url, maximumBytes: limits.maximumFileBytes) == encoded else {
+            throw ScribePersistentMemoryError.ioFailure
+        }
     }
 
     private func validScopeKey(_ key: ScribeConversationMemoryKey) -> Bool {

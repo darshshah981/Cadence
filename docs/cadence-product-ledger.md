@@ -267,3 +267,9 @@ Full previews carry an in-memory hypothesis ID through caption editing and the o
 **038, 115, 117, 133–134.** Note identity previously relied on length, modification date, device and inode. Two cooperating writers could validate the same old version. Reload retained old write baselines. A completed first save was removed even if its final move failed.
 
 Reads check a single owner-only regular file with no additional links, compare the opened descriptor with its path on both sides of the read and track nanosecond change times. Save, restore, quarantine and delete share a nonblocking advisory lock. Reload rebuilds known revisions and a failed first move leaves the completed private stage available for recovery. Inventory checks include case variants of pending extensions. Added a deferred same-size, restored-date scenario. External programs can ignore the lock. Verify filesystem behavior, recovery and latency before accepting.
+
+## Review 33
+
+**038, 104, 108, 133–134.** A replacement encrypted file could retain the same store ID and revision between review and use. Ordinary Codable decoding could also drop an added nested field on the next mutation.
+
+The transient revision token includes the authenticated file digest. Saved-fact reads, confirmations and forget proposals reject a replaced snapshot. Text identity is byte-exact. The version-one decoder checks the envelope, manifest, record, origin and provenance fields. Mutation compares the current file immediately before replacement and checks the encrypted readback. No storage format or key migration is required. Added deferred examples for a replacement at the same revision and a nested addition. A readback failure can mean an uncertain commit. Storage durability, recovery, Keychain behavior, latency and backup deletion remain open.

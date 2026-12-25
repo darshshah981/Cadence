@@ -408,6 +408,45 @@ struct ScribePersistentMemoryStoreTests {
     }
 
     @Test
+    func sameRevisionReplacementRetiresLeasedFactsSaveAndForget() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let access = try fixture.access()
+        let store = fixture.makeStore()
+        try fixture.save(fixture.record(for: access), using: store, for: access)
+        let read = try store.read(for: access)
+        let proposal = try store.beginSave(fixture.record("New fact", for: access), for: access)
+        let replacement = try fixture.rewriteManifest(Data(contentsOf: fixture.url)) { _ in }
+        try replacement.write(to: fixture.url, options: .atomic)
+        #expect(throws: ScribePersistentMemoryError.staleToken) { try store.revalidateRead(read, for: access) }
+        #expect(throws: ScribePersistentMemoryError.staleToken) {
+            try store.completeSave(proposal, decision: .confirmedByUser, for: access)
+        }
+        #expect(throws: ScribePersistentMemoryError.staleToken) {
+            try store.forget(scopeKey: access.conversation.memoryKey, expectedRevision: read.token)
+        }
+        #expect(try Data(contentsOf: fixture.url) == replacement)
+    }
+
+    @Test
+    func authenticatedNewerNestedFieldsRemainUntouched() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let access = try fixture.access()
+        try fixture.save(fixture.record(for: access), using: fixture.makeStore(), for: access)
+        let replacement = try fixture.rewriteManifest(Data(contentsOf: fixture.url)) { manifest in
+            var records = manifest["records"] as! [[String: Any]]
+            var origin = records[0]["origin"] as! [String: Any]
+            origin["futureFlag"] = true
+            records[0]["origin"] = origin
+            manifest["records"] = records
+        }
+        try replacement.write(to: fixture.url, options: .atomic)
+        #expect(throws: ScribePersistentMemoryError.unknownSchema) { try fixture.makeStore().forgetAll() }
+        #expect(try Data(contentsOf: fixture.url) == replacement)
+    }
+
+    @Test
     func authenticatedInvalidManifestIsNotSilentlyAcceptedOrOverwritten() throws {
         let fixture = PersistentMemoryFixture()
         defer { fixture.removeFiles() }
