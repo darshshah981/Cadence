@@ -328,9 +328,7 @@ final class ScribeContextService: ScribeContextServing {
             processIdentifier: expectedProcessIdentifier,
             bundleIdentifier: expectedBundleIdentifier
         )
-        if raw != nil {
-            try validateCapability(for: applicationTarget)
-        }
+        try validateCapability(for: applicationTarget, allowNoneditable: raw == nil)
         let verificationToken = raw?.verificationToken
             ?? "application:\(captureID.uuidString)"
         let capture = ScribeContextSnapshot(
@@ -695,10 +693,12 @@ final class ScribeContextService: ScribeContextServing {
         }
     }
 
-    private func validateCapability(for capture: ApplicationTargetCapture) throws {
+    private func validateCapability(for capture: ApplicationTargetCapture, allowNoneditable: Bool = false) throws {
         switch targetCapability.assessFocusedElement(for: capture) {
         case .unknown(.accessibilityUnavailable):
             throw ScribeContextError.accessibilityDenied
+        case .unknown(.fieldVerificationFailed):
+            throw ScribeContextError.targetChanged
         case .editable, .unknown:
             // Unknown includes web editors such as Muse that expose an
             // AXButton with a cursor-text hint. It remains eligible for the
@@ -707,7 +707,7 @@ final class ScribeContextService: ScribeContextServing {
         case .notEditable(.secureTextRole):
             throw ScribeContextError.secureField
         case .notEditable:
-            throw ScribeContextError.unsupportedSelection
+            if !allowNoneditable { throw ScribeContextError.unsupportedSelection }
         }
     }
 
@@ -795,7 +795,7 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
 
     func readPinnedSnapshot() throws -> ScribeAccessibilityReadSnapshot {
         guard isTrusted else { throw ScribeContextError.accessibilityDenied }
-        guard let focusedElement = pinnedElement, let window = pinnedWindow else {
+        guard pinnedOwner?.isTerminated == false, let focusedElement = pinnedElement, let window = pinnedWindow else {
             throw ScribeContextError.noFocusedTarget
         }
         return try snapshot(

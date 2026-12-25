@@ -19,7 +19,7 @@ extension TextInsertionServing {
 
 /// Ephemeral AX identity and range metadata. Never reads editor values or selection text.
 enum DictationFieldInspection {
-    case secure
+    case secure, verificationFailed
     case unavailable
     case pinned(isCurrent: @MainActor () -> Bool, readRange: @MainActor () -> NSRange?)
 }
@@ -136,13 +136,18 @@ protocol DictationTargetCapabilityServing: AnyObject {
 
 extension DictationTargetCapabilityServing {
     func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
-        assessFocusedElement(for: capture).reason == .secureTextRole ? .secure : .unavailable
+        switch assessFocusedElement(for: capture).reason {
+        case .secureTextRole: return .secure
+        case .fieldVerificationFailed, .accessibilityUnavailable: return .verificationFailed
+        default: return .unavailable
+        }
     }
 }
 
 enum DictationTargetCapabilityReason: String, Equatable, Sendable {
     case accessibilityUnavailable
     case focusedElementUnavailable
+    case fieldVerificationFailed
     case roleUnavailable
     case selectedTextSettable
     case standardTextRole
@@ -173,7 +178,7 @@ enum DictationTargetCapabilityAssessment: Equatable, Sendable {
     // An unknown custom editor can retain its guarded backup route. Loss
     // of a previously known editing capability cannot silently enter it.
     func permitsContinuation(from initial: Self) -> Bool {
-        guard reason != .accessibilityUnavailable, !isDefinitelyNotEditable else { return false }
+        guard reason != .accessibilityUnavailable, reason != .fieldVerificationFailed, !isDefinitelyNotEditable else { return false }
         if case .unknown = self { return self == initial }
         return true
     }
@@ -259,27 +264,81 @@ enum DictationTargetCapabilityPolicy {
 
 @MainActor
 final class SystemDictationTargetCapabilityService: DictationTargetCapabilityServing {
-    // Keep the pre-recording path limited to non-content metadata. Only set timeouts
-    // on these local AX references, never on the system-wide object.
-    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
-        guard AXIsProcessTrusted() else { return .unavailable }
-        let app = AXUIElementCreateApplication(capture.process.processIdentifier)
-        guard AXUIElementSetMessagingTimeout(app, 0.01) == .success,
-              let field = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app) else { return .unavailable }
-        func secure(_ element: AXUIElement) -> Bool {
-            guard AXUIElementSetMessagingTimeout(element, 0.01) == .success else { return false }
-            return stringAttribute(kAXRoleAttribute as CFString, from: element) == "AXSecureTextField"
-                || stringAttribute(kAXSubroleAttribute as CFString, from: element) == "AXSecureTextField"
+    private struct FieldMetadata {
+        let app: AXUIElement
+        let field: AXUIElement
+        let role: String?
+        let subrole: String?
+        let ancestorRole: String?
+        let secure: Bool
+    }
+
+    private enum InspectionError: Error { case unavailable }
+
+    // An optional attribute may be absent in a custom editor. A timeout,
+    // malformed value or owner change is a failed check, even if another
+    // attribute would otherwise classify the field as editable.
+    private func metadata(_ name: CFString, on element: AXUIElement) throws -> CFTypeRef? {
+        var value: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, name, &value) {
+        case .attributeUnsupported, .noValue, .notImplemented: return nil
+        case .success:
+            guard let value else { throw InspectionError.unavailable }
+            return value
+        default: throw InspectionError.unavailable
         }
-        if secure(field) || elementAttribute("AXEditableAncestor" as CFString, from: field).map(secure) == true {
-            return .secure
-        }
+    }
+
+    private func verifiedField(for capture: ApplicationTargetCapture) throws -> FieldMetadata? {
+        guard AXIsProcessTrusted() else { throw InspectionError.unavailable }
         let pid = capture.process.processIdentifier
-        var owner: pid_t = 0
-        guard AXUIElementGetPid(field, &owner) == .success, owner == pid,
-              let window = elementAttribute(kAXWindowAttribute as CFString, from: field) else {
-            return .unavailable
+        let app = AXUIElementCreateApplication(pid)
+        guard AXUIElementSetMessagingTimeout(app, 0.025) == .success else { throw InspectionError.unavailable }
+        func element(_ name: CFString, on parent: AXUIElement) throws -> AXUIElement? {
+            guard let raw = try metadata(name, on: parent) else { return nil }
+            guard CFGetTypeID(raw) == AXUIElementGetTypeID() else { throw InspectionError.unavailable }
+            let item = unsafeDowncast(raw, to: AXUIElement.self)
+            var owner: pid_t = 0
+            guard AXUIElementGetPid(item, &owner) == .success, owner == pid,
+                  AXUIElementSetMessagingTimeout(item, 0.025) == .success else { throw InspectionError.unavailable }
+            return item
         }
+        func label(_ name: CFString, on item: AXUIElement) throws -> String? {
+            guard let raw = try metadata(name, on: item) else { return nil }
+            guard let string = raw as? String else { throw InspectionError.unavailable }
+            return string
+        }
+        guard let field = try element(kAXFocusedUIElementAttribute as CFString, on: app) else { return nil }
+        let role = try label(kAXRoleAttribute as CFString, on: field)
+        let subrole = try label(kAXSubroleAttribute as CFString, on: field)
+        var secure = role == "AXSecureTextField" || subrole == "AXSecureTextField"
+        var ancestorRole: String? = nil
+        if !secure, let ancestor = try element("AXEditableAncestor" as CFString, on: field) {
+            ancestorRole = try label(kAXRoleAttribute as CFString, on: ancestor)
+            let ancestorSubrole = try label(kAXSubroleAttribute as CFString, on: ancestor)
+            secure = ancestorRole == "AXSecureTextField" || ancestorSubrole == "AXSecureTextField"
+        }
+        return FieldMetadata(app: app, field: field, role: role, subrole: subrole,
+                             ancestorRole: ancestorRole, secure: secure)
+    }
+
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
+        let observed: FieldMetadata?
+        do { observed = try verifiedField(for: capture) }
+        catch { return .verificationFailed }
+        guard let observed else { return .unavailable }
+        guard !observed.secure else { return .secure }
+        let field = observed.field
+        let app = observed.app
+        let pid = capture.process.processIdentifier
+        let window: AXUIElement
+        do {
+            guard let raw = try metadata(kAXWindowAttribute as CFString, on: field) else { return .unavailable }
+            guard CFGetTypeID(raw) == AXUIElementGetTypeID() else { return .verificationFailed }
+            window = unsafeDowncast(raw, to: AXUIElement.self)
+            var owner: pid_t = 0
+            guard AXUIElementGetPid(window, &owner) == .success, owner == pid else { return .verificationFailed }
+        } catch { return .verificationFailed }
         return .pinned(isCurrent: { [weak self] in
             guard let self, AXIsProcessTrusted(),
                   let current = self.elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
@@ -312,23 +371,13 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
             return .unknown(.accessibilityUnavailable)
         }
 
-        let application = AXUIElementCreateApplication(capture.process.processIdentifier)
-        var owner: pid_t = 0
-        guard let focusedElement = elementAttribute(kAXFocusedUIElementAttribute as CFString, from: application),
-              AXUIElementGetPid(focusedElement, &owner) == .success,
-              owner == capture.process.processIdentifier else {
-            return .unknown(.focusedElementUnavailable)
-        }
-        let role = stringAttribute(kAXRoleAttribute as CFString, from: focusedElement)
-        let subrole = stringAttribute(kAXSubroleAttribute as CFString, from: focusedElement)
-        let editableAncestor = elementAttribute(
-            "AXEditableAncestor" as CFString,
-            from: focusedElement
-        )
-        let secureAncestor = editableAncestor.map {
-            stringAttribute(kAXRoleAttribute as CFString, from: $0) == "AXSecureTextField"
-                || stringAttribute(kAXSubroleAttribute as CFString, from: $0) == "AXSecureTextField"
-        } ?? false
+        let observed: FieldMetadata?
+        do { observed = try verifiedField(for: capture) }
+        catch { return .unknown(.fieldVerificationFailed) }
+        guard let observed else { return .unknown(.focusedElementUnavailable) }
+        guard !observed.secure else { return .notEditable(.secureTextRole) }
+        let focusedElement = observed.field
+        let role = observed.role
         return DictationTargetCapabilityPolicy.assess(
             FocusedTextElementCapability(
                 role: role,
@@ -336,12 +385,10 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
                     kAXSelectedTextAttribute as CFString,
                     on: focusedElement
                 ),
-                editableAncestorIsEditable: editableAncestor.flatMap {
-                    stringAttribute(kAXRoleAttribute as CFString, from: $0)
-                }.map { $0 != "AXSecureTextField" } ?? false,
+                editableAncestorIsEditable: observed.ancestorRole != nil,
                 hasTextCursorHint: role == "AXButton" && hasTextCursorHint(focusedElement),
-                subrole: subrole,
-                hasSecureEditableAncestor: secureAncestor
+                subrole: observed.subrole,
+                hasSecureEditableAncestor: false
             ),
             bundleIdentifier: capture.process.bundleIdentifier
         )
@@ -364,21 +411,6 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
             attribute,
             &settable
         ) == .success && settable.boolValue
-    }
-
-    private func stringAttribute(
-        _ attribute: CFString,
-        from element: AXUIElement
-    ) -> String? {
-        var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(
-            element,
-            attribute,
-            &value
-        ) == .success else {
-            return nil
-        }
-        return value as? String
     }
 
     private func elementAttribute(

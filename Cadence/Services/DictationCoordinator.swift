@@ -17,6 +17,7 @@ enum CadenceError: LocalizedError {
     case clipboardWriteFailed
     case clipboardChanged
     case secureDictationTarget
+    case fieldVerificationFailed
     case returnSkipped
     case insertionInterrupted
     case partialDictation
@@ -44,6 +45,8 @@ enum CadenceError: LocalizedError {
             return "Some text may be missing — check before pasting"
         case .returnSkipped:
             return "Return skipped — check the original field"
+        case .fieldVerificationFailed:
+            return "Couldn’t verify the field — focus it and try again"
         case .secureDictationTarget:
             return "Dictation stopped at a secure field"
         case .clipboardWriteFailed:
@@ -471,6 +474,7 @@ final class DictationCoordinator {
                 guard !stoppedDuringStartup else { return }
                 switch targetCapability.inspectField(for: targetCapture) {
                 case .secure: throw CadenceError.secureDictationTarget
+                case .verificationFailed: throw CadenceError.fieldVerificationFailed
                 case let .pinned(check, readRange):
                     pinnedFieldIsCurrent = check
                     selectionPin = DictationSelectionPin(readRange: readRange)
@@ -505,8 +509,10 @@ final class DictationCoordinator {
                     guard targetAuthority.matchesCurrent(capture.process) else {
                         throw ApplicationTargetAuthorityError.targetChanged
                     }
-                    if case .secure = targetCapability.inspectField(for: capture) {
-                        throw CadenceError.secureDictationTarget
+                    switch targetCapability.inspectField(for: capture) {
+                    case .secure: throw CadenceError.secureDictationTarget
+                    case .verificationFailed: throw CadenceError.fieldVerificationFailed
+                    case .pinned, .unavailable: break
                     }
                     guard pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
                         throw ApplicationTargetAuthorityError.targetChanged
@@ -777,6 +783,7 @@ final class DictationCoordinator {
                 )
                 // A secure field must never enter the noneditable clipboard fallback.
                 guard assessment.reason != .secureTextRole else { throw CadenceError.secureDictationTarget }
+                guard assessment.reason != .fieldVerificationFailed else { throw CadenceError.fieldVerificationFailed }
                 guard assessment.reason != .accessibilityUnavailable else {
                     throw CadenceError.accessibilityPermissionMissing
                 }
@@ -1445,6 +1452,7 @@ final class DictationCoordinator {
             raw == CadenceError.insertionInterrupted.localizedDescription ||
             raw == CadenceError.returnSkipped.localizedDescription ||
             raw == CadenceError.clipboardChanged.localizedDescription ||
+            raw == CadenceError.fieldVerificationFailed.localizedDescription ||
             raw == CadenceError.secureDictationTarget.localizedDescription { return raw }
         let message = raw.lowercased()
         if message.contains("whisper did not return any transcript text") ||
