@@ -11,7 +11,14 @@ private enum SyntheticFixture {
         "short": "SYNTHETIC alpha 314.",
         "unicode": "SYNTHETIC café 🌿 東京.",
         "multiline": "SYNTHETIC first line.\nSYNTHETIC second line.",
-        "partial-prefix": "S"
+        "partial-prefix": "S",
+        "batch-prefix": "SYNTHETIC alpha ",
+        "literal-shortcut": "To continue press enter",
+        "quoted": "She said “press enter”.",
+        "negated": "Do not press enter.",
+        "literal-command": "Press enter",
+        "literal-other": "Send now",
+        "space": " "
     ]
 
     static func summary(_ value: String, secure: Bool = false) -> [String: Any] {
@@ -51,6 +58,10 @@ private struct Command: Decodable {
 private final class CountingTextView: NSTextView {
     var returnCount = 0
 
+    var withholdRange = false
+    override func accessibilitySelectedTextRange() -> NSRange {
+        withholdRange ? NSRange(location: NSNotFound, length: 0) : super.accessibilitySelectedTextRange()
+    }
     override func keyDown(with event: NSEvent) {
         if event.keyCode == 36 || event.keyCode == 76 { returnCount += 1 }
         super.keyDown(with: event)
@@ -79,12 +90,26 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
     private var snapshotSequence = 0
     private var nativeButtonCount = 0
     private var nativeReturnCount = 0
+    private var nativeReturnModified = false
+    private var nativeTextModified = false
+    private var eventMonitor: Any?
     private var secureReturnCount = 0
     private var webGeneration = 0
 
     init(directory: URL) { self.directory = directory }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Track modifier presence only inside this synthetic process.
+        // Neither key codes nor event payloads are retained.
+        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            MainActor.assumeIsolated {
+                if !event.modifierFlags.intersection([.shift, .option, .command, .control]).isEmpty {
+                    if event.keyCode == 36 || event.keyCode == 76 { self?.nativeReturnModified = true }
+                    else { self?.nativeTextModified = true }
+                }
+            }
+            return event
+        }
         createWindow()
         timer = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pollCommand() }
@@ -206,6 +231,9 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
             secureField.stringValue = ""
             nativeEditor.string = ""
             nativeEditor.returnCount = 0
+            nativeEditor.withholdRange = false
+            nativeReturnModified = false
+            nativeTextModified = false
             nativeButtonCount = 0
             nativeReturnCount = 0
             secureReturnCount = 0
@@ -213,6 +241,22 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 self?.snapshot(command: command, status: error == nil ? "ok" : "web-error")
             }
         case "focus": focus(command)
+        case "select-fixture", "move-caret", "select-prefix", "withhold-range":
+            guard window?.firstResponder === nativeEditor else {
+                snapshot(command: command, status: "wrong-field")
+                return
+            }
+            if command.action == "select-fixture" { nativeEditor.string = SyntheticFixture.values["short"]! }
+            if command.action == "withhold-range" {
+                nativeEditor.withholdRange = true
+            } else {
+                let length = command.action == "move-caret" ? 0 : min(9, nativeEditor.string.utf16.count)
+                nativeEditor.setSelectedRange(NSRange(location: 0, length: length))
+            }
+            snapshot(command: command)
+        case "stall-accessibility":
+            // Acknowledge first. Only this fixture's main thread stops answering.
+            snapshot(command: command) { Thread.sleep(forTimeInterval: 0.55) }
         case "close-window":
             window?.close()
             snapshot(command: command)
@@ -295,6 +339,8 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
             "fields": fields,
             "nativeButtonActivationCount": nativeButtonCount,
             "nativeFieldReturnCount": nativeReturnCount,
+            "nativeReturnModified": nativeReturnModified,
+            "nativeTextModified": nativeTextModified,
             "nativeEditorReturnCount": nativeEditor.returnCount,
             "secureFieldReturnCount": secureReturnCount,
             "webReturnCounts": web?["returnCounts"] ?? [:],

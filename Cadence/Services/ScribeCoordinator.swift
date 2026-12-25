@@ -426,6 +426,7 @@ final class ScribeCoordinator {
     }
 
     private let audioCaptureService: AudioCaptureServing
+    private let recordingPermissions: (any DictationPermissionsServing)?
     private let transcriptionEngine: TranscriptionEngine
     private let providerActionResolver: @MainActor () async throws -> ScribeProviderActionSnapshot
     private let contextService: ScribeContextServing
@@ -528,6 +529,7 @@ final class ScribeCoordinator {
 
     init(
         audioCaptureService: AudioCaptureServing,
+        recordingPermissions: (any DictationPermissionsServing)? = nil,
         transcriptionEngine: TranscriptionEngine,
         provider: any ScribeProvider,
         providerResolver: (() throws -> any ScribeProvider)? = nil,
@@ -553,6 +555,7 @@ final class ScribeCoordinator {
         noSpeechFeedbackDuration: Duration = .milliseconds(1500)
     ) {
         self.audioCaptureService = audioCaptureService
+        self.recordingPermissions = recordingPermissions
         self.transcriptionEngine = transcriptionEngine
         if let providerActionResolver {
             self.providerActionResolver = providerActionResolver
@@ -826,6 +829,9 @@ final class ScribeCoordinator {
             guard beginGeneration == generation else { throw CancellationError() }
             try contextService.validateRecordingTarget(capture, allowingReviewFocus: false)
             try Task.checkCancellation()
+            if let message = recordingPermissions?.recordingPermissions().scribePermissionMessage {
+                throw ScribeRecordingPermissionChanged(message: message)
+            }
             var awaitingFirstFrame = true
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
                 guard let self, self.activeRequestID == requestID, self.generation == beginGeneration else { return }
@@ -873,7 +879,12 @@ final class ScribeCoordinator {
             guard beginGeneration == generation else { throw CancellationError() }
             clearContext()
             guard beginGeneration == generation, !Task.isCancelled else { throw CancellationError() }
-            if let error = error as? ScribeContextError {
+            if error is ScribeRecordingPermissionChanged {
+                // No transcript exists. Release the request and provider snapshot
+                // as well as the recording lease before presenting recovery.
+                clearContent()
+                state = .failed(requestID: requestID, error: .unavailable)
+            } else if let error = error as? ScribeContextError {
                 failure = .context(error)
                 state = .failed(requestID: requestID, error: .unavailable)
             } else if let error = error as? ScribeProviderFailure {
@@ -1942,6 +1953,11 @@ final class ScribeCoordinator {
             try Task.checkCancellation()
             try contextService.validateRecordingTarget(capture, allowingReviewFocus: activePersistentDraftFacts != nil)
             try Task.checkCancellation()
+            // Review can remain open after a permission change. Voice refinement
+            // follows the same microphone-only requirement as its initial gate.
+            if recordingPermissions?.recordingPermissions().microphoneGranted == false {
+                throw ScribeRecordingPermissionChanged(message: "Allow microphone access in Cadence settings to refine this draft.")
+            }
             let refinementID = action.id
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
                 guard let self, self.generation == expectedGeneration,

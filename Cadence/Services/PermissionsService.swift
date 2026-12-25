@@ -7,7 +7,16 @@ import IOKit.hidsystem
 @MainActor
 protocol DictationPermissionsServing: AnyObject {
     func snapshot() -> PermissionsSnapshot
+    func recordingPermissions() -> PermissionsSnapshot
     func requestMicrophoneAccess() async -> Bool
+}
+
+extension DictationPermissionsServing {
+    func recordingPermissions() -> PermissionsSnapshot { snapshot() }
+}
+
+struct ScribeRecordingPermissionChanged: Error, Equatable {
+    let message: String
 }
 
 @MainActor
@@ -33,6 +42,9 @@ final class PermissionsService: DictationPermissionsServing {
     func snapshot() -> PermissionsSnapshot {
         coreSnapshot(screenRecordingGranted: CGPreflightScreenCaptureAccess())
     }
+
+    // No screen-capture query or permission prompt at the audio boundary.
+    func recordingPermissions() -> PermissionsSnapshot { coreSnapshot(screenRecordingGranted: false) }
 
     func coreSnapshot(screenRecordingGranted: Bool) -> PermissionsSnapshot {
         PermissionsSnapshot(

@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**163 of 254 checked. 91 remain open.** Of the original 169, 78 now have direct evidence for the stated criterion.
+**167 of 254 checked. 87 remain open.** Of the original 169, 82 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 29 | 19 | 0 | **48** |
+| Product behavior | 25 | 19 | 0 | **44** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 32 | 38 | 21 | **91** |
+| **Total** | 28 | 38 | 21 | **87** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -248,6 +248,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **002** — [Fault recovery](../../cadence-verification.md#item-002) spans stopped startup, queue stalls, retained edits, interrupted exports and a disposable packaging rehearsal. Distribution approval stays separate.
 
+- **011, 025, 069, 074** — [Four signed editor runs and 390 native checks](../../cadence-verification.md#item-011) covered cursor loss, secure fields, Return, delayed startup and recovery. The app-menu and OS grant matrices remain open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -335,7 +337,7 @@ The six source and project commits above follow the published five. Full feature
 - [x] `fb5e2b40` — Recheck editor capability after caret waits, clear keyboard modifiers on Unicode events and retain only a flag for the last insertion.
 - [x] `54474210` and `5ce3d639` — Retire paused drafts on confirmed Forget all, distinguish deletion from reopening, and keep removal available in Privacy when Compose is disabled.
 - [x] Reconcile the historical U1–U18 roadmap with [current entry points and gaps](../../compose-current-status.md#current-source-and-remaining-roadmap-gaps). Installed behavior remains unverified.
-- [ ] <a name="task-011"></a>**[011 · Implemented but unverified](../../cadence-source-audit.md#item-011)** · product — Once authorized, exercise a standalone command with a populated clipboard, a nonempty selection, an unavailable field and a changed shortcut. Revoke Return and re-enable it during recording. Change field security while cursor progress is pending. Compare exact Unicode bytes and real modifier behavior in the original editor.
+- [x] <a name="task-011"></a>**[011 · Verified](../../cadence-verification.md#item-011)** · product — Once authorized, exercise a standalone command with a populated clipboard, a nonempty selection, an unavailable field and a changed shortcut. Revoke Return and re-enable it during recording. Change field security while cursor progress is pending. Compare exact Unicode bytes and real modifier behavior in the original editor.
 - [x] <a name="task-012"></a>**[012 · Verified](../../cadence-verification.md#item-012)** · product — With disposable archives, cover unknown fields, duplicate IDs, external edits, failed writes, interrupted deletion and concurrent writers. Compare unsaved and filtered exports to the selected IDs, including original-only matches. Confirm stale save panels refuse to export.
 - [x] <a name="task-013"></a>**[013 · Verified](../../cadence-verification.md#item-013)** · product — On a disposable store, deny key access, interrupt maintenance and fail reopening after a committed deletion. Check the paused draft disappears, retry provisions nothing and Privacy removal works with Compose off.
 
@@ -391,7 +393,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Stage clipboard items before clearing and check the change counter at handoff. Never retry over a newer owner (`472afc9f`).
 - [x] Recheck the live app and pinned field after speech startup. Limit explicit return to the original app instance. Remove forced window and field changes and unused global Undo and demo typing paths (`252ae51e`, `ca383d74`).
 - [x] Separate failed field checks from unsupported attributes. Recheck Compose and refinement destinations before microphone start and resample available cursor evidence before further typing and final acknowledgement (`bd66b973`, `ad47867e`).
-- [ ] <a name="task-025"></a>**[025 · Implemented but unverified](../../cadence-source-audit.md#item-025)** · product — After authorization, interrupt model loading with cancellation, permission loss, a secure field, another window, a relaunched host and a timed-out Accessibility reply. Include app-only captures, Cadence review focus and editors with missing ranges. Check microphone and lease cleanup.
+- [x] <a name="task-025"></a>**[025 · Verified](../../cadence-verification.md#item-025)** · product — After authorization, interrupt model loading with cancellation, permission loss, a secure field, another window, a relaunched host and a timed-out Accessibility reply. Include app-only captures, Cadence review focus and editors with missing ranges. Check microphone and lease cleanup.
 - [ ] <a name="task-026"></a>**[026 · Implemented but unverified](../../cadence-source-audit.md#item-026)** · product — Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
 - [ ] <a name="task-027"></a>**[027 · Partially implemented](../../cadence-source-audit.md#item-027)** · product — Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
 
@@ -509,12 +511,12 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-067"></a>**[067 · Verified](../../cadence-verification.md#item-067)** · product — Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
 - [x] <a name="task-068"></a>**[068 · Verified](../../cadence-verification.md#item-068)** · evidence — Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
 - [x] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
-- [ ] <a name="task-069"></a>**[069 · Implemented but unverified](../../cadence-source-audit.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
+- [x] <a name="task-069"></a>**[069 · Verified](../../cadence-verification.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
 - [x] <a name="task-070"></a>**[070 · Verified](../../cadence-verification.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
 - [x] <a name="task-071"></a>**[071 · Verified](../../cadence-verification.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
 - [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
 - [x] <a name="task-073"></a>**[073 · Verified](../../cadence-verification.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
-- [ ] <a name="task-074"></a>**[074 · Implemented but unverified](../../cadence-source-audit.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
+- [x] <a name="task-074"></a>**[074 · Verified](../../cadence-verification.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
 - [x] <a name="task-075"></a>**[075 · Verified](../../cadence-verification.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
 - [ ] <a name="task-076"></a>**[076 · Not started](../../cadence-source-audit.md#item-076)** · evidence — Run the larger reliability study in section 10 only after these defects are resolved.
 

@@ -3,8 +3,8 @@
 # The executable and synthetic host both remain local, temporary artifacts.
 set -euo pipefail
 
-if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" ) ]]; then
-  printf '%s\n' 'Usage: bash tools/ComposeTestHost/integration-cli-run.sh --check|--run' >&2
+if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" && "$1" != "--dictation" ) ]]; then
+  printf '%s\n' 'Usage: bash tools/ComposeTestHost/integration-cli-run.sh --check|--run|--dictation' >&2
   exit 2
 fi
 mode="$1"
@@ -39,6 +39,8 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   -Xlinker -rpath -Xlinker "$testing_frameworks" \
   "$source_dir/integration-cli-main.swift" \
+  "$source_dir/DictationDelivery.swift" \
+  "$repo_dir/CadenceTests/DictationFixtureServices.swift" \
   "$repo_dir/CadenceTests/ComposeInsertionIntegrationTests.swift" \
   "$app_macos/Cadence Debug.debug.dylib" \
   -o "$runner"
@@ -56,6 +58,19 @@ archive_dir="$repo_dir/Build/ComposeRoadmap/$(basename "$evidence_dir")"
 report_path="$evidence_dir/integration-report.json"
 ditto "$repo_dir/Build/ComposeTestHost/ComposeTestHost.app" "$evidence_dir/ComposeTestHost.app"
 ditto "$repo_dir/Build/ComposeTestHost/ComposeAlternateHost.app" "$evidence_dir/ComposeAlternateHost.app"
+
+if [[ "$mode" == "--dictation" ]]; then
+  CADENCE_DICTATION_DELIVERY=1 \
+  CADENCE_COMPOSE_INSERTION_REPORT="$report_path" \
+  CADENCE_COMPOSE_TEST_HOST_APP="$evidence_dir/ComposeTestHost.app" \
+  CADENCE_COMPOSE_TEST_HOST_RUN="$evidence_dir/host-control" \
+  "$runner" 2>&1 | tee "$evidence_dir/runner.log"
+  grep -q '^dictation_delivery=passed ' "$evidence_dir/runner.log"
+  mkdir -p "$archive_dir"
+  cp "$evidence_dir/runner.log" "$archive_dir/"
+  printf 'Evidence archived: %s\n' "$archive_dir"
+  exit 0
+fi
 
 set +e
 CADENCE_COMPOSE_INSERTION_INTEGRATION=1 \

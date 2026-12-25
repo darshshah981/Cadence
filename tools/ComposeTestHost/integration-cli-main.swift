@@ -25,6 +25,15 @@ struct ComposeInsertionCLIRunner {
             exit(4)
         }
 
+        if ProcessInfo.processInfo.environment["CADENCE_DICTATION_DELIVERY"] == "1" {
+            do {
+                try await ControlledDictationDelivery.run()
+                return
+            } catch {
+                print("dictation_delivery=failed reason=\(error)")
+                exit(1)
+            }
+        }
         await ComposeInsertionIntegrationTests().productionInsertionAgainstControlledSyntheticHost()
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: reportPath)),
               let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],

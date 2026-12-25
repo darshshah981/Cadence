@@ -6564,6 +6564,39 @@ struct ScribeCoordinatorTests {
         await coordinator.cancel()
     }
 
+    @Test(arguments: ["microphone", "accessibility", "inputMonitoring"])
+    func permissionLossWhileComposeLoadsStopsBeforeOpeningAudio(_ permission: String) async throws {
+        let engine = ControllableScribeEngine(suspendsStart: true)
+        let fixture = ScribeCoordinatorFixture(engine: engine)
+        let start = Task { try await fixture.coordinator.beginDirectDictation(mode: .wordsOnly) }
+        await engine.waitForStartCount(1)
+        fixture.permissions.microphoneGranted = permission != "microphone"
+        fixture.permissions.accessibilityGranted = permission != "accessibility"
+        fixture.permissions.inputMonitoringGranted = permission != "inputMonitoring"
+        await engine.resumeStart()
+        await #expect(throws: ScribeRecordingPermissionChanged.self) { try await start.value }
+        #expect(fixture.audio.startCount == 0 && fixture.arbiter.activeKind == nil)
+        #expect(fixture.coordinator.activeRequestID == nil)
+        #expect(fixture.context.clearedCaptureIDs.count == 1 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func permissionLossDuringRefinementRetainsThePreviouslyReviewedDraft() async throws {
+        let engine = RefinementSequenceEngine(texts: ["The preview is ready."], suspendsSecondStart: true)
+        let fixture = ScribeCoordinatorFixture(engine: engine)
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        let start = Task { try await fixture.coordinator.beginRefinement() }
+        await engine.waitUntilStartSuspended()
+        fixture.permissions.microphoneGranted = false
+        await engine.resumeStart()
+        await #expect(throws: ScribeRecordingPermissionChanged.self) { try await start.value }
+        #expect(fixture.coordinator.reviewedResult?.text == "Draft")
+        #expect(fixture.coordinator.canRefineReviewedDraft)
+        #expect(!fixture.audio.isCapturing && fixture.audio.startCount == 1)
+        #expect(fixture.arbiter.activeKind == nil && fixture.context.insertedTexts.isEmpty)
+    }
+
     @Test
     func cancelledStartupTaskStopsBeforeMicrophoneEvenWhenEngineIgnoresCancellation() async throws {
         let engine = ControllableScribeEngine(suspendsStart: true)
@@ -6904,6 +6937,7 @@ private final class ScribeCoordinatorFixture {
     let arbiter = VoiceSessionArbiter()
     let context: StubScribeContextService
     let audio = StubAudioCaptureService()
+    let permissions = DictationPermissionsFake()
     let engine: any TranscriptionEngine
     let coordinator: ScribeCoordinator
 
@@ -6938,6 +6972,7 @@ private final class ScribeCoordinatorFixture {
         self.engine = engine ?? StubScribeTranscriptionEngine(text: "Spoken request")
         coordinator = ScribeCoordinator(
             audioCaptureService: audio,
+            recordingPermissions: permissions,
             transcriptionEngine: self.engine,
             provider: provider ?? MockScribeProvider(responses: providerResponses),
             providerActionResolver: providerActionResolver,

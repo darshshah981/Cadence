@@ -286,6 +286,11 @@ enum DictationTargetCapabilityPolicy {
 
 @MainActor
 final class SystemDictationTargetCapabilityService: DictationTargetCapabilityServing {
+    private static let fieldReadTimeout: Float = 0.025
+    // A native editor can spend a frame or more processing a Unicode event.
+    // Bound each pinned read by the existing cursor acknowledgement window.
+    // A missing answer still stops the write. Never replay a posted batch.
+    private static let pinnedReadTimeout: Float = 0.080
     private struct FieldMetadata {
         let app: AXUIElement
         let field: AXUIElement
@@ -315,14 +320,14 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
         guard AXIsProcessTrusted() else { throw InspectionError.unavailable }
         let pid = capture.process.processIdentifier
         let app = AXUIElementCreateApplication(pid)
-        guard AXUIElementSetMessagingTimeout(app, 0.025) == .success else { throw InspectionError.unavailable }
+        guard AXUIElementSetMessagingTimeout(app, Self.fieldReadTimeout) == .success else { throw InspectionError.unavailable }
         func element(_ name: CFString, on parent: AXUIElement) throws -> AXUIElement? {
             guard let raw = try metadata(name, on: parent) else { return nil }
             guard CFGetTypeID(raw) == AXUIElementGetTypeID() else { throw InspectionError.unavailable }
             let item = unsafeDowncast(raw, to: AXUIElement.self)
             var owner: pid_t = 0
             guard AXUIElementGetPid(item, &owner) == .success, owner == pid,
-                  AXUIElementSetMessagingTimeout(item, 0.025) == .success else { throw InspectionError.unavailable }
+                  AXUIElementSetMessagingTimeout(item, Self.fieldReadTimeout) == .success else { throw InspectionError.unavailable }
             return item
         }
         func label(_ name: CFString, on item: AXUIElement) throws -> String? {
@@ -363,9 +368,10 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
         } catch { return .verificationFailed }
         return .pinned(isCurrent: { [weak self] in
             guard let self, AXIsProcessTrusted(),
+                  AXUIElementSetMessagingTimeout(app, Self.pinnedReadTimeout) == .success,
                   let current = self.elementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
                   CFEqual(field, current),
-                  AXUIElementSetMessagingTimeout(current, 0.01) == .success,
+                  AXUIElementSetMessagingTimeout(current, Self.pinnedReadTimeout) == .success,
                   let currentWindow = self.elementAttribute(kAXWindowAttribute as CFString, from: current),
                   CFEqual(currentWindow, window) else { return false }
             return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
@@ -375,7 +381,7 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
     }
 
     static func cursorRange(in field: AXUIElement) -> NSRange? {
-        guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, 0.01) == .success else { return nil }
+        guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, Self.pinnedReadTimeout) == .success else { return nil }
         var raw: CFTypeRef?
         guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
               let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
@@ -471,8 +477,10 @@ protocol UnicodeTextEventPosting: UnicodeScalarEventPosting {
 
 struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
     private let source: CGEventSource
+    private let postEvent: (CGEvent) throws -> Void
 
-    init() throws {
+    init(postEvent: @escaping (CGEvent) throws -> Void = { $0.post(tap: .cghidEventTap) }) throws {
+        self.postEvent = postEvent
         guard let source = CGEventSource(stateID: .hidSystemState) else {
             throw CadenceError.eventSourceUnavailable
         }
@@ -509,7 +517,7 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
     func postText(_ text: String) throws {
         try autoreleasepool {
             for event in try events(forText: text) {
-                event.post(tap: .cghidEventTap)
+                try postEvent(event)
             }
         }
     }
@@ -518,15 +526,16 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
 final class TextInsertionService: TextInsertionServing {
     private let isAccessibilityTrusted: () -> Bool
     private let unicodePosterFactory: () throws -> any UnicodeScalarEventPosting
+    private let postEvent: (CGEvent) throws -> Void
 
     init(
         isAccessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
-        unicodePosterFactory: @escaping () throws -> any UnicodeScalarEventPosting = {
-            try SystemUnicodeScalarEventPoster()
-        }
+        postEvent: @escaping (CGEvent) throws -> Void = { $0.post(tap: .cghidEventTap) },
+        unicodePosterFactory: (() throws -> any UnicodeScalarEventPosting)? = nil
     ) {
         self.isAccessibilityTrusted = isAccessibilityTrusted
-        self.unicodePosterFactory = unicodePosterFactory
+        self.postEvent = postEvent
+        self.unicodePosterFactory = unicodePosterFactory ?? { try SystemUnicodeScalarEventPoster(postEvent: postEvent) }
     }
 
     func insert(_ text: String) async throws {
@@ -632,7 +641,7 @@ final class TextInsertionService: TextInsertionServing {
 
         keyDown.flags = []
         keyUp.flags = []
-        keyDown.post(tap: .cghidEventTap)
-        keyUp.post(tap: .cghidEventTap)
+        try postEvent(keyDown)
+        try postEvent(keyUp)
     }
 }

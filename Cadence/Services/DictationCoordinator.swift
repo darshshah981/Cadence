@@ -520,6 +520,13 @@ final class DictationCoordinator {
                 }
                 try Task.checkCancellation()
                 guard !stoppedDuringStartup, activeSessionID == sessionID else { throw CancellationError() }
+                // The initial grant predates target lookup and model loading.
+                // A revoked permission must not start even a short audio stream.
+                guard permissionsService.recordingPermissions().allRequiredGranted else {
+                    analytics.track("dictation_blocked", properties: ["reason": "permissions"])
+                    onPermissionsBlocked?()
+                    throw CadenceError.missingRequiredPermissions
+                }
             } catch {
                 await transcriptionEngine.cancelSession()
                 throw error

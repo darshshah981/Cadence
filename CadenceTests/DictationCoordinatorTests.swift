@@ -1739,6 +1739,37 @@ struct DictationCoordinatorTests {
         #expect(fixture.insertion.values.count == 1)
     }
 
+    @Test(arguments: ["microphone", "accessibility", "inputMonitoring"])
+    func revokedPermissionDuringEngineStartupBlocksAudioAndReleasesSession(_ kind: String) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.engine.suspendStart = true
+        var blocked = 0
+        fixture.coordinator.onPermissionsBlocked = { blocked += 1 }
+        let start = Task { await fixture.coordinator.startDictation() }
+        while fixture.engine.startContinuation == nil { await Task.yield() }
+        fixture.permissions.microphoneGranted = kind != "microphone"
+        fixture.permissions.accessibilityGranted = kind != "accessibility"
+        fixture.permissions.inputMonitoringGranted = kind != "inputMonitoring"
+        fixture.engine.startContinuation?.resume()
+        await start.value
+        #expect(blocked == 1)
+        #expect(fixture.audio.startCount == 0)
+        #expect(fixture.engine.cancelCount == 1)
+        #expect(fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.values.isEmpty && fixture.pasteboard.changeCount == 0)
+        if let id = fixture.coordinator.cancellableSessionID {
+            await fixture.coordinator.cancelDictation(sessionID: id)?.value
+        }
+        fixture.engine.suspendStart = false
+        fixture.permissions.microphoneGranted = true
+        fixture.permissions.accessibilityGranted = true
+        fixture.permissions.inputMonitoringGranted = true
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.audio.startCount == 1 && fixture.audio.stopCount == 1)
+        #expect(fixture.insertion.values.count == 1 && fixture.arbiter.activeKind == nil)
+    }
+
     @Test
     func releaseDuringEngineStartupDoesNotLeaveTheMicrophoneRunning() async {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
@@ -2412,6 +2443,7 @@ struct DictationCoordinatorTests {
 @MainActor
 private final class DictationCoordinatorFixture {
     let authority: DictationTargetAuthorityFake
+    let permissions = DictationPermissionsFake()
     let engine = DictationEngineFake()
     let audio = DictationAudioFake()
     let insertion = DictationInsertionFake()
@@ -2452,7 +2484,7 @@ private final class DictationCoordinatorFixture {
         engine.transcript = transcript
         coordinator = DictationCoordinator(
             hotkeyService: hotkey,
-            permissionsService: DictationPermissionsFake(),
+            permissionsService: permissions,
             audioCaptureService: audio,
             transcriptionEngine: engine,
             textInsertionService: insertionOverride ?? insertion,
@@ -2467,25 +2499,6 @@ private final class DictationCoordinatorFixture {
             hintDefaults: defaults
         )
     }
-}
-
-@MainActor
-private final class DictationHUDFake: DictationHUDPresenting {
-    func update(with state: HUDState) {}
-    func showDragTooltipIfEligible(successfulDictationCount: Int) {}
-}
-
-private final class DictationHotkeyFake: HotkeyServing {
-    var onPress: ((HotkeyAction) -> Void)?
-    var onRelease: ((HotkeyAction) -> Void)?
-    var onQuickTap: ((HotkeyAction) -> Void)?
-    var onDoublePress: ((HotkeyAction) -> Void)?
-    var onAnyKeyPress: (() -> Void)?
-    var onObservedKeyEvent: ((ObservedKeyEvent) -> Void)?
-    var onDiagnosticsEvent: ((String, [String: String]) -> Void)?
-
-    func updateBindings(_ bindings: [HotkeyBinding]) {}
-    func setPaused(_ paused: Bool) {}
 }
 
 @MainActor
@@ -2526,86 +2539,6 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
         captureContinuation?.resume()
         captureContinuation = nil
     }
-}
-
-@MainActor
-private final class DictationPermissionsFake: DictationPermissionsServing {
-    func snapshot() -> PermissionsSnapshot {
-        .init(
-            microphoneGranted: true, accessibilityGranted: true,
-            inputMonitoringGranted: true, screenRecordingGranted: false
-        )
-    }
-    func requestMicrophoneAccess() async -> Bool { true }
-}
-
-private final class DictationAudioFake: AudioCaptureServing, CaptureInterruptionObserving {
-    var firstAudioUptime: UInt64?
-    var firstSignalUptime: UInt64?
-    var duration: TimeInterval = 1
-    var interrupt: (@Sendable () -> Void)?
-    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
-        interrupt = handler
-    }
-
-    private(set) var startCount = 0
-    private(set) var stopCount = 0
-    var handler: (@Sendable (AudioChunk, Double) -> Void)?
-    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
-        startCount += 1
-        handler = chunkHandler
-    }
-    func emit(_ sample: Float) {
-        handler?(.init(samples: [sample], frameCount: 1, sampleRate: 16_000), 0.1)
-    }
-    func stopCapture() -> AudioCaptureSessionMetrics {
-        stopCount += 1
-        let frames = Int(duration * 16_000)
-        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: true,
-                     speechFrameCount: frames, peakLevel: 0.5, firstAudioUptime: firstAudioUptime,
-                     firstSignalUptime: firstSignalUptime)
-    }
-}
-
-private final class DictationEngineFake: TranscriptionEngine {
-    private(set) var startCount = 0
-    var transcript = "Keep this transcript"
-    var failure: WhisperEngineError?
-    func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
-    func isPrepared() async -> Bool { true }
-    func prepare() async throws {}
-    var suspendFinish = false
-    var finishContinuation: CheckedContinuation<Void, Never>?
-    var suspendStart = false
-    var startContinuation: CheckedContinuation<Void, Never>?
-    var samples: [Float] = []
-    var finishedSamples: [Float] = []
-    var cancelCount = 0
-    func startSession() async throws {
-        startCount += 1
-        samples = []
-        if suspendStart { await withCheckedContinuation { startContinuation = $0 } }
-    }
-    var beforeAppend: (@Sendable () async -> Void)?
-    var afterAppend: (@Sendable (Int) -> Void)?
-    func appendAudio(_ chunk: AudioChunk) async {
-        await beforeAppend?()
-        await Task.yield()
-        samples.append(contentsOf: chunk.samples)
-        afterAppend?(samples.count)
-    }
-    var preview: PreviewTranscript?
-    func previewTranscript() async -> PreviewTranscript? { preview }
-    func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
-        finishedSamples = samples
-        let transcript = self.transcript
-        let failure = self.failure
-        if suspendFinish { await withCheckedContinuation { finishContinuation = $0 } }
-        if let failure { throw failure }
-        return .init(rawText: transcript, cleanedText: transcript, duration: 1)
-    }
-    func cancelSession() async { cancelCount += 1 }
-    func statusSummary() async -> String { "ready" }
 }
 
 private final class DictationInsertionFake: TextInsertionServing {
@@ -2671,15 +2604,6 @@ private final class DictationPasteboardFake: DictationPasteboardWriting {
         value = text
         return true
     }
-}
-
-@MainActor
-private final class DictationFeedbackFake: FeedbackServing {
-    var isActivationEnabled = false
-    var isCompletionEnabled = false
-    private(set) var completionCount = 0
-    func playActivationSound() {}
-    func playCompletionSound() { completionCount += 1 }
 }
 
 struct DictationEarlyDecodeTests {

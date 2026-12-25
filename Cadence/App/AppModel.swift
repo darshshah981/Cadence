@@ -828,6 +828,7 @@ final class AppModel: ObservableObject {
         self.scribePerformanceRecorder = scribePerformanceRecorder
         let scribeCoordinator = ScribeCoordinator(
             audioCaptureService: scribeAudioCaptureService,
+            recordingPermissions: permissionsService,
             transcriptionEngine: scribeTranscriptionEngine,
             provider: scribeProvider,
             providerActionResolver: { try await scribeProviderV2Controller.actionForNewRequest() },
@@ -4951,6 +4952,11 @@ final class AppModel: ObservableObject {
                         ? .providerStartup(.init(id: startupID, failure: error, allowsMemory: self.scribePersistentMemoryAvailable))
                         : .providerRecovery(for: error)
                 )
+            } catch let change as ScribeRecordingPermissionChanged {
+                guard !Task.isCancelled else { return }
+                self.activeScribeTriggerMode = nil
+                self.scribeShortcutReleasePending = false
+                self.presentScribeStartFailure(change.message, failureRecovery: .openPermissions)
             } catch let error as ScribeContextError {
                 guard !Task.isCancelled else { return }
                 self.activeScribeTriggerMode = nil
@@ -5162,6 +5168,8 @@ final class AppModel: ObservableObject {
                 self.updateScribePresentation(self.scribeState)
             } catch let VoiceSessionArbiterError.busy(activeKind) {
                 self.presentScribeRefinementFailure("Stop the active \(activeKind.displayName) session before refining. Your previous draft is still here.")
+            } catch let change as ScribeRecordingPermissionChanged {
+                self.presentScribeRefinementFailure("\(change.message) Your previous draft is still here.")
             } catch let error as ScribeContextError {
                 self.presentScribeRefinementFailure("\(error.userMessage) Your previous draft is still here.")
             } catch {

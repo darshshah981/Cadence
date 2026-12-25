@@ -641,3 +641,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **002.** Saving a meeting and exporting its reviewed text can be interrupted independently. A staged first save can still own a recording even when another note is corrupt.
 
 [The combined recovery pass](cadence-verification.md#item-002) exercised these conditions, queue pressure, late recognition, stopped startup, superseded versions and package source drift. Export now has a single completion path for cancellation, changed text and failed writes.
+
+## Review 95
+
+**011, 025, 069, 074, 080, 136.** Withdrawing a required permission during model load could still start capture. A busy native field could also miss a cursor acknowledgement and truncate safe delivery.
+
+The audio boundary rechecks grants before capture and releases stale request state. Pinned reads have a bounded wait and never replay posted text. [Four signed runs and the 390-case suite](cadence-verification.md#item-011) covered Return, exact Unicode, real target changes, startup interruption and recovery. The OS and full menu matrices remain open.

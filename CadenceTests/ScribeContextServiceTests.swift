@@ -926,6 +926,56 @@ struct ScribeContextServiceTests {
         #expect(textInsertion.insertedTexts.isEmpty)
     }
 
+    @Test(arguments: [true, false])
+    func recordingRechecksAppOnlyOrRangeLessFocusAfterModelWait(_ appOnly: Bool) async throws {
+        let reader = StubScribeAccessibilityReader(snapshot: .init(
+            target: .init(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit"), verificationToken: "editor"
+        ))
+        if appOnly {
+            reader.pinError = .noFocusedTarget
+            reader.pinnedReadError = .noFocusedTarget
+        }
+        let target = StubScribeTargetCapabilityService(.editable(.standardTextRole))
+        var foreground: pid_t? = 42
+        let service = ScribeContextService(
+            reader: reader,
+            processAuthority: ScribeProcessAuthorityFake(pid: 42, bundleID: "com.apple.TextEdit"),
+            targetAuthority: ScribeTargetAuthorityFake(pid: 42, bundleID: "com.apple.TextEdit"),
+            targetCapability: target, transientControlProcessIdentifier: 99,
+            focusAcquisitionRetryDelay: .zero, frontmostProcessIdentifier: { foreground }
+        )
+        try await service.prepareTarget()
+        let capture = try service.capture()
+        defer { service.clear(capture) }
+        #expect(capture.verificationToken.hasPrefix("application:") == appOnly)
+        try service.validateRecordingTarget(capture, allowingReviewFocus: false)
+        foreground = 99
+        reader.currentSnapshot = .init(
+            target: .init(processIdentifier: 99, bundleIdentifier: "com.darshshah.Cadence.debug"),
+            verificationToken: "review"
+        )
+        #expect(throws: ScribeContextError.targetChanged) {
+            try service.validateRecordingTarget(capture, allowingReviewFocus: false)
+        }
+        try service.validateRecordingTarget(capture, allowingReviewFocus: true)
+        for outside in [pid_t(43), nil] {
+            foreground = outside
+            #expect(throws: ScribeContextError.targetChanged) {
+                try service.validateRecordingTarget(capture, allowingReviewFocus: true)
+            }
+        }
+        foreground = 42
+        reader.currentSnapshot = reader.snapshot
+        target.assessment = .notEditable(.secureTextRole)
+        #expect(throws: ScribeContextError.secureField) {
+            try service.validateRecordingTarget(capture, allowingReviewFocus: false)
+        }
+        reader.isTrusted = false
+        #expect(throws: ScribeContextError.accessibilityDenied) {
+            try service.validateRecordingTarget(capture, allowingReviewFocus: true)
+        }
+    }
+
     @Test
     func appTargetKeepsScribeAvailableWhenEditorHasNoFocusedAccessibilityElement() async throws {
         let reader = StubScribeAccessibilityReader(

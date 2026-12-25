@@ -457,7 +457,7 @@ private final class InsertionIntegrationReport {
     }
 }
 
-private struct SyntheticHostState: Decodable {
+struct SyntheticHostState: Decodable {
     struct Field: Decodable {
         let isEmpty: Bool
         let utf16Length: Int
@@ -481,13 +481,15 @@ private struct SyntheticHostState: Decodable {
     let nativeButtonActivationCount: Int
     let webButtonActivationCount: Int
     let nativeFieldReturnCount: Int
+    let nativeReturnModified: Bool?
+    let nativeTextModified: Bool?
     let nativeEditorReturnCount: Int
     let secureFieldReturnCount: Int
     let webReturnCounts: [String: Int]
 }
 
 @MainActor
-private final class SyntheticInsertionHost {
+final class SyntheticInsertionHost {
     enum Role: String {
         case primary = "com.darshshah.Cadence.compose-test-host"
         case alternate = "com.darshshah.Cadence.compose-alternate-host"
@@ -669,7 +671,7 @@ private final class SyntheticInsertionHost {
         return noUnexpectedActions(state, nativeEditorLineBreaks: lineBreaks)
     }
 
-    private func hasCompleteControls(_ state: SyntheticHostState) -> Bool {
+    func hasCompleteControls(_ state: SyntheticHostState) -> Bool {
         let web: Set<String> = ["web-textarea", "web-contenteditable", "web-cursor-button"]
         return Set(state.webReturnCounts.keys) == web
             && Set(state.fields.keys) == web.union(["native-field", "native-editor", "native-secure"])
@@ -702,7 +704,7 @@ private final class SyntheticInsertionHost {
         windowGeneration = state.windowGeneration
     }
 
-    private func requireOwnedProcess() throws {
+    func requireOwnedProcess() throws {
         guard let application, !application.isTerminated,
               application.bundleIdentifier == role.rawValue,
               application.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == appURL else {
