@@ -54,11 +54,18 @@ struct ScribeTests {
     func correctedBriefUpdateKeepsTheFinalDayAndRejectsInventedCommitments() throws {
         let speech = "Write a brief update for the team. Tuesday, actually Wednesday. Don't promise delivery."
         for bad in ["Tuesday, actually Wednesday.", "The plan is tentative.",
-                    "Delivery is confirmed for Wednesday.", "We will deliver on Wednesday.",
                     "Wednesday is tentative. Best, [Your Name]"] {
             #expect(throws: ScribeProviderError.invalidResult) {
                 try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
                     bad, spokenRequest: speech, protectedValues: []
+                )
+            }
+        }
+        // Promise mismatches have their own recovery path, separate from malformed output.
+        for claim in ["Delivery is confirmed for Wednesday.", "We will deliver on Wednesday."] {
+            #expect(throws: ScribeSpokenCorrections.Mismatch.self) {
+                try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
+                    claim, spokenRequest: speech, protectedValues: []
                 )
             }
         }
@@ -149,6 +156,16 @@ struct ScribeTests {
             requiredLiterals: [.init(id: 1, value: "src/Auth.swift", source: .alreadyExact)],
             spokenRequest: nonCodingEdit
         ) == "The note is ready.")
+        for speech in ["Do not remove literal src/Auth.swift from this note.",
+                       "Remove literal src/Auth.swift from this note only if approved."] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.validateOutput(
+                    "The note is ready.",
+                    requiredLiterals: [.init(id: 1, value: "src/Auth.swift", source: .alreadyExact)],
+                    spokenRequest: speech
+                )
+            }
+        }
     }
 
     @Test
@@ -674,6 +691,11 @@ struct ScribeTests {
             if usesFocusedRewrite, localWriting.request.writingDirections.contains(.tone(.warm)),
                case .named = localWriting.request.recipientFrame?.recipient {
                 message = "Hi " + message
+            }
+            if let corrections = ScribeSpokenCorrections(message, protectedValues: requestLiterals.map(\.value)),
+               usesFocusedRewrite {
+                message = try corrections.resolvedSpeech()
+                #expect(localInput.userMessage.contains("Final corrected values:"))
             }
             #expect(localInput.userMessage.contains(label + "\n" + message))
             if !requestLiterals.isEmpty {

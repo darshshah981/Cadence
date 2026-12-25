@@ -555,7 +555,7 @@ struct ScribeWritingRequestTests {
 
     @Test(arguments: ["Ask Alex to turn this into two bullets.", "Could you make the document more formal?",
                       "Tell Maya to format that as two bullet points.", "Turn this into two bullets and email it to Maya.",
-                      "Turn this into a table.", "Format this as four bullet points.",
+                      "Turn this into a table.", "Format this as twenty bullet points.",
                       "Turn this into two bullets the build is ready.", "Include the exact phrase Could you make this more formal."])
     func recipientTasksAndUnsupportedFormattingRemainMessageContent(_ speech: String) {
         let result = ScribeWritingDirectionParser.parse(speech)
@@ -623,7 +623,11 @@ struct ScribeWritingRequestTests {
 
         #expect(result.content == "the build is ready and testing starts Tuesday.")
         #expect(result.request.writingDirections == [.bullets(count: 2)])
-        #expect(result.instructions == ["Present the message as exactly 2 bullet points."])
+        #expect(result.instructions == ["Use 2 distinct bullet points when supported. Use fewer if necessary. Never repeat a point, detach a condition or invent material to fill the list."])
+        let missing = ScribeWritingDirectionParser.parse("Format this as four bullet points.")
+        #expect(missing.request.writingDirections == [.bullets(count: 4)])
+        #expect(missing.unresolvedReferences == [.sourceRequired(transform: .rewrite)])
+        #expect(missing.instructions.isEmpty)
     }
 
     @Test
@@ -831,6 +835,13 @@ struct ScribeWritingRequestTests {
         let local = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal)
         let cue = "This is a positive announcement with an explicitly corrected day."
         #expect(local.systemMessage.contains(cue))
+        #expect(local.userMessage.contains("Ava, the launch is Friday."))
+        #expect(!local.userMessage.contains("Thursday"))
+        let retry = try ScribeRequestPolicy.providerSafeInput(
+            for: request, destination: .legacyLocal, retryCorrection: true
+        )
+        #expect(retry.systemMessage.contains(cue))
+        #expect(!retry.userMessage.contains("Thursday"))
         #expect(try ScribeRequestPolicy.providerSafeInput(
             for: request, destination: .deepSeek
         ).systemMessage.contains(cue) == false)

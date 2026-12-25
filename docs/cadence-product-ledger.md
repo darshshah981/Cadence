@@ -329,3 +329,9 @@ Require a concrete waveform response for each of two modes at both modeled frame
 **004, 018, 038, 067, 134.** The first native run stopped at a simulated window picker. Its screenshot-only fixture lacked the separate permission to extract visible text and had no action binding. A cancelled request could also surface two different error types depending on when it stopped.
 
 Bound positive screen fixtures to the exact action and both permissions. Added negative cases for missing text permission and a missing action binding. Unified cancellation at the HTTP boundary, checked the retained denial in meeting overviews and the full range in exports, and asserted that unknown analytics events and raw values never reach the sink. The seven affected suites passed all 214 tests in the isolated Debug build. These results cover local fixtures only.
+
+## Review 43
+
+**020, 028, 089, 091–093.** Resolving a spoken date before local rewriting erased the signal for an explicitly upbeat scheduling announcement. An explicit instruction to remove an exact literal from a note was also ignored.
+
+Retained the tone cue on the first request and repair without resending the discarded date. The literal exception now covers a note only for an unconditional, single-operand edit. The writing suites checked exact mutation boundaries, uncertainty, omitted source material, generated request labels and corrected weekdays. All writing tests passed. No provider quality or unseen-set result is implied.

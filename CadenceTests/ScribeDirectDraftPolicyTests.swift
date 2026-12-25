@@ -136,8 +136,13 @@ struct ScribeDirectDraftPolicyTests {
                 for: .directDictation(processedDictation: speech), destination: .deepSeek
             ).preparedDraft == nil)
         }
+        // The direct compiler resolves an explicit correction before formatting.
+        let corrected = try ScribeRequestPolicy.providerSafeInput(
+            for: .directDictation(processedDictation: "Tell Bea the refund may arrive Friday, actually Saturday."),
+            destination: .legacyLocal
+        )
+        #expect(corrected.preparedDraft == "Bea, the refund may arrive Saturday.")
         for unsupported in [
-            "Tell Bea the refund may arrive Friday, actually Saturday.",
             "Tell Bea the refund may arrive Friday. Also ask about the bank.",
             "Tell Bea to rewrite this if the refund arrives.",
             "Tell Bea Chen the refund may arrive Friday.",
