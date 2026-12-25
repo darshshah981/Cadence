@@ -2103,6 +2103,54 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func unavailableMeetingStorageDoesNotBlockDictationOrLetAnyOwnerStealAnotherLease() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let sentinel = Data("not a directory".utf8)
+        try sentinel.write(to: folder, options: .withoutOverwriting)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let notes = MeetingStore(deferredDirectory: folder.appendingPathComponent("notes"))
+        let clips = MeetingAudioStore(deferredDirectory: folder.appendingPathComponent("audio"))
+        #expect(throws: (any Error).self) { try notes.loadNotes() }
+        do {
+            _ = try clips.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .microphone)
+            Issue.record("Unavailable recording directory unexpectedly admitted a writer")
+        } catch MeetingAudioStoreError.recordingDestinationUnavailable {}
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "First word preserved")
+        let arbiter = fixture.arbiter
+        let owners: [VoiceSessionKind] = [.meeting, .microphoneCheck, .scribe, .dictation]
+        var previous: VoiceSessionLease?
+        var captures = 0
+        arbiter.beforeCapture = { captures += 1 }
+        for owner in owners {
+            let lease = try arbiter.acquire(for: owner)
+            if let previous { arbiter.release(previous) }
+            for contender in owners {
+                #expect(throws: VoiceSessionArbiterError.busy(owner)) { try arbiter.acquire(for: contender) }
+                #expect(arbiter.activeKind == owner)
+            }
+            if owner != .dictation {
+                await fixture.coordinator.startDictation()
+                #expect(fixture.audio.startCount == 0)
+                #expect(arbiter.activeKind == owner)
+            }
+            arbiter.release(lease)
+            #expect(arbiter.activeKind == nil)
+            previous = lease
+        }
+        #expect(captures == owners.count)
+        await fixture.coordinator.startDictation()
+        #expect(arbiter.activeKind == .dictation)
+        if let previous { arbiter.release(previous) }
+        #expect(arbiter.activeKind == .dictation)
+        await fixture.coordinator.finishDictation()
+        #expect(arbiter.activeKind == nil)
+        #expect(fixture.audio.startCount == 1 && fixture.audio.stopCount == 1)
+        // Continuous dictation inserts a separator for the next take.
+        #expect(fixture.insertion.values == ["First word preserved "])
+        #expect(try Data(contentsOf: folder) == sentinel)
+    }
+
+    @Test
     func clipboardOnlyDictationRemovesCommandWithoutPostingReturn() async throws {
         let fixture = DictationCoordinatorFixture(
             target: nil,

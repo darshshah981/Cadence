@@ -593,3 +593,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **005, 128–131.** The earlier simulated lifecycle did not measure network, save and cleanup time independently or observe a second redirect origin.
 
 [The disposable provider run](cadence-verification.md#item-005) used the real HTTP transport on loopback and a private Mac keychain. It observed every setup phase and both successful and refused transitions. The test never contacted a vendor.
+
+## Review 87
+
+**006, 118.** The original suites exercised startup and foreground operations mostly in isolation.
+
+[Paused enumeration and a blocked recording directory](cadence-verification.md#item-006) exposed the exact lock and microphone ownership boundaries. All three mutation orders and 16 audio pairings passed. Failed and delayed writes also received explicit checks.

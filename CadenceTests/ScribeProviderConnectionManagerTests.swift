@@ -559,6 +559,175 @@ struct ScribeProviderConnectionManagerV2Tests {
         #expect(library.saveCount == 1)
         #expect(await vault.staged.count == 1)
     }
+
+    @Test @MainActor
+    func startupCleanupSerializesReplacementRemovalAndActivation() async throws {
+        enum Operation: CaseIterable { case replace, remove, activate }
+        for operation in Operation.allCases {
+            let fixture = try U5ConnectionDoubles(securityAccepted: true)
+            let library = fixture.library
+            let vault = U5StartupVault()
+            let authority = fixture.authority
+            let reconciler = ScribeCredentialReconciler(
+                libraryStore: library, legacyStore: fixture.legacy, ledgerStore: fixture.ledger, vault: vault
+            )
+            let control = ScribeProviderV2Controller(
+                libraryStore: library, vault: vault, consentAuthority: authority, reconciler: reconciler
+            )
+            let manager = ScribeProviderV2ConnectionManager(
+                libraryStore: library, vault: vault, consentAuthority: authority,
+                reconciler: reconciler, inheritedAccessibilityAccepted: true,
+                publisher: { try await control.publishCommittedLibrary($0) },
+                committedFallbackPublisher: { await control.publishCommittedFallback($0) }
+            )
+            func makeCandidate() async -> ScribeProviderConnectionCandidate {
+                let receipt = await authority.issueEphemeral(
+                    providerKind: .advanced, recipientOrigin: "https://custom.example",
+                    routingPolicy: .providerControlledSingleModel, retentionPolicy: .providerControlled,
+                    dataPolicy: .providerControlled
+                )
+                return fixture.candidate(receipt: receipt)
+            }
+            let first = try await manager.connect(candidate: makeCandidate(), credential: "working") { _, _ in }
+            let original = first.storedCredentialReference
+            let unowned = await vault.stageCandidate("unused")
+            let before = library.load()
+            await vault.setMode(.deny)
+            await #expect(throws: ScribeCredentialStoreError.keychain(-25308)) {
+                try await control.reconcileAtStartup()
+            }
+            #expect(await vault.references == [original, unowned])
+            await vault.setMode(.normal)
+            library.result = .rejected(.malformed)
+            await #expect(throws: ScribeProviderConnectionError.retainedStoreUnreadable) {
+                try await control.reconcileAtStartup()
+            }
+            #expect(await vault.references == [original, unowned])
+            library.result = before
+            if operation == .activate {
+                _ = try await control.setEnabled(configurationID: first.id, enabled: false,
+                                                 activeAction: nil, confirmed: true, cancelActiveAction: {})
+            }
+            let priorSaves = library.saveCount
+            await vault.setMode(.pauseOnce)
+            let cleanup = Task { try await control.reconcileAtStartup() }
+            let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while await !vault.isPaused, ContinuousClock.now < deadline { await Task.yield() }
+            guard await vault.isPaused else {
+                await vault.release()
+                cleanup.cancel()
+                Issue.record("Cleanup never reached enumeration")
+                return
+            }
+            let replacement = await makeCandidate()
+            let mutation = Task { () throws -> ScribeStoredCredentialReference? in
+                switch operation {
+                case .replace:
+                    let account = try await manager.connect(
+                        candidate: replacement, credential: "new"
+                    ) { _, _ in }
+                    return account.storedCredentialReference
+                case .remove:
+                    _ = try await control.remove(configurationID: first.id, activeAction: nil, confirmed: true,
+                                                 cancelActiveAction: {})
+                    return nil
+                case .activate:
+                    _ = try await control.setEnabled(configurationID: first.id, enabled: true,
+                                                     activeAction: nil, confirmed: true, cancelActiveAction: {})
+                    return original
+                }
+            }
+            #if DEBUG
+            let queueDeadline = ContinuousClock.now.advanced(by: .seconds(3))
+            while await reconciler.transactionMutex.waitingCount == 0, ContinuousClock.now < queueDeadline {
+                await Task.yield()
+            }
+            #expect(await reconciler.transactionMutex.waitingCount == 1)
+            #endif
+            #expect(library.saveCount == priorSaves)
+            #expect(await vault.references == [original, unowned])
+            await vault.release()
+            try await cleanup.value
+            let survivor = try await mutation.value
+            try await control.reconcileAtStartup()
+            #expect(library.saveCount == priorSaves + 1)
+            #expect(await vault.references == Set([survivor].compactMap { $0 }))
+            guard case let .valid(after) = library.load() else {
+                Issue.record("Invalid committed library"); return
+            }
+            #expect(after.configurations.count == (operation == .remove ? 0 : 1))
+            #expect(after.activeConfigurationID == after.configurations.first?.id)
+            #expect(after.configurations.first?.storedCredentialReference == survivor)
+            if let survivor {
+                #expect(await vault.load(survivor) == (operation == .replace ? "new" : "working"))
+            }
+        }
+    }
+
+    @Test @MainActor
+    func cancelledPublicationFinishesAnAlreadySavedReplacementAndRetiresOnlyTheOldKey() async throws {
+        let f = try U5ConnectionDoubles(securityAccepted: true)
+        func connect(_ manager: ScribeProviderV2ConnectionManager) async throws -> ScribeProviderLibraryConfiguration {
+            let receipt = await f.authority.issueEphemeral(
+                providerKind: .advanced, recipientOrigin: "https://custom.example",
+                routingPolicy: .providerControlledSingleModel, retentionPolicy: .providerControlled,
+                dataPolicy: .providerControlled
+            )
+            return try await manager.connect(candidate: f.candidate(receipt: receipt), credential: "fixture") { _, _ in }
+        }
+        let original = try await connect(f.manager)
+        let hold = U5AsyncGate()
+        let manager = ScribeProviderV2ConnectionManager(
+            libraryStore: f.library, vault: f.vault, consentAuthority: f.authority,
+            reconciler: f.reconciler, inheritedAccessibilityAccepted: true,
+            publisher: { _ in await hold.wait() }, committedFallbackPublisher: { _ in }
+        )
+        let pending = Task { try await connect(manager) }
+        await hold.waitUntilEntered()
+        let committed = f.library.load()
+        #expect(f.library.saveCount == 2)
+        #expect(await f.vault.staged.count == 2)
+        pending.cancel()
+        await manager.cancelCurrentAttempt()
+        await hold.release()
+        let saved = try await pending.value
+        try await f.reconciler.reconcile()
+        #expect(f.library.load() == committed)
+        #expect(saved.storedCredentialReference != original.storedCredentialReference)
+        #expect(await f.vault.staged == [saved.storedCredentialReference])
+        let receipt = try #require(saved.consentReceipt)
+        #expect(await f.authority.verify(receipt))
+    }
+}
+
+private actor U5StartupVault: ScribeCredentialVaulting {
+    enum Mode { case normal, deny, pauseOnce }
+    private var mode = Mode.normal
+    private var entries = [ScribeStoredCredentialReference: String]()
+    private var gate: CheckedContinuation<Void, Never>?
+    var isPaused: Bool { gate != nil }
+    var references: Set<ScribeStoredCredentialReference> { Set(entries.keys) }
+    func setMode(_ mode: Mode) { self.mode = mode }
+    func release() {
+        mode = .normal
+        gate?.resume()
+        gate = nil
+    }
+    func stageCandidate(_ credential: String) -> ScribeStoredCredentialReference {
+        let reference = ScribeStoredCredentialReference(
+            domain: .candidate, opaqueReference: .init(rawValue: UUID().uuidString)
+        )
+        entries[reference] = credential
+        return reference
+    }
+    func load(_ reference: ScribeStoredCredentialReference) -> String? { entries[reference] }
+    func delete(_ reference: ScribeStoredCredentialReference) { entries[reference] = nil }
+    func candidateReferences() async throws -> Set<ScribeStoredCredentialReference> {
+        if mode == .deny { throw ScribeCredentialStoreError.keychain(-25308) }
+        let initial = references
+        if mode == .pauseOnce { await withCheckedContinuation { gate = $0 } }
+        return initial
+    }
 }
 
 private actor U5AsyncGate {
