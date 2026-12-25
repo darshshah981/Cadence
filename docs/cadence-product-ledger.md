@@ -395,3 +395,9 @@ Dispatch short Unicode fragments only to a confirmed standard text role or a fie
 **002, 010, 039.** The release script trusted the submission client’s exit status and used a path check followed by a move. A successful process can still report an unaccepted request, and a late directory can redirect a move.
 
 Require a valid ID and Accepted result. Compare the stapled bytes again after validation and use a no-replace hard link at the exact release path. Six tests covering 22 isolated rehearsals passed, including failed receipts and ticket checks, changed source and racing filesystem entries. The real external release gates remain open. A separate regeneration check matched all three targets to the source tree. See the [verification record](cadence-verification.md#item-010).
+
+## Review 54
+
+**027, 063–067, 070, 075.** A foreground process can lose focus between the launch acknowledgement and the first captured field. The dead-process case did not prove that a newly launched editor at the same path remained empty.
+
+Require consecutive setup observations. Count production reader calls without logging content. Relaunch the synthetic editor with a distinct instance identity and assert that stale insertion never reaches the new process. The measured 18-case run succeeded. The complete native run also finished with zero failures. The [verification record](cadence-verification.md#item-064) distinguishes the older incident from the deliberately interrupted replacement.

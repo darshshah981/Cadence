@@ -14,7 +14,7 @@ The installed Developer ID release was 1.0 (1), source `aed7e29a`. It remained i
 <a name="item-075"></a>
 **075 · Passed.** The earlier [13 of 18 result](../tools/ComposeHeadless/README.md) remains in the record. On `ce3e7a83`, `tools/ComposeTestHost/integration-cli-run.sh --run` ran all 18 cases in the trusted process with its separate synthetic peer bundle. The independent host read back native, multiline, Unicode, web textarea and contenteditable values. It checked ownership, selection, one copy, refusal of a repeated write, noneditable buttons, a secure field, changed field, different process and bundle, recreated window, cleared capture, partial event and terminated process. There were 18 passes, zero failures and no operator intervention. The two controlled bundle identities do not certify a third-party application.
 
-A separate run in physical TextEdit stopped partway through insertion. A subsequent readback and selection replacement passed, as did an offline **Words** run with local Base English, no provider call, no automatic post and the same-named sibling unchanged. Keep the original interruption visible when assessing real editors.
+A separate physical TextEdit run stopped partway through a selected-text replacement. A subsequent readback and selection replacement passed, as did an offline **Words** run with local Base English, no provider call, no automatic post and the same-named sibling unchanged. Keep the original interruption visible when assessing real editors.
 
 ## Speech and vocabulary
 
@@ -43,3 +43,18 @@ The ordinary decoder preserved Friday but missed the first name and compound tec
 
 <a name="item-039"></a>
 **039 · Passed.** At `9fa81935`, XcodeGen 2.45.3 regenerated a clean checkout without a tracked diff. Parsing the generated project by target and its own Sources build phase gave exact equality to the corresponding on-disk Swift file sets. There were 187 app, 94 unit test and one UI test source files, with no duplicate filenames within each set. The target names were `Cadence`, `CadenceTests` and `CadenceUITests`.
+
+## Editor readback and recovery
+
+<a name="item-064"></a>
+<a name="item-066"></a>
+<a name="item-067"></a>
+<a name="item-070"></a>
+**064, 066, 067, 070 · Passed on the named surfaces.** The exact original host files for every old incident could not be recovered. These observations reproduce the failure classes. They do not establish the root cause of every earlier event.
+
+1. Physical TextEdit originally turned repeated spaces into periods. A first change to grouped typing then gave a wrong value in the custom WebKit field, which implements a single-character key handler. The first grouped run also hit an independent host guard on the native field and lost the foreground in the changed-field refusal, leaving 15 of 18 passes. After `9fa81935`, an 18-case run passed unattended. The instrumented repeat also passed all 18. The host compared UTF-8 content digests, UTF-16 length, focused field, empty peers, Return and button counts, then checked again after 150 ms.
+2. The final case now kills the owned original, waits for exit, launches the same executable at the same bundle path and requires a different instance ID with equal binary digest. With the new field focused, the original capture was refused before the posting adapter. All replacement fields stayed empty, no action fired and the new process retained focus. The simulated same-PID incarnation check also passed. macOS did not have to reuse a PID.
+3. The saved, fixture-matched TextEdit result from 25 December at 13:34 local time contains 16 units of the **replacement**, ending with “revise”. The first missing character is “d” at zero-based offset 16. A distinct matching file from 23 December contains just “SYN”. The incident timestamps alone do not identify the earlier interruption’s cause. `tools/ComposeTextEditSurfaceProbe/run.sh --guarded --allow-desktop-focus` now stops after the first 16 acknowledged replacement units, verifies the precise remainder “d.” and retries the same capture. It is refused before replacement preflight. The interrupted original insert independently leaves “tentative.” unattempted. The editor, sibling and caret confirm no hidden repeat. A normal insert and selection replacement both passed.
+4. Exact byte readback passed for decomposed accents, joined emoji with a skin tone, Arabic, Japanese and Devanagari, punctuation, code, newlines and spaces inside and across the 16-unit event boundary. The guarded run also checked foreground and the unchanged same-name sibling. Hosted tests separately retained the entire transcript after a partial write and refused to indicate an exact unsent suffix at an ambiguous boundary.
+
+**027, 063, 065 · Further evidence needed.** For six successful single-line or Unicode controlled cases the production reader saw one pin, one pinned snapshot, six current-focus reads and four capability assessments apiece. The multiline case required two more current-focus reads and two more assessments. These count production reader calls, not underlying AX attributes. The harness requires two consecutive matching focus snapshots before each case and no longer activates an already-frontmost host. The intentional peer switch left the peer frontmost on refusal. An unobserved historical app activation cannot be attributed retrospectively. The original two interventions and a developer-signed repetition are tracked separately.

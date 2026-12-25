@@ -74,7 +74,12 @@ struct ComposeInsertionIntegrationTests {
                 await report.record(id) {
                     try await controller.resetAndFocus(target)
                     let insertion = SyntheticHostBoundInsertion(host: controller)
-                    let service = Self.context(insertion: insertion)
+                    let access = MeasuredEditorAccess()
+                    let service = ScribeContextService(
+                        reader: access, processAuthority: RuntimeApplicationProcessAuthority(),
+                        targetCapability: access, textInsertion: insertion
+                    )
+                    defer { report.editorAccess[id] = access.counts }
                     try await Self.stage("prepare") { try await service.prepareTarget() }
                     let capture = try await Self.stage("capture") { try service.capture() }
                     defer { service.clear(capture) }
@@ -189,6 +194,7 @@ struct ComposeInsertionIntegrationTests {
                 try await Self.requireProductionRefusal(service, capture: capture, insertion: insertion)
                 try await controller.requireAllEmpty()
                 try await other.requireAllEmpty()
+                try await other.requireFrontmostHost()
                 other.terminateOwnedApplication()
                 try await other.waitTerminated()
                 otherHost = nil
@@ -294,9 +300,28 @@ struct ComposeInsertionIntegrationTests {
                 // below still requires a genuinely dead captured process.
                 controller.terminateOwnedApplication()
                 try await controller.waitTerminated()
+                // Recreate the same signed host at its old bundle path. Only
+                // the old capture is available when the replacement has focus.
+                let replacement = try SyntheticInsertionHost(
+                    appURL: URL(fileURLWithPath: appPath),
+                    directory: URL(fileURLWithPath: runPath + "-replacement", isDirectory: true)
+                )
+                defer { replacement.terminateOwnedApplication() }
+                try await replacement.launch()
+                guard let newID = replacement.instanceID, newID != report.hostInstanceID,
+                      try replacement.binaryHash() == report.hostBinarySHA256 else {
+                    throw SyntheticIntegrationFailure.hostIdentityChanged
+                }
+                try await replacement.resetAndFocus("native-field")
+                report.replacementHostInstanceID = newID
                 // The wrapper must not be invoked here. If production reaches
                 // it, its boundary error fails this case before any CGEvents.
                 try await Self.requireProductionRefusal(service, capture: capture, insertion: insertion)
+                try await replacement.requireFrontmostHost()
+                try await replacement.requireAllEmpty()
+                try await replacement.requireFrontmostHost()
+                replacement.terminateOwnedApplication()
+                try await replacement.waitTerminated()
             }
             report.save(status: report.failures == 0 ? "passed" : "failed")
         } catch {
@@ -361,6 +386,8 @@ private enum SyntheticIntegrationFailure: String, Error {
 private final class InsertionIntegrationReport {
     private let url: URL
     private var rows: [[String: String]] = []
+    var editorAccess: [String: [String: Int]] = [:]
+    var replacementHostInstanceID: String?
     var hostBinarySHA256: String?
     var hostProcessIdentifier: Int32?
     var hostInstanceID: String?
@@ -410,9 +437,10 @@ private final class InsertionIntegrationReport {
             "expectedCaseCount": 18, "completedCaseCount": rows.count,
             "generatedSyntheticDraftRequested": ProcessInfo.processInfo.environment["CADENCE_COMPOSE_GENERATED_SYNTHETIC_DRAFT"] != nil,
             "passedCaseCount": rows.count - failures, "failedCaseCount": failures,
-            "cases": rows,
+            "cases": rows, "editorAccess": editorAccess,
             "limitations": ["Both bundle identities use controlled synthetic hosts. This does not certify TextEdit or any third-party editor.", "Does not exercise clipboard failure or a naturally occurring partial CGEvent failure.", "A dead process is tested; OS PID reuse is not forced."]
         ]
+        if let replacementHostInstanceID { value["replacementHostInstanceID"] = replacementHostInstanceID }
         if let hostBinarySHA256 { value["hostBinarySHA256"] = hostBinarySHA256 }
         if let hostProcessIdentifier { value["hostProcessID"] = hostProcessIdentifier }
         if let hostInstanceID { value["hostInstanceID"] = hostInstanceID }
@@ -554,14 +582,20 @@ private final class SyntheticInsertionHost {
         // The host may acknowledge focus while Launch Services leaves another
         // app foreground. Request activation from this owned process handle too;
         // requireFrontmostHost still refuses the case if macOS does not switch.
-        _ = application?.activate()
+        try requireOwnedProcess()
+        if NSWorkspace.shared.frontmostApplication?.processIdentifier != application?.processIdentifier {
+            _ = application?.activate()
+        }
         try await requireFrontmostHost()
+        var previousMatch = false
         for _ in 0..<40 {
             let state = try await command("snapshot")
             let matches = target.hasPrefix("web-")
                 ? state.webFocusedID == target && state.webDocumentFocused
                 : state.nativeFocusedID == target
-            if matches { return }
+            let ready = matches && NSWorkspace.shared.frontmostApplication?.processIdentifier == application?.processIdentifier
+            if ready && previousMatch { return }
+            previousMatch = ready
             try await Task.sleep(for: .milliseconds(25))
         }
         throw SyntheticIntegrationFailure.targetVerificationFailed
@@ -674,6 +708,58 @@ private final class SyntheticInsertionHost {
               application.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == appURL else {
             throw SyntheticIntegrationFailure.hostIdentityChanged
         }
+    }
+}
+
+/// Count calls at the production reader boundary. These are API calls,
+/// not individual AX attributes, content, event timestamps or permission grants.
+@MainActor
+private final class MeasuredEditorAccess: ScribeAccessibilityReading, DictationTargetCapabilityServing {
+    private let reader = SystemScribeAccessibilityReader()
+    private let capability = SystemDictationTargetCapabilityService()
+    private(set) var counts: [String: Int] = [:]
+    var isTrusted: Bool { reader.isTrusted }
+
+    func pinFocusedTarget() throws {
+        counts["pin", default: 0] += 1
+        try reader.pinFocusedTarget()
+    }
+
+    func readPinnedSnapshot() throws -> ScribeAccessibilityReadSnapshot {
+        counts["pinned", default: 0] += 1
+        return try reader.readPinnedSnapshot()
+    }
+
+    func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot {
+        counts["focus", default: 0] += 1
+        return try reader.readCurrentFocusSnapshot()
+    }
+
+    func readPinnedWindowFrame() -> CGRect? { reader.readPinnedWindowFrame() }
+
+    func pinnedCursorReader() -> (@MainActor () -> NSRange?)? {
+        guard let read = reader.pinnedCursorReader() else { return nil }
+        return { [weak self] in
+            self?.counts["cursor", default: 0] += 1
+            return read()
+        }
+    }
+
+    func restorePinnedTargetFocus(processIdentifier: pid_t) throws {
+        counts["restoration", default: 0] += 1
+        try reader.restorePinnedTargetFocus(processIdentifier: processIdentifier)
+    }
+
+    func clearPinnedTarget() { reader.clearPinnedTarget() }
+
+    func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
+        counts["inspection", default: 0] += 1
+        return capability.inspectField(for: capture)
+    }
+
+    func assessFocusedElement(for capture: ApplicationTargetCapture) -> DictationTargetCapabilityAssessment {
+        counts["capability", default: 0] += 1
+        return capability.assessFocusedElement(for: capture)
     }
 }
 

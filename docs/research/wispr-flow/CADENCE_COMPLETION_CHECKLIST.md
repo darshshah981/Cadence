@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**91 of 254 checked. 163 remain open.** Of the original 169, 6 now have direct evidence for the stated criterion.
+**95 of 254 checked. 159 remain open.** Of the original 169, 10 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 82 | 30 | 0 | **112** |
+| Product behavior | 82 | 26 | 0 | **108** |
 | Evidence, review and release | 5 | 23 | 23 | **51** |
-| **Total** | 87 | 53 | 23 | **163** |
+| **Total** | 87 | 49 | 23 | **159** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -431,14 +431,14 @@ Use a disposable Mac account, a signed build, two folders containing different s
 The last recorded desktop run passed **13 of 18** cases. Later simulated successes have not closed those failures. A separate TextEdit attempt inserted only a prefix. Do not infer correct delivery from the caret alone.
 
 - [ ] <a name="task-063"></a>**[063 · Partially implemented](../../cadence-source-audit.md#item-063)** · evidence — Reconstruct both cases that needed operator intervention. Separate test setup problems from product failures and demonstrate unattended completion.
-- [ ] <a name="task-064"></a>**[064 · Partially implemented](../../cadence-source-audit.md#item-064)** · product — Reproduce the wrong-value case and compare intended text with actual editor contents, including whitespace, punctuation and Unicode.
+- [x] <a name="task-064"></a>**[064 · Verified](../../cadence-verification.md#item-064)** · product — Reproduce the wrong-value case and compare intended text with actual editor contents, including whitespace, punctuation and Unicode.
 - [ ] <a name="task-065"></a>**[065 · Partially implemented](../../cadence-source-audit.md#item-065)** · product — Reproduce the unexpected foreground-app change. Identify which action took focus and prevent unintended activation.
-- [ ] <a name="task-066"></a>**[066 · Partially implemented](../../cadence-source-audit.md#item-066)** · product — Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
-- [ ] <a name="task-067"></a>**[067 · Partially implemented](../../cadence-source-audit.md#item-067)** · product — Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
+- [x] <a name="task-066"></a>**[066 · Verified](../../cadence-verification.md#item-066)** · product — Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
+- [x] <a name="task-067"></a>**[067 · Verified](../../cadence-verification.md#item-067)** · product — Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
 - [x] <a name="task-068"></a>**[068 · Verified](../../cadence-verification.md#item-068)** · evidence — Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
 - [x] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
 - [ ] <a name="task-069"></a>**[069 · Implemented but unverified](../../cadence-source-audit.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
-- [ ] <a name="task-070"></a>**[070 · Partially implemented](../../cadence-source-audit.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
+- [x] <a name="task-070"></a>**[070 · Verified](../../cadence-verification.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
 - [ ] <a name="task-071"></a>**[071 · Implemented but unverified](../../cadence-source-audit.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
 - [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
 - [ ] <a name="task-073"></a>**[073 · Implemented but unverified](../../cadence-source-audit.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
