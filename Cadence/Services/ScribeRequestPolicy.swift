@@ -113,8 +113,11 @@ enum ScribeRequestPolicy {
         // restore it once without adding a second correction checklist.
         if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
             if !retryCorrection && input.userMessage.hasSuffix(reminder) { return input }
+            let guidance = retryCorrection && !memoryFacts.isEmpty
+                ? reminder + " Connect the day to the existing plan in the relevant fact. If the event is unclear, refer to the day alone. Do not add an event or imply confirmation."
+                : reminder
             return ProviderSafeScribeInput(systemMessage: input.systemMessage,
-                                           userMessage: input.userMessage + "\n\n" + reminder)
+                                           userMessage: input.userMessage + "\n\n" + guidance)
         }
         let instruction = retryCorrection && resolveFirst ? corrections.retryReminder : corrections.reminder
         return ProviderSafeScribeInput(systemMessage: input.systemMessage, userMessage: input.userMessage + "\n\n" + instruction)
@@ -821,14 +824,20 @@ enum ScribeRequestPolicy {
                 throw ScribeProviderError.invalidResult
             }
             if let subject = update.excludedPromise {
-                // A date for a tentative plan does not authorize a separate
-                // launch, delivery or other event the speaker excluded.
-                let stem = subject.lowercased() == "delivery" ? "deliver" : subject.lowercased()
+                // This bounded format explicitly omits the excluded event.
+                // A bare “launch on Friday” can imply a commitment without
+                // any future tense. Reject it before offering the draft.
+                let event = subject.lowercased()
+                let stem = event == "delivery" ? "deliver" : event
                 let words = output.lowercased().split(whereSeparator: { !$0.isLetter })
-                if words.contains(where: { $0.hasPrefix(stem) }),
-                   output.range(of: #"\b(?:will|guaranteed|confirmed|scheduled|definitely|promis(?:e|ed)|moved to)\b|['’]ll\b"#,
-                                options: [.regularExpression, .caseInsensitive]) != nil {
-                    throw ScribeProviderError.invalidResult
+                let verb = stem.hasSuffix("e") ? String(stem.dropLast()) : stem
+                let forms: Set<String> = [event, stem, stem + "s", stem + "es", verb + "ed", verb + "ing"]
+                let mentionsEvent = words.contains { forms.contains(String($0)) }
+                let promisesRelatedAction = words.contains { $0.hasPrefix(stem) }
+                    && output.range(of: #"\b(?:will|guaranteed|confirmed|scheduled|definitely|promis(?:e|ed)|moved to)\b|['’]ll\b"#,
+                                    options: [.regularExpression, .caseInsensitive]) != nil
+                if mentionsEvent || promisesRelatedAction {
+                    throw ScribeSpokenCorrections.Mismatch()
                 }
             }
         }
