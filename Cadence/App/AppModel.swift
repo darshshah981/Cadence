@@ -3035,7 +3035,7 @@ final class AppModel: ObservableObject {
         return true
     }
 
-    func exportTranscriptHistory(includeOriginals: Bool = true, limitingTo ids: Set<UUID>? = nil,
+    func exportTranscriptHistory(includeOriginals: Bool, limitingTo ids: Set<UUID>? = nil,
                                  expectedRevision: UUID? = nil) {
         let revision = transcriptHistoryRevision
         guard expectedRevision == nil || revision == expectedRevision else {

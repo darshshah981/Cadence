@@ -441,6 +441,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
     let text: String
     let scope: Scope
     let revision: UUID
+    var includesOriginals = true
 
     var isActive: Bool { !text.isEmpty || scope != .all }
 
@@ -453,7 +454,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
                 results.append(.init(item: item, excerpt: nil, inOriginal: false))
             } else if let excerpt = excerpt(in: item.text) {
                 results.append(.init(item: item, excerpt: excerpt, inOriginal: false))
-            } else if let original = item.composeOriginalText, let excerpt = excerpt(in: original) {
+            } else if includesOriginals, let original = item.composeOriginalText, let excerpt = excerpt(in: original) {
                 results.append(.init(item: item, excerpt: excerpt, inOriginal: true))
             }
         }
@@ -470,7 +471,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
     func sections(for item: TranscriptHistoryItem) -> [Section] {
         let final = Section(id: item.isComposeResult ? .draft : .transcript,
                             text: item.text, hit: firstHit(in: item.text))
-        guard let original = item.composeOriginalText else { return [final] }
+        guard includesOriginals, let original = item.composeOriginalText else { return [final] }
         let spoken = Section(id: .original, text: original, hit: firstHit(in: original))
         return final.hit == nil && spoken.hit != nil ? [spoken, final] : [final, spoken]
     }

@@ -1290,13 +1290,14 @@ private struct StenoSpeechHistoryContent: View {
     let onOpenTranscript: (TranscriptHistoryItem) -> Void
     @State private var query = ""
     @State private var scope = TranscriptHistorySearch.Scope.all
+    @State private var includesOriginals = true
     @State private var limit = TranscriptHistoryPolicy.initialPreviewCount
     @State private var completed: TranscriptHistorySearch?
     @State private var matches = [TranscriptHistorySearch.Match]()
 
     private var search: TranscriptHistorySearch {
         .init(text: query.trimmingCharacters(in: .whitespacesAndNewlines),
-              scope: scope, revision: appModel.transcriptHistoryRevision)
+              scope: scope, revision: appModel.transcriptHistoryRevision, includesOriginals: includesOriginals)
     }
 
     var body: some View {
@@ -1352,7 +1353,16 @@ private struct StenoSpeechHistoryContent: View {
                     }
                     .help("Saves only unsaved entries, without separate Compose originals. Search filters do not apply.")
                 }
-                if !appModel.transcriptHistory.isEmpty || request.isActive { searchControls }
+                if !appModel.transcriptHistory.isEmpty || request.isActive {
+                    searchControls
+                    if !includesOriginals {
+                        Button("Results only · Show originals") { includesOriginals = true }
+                            .buttonStyle(.link)
+                            .font(.caption)
+                            .help("This view hides original Compose dictation from search, details and export choices. Stored entries are unchanged.")
+                            .accessibilityIdentifier("history-show-originals")
+                    }
+                }
             }
             .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .leading)
             .padding(.horizontal, StenoLayout.contentHorizontalPadding)
@@ -1414,12 +1424,22 @@ private struct StenoSpeechHistoryContent: View {
                             appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: Set(matches.map(\.id)),
                                                              expectedRevision: request.revision)
                         }
-                        .help("Exports all matching results, including matches in original dictation. Separate originals are excluded.")
+                        .help(request.includesOriginals
+                              ? "Exports results even when only the original matched. Separate originals are excluded."
+                              : "Exports matching results only. Original Compose dictation is excluded.")
                         .padding(.top, 16)
                     } else if !request.isActive, !appModel.transcriptHistory.isEmpty {
                         Menu("Export history") {
-                            Button("Saved results only…") { appModel.exportTranscriptHistory(includeOriginals: false) }
-                            Button("Include original Compose dictation…") { appModel.exportTranscriptHistory() }
+                            Button("Results only…") {
+                                guard request == search else { return }
+                                appModel.exportTranscriptHistory(includeOriginals: false, expectedRevision: request.revision)
+                            }
+                            if request.includesOriginals {
+                                Button("Include original Compose dictation…") {
+                                    guard request == search else { return }
+                                    appModel.exportTranscriptHistory(includeOriginals: true, expectedRevision: request.revision)
+                                }
+                            }
                         }
                         .fixedSize()
                         .accessibilityIdentifier("dictation-history-export")
@@ -1481,15 +1501,20 @@ private struct StenoSpeechHistoryContent: View {
             }
             .padding(10)
             .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8))
-            Picker("Filter history", selection: $scope) {
-                ForEach(TranscriptHistorySearch.Scope.allCases, id: \.self) { value in
-                    Text(value.rawValue).tag(value)
+            Menu {
+                Picker("Filter history", selection: $scope) {
+                    ForEach(TranscriptHistorySearch.Scope.allCases, id: \.self) { value in
+                        Text(value.rawValue).tag(value)
+                    }
                 }
+                Divider()
+                Toggle("Include original Compose dictation", isOn: $includesOriginals)
+            } label: {
+                Label(scope.rawValue, systemImage: "line.3.horizontal.decrease.circle")
             }
-            .labelsHidden()
-            .pickerStyle(.menu)
             .fixedSize()
             .accessibilityLabel("Filter history")
+            .accessibilityValue(scope.rawValue + (includesOriginals ? ", includes originals" : ", results only"))
             .accessibilityIdentifier("dictation-history-filter")
         }
     }
