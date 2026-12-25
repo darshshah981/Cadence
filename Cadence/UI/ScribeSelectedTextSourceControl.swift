@@ -159,8 +159,8 @@ struct ScribeSessionFactsControl: View {
                 Text(needsReview ? "Check facts · This Mac" : source.status).lineLimit(1)
                 Image(systemName: needsReview ? "exclamationmark.triangle" : "info.circle")
             }
-            .font(.system(size: 9, weight: .medium))
-            .foregroundStyle(needsReview ? Color.orange : FlowTheme.textSecondary)
+            .font(.caption.weight(.medium))
+            .foregroundStyle(needsReview ? FlowTheme.textPrimary : FlowTheme.textSecondary)
         }
         .buttonStyle(.plain)
         .focused($triggerFocused)
@@ -224,10 +224,13 @@ struct ScribeSessionFactsInspector: View {
                     .focused($keyboardFocus, equals: .done)
                     .keyboardShortcut(.cancelAction)
             }
-            Text("The local writing model received these facts from this TextEdit document. Session facts also disappear when you quit Cadence.")
+            Text(source.kind == .saved
+                 ? "Cadence used these saved facts from this TextEdit document to draft locally."
+                 : "Cadence used facts from this TextEdit document to draft locally. Session facts expire when you quit Cadence.")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(FlowTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier(identifier + "-document-scope")
             if source.facts.count > 3 {
                 Text("\(source.facts.count) facts included. Scroll to inspect each one.")
                     .font(.caption2)
@@ -261,11 +264,11 @@ struct ScribeSessionFactsInspector: View {
                                 VStack(alignment: .leading, spacing: 4) {
                                     if let detail = source.detail(at: index) {
                                         let scope = detail.kind == .saved ? "Saved" : "Session"
-                                        let origin = detail.corrected ? scope + " · Corrected" : scope
+                                        let origin = detail.corrected ? scope + " · Corrected" : scope + " · Original"
                                         let expiry = detail.expiresAt.formatted(date: .abbreviated, time: .shortened)
                                         Text("\(origin) · Expires \(expiry)")
                                             .font(.caption.weight(.medium))
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(FlowTheme.textSecondary)
                                             .fixedSize(horizontal: false, vertical: true)
                                             .accessibilityIdentifier(identifier + "-expiry-\(index)")
                                     }
@@ -366,3 +369,47 @@ struct ScribeSessionFactsInspector: View {
         }
     }
 }
+
+#if DEBUG
+/// Uses the production inspector and its real confirmation and focus handling.
+/// No storage, recording or provider is attached to the exclusion callback.
+struct ScribeFactsReviewFixture: View {
+    @State private var source: ScribeSessionFactsReviewSource = {
+        let saved = UUID(), temporary = UUID()
+        let versions = [UUID(), UUID()]
+        return .init(
+            id: UUID(),
+            facts: ["The client is Neela and the pilot is tentative.", "The workshop needs a projector."],
+            recordIDs: [saved, temporary], kind: .mixed, versionID: versions.last,
+            retainedVersionIDs: versions, details: [
+                saved: .init(kind: .saved, expiresAt: .now.addingTimeInterval(86_400), corrected: true),
+                temporary: .init(kind: .session, expiresAt: .now.addingTimeInterval(900), corrected: false)
+            ]
+        )
+    }()
+    @State private var accepted = 0
+    @State private var excluded = 0
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            Text("Review draft").font(.headline)
+            ScribeSessionFactsControl(
+                source: source, identifier: "fixture-facts",
+                onRegenerate: { selection in
+                    guard selection.sourceID == source.id, selection.versionID == source.versionID,
+                          selection.retainedVersionIDs == source.retainedVersionIDs,
+                          selection.recordIDs.isSubset(of: Set(source.recordIDs)) else { return }
+                    accepted += 1
+                    excluded = selection.recordIDs.count
+                },
+                onPresentationChange: { _ in }
+            )
+            Text("Accepted \(accepted) · Excluded \(excluded)")
+                .accessibilityIdentifier("fixture-facts-result")
+        }
+        .padding(24)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(FlowTheme.elevated)
+    }
+}
+#endif

@@ -6337,11 +6337,11 @@ final class AppModel: ObservableObject {
                 fixtureIdentifier: "scribe-fixture-success",
                 width: width
             )
-        case .controlSemantics:
+        case .controlSemantics, .factsReview:
             scribeState = .idle
             scribePanelWindowController.presentFixture(
                 state: .idle,
-                fixtureIdentifier: "scribe-fixture-control-semantics",
+                fixtureIdentifier: "scribe-fixture-" + fixture.rawValue,
                 width: width
             )
         case .history:
@@ -6399,7 +6399,7 @@ final class AppModel: ObservableObject {
                 literalTranscript: literal,
                 failureMessage: "Compose could not finish this draft. Your spoken words are still available."
             )
-        case .directReady, .success, .controlSemantics, .setup, .settings, .history:
+        case .directReady, .success, .controlSemantics, .factsReview, .setup, .settings, .history:
             return
         }
 

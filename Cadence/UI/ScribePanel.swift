@@ -183,6 +183,8 @@ struct ScribePanelView: View {
         #if DEBUG
         if ScribeLaunchFixtures.current == .controlSemantics {
             CadenceActionControlFixtureView()
+        } else if ScribeLaunchFixtures.current == .factsReview {
+            ScribeFactsReviewFixture()
         } else {
             panelBody
         }
@@ -858,7 +860,9 @@ final class ScribePanelWindowController {
         }
         panel.shouldHandleCancelKey = { [weak viewModel] in
             #if DEBUG
-            if ScribeLaunchFixtures.current == .controlSemantics { return false }
+            if ScribeLaunchFixtures.current == .controlSemantics || ScribeLaunchFixtures.current == .factsReview {
+                return false
+            }
             #endif
             return viewModel?.isDiscardAlertPresented != true && viewModel?.isInspectingContext != true
         }

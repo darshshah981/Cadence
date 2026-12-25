@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**115 of 254 checked. 139 remain open.** Of the original 169, 30 now have direct evidence for the stated criterion.
+**117 of 254 checked. 137 remain open.** Of the original 169, 32 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 70 | 24 | 0 | **94** |
+| Product behavior | 68 | 24 | 0 | **92** |
 | Evidence, review and release | 3 | 21 | 21 | **45** |
-| **Total** | 73 | 45 | 21 | **139** |
+| **Total** | 71 | 45 | 21 | **137** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -195,6 +195,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **049–050** — The original “Shorter” attempt left no previous version. A narrow local revision now preserves all four details and passes the hosted comparison and Undo checks. The separate spoken and inspector checks are tracked in the verification record.
 
 - **044–047, 052–053, 056–057, 060** — The signed workflow used real TextEdit windows, synthetic on-device speech, three process lifetimes and an isolated encrypted store. It checked consent, prompt isolation, interruption, cross-document refusal and both deletion scopes. Hosted deadline and correction-lineage checks also passed. The probe uses a temporary key and is separate from an installed-app relaunch.
+
+- **049–050** — Passed the signed inspector check, the spoken refinement and exclusion workflow, and 369 focused native cases. The inspector now distinguishes original and corrected facts. Compare and Undo matched the exact reviewed bytes.
 
 ## Astra handoff
 
@@ -431,8 +433,8 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-046"></a>**[046 · Verified](../../cadence-verification.md#item-046)** · product — Speak “Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.”
 - [x] <a name="task-047"></a>**[047 · Verified](../../cadence-verification.md#item-047)** · product — Compare the real compiled request with memory off and on. Verify only the approved fact was added, with no unrelated material.
 - [x] <a name="task-048"></a>**[048 · Verified](../../cadence-verification.md#item-048)** · product — Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
-- [ ] <a name="task-049"></a>**[049 · Implemented but unverified](../../cadence-source-audit.md#item-049)** · product — Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
-- [ ] <a name="task-050"></a>**[050 · Implemented but unverified](../../cadence-source-audit.md#item-050)** · product — Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
+- [x] <a name="task-049"></a>**[049 · Verified](../../cadence-verification.md#item-049)** · product — Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
+- [x] <a name="task-050"></a>**[050 · Verified](../../cadence-verification.md#item-050)** · product — Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
 - [ ] <a name="task-051"></a>**[051 · Partially implemented](../../cadence-source-audit.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
 - [x] <a name="task-052"></a>**[052 · Verified](../../cadence-verification.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
 - [x] <a name="task-053"></a>**[053 · Verified](../../cadence-verification.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.

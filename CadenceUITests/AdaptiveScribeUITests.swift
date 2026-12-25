@@ -317,6 +317,53 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
+    func testFactInspectorShowsDocumentProvenanceAndProtectsRetainedVersions() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--scribe-fixture", "facts-review", "--scribe-fixture-width", "520"]
+        app.launch()
+        let trigger = app.buttons["fixture-facts"]
+        XCTAssertTrue(trigger.waitForExistence(timeout: 8))
+        trigger.click()
+        let scope = app.staticTexts["fixture-facts-document-scope"]
+        XCTAssertTrue(scope.waitForExistence(timeout: 4))
+        func visibleText(_ identifier: String) -> String {
+            let text = app.staticTexts[identifier]
+            XCTAssertTrue(text.exists)
+            return (text.value as? String) ?? text.label
+        }
+        XCTAssertTrue(visibleText("fixture-facts-document-scope").contains("this TextEdit document"))
+        XCTAssertTrue(visibleText("fixture-facts-expiry-0").contains("Saved · Corrected · Expires"))
+        XCTAssertTrue(visibleText("fixture-facts-expiry-1").contains("Session · Original · Expires"))
+        XCTAssertEqual(visibleText("fixture-facts-fact-0"), "The client is Neela and the pilot is tentative.")
+        XCTAssertEqual(visibleText("fixture-facts-fact-1"), "The workshop needs a projector.")
+        let omit = app.checkBoxes["fixture-facts-exclude-fact-0"]
+        XCTAssertTrue(omit.isHittable)
+        omit.click()
+        let regenerate = app.buttons["fixture-facts-regenerate-selected"]
+        XCTAssertTrue(regenerate.waitForExistence(timeout: 3))
+        regenerate.click()
+        let keep = app.buttons["fixture-facts-keep-versions"]
+        XCTAssertTrue(keep.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["fixture-facts-discard-versions"].exists)
+        keep.click()
+        XCTAssertTrue(regenerate.waitForExistence(timeout: 3))
+        app.typeKey(.escape, modifierFlags: [])
+        XCTAssertTrue(scope.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(visibleText("fixture-facts-result"), "Accepted 0 · Excluded 0")
+
+        trigger.click()
+        XCTAssertTrue(omit.waitForExistence(timeout: 3))
+        XCTAssertFalse(regenerate.exists)
+        omit.click()
+        regenerate.click()
+        let discard = app.buttons["fixture-facts-discard-versions"]
+        XCTAssertTrue(discard.waitForExistence(timeout: 3))
+        discard.click()
+        XCTAssertTrue(scope.waitForNonExistence(timeout: 3))
+        XCTAssertEqual(visibleText("fixture-facts-result"), "Accepted 1 · Excluded 1")
+    }
+
+    @MainActor
     func testRenderedActionButtonsHonorDisabledLoadingDefaultAndCancelSemantics() throws {
         let app = XCUIApplication()
         app.launchArguments = [

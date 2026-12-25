@@ -19,6 +19,7 @@ enum ScribeLaunchFixture: String {
     case nonRetryableFailure = "nonretryable-failure"
     case success
     case controlSemantics = "control-semantics"
+    case factsReview = "facts-review"
 }
 
 enum ScribeLaunchFixtures {

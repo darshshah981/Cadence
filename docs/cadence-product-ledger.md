@@ -479,3 +479,9 @@ Added a local shorter form for the original approved single-plan sentence, with 
 **044–047, 049–057, 060.** The earlier desktop proof used a supplied draft, so it could not demonstrate recognized speech, real request compilation, deletion after restart or an actual second-document query. TextEdit also restored previous synthetic windows during repeated development runs.
 
 Added consent-gated three-process workflows for menu recovery, spoken recovery and refinement. They use a single ephemeral key, no user registry, encrypted test storage and generated speech. The editor probe checks only its own process and exact documents, waits for closes and retires successful fixture files. Recorded the successful consent, speech, isolation, erasure and deadline evidence. The new write observer and spoken revision are tracked separately. All three modes refused to start without desktop consent.
+
+## Review 68
+
+**049–050, 123–125.** The source inspector implied that generation always ran and marked corrections without identifying original facts. A passing coordinator alone did not establish what was visible before a destructive regeneration.
+
+Clarified the local document scope and displayed the provenance and expiration for each source. A signed inspector fixture exercised Keep, Escape, selection reset and explicit confirmation. The independent three-process speech route passed shortening, comparison, exact Undo and exclusion without deleting the saved record. The verification record preserves the runner warnings and the split between fixture and production checks.
