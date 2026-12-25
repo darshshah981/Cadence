@@ -270,26 +270,55 @@ if [[ "$SKIP_NOTARIZATION" == "1" ]]; then
   OUTPUT_DMG="$CANDIDATE_DMG"
 else
   echo "Submitting to Apple notarization service..."
-  xcrun notarytool submit "$CANDIDATE_DMG" \
+  # A completed request can report Invalid or In Progress even if the
+  # client exited successfully. Require a terminal acceptance and its ID.
+  receipt="$(xcrun notarytool submit "$CANDIDATE_DMG" \
     --keychain-profile "$NOTARY_PROFILE" \
-    --wait
+    --wait --output-format json)"
+  status="$(printf '%s\n' "$receipt" | /usr/bin/plutil -extract status raw -expect string -o - -)"
+  submission="$(printf '%s\n' "$receipt" | /usr/bin/plutil -extract id raw -expect string -o - -)"
+  if [[ "$status" != Accepted || ! "$submission" =~ ^[[:xdigit:]]{8}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{4}-[[:xdigit:]]{12}$ ]]; then
+    echo "No accepted notarization receipt. Candidate retained at $CANDIDATE_DMG" >&2
+    exit 1
+  fi
+  echo "Accepted notarization submission $submission"
 
   echo "Stapling notarization ticket..."
   xcrun stapler staple "$CANDIDATE_DMG"
+  if [[ ! -f "$CANDIDATE_DMG" || -L "$CANDIDATE_DMG" || ! -s "$CANDIDATE_DMG" ]]; then
+    echo "Invalid stapled image. No release produced." >&2
+    exit 1
+  fi
+  stapled_digest="$(shasum -a 256 < "$CANDIDATE_DMG" | awk '{print $1}')"
   xcrun stapler validate "$CANDIDATE_DMG"
 
   echo "Validating Gatekeeper acceptance..."
   spctl -a -vv -t open "$CANDIDATE_DMG"
   require_unchanged_source
-  if [[ -e "$FINAL_DMG" || -L "$FINAL_DMG" ]]; then
-    echo "Release destination changed. Candidate retained at $CANDIDATE_DMG" >&2
-    exit 1
-  fi
-  mv -n "$CANDIDATE_DMG" "$FINAL_DMG"
-  if [[ -e "$CANDIDATE_DMG" || ! -f "$FINAL_DMG" || -L "$FINAL_DMG" ]]; then
-    echo "Could not promote the accepted image. Inspect $CANDIDATE_DIR." >&2
-    exit 1
-  fi
+  # link(2) accepts an exact, absent destination. It cannot move the
+  # candidate into a racing directory, follow a symlink or overwrite a file.
+  python3 - "$CANDIDATE_DMG" "$FINAL_DMG" "$stapled_digest" <<'PY'
+import hashlib
+import os
+import stat
+import sys
+
+candidate, destination, expected = sys.argv[1:]
+try:
+    with open(candidate, "rb", opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as image:
+        original = os.fstat(image.fileno())
+        if not stat.S_ISREG(original.st_mode) or original.st_size == 0:
+            raise SystemExit("Invalid candidate. No release produced.")
+        digest = hashlib.sha256()
+        for block in iter(lambda: image.read(1024 * 1024), b""):
+            digest.update(block)
+        if digest.hexdigest() != expected or not os.path.samestat(original, os.lstat(candidate)):
+            raise SystemExit("Image changed during validation. No release produced.")
+        os.link(candidate, destination, follow_symlinks=False)
+    os.unlink(candidate)
+except OSError as error:
+    raise SystemExit(f"Cannot promote accepted image ({error.strerror}). Inspect {candidate}.")
+PY
   rmdir "$CANDIDATE_DIR" || true
   OUTPUT_DMG="$FINAL_DMG"
 fi

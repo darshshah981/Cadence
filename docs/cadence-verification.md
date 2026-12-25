@@ -31,3 +31,15 @@ A separate run in physical TextEdit stopped partway through insertion. A subsequ
 | Dictionary plus field | 34 / 6 / 23 | 42.0 | 40.1 | 0/2 | 0/2 | 0 | 2/2 |
 
 The ordinary decoder preserved Friday but missed the first name and compound technical spelling. The postprocessor repaired the technical spelling. The second clip preserved both the name and Thursday. A separate explicit app-scoped alias made both sentences exact and left the unrelated app unchanged. It was chosen after seeing the error. Do not promote either decoder prompt. A future comparison must include names that look similar in the same app and count empty output explicitly.
+
+## Packaging and source provenance
+
+<a name="item-010"></a>
+**010 · Passed in a disposable packaging rehearsal.** Six tests, 22 independent temporary repositories, 66.226 seconds. Run `python3 -m unittest -v scripts.tests.test_package_release` on macOS. Each repository had its own HOME, dummy application, fake identity and previous image. Git, the actual packaging and bundle identity scripts, property-list reads, checksum and file operations ran locally. Signing, image creation, Apple submission, ticket and Gatekeeper clients were stand-ins. No profile, production credential, release artifact or Apple service was used.
+
+- Submission exit, Invalid, In Progress, incomplete ID, invalid ID and malformed receipt all halted before stapling. Failure at stapling, ticket validation or Gatekeeper left only a pending image. Skipping submission never created the release filename.
+- A dirty start, a mismatched bundle, a changed tracked file, an added file, a changed commit and a late source edit each halted promotion. A new file, directory and dangling symlink survived the destination race. Changing the checked bytes or substituting a symlink also prevented promotion.
+- The successful control alone produced the checked, stapled bytes as `Cadence.dmg`. Each rehearsal left the prior image recoverable and removed the temporary OAuth configuration. This establishes the local control flow. A real archive, actual acceptance and independent mounted-image verification are separate gates.
+
+<a name="item-039"></a>
+**039 · Passed.** At `9fa81935`, XcodeGen 2.45.3 regenerated a clean checkout without a tracked diff. Parsing the generated project by target and its own Sources build phase gave exact equality to the corresponding on-disk Swift file sets. There were 187 app, 94 unit test and one UI test source files, with no duplicate filenames within each set. The target names were `Cadence`, `CadenceTests` and `CadenceUITests`.
