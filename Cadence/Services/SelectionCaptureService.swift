@@ -56,8 +56,12 @@ struct SystemAccessibilitySelectionReader: AccessibilitySelectionReading {
 }
 
 struct SystemClipboardTextReader: ClipboardTextReading {
+    private let namedBoard: NSPasteboard?
+
+    init(pasteboard: NSPasteboard? = nil) { namedBoard = pasteboard }
+
     func clipboardText() throws -> String? {
-        NSPasteboard.general.string(forType: .string)
+        (namedBoard ?? .general).string(forType: .string)
     }
 }
 

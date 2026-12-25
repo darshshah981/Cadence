@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Cadence
@@ -1279,6 +1280,82 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func privateSystemBoardPreservesInterveningCopiesThroughDictationAndStaging() async throws {
+        struct EmptySelection: AccessibilitySelectionReading {
+            func selectedText() throws -> String? { nil }
+            func scopedSelection() throws -> (text: String?, applicationID: String) {
+                (" \n", "com.example.Editor")
+            }
+        }
+        final class ObservedReader: ClipboardTextReading {
+            private let source: SystemClipboardTextReader
+            private(set) var reads = 0
+            init(_ board: NSPasteboard) { source = SystemClipboardTextReader(pasteboard: board) }
+            func clipboardText() throws -> String? {
+                reads += 1
+                return try source.clipboardText()
+            }
+        }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let peer = NSPasteboard(name: board.name)
+        let writer = SystemTextPasteboardWriter(pasteboard: board)
+        let reader = ObservedReader(peer)
+        let selection = SelectionCaptureService(accessibilityReader: EmptySelection(), clipboardReader: reader)
+        let marker = NSPasteboard.PasteboardType("com.example.cadence.ownership")
+        let payload = Data([3, 1, 4, 1, 5, 9])
+        func independentCopy(_ text: String) -> Bool {
+            let item = NSPasteboardItem()
+            guard item.setString(text, forType: .string), item.setData(payload, forType: marker) else { return false }
+            peer.clearContents()
+            return peer.writeObjects([item])
+        }
+        try #require(independentCopy("Private sentinel"))
+        let initial = peer.changeCount
+        #expect(try selection.capture() == nil)
+        #expect(try selection.capture(from: .currentApp) == nil)
+        #expect(reader.reads == 0 && writer.changeCount == initial)
+        #expect(try selection.capture(from: .clipboard)?.text == "Private sentinel")
+        #expect(reader.reads == 1)
+        #expect(writer.replaceContents(with: "", ifUnchangedSince: initial) == .failed)
+        #expect(peer.data(forType: marker) == payload && peer.changeCount == initial)
+
+        let fixture = DictationCoordinatorFixture(target: nil, pasteboardOverride: writer)
+        var retained: String?
+        var failure: String?
+        fixture.coordinator.onTranscript = { text, _, _, _ in retained = text }
+        fixture.coordinator.onError = { failure = $0 }
+        await fixture.coordinator.startDictation()
+        try #require(independentCopy("Copied during recording"))
+        let during = peer.changeCount
+        await fixture.coordinator.finishDictation()
+        #expect(retained == "Keep this transcript")
+        #expect(failure == "Clipboard changed — use Copy Last")
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(peer.changeCount == during && peer.data(forType: marker) == payload)
+        #expect(peer.string(forType: .string) == "Copied during recording")
+
+        // Simulate the other owner changing its value after native item
+        // preparation, just before Cadence's last ownership check.
+        var staged: Int?
+        let outcome = writer.replaceContents(with: "Stale", ifUnchangedSince: during) {
+            guard independentCopy("Copied during staging") else { return false }
+            staged = peer.changeCount
+            return true
+        }
+        try #require(staged != nil)
+        #expect(outcome == .ownershipChanged && peer.changeCount == staged)
+        #expect(peer.string(forType: .string) == "Copied during staging")
+        #expect(peer.data(forType: marker) == payload)
+        #expect(writer.replaceContents(with: "Stale", ifUnchangedSince: during) == .ownershipChanged)
+        #expect(peer.changeCount == staged)
+        let approved = try #require(retained)
+        #expect(writer.replaceContents(with: approved, ifUnchangedSince: peer.changeCount) == .copied)
+        #expect(peer.string(forType: .string) == approved && peer.data(forType: marker) == nil)
+        #expect(reader.reads == 1)
+    }
+
+    @Test
     func emptyOrFailedSelectionNeverReadsSentinelClipboard() throws {
         struct EmptyReader: AccessibilitySelectionReading {
             let fails: Bool
@@ -2186,7 +2263,8 @@ private final class DictationCoordinatorFixture {
         transcript: String = "Keep this transcript",
         hasEditableTarget: Bool = true,
         targetAssessment: DictationTargetCapabilityAssessment? = nil,
-        insertionOverride: TextInsertionServing? = nil
+        insertionOverride: TextInsertionServing? = nil,
+        pasteboardOverride: DictationPasteboardWriting? = nil
     ) {
         let defaults = UserDefaults(suiteName: suite)!
         personalization = PersonalizationStore(defaults: defaults)
@@ -2208,7 +2286,7 @@ private final class DictationCoordinatorFixture {
             sessionArbiter: arbiter,
             targetAuthority: authority,
             personalizationStore: personalization,
-            pasteboardWriter: pasteboard,
+            pasteboardWriter: pasteboardOverride ?? pasteboard,
             targetCapability: targetCapability,
             hintDefaults: defaults
         )

@@ -527,3 +527,9 @@ Extracted the same SwiftUI menu content used in Cadence and displayed it through
 **054.** Recovery through SwiftUI needed a separate repeat on the same signed revision as the recognized voice route.
 
 On `a38eb446` the visible menu tracked, displayed the deadline and delivered Review exactly once. A separate voice run passed with a new pair of files. Both runs passed origin, edit, Undo, write, focus, sibling, repeat refusal and privacy checks. [Observed scope](cadence-verification.md#item-054) includes the hosted production submenu, excluding any interaction with the installed release.
+
+## Review 76
+
+**071.** Earlier checks used stand-in clipboard objects. Real text and binary pasteboard formats needed independent readback without exposing the user’s clipboard.
+
+Allowed the production reader and writer to accept a private pasteboard. The second AppKit handle verified sentinel isolation, failed staging, later ownership and a fresh authorized copy. After correcting a suite selector, all 109 cases passed with zero skips. See [071](cadence-verification.md#item-071) for the boundary of the result.

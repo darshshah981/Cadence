@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**123 of 254 checked. 131 remain open.** Of the original 169, 38 now have direct evidence for the stated criterion.
+**124 of 254 checked. 130 remain open.** Of the original 169, 39 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 65 | 23 | 0 | **88** |
+| Product behavior | 64 | 23 | 0 | **87** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 68 | 42 | 21 | **131** |
+| **Total** | 67 | 42 | 21 | **130** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -211,6 +211,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **058** — Fixed a reproducible read-permission gap. [Document identity checks](../../cadence-verification.md#item-058) exercised real file transitions and controlled editor observations, including a late result and the next prompt.
 
 - **054** — The [visible submenu and spoken recovery checks](../../cadence-verification.md#item-054) both passed on signed development code at `a38eb446` with fresh document pairs and separate processes.
+
+- **071** — A [private system pasteboard](../../cadence-verification.md#item-071) preserved the newer text, binary format and ownership count on two intervening writes. The final targeted run had 109 passes across all three named suites.
 
 ## Astra handoff
 
@@ -475,7 +477,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
 - [ ] <a name="task-069"></a>**[069 · Implemented but unverified](../../cadence-source-audit.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
 - [x] <a name="task-070"></a>**[070 · Verified](../../cadence-verification.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
-- [ ] <a name="task-071"></a>**[071 · Implemented but unverified](../../cadence-source-audit.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
+- [x] <a name="task-071"></a>**[071 · Verified](../../cadence-verification.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
 - [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
 - [ ] <a name="task-073"></a>**[073 · Implemented but unverified](../../cadence-source-audit.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
 - [ ] <a name="task-074"></a>**[074 · Implemented but unverified](../../cadence-source-audit.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.

@@ -34,7 +34,12 @@ extension DictationPasteboardWriting {
 
 @MainActor
 struct SystemTextPasteboardWriter: DictationPasteboardWriting {
-    var changeCount: Int { NSPasteboard.general.changeCount }
+    private let namedBoard: NSPasteboard?
+
+    init(pasteboard: NSPasteboard? = nil) { namedBoard = pasteboard }
+
+    private var board: NSPasteboard { namedBoard ?? .general }
+    var changeCount: Int { board.changeCount }
 
     @discardableResult
     func replaceContents(with text: String) -> Bool {
@@ -48,7 +53,7 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
     func replaceContents(with text: String, ifUnchangedSince generation: Int,
                          authorized: @MainActor () -> Bool) -> PasteboardWriteOutcome {
         guard !text.isEmpty else { return .failed }
-        let pasteboard = NSPasteboard.general
+        let pasteboard = board
         guard pasteboard.changeCount == generation else { return .ownershipChanged }
         // Stage the item before relinquishing the existing clipboard. Never
         // read or replay another application's payload as a recovery action.

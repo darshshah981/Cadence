@@ -6,16 +6,16 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 27 | 65 | 23 | 0 | 88 | 115 |
+| Product | 28 | 64 | 23 | 0 | 87 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 38 | 68 | 42 | 21 | 131 | 169 |
+| **All items** | 39 | 67 | 42 | 21 | 130 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (3 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (16 of 19 verified)
-- [063–076  Editor delivery](#section-063) (6 of 14 verified)
+- [063–076  Editor delivery](#section-063) (7 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (1 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (2 of 12 verified)
 - [101–111  Personalization](#section-101) (1 of 11 verified)
@@ -119,7 +119,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [068](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-068) | [Keyboard focus regression](cadence-source-audit.md#item-068) | Evidence | [Verified](cadence-verification.md#item-068) | All seven keyboard cases passed after the temporary test host established a visible, active ordinary window before focus transfer. | — |
 | [069](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-069) | [Long writes and changing fields](cadence-source-audit.md#item-069) | Product | [Implemented but unverified](cadence-source-audit.md#item-069) | The host matrix and native checks cover field, selection, caret and security changes separately. | Move the live selection, lose range access and change a field to secure during long writes. Inspect both targets. |
 | [070](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-070) | [Unicode and editor transformations](cadence-source-audit.md#item-070) | Product | [Verified](cadence-verification.md#item-070) | Real editor readback preserved joined emoji, combining marks, multiple scripts, spaces, code and newlines. Interrupted writes retained recovery text. | — |
-| [071](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-071) | [Clipboard ownership](cadence-source-audit.md#item-071) | Product | [Implemented but unverified](cadence-source-audit.md#item-071) | Selection-only and newer-copy checks passed with controlled clipboard dependencies. | Use a private system pasteboard with a sentinel and an intervening writer. Verify the later value survives both failed and successful staging. |
+| [071](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-071) | [Clipboard ownership](cadence-source-audit.md#item-071) | Product | [Verified](cadence-verification.md#item-071) | Selection-only actions made zero reads. A private macOS pasteboard preserved the newer text and binary payload during recording and staging. | — |
 | [072](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-072) | [Delivery outcomes](cadence-source-audit.md#item-072) | Product | [Partially implemented](cadence-source-audit.md#item-072) | The app distinguishes posted events, cursor evidence, uncertain prefixes and failures in its recovery messages. | Demonstrate each outcome in the rendered review and History views. Confirm the suggested action cannot duplicate text. |
 | [073](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-073) | [Copy and partial-text recovery](cadence-source-audit.md#item-073) | Product | [Implemented but unverified](cadence-source-audit.md#item-073) | Copy Last, known suffixes and visible-ending search have separate checks. | Exercise repeated visible endings, ambiguous matches and stale menu actions with an independent clipboard reader. |
 | [074](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-074) | [Explicit spoken Return](cadence-source-audit.md#item-074) | Product | [Implemented but unverified](cadence-source-audit.md#item-074) | Native cases cover configured phrases, negation, shortcut expansion, target changes and cursor evidence. | Observe the actual Return event in an isolated eligible field. Replay quotation, stale focus and partial insertion without sending. |
