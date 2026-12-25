@@ -38,9 +38,12 @@ struct TextInsertionCapabilityTests {
         let service = TextInsertionService(
             isAccessibilityTrusted: { poster.posted.isEmpty }, unicodePosterFactory: { poster }
         )
-        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
-            try await service.insert("Line one\nDo not post the rest")
+        let text = "Line one\nDo not post the rest"
+        let boundary = "Line one\n".utf16.count
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: boundary)) {
+            try await service.insert(text)
         }
+        #expect(DictationUnsentText(text: text, postedUTF16: boundary)?.remainder == "Do not post the rest")
         #expect(poster.posted == Array("Line one\n".unicodeScalars))
     }
 

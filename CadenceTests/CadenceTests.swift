@@ -12,12 +12,23 @@ struct CadenceTests {
         let sink = CapturingAnalyticsSink()
         let analytics = AnalyticsService(isEnabled: false, sink: sink)
 
-        analytics.track("ignored")
+        analytics.track("dictation_started")
+        #expect(sink.events.isEmpty)
         analytics.setEnabled(true)
         analytics.track("sample", properties: ["detail": "hello\nworld"])
+        analytics.track("dictation_completed", properties: [
+            "durationBucket": .string("2-10s"),
+            "detail": .string("hello\nworld"),
+            "charactersBucket": .string("private"),
+            "count": .int(42),
+            "enabled": .bool(true)
+        ])
+        analytics.setEnabled(false)
+        analytics.track("dictation_failed")
 
-        #expect(sink.events.map(\.name) == ["analytics_consent_updated", "sample"])
-        #expect(sink.events.last?.properties["detail"] == .string("hello world"))
+        #expect(sink.events.map(\.name) == ["analytics_consent_updated", "dictation_completed"])
+        #expect(sink.events.first?.properties == ["enabled": .string("true")])
+        #expect(sink.events.last?.properties == ["durationBucket": .string("2-10s"), "enabled": .bool(true)])
     }
 
     @Test
@@ -1772,7 +1783,7 @@ struct CadenceTests {
 
         #expect(markdown.contains("Darsh: Assigned line."))
         #expect(markdown.contains("System Audio: Proxy only line."))
-        #expect(markdown.contains("- [00:02] Unlabeled line."))
+        #expect(markdown.contains("- [Transcript block 3 · block 00:02–00:03] Unlabeled line."))
     }
 
     @Test
@@ -2211,7 +2222,7 @@ struct CadenceTests {
 
         let summary = MeetingSummaryService().generateSummary(for: note)
 
-        #expect(summary.overview == "The team explored model breadth and domain depth")
+        #expect(summary.overview == "The team explored model breadth and domain depth. No final calls were made.")
         #expect(summary.decisions.isEmpty)
         #expect(summary.actionItems.isEmpty)
     }
@@ -2258,8 +2269,8 @@ struct CadenceTests {
         #expect(markdown.contains("- Darsh: Share audit log docs"))
         #expect(markdown.contains("## Notes"))
         #expect(markdown.contains("Customer cares about audit logs."))
-        #expect(markdown.contains("- [01:05] They asked for admin exports."))
-        #expect(markdown.contains("- [01:22] You: I will send the packet."))
+        #expect(markdown.contains("- [Transcript block 1 · block 01:05–01:20] They asked for admin exports."))
+        #expect(markdown.contains("- [Transcript block 2 · block 01:22–01:28] You: I will send the packet."))
     }
 
     @Test

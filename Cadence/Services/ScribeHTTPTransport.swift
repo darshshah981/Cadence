@@ -60,7 +60,9 @@ final class ScribeHTTPTransport: ScribeHTTPTransporting, @unchecked Sendable {
     deinit { retainedSession?.invalidateAndCancel() }
 
     func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse {
-        try Task.checkCancellation()
+        // The caller sees the same cancellation whether it arrives before
+        // registration, while the request is in flight or just before return.
+        guard !Task.isCancelled else { throw ScribeHTTPTransportError.cancelled }
         guard deadline > .zero else { throw ScribeHTTPTransportError.timedOut }
         let expires = ContinuousClock().now.advanced(by: deadline)
         let task = session.dataTask(with: request)
@@ -71,7 +73,7 @@ final class ScribeHTTPTransport: ScribeHTTPTransporting, @unchecked Sendable {
         } onCancel: {
             self.delegate.cancel(task: task, error: .cancelled)
         }
-        try Task.checkCancellation()
+        guard !Task.isCancelled else { throw ScribeHTTPTransportError.cancelled }
         guard ContinuousClock().now < expires else { throw ScribeHTTPTransportError.timedOut }
         return response
     }

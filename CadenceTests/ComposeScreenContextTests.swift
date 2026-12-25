@@ -233,7 +233,12 @@ struct ComposeScreenContextTests {
             capture = ScreenCaptureFake(image: .init(width: 100, height: 40))
             ocr = OCRFake(result: .init(lines: [ComposeOCRLine(text: "default", confidence: 0.95, boundingBox: .init(x: 0, y: 0, width: 1, height: 1))], isClipped: false))
             verifier = ScreenTargetVerifierFake()
-            policy = .init(isEnabled: true, captureGrants: [.init(id: UUID(), scope: .application(bundleIdentifier: "com.example.Editor"), categories: [.screenshot], window: .init(acceptedAt: now.addingTimeInterval(-1), expiresAt: now.addingTimeInterval(60)))])
+            policy = .init(isEnabled: true, captureGrants: [.init(
+                id: UUID(), scope: .application(bundleIdentifier: "com.example.Editor"),
+                categories: [.screenshot, .screenText],
+                window: .init(acceptedAt: now.addingTimeInterval(-1), expiresAt: now.addingTimeInterval(60)),
+                invocation: action
+            )])
         }
     }
 }

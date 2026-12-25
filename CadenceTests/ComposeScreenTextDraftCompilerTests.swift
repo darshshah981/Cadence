@@ -383,9 +383,9 @@ struct ComposeScreenTextDraftCompilerTests {
                             spokenTranscript: "Reply that Thursday works")
             let grants = [ScribeContextCaptureGrant(
                 id: UUID(), scope: .application(bundleIdentifier: "test.editor"),
-                categories: [.screenshot],
+                categories: [.screenshot, .screenText],
                 window: .init(acceptedAt: now.addingTimeInterval(-1),
-                              expiresAt: now.addingTimeInterval(180))
+                              expiresAt: now.addingTimeInterval(180)), invocation: action
             )]
             policy = .init(isEnabled: true, captureGrants: grants,
                            transmissionGrants: [.init(
@@ -395,7 +395,7 @@ struct ComposeScreenTextDraftCompilerTests {
                             window: grants[0].window
                            )])
             let captureAuthorization = try ScribeContextPolicy.authorize(
-                .init(action: action, operation: .capture(.screenshot)),
+                .init(action: action, operation: .capture(.screenText)),
                 using: policy, permissions: permissions, at: now
             )
             snapshot = .init(

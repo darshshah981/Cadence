@@ -323,3 +323,9 @@ Use a separately identified, controlled copy of the synthetic host and validate 
 **077, 091, 104.** The Debug compiler identified an optional measurement passed directly to an optional dictionary setter, three ignored writing results and a test fixture that read actor-isolated metadata from a default argument.
 
 Require a concrete waveform response for each of two modes at both modeled frame rates before producing a completion marker. Check the actual accepted percentage and scheduling text. The immutable fixture bundle name is independent of the actor. These are deferred specifications. No measurements or executed assertions were produced.
+
+## Review 42
+
+**004, 018, 038, 067, 134.** The first native run stopped at a simulated window picker. Its screenshot-only fixture lacked the separate permission to extract visible text and had no action binding. A cancelled request could also surface two different error types depending on when it stopped.
+
+Bound positive screen fixtures to the exact action and both permissions. Added negative cases for missing text permission and a missing action binding. Unified cancellation at the HTTP boundary, checked the retained denial in meeting overviews and the full range in exports, and asserted that unknown analytics events and raw values never reach the sink. The seven affected suites passed all 214 tests in the isolated Debug build. These results cover local fixtures only.

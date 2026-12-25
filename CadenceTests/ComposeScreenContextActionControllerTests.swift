@@ -17,6 +17,26 @@ struct ComposeScreenContextActionControllerTests {
     }
 
     @Test
+    func screenshotOnlyOrUnboundApprovalNeverOpensPicker() async {
+        for unbound in [false, true] {
+            let fixture = Fixture()
+            let grant = fixture.policy.captureGrants[0]
+            fixture.policy.captureGrants = [.init(
+                id: grant.id, scope: grant.scope,
+                categories: unbound ? grant.categories : [.screenshot],
+                window: grant.window, invocation: unbound ? nil : grant.invocation
+            )]
+            let outcome = await fixture.controller.captureForExplicitChoice(
+                actionID: fixture.actionID, capture: fixture.capture, eligibility: .eligible
+            )
+            #expect(outcome == .unavailable(.policy(.missingCaptureGrant)))
+            #expect(fixture.frameReadCount == 0)
+            #expect(fixture.picker.callCount == 0)
+            #expect(await fixture.screen.callCount == 0)
+        }
+    }
+
+    @Test
     func privateSurfaceOrInvalidBudgetNeverOpensPicker() async {
         let fixture = Fixture()
         #expect(await fixture.controller.captureForExplicitChoice(
@@ -194,9 +214,11 @@ struct ComposeScreenContextActionControllerTests {
             currentCapture = capture
             policy = .init(isEnabled: granted, captureGrants: [.init(
                 id: UUID(), scope: .application(bundleIdentifier: "test.editor"),
-                categories: [.screenshot],
+                categories: [.screenshot, .screenText],
                 window: .init(acceptedAt: now.addingTimeInterval(-1),
-                              expiresAt: now.addingTimeInterval(60))
+                              expiresAt: now.addingTimeInterval(60)),
+                invocation: .init(actionID: actionID, captureID: id, target: capture.target,
+                                  opaqueSurfaceID: nil, eligibility: .eligible)
             )])
         }
     }
