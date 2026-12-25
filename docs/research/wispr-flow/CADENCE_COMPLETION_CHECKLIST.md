@@ -68,6 +68,12 @@ This pass covers the remaining 32 partial product rows. Each entry describes a s
 
 - **123–125** — Shared actions wrap labels, strengthen increased-contrast borders, remove press scaling under reduced motion and skip disabled controls. When a focused action disappears, only Copy or Close can inherit focus. Consent and provider connection no longer use Return by default. Recovery buttons adapt to narrow widths and VoiceOver identifies the file. Actual navigation, announcements and multi-display layout remain unverified.
 
+### Third source pass from 343f2a04
+
+These are implementation notes. All acceptance checks remain open until the required observations are authorized.
+
+- **027, 038, 051, 062, 064, 067, 070, 072, 108** — Event-only Compose results retain their warning with history off. Saved and temporary entries can now match the last visible words, preview the exact remainder and copy it after rechecking the version and clipboard. Repeated matches need a choice. Recording a replacement ending stays limited to interrupted dictation. The user still has to observe the editor. No automatic replay occurs.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -3246,7 +3246,12 @@ final class AppModel: ObservableObject {
     func copyDictationRemainder(after ending: String, occurrence: Int? = nil, from source: InterruptedDictationSource) -> Bool {
         guard let tail = source.remainder(after: ending, occurrence: occurrence, archive: historyArchive, retention: historyRetention)
         else { return false }
-        return TranscriptCopyCommit.perform(tail, onSuccess: {})
+        let board = SystemTextPasteboardWriter()
+        return board.replaceContents(with: tail, ifUnchangedSince: board.changeCount) { [self] in
+            guard let current = source.remainder(after: ending, occurrence: occurrence,
+                                                 archive: historyArchive, retention: historyRetention) else { return false }
+            return current.utf8.elementsEqual(tail.utf8)
+        } == .copied
     }
 
     func stopEndingCapture(id: UUID) {
@@ -6394,11 +6399,12 @@ final class AppModel: ObservableObject {
             for: draft,
             existing: transcriptHistory
         ) else { return }
-        guard !historyArchive.wasRemoved(item.id),
-              shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id) else { return }
         // A posted event is weaker evidence than observed cursor progress.
         // Do not retain target content or imply that the editor was read.
         if delivery == .eventsPosted { item.deliveryNotice = .checkEditor }
+        guard !historyArchive.wasRemoved(item.id),
+              shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id,
+                            notice: item.deliveryNotice) else { return }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory(changed: item.id)

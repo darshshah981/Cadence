@@ -10,7 +10,7 @@ enum InterruptedDictationSource {
                               now: ContinuousClock.Instant) -> (String, DictationDeliveryNotice)? {
         switch self {
         case .saved(let item):
-            guard !item.isComposeResult, let notice = item.deliveryNotice,
+            guard let notice = item.deliveryNotice, (!item.isComposeResult || notice == .checkEditor),
                   archive.containsCurrent(item) else { return nil }
             return (item.text, notice)
         case .temporary(let id):

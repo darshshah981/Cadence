@@ -963,7 +963,7 @@ private struct DictationRemainderReview: View {
     var body: some View {
         DisclosureGroup("Find where typing stopped") {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Enter the last few characters visible in your editor, including punctuation. Cadence searches this transcript only.")
+                Text("Enter the last few characters visible in your editor, including punctuation. Cadence searches only this version of the text. It cannot see your editor.")
                     .fixedSize(horizontal: false, vertical: true)
                 TextField("Last words in the editor", text: Binding(
                     get: { ending },
@@ -1011,7 +1011,7 @@ private struct DictationRemainderReview: View {
                             let choice = matches.count == 1 ? nil : selected
                             switch preview.result {
                             case .complete:
-                                Text("That’s the end of this transcript.")
+                                Text("That’s the end of this entry.")
                             case .found(let tail):
                                 Text("Text to copy").fontWeight(.semibold)
                                 Text(verbatim: tail)
@@ -1042,7 +1042,7 @@ private struct DictationRemainderReview: View {
             copied = copy(query, choice)
         }
         .accessibilityIdentifier("dictation-copy-after-match")
-        if let copied { Text(copied ? "Copied" : "Could not copy. Reopen the transcript and try again.") }
+        if let copied { Text(copied ? "Copied" : "Could not copy. Reopen the entry and check the ending again.") }
     }
 }
 
@@ -2012,10 +2012,11 @@ private struct TranscriptHistoryDetailView: View {
                         InterruptedCopyEditor(original: item.text, appModel: appModel, source: .saved(item))
                             .id(item.id)
                     }
-                    if !item.isComposeResult, item.deliveryNotice == .checkEditor || item.deliveryNotice == .returnSkipped {
+                    if item.deliveryNotice == .checkEditor || (!item.isComposeResult && item.deliveryNotice == .returnSkipped) {
                         DictationRemainderReview(text: item.text) {
                             appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .saved(item))
                         }
+                        .id(Data(item.text.utf8))
                     }
                     if let unsent = item.unsentText {
                         UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)
