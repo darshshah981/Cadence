@@ -8,8 +8,15 @@ protocol FocusedApplicationSource: AnyObject, Sendable {
     @MainActor func stop()
 }
 
+/// A final synchronous sample closes the gap before queued activation
+/// notifications reach the monitor. It never changes focus.
 @MainActor
-final class WorkspaceFocusedApplicationSource: FocusedApplicationSource, @unchecked Sendable {
+protocol LiveForegroundChecking {
+    func isFrontmost(_ identity: ApplicationProcessIdentity) -> Bool
+}
+
+@MainActor
+final class WorkspaceFocusedApplicationSource: FocusedApplicationSource, LiveForegroundChecking, @unchecked Sendable {
     private let workspace: NSWorkspace
     private let center: NotificationCenter
     private let stream: AsyncStream<FocusedApplicationEvent>
@@ -50,13 +57,22 @@ final class WorkspaceFocusedApplicationSource: FocusedApplicationSource, @unchec
         workspace.frontmostApplication.flatMap(Self.sample)
     }
 
+    func isFrontmost(_ identity: ApplicationProcessIdentity) -> Bool {
+        guard let app = workspace.frontmostApplication, !app.isTerminated,
+              app.processIdentifier == identity.processIdentifier,
+              app.bundleIdentifier == identity.bundleIdentifier else { return false }
+        // The monitor has already matched the canonical bundle and incarnation.
+        // Avoid resolving a filesystem path in every typing checkpoint.
+        return app.launchDate == identity.launchDate
+    }
+
     func activate(_ identity: ApplicationProcessIdentity) -> Bool {
-        guard let application = workspace.runningApplications.first(where: {
-            $0.processIdentifier == identity.processIdentifier
-                && $0.bundleIdentifier == identity.bundleIdentifier
-                && $0.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == identity.bundleURL
-        }) else { return false }
-        return application.activate()
+        guard let launched = identity.launchDate,
+              let app = NSRunningApplication(processIdentifier: identity.processIdentifier),
+              !app.isTerminated, app.launchDate == launched,
+              app.bundleIdentifier == identity.bundleIdentifier,
+              app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == identity.bundleURL else { return false }
+        return app.activate()
     }
 
     func stop() {
@@ -195,6 +211,12 @@ final class FocusedApplicationMonitor {
               currentExternal.process.processIdentifier == processIdentifier,
               currentExternal.process.bundleIdentifier == bundleIdentifier else { return nil }
         return currentExternal.process
+    }
+
+    func matchesForeground(_ identity: ApplicationProcessIdentity) -> Bool {
+        guard isCurrentAuthoritative, currentExternal?.process == identity else { return false }
+        guard let live = source as? any LiveForegroundChecking else { return true }
+        return live.isFrontmost(identity)
     }
 
     func activateMostRecentValidatedExternal() -> Bool {
@@ -392,6 +414,6 @@ final class ApplicationTargetAuthority: ApplicationTargetAuthorizing {
     }
 
     func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool {
-        monitor.isCurrentAuthoritative && monitor.currentExternal?.process == identity
+        monitor.matchesForeground(identity)
     }
 }

@@ -426,7 +426,7 @@ final class DictationCoordinator {
             }
         }
 
-        guard startingMode == nil else { return }
+        guard startingMode == nil, !Task.isCancelled else { return }
         let accepted = DispatchTime.now().uptimeNanoseconds
         startingMode = triggerMode
         stoppedDuringStartup = false
@@ -459,6 +459,7 @@ final class DictationCoordinator {
                 permissions = permissionsService.snapshot()
             }
 
+            try Task.checkCancellation()
             guard !stoppedDuringStartup else { return }
             guard permissions.allRequiredGranted else {
                 analytics.track("dictation_blocked", properties: ["reason": "permissions"])
@@ -470,6 +471,7 @@ final class DictationCoordinator {
 
             do {
                 let targetCapture = try await targetAuthority.capture(source: .dictation)
+                try Task.checkCancellation()
                 guard !stoppedDuringStartup else { return }
                 switch targetCapability.inspectField(for: targetCapture) {
                 case .secure: throw CadenceError.secureDictationTarget
@@ -493,35 +495,32 @@ final class DictationCoordinator {
                 isClipboardOnlySession = true
             }
 
+            try Task.checkCancellation()
             guard !stoppedDuringStartup else { return }
             activeTriggerMode = triggerMode
             activeSessionID = sessionID
-            let repeatedWithinTenSeconds = lastSuccessfulCompletionAt.map {
-                Date().timeIntervalSince($0) <= 10
-            } ?? false
-            if repeatedWithinTenSeconds, let lastSuccessfulCompletionAt {
-                analytics.track(
-                    "repeat_dictation_within_10s",
-                    properties: [
-                        "sessionID": .string(sessionID),
-                        "secondsSincePrevious": .double(Date().timeIntervalSince(lastSuccessfulCompletionAt)),
-                        "trigger": .string(triggerMode.rawValue)
-                    ]
-                )
-            }
-            analytics.track("shortcut_used", properties: ["sessionID": .string(sessionID), "mode": .string(triggerMode.rawValue)])
-            analytics.track("dictation_started", properties: sessionAnalyticsProperties(triggerMode: triggerMode))
-
             try await transcriptionEngine.startSession()
-            guard !stoppedDuringStartup else {
+            do {
+                // Model startup can span a focus change or a shortcut release.
+                // Do not redirect capture or silently change to clipboard mode.
+                try Task.checkCancellation()
+                guard !stoppedDuringStartup else { throw CancellationError() }
+                if let capture = activeTargetCapture {
+                    guard targetAuthority.matchesCurrent(capture.process) else {
+                        throw ApplicationTargetAuthorityError.targetChanged
+                    }
+                    if case .secure = targetCapability.inspectField(for: capture) {
+                        throw CadenceError.secureDictationTarget
+                    }
+                    guard pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
+                        throw ApplicationTargetAuthorityError.targetChanged
+                    }
+                }
+                try Task.checkCancellation()
+                guard !stoppedDuringStartup, activeSessionID == sessionID else { throw CancellationError() }
+            } catch {
                 await transcriptionEngine.cancelSession()
-                return
-            }
-            // Model startup can suspend while the user moves into a password field.
-            if let capture = activeTargetCapture, case .secure = targetCapability.inspectField(for: capture) {
-                await transcriptionEngine.cancelSession()
-                activeSessionID = nil
-                throw CadenceError.secureDictationTarget
+                throw error
             }
             let recordingMode = startingMode ?? triggerMode
             activeTriggerMode = recordingMode
@@ -590,12 +589,33 @@ final class DictationCoordinator {
                 showsSubtitle: false
             )
             activationFeedbackGate.handle(.listeningStarted)
+            let repeatedWithinTenSeconds = lastSuccessfulCompletionAt.map {
+                Date().timeIntervalSince($0) <= 10
+            } ?? false
+            if repeatedWithinTenSeconds, let lastSuccessfulCompletionAt {
+                analytics.track(
+                    "repeat_dictation_within_10s",
+                    properties: [
+                        "sessionID": .string(sessionID),
+                        "secondsSincePrevious": .double(Date().timeIntervalSince(lastSuccessfulCompletionAt)),
+                        "trigger": .string(triggerMode.rawValue)
+                    ]
+                )
+            }
+            analytics.track("shortcut_used", properties: ["sessionID": .string(sessionID), "mode": .string(triggerMode.rawValue)])
+            analytics.track("dictation_started", properties: sessionAnalyticsProperties(triggerMode: recordingMode))
+
             warmBackendForCurrentSession()
             prepareVocabularyIfNeeded()
             shortcutPreparation = personalizationStore.prepareShortcuts(for: activeTargetApplication?.bundleIdentifier)
         } catch {
+            if Task.isCancelled || error is CancellationError {
+                stopPendingStart()
+                return
+            }
             guard !stoppedDuringStartup else { return }
             releaseVoiceSessionLease()
+            clearActiveTargetCapture()
             activeSessionID = nil
             activeTriggerMode = nil
             activeTargetApplication = nil
