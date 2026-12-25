@@ -491,3 +491,9 @@ Clarified the local document scope and displayed the provenance and expiration f
 **041, 051, 166–167.** The handoff split current results, original scope and outstanding actions across the checklist, source audit and repair history. Several earlier reports also referred to a different installed app.
 
 Added the [169-item ledger](cadence-169-ledger.md) and a read-only reconciliation command, `python3 -B scripts/check_cadence_ledger.py`. It matched 115 product rows and 54 evidence rows. The link pass found 386 distinct local targets and the negative checks rejected four damaged samples. Recorded the latest universal build and the distinct installed revision. Kept the interrupted menu rerun and the remaining release gates open.
+
+## Review 70
+
+**041, 049, 055, 151, 167.** A signed helper reopening a registry did not prove that the Cadence executable could close and reopen it. The full signed interface suite on `67c3450b` also finished with all 23 cases passing, including the saved-facts inspector.
+
+Added `python3 -B scripts/test_signed_memory_relaunch.py --run` for the signed Debug test host. It compares application identity and signatures, requires the exact test and a fresh process per phase, waits for exit and checks the next production request and review. The first two-phase run passed from a changing checkout with revision `unknown`. Keep 055 open until the clean candidate repeats it. The host uses a synthetic file, test reader and disposable key material.

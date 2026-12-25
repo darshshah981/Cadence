@@ -1,4 +1,5 @@
 import Foundation
+import Security
 import Testing
 @testable import Cadence
 
@@ -147,6 +148,113 @@ struct ScribeCoordinatorTests {
     }
 
     #if canImport(FoundationModels)
+    /// The driver starts the signed Debug app twice and checks process exit
+    /// before the second launch. Only the file observation, audio and key
+    /// backend are synthetic. Both processes use the same encrypted directory.
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_SIGNED_REOPEN"] == "1"))
+    func signedApplicationReopensOnlyTheConfirmedCorrection() async throws {
+        guard #available(macOS 26.0, *) else {
+            Issue.record("The signed local writing probe requires macOS 26")
+            return
+        }
+        let environment = ProcessInfo.processInfo.environment
+        let suffix = try #require(environment["CADENCE_REOPEN_SUFFIX"])
+        let phase = try #require(environment["CADENCE_REOPEN_PHASE"])
+        let app = try #require(environment["CADENCE_REOPEN_APP"])
+        try #require(["save", "reopen"].contains(phase))
+        try #require(suffix.range(of: #"^[a-f0-9]{32}$"#, options: .regularExpression) != nil)
+        let bundle = Bundle.main
+        try #require(bundle.bundleIdentifier == "com.darshshah.Cadence.debug")
+        try #require(bundle.bundleURL.resolvingSymlinksInPath().path == URL(fileURLWithPath: app).resolvingSymlinksInPath().path)
+        let expected = try #require(environment["CADENCE_REOPEN_REVISION"])
+        try #require(bundle.object(forInfoDictionaryKey: "CadenceSourceCommit") as? String == expected)
+        let parent = URL(fileURLWithPath: "/tmp", isDirectory: true).resolvingSymlinksInPath()
+        let directory = parent.appendingPathComponent("cadence-signed-reopen." + suffix, isDirectory: true)
+        let file = directory.appendingPathComponent("Update.txt")
+        let registry = directory.appendingPathComponent("Memory", isDirectory: true)
+        let attributes = try FileManager.default.attributesOfItem(atPath: directory.path)
+        try #require((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o700)
+        try #require((attributes[.ownerAccountID] as? NSNumber)?.uint32Value == getuid())
+        try #require([directory, file, registry].allSatisfy { $0.resolvingSymlinksInPath().path == $0.path })
+        try #require(try Data(contentsOf: file) == Data("Synthetic Cadence relaunch fixture\n".utf8))
+        try #require(FileManager.default.fileExists(atPath: registry.path) == (phase == "reopen"))
+        let prior = directory.appendingPathComponent("save.pid")
+        let pid = ProcessInfo.processInfo.processIdentifier
+        if phase == "reopen" {
+            let originalPID = try #require(Int32(try String(contentsOf: prior, encoding: .utf8)))
+            try #require(originalPID != pid)
+        }
+        let one = "The client is Nila and the pilot is tentative."
+        let two = "The client is Neela and the pilot is tentative."
+        let speech = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
+        let utterances = phase == "save" ? [
+            "Cadence, remember for later that " + one,
+            "Cadence, correct saved memory Nila should be Neela."
+        ] : [speech]
+        let provider = RecordedLocalRevisionProvider()
+        let suiteName = "com.example.CadenceSignedReopen." + suffix
+        let defaults = try #require(UserDefaults(suiteName: suiteName))
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, personalizationStore: PersonalizationStore(defaults: defaults),
+            engine: RefinementSequenceEngine(texts: utterances)
+        )
+        let coordinator = fixture.coordinator
+        let reader = SavedDocumentReader()
+        reader.url = file
+        var preferences = ComposePersistentMemoryPreferences(
+            isEnabled: true, textEditAllowed: true,
+            acceptedDisclosureRevision: ComposePersistentMemoryPreferences.currentDisclosureRevision
+        )
+        preferences.useFactsInLocalDrafts = true
+        let runtime = try ComposePersistentMemoryRuntime(
+            consent: .init(preferences: preferences, enabled: { true }),
+            domainStore: .init(directoryURL: registry, applicationBundleIdentifier: "com.example.CadenceSignedReopen"),
+            adapter: ScribeTextEditDocumentIdentityAdapter(reader: reader),
+            enabled: { true }, permissions: { .init(accessibility: true, screenRecording: false) },
+            actionIsCurrent: { [weak coordinator] in coordinator?.activeRequestID == $0 },
+            targetIsCurrent: { _ in reader.focused },
+            onInvalidated: { [weak coordinator] in coordinator?.persistentMemoryDidInvalidate() },
+            securityBackend: SignedReopenFixtureKey()
+        )
+        defer { runtime.updatePreferences(.init()) }
+        coordinator.installPersistentMemoryContext(runtime)
+        if phase == "save" {
+            try runtime.activate(authority: .confirmedByUser)
+            for text in [one, two] {
+                try await coordinator.beginDirectDictation(mode: .savedMemory)
+                await coordinator.finishRecording()
+                guard case let .persistentMemoryProposal(proposal) = coordinator.state else {
+                    Issue.record("Missing signed-host fact proposal")
+                    return
+                }
+                try #require(proposal.fact == text && proposal.replacingFact == (text == one ? nil : one))
+                try #require(coordinator.confirmPersistentMemoryProposal(id: proposal.proposalID))
+            }
+            try #require(await provider.requests.isEmpty)
+        } else {
+            try #require(try runtime.openExisting())
+            try await coordinator.beginDirectDictation()
+            await coordinator.finishRecording()
+            let source = try #require(coordinator.sessionFactsReviewSource)
+            try #require(source.kind == .saved && source.facts == [two])
+            try #require(source.detail(at: 0)?.corrected == true)
+            let requests = await provider.requests
+            try #require(requests.count == 1)
+            let request = requests[0].input
+            try #require(request.userMessage.contains(two) && !request.systemMessage.contains(two))
+            try #require(![request.systemMessage, request.userMessage, request.preparedDraft ?? ""]
+                .contains(where: { $0.contains("Nila") }))
+            let result = try #require(coordinator.reviewedResult?.text)
+            let binding = try #require(ScribeRequestPolicy.tentativeUpdateBinding(speech, facts: [two]))
+            try #require(binding.accepts(result) && !result.contains("Nila"))
+            await coordinator.cancel()
+        }
+        try #require(fixture.context.insertedTexts.isEmpty)
+        let receipt = directory.appendingPathComponent(phase + ".pid")
+        try Data(String(pid).utf8).write(to: receipt, options: .withoutOverwriting)
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_DOCUMENT_REFINEMENT"] == "1"))
     func localApprovedUpdateKeepsItsMeaningThroughShorterComparisonAndUndo() async throws {
         guard #available(macOS 26.0, *) else {
@@ -6802,6 +6910,19 @@ private actor RefinementSequenceEngine: TranscriptionEngine {
 }
 
 #if canImport(FoundationModels)
+@available(macOS 26.0, *)
+private struct SignedReopenFixtureKey: ScribePersistentMemorySecurityBackend {
+    // A fixed, disposable fixture value. No real Keychain operation is available.
+    func copy(_ query: [String: Any]) -> ScribePersistentMemorySecurityDataResult {
+        .init(status: errSecSuccess, data: Data(repeating: 91, count: 32))
+    }
+    func add(_ attributes: [String: Any]) -> OSStatus { errSecDuplicateItem }
+    func delete(_ query: [String: Any]) -> OSStatus { errSecInteractionNotAllowed }
+    func randomKeyData() -> ScribePersistentMemorySecurityDataResult {
+        .init(status: errSecInteractionNotAllowed, data: nil)
+    }
+}
+
 @available(macOS 26.0, *)
 private actor RecordedLocalRevisionProvider: ScribeProvider {
     nonisolated let capabilities: ScribeProviderCapabilities = [.semanticGeneration, .cancellation]
