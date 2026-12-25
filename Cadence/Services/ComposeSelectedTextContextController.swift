@@ -46,7 +46,6 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
         self.reader = reader
         self.permissions = permissions
         self.now = now
-        rebuildPolicy()
     }
 
     func updatePreferences(_ preferences: ComposeSelectedTextContextPreferences) {
@@ -54,7 +53,6 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
         let actionID = target?.action.actionID
         self.preferences = preferences
         clear(actionID: nil)
-        rebuildPolicy()
         if let actionID { onAccessRevoked?(actionID) }
     }
 
@@ -68,14 +66,26 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
         )
         let target = ComposeContentCaptureTarget(action: action, context: capture)
         self.target = target
+        // Refresh can reuse the invocation and pinned editor. Give every
+        // read a new receipt so even identical targets retire old results.
+        policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [
+            .init(id: UUID(), scope: .application(bundleIdentifier: ComposeTextEditApplicationIdentity.bundleIdentifier),
+                  categories: [.selectedText], window: .init(acceptedAt: now(), expiresAt: .distantFuture),
+                  invocation: action)
+        ])
+        let revision = policy.revision
         let service = contentService
-        captureTask = Task { await service.captureSelectedText(from: target) }
+        captureTask = Task { [weak self] in
+            guard !Task.isCancelled, self?.policy.revision == revision else { return .unavailable(.cancelled) }
+            return await service.captureSelectedText(from: target)
+        }
         // Poll only a coarse permission bit while an opted-in action exists.
         // This performs no text reads and stops on clear, revocation, or finish.
         permissionTask = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                guard let self, self.target?.action.actionID == actionID else { return }
+                guard let self, !Task.isCancelled, self.policy.revision == revision,
+                      self.target?.action.actionID == actionID else { return }
                 if !self.permissions().accessibility {
                     self.clear(actionID: actionID)
                     self.onAccessRevoked?(actionID)
@@ -86,11 +96,13 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     }
 
     func selectedText(for actionID: UUID) async -> ComposeContextSnapshot? {
-        guard target?.action.actionID == actionID else { return nil }
+        guard !Task.isCancelled, target?.action.actionID == actionID else { return nil }
         if let snapshot { return authorizationIsCurrent(for: snapshot) ? snapshot : nil }
         guard let captureTask else { return nil }
+        let revision = policy.revision
         let outcome = await captureTask.value
-        guard !Task.isCancelled, target?.action.actionID == actionID else { return nil }
+        guard !Task.isCancelled, policy.revision == revision,
+              target?.action.actionID == actionID else { return nil }
         self.captureTask = nil
         guard case .captured(let snapshot) = outcome,
               authorizationIsCurrent(for: snapshot) else {
@@ -114,8 +126,15 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     }
 
     func revalidateSelection(_ snapshot: ComposeContextSnapshot) async -> ComposeSelectionRevalidationOutcome {
-        guard authorizationIsCurrent(for: snapshot) else { return .unavailable(.policy(.policyChanged)) }
-        return await contentService.revalidateSelectedText(snapshot)
+        guard self.snapshot?.id == snapshot.id, authorizationIsCurrent(for: snapshot) else {
+            return .unavailable(.policy(.policyChanged))
+        }
+        let result = await contentService.revalidateSelectedText(snapshot)
+        guard !Task.isCancelled else { return .unavailable(.cancelled) }
+        guard self.snapshot?.id == snapshot.id, authorizationIsCurrent(for: snapshot) else {
+            return .unavailable(.policy(.policyChanged))
+        }
+        return result
     }
 
     // A matching caret is necessary for TextEdit replacement, but cannot
@@ -187,16 +206,6 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
         permissionTask = nil
         snapshot = nil
         target = nil
-    }
-
-    private func rebuildPolicy() {
         policy = ScribeContextPolicySnapshot()
-        guard preferences.permitsTextEditCapture else { return }
-        policy.isEnabled = true
-        policy.captureGrants = [.init(
-            id: UUID(), scope: .application(bundleIdentifier: "com.apple.TextEdit"), categories: [.selectedText],
-            window: .init(acceptedAt: now(), expiresAt: .distantFuture)
-        )]
-        // No retention or transmission grants are inferred from local access.
     }
 }

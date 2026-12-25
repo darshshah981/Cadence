@@ -101,3 +101,9 @@ Resolved in source. Retiring a session closes input and changes ownership before
 **077, 083.** The optional Compose pass classified a whole audio callback using its mean magnitude. With different callback lengths the same speech could move the estimated pause, and a brief sound could disappear inside a long quiet callback. The existing offline arms used a preselected split, so they could not detect that kind of boundary error.
 
 Resolved in source. The Compose scheduler now examines fixed 10 ms windows and waits for at least 320 ms of captured quiet. The tracker retains offsets only. The offline detected-tail arms use the longest interior gap, obtain two preview hypotheses and compare their stable prefix and joined ending against an independent full pass. A missing stable prefix cannot count as success. Neither arm has run. Production still requires the full input or an exact equivalent. No inferred boundary can establish safe live substitution without authorized evidence.
+
+## Sixth review
+
+**038, 062, 104, 108.** Refreshing selected text can reuse a request and capture ID. The controller checked only the request ID after awaiting a read, so an old completion could clear the replacement task or supply a superseded selection. Permission polling used the same insufficient identity. The cached policy also outlived its target.
+
+Resolved in source. A grant now exists only for the opted-in TextEdit invocation. Replacing or clearing it rotates the revision. The task, async consumer and revocation monitor all check that revision. A refresh cannot validate an older selection even if the text, field, request and range are identical. The capture service also compares authorization and exact bytes without allocating two additional text buffers. Review the same-request refresh and discard paths under delayed accessibility responses when authorized.

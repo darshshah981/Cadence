@@ -133,8 +133,11 @@ final class ComposeContentCaptureService {
         switch await captureSelectedText(from: snapshot.target, budget: budget) {
         case .unavailable(let failure): return .unavailable(failure)
         case .captured(let current):
+            guard current.authorization == snapshot.authorization else {
+                return .unavailable(.policy(.policyChanged))
+            }
             guard current.selectedRange == snapshot.selectedRange,
-                  Data(current.selectedText.utf8) == Data(snapshot.selectedText.utf8) else {
+                  current.selectedText.utf8.elementsEqual(snapshot.selectedText.utf8) else {
                 return .unavailable(.selectionChanged)
             }
             return .current
