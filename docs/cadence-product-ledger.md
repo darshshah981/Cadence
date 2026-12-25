@@ -129,3 +129,9 @@ Resolved in source. MeetingRecapSources compares the current summary projection 
 **038, 062, 108, 117, 123–125, 134.** The meeting header copied a newly formatted note without rechecking its source after clipboard staging. The export panel checked ordinary string equality only, and filesystem errors flowed into a shared error string that could contain a personal path. The meeting editor itself lacked copy and export outcome messages.
 
 Resolved in source. Copy rechecks the selected note after staging and export rechecks it when the panel returns. The editor reports changes, clipboard conflicts and delivery failures without disclosing filesystem paths. Reports and pending Ask results compare the reviewed snapshot including exact text bytes. A live clipboard race, save errors, and VoiceOver feedback still require authorization.
+
+## Tenth review
+
+**004, 115, 117, 123, 125.** A condition on a new line was detached from the preceding decision when the same line contained another marker. A dash inside a condition could also turn the entire previous action into an owner name. Both errors affect generated drafts.
+
+Resolved in source for recognized continuations. The parser splits explicit labels first and attaches the opening condition to the preceding claim within the same text block. It carries forward whether the original action used the owner separator. Question marks still downgrade a qualified commitment to a question. Conditions across speakers and free-form owner attribution require human review.

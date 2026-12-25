@@ -41,6 +41,8 @@ struct MeetingEvidence {
         // punctuation, and intervening newlines. Never saved in MeetingNote.
         var sourceLines: Substring?
         var lineNumbers: ClosedRange<Int> = 1...1
+        // Only the marked line can introduce the optional Owner - Task format.
+        var ownerSeparator = false
     }
 
     let blocks: [TranscriptSegment]
@@ -76,19 +78,6 @@ struct MeetingEvidence {
         let lines = text.split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
         for (offset, line) in lines.enumerated() {
             let number = offset + 1
-            let continuation = line.trimmingCharacters(in: .whitespaces).lowercased()
-            if let previous = result.last, previous.kind == .decision || previous.kind == .action,
-               ["only if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
-                "as long as ", "contingent on "].contains(where: { continuation.hasPrefix($0) }),
-               !labels.contains(where: { continuation.contains($0.0) }) {
-                let suffix = " " + line.trimmingCharacters(in: .whitespaces)
-                result[result.count - 1] = Entry(segmentID: segmentID,
-                    kind: suffix.contains(where: { "?？؟".contains($0) }) ? .question : previous.kind,
-                    quote: previous.quote + suffix, body: previous.body + suffix,
-                    sourceLines: text[lines[previous.lineNumbers.lowerBound - 1].startIndex..<line.endIndex],
-                    lineNumbers: previous.lineNumbers.lowerBound...number)
-                continue
-            }
             // A period can introduce a qualification. Keep it with its
             // marked statement until a new explicit label begins.
             var parts = [String]()
@@ -100,10 +89,25 @@ struct MeetingEvidence {
                     parts[parts.count - 1] += ". " + piece
                 }
             }
-            for part in parts {
+            for (position, part) in parts.enumerated() {
                 let quote = part.trimmingCharacters(in: .whitespaces)
                 guard !quote.isEmpty else { continue }
                 let lower = quote.lowercased()
+                // Split first so a second marker on this line cannot strip
+                // a condition from the preceding action or decision.
+                if position == 0, let previous = result.last,
+                   previous.kind == .decision || previous.kind == .action,
+                   ["only if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
+                    "as long as ", "contingent on ", "on condition that ", "this depends on ",
+                    "this is subject to ", "if and only if "].contains(where: { lower.hasPrefix($0) }) {
+                    let start = previous.lineNumbers.lowerBound
+                    result[result.count - 1] = Entry(segmentID: segmentID,
+                        kind: quote.contains(where: { "?？؟".contains($0) }) ? .question : previous.kind,
+                        quote: previous.quote + " " + quote, body: previous.body + " " + quote,
+                        sourceLines: text[lines[start - 1].startIndex..<line.endIndex],
+                        lineNumbers: start...number, ownerSeparator: previous.ownerSeparator)
+                    continue
+                }
                 let label = labels.first { lower.hasPrefix($0.0) }
                 let body = quote.dropFirst(label?.0.count ?? 0).trimmingCharacters(in: .whitespaces)
                 guard !body.isEmpty else { continue }
@@ -112,7 +116,8 @@ struct MeetingEvidence {
                     kind = .question
                 }
                 result.append(Entry(segmentID: segmentID, kind: kind, quote: quote, body: body,
-                                    sourceLines: line, lineNumbers: number...number))
+                                    sourceLines: line, lineNumbers: number...number,
+                                    ownerSeparator: kind == .action && body.contains(" - ")))
             }
         }
         return result
@@ -344,7 +349,7 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
             overview = "\(note.displayTitle) has no meeting content yet."
         }
         let decisions = evidence.entries.filter { $0.kind == .decision }.map(\.body)
-        let actionItems = evidence.entries.filter { $0.kind == .action }.map { Self.actionItem(from: $0.body) }
+        let actionItems = evidence.entries.filter { $0.kind == .action }.map { Self.actionItem(from: $0) }
         let openQuestions = evidence.entries.filter { $0.kind == .question }.map(\.body)
         let followUpDraft = Self.followUpDraft(title: note.displayTitle, overview: overview, actionItems: actionItems)
 
@@ -357,7 +362,9 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
         )
     }
 
-    private static func actionItem(from line: String) -> MeetingActionItem {
+    private static func actionItem(from entry: MeetingEvidence.Entry) -> MeetingActionItem {
+        let line = entry.body
+        guard entry.ownerSeparator else { return MeetingActionItem(text: line) }
         let components = line.components(separatedBy: " - ")
         if components.count >= 2 {
             return MeetingActionItem(
