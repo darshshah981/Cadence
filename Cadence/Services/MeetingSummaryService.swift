@@ -110,6 +110,25 @@ struct MeetingEvidence {
         let kind: Kind?
         let keywords: Set<String>
         let numbers: Set<String>
+        // Preserve numeric structure. Splitting on punctuation made 12.50
+        // indistinguishable from two unrelated values, 12 and 50.
+        private let measures: Set<String>
+        private static let measure = try! NSRegularExpression(
+            pattern: #"(?<![\p{L}\p{N}_])(?:[$€£¥₹]\h*)?[+-]?\d+(?:[.,:/-]\d+)*(?:\h*[%‰])?(?![\p{L}\p{N}_])"#
+        )
+
+        private static func measures(in text: String) -> [(String, String.Index)] {
+            measure.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
+                guard let range = Range(match.range, in: text) else { return nil }
+                return (String(text[range].filter { !$0.isWhitespace }), range.lowerBound)
+            }
+        }
+
+        private func matchesMeasure(_ value: String, requested: String) -> Bool {
+            if value == requested { return true }
+            guard let first = value.first, "$€£¥₹".contains(first) else { return false }
+            return value.dropFirst() == requested
+        }
 
         init(_ query: String) {
             let words = MeetingEvidence.terms(query)
@@ -129,6 +148,7 @@ struct MeetingEvidence {
             }
             kind = requested
             keywords = terms
+            measures = Set(Self.measures(in: query).map { $0.0 })
             numbers = terms.filter { $0.contains(where: { $0.isNumber }) }
         }
 
@@ -136,7 +156,11 @@ struct MeetingEvidence {
             // A final transcript may span the whole call. Preserve the
             // original spelling around the first matching term.
             var anchor = text.startIndex
-            if !keywords.isEmpty {
+            if !measures.isEmpty, let hit = Self.measures(in: text).first(where: { value, _ in
+                measures.contains { matchesMeasure(value, requested: $0) }
+            }) {
+                anchor = hit.1
+            } else if !keywords.isEmpty {
                 var position = text.startIndex
                 while position < text.endIndex {
                     guard let token = text.rangeOfCharacter(from: .alphanumerics, range: position..<text.endIndex) else { break }
@@ -158,6 +182,12 @@ struct MeetingEvidence {
             if keywords.isEmpty { return kind == nil ? nil : 0 }
             let available = MeetingEvidence.terms(entry.body)
             guard available.isSuperset(of: numbers) else { return nil }
+            if !measures.isEmpty {
+                let values = Self.measures(in: entry.body)
+                guard measures.allSatisfy({ requested in
+                    values.contains { matchesMeasure($0.0, requested: requested) }
+                }) else { return nil }
+            }
             let count = available.intersection(keywords).count
             return count == 0 ? nil : count
         }

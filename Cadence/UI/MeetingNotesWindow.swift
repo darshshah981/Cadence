@@ -1601,8 +1601,15 @@ private struct MeetingNoteEditor: View {
                             reportFeedback = "The report changed. Review it before copying."
                             return
                         }
-                        reportFeedback = SystemTextPasteboardWriter().replaceContents(with: reportText)
-                            ? "Report copied." : "Copy failed. Select the report text to copy it manually."
+                        let board = SystemTextPasteboardWriter()
+                        let outcome = board.replaceContents(with: reportText, ifUnchangedSince: board.changeCount) {
+                            guard template == selectedReportTemplate, let latest = currentNote(),
+                                  latest.id == note.id else { return false }
+                            let current = MeetingReportFormatter.report(template: template, note: latest,
+                                                                       transcriptRuns: TranscriptRun.makeRuns(from: latest))
+                            return current.utf8.elementsEqual(reportText.utf8)
+                        }
+                        reportFeedback = outcome == .copied ? "Report copied." : "Copy stopped. Check the report and clipboard."
                     }
                 }
 
@@ -2720,8 +2727,13 @@ private struct MeetingFollowUpPanel: View {
                             feedback = "Source changed. Nothing copied."
                             return
                         }
-                        feedback = SystemTextPasteboardWriter().replaceContents(with: verified)
-                            ? "Draft copied." : "Copy failed. Check the clipboard before trying again."
+                        let board = SystemTextPasteboardWriter()
+                        let outcome = board.replaceContents(with: verified, ifUnchangedSince: board.changeCount) {
+                            guard (selected ?? (source.passages.count == 1 ? 0 : nil)) == index,
+                                  let live = currentNote(), let current = source.draft(at: index, in: live) else { return false }
+                            return current.utf8.elementsEqual(draft.utf8) && current.utf8.elementsEqual(verified.utf8)
+                        }
+                        feedback = outcome == .copied ? "Draft copied." : "Copy stopped. Check the passage and clipboard."
                     }
                 }
                 if let feedback { Text(feedback).font(.caption) }
@@ -2923,9 +2935,42 @@ private struct MeetingFollowUpReview: View {
         .accessibilityIdentifier("meeting-follow-up-opening")
     }
 
+    @ViewBuilder
+    private func quoteActions(_ item: MeetingFollowUpDraft.Item) -> some View {
+        if item.source.excerpt(at: item.index, in: note) != nil {
+            Button(player.owner == item.id ? "Stop playback" : "Play cited audio") {
+                if player.owner == item.id {
+                    player.stop(owner: item.id)
+                } else if let latest = currentNote() {
+                    do {
+                        try player.play(item.source, index: item.index, note: latest, owner: item.id)
+                        feedback = nil
+                    } catch {
+                        feedback = "Audio unavailable. Check the source or stop recording."
+                    }
+                }
+            }
+            .onDisappear { player.stop(owner: item.id) }
+        }
+        if draft.items.count > 1 {
+            moveButton(item, earlier: true)
+            moveButton(item, earlier: false)
+        }
+        Button("Remove quote", role: .destructive) {
+            player.stop(owner: item.id)
+            if draft.items.count == 1, draft.customOpening != nil {
+                pendingLastRemoval = item.id
+            } else {
+                draft.remove(item.id)
+                feedback = nil
+            }
+        }
+    }
+
     private func moveButton(_ item: MeetingFollowUpDraft.Item, earlier: Bool) -> some View {
         Button {
             draft.move(item.id, earlier: earlier)
+            feedback = nil
         } label: {
             Image(systemName: earlier ? "arrow.up" : "arrow.down")
                 .frame(width: 24, height: 24)
@@ -2966,6 +3011,11 @@ private struct MeetingFollowUpReview: View {
                         }
                         ForEach(draft.items) { item in
                             Divider()
+                            if let index = draft.items.firstIndex(where: { $0.id == item.id }) {
+                                Text("Quote \(index + 1) of \(draft.items.count)")
+                                    .font(.caption.bold())
+                                    .accessibilityAddTraits(.isHeader)
+                            }
                             if let quote = item.quote(in: note) {
                                 Text(verbatim: quote)
                                     .fixedSize(horizontal: false, vertical: true)
@@ -2992,35 +3042,9 @@ private struct MeetingFollowUpReview: View {
                                 Text("Source changed. Remove this quote and select it again.")
                                     .font(.callout.bold())
                             }
-                            HStack {
-                                if item.source.excerpt(at: item.index, in: note) != nil {
-                                    Button(player.owner == item.id ? "Stop playback" : "Play cited audio") {
-                                        if player.owner == item.id {
-                                            player.stop(owner: item.id)
-                                        } else if let latest = currentNote() {
-                                            do {
-                                                try player.play(item.source, index: item.index, note: latest, owner: item.id)
-                                                feedback = nil
-                                            } catch {
-                                                feedback = "Audio unavailable. Check the source or stop recording."
-                                            }
-                                        }
-                                    }
-                                    .onDisappear { player.stop(owner: item.id) }
-                                }
-                                Spacer()
-                                if draft.items.count > 1 {
-                                    moveButton(item, earlier: true)
-                                    moveButton(item, earlier: false)
-                                }
-                                Button("Remove quote") {
-                                    player.stop(owner: item.id)
-                                    if draft.items.count == 1, draft.customOpening != nil {
-                                        pendingLastRemoval = item.id
-                                    } else {
-                                        draft.remove(item.id)
-                                    }
-                                }
+                            ViewThatFits(in: .horizontal) {
+                                HStack { quoteActions(item) }
+                                VStack(alignment: .leading, spacing: 8) { quoteActions(item) }
                             }
                             .buttonStyle(.borderless)
                             if item.source.excerpt(at: item.index, in: note) != nil {
@@ -3039,10 +3063,16 @@ private struct MeetingFollowUpReview: View {
                         feedback = "Source changed. Nothing copied."
                         return
                     }
-                    feedback = TranscriptCopyCommit.perform(verified, onSuccess: {}) ? "Follow-up copied." : "Copy failed."
+                    let board = SystemTextPasteboardWriter()
+                    let result = board.replaceContents(with: verified, ifUnchangedSince: board.changeCount) {
+                        guard let live = currentNote(), let text = draft.text(in: live) else { return false }
+                        return text.utf8.elementsEqual(verified.utf8)
+                    }
+                    feedback = result == .copied ? "Follow-up copied." : "Copy stopped. Check the sources and clipboard."
                 }
                 .disabled(preview == nil)
                 .accessibilityIdentifier("meeting-combined-copy")
+                .onChange(of: preview) { _, _ in feedback = nil }
                 if let warning = draft.openingWarning {
                     Text(warning).font(.caption)
                 } else if preview == nil {
