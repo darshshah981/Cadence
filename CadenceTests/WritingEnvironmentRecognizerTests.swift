@@ -10,6 +10,28 @@ struct WritingEnvironmentRecognizerTests {
     )
 
     @Test
+    func livePathsKeepNodePositionsWithoutRetainingRawIdentifiers() throws {
+        func observation(_ path: [String?]) throws -> TargetRecognitionSignature {
+            try #require(TargetRecognitionSignature(
+                observedRole: codePrompt.role, subrole: codePrompt.subrole, identifierPath: path
+            ))
+        }
+        let path = try observation(["claude-code-prompt", "claude-code-session"])
+        #expect(path.identifierAncestry.isEmpty)
+        #expect(path.matchesCertifiedEditor(in: [codePrompt]))
+        #expect(!path.matchesCertifiedEditor(in: [codePrompt, codePrompt]))
+        #expect(!path.matchesCertifiedEditor(in: WritingEnvironmentRecognitionCatalog.releaseOne.certifiedClaudeCodeSignatures))
+        let missing = try observation(["claude-code-prompt", nil, "claude-code-session"])
+        #expect(missing != path)
+        #expect(!missing.matchesCertifiedEditor(in: [codePrompt]))
+        let shifted = try observation([nil, "claude-code-prompt", "claude-code-session"])
+        #expect(shifted != missing)
+        #expect(TargetRecognitionSignature(
+            observedRole: codePrompt.role, subrole: nil, identifierPath: [String(repeating: "x", count: 1_025)]
+        ) == nil)
+    }
+
+    @Test
     func slackUsesExactBundledIdentity() {
         let recognizer = WritingEnvironmentRecognizer(catalog: .init(
             slackBundleIdentifiers: ["com.tinyspeck.slackmacgap"],

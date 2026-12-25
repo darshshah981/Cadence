@@ -896,10 +896,19 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
                   AXUIElementGetPid(focusedElement, &pid) == .success else {
                 throw ScribeContextError.targetChanged
             }
-            if pid == pinnedOwner.processIdentifier {
-                guard CFEqual(focusedElement, pinnedElement), CFEqual(window, pinnedWindow) else {
+            guard pid == pinnedOwner.processIdentifier else {
+                // Only a Cadence review control may yield back to the pinned
+                // editor. Do not inspect another application's field path.
+                guard pid == ProcessInfo.processInfo.processIdentifier else {
                     throw ScribeContextError.targetChanged
                 }
+                return ScribeAccessibilityReadSnapshot(
+                    target: .init(processIdentifier: pid, bundleIdentifier: Bundle.main.bundleIdentifier),
+                    verificationToken: "cadence-review"
+                )
+            }
+            guard CFEqual(focusedElement, pinnedElement), CFEqual(window, pinnedWindow) else {
+                throw ScribeContextError.targetChanged
             }
         }
         return try snapshot(
@@ -933,23 +942,24 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             throw ScribeContextError.targetChanged
         }
         let bundleIdentifier = NSRunningApplication(processIdentifier: processIdentifier)?.bundleIdentifier
-        let role = copyStringAttribute(kAXRoleAttribute as CFString, from: focusedElement)
-        let subrole = copyStringAttribute(kAXSubroleAttribute as CFString, from: focusedElement)
+        let role = try copyStringAttribute(kAXRoleAttribute as CFString, from: focusedElement)
+        let subrole = try copyStringAttribute(kAXSubroleAttribute as CFString, from: focusedElement)
         guard role != "AXSecureTextField", subrole != "AXSecureTextField" else {
             throw ScribeContextError.secureField
         }
 
+        let path = try copyIdentifierAncestry(from: focusedElement, owner: processIdentifier)
+        guard isTrusted else { throw ScribeContextError.accessibilityDenied }
+        guard let signature = TargetRecognitionSignature(
+            observedRole: role, subrole: subrole, identifierPath: path
+        ) else { throw ScribeContextError.targetChanged }
         return ScribeAccessibilityReadSnapshot(
             target: ScribeTargetIdentity(
                 processIdentifier: processIdentifier,
                 bundleIdentifier: bundleIdentifier
             ),
             verificationToken: "\(processIdentifier):\(CFHash(window)):\(CFHash(focusedElement))",
-            recognitionSignature: TargetRecognitionSignature(
-                role: role,
-                subrole: subrole,
-                identifierAncestry: try copyIdentifierAncestry(from: focusedElement, owner: processIdentifier)
-            )
+            recognitionSignature: signature
         )
     }
 
@@ -1016,20 +1026,26 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
         return (focusedElement, window)
     }
 
-    private func copyIdentifierAncestry(from element: AXUIElement, owner: pid_t) throws -> [String] {
-        var identifiers: [String] = []
-        var current: AXUIElement? = element
-        for _ in 0..<6 {
-            guard let candidate = current else { break }
+    private func copyIdentifierAncestry(from element: AXUIElement, owner: pid_t) throws -> [String?] {
+        var identifiers: [String?] = []
+        var visited: [AXUIElement] = []
+        var current = element
+        let application = AXUIElementCreateApplication(owner)
+        for depth in 0..<TargetRecognitionSignature.maximumDepth {
+            guard isTrusted else { throw ScribeContextError.accessibilityDenied }
             var pid: pid_t = 0
-            guard AXUIElementGetPid(candidate, &pid) == .success, pid == owner else {
+            guard !visited.contains(where: { CFEqual($0, current) }),
+                  AXUIElementGetPid(current, &pid) == .success, pid == owner else {
                 throw ScribeContextError.targetChanged
             }
-            if let identifier = copyStringAttribute(kAXIdentifierAttribute as CFString, from: candidate),
-               !identifier.isEmpty {
-                identifiers.append(identifier)
+            visited.append(current)
+            identifiers.append(try copyStringAttribute(kAXIdentifierAttribute as CFString, from: current))
+            guard !CFEqual(current, application), depth + 1 < TargetRecognitionSignature.maximumDepth,
+                  let parent = try optionalAttribute(kAXParentAttribute as CFString, from: current) else { break }
+            guard CFGetTypeID(parent) == AXUIElementGetTypeID() else {
+                throw ScribeContextError.targetChanged
             }
-            current = try? copyElementAttribute(kAXParentAttribute as CFString, from: candidate)
+            current = unsafeDowncast(parent, to: AXUIElement.self)
         }
         return identifiers
     }
@@ -1046,12 +1062,22 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
-    private func copyStringAttribute(_ attribute: CFString, from element: AXUIElement) -> String? {
+    private func optionalAttribute(_ attribute: CFString, from element: AXUIElement) throws -> CFTypeRef? {
         var value: CFTypeRef?
-        guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success else {
-            return nil
+        switch AXUIElementCopyAttributeValue(element, attribute, &value) {
+        case .attributeUnsupported, .noValue: return nil
+        case .success:
+            guard let value else { throw ScribeContextError.targetChanged }
+            return value
+        case .apiDisabled: throw ScribeContextError.accessibilityDenied
+        default: throw ScribeContextError.targetChanged
         }
-        return value as? String
+    }
+
+    private func copyStringAttribute(_ attribute: CFString, from element: AXUIElement) throws -> String? {
+        guard let value = try optionalAttribute(attribute, from: element) else { return nil }
+        guard let string = value as? String else { throw ScribeContextError.targetChanged }
+        return string
     }
 
     private func readWindowFrame(_ window: AXUIElement) -> CGRect? {

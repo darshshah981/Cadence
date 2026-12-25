@@ -231,3 +231,9 @@ A shared quotation reader identifies full spans, contractions, escaped marks, co
 **028, 089, 093, 157.** Broadcast checks covered the first Slack draft, while checks for other destinations only ran on certain style revisions. A model could add a user, change a link, duplicate a channel or use a mention previously confined to code.
 
 Every generated Slack draft and revision now consumes active references from the authorized input by exact UTF-8 bytes and count. A style change also preserves the ordered references including code. Removal instructions can cover a coordinated list. The earlier broadcast guard still checks both total and active occurrences. Explicit model edits can omit unrelated content. Check real formatting, legitimate omissions, notification rendering and stale focus independently. The new specifications have not run.
+
+## Review 27
+
+**027, 051, 065–066, 104, 134, 158.** The live editor snapshot kept arbitrary Accessibility identifiers. Omitting unnamed ancestors could make shifted paths agree, and a focus switch still inspected a new app’s ancestry.
+
+Both field readers now keep positions and bounded, process-keyed comparisons. They reject malformed paths and cycles. Verification checks the original objects before inspecting identifiers, and only Cadence can hold temporary review focus. Catalog recognition requires exactly one reviewed, complete path. The release catalog remains empty. The source specification covers missing levels, duplicates and limits. Observe actual AX behavior, permissions, signed host identity, memory and timing after authorization.

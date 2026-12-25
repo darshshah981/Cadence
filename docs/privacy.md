@@ -8,6 +8,15 @@ Pausing closes a recording and finishes processing its saved audio. Resuming sta
 
 When full editor identification is unavailable, Compose can use Accessibility field and window identity to check the destination without reading its text or selection range. The screen preview requires authorization for both the image and local text recognition. Sending extracted text still requires separate approval. The field vocabulary comparison uses generated examples only.
 
+To check that Compose still targets the same field, Cadence can inspect
+Accessibility identifiers on up to six levels of that field's hierarchy.
+The live snapshot keeps a keyed comparison value for each identifier and
+preserves gaps in the path. The random key stays in this process. Neither
+the path nor the key is saved, logged or included in the model request.
+A focus change to another app stops the check before reading its identifiers.
+This check does not certify a Claude Code editor. Its automatic profile
+remains Other apps until a signed-app observation supports a specific path.
+
 Each selected-text refresh creates a separate local authorization for that
 invocation. A previous selection cannot authorize the refreshed result.
 The policy also supports separate exclusions for capture-only metadata.

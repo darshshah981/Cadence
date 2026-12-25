@@ -205,7 +205,13 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
             )
         }
 
-        var identifiers: [String] = []
+        var identifiers: [String?] = []
+        func signature() throws -> TargetRecognitionSignature {
+            guard let result = TargetRecognitionSignature(
+                observedRole: role, subrole: subrole, identifierPath: identifiers
+            ) else { throw ComposeContentCaptureFailure.metadataBudgetExceeded }
+            return result
+        }
         var visited: [AXUIElement] = []
         var current = element
         for index in 0..<limiter.budget.maximumMetadataNodes {
@@ -220,13 +226,13 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
             let ancestorRole = try stringAttribute(kAXRoleAttribute as CFString, from: current, limiter: limiter)
             let ancestorSubrole = try stringAttribute(kAXSubroleAttribute as CFString, from: current, limiter: limiter, optional: true)
             try rejectSecure(role: ancestorRole, subrole: ancestorSubrole)
-            if !dictionaryOnly, index < 6,
-               let identifier = try stringAttribute(kAXIdentifierAttribute as CFString, from: current, limiter: limiter, optional: true),
-               !identifier.isEmpty {
-                identifiers.append(identifier)
+            if !dictionaryOnly, index < TargetRecognitionSignature.maximumDepth {
+                identifiers.append(try stringAttribute(
+                    kAXIdentifierAttribute as CFString, from: current, limiter: limiter, optional: true
+                ))
             }
             if ancestorRole == "AXApplication" {
-                return TargetRecognitionSignature(role: role, subrole: subrole, identifierAncestry: identifiers)
+                return try signature()
             }
             guard let parent = try attribute(kAXParentAttribute as CFString, from: current, limiter: limiter, optional: true) else {
                 // A window is a valid terminal ancestry boundary on apps that
@@ -234,7 +240,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
                 guard ancestorRole == "AXWindow" else {
                     throw ComposeContentCaptureFailure.unsupportedSurface
                 }
-                return TargetRecognitionSignature(role: role, subrole: subrole, identifierAncestry: identifiers)
+                return try signature()
             }
             guard CFGetTypeID(parent) == AXUIElementGetTypeID() else {
                 throw ComposeContentCaptureFailure.unsupportedSurface

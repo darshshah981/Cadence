@@ -5,14 +5,15 @@ extension TargetRecognitionSignature {
     /// require one unambiguous, explicitly certified editor path.
     func matchesCertifiedEditor(in signatures: [Self]) -> Bool {
         guard role == "AXTextArea" || role == "AXTextField",
-              subrole != "AXSecureTextField", !identifierAncestry.isEmpty,
-              identifierAncestry.count <= 6,
-              identifierAncestry.allSatisfy({
-                  $0.utf8.count <= 128 && $0.range(of: #"\A[A-Za-z_][A-Za-z0-9_.:-]*\z"#,
-                                                  options: .regularExpression) != nil
-              })
-        else { return false }
-        return signatures.filter { $0 == self }.count == 1
+              subrole != "AXSecureTextField" else { return false }
+        return signatures.filter { entry in
+            !entry.identifierAncestry.isEmpty && entry.identifierAncestry.count <= Self.maximumDepth
+                && entry.identifierAncestry.allSatisfy {
+                    $0.utf8.count <= 128 && $0.range(of: #"\A[A-Za-z_][A-Za-z0-9_.:-]*\z"#,
+                                                    options: .regularExpression) != nil
+                }
+                && agrees(withCatalogEntry: entry)
+        }.count == 1
     }
 }
 
