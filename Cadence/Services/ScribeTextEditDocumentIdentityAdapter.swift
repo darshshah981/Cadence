@@ -356,9 +356,13 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
               !documentURLString.lowercased().contains("%00"),
               !documentURLString.lowercased().contains("%2f") else { return nil }
         let file = url.standardizedFileURL.resolvingSymlinksInPath()
+        // A file can still expose its inode and birth time after read access
+        // has been withdrawn. Metadata alone cannot renew a memory binding.
+        // Check permission without opening or downloading the document.
         guard !file.hasDirectoryPath,
               let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
               attributes[.type] as? FileAttributeType == .typeRegular,
+              FileManager.default.isReadableFile(atPath: file.path),
               let device = attributes[.systemNumber] as? NSNumber,
               let inode = attributes[.systemFileNumber] as? NSNumber,
               let created = attributes[.creationDate] as? Date else { return nil }

@@ -648,6 +648,14 @@ struct ScribeCoordinatorTests {
 
     enum ReturnScenario: CaseIterable {
         case uninterrupted, switched, memoryOnly, reviewHere, expired, revoked, replaced, forgotten, documentForgotten, consentChanged
+        case renamed, moved, savedAs, duplicate, replacedAtPath, unsaved, fileReadRevoked
+
+        var changesFileDuringGeneration: Bool {
+            switch self {
+            case .renamed, .moved, .savedAs, .duplicate, .replacedAtPath, .unsaved, .fileReadRevoked: return true
+            default: return false
+            }
+        }
     }
 
     @Test
@@ -690,9 +698,46 @@ struct ScribeCoordinatorTests {
                 reader.focused = false
                 if scenario == .replaced { reader.url = second }
                 if scenario == .revoked { reader.trusted = false }
+                guard scenario.changesFileDuringGeneration else { return }
+                // Keep the same window and navigation tokens. Only the file
+                // evidence changes between dispatch and the late result.
+                do {
+                    let manager = FileManager.default
+                    let sibling = first.deletingLastPathComponent()
+                    let alternate = sibling.appendingPathComponent("Changed.txt")
+                    switch scenario {
+                    case .renamed:
+                        try manager.moveItem(at: first, to: alternate)
+                        reader.changeFileInCurrentWindow(to: alternate)
+                    case .moved:
+                        let folder = directory.appendingPathComponent("Moved", isDirectory: true)
+                        try manager.createDirectory(at: folder, withIntermediateDirectories: false)
+                        let moved = folder.appendingPathComponent(first.lastPathComponent)
+                        try manager.moveItem(at: first, to: moved)
+                        reader.changeFileInCurrentWindow(to: moved)
+                    case .savedAs:
+                        try Data(contentsOf: first).write(to: alternate, options: .withoutOverwriting)
+                        reader.changeFileInCurrentWindow(to: alternate)
+                    case .duplicate:
+                        try manager.copyItem(at: first, to: alternate)
+                        reader.changeFileInCurrentWindow(to: alternate)
+                    case .replacedAtPath:
+                        try manager.moveItem(at: first, to: alternate)
+                        try Data().write(to: first, options: .withoutOverwriting)
+                    case .unsaved:
+                        reader.changeFileInCurrentWindow(to: nil)
+                    case .fileReadRevoked:
+                        try manager.setAttributes([.posixPermissions: 0], ofItemAtPath: first.path)
+                        #expect(!manager.isReadableFile(atPath: first.path))
+                    default: break
+                    }
+                } catch {
+                    Issue.record("Could not create the requested file transition")
+                }
             }
         }
         var commands = interrupted ? [recover, request, recover] : [request]
+        if scenario.changesFileDuringGeneration { commands = [request] }
         if scenario == .documentForgotten {
             commands.insert("Cadence, forget saved facts for this document.", at: 2)
         }
@@ -750,8 +795,9 @@ struct ScribeCoordinatorTests {
         try await coordinator.beginDirectDictation()
         await coordinator.finishRecording()
         if interrupted {
-            if scenario == .replaced || scenario == .revoked {
+            if scenario == .replaced || scenario == .revoked || scenario.changesFileDuringGeneration {
                 #expect(coordinator.failure == .memoryUnavailable)
+                #expect(menuHandle == nil)
             } else if case let .memoryNotice(notice) = coordinator.state {
                 #expect(notice.title == "Draft paused")
                 #expect(!notice.detail.contains("Nila"))
@@ -764,6 +810,24 @@ struct ScribeCoordinatorTests {
             #expect(fixture.context.insertedTexts.isEmpty)
             reader.focused = true
             reader.trusted = true
+            if scenario.changesFileDuringGeneration {
+                await coordinator.cancel()
+                // The original document's fact must not be retrieved even
+                // for a new action in this same, apparently unchanged window.
+                try await coordinator.beginDirectDictation()
+                await coordinator.finishRecording()
+                let calls = await provider.requests
+                try #require(calls.count == 2)
+                #expect(calls[0].input.userMessage.contains(fact))
+                let fresh = calls[1].input
+                #expect(![fresh.systemMessage, fresh.userMessage, fresh.preparedDraft ?? ""].contains {
+                    $0.contains("Nila") || $0.contains("pilot")
+                })
+                #expect(coordinator.sessionFactsReviewSource == nil && menuHandle == nil)
+                #expect(fixture.context.insertedTexts.isEmpty)
+                await coordinator.cancel()
+                return
+            }
             reader.url = second
             if scenario == .reviewHere {
                 guard case let .memoryNotice(paused) = coordinator.state else {
@@ -7045,6 +7109,12 @@ private final class SavedDocumentReader: ScribeTextEditDocumentIdentityReading {
     }
     private var window = UUID()
     private let revision = UUID()
+
+    func changeFileInCurrentWindow(to newURL: URL?) {
+        let retained = window
+        url = newURL
+        window = retained
+    }
 
     func capture(process: ApplicationProcessIdentity) -> ScribeTextEditDocumentObservation? {
         guard let url, let id = SystemScribeTextEditDocumentIdentityReader.stableDocumentID(

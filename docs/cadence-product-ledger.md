@@ -509,3 +509,9 @@ A clean rebuild at `1e90db50` passed one named case in each of two separate sign
 **051, 054.** The original delivery evidence did not count all text and Return requests, and checking for a non-nil editable draft did not exercise an edit. An initial retry stopped after a transient failure while closing a fixture window.
 
 Counted and guarded every delivery, edited and undid the recovered draft, and rechecked both complete fields and focus. Cleanup now waits a bounded time after closing, with no action on an unreadable window list. Both three-process runs and privacy scans passed. Record [051](cadence-verification.md#item-051) as verified. Keep the visible menu part of 054 open.
+
+## Review 73
+
+**058.** A regular file still exposed identity metadata after read access was revoked. Two assertions reproduced reuse of that inaccessible identity.
+
+Require current read access on each observation. Used real file operations, controlled window observations and a fresh request after each late result. All 16 coordinator scenarios and the file tests passed. The [evidence](cadence-verification.md#item-058) distinguishes the operating-system file changes from the controlled Accessibility observations.

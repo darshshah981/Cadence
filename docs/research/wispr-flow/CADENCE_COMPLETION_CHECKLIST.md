@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**121 of 254 checked. 133 remain open.** Of the original 169, 36 now have direct evidence for the stated criterion.
+**122 of 254 checked. 132 remain open.** Of the original 169, 37 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 67 | 23 | 0 | **90** |
+| Product behavior | 66 | 23 | 0 | **89** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 70 | 42 | 21 | **133** |
+| **Total** | 69 | 42 | 21 | **132** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -207,6 +207,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **055** — The signed Cadence Debug host on `1e90db50` exited between saving the correction and retrieving it in the next local request. Both result bundles contained one passing case. Document observation and encryption credentials were synthetic. See the [relaunch evidence](../../cadence-verification.md#item-055).
 
 - **051, 054** — [Observed one exact write](../../cadence-verification.md#item-051) after an edit and Undo in each of two signed TextEdit sessions. Voice and the menu handler passed. Visible menu activation is still open.
+
+- **058** — Fixed a reproducible read-permission gap. [Document identity checks](../../cadence-verification.md#item-058) exercised real file transitions and controlled editor observations, including a late result and the next prompt.
 
 ## Astra handoff
 
@@ -452,7 +454,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-055"></a>**[055 · Verified](../../cadence-verification.md#item-055)** · product — Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
 - [x] <a name="task-056"></a>**[056 · Verified](../../cadence-verification.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
 - [x] <a name="task-057"></a>**[057 · Verified](../../cadence-verification.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.
-- [ ] <a name="task-058"></a>**[058 · Implemented but unverified](../../cadence-source-audit.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
+- [x] <a name="task-058"></a>**[058 · Verified](../../cadence-verification.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
 - [ ] <a name="task-059"></a>**[059 · Implemented but unverified](../../cadence-source-audit.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
 - [x] <a name="task-060"></a>**[060 · Verified](../../cadence-verification.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
 - [ ] <a name="task-061"></a>**[061 · Implemented but unverified](../../cadence-source-audit.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.

@@ -101,6 +101,79 @@ struct ScribeTextEditDocumentIdentityTests {
     }
 
     @Test
+    func movesCopiesAndSameNameFilesCannotBorrowAWindowBinding() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let other = root.appendingPathComponent("Other", isDirectory: true)
+        try manager.createDirectory(at: other, withIntermediateDirectories: true)
+        defer { try? manager.removeItem(at: root) }
+
+        let original = root.appendingPathComponent("Update.txt")
+        let renamed = root.appendingPathComponent("Renamed.txt")
+        let moved = other.appendingPathComponent("Renamed.txt")
+        let sameName = other.appendingPathComponent("Update.txt")
+        let duplicate = root.appendingPathComponent("Duplicate.txt")
+        let contents = Data("Synthetic document.\n".utf8)
+        try contents.write(to: original, options: .withoutOverwriting)
+        func identity(_ file: URL) -> ScribeConversationStableID? {
+            SystemScribeTextEditDocumentIdentityReader.stableDocumentID(documentURLString: file.absoluteString)
+        }
+        let originalID = try #require(identity(original))
+        #expect(identity(original) == originalID)
+        #expect(identity(sameName) == nil)
+        #expect(SystemScribeTextEditDocumentIdentityReader.stableDocumentID(documentURLString: "") == nil)
+        #expect(SystemScribeTextEditDocumentIdentityReader.stableDocumentID(documentURLString: "Untitled") == nil)
+
+        // Duplicate and Save As create separate regular files with identical contents.
+        try manager.copyItem(at: original, to: duplicate)
+        try contents.write(to: sameName, options: .withoutOverwriting)
+        let duplicateID = try #require(identity(duplicate))
+        let savedAsID = try #require(identity(sameName))
+        try manager.moveItem(at: original, to: renamed)
+        let renamedID = try #require(identity(renamed))
+        #expect(identity(original) == nil)
+        try manager.moveItem(at: renamed, to: moved)
+        let movedID = try #require(identity(moved))
+        #expect(identity(renamed) == nil)
+        try contents.write(to: original, options: .withoutOverwriting)
+        let replacementID = try #require(identity(original))
+        let alternatives = [duplicateID, savedAsID, renamedID, movedID, replacementID]
+        #expect(Set(alternatives + [originalID]).count == 6)
+        for alternative in alternatives {
+            let fence = ScribeTextEditWindowIdentityFence(documentID: originalID)
+            #expect(fence.accepts(originalID))
+            #expect(!fence.accepts(alternative))
+            #expect(!fence.accepts(originalID))
+            #expect(!fence.accepts(alternative))
+        }
+        #expect(try Data(contentsOf: moved) == contents)
+        #expect(try Data(contentsOf: sameName) == contents)
+    }
+
+    @Test
+    func readableMetadataAloneCannotAuthorizeAnInaccessibleDocument() throws {
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: root) }
+        let file = root.appendingPathComponent("Update.txt")
+        try Data("Private synthetic document.\n".utf8).write(to: file, options: .withoutOverwriting)
+        func identity() -> ScribeConversationStableID? {
+            SystemScribeTextEditDocumentIdentityReader.stableDocumentID(documentURLString: file.absoluteString)
+        }
+        let original = try #require(identity())
+        let fence = ScribeTextEditWindowIdentityFence(documentID: original)
+        try manager.setAttributes([.posixPermissions: 0o000], ofItemAtPath: file.path)
+        defer { try? manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path) }
+        try #require(!manager.isReadableFile(atPath: file.path))
+        try #require(try manager.attributesOfItem(atPath: file.path)[.systemFileNumber] != nil)
+        #expect(identity() == nil)
+        #expect(!fence.accepts(identity()))
+        try manager.setAttributes([.posixPermissions: 0o600], ofItemAtPath: file.path)
+        #expect(identity() == original)
+    }
+
+    @Test
     func sameDocumentCanReturnAcrossActionsButChangedNavigationCannotRevalidate() throws {
         let process = makeProcess()
         let window = UUID()

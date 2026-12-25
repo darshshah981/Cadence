@@ -6,15 +6,15 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 25 | 67 | 23 | 0 | 90 | 115 |
+| Product | 26 | 66 | 23 | 0 | 89 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 36 | 70 | 42 | 21 | 133 | 169 |
+| **All items** | 37 | 69 | 42 | 21 | 132 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (3 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
-- [044–062  Two-document workflow](#section-044) (14 of 19 verified)
+- [044–062  Two-document workflow](#section-044) (15 of 19 verified)
 - [063–076  Editor delivery](#section-063) (6 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (1 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (2 of 12 verified)
@@ -100,7 +100,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [055](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-055) | [Correct a fact and relaunch](cadence-source-audit.md#item-055) | Product | [Verified](cadence-verification.md#item-055) | Two signed Cadence processes passed. After a confirmed correction and exit, the next local request used Neela and excluded Nila. | — |
 | [056](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-056) | [Forget one fact and its history](cadence-source-audit.md#item-056) | Product | [Verified](cadence-verification.md#item-056) | A new process found neither client name. The store test confirmed the superseded chain was empty and the unrelated record remained. | — |
 | [057](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-057) | [Forget only this document](cadence-source-audit.md#item-057) | Product | [Verified](cadence-verification.md#item-057) | Deletion emptied A while the other document retained its own retrievable fact and compiled request. | — |
-| [058](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-058) | [File identity changes](cadence-source-audit.md#item-058) | Product | [Implemented but unverified](cadence-source-audit.md#item-058) | Same-name isolation worked in real TextEdit windows. Identity checks reject ambiguous targets. | Run rename, move, Save As, duplicate, replacement, unsaved and revoked-access cases with live files. |
+| [058](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-058) | [File identity changes](cadence-source-audit.md#item-058) | Product | [Verified](cadence-verification.md#item-058) | Read access is now required. File changes in the same window blocked the stale draft and kept its facts out of the next request. | — |
 | [059](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-059) | [Revocation across the draft lifecycle](cadence-source-audit.md#item-059) | Product | [Implemented but unverified](cadence-source-audit.md#item-059) | Expiry and revocation guards exist for saved sources and review. Cancellation tests cover selected transitions. | Withdraw access during generation, refinement, copy and insertion. Recheck the displayed versions after sleep and clock changes. |
 | [060](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-060) | [Paused-draft lifetime](cadence-source-audit.md#item-060) | Product | [Verified](cadence-verification.md#item-060) | The two-minute ceiling, earlier 30-second fact deadline, immediate discard, wrong ID and consent withdrawal were exercised. | — |
 | [061](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-061) | [Offline use without memory](cadence-source-audit.md#item-061) | Product | [Implemented but unverified](cadence-source-audit.md#item-061) | Words-only speech passed in a network-restricted process with installed weights and no writing-provider calls. | Exercise regular dictation and review with memory off and missing speech or writing models. Check the fallback shown. |
