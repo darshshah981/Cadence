@@ -623,3 +623,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **015, 016, 032, 113.** A recording could gain a new owner between preflight and Trash. Size and modification time alone could also miss a replacement in place.
 
 [The ownership check](cadence-verification.md#item-016) now shares the note writer lock and compares the kernel change stamp. Transcript confirmation carries its original recording and note to commit. Both saved choices, real Trash restoration and offline export readers passed. Physical capture interruptions remain open.
+
+## Review 92
+
+**001, 021, 030, 106, 107.** The individual source and preference checks did not establish what survived interrupted insertion, a new branch or a profile change during refinement.
+
+[The combined checks](cadence-verification.md#item-001) captured five mixed-source requests, eight style requests, a backward and forward clock change and a separate signed clipboard writer. Native and three-process TextEdit observations are recorded separately.

@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**155 of 254 checked. 99 remain open.** Of the original 169, 70 now have direct evidence for the stated criterion.
+**159 of 254 checked. 95 remain open.** Of the original 169, 74 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 37 | 19 | 0 | **56** |
+| Product behavior | 33 | 19 | 0 | **52** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 40 | 38 | 21 | **99** |
+| **Total** | 36 | 38 | 21 | **95** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -242,6 +242,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **015, 016, 032, 113** — [Transcript and export checks](../../cadence-verification.md#item-015) covered both saved choices, real Trash restoration and two local Markdown readers. The broader recording survival checks remain open.
 
+- **001, 021, 030, 106, 107** — [Clock, style and memory evidence](../../cadence-verification.md#item-001) includes the actual signed inspector and two three-process TextEdit workflows. Additional window and field changes remain under 021.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -266,7 +268,7 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 - [x] `d064a08` — Keep spoken style overrides on their accepted revision branch. Reuse parsed directions during writing request preparation.
 - [x] `52cdebf` — Add Settings and menu controls for explicit project styles. Add continuous deadlines to active memory, recording indicators for microphone checks and ending repair, waveform timing and cancellation guards.
 - [x] Document [platform and editor capabilities](../../cadence-capabilities.md) and the [session ownership decision](../../cadence-session-ownership.md).
-- [ ] <a name="task-001"></a>**[001 · Implemented but unverified](../../cadence-source-audit.md#item-001)** · product — After authorization, compile and evaluate the integrated source. Include a clock change while a fact-backed draft is paused, a profile change followed by Shorter and Undo, and a switch to another foreground app before insertion. Leave any test that needs the occupied desktop for a dedicated session.
+- [x] <a name="task-001"></a>**[001 · Verified](../../cadence-verification.md#item-001)** · product — After authorization, compile and evaluate the integrated source. Include a clock change while a fact-backed draft is paused, a profile change followed by Shorter and Undo, and a switch to another foreground app before insertion. Leave any test that needs the occupied desktop for a dedicated session.
 
 ### Follow-up since publication
 
@@ -398,7 +400,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Release the coordinator’s baseline for a fully excluded store and clean up failed transfers. Ask before discarding multiple versions and check the full version list at regeneration (`5e69803c`, `1f55d1eb`).
 - [x] <a name="task-028"></a>**[028 · Verified](../../cadence-verification.md#item-028)** · product — After authorization, compare the same tentative pilot with the first request, forced retry and actual user repair. Check prompt labels, recipient questions, quoted and negated directions, prefix collisions, case, Unicode and compound edits. Keep the historical refusal open.
 - [ ] <a name="task-029"></a>**[029 · Implemented but unverified](../../cadence-source-audit.md#item-029)** · product — Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
-- [ ] <a name="task-030"></a>**[030 · Implemented but unverified](../../cadence-source-audit.md#item-030)** · product — Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
+- [x] <a name="task-030"></a>**[030 · Verified](../../cadence-verification.md#item-030)** · product — Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
 
 ### History recovery, exports and recording controls
 
@@ -550,8 +552,8 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
 - [x] <a name="task-105"></a>**[105 · Verified](../../cadence-verification.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
 - [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.
-- [ ] <a name="task-106"></a>**[106 · Implemented but unverified](../../cadence-source-audit.md#item-106)** · product — Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
-- [ ] <a name="task-107"></a>**[107 · Implemented but unverified](../../cadence-source-audit.md#item-107)** · product — Confirm profile, application and global style precedence in the running app. Check spoken overrides, source notices, removal and Undo.
+- [x] <a name="task-106"></a>**[106 · Verified](../../cadence-verification.md#item-106)** · product — Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
+- [x] <a name="task-107"></a>**[107 · Verified](../../cadence-verification.md#item-107)** · product — Confirm profile, application and global style precedence in the running app. Check spoken overrides, source notices, removal and Undo.
 - [ ] <a name="task-108"></a>**[108 · Partially implemented](../../cadence-source-audit.md#item-108)** · product — Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
 - [x] <a name="task-109"></a>**[109 · Verified](../../cadence-verification.md#item-109)** · product — Demonstrate an original multi-version workflow such as keeping prior figures while shortening the opening. Show the exact changes and handle ambiguous references without guessing.
 - [ ] <a name="task-110"></a>**[110 · Not started](../../cadence-source-audit.md#item-110)** · evidence — Compare the multi-version workflow with manual editing on time, corrections and user trust. Retain it only if it improves the task.

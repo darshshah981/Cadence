@@ -1159,7 +1159,20 @@ struct ScribeCoordinatorTests {
 
         reader.url = first
         if interrupted {
-            if scenario == .expired { reader.elapsed = 121 }
+            if scenario == .expired {
+                let held = try #require(menuHandle)
+                reader.elapsed = -3_600
+                runtime.refreshPausedDraftDeadline()
+                coordinator.refreshMemoryDeadlines()
+                #expect(menuHandle?.id == held.id && menuHandle?.expiresAt == held.expiresAt)
+                reader.elapsed = 121
+                runtime.refreshPausedDraftDeadline()
+                coordinator.refreshMemoryDeadlines()
+                #expect(menuHandle == nil && runtime.pausedDraft == nil)
+                reader.elapsed = 0
+                runtime.refreshPausedDraftDeadline()
+                #expect(menuHandle == nil && runtime.pausedDraft == nil)
+            }
             if scenario == .documentForgotten {
                 try await coordinator.beginDirectDictation()
                 await coordinator.finishRecording()
@@ -1994,6 +2007,139 @@ struct ScribeCoordinatorTests {
         #expect(requests[1].input.userMessage.contains(retained))
         #expect(coordinator.sessionFactsReviewSource?.facts == [retained])
         #expect(saved.savedFacts.count == 2 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
+    func mixedFactsDoNotReturnThroughRetryFailedTransferOrBranching() async throws {
+        let sessionFact = "The SwiftUI project is delayed."
+        let shared = "The SwiftUI project needs approval."
+        let savedFact = "The refund is delayed."
+        let original = "Could you share the latest update?"
+        let regenerated = "Could you share a brief update?"
+        let retried = "Please share a brief update."
+        let provider = RefinementSequenceProvider(outputs: [original, regenerated, retried, "Any news?", "An update?"])
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(
+            text: "Ask for an update on SwiftUI and the refund."
+        ))
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        let sessionID = UUID(), sharedID = UUID()
+        session.draftFactsToReturn = .init(recordIDs: [sessionID, sharedID], texts: [sessionFact, shared])
+        let saved = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        saved.permitsLocalDraftUse = true
+        saved.seedSavedFact(shared)
+        saved.seedSavedFact(savedFact)
+        let originalRecordIDs = saved.savedFacts.map(\.id)
+        let originalRecords = saved.savedFacts.map(\.text)
+        let control = fixture.coordinator
+        control.installSessionMemoryContext(session)
+        control.installPersistentMemoryContext(saved)
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        let mixed = try #require(control.sessionFactsReviewSource)
+        try #require(mixed.kind == .mixed && mixed.recordIDs.count == 4)
+        let sharedGroup = mixed.matchingRecordIDs(at: 1)
+        #expect(sharedGroup == [sharedID, originalRecordIDs[0]])
+        let initialCopy = try #require(control.prepareReviewedCopy())
+        try control.editReviewedDraft("Edited locally.", baseVersionID: try #require(mixed.versionID))
+        let edited = try #require(control.sessionFactsReviewSource)
+        try #require(edited.retainedVersionCount == 2)
+        #expect(await !control.regenerateExcludingFacts(mixed.exclusion(sharedGroup)))
+        #expect(await provider.requests.count == 1)
+        #expect(await control.regenerateExcludingFacts(edited.exclusion(sharedGroup)))
+        #expect(control.sessionFactsReviewSource?.facts == [sessionFact, savedFact])
+        #expect(!control.stillOwnsCopy(initialCopy))
+        #expect(control.draftRevisionSession?.versions.map(\.text) == [regenerated])
+        await control.retryGeneration()
+        #expect(control.reviewedResult?.text == retried)
+        #expect(control.sessionFactsReviewSource?.facts == [sessionFact, savedFact])
+
+        let beforeTransfer = try #require(control.editableDraft)
+        try control.editReviewedDraft("Edit A.", baseVersionID: beforeTransfer.id)
+        let editA = try #require(control.sessionFactsReviewSource)
+        let obsolete = editA.exclusion([sessionID])
+        fixture.context.insertionError = ScribeContextError.targetChanged
+        await #expect(throws: ScribeContextError.targetChanged) { try await control.insertReviewedResult() }
+        #expect(fixture.context.insertedTexts.isEmpty && session.chosenDraftSelections.isEmpty)
+        #expect(control.takeReviewedDraftForCopy() == "Edit A.")
+        #expect(control.editableDraft == nil)
+        #expect(throws: ScribeDraftRevisionError.staleCompletion) {
+            try control.editReviewedDraft("Obsolete edit.", baseVersionID: try #require(editA.versionID))
+        }
+        fixture.context.insertionError = nil
+        control.undoRefinement()
+        let undo = try #require(control.revisionNavigation)
+        #expect(control.reviewedResult?.text == retried)
+        control.restoreRevision(from: undo.current, to: try #require(undo.next))
+        #expect(control.reviewedResult?.text == "Edit A.")
+        control.undoRefinement()
+        try control.editReviewedDraft("Edit B.", baseVersionID: undo.current)
+        try #require(control.revisionNavigation?.next == nil)
+        #expect(control.draftRevisionSession?.versions.map(\.text) == [retried, "Edit B."])
+        #expect(await !control.regenerateExcludingFacts(obsolete))
+        await control.retryGeneration()
+        #expect(await provider.requests.count == 3)
+        let branch = try #require(control.sessionFactsReviewSource)
+        #expect(await control.regenerateExcludingFacts(branch.exclusion([sessionID])))
+        #expect(control.sessionFactsReviewSource?.facts == [savedFact])
+        let last = try #require(control.sessionFactsReviewSource)
+        #expect(await control.regenerateExcludingFacts(last.exclusion(Set(last.recordIDs))))
+        #expect(control.sessionFactsReviewSource == nil && !control.canUndoRefinement)
+        #expect(control.draftRevisionSession?.versions.map(\.text) == ["An update?"])
+        let calls = await provider.requests
+        try #require(calls.count == 5)
+        for (i, request) in calls.enumerated() {
+            let body = request.input.userMessage
+            #expect(body.contains(shared) == (i == 0))
+            #expect(body.contains(sessionFact) == (i < 3))
+            #expect(body.contains(savedFact) == (i < 4))
+            #expect(!body.contains("Edit A.") && !body.contains("Edit B.") && !body.contains("Edited locally."))
+        }
+        #expect(saved.savedFacts.map(\.id) == originalRecordIDs && saved.savedFacts.map(\.text) == originalRecords)
+        #expect(session.draftFactsToReturn?.recordIDs == [sessionID, sharedID])
+        #expect(session.draftFactsToReturn?.texts == [sessionFact, shared])
+        #expect(session.chosenDraftSelections.isEmpty && fixture.context.insertedTexts.isEmpty)
+        await control.cancel()
+    }
+
+    @Test
+    func expirationAfterMixedExclusionInvalidatesEveryVersionAndPendingCopy() async throws {
+        let provider = CapturingScribeProvider(resultText: "Could you share an update?")
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(
+            text: "Ask for an update on SwiftUI and the refund."
+        ))
+        let session = SessionMemoryLifecycleSpy(audio: fixture.audio)
+        let id = UUID()
+        session.draftFactsToReturn = .init(
+            recordIDs: [id], texts: ["The SwiftUI project is delayed."],
+            details: [id: .init(kind: .session, expiresAt: Date.now.addingTimeInterval(0.8), corrected: false)]
+        )
+        let saved = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        saved.permitsLocalDraftUse = true
+        saved.seedSavedFact("The refund is delayed.")
+        let control = fixture.coordinator
+        control.installSessionMemoryContext(session)
+        control.installPersistentMemoryContext(saved)
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        let both = try #require(control.sessionFactsReviewSource)
+        try #require(both.kind == .mixed)
+        let dropped = try #require(saved.savedFacts.first?.id)
+        #expect(await control.regenerateExcludingFacts(both.exclusion([dropped])))
+        let retained = try #require(control.sessionFactsReviewSource)
+        try control.editReviewedDraft("My local version.", baseVersionID: try #require(retained.versionID))
+        let pending = try #require(control.prepareReviewedCopy())
+        let limit = ContinuousClock.now.advanced(by: .seconds(3))
+        while control.reviewedResult != nil && ContinuousClock.now < limit {
+            try await Task.sleep(for: .milliseconds(25))
+        }
+        #expect(!control.stillOwnsCopy(pending))
+        #expect(control.reviewedResult == nil && control.draftRevisionSession == nil)
+        #expect(control.sessionFactsReviewSource == nil && control.failure == .memoryUnavailable)
+        #expect(await !control.regenerateExcludingFacts(retained.exclusion([id])))
+        await control.retryGeneration()
+        #expect(await provider.requests.count == 2 && saved.savedFacts.first?.id == dropped)
+        #expect(fixture.context.insertedTexts.isEmpty && session.chosenDraftSelections.isEmpty)
+        await control.cancel()
     }
 
     @Test
@@ -3259,6 +3405,95 @@ struct ScribeCoordinatorTests {
         #expect(requests[1].input.userMessage.contains("Write this formally."))
         #expect(fixture.coordinator.literalTranscript == "Tell Maya the draft is ready.")
         await fixture.coordinator.cancel()
+    }
+
+    @Test
+    func pinnedProfileSurvivesShorterUndoAndTargetChangeThenReleasesItsScope() async throws {
+        func profile(_ label: String) throws -> ResolvedScribeGuidance {
+            .init(familyID: .general, familyDefinitionVersion: 1, presetID: try ScribePresetID("general.neutral"),
+                  presetDefinitionVersion: 1, compiledPresetInstructions: label, customGuidance: nil,
+                  resolutionSource: .configuredApplication, preservesExactLiterals: true, literalCapabilities: [])
+        }
+        let firstProfile = try profile("Use the first reviewed writing style.")
+        let secondProfile = try profile("Use the next reviewed writing style.")
+        var selected: ResolvedScribeGuidance? = firstProfile
+        var appValues: [ComposeWritingPreferenceValue] = [.tone(.formal)]
+        var global = ComposeGlobalWritingDefaults(isEnabled: true, tone: .warm, preferConcise: true)
+        let spoken = "Tell Alex the project review is ready."
+        let original = "Alex, the project review is ready for you."
+        let short = "Alex, the review is ready."
+        let provider = RefinementSequenceProvider(outputs: [original, short] + Array(repeating: short, count: 6))
+        let engine = RefinementSequenceEngine(texts: [
+            spoken, "Shorter.", spoken, spoken, spoken + " Keep it casual.", spoken, spoken, spoken
+        ])
+        var guidanceLookups = 0
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, applicationGuidanceResolver: { _, _ in
+                guidanceLookups += 1
+                return selected
+            }, globalWritingDefaults: { global }, applicationWritingDefaults: { _ in appValues }, engine: engine
+        )
+        let control = fixture.coordinator
+        let warm = ScribeWritingDirection.tone(.warm).instruction
+        let formal = ScribeWritingDirection.tone(.formal).instruction
+        let concise = ScribeWritingDirection.concise.instruction
+        func record(_ style: ComposeStyleChoices? = nil) async throws -> ProviderSafeScribeInput {
+            try await control.beginDirectDictation(mode: .writing, project: style)
+            await control.finishRecording()
+            try #require(control.reviewedResult != nil)
+            let request = try #require(await provider.requests.last)
+            return request.input
+        }
+        let first = try await record()
+        #expect(first.userMessage.contains(firstProfile.compiledPresetInstructions))
+        #expect(!first.userMessage.contains(warm) && !first.userMessage.contains(formal) && !first.userMessage.contains(concise))
+        #expect(control.resolvedGuidance == firstProfile)
+        selected = secondProfile
+        try await control.beginRefinement()
+        await control.finishRecording()
+        #expect(control.reviewedResult?.text == short && control.resolvedGuidance == firstProfile)
+        let refinement = try #require(await provider.requests.last?.input)
+        #expect(!refinement.userMessage.contains(secondProfile.compiledPresetInstructions))
+        #expect(!refinement.userMessage.contains(warm) && !refinement.userMessage.contains(formal))
+        control.undoRefinement()
+        #expect(control.reviewedResult?.text == original && control.resolvedGuidance == firstProfile)
+        #expect(guidanceLookups == 1)
+        fixture.context.shouldVerify = false
+        await #expect(throws: ScribeContextError.targetChanged) { try await control.insertReviewedResult() }
+        #expect(fixture.context.insertedTexts.isEmpty && control.takeReviewedDraftForCopy() == original)
+        fixture.context.shouldVerify = true
+        await control.cancel()
+        let updated = try await record()
+        #expect(updated.userMessage.contains(secondProfile.compiledPresetInstructions))
+        #expect(!updated.userMessage.contains(firstProfile.compiledPresetInstructions))
+        await control.cancel()
+        selected = nil
+        let app = try await record()
+        #expect(control.resolvedGuidance == nil && app.userMessage.contains(formal) && app.userMessage.contains(concise))
+        #expect(!app.userMessage.contains(warm))
+        await control.cancel()
+        let overridden = try await record()
+        #expect(overridden.systemMessage.contains(ScribeWritingDirection.tone(.casual).instruction))
+        #expect(!overridden.userMessage.contains(formal) && overridden.userMessage.contains(concise))
+        await control.cancel()
+        let lookupsBeforeProject = guidanceLookups
+        let project = try await record(.init(tone: .polite))
+        #expect(guidanceLookups == lookupsBeforeProject && control.usesProjectStyle)
+        #expect(control.projectStyleNotice?.contains("Polite") == true)
+        #expect(project.userMessage.contains(ScribeWritingDirection.tone(.polite).instruction))
+        #expect(!project.userMessage.contains(formal) && !project.userMessage.contains(concise))
+        await control.cancel()
+        appValues = []
+        let base = try await record()
+        #expect(!control.usesProjectStyle && control.projectStyleNotice == nil)
+        #expect(base.userMessage.contains(warm) && base.userMessage.contains(concise))
+        await control.cancel()
+        global.isEnabled = false
+        let removed = try await record()
+        #expect(!removed.userMessage.contains(warm) && !removed.userMessage.contains(concise))
+        #expect(await provider.requests.count == 8)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await control.cancel()
     }
 
     @Test
@@ -6682,6 +6917,7 @@ private final class ScribeCoordinatorFixture {
         selectedTextContext: (any ComposeSelectedTextContextServing)? = nil,
         personalizationStore: PersonalizationStore = PersonalizationStore(),
         environmentRecognizer: WritingEnvironmentRecognizer = WritingEnvironmentRecognizer(),
+        applicationGuidanceResolver: @escaping @MainActor (ApplicationTargetCapture, TargetRecognitionSignature?) -> ResolvedScribeGuidance? = { _, _ in nil },
         writingEnvironmentPreferences: @escaping () -> WritingEnvironmentPreferenceLoadResult = { .absent },
         globalWritingDefaults: @escaping () -> ComposeGlobalWritingDefaults = { .init() },
         applicationWritingDefaults: @escaping @MainActor (ApplicationTargetCapture) -> [ComposeWritingPreferenceValue] = { _ in [] },
@@ -6710,6 +6946,7 @@ private final class ScribeCoordinatorFixture {
             selectedTextContext: selectedTextContext,
             personalizationStore: personalizationStore,
             environmentRecognizer: environmentRecognizer,
+            applicationGuidanceResolver: applicationGuidanceResolver,
             writingEnvironmentPreferences: writingEnvironmentPreferences,
             globalWritingDefaults: globalWritingDefaults,
             applicationWritingDefaults: applicationWritingDefaults,
