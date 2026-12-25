@@ -82,6 +82,10 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
     ScribeReviewKeyboardShortcutMonitoring {
     private static let signature = OSType(0x5343_5242) // SCRB
 
+    // Carbon may deliver an old event after a new review registers the same
+    // physical key. Do not recycle registration IDs during this process.
+    private static var lastRegistrationID: UInt32 = 0
+    private var registeredCommands: [UInt32: ScribeReviewKeyboardCommand] = [:]
     private var hotKeyReferences: [ScribeReviewKeyboardCommand: EventHotKeyRef] = [:]
     private var eventHandler: EventHandlerRef?
     private var handler: ((ScribeReviewKeyboardCommand) -> Void)?
@@ -128,13 +132,12 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
                 )
                 guard status == noErr,
                       hotKeyID.signature
-                        == CarbonScribeReviewKeyboardShortcutMonitor.signature,
-                      let command = ScribeReviewKeyboardCommand(
-                        eventHotKeyID: hotKeyID.id
-                      ) else {
+                        == CarbonScribeReviewKeyboardShortcutMonitor.signature else {
                     return OSStatus(eventNotHandledErr)
                 }
-                Task { @MainActor in
+                let registrationID = hotKeyID.id
+                Task { @MainActor [weak monitor] in
+                    guard let monitor, let command = monitor.registeredCommands[registrationID] else { return }
                     monitor.handler?(command)
                 }
                 return noErr
@@ -153,6 +156,9 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
         }
 
         for command in commands {
+            guard Self.lastRegistrationID < UInt32.max else { break }
+            Self.lastRegistrationID += 1
+            let registrationID = Self.lastRegistrationID
             let shortcut = command.shortcut
             var reference: EventHotKeyRef?
             let status = RegisterEventHotKey(
@@ -160,13 +166,14 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
                 shortcut.modifiers,
                 EventHotKeyID(
                     signature: CarbonScribeReviewKeyboardShortcutMonitor.signature,
-                    id: command.eventHotKeyID
+                    id: registrationID
                 ),
                 GetApplicationEventTarget(),
                 0,
                 &reference
             )
             if status == noErr, let reference {
+                registeredCommands[registrationID] = command
                 hotKeyReferences[command] = reference
             } else {
                 scribeNotchWindowLogger.error(
@@ -177,6 +184,7 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
     }
 
     func stop() {
+        registeredCommands.removeAll()
         for reference in hotKeyReferences.values {
             UnregisterEventHotKey(reference)
         }
@@ -190,23 +198,6 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
 }
 
 private extension ScribeReviewKeyboardCommand {
-    var eventHotKeyID: UInt32 {
-        switch self {
-        case .insert: 1
-        case .copy: 2
-        case .discard: 3
-        }
-    }
-
-    init?(eventHotKeyID: UInt32) {
-        switch eventHotKeyID {
-        case 1: self = .insert
-        case 2: self = .copy
-        case 3: self = .discard
-        default: return nil
-        }
-    }
-
     var shortcut: (keyCode: CGKeyCode, modifiers: UInt32) {
         switch self {
         case .insert:
@@ -287,6 +278,7 @@ final class ScribeNotchWindowController {
     private var panel: NSPanel?
     private var screenChangeObserver: NSObjectProtocol?
     private var dismissalTask: Task<Void, Never>?
+    private var keyboardSession: UUID?
     private var failureKeyboardMonitor: Any?
     private let outsideClickMonitor: ScribeOutsideClickMonitoring
     private let reviewKeyboardMonitor: ScribeReviewKeyboardShortcutMonitoring
@@ -345,9 +337,9 @@ final class ScribeNotchWindowController {
     func update(_ presentation: ScribeNotchPresentation) {
         dismissalTask?.cancel()
         stopOutsideClickDismissalMonitoring()
-        if !presentation.allowsReviewActions {
-            stopReviewKeyboardMonitoring()
-        }
+        // Retire the old shortcuts before applying even another review.
+        // A transition may defer interaction until its content is ready.
+        stopReviewKeyboardMonitoring()
 
         if presentation.requiresImmediateFocusHandoff {
             panel?.ignoresMouseEvents = true
@@ -510,6 +502,7 @@ final class ScribeNotchWindowController {
     }
 
     private func stopReviewKeyboardMonitoring() {
+        keyboardSession = nil
         reviewKeyboardMonitor.stop()
         if let failureKeyboardMonitor {
             NSEvent.removeMonitor(failureKeyboardMonitor)
@@ -526,13 +519,15 @@ final class ScribeNotchWindowController {
             permitsInsertion: viewModel.permitsReviewedInsertion
         )
         guard !commands.isEmpty else { return }
+        let session = UUID()
+        keyboardSession = session
         if case .failure = viewModel.presentation.content {
             guard panel?.isKeyWindow == true else { return }
             // Local delivery plus window identity prevents recovery from consuming
             // Copy/Escape in a different app or another Cadence window.
             failureKeyboardMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
                 [weak self] event in
-                guard let self, let panel = self.panel,
+                guard let self, self.keyboardSession == session, let panel = self.panel,
                       panel.isKeyWindow, event.window === panel,
                       case .failure = self.viewModel.presentation.content else { return event }
                 let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
@@ -550,7 +545,7 @@ final class ScribeNotchWindowController {
             return
         }
         reviewKeyboardMonitor.start(commands: commands) { [weak self] command in
-            guard let self,
+            guard let self, self.keyboardSession == session,
                   ScribeReviewKeyboardPolicy.commands(
                     for: self.viewModel.presentation.content,
                     isRefining: self.viewModel.isRefining,

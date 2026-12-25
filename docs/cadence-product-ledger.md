@@ -153,3 +153,9 @@ Resolved in source. A temporary review passes its original boundary, preceding c
 **038, 062, 067, 070, 072.** The shared Unicode poster recorded the stopping point after yielding and checking permission. Cancellation or permission loss during the yield discarded an available boundary even though the next batch had never started. The poster also cleared the boundary before its final cancellation check.
 
 Resolved in source. The poster now records the attempted UTF-16 count before yielding and clears it immediately before invoking either event poster. A thrown post remains uncertain. Dictation and Compose both require a valid character boundary before offering the remainder, and both retain their session checks. Recheck permission loss and cancellation around the yield, CRLF and long combining sequences, and a poster that fails after emitting an event. Exact editor readback is still outstanding.
+
+## Fourteenth review
+
+**038, 051, 062, 077, 108, 123.** Carbon reused command IDs for each Compose review. A queued key could resolve against a later registration, and the deferred callback looked up the latest handler. The controller checked command availability but two drafts can both permit Copy, Insert or Discard.
+
+Resolved in source. Each successful registration maps a distinct process-lifetime ID to one command. Stopping invalidates that map before unregistering the keys. The controller retires keyboard callbacks before changing reviews and checks a session ID for local failure actions and global shortcuts. Physical keyboard delivery, rapid review changes, overlap with other shortcuts and focus still need independent observation.
