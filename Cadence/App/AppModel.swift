@@ -7007,6 +7007,22 @@ final class AppModel: ObservableObject {
         )
     }
 
+    var canRetryHistorySave: Bool {
+        savesTranscriptHistory && !historyArchive.unreadable && !unsavedHistoryIDs.isEmpty
+    }
+
+    // No new recording or deletion should be required to retry a failed save.
+    // Persist only the current archive under the original storage guard.
+    func retryHistorySave(revision: UUID, unsaved: Set<UUID>) -> Bool {
+        guard canRetryHistorySave, revision == transcriptHistoryRevision,
+              unsaved == unsavedHistoryIDs else { return false }
+        guard let data = historyArchive.data ?? (try? JSONEncoder().encode(historyArchive.items)) else {
+            historyWriteWarning = "History could not be encoded. Export the entries you need before quitting."
+            return false
+        }
+        return writeTranscriptHistory(data)
+    }
+
     private func persistTranscriptHistory(changed id: UUID) {
         guard !historyArchive.unreadable else {
             unsavedHistoryIDs.insert(id)
@@ -7025,6 +7041,14 @@ final class AppModel: ObservableObject {
     private func writeTranscriptHistory(_ data: Data) -> Bool {
         let key = PreferenceKey.transcriptHistory
         let stored = defaults.object(forKey: key)
+        // A prior write may have become visible after its readback failed.
+        // Adopt an exact match without rewriting or merging another archive.
+        if let current = stored as? Data, current == data {
+            historyStorageBaseline = current
+            unsavedHistoryIDs.removeAll()
+            historyWriteWarning = nil
+            return true
+        }
         guard (stored == nil || stored is Data), (stored as? Data) == historyStorageBaseline else {
             historyWriteWarning = "Saved history changed outside this session. Saving is paused to protect those changes. Export new entries before reopening Cadence."
             return false

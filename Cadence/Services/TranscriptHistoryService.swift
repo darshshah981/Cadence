@@ -435,11 +435,13 @@ struct TranscriptHistorySearch: Hashable, Sendable {
         case review = "Needs review"
         case clipboard = "Clipboard only"
         case compose = "Compose"
+        case unsaved = "Unsaved"
 
-        func includes(_ item: TranscriptHistoryItem) -> Bool {
+        func includes(_ item: TranscriptHistoryItem, unsavedIDs: Set<UUID>) -> Bool {
             switch self {
             case .all: return true
             case .compose: return item.isComposeResult
+            case .unsaved: return unsavedIDs.contains(item.id)
             case .clipboard: return item.deliveryNotice == .clipboardOnly
             case .review:
                 guard let notice = item.deliveryNotice else { return false }
@@ -459,6 +461,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
     let scope: Scope
     let revision: UUID
     var includesOriginals = true
+    var unsavedIDs: Set<UUID> = []
 
     var isActive: Bool { !text.isEmpty || scope != .all }
 
@@ -466,7 +469,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
         var results = [Match]()
         for item in history {
             try Task.checkCancellation()
-            guard scope.includes(item) else { continue }
+            guard scope.includes(item, unsavedIDs: unsavedIDs) else { continue }
             if text.isEmpty {
                 results.append(.init(item: item, excerpt: nil, inOriginal: false))
             } else if let excerpt = excerpt(in: item.text) {

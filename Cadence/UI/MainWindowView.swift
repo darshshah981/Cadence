@@ -1299,13 +1299,15 @@ private struct StenoSpeechHistoryContent: View {
     @State private var query = ""
     @State private var scope = TranscriptHistorySearch.Scope.all
     @State private var includesOriginals = true
+    @State private var retryFeedback: String?
     @State private var limit = TranscriptHistoryPolicy.initialPreviewCount
     @State private var completed: TranscriptHistorySearch?
     @State private var matches = [TranscriptHistorySearch.Match]()
 
     private var search: TranscriptHistorySearch {
         .init(text: query.trimmingCharacters(in: .whitespacesAndNewlines),
-              scope: scope, revision: appModel.transcriptHistoryRevision, includesOriginals: includesOriginals)
+              scope: scope, revision: appModel.transcriptHistoryRevision, includesOriginals: includesOriginals,
+              unsavedIDs: scope == .unsaved ? appModel.unsavedHistoryIDs : [])
     }
 
     var body: some View {
@@ -1330,6 +1332,41 @@ private struct StenoSpeechHistoryContent: View {
             }
     }
 
+    private func recoveryControls(_ request: TranscriptHistorySearch) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            // The list stays mounted behind detail. Remove its recorder
+            // explicitly so a hidden review cannot keep the microphone.
+            if selectedID == nil && (!appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil) {
+                TemporaryTranscriptControls(appModel: appModel)
+            }
+            if let notice = appModel.historyStorageNotice {
+                Label(notice, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if !appModel.unsavedHistoryIDs.isEmpty {
+                let unsaved = appModel.unsavedHistoryIDs
+                if appModel.canRetryHistorySave {
+                    Button("Retry saving all unsaved entries") {
+                        let saved = appModel.retryHistorySave(revision: request.revision, unsaved: unsaved)
+                        retryFeedback = saved ? "History update confirmed." : "Couldn’t confirm the save. Review the current entries."
+                    }
+                    .help("Retry the full history update, including stored Compose originals. No temporary results are added.")
+                    .accessibilityIdentifier("history-retry-save")
+                }
+                Button("Export unsaved results (\(unsaved.count))…") {
+                    appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: unsaved,
+                                                     expectedRevision: request.revision)
+                }
+                .help("Saves only unsaved entries, without separate Compose originals. Search filters do not apply.")
+            }
+            if let retryFeedback {
+                Text(retryFeedback).font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
     private var historyList: some View {
         let request = search
         let count = request.isActive ? (completed == request ? matches.count : nil) : appModel.transcriptHistory.count
@@ -1344,24 +1381,6 @@ private struct StenoSpeechHistoryContent: View {
                             .font(.system(size: 13, weight: .medium))
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
-                }
-                // The list stays mounted behind detail. Remove its recorder
-                // explicitly so a hidden review cannot keep the microphone.
-                if selectedID == nil && (!appModel.savesTranscriptHistory || appModel.temporaryTranscriptID != nil) {
-                    TemporaryTranscriptControls(appModel: appModel)
-                }
-                if let notice = appModel.historyStorageNotice {
-                    Label(notice, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                if !appModel.unsavedHistoryIDs.isEmpty {
-                    let unsaved = appModel.unsavedHistoryIDs
-                    Button("Export unsaved results (\(unsaved.count))…") {
-                        appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: unsaved,
-                                                         expectedRevision: request.revision)
-                    }
-                    .help("Saves only unsaved entries, without separate Compose originals. Search filters do not apply.")
                 }
                 if !appModel.transcriptHistory.isEmpty || request.isActive {
                     searchControls
@@ -1382,6 +1401,8 @@ private struct StenoSpeechHistoryContent: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
+                    recoveryControls(request)
+                        .padding(.bottom, 12)
                     if request.isActive {
                         if completed != request {
                             StenoEmptyLine(text: "Searching history…")
@@ -1461,8 +1482,8 @@ private struct StenoSpeechHistoryContent: View {
                 .padding(.horizontal, StenoLayout.contentHorizontalPadding)
                 .frame(maxWidth: .infinity, alignment: .top)
             }
-            .id(request)
         }
+        .onChange(of: request.revision) { _, _ in retryFeedback = nil }
         .background(FlowTheme.background)
         .task(id: request) {
             limit = TranscriptHistoryPolicy.initialPreviewCount
