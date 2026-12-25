@@ -5,6 +5,13 @@ private let scribeConversationActionScopeLogger = Logger(
     subsystem: Bundle.main.bundleIdentifier ?? "Cadence", category: "ScribeConversationActionScope"
 )
 
+/// An integration can distinguish a live background window from the
+/// document currently selected inside its app while Cadence has focus.
+@MainActor
+protocol ScribeHostDocumentSelectionChecking {
+    func isSelectedInHost(_ binding: ScribeConversationActionBinding) -> Bool
+}
+
 /// Binds one verified conversation identity to the original Compose target.
 /// This service retains no content and grants no memory read or write by itself.
 /// The memory store separately requires retention authorization for every use.
@@ -48,6 +55,14 @@ final class ScribeConversationActionScope {
         self.now = now
     }
 
+    private func selectedInHost(_ identity: ScribeVerifiedConversationIdentity) -> Bool {
+        guard let adapter = adapters.first(where: { $0.registration.adapterID == identity.adapterID }) else {
+            return false
+        }
+        guard let host = adapter as? any ScribeHostDocumentSelectionChecking else { return true }
+        return host.isSelectedInHost(identity.binding)
+    }
+
     /// Call while the app that owned the recording target is still current.
     /// Unknown apps, unavailable identity, and absent consent simply omit
     /// conversation memory from this action; they never fall back to app scope.
@@ -71,7 +86,8 @@ final class ScribeConversationActionScope {
         }
         // Two integrations claiming one surface would make memory authority
         // ambiguous. Never choose an adapter by registration order.
-        guard verified.count == 1, let identity = verified.first else { return nil }
+        guard verified.count == 1, let identity = verified.first, selectedInHost(identity),
+              actionIsCurrent(actionID), targetIsCurrent(capture) else { return nil }
         let binding = identity.binding
 
         let action = ScribeContextActionBinding(
@@ -102,8 +118,8 @@ final class ScribeConversationActionScope {
               active.access.contextAction.actionID == actionID else { return nil }
         guard !isRevoked, enabled(), permissions().accessibility,
               actionIsCurrent(actionID),
-              targetIsCurrent(capture),
               identityResolver.revalidate(active.access.conversation, for: active.access.currentBinding),
+              selectedInHost(active.access.conversation), targetIsCurrent(capture),
               (try? ScribeContextPolicy.revalidate(
                 active.authorization, for: active.authorization.request,
                 using: policy(), permissions: permissions(), at: now()
@@ -119,7 +135,7 @@ final class ScribeConversationActionScope {
     func interruptedDocumentKey(actionID: UUID, capture: ScribeContextSnapshot) -> ScribeConversationMemoryKey? {
         guard let active, active.capture == capture, active.access.contextAction.actionID == actionID,
               !isRevoked, enabled(), permissions().accessibility, actionIsCurrent(actionID),
-              !targetIsCurrent(capture),
+              !targetIsCurrent(capture) || !selectedInHost(active.access.conversation),
               identityResolver.revalidate(active.access.conversation, for: active.access.currentBinding),
               (try? ScribeContextPolicy.revalidate(
                 active.authorization, for: active.authorization.request,
@@ -160,7 +176,8 @@ final class ScribeConversationActionScope {
         )
         guard case let .verified(identity) = identityResolver.resolve(
             adapterID: previous.access.conversation.adapterID, for: binding
-        ), identity.memoryKey == previous.access.conversation.memoryKey else {
+        ), identity.memoryKey == previous.access.conversation.memoryKey,
+           selectedInHost(identity), actionIsCurrent(newActionID), targetIsCurrent(capture) else {
             active = nil
             return nil
         }

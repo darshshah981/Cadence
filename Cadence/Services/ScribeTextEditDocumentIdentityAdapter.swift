@@ -62,13 +62,22 @@ final class ScribeTextEditWindowIdentityFence {
 protocol ScribeTextEditDocumentIdentityReading {
     func capture(process: ApplicationProcessIdentity) -> ScribeTextEditDocumentObservation?
     func refresh(for binding: ScribeConversationActionBinding) -> ScribeTextEditDocumentObservation?
+    func isSelectedInHost(_ binding: ScribeConversationActionBinding) -> Bool
+}
+
+extension ScribeTextEditDocumentIdentityReading {
+    func isSelectedInHost(_ binding: ScribeConversationActionBinding) -> Bool {
+        guard let current = capture(process: binding.process) else { return false }
+        return current.process == binding.process && current.windowIncarnation == binding.windowIncarnation
+            && current.navigationRevision == binding.navigationRevision
+    }
 }
 
 /// A first native document integration. The app does not register it by
 /// default; a caller must explicitly capture a binding before resolution.
 /// Neither a title nor an unsaved document can establish a memory scope.
 @MainActor
-final class ScribeTextEditDocumentIdentityAdapter: ScribeConversationBindingCapturing {
+final class ScribeTextEditDocumentIdentityAdapter: ScribeConversationBindingCapturing, ScribeHostDocumentSelectionChecking {
     static let bundleIdentifier = ComposeTextEditApplicationIdentity.bundleIdentifier
     static let bundleURL = ComposeTextEditApplicationIdentity.bundleURL
     static let adapterID = ScribeConversationStableID(rawValue: "textedit-saved-document-v1")!
@@ -104,6 +113,10 @@ final class ScribeTextEditDocumentIdentityAdapter: ScribeConversationBindingCapt
             tabIncarnation: nil,
             navigationRevision: observation.navigationRevision
         )
+    }
+
+    func isSelectedInHost(_ binding: ScribeConversationActionBinding) -> Bool {
+        reader.isSelectedInHost(binding)
     }
 
     func evidence(for binding: ScribeConversationActionBinding) -> ScribeConversationIdentityEvidence? {
@@ -217,6 +230,20 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
               CFEqual(editorWindow, state.window),
               state.identityFence.accepts(documentID(window: state.window, editor: state.editor)) else { return nil }
         return observation(state)
+    }
+
+    // Query TextEdit's own selection even when a Cadence review control
+    // is frontmost. Never activate the host or read document text.
+    func isSelectedInHost(_ binding: ScribeConversationActionBinding) -> Bool {
+        guard let state = windows.first(where: { $0.incarnation == binding.windowIncarnation }),
+              state.process == binding.process, !state.identityFence.invalidated,
+              state.identityFence.navigationRevision == binding.navigationRevision else { return false }
+        let application = AXUIElementCreateApplication(state.process.processIdentifier)
+        guard let window = element(kAXFocusedWindowAttribute as CFString, from: application),
+              CFEqual(window, state.window),
+              let editor = element(kAXFocusedUIElementAttribute as CFString, from: application),
+              CFEqual(editor, state.editor) else { return false }
+        return true
     }
 
     private func observation(_ state: WindowState) -> ScribeTextEditDocumentObservation {
