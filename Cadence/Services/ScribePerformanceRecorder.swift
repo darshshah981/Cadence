@@ -157,6 +157,7 @@ struct DictationStopTiming: Sendable {
 
     var outcome: Outcome = .cancelled
     var readyShortRecording = false
+    var stablePrefixRetained: Bool?
     var captureStarted: UInt64?
     var firstAudio: UInt64?
     var signalToMeter: UInt64?
@@ -223,6 +224,18 @@ struct DictationStopTiming: Sendable {
 @MainActor
 final class DictationTimingBuffer: ObservableObject {
     @Published private(set) var samples: [DictationStopTiming] = []
+    @Published private(set) var shortcutPress: [UInt64] = []
+    @Published private(set) var shortcutRelease: [UInt64] = []
+
+    func recordShortcut(release: Bool, nanoseconds: UInt64) {
+        if release {
+            if shortcutRelease.count >= 200 { shortcutRelease.removeFirst() }
+            shortcutRelease.append(nanoseconds)
+        } else {
+            if shortcutPress.count >= 200 { shortcutPress.removeFirst() }
+            shortcutPress.append(nanoseconds)
+        }
+    }
 
     func record(_ sample: DictationStopTiming) {
         if samples.count >= 200 { samples.removeFirst() }
@@ -233,5 +246,9 @@ final class DictationTimingBuffer: ObservableObject {
         .summarize(samples.compactMap { interval.duration(in: $0) })
     }
 
-    func clear() { samples.removeAll() }
+    func clear() {
+        samples.removeAll()
+        shortcutPress.removeAll()
+        shortcutRelease.removeAll()
+    }
 }

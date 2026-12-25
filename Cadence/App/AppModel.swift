@@ -3539,6 +3539,9 @@ final class AppModel: ObservableObject {
     }
 
     private func bindHotkeyDiagnostics() {
+        hotkeyService.onRecognitionDelay = { [weak self] release, elapsed in
+            self?.dictationTimings.recordShortcut(release: release, nanoseconds: elapsed)
+        }
         hotkeyService.onDiagnosticsEvent = { [weak self] name, properties in
             self?.analytics.track(name, properties: properties)
         }

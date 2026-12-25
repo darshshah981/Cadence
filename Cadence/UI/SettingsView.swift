@@ -3083,10 +3083,19 @@ private struct DictationTimingReport: View {
     var body: some View {
         DisclosureGroup("Dictation speed on this Mac") {
             VStack(alignment: .leading, spacing: 10) {
+                if !buffer.shortcutPress.isEmpty || !buffer.shortcutRelease.isEmpty {
+                    LocalTimingRow(label: "Shortcut press to recognition", summary: .summarize(buffer.shortcutPress))
+                    LocalTimingRow(label: "Shortcut release to recognition", summary: .summarize(buffer.shortcutRelease))
+                    Text("Shortcut timing starts at the macOS event timestamp and includes modifier hold delays. These events can occur without a recording. Quick taps and double taps are excluded.")
+                }
                 if buffer.samples.isEmpty {
-                    Text("Timings appear after you stop a dictation.")
+                    Text("Recording timings appear after you stop a dictation.")
                 } else {
                     Text(outcomes).monospacedDigit()
+                    let prefixChecks = buffer.samples.compactMap(\.stablePrefixRetained)
+                    if !prefixChecks.isEmpty {
+                        Text("Stable preview prefix unchanged after formatting in \(prefixChecks.filter { $0 }.count) of \(prefixChecks.count) comparisons. Excludes recent excerpts. Changes can include intended edits.")
+                    }
                     ForEach(DictationStopTiming.Interval.allCases, id: \.self) { interval in
                         LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))
                     }
@@ -3094,10 +3103,12 @@ private struct DictationTimingReport: View {
                     Text("Stop starts when Cadence receives the stop request. Preparation includes formatting, checking the target and updating history. Each row counts recordings that reached both steps.")
                     Text("Cursor timing requires the expected cursor movement. It cannot confirm the text itself. The short recording row includes 3–10 seconds of audio with the model ready at finalization.")
                     Text("P95 shows the time 95% finished within, starting at 20 samples.")
+                }
+                if !buffer.samples.isEmpty || !buffer.shortcutPress.isEmpty || !buffer.shortcutRelease.isEmpty {
                     Button("Clear dictation timings") { buffer.clear() }
                         .accessibilityIdentifier("dictation-clear-timings")
                 }
-                Text("Up to 200 results in memory. No words, audio or app names. These timings stay out of diagnostic exports.")
+                Text("Up to 200 recordings and 200 events per shortcut phase in memory. No words, keys, audio or app names. These timings stay out of diagnostic exports.")
                     .foregroundStyle(FlowTheme.textSecondary)
             }
             .font(.caption)

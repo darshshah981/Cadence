@@ -755,6 +755,12 @@ final class DictationCoordinator {
             )
             timing.formatted = clock.nowNanoseconds()
             let finalText = polishResult.text
+            if !releasePreview.isExcerpt, !releasePreview.confirmedText.isEmpty {
+                let prefix = releasePreview.confirmedText.utf8
+                let remaining = finalText.utf8.dropFirst(prefix.count)
+                timing.stablePrefixRetained = finalText.utf8.starts(with: prefix)
+                    && (remaining.isEmpty || remaining.first == 32 || remaining.first == 10)
+            }
             let insertionText = commandInterpretation.shouldPressReturn
                 ? polishResult.text
                 : polishResult.insertionText

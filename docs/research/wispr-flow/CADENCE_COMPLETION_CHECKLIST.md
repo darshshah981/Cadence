@@ -82,6 +82,8 @@ These are implementation notes. All acceptance checks remain open until the requ
 
 - **133, 134** — Meeting files with unfamiliar top-level keys, malformed versions or undecodable bodies stay out of the editable inventory. Unknown fields also block staged restoration. Explicit analytics opt-out clears the local installation ID and Settings explains the boundary. Calendar sign-in no longer logs the redirect URI. Forward-compatible nested keys, backup recovery and traffic inspection remain open.
 
+- **077, 083, 134** — Recognized Dictation presses and releases report elapsed time from the OS event, including a modifier hold delay. Settings separately counts stable full-preview prefixes retained after formatting. No keys, text or absolute event timestamps enter these buffers. Hardware key-down, visible frames, safe tail splitting and independent completion still need evidence.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

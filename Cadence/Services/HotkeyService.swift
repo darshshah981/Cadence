@@ -175,6 +175,17 @@ enum ModifierOnlyActivationTiming {
 }
 
 final class HotkeyService: HotkeyServing {
+    // Only elapsed time for recognized dictation shortcuts leaves this service.
+    var onRecognitionDelay: ((_ release: Bool, _ nanoseconds: UInt64) -> Void)?
+
+    private func recognize(_ action: HotkeyAction, release: Bool, timestamp: TimeInterval) {
+        let delay = ProcessInfo.processInfo.systemUptime - timestamp
+        if release { onRelease?(action) } else { onPress?(action) }
+        if action != .scribe, timestamp > 0, delay.isFinite, (0...30).contains(delay) {
+            onRecognitionDelay?(release, UInt64(delay * 1_000_000_000))
+        }
+    }
+
     var onPress: ((HotkeyAction) -> Void)?
     var onRelease: ((HotkeyAction) -> Void)?
     var onQuickTap: ((HotkeyAction) -> Void)?
@@ -278,10 +289,10 @@ final class HotkeyService: HotkeyServing {
                 switch kind {
                 case UInt32(kEventHotKeyPressed):
                     hotkeyLogger.info("Hotkey pressed action=\(action.displayName, privacy: .public)")
-                    service.onPress?(action)
+                    service.recognize(action, release: false, timestamp: GetEventTime(event))
                 case UInt32(kEventHotKeyReleased):
                     hotkeyLogger.info("Hotkey released action=\(action.displayName, privacy: .public)")
-                    service.onRelease?(action)
+                    service.recognize(action, release: true, timestamp: GetEventTime(event))
                 default:
                     break
                 }
@@ -438,7 +449,7 @@ final class HotkeyService: HotkeyServing {
             guard !activeSideSpecificActions.contains(action) else { continue }
             activeSideSpecificActions.insert(action)
             hotkeyLogger.info("Side-specific hotkey pressed action=\(action.displayName, privacy: .public)")
-            onPress?(action)
+            recognize(action, release: false, timestamp: event.timestamp)
         }
     }
 
@@ -452,7 +463,7 @@ final class HotkeyService: HotkeyServing {
             }
             activeSideSpecificActions.remove(action)
             hotkeyLogger.info("Side-specific hotkey released action=\(action.displayName, privacy: .public)")
-            onRelease?(action)
+            recognize(action, release: true, timestamp: event.timestamp)
         }
     }
 
@@ -467,10 +478,10 @@ final class HotkeyService: HotkeyServing {
             activeModifierKeyCodes: activeModifierKeyCodes,
             releasedKeyCode: event.keyCode
         )
-        applyModifierOnlyEffects(effects)
+        applyModifierOnlyEffects(effects, timestamp: event.timestamp)
     }
 
-    private func applyModifierOnlyEffects(_ effects: [ModifierOnlyGestureEffect]) {
+    private func applyModifierOnlyEffects(_ effects: [ModifierOnlyGestureEffect], timestamp: TimeInterval) {
         for effect in effects {
             switch effect {
             case let .schedule(action):
@@ -479,7 +490,7 @@ final class HotkeyService: HotkeyServing {
                     self.pendingModifierOnlyWorkItems[action] = nil
                     guard self.modifierOnlyGestureEngine.activationDelayElapsed(for: action) != nil else { return }
                     hotkeyLogger.info("Modifier-only hotkey pressed action=\(action.displayName, privacy: .public)")
-                    self.onPress?(action)
+                    self.recognize(action, release: false, timestamp: timestamp)
                 }
                 pendingModifierOnlyWorkItems[action] = workItem
                 let delay = ModifierOnlyActivationTiming.delay(for: action, bindings: bindings)
@@ -495,13 +506,13 @@ final class HotkeyService: HotkeyServing {
                 if action != .holdToTalk {
                     cancelPendingModifierOnlyActions()
                 }
-                onPress?(action)
+                recognize(action, release: false, timestamp: timestamp)
             case let .release(action):
                 if action != .holdToTalk {
                     cancelPendingModifierOnlyActions()
                 }
                 hotkeyLogger.info("Modifier-only hotkey released action=\(action.displayName, privacy: .public)")
-                onRelease?(action)
+                recognize(action, release: true, timestamp: timestamp)
             }
         }
     }
