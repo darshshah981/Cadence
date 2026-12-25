@@ -206,6 +206,14 @@ GitHub `main` reached [283f5a63](https://github.com/darshshah981/Cadence/commit/
 - Sections 1 and 9 — `f35b368e` and `914e501b` bind deletion to the reviewed note and recordings and protect previously unseen note files. Check interrupted first saves, competing changes, shared recordings and backup restoration. A leftover hidden `.pending` note pauses recovery. Filesystem checks cannot exclude every concurrent change.
 - Section 8 — Check keyboard and VoiceOver use of Review kept recordings, session-only dismissal and permanent deletion. Confirm the difference between Trash and permanent removal is clear. All runtime and release checks remain open.
 
+### Corrected updates and fact review
+
+GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/48d00e2b94e995a9ef6cbb9a1031e5c23a2f9250) with the five meeting follow-ups and checklist. Source work through `991aa71f` leaves 169 of 254 boxes open. No live result changed.
+
+- Sections 2 and 5 — `9f584000` and `6973733a` cover excluded events, explicit local retries and qualifier placement in style edits. The [prior refusal](../../../tools/ComposeDocumentMemoryProbe/README.md) remains unresolved. When authorized, compare the original and retry separately. Check for a useful tentative update without an invented event, and inspect both false rejections and missed changes after “Shorter.”
+- Sections 6 and 8 — `8449fd23`, `a9544ec9` and `5802fdd4` add subject warnings and navigation in both review surfaces. Check shared dates, long facts, keyboard and VoiceOver focus, Undo and late callbacks after a version change. A warning is advisory.
+- Sections 9 and 10 — `991aa71f` reuses warning categories and indices. Check invalidation on edits, fact changes, revocation and expiry. Measure refresh cost before claiming improvement.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

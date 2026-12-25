@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `914e501b` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `991aa71f` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -51,6 +51,8 @@ Development resumed on main at `1a60cbe4`. The candidate through `914e501b` has 
 | `e6197558` | [Reconcile the 18 Compose goals](compose-current-status.md) with source and prior evidence. Correct the screen adapter disclosure. | The current build, app entry points and released package have not been exercised. |
 | `471fe9a8`, `ea3d6c55` | Reject incomplete recording scans, isolate ID collisions, scope Keep to reviewed file metadata and restore reminders on demand. | Check an inaccessible folder, a missing reference with a duplicate ID, a replacement after Keep, an older dismissal and a changed file before Trash. |
 | `f35b368e`, `914e501b` | Bind Delete Note to the reviewed note and files. Require a known revision for replacement. Defer unfinished first saves and uncertain inventories. | Change notes during confirmation, swap audio, race a new file, interrupt staging and restore from backup. Check refusal and recovery with disposable files. |
+| `9f584000`, `6973733a` | Corrected short updates reject named excluded events even without promise words. Explicit local fact retries give a day-only fallback. Recognized style edits compare clause qualifiers against individual figures and weekdays. | Revisit the earlier model refusal, benign negated mentions, alternate event names, two events on one day, joined sentences and time abbreviations. No new generation or acceptance result. |
+| `8449fd23`, `a9544ec9`, `5802fdd4`, `991aa71f` | Separate unclear subjects from firmer wording, scroll to warnings, retire obsolete fact controls and reuse warning categories within one review. | Check both review surfaces with keyboard and VoiceOver, long facts, manual edits, Undo, expiry, delayed dismissal and stale regeneration. Measure refresh cost separately. |
 
 ### Document identity review
 

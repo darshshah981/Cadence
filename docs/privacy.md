@@ -498,7 +498,10 @@ detect changes. Only the included facts enter the new writing request.
 The fact inspector compares tentative details with draft wording on this
 Mac. The indicators are suggestions for review. An omitted detail or a
 paraphrase may be flagged, and unrelated statements can share a date or
-word. This comparison makes no additional provider request.
+word. This comparison makes no additional provider request. Cadence reuses
+only warning categories and fact positions for the current review. Changing
+the draft or either fact source clears those cached warnings. The warnings
+cannot authorize access, insertion or a retry.
 
 For recognized on-device style and reply-drafting commands, Cadence separates the writing direction
 from the message before requesting a rewrite. It retains the full original

@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Unreleased source through 914e501b.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 991aa71f.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Reviewing private context
 
@@ -24,7 +24,9 @@ If focus changes while speech recognition loads, recording may stop before the m
 
 ## Keeping the intended meaning
 
-When Compose highlights a tentative fact, compare it with the draft. The inspector distinguishes wording that may sound firmer from a detail it could not locate. A paraphrase can trigger a warning. Two events with the same date can still be confused.
+When Compose highlights a tentative fact, compare it with the draft. Choose **Show detail to check** or **Next detail to check** to move between warnings. A warning can mean that a plan sounds firmer, a detail is missing or a matching figure appears under a different subject. A paraphrase can trigger a warning. Two events with the same date can still be confused.
+
+For a short update with a corrected day, Compose may reject a draft that mentions an event you asked it not to promise. This can also catch a denial. Review your original words or choose to retry. For a style edit such as “Shorter,” Compose checks whether a qualification moved from one recognized figure or weekday to another. A rejected edit leaves the reviewed version available.
 
 If several versions exist, regenerating with fewer facts asks before discarding them. Choose **Keep my drafts** to go back. Regeneration starts from the original speech, so it can lose manual edits even if the next request fails.
 
