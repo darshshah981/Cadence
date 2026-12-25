@@ -1,3 +1,4 @@
+import AudioToolbox
 import AVFoundation
 import Combine
 import Foundation
@@ -449,6 +450,50 @@ final class MeetingAudioStore {
     }
 }
 
+/// Only the recorder actor owns this file. AVAudioFile can buffer successful
+/// writes past the point where a full volume can honor them. Submit linear
+/// PCM packets synchronously and require the complete packet count before
+/// acknowledging a chunk to live transcription.
+private final class MeetingPCMWriter {
+    private var handle: AudioFileID?
+
+    init(url: URL, format: AVAudioFormat) throws {
+        var stream = format.streamDescription.pointee
+        guard stream.mFormatID == kAudioFormatLinearPCM, stream.mChannelsPerFrame == 1,
+              stream.mFramesPerPacket == 1, stream.mBytesPerPacket == MemoryLayout<Float>.size,
+              stream.mFormatFlags & kAudioFormatFlagIsFloat != 0 else {
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        stream.mFormatFlags &= ~kAudioFormatFlagIsNonInterleaved
+        // Do not erase an existing file, even if it appeared after inventory.
+        var file: AudioFileID?
+        guard AudioFileCreateWithURL(url as CFURL, kAudioFileCAFType, &stream, [], &file) == noErr,
+              let file else { throw MeetingAudioStoreError.recordingDestinationUnavailable }
+        handle = file
+    }
+
+    func append(_ samples: [Float], count: Int, offset: Int) -> Bool {
+        guard let handle, count > 0, count <= samples.count,
+              count <= Int(UInt32.max) / MemoryLayout<Float>.stride else { return false }
+        let bytes = UInt32(count * MemoryLayout<Float>.stride)
+        var packets = UInt32(count)
+        return samples.withUnsafeBufferPointer { source in
+            guard let pointer = source.baseAddress else { return false }
+            let result = AudioFileWritePackets(handle, false, bytes, nil, Int64(offset), &packets, pointer)
+            return result == noErr && packets == count
+        }
+    }
+
+    @discardableResult
+    func close() -> Bool {
+        guard let file = handle else { return true }
+        handle = nil
+        return AudioFileClose(file) == noErr
+    }
+
+    deinit { close() }
+}
+
 actor MeetingAudioRecorder {
     private let fileURL: URL
     private let fileName: String
@@ -456,7 +501,7 @@ actor MeetingAudioRecorder {
     private let source: MeetingCaptureSource
     private let createdAt: Date
     private let format: AVAudioFormat
-    private var audioFile: AVAudioFile?
+    private let audioFile: MeetingPCMWriter
     private var frameCount = 0
     private var speechFrameCount = 0
     private var speechDetected = false
@@ -480,7 +525,7 @@ actor MeetingAudioRecorder {
         self.createdAt = createdAt
         self.removeFile = removeFile
         self.format = MeetingAudioStore.makePCMFormat()
-        self.audioFile = try AVAudioFile(forWriting: fileURL, settings: format.settings)
+        self.audioFile = try MeetingPCMWriter(url: fileURL, format: format)
     }
 
     func markWriteInterrupted() {
@@ -489,27 +534,11 @@ actor MeetingAudioRecorder {
 
     @discardableResult
     func append(_ chunk: AudioChunk, level: Double) throws -> Bool {
-        guard !didFinish, !interruptedWrite, let audioFile else { return false }
+        guard !didFinish, !interruptedWrite else { return false }
         if chunk.frameCount == 0 && chunk.samples.isEmpty { return false }
         let frameCount = chunk.frameCount
-        guard frameCount > 0, frameCount <= chunk.samples.count, frameCount <= Int(UInt32.max),
-              chunk.sampleRate == format.sampleRate,
-              let buffer = AVAudioPCMBuffer(
-                pcmFormat: format,
-                frameCapacity: AVAudioFrameCount(frameCount)
-              ),
-              let channelData = buffer.floatChannelData?[0] else {
-            interruptedWrite = true
-            throw MeetingAudioStoreError.incompleteRecording
-        }
-
-        buffer.frameLength = AVAudioFrameCount(frameCount)
-        chunk.samples.withUnsafeBufferPointer { samples in
-            guard let baseAddress = samples.baseAddress else { return }
-            channelData.update(from: baseAddress, count: frameCount)
-        }
-        do { try audioFile.write(from: buffer) }
-        catch {
+        guard chunk.sampleRate == format.sampleRate,
+              audioFile.append(chunk.samples, count: frameCount, offset: self.frameCount) else {
             // Do not bridge a gap and silently shift all subsequent citations.
             interruptedWrite = true
             throw MeetingAudioStoreError.incompleteRecording
@@ -526,7 +555,7 @@ actor MeetingAudioRecorder {
 
     func finish(fallbackMetrics: AudioCaptureSessionMetrics?) -> MeetingAudioRecordingMetadata {
         didFinish = true
-        audioFile = nil
+        if !audioFile.close() { interruptedWrite = true }
         var result = makeMetadata(fallbackMetrics: fallbackMetrics)
         if interruptedWrite {
             result.state = .finalizationFailed
@@ -544,7 +573,7 @@ actor MeetingAudioRecorder {
     /// caller without losing captured audio.
     func finishAfterCaptureStartFailure() throws -> MeetingAudioRecordingMetadata? {
         didFinish = true
-        audioFile = nil
+        if !audioFile.close() { interruptedWrite = true }
         if interruptedWrite { return finish(fallbackMetrics: nil) }
         guard frameCount > 0 else {
             try removeFile(fileURL)

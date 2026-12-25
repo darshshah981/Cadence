@@ -1243,6 +1243,47 @@ struct CadenceTests {
     }
 
     @Test
+    func meetingRecorderCannotEraseAFileCreatedAfterInventory() throws {
+        let directoryURL = temporaryMeetingAudioStoreURL()
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: directoryURL) }
+        let file = directoryURL.appendingPathComponent("existing.caf")
+        let prior = Data("Previous recording".utf8)
+        try prior.write(to: file)
+        #expect(throws: MeetingAudioStoreError.self) {
+            _ = try MeetingAudioRecorder(fileURL: file, fileName: file.lastPathComponent,
+                                         recordingID: UUID(), source: .microphone)
+        }
+        let surviving = try Data(contentsOf: file)
+        #expect(surviving == prior)
+    }
+
+    @Test
+    func meetingRecorderCommitsOnlyDeclaredSamplesAndSealsAnInterruptedPrefix() async throws {
+        let directoryURL = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directoryURL) }
+        let store = try MeetingAudioStore(directoryURL: directoryURL)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .systemAudio)
+        let chunk = AudioChunk(samples: [0.125, -0.25, 0.5, 1], frameCount: 3, sampleRate: 16_000)
+        for _ in 0..<7 {
+            let accepted = try await recorder.append(chunk, level: 0.5)
+            #expect(accepted)
+        }
+        await recorder.markWriteInterrupted()
+        let late = try await recorder.append(chunk, level: 0.5)
+        #expect(!late)
+        let metadata = await recorder.finish(fallbackMetrics: nil)
+        #expect(metadata.frameCount == 21 && metadata.hasAudioWriteGap == true)
+        let file = try AVAudioFile(forReading: store.fileURL(for: metadata))
+        #expect(file.length == 21)
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: file.processingFormat, frameCapacity: 21))
+        try file.read(into: buffer)
+        let data = try #require(buffer.floatChannelData?[0])
+        let prefix = Array(UnsafeBufferPointer(start: data, count: Int(buffer.frameLength)))
+        #expect(prefix == Array(repeating: [Float(0.125), -0.25, 0.5], count: 7).flatMap { $0 })
+    }
+
+    @Test
     func meetingAudioRecorderPreservesFramesWhenCaptureStartupFails() async throws {
         let store = try MeetingAudioStore(directoryURL: temporaryMeetingAudioStoreURL())
         let noteID = UUID()

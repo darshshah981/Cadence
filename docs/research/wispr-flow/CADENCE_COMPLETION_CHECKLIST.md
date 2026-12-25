@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**170 of 254 checked. 84 remain open.** Of the original 169, 85 now have direct evidence for the stated criterion.
+**172 of 254 checked. 82 remain open.** Of the original 169, 87 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 23 | 19 | 0 | **42** |
+| Product behavior | 21 | 19 | 0 | **40** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 25 | 38 | 21 | **84** |
+| **Total** | 23 | 38 | 21 | **82** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -255,6 +255,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **008** — [Offline speech evidence](../../cadence-verification.md#item-008) covers file replacement, switching, preparation timing and one intercepted install request through cancellation.
 
 - **135, 159** — [Evidence scan and neutral hosts](../../cadence-verification.md#item-135) records the quarantined Xcode bundle, the clean replacement and the separate real-app coverage still needed.
+
+- **081, 113, 126** — [Live feedback and recording recovery](../../cadence-verification.md#item-081) includes eight microphone takes and the corrected full-disk recording path. Keep 113 open for device changes.
 
 ## Astra handoff
 
@@ -532,7 +534,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-078"></a>**[078 · Implemented but unverified](../../cadence-source-audit.md#item-078)** · product — Verify hold, tap, double-press, hands-free, cancel, immediate release and rapid restart. No stuck microphone, lost first word or duplicate finish.
 - [ ] <a name="task-079"></a>**[079 · Implemented but unverified](../../cadence-source-audit.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
 - [ ] <a name="task-080"></a>**[080 · Implemented but unverified](../../cadence-source-audit.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
-- [ ] <a name="task-081"></a>**[081 · Implemented but unverified](../../cadence-source-audit.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
+- [x] <a name="task-081"></a>**[081 · Verified](../../cadence-verification.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
 - [x] <a name="task-082"></a>**[082 · Verified](../../cadence-verification.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
 - [x] <a name="task-083"></a>**[083 · Verified](../../cadence-verification.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
 - [x] <a name="task-084"></a>**[084 · Verified](../../cadence-verification.md#item-084)** · product — Measure pause reuse in quiet speech, background noise, long pauses and mid-sentence corrections. Keep it opt-in until accuracy and speed both hold.
@@ -591,7 +593,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-123"></a>**[123 · Partially implemented](../../cadence-source-audit.md#item-123)** · product — Verify every primary action using only the keyboard. Confirm sensible focus order, Escape, safe defaults, reversible edits and no destructive default.
 - [ ] <a name="task-124"></a>**[124 · Partially implemented](../../cadence-source-audit.md#item-124)** · product — Check VoiceOver labels, state changes, disclosures, source descriptions, literal summaries, errors and recording status.
 - [ ] <a name="task-125"></a>**[125 · Partially implemented](../../cadence-source-audit.md#item-125)** · product — Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.
-- [ ] <a name="task-126"></a>**[126 · Implemented but unverified](../../cadence-source-audit.md#item-126)** · product — Confirm optional sound cues and visible alternatives. No stealing focus, false listening state, animation delay or obstructive pop-up during ordinary work.
+- [x] <a name="task-126"></a>**[126 · Verified](../../cadence-verification.md#item-126)** · product — Confirm optional sound cues and visible alternatives. No stealing focus, false listening state, animation delay or obstructive pop-up during ordinary work.
 - [ ] <a name="task-127"></a>**[127 · Not started](../../cadence-source-audit.md#item-127)** · evidence — Capture privacy-safe before-and-after examples and a short demonstration of the core workflow, recovery and measurable improvements.
 
 ## 9 · Privacy, durability and recovery

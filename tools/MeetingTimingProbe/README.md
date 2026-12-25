@@ -55,3 +55,9 @@ Run `bash tools/MeetingTimingProbe/run.sh --recovery` on macOS with a current De
 ### Literal Markdown exports
 
 Run `bash tools/MeetingTimingProbe/run.sh --markdown` with a current Debug build, Node.js and a local copy of Marked. If Node cannot resolve `marked` from this directory, set `CADENCE_MARKED_MODULE` to the installed ESM entry file. The check uses Foundation and Marked offline, inspects each result as data, tests a uniquely named pasteboard and times nine format-and-write operations for each long export. It never opens the rendered HTML, loads remote images or uses the general clipboard.
+
+## Interrupted and full-volume capture
+
+Set `CADENCE_INTEGRATION_DERIVED_DATA` to a current Debug build. On macOS, `bash tools/MeetingTimingProbe/durability.sh --run` writes generated 16 kHz samples and verifies each recording in a separate process. The first writer exits without closing the CAF. The second seals the take on interruption. The third fills a 32 MiB temporary HFS+ disk image mounted without a Finder window. Both shell and Swift verify a separate device before the capacity check. The writer enforces a maximum volume size, a bounded loop and a disposable marker.
+
+Each reader discovers the unreferenced file, compares every acknowledged sample, checks the retained file identity through a fresh store and removes only the generated orphan. A failed append may have physically written part of the final block. Those frames must never inflate the acknowledged count or permit uninterrupted finalization. The wrapper detaches the image and removes its temporary directory. This covers process death and a full filesystem. Physical power loss and device route changes have separate checks.

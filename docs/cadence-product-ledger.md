@@ -665,3 +665,9 @@ Use one local tokenizer and reject revisions that change during parsing. [Offlin
 **135, 159.** Raw scans missed synthetic credentials embedded in compressed Xcode diagnostic tables. That interface bundle was rejected and quarantined.
 
 Stream compressed evidence through the gate, feed provider markers over a pipe and re-run the signed interface suite separately. [Verification](cadence-verification.md#item-135) covers 24 signed cases, scanner controls and the cumulative evidence inventory. Neutrality checks separately cover 160 host-field combinations, with actual missing apps still open.
+
+## Review 99
+
+**081, 113, 126.** The full disk test exposed a 26,240-frame shortfall between a successful recorder response and the reopened file. The first packet in a competing file must also be protected.
+
+Require an exact uncached PCM packet count and check file-close errors. Two repeats preserved every acknowledged sample. [Live feedback and recovery](cadence-verification.md#item-081) include eight real microphone takes, both optional sound switches and all 172 meeting and app checks. Physical device changes stay open.
