@@ -677,3 +677,9 @@ Require an exact uncached PCM packet count and check file-close errors. Two repe
 **007, 024, 026.** Cancelled recovery can return to the same visible state while an earlier target lookup still holds a result. Clipboard ownership can change after a clear or during publication.
 
 [Signed provider checks](cadence-verification.md#item-007) reached the saved actions with real VoiceOver, keyboard confirmation and safe dismissal. Added both delayed outcomes and private-board ownership races. The hidden microphone state and publication result are each checked before the tests accept success.
+
+## Review 101
+
+**023, 059.** Save and Forget still accepted a confirmation after the session ended. A same-count fact replacement also left an older result visible during review and refinement.
+
+Retired the pending decision synchronously and rechecked document authority on wake and clock changes. Reopened six disposable encrypted stores. The targeted storage suites passed 57 cases and the coordinator passed 227 with its separate signed case skipped. [Evidence and outstanding device checks](cadence-verification.md#saved-decisions-wake-and-competing-edits).

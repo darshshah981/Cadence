@@ -252,6 +252,101 @@ struct ScribeConversationActionScopeTests {
     }
 
     @Test
+    func staleSaveAndForgetCannotMutateReopenedStorage() throws {
+        enum Change: CaseIterable { case cancel, deadline, clockBack, permission, replacement, newCapture }
+        for change in Change.allCases {
+            let fixture = ActionScopeFixture()
+            let directory = FileManager.default.temporaryDirectory
+                .appendingPathComponent("cadence-proposal-\(UUID())", isDirectory: true)
+            defer { try? FileManager.default.removeItem(at: directory) }
+            let owner = try ScribePersistentMemoryDomainStore(
+                directoryURL: directory, applicationBundleIdentifier: "com.example.CadenceTests"
+            )
+            let backend = DomainKeyBackend()
+            let preferences = ComposePersistentMemoryPreferences(
+                isEnabled: true, textEditAllowed: true,
+                acceptedDisclosureRevision: ComposePersistentMemoryPreferences.currentDisclosureRevision
+            )
+            let consent = ComposePersistentMemoryConsentController(
+                preferences: preferences, enabled: { fixture.enabled }, now: { fixture.now }
+            )
+            func open(create: Bool = false) throws -> ComposePersistentMemoryRuntime {
+                let runtime = try ComposePersistentMemoryRuntime(
+                    consent: consent, domainStore: owner, adapter: fixture.adapter,
+                    enabled: { fixture.enabled }, permissions: { fixture.permissions },
+                    actionIsCurrent: { fixture.currentActionID == $0 },
+                    targetIsCurrent: { _ in fixture.targetCurrent },
+                    now: { fixture.now }, securityBackend: backend
+                )
+                if create { try runtime.activate(authority: .confirmedByUser) }
+                else { try #require(try runtime.openExisting()) }
+                return runtime
+            }
+            let runtime = try open(create: true)
+            let id = UUID()
+            fixture.currentActionID = id
+            let capture = fixture.capture()
+            try #require(runtime.begin(actionID: id, capture: capture))
+            let original = "The workshop starts on Friday."
+            let updated = "The workshop starts on Monday."
+            let seed = try runtime.prepareSaveExplicitFact(original, actionID: id, capture: capture)
+            try runtime.completeSave(seed, decision: .confirmedByUser, actionID: id, capture: capture)
+            let staleSave = try runtime.prepareSaveExplicitFact(
+                "This must never be committed.", actionID: id, capture: capture
+            )
+            let staleForget = try runtime.prepareForgetCurrentDocument(matching: nil, actionID: id, capture: capture)
+            try #require(staleForget.activeFactCount == 1)
+            let reviewedAt = fixture.now
+            let permissions = fixture.permissions
+            let encrypted = try Data(contentsOf: owner.storeURL)
+            var expected = original
+            switch change {
+            case .cancel:
+                runtime.clear(actionID: id)
+            case .deadline:
+                fixture.now = max(try #require(staleSave.confirmationDeadline),
+                                  try #require(staleForget.confirmationDeadline))
+            case .clockBack:
+                fixture.now.addTimeInterval(-1)
+            case .permission:
+                fixture.permissions = .init(accessibility: false, screenRecording: false)
+            case .replacement:
+                // Independent writer, same document and still one fact.
+                let other = try open()
+                try #require(other.begin(actionID: id, capture: capture))
+                let correction = try other.prepareCorrection(
+                    oldFact: original, newFact: updated, actionID: id, capture: capture
+                )
+                try other.completeSave(correction.proposal, decision: .confirmedByUser, actionID: id, capture: capture)
+                try #require(try other.inspect(actionID: id, capture: capture).map(\.text) == [updated])
+                expected = updated
+            case .newCapture:
+                let nextID = UUID()
+                fixture.currentActionID = nextID
+                try #require(runtime.begin(actionID: nextID, capture: fixture.capture()))
+            }
+            let before = try Data(contentsOf: owner.storeURL)
+            #expect((before == encrypted) == (change != .replacement))
+            #expect(throws: (any Error).self) {
+                try runtime.confirmForgetCurrentDocument(staleForget, actionID: id, capture: capture)
+            }
+            #expect(try Data(contentsOf: owner.storeURL) == before)
+            #expect(throws: (any Error).self) {
+                try runtime.completeSave(staleSave, decision: .confirmedByUser, actionID: id, capture: capture)
+            }
+            #expect(try Data(contentsOf: owner.storeURL) == before)
+            fixture.permissions = permissions
+            fixture.now = max(fixture.now, reviewedAt)
+            let reader = try open()
+            let readID = UUID()
+            fixture.currentActionID = readID
+            let readCapture = fixture.capture()
+            try #require(reader.begin(actionID: readID, capture: readCapture))
+            #expect(try reader.inspect(actionID: readID, capture: readCapture).map(\.text) == [expected])
+        }
+    }
+
+    @Test
     func confirmedDurableFactSurvivesReopenAndForgetStaysScoped() throws {
         let fixture = ActionScopeFixture()
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(

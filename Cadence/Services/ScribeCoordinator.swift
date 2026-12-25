@@ -1461,9 +1461,19 @@ final class ScribeCoordinator {
     }
 
     func hideMemoryNoticeOnSleep() {
-        guard case let .memoryNotice(notice) = state, notice.lifetime != nil else { return }
-        // The separate paused-draft deadline keeps running in the runtime.
-        dismissMemoryNotice(requestID: notice.requestID)
+        switch state {
+        case let .memoryNotice(notice) where notice.lifetime != nil:
+            // The separate paused-draft deadline keeps running in the runtime.
+            dismissMemoryNotice(requestID: notice.requestID)
+        case .persistentMemoryProposal, .persistentMemoryForgetProposal:
+            // A pending decision belongs to the visible session. Retire its
+            // store token synchronously before any queued confirmation runs.
+            clearContext()
+            clearContent()
+            state = .idle
+        default:
+            break
+        }
     }
 
     func documentAccessibilityRevoked() {
@@ -1488,6 +1498,10 @@ final class ScribeCoordinator {
             if displayBudget.expired() { expireMemoryDisplay(requestID: id) }
             else { scheduleMemoryDisplayExpiry(at: displayBudget.date, requestID: id) }
         }
+        // Wake and wall-clock changes can race another writer or a revoked
+        // grant even when the old expiry instant has not passed. Re-read the
+        // frozen source identities before showing or refining an old version.
+        guard ensureMemoryDraftAuthorization() else { return }
         if activeFactDeadline != nil, checkFactDeadline() { scheduleFactExpiryCheck() }
     }
 

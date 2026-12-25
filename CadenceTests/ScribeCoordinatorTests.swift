@@ -1405,6 +1405,69 @@ struct ScribeCoordinatorTests {
         #expect(notice.requestID == review.requestID)
     }
 
+    @Test(arguments: [false, true])
+    func leavingTheUserSessionRetiresOnlyThePendingMemoryDecision(forget: Bool) async throws {
+        let fixture = ScribeCoordinatorFixture(engine: StubScribeTranscriptionEngine(text: forget
+            ? "Cadence, forget saved facts for this document"
+            : "Cadence, remember for later that the release uses SwiftUI."))
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.seedSavedFact("The release target is Friday.")
+        let control = fixture.coordinator
+        control.installPersistentMemoryContext(memory)
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        let decision: UUID
+        let request: UUID
+        switch control.state {
+        case let .persistentMemoryForgetProposal(review) where forget:
+            (decision, request) = (review.proposalID, review.requestID)
+        case let .persistentMemoryProposal(review) where !forget:
+            (decision, request) = (review.proposalID, review.requestID)
+        default: Issue.record("Expected an active memory decision"); return
+        }
+        control.hideMemoryNoticeOnSleep()
+        control.refreshMemoryDeadlines()
+        #expect(control.state == .idle)
+        #expect(memory.clearedActionIDs.contains(request))
+        #expect(!control.confirmPersistentMemoryProposal(id: decision))
+        #expect(!control.confirmPersistentMemoryForgetProposal(id: decision))
+        #expect(memory.confirmed == nil && !memory.forgotten)
+        #expect(memory.savedFacts.count == 1 && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func wakeRechecksTheDocumentBeforeExposingReviewOrRefinement(refining: Bool) async throws {
+        let provider = CapturingScribeProvider(resultText: "The SwiftUI project is delayed.")
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: RefinementSequenceEngine(texts: ["Write a project update about SwiftUI.", "Make it shorter."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The SwiftUI project is delayed.")
+        let control = fixture.coordinator
+        control.installPersistentMemoryContext(memory)
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        let staged = try #require(control.prepareReviewedCopy())
+        // An unchanged, unexpired document survives the same lifecycle callback.
+        control.refreshMemoryDeadlines()
+        try #require(control.stillOwnsCopy(staged))
+        if refining { try await control.beginRefinement() }
+        control.hideMemoryNoticeOnSleep()
+        memory.savedFacts.removeAll()
+        memory.seedSavedFact("The SwiftUI project is on time.")
+        control.refreshMemoryDeadlines()
+        #expect(control.failure == .memoryUnavailable)
+        #expect(control.reviewedResult == nil && control.draftRevisionSession == nil)
+        #expect(!control.isRefining)
+        #expect(!control.stillOwnsCopy(staged))
+        #expect(control.takeReviewedDraftForCopy() == nil)
+        await control.finishRecording()
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
     @Test
     func cancelledDurableProposalCannotBeSavedLater() async throws {
         let fixture = ScribeCoordinatorFixture(
