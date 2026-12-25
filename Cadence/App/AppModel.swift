@@ -3240,10 +3240,10 @@ final class AppModel: ObservableObject {
         historyRetention.unsentText(for: id)
     }
 
-    func copyTemporaryUnsentText(_ id: UUID) -> Bool {
-        guard let unsent = temporaryUnsentText(id) else { return false }
+    func copyTemporaryUnsentText(_ id: UUID, reviewed unsent: DictationUnsentText) -> Bool {
+        guard temporaryUnsentText(id) == unsent else { return false }
         return TranscriptCopyCommit.copyCurrent(unsent.remainder, authorized: { [self] in
-            temporaryUnsentText(id)?.remainder.utf8.elementsEqual(unsent.remainder.utf8) == true
+            temporaryUnsentText(id) == unsent
         })
     }
 
@@ -3531,7 +3531,12 @@ final class AppModel: ObservableObject {
                 }
             } else {
                 guard self.temporaryTranscriptID == id else { return }
-                copied = choice == .unsent ? self.copyTemporaryUnsentText(id) : self.copyTemporaryTranscript(id)
+                if choice == .unsent {
+                    guard let unsent = self.temporaryUnsentText(id) else { return }
+                    copied = self.copyTemporaryUnsentText(id, reviewed: unsent)
+                } else {
+                    copied = self.copyTemporaryTranscript(id)
+                }
             }
             if copied { self.hudController.showCopyConfirmation() }
         }

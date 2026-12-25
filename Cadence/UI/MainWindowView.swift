@@ -966,6 +966,7 @@ private struct StenoGlobalAskContent: View {
 /// markers into the actual clipboard payload.
 private struct RecoveryTail: View {
     let text: String
+    var isPrecedingContext = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
@@ -973,7 +974,8 @@ private struct RecoveryTail: View {
                 let breaks = text.filter(\.isNewline).count
                 let tabs = text.filter { $0 == "\t" }.count
                 let spaces = text.count - breaks - tabs
-                Text("Only whitespace remains. Line breaks \(breaks), tabs \(tabs), other spaces \(spaces).")
+                let label = isPrecedingContext ? "The attempted ending contains only whitespace." : "Only whitespace remains."
+                Text("\(label) Line breaks \(breaks), tabs \(tabs), other spaces \(spaces).")
                     .fixedSize(horizontal: false, vertical: true)
             } else {
                 Text(verbatim: text)
@@ -1101,9 +1103,8 @@ private struct UnsentDictationReview: View {
             Text("Cadence tried to type through the text below. Check the editor for missing words before pasting.")
                 .font(.caption)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(verbatim: unsent.precedingContext)
+            RecoveryTail(text: unsent.precedingContext, isPrecedingContext: true)
                 .foregroundStyle(FlowTheme.textSecondary)
-                .textSelection(.enabled)
             Button("Copy unsent text") { copied = copy() }
                 .accessibilityIdentifier("dictation-copy-unsent")
             if let copied {
@@ -1111,8 +1112,10 @@ private struct UnsentDictationReview: View {
                     .font(.caption)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Text("Text Cadence did not try to type").font(.caption.bold())
             RecoveryTail(text: unsent.remainder)
         }
+        .onChange(of: unsent) { copied = nil }
         .foregroundStyle(FlowTheme.textPrimary)
         .padding(10)
         .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8))
@@ -1288,7 +1291,10 @@ struct TemporaryTranscriptControls: View {
                                 .id(id)
                             }
                             if let unsent = appModel.temporaryUnsentText(id) {
-                                UnsentDictationReview(unsent: unsent) { appModel.copyTemporaryUnsentText(id) }
+                                UnsentDictationReview(unsent: unsent) {
+                                    appModel.copyTemporaryUnsentText(id, reviewed: unsent)
+                                }
+                                .id("unsent-\(id)")
                                 Text("Full transcript").font(.caption.bold())
                             }
                             Text(verbatim: text)
@@ -2063,6 +2069,7 @@ private struct TranscriptHistoryDetailView: View {
                     }
                     if let unsent = item.unsentText {
                         UnsentDictationReview(unsent: unsent, copy: onCopyUnsent)
+                            .id("unsent-\(item.id)")
                     }
                     ForEach(search.sections(for: item)) { section in
                         historySection(section)

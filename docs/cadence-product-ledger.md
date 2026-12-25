@@ -141,3 +141,9 @@ Resolved in source for recognized continuations. The parser splits explicit labe
 **108, 115, 117, 123–125.** The action plan and decision log interpolated note titles, speaker labels and claims as active Markdown. A title could also add extra lines to a draft email subject. Compact reports lacked line references.
 
 Resolved in source. The two compact reports reuse the standard heading policy and use variable-length inline code delimiters around citations and claims. Task checkboxes remain outside those spans. Draft subjects flatten title line breaks without changing the saved title. Check rendering in the intended Markdown destinations and inspect draft wording independently before relying on the output.
+
+## Twelfth review
+
+**038, 062, 067, 072, 108, 124.** A delivery annotation can revise the stopping point without replacing the temporary recording ID. The temporary review button fetched the latest suffix at click time even when the displayed suffix came from an earlier annotation. Both history views could keep a previous copy confirmation across a changed boundary. An all-whitespace preceding context also appeared blank.
+
+Resolved in source. A temporary review passes its original boundary, preceding context and unsent text to the copy action. The action checks exact bytes, offset, identity and expiry before staging and again before taking the clipboard. The HUD keeps its revision check. Saved and temporary cards reset confirmation on entry or boundary changes and describe invisible preceding whitespace. Reinspection found no automatic paste in either copy path. This establishes no proof of what the editor received. Reproduce the partial write and compare the actual editor, reviewed text and clipboard when authorized.

@@ -6,7 +6,7 @@
 
 ## Current open work
 
-The original audit covers revision 8d0272f4. GitHub main now includes the subsequent work through [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `e894df66`.
+The original audit covers revision 8d0272f4. GitHub main includes the 23 follow-up commits through [3bc38685](https://github.com/darshshah981/Cadence/commit/3bc38685cb57c6176c7d3bd7f2d30eb53ad67495). **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `e894df66`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -104,7 +104,11 @@ The [ledger](../../cadence-product-ledger.md#fifth-review) records the findings 
 
 ### Meeting review through e894df66
 
-The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace recap citations, report sharing, conditional language and Markdown handling. Items 004, 038, 062, 108, 115, 117, 123–125 and 134 still need independent observations. All 32 partial product items have now had source review. No acceptance box changed. The work after d4d9e908 is local until published.
+The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace recap citations, report sharing, conditional language and Markdown handling. Items 004, 038, 062, 108, 115, 117, 123–125 and 134 still need independent observations. All 32 partial product items have now had source review. No acceptance box changed.
+
+### Recovery review after 3bc38685
+
+[Review 12](../../cadence-product-ledger.md#twelfth-review) covers items 038, 062, 067, 072, 108 and 124. Temporary copy now requires the same reviewed stopping point and text. Check a changed stopping point, expiry during copy, whitespace and feedback in the signed app when authorized. The actual editor contents remain unknown until independently read back.
 
 ## Astra handoff
 

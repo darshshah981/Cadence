@@ -802,12 +802,20 @@ enum DictationDeliveryNotice: String, Codable, Sendable {
 struct DictationUnsentText: Equatable, Sendable {
     let precedingContext: String
     let remainder: String
+    let postedUTF16: Int
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.postedUTF16 == rhs.postedUTF16
+            && lhs.precedingContext.utf8.elementsEqual(rhs.precedingContext.utf8)
+            && lhs.remainder.utf8.elementsEqual(rhs.remainder.utf8)
+    }
 
     init?(text: String, postedUTF16: Int?) {
         guard let count = postedUTF16, count > 0, count < text.utf16.count,
               let cut = String.Index(text.utf16.index(text.utf16.startIndex, offsetBy: count), within: text),
               text.indices.contains(cut) else { return nil }
         let tail = text[cut...]
+        self.postedUTF16 = count
         precedingContext = String(text[..<cut].suffix(36))
         remainder = String(tail)
     }
