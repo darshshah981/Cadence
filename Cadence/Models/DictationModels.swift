@@ -704,6 +704,19 @@ struct PreviewTranscript: Sendable, Equatable {
             (unconfirmedText.isEmpty ? confirmedText : confirmedText + " " + unconfirmedText)
     }
 
+    /// Compare the entire byte prefix, including repeated words. A tab,
+    /// nonbreaking space or line break also separates words. Punctuation
+    /// introduced by formatting remains a change to the last visible token.
+    func retainedPrefix(in final: String) -> Bool? {
+        guard !isExcerpt, !confirmedText.isEmpty else { return nil }
+        let bytes = final.utf8
+        guard bytes.starts(with: confirmedText.utf8) else { return false }
+        let end = bytes.index(bytes.startIndex, offsetBy: confirmedText.utf8.count)
+        if end == bytes.endIndex { return true }
+        guard let boundary = String.Index(end, within: final) else { return false }
+        return final[boundary].isWhitespace
+    }
+
     /// Display agreement only. Each new hypothesis replaces the whole previous
     /// one, including any formerly stable words that the decoder has revised.
     func updating(with text: String) -> Self {

@@ -205,7 +205,12 @@ final class HotkeyService: HotkeyServing {
     private var localFlagsMonitor: Any?
     private var activeSideSpecificActions = Set<HotkeyAction>()
     private var activeModifierKeyCodes = Set<UInt16>()
-    private var pendingModifierOnlyWorkItems: [HotkeyAction: DispatchWorkItem] = [:]
+    private struct PendingModifier {
+        let id: UUID
+        let pressedAt: TimeInterval
+        let work: DispatchWorkItem
+    }
+    private var pendingModifierOnlyWorkItems: [HotkeyAction: PendingModifier] = [:]
     private var modifierOnlyGestureEngine = ModifierOnlyGestureEngine()
     private var isPaused = false
 
@@ -482,22 +487,30 @@ final class HotkeyService: HotkeyServing {
     }
 
     private func applyModifierOnlyEffects(_ effects: [ModifierOnlyGestureEffect], timestamp: TimeInterval) {
+        // A short tap can cancel the scheduled hold and immediately emit
+        // a press in this same batch. Attribute it to the original key-down.
+        var cancelledPresses = [HotkeyAction: TimeInterval]()
         for effect in effects {
             switch effect {
             case let .schedule(action):
+                let id = UUID()
                 let workItem = DispatchWorkItem { [weak self] in
-                    guard let self, !self.isPaused else { return }
+                    guard let self, !self.isPaused,
+                          self.pendingModifierOnlyWorkItems[action]?.id == id else { return }
                     self.pendingModifierOnlyWorkItems[action] = nil
                     guard self.modifierOnlyGestureEngine.activationDelayElapsed(for: action) != nil else { return }
                     hotkeyLogger.info("Modifier-only hotkey pressed action=\(action.displayName, privacy: .public)")
                     self.recognize(action, release: false, timestamp: timestamp)
                 }
-                pendingModifierOnlyWorkItems[action] = workItem
+                pendingModifierOnlyWorkItems[action]?.work.cancel()
+                pendingModifierOnlyWorkItems[action] = PendingModifier(id: id, pressedAt: timestamp, work: workItem)
                 let delay = ModifierOnlyActivationTiming.delay(for: action, bindings: bindings)
                 DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: workItem)
             case let .cancelScheduled(action):
-                pendingModifierOnlyWorkItems[action]?.cancel()
-                pendingModifierOnlyWorkItems[action] = nil
+                if let pending = pendingModifierOnlyWorkItems.removeValue(forKey: action) {
+                    pending.work.cancel()
+                    cancelledPresses[action] = pending.pressedAt
+                }
             case let .quickTap(action):
                 onQuickTap?(action)
             case let .doublePress(action):
@@ -506,7 +519,7 @@ final class HotkeyService: HotkeyServing {
                 if action != .holdToTalk {
                     cancelPendingModifierOnlyActions()
                 }
-                recognize(action, release: false, timestamp: timestamp)
+                recognize(action, release: false, timestamp: cancelledPresses[action] ?? timestamp)
             case let .release(action):
                 if action != .holdToTalk {
                     cancelPendingModifierOnlyActions()
@@ -518,8 +531,8 @@ final class HotkeyService: HotkeyServing {
     }
 
     private func cancelPendingModifierOnlyActions() {
-        for workItem in pendingModifierOnlyWorkItems.values {
-            workItem.cancel()
+        for pending in pendingModifierOnlyWorkItems.values {
+            pending.work.cancel()
         }
         pendingModifierOnlyWorkItems.removeAll()
         modifierOnlyGestureEngine.cancelPending()
