@@ -348,7 +348,24 @@ final class TextEditWorkflow {
         await coordinator.finishRecording()
         guard let first = await provider.requests.first, first.id == id,
               let actualSpeech = await provider.spokenText, Self.words(actualSpeech) == Self.words(Self.speech)
-        else { throw Failure.invalidSpeech }
+        else {
+            // Diagnose routing without logging speech, provider messages or field contents.
+            let started = audio.starts == 1
+            let dispatched = await provider.requests.first?.id == id
+            let captured = await provider.spokenText != nil
+            let owned = NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+            print("audio_started=\(started) request_dispatched=\(dispatched) transcript_captured=\(captured) editor_frontmost=\(owned)")
+            switch coordinator.failure {
+            case .context: Probe.stage = "speechContext"
+            case .transcription, .transcriptionEmpty: Probe.stage = "speechRecognition"
+            case .memoryUnavailable, .persistentMemoryUnavailable, .memoryAmbiguous: Probe.stage = "speechMemory"
+            case .captureInterrupted: Probe.stage = "speechInterrupted"
+            case .provider, .capability: Probe.stage = "speechProvider"
+            default:
+                if captured { Probe.stage = "speechMismatch" }
+            }
+            throw Failure.invalidSpeech
+        }
         let result = await provider.firstResult
         let projected = try ScribeRequestPolicy.providerSafeInput(
             for: .directDictation(processedDictation: actualSpeech), destination: .legacyLocal,
@@ -426,6 +443,22 @@ final class TextEditWorkflow {
               coordinator.reviewedHistoryDraft() == nil, await provider.requests.count == 1,
               audio.starts == (phase == .menu ? 1 : 2) else { throw Failure.recoveryFailed }
 
+        Probe.stage = "editRecovered"
+        guard let base = coordinator.editableDraft, coordinator.authorizeDraftEdit(baseVersionID: base.id) else {
+            throw Failure.recoveryFailed
+        }
+        let edit = "Nila, the Friday pilot is still tentative."
+        guard edit != recovered.text else { throw Failure.unexpectedReview }
+        try coordinator.editReviewedDraft(edit, baseVersionID: base.id)
+        guard coordinator.reviewedResult?.text == edit, coordinator.editableDraft?.id != base.id,
+              coordinator.sessionFactsReviewSource?.facts == [Self.fact], menuHandle == nil,
+              delivery.writeCount == 0, delivery.returnCount == 0, await provider.requests.count == 1
+        else { throw Failure.recoveryFailed }
+        coordinator.undoRefinement()
+        guard coordinator.reviewedResult?.text.utf8.elementsEqual(recovered.text.utf8) == true,
+              coordinator.editableDraft?.id == base.id,
+              coordinator.sessionFactsReviewSource?.facts == [Self.fact] else { throw Failure.undo }
+
         Probe.stage = "insertOnce"
         guard Probe.text(kAXValueAttribute as CFString, from: target) == Probe.initialText,
               Probe.text(kAXValueAttribute as CFString, from: other) == Probe.initialText else {
@@ -457,7 +490,7 @@ final class TextEditWorkflow {
               Probe.text(kAXValueAttribute as CFString, from: other) == Probe.initialText,
               delivery.writeCount == 1, delivery.returnCount == 0, delivery.authorized == nil,
               await provider.requests.count == 1 else { throw Failure.wrongCaret }
-        print("switched=true other_refused=true recovered_once=true insertion_exact=true focus=true caret=true sibling_unchanged=true no_return=true")
+        print("switched=true other_refused=true recovered_once=true edited=true undo_exact=true insertion_exact=true focus=true caret=true sibling_unchanged=true no_return=true")
     }
 
     @available(macOS 26.0, *)

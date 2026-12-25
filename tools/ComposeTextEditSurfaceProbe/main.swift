@@ -156,11 +156,25 @@ struct ComposeTextEditSurfaceProbe {
         // Never type into a dialog or quit an instance with an unknown window.
         var closing: AXUIElement?
         var emptySamples = 0
+        var unavailableAfterClose = 0
         for _ in 0..<100 {
             if app.isTerminated { return true }
             guard let windows = currentWindows() else {
-                print("owned_windows=false")
-                return false
+                // A closing AX window can briefly lose its document attribute
+                // before leaving the list. Wait without pressing or quitting.
+                // Require a fresh, fully owned list before every next action.
+                emptySamples = 0
+                guard closing != nil, unavailableAfterClose < 10 else {
+                    print("owned_windows=false")
+                    return false
+                }
+                unavailableAfterClose += 1
+                try? await Task.sleep(for: .milliseconds(50))
+                continue
+            }
+            if unavailableAfterClose > 0 {
+                print("close_rechecked=true")
+                unavailableAfterClose = 0
             }
             if windows.isEmpty {
                 emptySamples += 1

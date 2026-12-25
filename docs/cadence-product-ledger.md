@@ -503,3 +503,9 @@ Added `python3 -B scripts/test_signed_memory_relaunch.py --run` for the signed D
 **055.** Two test methods running in a single process would miss stale in-memory state. A program exit also needs to be observed before reopening.
 
 A clean rebuild at `1e90db50` passed one named case in each of two separate signed Cadence application processes. The second retrieved only the corrected record and passed it to the production local provider. The [result](cadence-verification.md#item-055) describes the synthetic file reader and disposable security backend. Refreshed the checklist and checked all 169 rows and 387 link targets.
+
+## Review 72
+
+**051, 054.** The original delivery evidence did not count all text and Return requests, and checking for a non-nil editable draft did not exercise an edit. An initial retry stopped after a transient failure while closing a fixture window.
+
+Counted and guarded every delivery, edited and undid the recovered draft, and rechecked both complete fields and focus. Cleanup now waits a bounded time after closing, with no action on an unreadable window list. Both three-process runs and privacy scans passed. Record [051](cadence-verification.md#item-051) as verified. Keep the visible menu part of 054 open.

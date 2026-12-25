@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**120 of 254 checked. 134 remain open.** Of the original 169, 35 now have direct evidence for the stated criterion.
+**121 of 254 checked. 133 remain open.** Of the original 169, 36 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 67 | 24 | 0 | **91** |
+| Product behavior | 67 | 23 | 0 | **90** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 70 | 43 | 21 | **134** |
+| **Total** | 70 | 42 | 21 | **133** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -205,6 +205,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **166** — Joined all 169 original IDs to their source mappings, findings, evidence and remaining work. The [ledger check](../../../scripts/check_cadence_ledger.py) detects missing IDs, misdirected evidence, stale totals and incomplete rows.
 
 - **055** — The signed Cadence Debug host on `1e90db50` exited between saving the correction and retrieving it in the next local request. Both result bundles contained one passing case. Document observation and encryption credentials were synthetic. See the [relaunch evidence](../../cadence-verification.md#item-055).
+
+- **051, 054** — [Observed one exact write](../../cadence-verification.md#item-051) after an edit and Undo in each of two signed TextEdit sessions. Voice and the menu handler passed. Visible menu activation is still open.
 
 ## Astra handoff
 
@@ -443,7 +445,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-048"></a>**[048 · Verified](../../cadence-verification.md#item-048)** · product — Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
 - [x] <a name="task-049"></a>**[049 · Verified](../../cadence-verification.md#item-049)** · product — Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
 - [x] <a name="task-050"></a>**[050 · Verified](../../cadence-verification.md#item-050)** · product — Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
-- [ ] <a name="task-051"></a>**[051 · Partially implemented](../../cadence-source-audit.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
+- [x] <a name="task-051"></a>**[051 · Verified](../../cadence-verification.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
 - [x] <a name="task-052"></a>**[052 · Verified](../../cadence-verification.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
 - [x] <a name="task-053"></a>**[053 · Verified](../../cadence-verification.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
 - [ ] <a name="task-054"></a>**[054 · Implemented but unverified](../../cadence-source-audit.md#item-054)** · product — Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
