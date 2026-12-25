@@ -34,8 +34,12 @@ final class ComposeScreenDraftReviewController {
     private var expiryTask: Task<Void, Never>?
 
     var onPhaseChange: (@MainActor (ComposeScreenDraftReviewPhase) -> Void)?
+    private(set) var phaseID = UUID()
     private(set) var phase: ComposeScreenDraftReviewPhase = .idle {
-        didSet { onPhaseChange?(phase) }
+        didSet {
+            phaseID = UUID()
+            onPhaseChange?(phase)
+        }
     }
 
     init(
@@ -69,11 +73,23 @@ final class ComposeScreenDraftReviewController {
         candidate = newCandidate
         phase = .awaitingCaptureApproval
         let revision = operationRevision
+        let deadline = ContinuousClock.now + .seconds(Int(ComposeScreenContextConsentController.grantLifetime))
         expiryTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(Int(ComposeScreenContextConsentController.grantLifetime))) }
+            do { try await ContinuousClock().sleep(until: deadline) }
             catch { return }
             guard let self, self.operationRevision == revision else { return }
             self.fail()
+        }
+        return true
+    }
+
+    func canRequestReading(phaseID: UUID) -> Bool {
+        guard phaseID == self.phaseID, phase == .awaitingCaptureApproval,
+              let candidate else { return false }
+        guard candidateIsCurrent(candidate),
+              consent.isCurrent(actionID: candidate.request.id, capture: candidate.capture) else {
+            fail()
+            return false
         }
         return true
     }
@@ -90,7 +106,7 @@ final class ComposeScreenDraftReviewController {
         let revision = operationRevision
         phase = .choosingAndReading
         task = Task { [weak self] in
-            guard let self else { return }
+            guard let self, revision == operationRevision, !Task.isCancelled else { return }
             let outcome = await screen.captureForExplicitChoice(
                 actionID: candidate.request.id,
                 capture: candidate.capture,
@@ -158,10 +174,12 @@ final class ComposeScreenDraftReviewController {
             let revision = operationRevision
             phase = .drafting
             task = Task { [weak self] in
-                guard let self else { return }
-                guard await authorizeProviderDispatch(candidate),
-                      revision == operationRevision, !Task.isCancelled,
-                      candidateIsCurrent(candidate),
+                guard let self, revision == operationRevision, !Task.isCancelled else { return }
+                let authorized = await authorizeProviderDispatch(candidate)
+                // Cancellation can retire this operation while the provider
+                // is suspended. Only the current owner may fail its review.
+                guard revision == operationRevision, !Task.isCancelled else { return }
+                guard authorized, candidateIsCurrent(candidate),
                       revalidate(prepared, candidate: candidate, snapshot: authorizedSnapshot) else {
                     fail(); return
                 }
@@ -171,8 +189,8 @@ final class ComposeScreenDraftReviewController {
                         provider: candidate.providerAction.provider,
                         timeout: .seconds(30)
                     )
-                    guard revision == operationRevision, !Task.isCancelled,
-                          candidateIsCurrent(candidate),
+                    guard revision == operationRevision, !Task.isCancelled else { return }
+                    guard candidateIsCurrent(candidate),
                           result.requestID == candidate.request.id,
                           revalidate(prepared, candidate: candidate, snapshot: authorizedSnapshot) else {
                         fail(); return

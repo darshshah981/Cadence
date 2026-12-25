@@ -22,6 +22,8 @@ final class ComposeScreenContextConsentController {
     private struct Active {
         let action: ScribeContextActionBinding
         let capture: ScribeContextSnapshot
+        let issuedAt: Date
+        let deadline: ContinuousClock.Instant
         let expiresAt: Date
         var revision: UUID
         var captureGrantID: UUID?
@@ -71,6 +73,7 @@ final class ComposeScreenContextConsentController {
                           target: capture.target, opaqueSurfaceID: nil,
                           eligibility: eligibility),
             capture: capture,
+            issuedAt: instant, deadline: .now + .seconds(Int(Self.grantLifetime)),
             expiresAt: instant.addingTimeInterval(Self.grantLifetime),
             revision: UUID(), captureGrantID: nil, transmission: nil
         )
@@ -117,7 +120,7 @@ final class ComposeScreenContextConsentController {
               let active, let captureGrantID = active.captureGrantID,
               let bundleID = capture.target.bundleIdentifier else { return .init() }
         let window = ScribeContextGrantWindow(
-            acceptedAt: active.expiresAt.addingTimeInterval(-Self.grantLifetime),
+            acceptedAt: active.issuedAt,
             expiresAt: active.expiresAt
         )
         let scope = ScribeContextAccessScope.application(bundleIdentifier: bundleID)
@@ -148,13 +151,19 @@ final class ComposeScreenContextConsentController {
         active = nil
     }
 
-    private func isCurrent(actionID: UUID, capture: ScribeContextSnapshot) -> Bool {
+    func isCurrent(actionID: UUID, capture: ScribeContextSnapshot) -> Bool {
         guard let active,
               active.action.actionID == actionID,
               active.action.captureID == capture.id,
               active.capture == capture,
-              actionIsCurrent(actionID), captureIsCurrent(capture),
-              now() < active.expiresAt else { return false }
+              actionIsCurrent(actionID), captureIsCurrent(capture) else { return false }
+        let instant = now()
+        guard instant >= active.issuedAt, instant < active.expiresAt,
+              ContinuousClock.now < active.deadline else {
+            // A later clock correction must not resurrect an expired grant.
+            self.active = nil
+            return false
+        }
         return true
     }
 }
