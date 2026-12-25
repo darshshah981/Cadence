@@ -1,8 +1,8 @@
 # Product review ledger
 
-The first 16 reviews began at [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). Reviews 17–41 continued on local main from `7275897f`. **All 32 items received source review. None has new acceptance evidence.** Each item links to its checklist criterion. The review numbers lead to the specific changes and remaining risks.
+Reviews 1–16 began at `d4d9e908`. Reviews 17–41 covered all 32 partial product items after `7275897f`. Reviews 42 onward include executed checks and repairs. The [verification record](cadence-verification.md) supersedes earlier pending work where an observation now exists.
 
-The [single unsigned build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531` after review 37. Reviews 38–41 cover later, uncompiled changes through `c35718c8`. No test cases ran. Historical editor failures remain open, and release stays on hold.
+The table records the source audit through review 41. Preserve earlier failures alongside rerun results. A local signed development build has a different identity from the installed release.
 
 | Item | Source reviewed | Reviews | Change in source | Still needed |
 | --- | --- | --- | --- | --- |
@@ -347,3 +347,9 @@ Scoped fake OCR receipts to the authorized invocation. Tests now exercise live p
 **068, 071, 123.** The Xcode test host was inactive. Its nonactivating recovery panel could not request local keyboard events. Repeating activation alone failed. The clipboard test could overwrite a newer copy on teardown.
 
 Activated only the test process through its own Accessibility element, required a normal key window before transferring focus, and ran all seven keyboard cases without an external helper. Both the active and inactive window assertions passed. The UI clipboard check now compares the three exact copies, protects intervening clipboard changes and refuses to replace an item it cannot restore. XCTest UI automation timed out before the interface suite started. The clipboard case remains unverified.
+
+## Review 46
+
+**068, 075, 083, 085, 101.** The historical audio queue benchmark no longer compiled because it extracted the old concrete class without its observer protocol. The original editor and hosted focus failures also needed direct replays.
+
+Restored the original observer declaration to the isolated reference implementation. The replacement queue matched the reference in 100 pairs each at 1, 32 and 192 buffers. The [verification record](cadence-verification.md) documents four completed comparisons, including a negative result for decoder prompts. Retain the unhinted path. Queue ownership and full overflow behavior still require their own checks.

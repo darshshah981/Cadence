@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. Source review continued from `7275897f` through `c35718c8`. The [one unsigned arm64 Debug build](#single-headless-build) covers `25810531`. The four source changes after that build are uncompiled. No tests ran. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The table below records the source review after `7275897f` and the initial [unsigned build](#single-headless-build). For the subsequent live pass, see the [verification record](cadence-verification.md) and [repair ledger](cadence-product-ledger.md#review-42). Earlier entries describe only their own revision and permissions.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |

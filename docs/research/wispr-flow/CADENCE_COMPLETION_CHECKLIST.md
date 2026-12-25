@@ -1,24 +1,26 @@
 # Cadence Completion Checklist
 
-**Local main · One unsigned Debug build completed · Further verification paused**
+**Local main · Integrated verification in progress · Release withheld**
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
 ## Current open work
 
-The original audit covers revision 8d0272f4. The next implementation pass started from [7275897f](https://github.com/darshshah981/Cadence/commit/7275897fd87218532be23f334a4c7c16e84a266c) on main. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed in the original audit.** Checkboxes still track acceptance. Each open item links to its original source finding. The table tracks acceptance separately from the source work listed below.
+The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
+
+**89 of 254 checked. 165 remain open.** Of the original 169, 4 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 83 | 32 | 0 | **115** |
-| Evidence, review and release | 6 | 24 | 24 | **54** |
-| **Total** | 89 | 56 | 24 | **169** |
+| Product behavior | 83 | 30 | 0 | **113** |
+| Evidence, review and release | 6 | 23 | 23 | **52** |
+| **Total** | 89 | 53 | 23 | **165** |
 
-**Of the 169 open checks, 89 have an implementation awaiting verification, 56 are partial, and 24 have not started. None of these 169 has met its full acceptance criterion.** Grouping the last two unfinished categories gives 80 rows. They cover 32 product gaps and 48 evidence, review or release tasks. The 24 unstarted rows all concern evidence or decisions. The categories describe checklist rows, which can overlap.
+The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
 The [original audit](../../cadence-source-audit.md#partial-product-work) found 33 partial product rows. [112](#task-112) moved to implemented but unverified when meeting pause and resume gained controls and a recording lifecycle. All [32 remaining product rows](../../cadence-product-ledger.md) have since received source review. Several share the same unresolved desktop failures.
 
-[040](#task-040) moved from not started to partial after the [single build](../../cadence-development-evidence.md#single-headless-build). Xcode compiled and linked the arm64 Debug app and its unit-test bundle at `25810531`. No test cases ran. Later changes have source review only. This is the only classification change from that pass.
+[040](#task-040) first moved from unstarted to partial with the unsigned Debug build at `25810531`. Later work includes signed development builds, Release compilation and live checks. Require a matching source revision before combining results into a candidate claim.
 
 - **[Implemented but unverified](../../cadence-source-audit.md#implemented-but-unverified)** means the product path or requested verification tool is present. The required observation is still missing.
 - **[Partially implemented](../../cadence-source-audit.md#partially-implemented)** means a specific part is missing, a failure is unresolved, or only part of a requested review or measurement exists.
@@ -28,7 +30,7 @@ The [original audit](../../cadence-source-audit.md#partial-product-work) found 3
 
 ## Product follow-up after the audit
 
-The linked audit preserves the original classifications at `8d0272f4`. See the [development evidence](../../cadence-development-evidence.md#source-changes-after-the-main-handoff) for follow-up commit IDs and the observations still needed. All acceptance checks remain open pending the specified evidence. IDs can overlap across changes.
+The linked audit preserves the original classifications at `8d0272f4`. See the [development evidence](../../cadence-development-evidence.md) and [verification record](../../cadence-verification.md) for the latest outcome and exclusions.
 
 - **112** — Pause stops capture, drains the take and finishes transcription before Resume becomes available in Meetings and the status menu. Resume checks the note, permissions, source and saved take and starts a separate file. Finish leaves the recording in place. The pause control lasts for this app session only. Check permission denial, an interrupted save, cancellation and actual silence during the gap.
 
@@ -178,16 +180,16 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
 
-**Verification is paused again.** Darsh authorized one pass, used for the unsigned Debug build at `25810531`. Do not run another build, tests, benchmarks, desktop automation or applications without new authorization. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
+**The current local verification session includes desktop checks.** Use disposable fixtures, preserve unrelated clipboard and editor contents, and keep provider traffic, installation and distribution separate. The installed release remains independent of the development builds.
 
-Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The [product follow-up](#product-follow-up-after-the-audit) records changes since the audit. Prioritize independent editor evidence once authorized. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. Use the implementation log below to continue the source review.
+Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and [product ledger](../../cadence-product-ledger.md). Preserve the historical [13 of 18 run](../../../tools/ComposeHeadless/README.md) alongside the later 18 of 18 replay. A synthetic host and a physical TextEdit document cover different risks.
 
 **How to use this note** — Check a box only when the specific result has evidence. Open boxes include work that may already exist in code but lacks proof at the stated level. Record the candidate commit, result, evidence location and any exclusions. One fast component cannot establish an overall 1,000× improvement.
 
 | Work setting | What belongs there |
 | --- | --- |
-| Background during this pause | Source review, implementation, documentation and review of existing evidence |
-| Dedicated Mac session | Real keystrokes, editor focus, clipboard, microphone, speakers, permission changes and signed-app checks. Keep these off the occupied desktop. |
+| Background | Source review, implementation, native tests, local model comparisons and documentation |
+| Dedicated Mac session | Synthetic keystrokes, editor focus, protected clipboard checks, audio and signed fixtures. Keep permission prompts under the owner’s control. |
 | Separate authorization | Provider traffic, expanded data access, installing a candidate, publishing code or distributing a release. Use existing permissions only within their scope. |
 
 ## Implementation resumed on main
@@ -433,7 +435,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-065"></a>**[065 · Partially implemented](../../cadence-source-audit.md#item-065)** · product — Reproduce the unexpected foreground-app change. Identify which action took focus and prevent unintended activation.
 - [ ] <a name="task-066"></a>**[066 · Partially implemented](../../cadence-source-audit.md#item-066)** · product — Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
 - [ ] <a name="task-067"></a>**[067 · Partially implemented](../../cadence-source-audit.md#item-067)** · product — Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
-- [ ] <a name="task-068"></a>**[068 · Not started](../../cadence-source-audit.md#item-068)** · evidence — Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
+- [x] <a name="task-068"></a>**[068 · Verified](../../cadence-verification.md#item-068)** · evidence — Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.
 - [x] For each supported editor document the available insertion methods, field and range evidence, verification method, fallback and unsupported cases.
 - [ ] <a name="task-069"></a>**[069 · Implemented but unverified](../../cadence-source-audit.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
 - [ ] <a name="task-070"></a>**[070 · Partially implemented](../../cadence-source-audit.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
@@ -441,7 +443,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
 - [ ] <a name="task-073"></a>**[073 · Implemented but unverified](../../cadence-source-audit.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
 - [ ] <a name="task-074"></a>**[074 · Implemented but unverified](../../cadence-source-audit.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
-- [ ] <a name="task-075"></a>**[075 · Partially implemented](../../cadence-source-audit.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
+- [x] <a name="task-075"></a>**[075 · Verified](../../cadence-verification.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
 - [ ] <a name="task-076"></a>**[076 · Not started](../../cadence-source-audit.md#item-076)** · evidence — Run the larger reliability study in section 10 only after these defects are resolved.
 
 ## 4 · Capture, responsiveness and offline operation
@@ -452,7 +454,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-080"></a>**[080 · Implemented but unverified](../../cadence-source-audit.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
 - [ ] <a name="task-081"></a>**[081 · Implemented but unverified](../../cadence-source-audit.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
 - [ ] <a name="task-082"></a>**[082 · Implemented but unverified](../../cadence-source-audit.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
-- [ ] <a name="task-083"></a>**[083 · Partially implemented](../../cadence-source-audit.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
+- [x] <a name="task-083"></a>**[083 · Verified](../../cadence-verification.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
 - [ ] <a name="task-084"></a>**[084 · Implemented but unverified](../../cadence-source-audit.md#item-084)** · product — Measure pause reuse in quiet speech, background noise, long pauses and mid-sentence corrections. Keep it opt-in until accuracy and speed both hold.
 - [ ] <a name="task-085"></a>**[085 · Implemented but unverified](../../cadence-source-audit.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
 - [ ] <a name="task-086"></a>**[086 · Implemented but unverified](../../cadence-source-audit.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
@@ -476,7 +478,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 6 · Personalization, context and control
 
-- [ ] <a name="task-101"></a>**[101 · Partially implemented](../../cadence-source-audit.md#item-101)** · product — Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
+- [x] <a name="task-101"></a>**[101 · Verified](../../cadence-verification.md#item-101)** · product — Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
 - [ ] <a name="task-102"></a>**[102 · Implemented but unverified](../../cadence-source-audit.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
 - [ ] <a name="task-103"></a>**[103 · Implemented but unverified](../../cadence-source-audit.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
 - [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
