@@ -114,7 +114,7 @@ enum ScribeRequestPolicy {
         if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
             if !retryCorrection && input.userMessage.hasSuffix(reminder) { return input }
             let guidance = retryCorrection && !memoryFacts.isEmpty
-                ? reminder + " Connect the day to the existing plan in the relevant fact. If the event is unclear, refer to the day alone. Do not add an event or imply confirmation."
+                ? reminder + " Address the named recipient when the requested role is explicit. Put the known plan, corrected day and tentative status together. When the plan is unknown, give only the day as a possibility. Never invent an event or imply confirmation."
                 : reminder
             return ProviderSafeScribeInput(systemMessage: input.systemMessage,
                                            userMessage: input.userMessage + "\n\n" + guidance)
@@ -296,6 +296,38 @@ enum ScribeRequestPolicy {
               fact.range(of: #"(?i)\b(?:no longer|not|confirmed|approved|definite|scheduled)\b"#,
                          options: .regularExpression) == nil else { return false }
         return true
+    }
+
+    /// Only resolve an explicitly requested role from a single declarative
+    /// fact. Do not guess from prose, multiple people or a different role.
+    struct TentativeUpdateBinding {
+        let recipient: String
+        let subject: String
+        let day: String
+
+        func accepts(_ draft: String) -> Bool {
+            let name = NSRegularExpression.escapedPattern(for: recipient)
+            let address = #"(?i)^\s*(?:(?:hi|hello|hey|dear|good morning|good afternoon|good evening)[,\s]+)?"#
+                + name + #"(?=[\s,:!—–-]|$)"#
+            guard draft.range(of: address, options: .regularExpression) != nil else { return false }
+            // A different sentence mentioning the subject cannot establish
+            // what the corrected day refers to.
+            return draft.components(separatedBy: CharacterSet(charactersIn: ".!?;\n")).contains { sentence in
+                let words = sentence.lowercased().split { !$0.isLetter }.map(String.init)
+                return words.contains(subject.lowercased()) && words.contains(day.lowercased())
+                    && ScribeSpokenCorrections.retainsTentativeDay(in: sentence)
+            }
+        }
+    }
+
+    static func tentativeUpdateBinding(_ speech: String, facts: [String]) -> TentativeUpdateBinding? {
+        guard requiresTentativeDay(speech, facts: facts), let fact = facts.first,
+              let update = correctedUpdate(speech),
+              let frame = speech.firstMatch(of: #/(?i)\b(?:for|to) (?:the )?(client|customer|recipient|manager|lead)[.!]/#),
+              let saved = fact.firstMatch(of: #/(?i)^\s*(?:the )?(client|customer|recipient|manager|lead) is ([\p{L}\p{M}’'-]{1,48}) and (?:the )?(\p{L}{2,48}) is (?:tentative|provisional|unconfirmed)[.]?\s*$/#),
+              frame.1.lowercased() == saved.1.lowercased(),
+              saved.2.first?.isUppercase == true else { return nil }
+        return .init(recipient: String(saved.2), subject: String(saved.3), day: update.day)
     }
 
     static func timeZones(in text: String) -> [String] {

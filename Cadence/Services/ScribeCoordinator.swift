@@ -2716,6 +2716,7 @@ final class ScribeCoordinator {
             providerKind: providerAction.destination.providerKind,
             modelID: providerAction.selectedModelID
         )
+        let tentativeBinding: ScribeRequestPolicy.TentativeUpdateBinding?
         let requiresTentativeDay: Bool
         let providerRequest: ScribeProviderRequest
         let selectedSource = activeSelectedTextSnapshot
@@ -2723,6 +2724,7 @@ final class ScribeCoordinator {
         do {
             let input: ProviderSafeScribeInput
             if let selectedSource {
+                tentativeBinding = nil
                 requiresTentativeDay = false
                 guard let selectedTextContext else { throw ComposeGroundedCompilationError.invalidAuthority }
                 let compilation = try selectedTextContext.compileRewrite(
@@ -2810,6 +2812,9 @@ final class ScribeCoordinator {
                     retainReviewedDraftOrFail(.memoryUnavailable, requestID: request.id)
                     return
                 }
+                tentativeBinding = ScribeRequestPolicy.tentativeUpdateBinding(
+                    request.spokenTranscript, facts: allFactTexts
+                )
                 requiresTentativeDay = ScribeRequestPolicy.requiresTentativeDay(
                     request.spokenTranscript, facts: allFactTexts
                 )
@@ -2905,6 +2910,9 @@ final class ScribeCoordinator {
                         result.text, requiredLiterals: requiredLiterals,
                         spokenRequest: request.spokenTranscript, literalMutationAuthorization: request.spokenTranscript
                     )
+                    if tentativeBinding?.accepts(validatedText) == false {
+                        throw ScribeProviderError.invalidResult
+                    }
                     if requiresTentativeDay, !ScribeSpokenCorrections.retainsTentativeDay(in: validatedText) {
                         throw ScribeSpokenCorrections.Mismatch()
                     }
