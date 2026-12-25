@@ -260,14 +260,20 @@ final class ScribeNotchViewModel: ObservableObject {
         sessionMemoryContextStatus = status
     }
 
+    // Undo can return to the same version. Give each presentation a
+    // distinct lifetime so a closing popover cannot release a newer one.
+    private(set) var factsPresentationID = UUID()
+
     func updateSessionFactsReviewSource(_ source: ScribeSessionFactsReviewSource?) {
         guard sessionFactsReviewSource != source else { return }
-        if sessionFactsReviewSource?.id != source?.id { isInspectingFacts = false }
+        factsPresentationID = UUID()
+        isInspectingFacts = false
         sessionFactsReviewSource = source
         onInteractionAvailabilityChanged?(allowsInteraction)
     }
 
-    func setInspectingFacts(_ isPresented: Bool, sourceID: UUID? = nil) {
+    func setInspectingFacts(_ isPresented: Bool, sourceID: UUID? = nil, presentationID: UUID? = nil) {
+        if let presentationID, presentationID != factsPresentationID { return }
         if let sourceID, sessionFactsReviewSource?.id != sourceID { return }
         let value = isPresented && sessionFactsReviewSource != nil
         guard value != isInspectingFacts else { return }
@@ -1119,11 +1125,18 @@ struct ScribeNotchView: View {
                     .accessibilityIdentifier("scribe-notch-selected-text-context")
             }
             if model.showsRefinementActions, let source = model.sessionFactsReviewSource {
+                let presentationID = model.factsPresentationID
                 ScribeSessionFactsControl(
                     source: source, identifier: "scribe-notch-session-memory-context",
-                    onRegenerate: { model.onRegenerateExcludingFacts?($0) },
-                    onPresentationChange: { model.setInspectingFacts($0, sourceID: source.id) }
+                    onRegenerate: { selection in
+                        guard model.factsPresentationID == presentationID else { return }
+                        model.onRegenerateExcludingFacts?(selection)
+                    },
+                    onPresentationChange: {
+                        model.setInspectingFacts($0, sourceID: source.id, presentationID: presentationID)
+                    }
                 )
+                .id(presentationID)
             } else if model.showsRefinementActions, let status = model.sessionMemoryContextStatus {
                 Text(status)
                     .font(.system(size: 9, weight: .medium))

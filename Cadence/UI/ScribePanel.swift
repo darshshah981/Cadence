@@ -101,12 +101,19 @@ final class ScribePanelViewModel: ObservableObject {
         sessionMemoryContextStatus = status
     }
 
+    // Undo can return to the same version. Give each presentation a
+    // distinct lifetime so a closing popover cannot release a newer one.
+    private(set) var factsPresentationID = UUID()
+
     func updateSessionFactsReviewSource(_ source: ScribeSessionFactsReviewSource?) {
-        if sessionFactsReviewSource?.id != source?.id { isInspectingFacts = false }
+        guard sessionFactsReviewSource != source else { return }
+        factsPresentationID = UUID()
+        isInspectingFacts = false
         sessionFactsReviewSource = source
     }
 
-    func setInspectingFacts(_ value: Bool, sourceID: UUID? = nil) {
+    func setInspectingFacts(_ value: Bool, sourceID: UUID? = nil, presentationID: UUID? = nil) {
+        if let presentationID, presentationID != factsPresentationID { return }
         if let sourceID, sessionFactsReviewSource?.id != sourceID { return }
         isInspectingFacts = value && sessionFactsReviewSource != nil
     }
@@ -246,11 +253,18 @@ struct ScribePanelView: View {
                         .accessibilityIdentifier("scribe-selected-text-context")
                 }
                 if showsEnvironmentCue, let source = model.sessionFactsReviewSource {
+                    let presentationID = model.factsPresentationID
                     ScribeSessionFactsControl(
                         source: source, identifier: "scribe-session-memory-context",
-                        onRegenerate: { model.onRegenerateExcludingFacts?($0) },
-                        onPresentationChange: { model.setInspectingFacts($0, sourceID: source.id) }
+                        onRegenerate: { selection in
+                            guard model.factsPresentationID == presentationID else { return }
+                            model.onRegenerateExcludingFacts?(selection)
+                        },
+                        onPresentationChange: {
+                            model.setInspectingFacts($0, sourceID: source.id, presentationID: presentationID)
+                        }
                     )
+                    .id(presentationID)
                 } else if showsEnvironmentCue, let status = model.sessionMemoryContextStatus {
                     Text(status)
                         .font(.caption)
