@@ -6,7 +6,7 @@
 
 ## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `92b3eceb`.
+GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `35b27a4b`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -88,7 +88,11 @@ GitHub [main at 343f2a04](https://github.com/darshshah981/Cadence/commit/343f2a0
 
 ### Fourth source pass from d4d9e908
 
-Follow the [32-item review ledger](../../cadence-product-ledger.md) for the source findings, corrections and remaining observations. All runtime checks remain deferred.
+GitHub [main at d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122) includes the eight preceding commits and checklist. The [32-item review ledger](../../cadence-product-ledger.md) records each source path, the corrections through `35b27a4b` and outstanding observations. The [evidence log](../../cadence-development-evidence.md) maps changes to individual commits.
+
+- Reviewed recovery, permissions, draft validation, meeting citations, shortcut timing, storage, privacy and accessible controls.
+- Rechecked field identity, version isolation and duplicate citations. Moved single-meeting search off the UI thread and added cancellation. Preserved a warning if permission changes after typing may have started.
+- All 32 acceptance criteria remain open. Live model comparison, exact editor delivery, audio, latency, assistive technology and recovery studies are deferred. The Claude Code signature catalog remains empty.
 
 ## Astra handoff
 

@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `92b3eceb` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `35b27a4b` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -70,6 +70,13 @@ Development resumed on main at `1a60cbe4`. The candidate through `92b3eceb` has 
 | `863553f5` | Defer unfamiliar top-level meeting fields and clear the local analytics identifier on opt-out. | Review nested schema changes, restoration and outgoing traffic. |
 | `5b20b111` | Record OS event delay and complete preview prefix agreement in memory. | Physical input, rendering and stable completion still need independent observations. |
 | `92b3eceb` | Require separate nearby text and hint permissions in the offline comparison. | The three-arm comparison has not run. Live context adapters remain disabled. |
+| `0d126d73`, `99595780`, `6d0eaca8`, `35b27a4b` | Bind clipboard commits to the reviewed version, verify field and window identity and retain revocation warnings without retaining text. | Independently inspect destination and control editors, expiry, event counts, permission changes and delivery with partial Unicode text. |
+| `bc42b6b1`, `e1ed8d8d` | Recheck dictionary selection, count unwanted words before and after editing, and distinguish original modifier timing from release. | Run the controlled vocabulary comparison and observe physical input, frame timing and word stability separately. |
+| `56c65855` | Defer unfamiliar nested meeting objects in normal and pending files. | Measure load cost and inspect interrupted writes, backups and restoration on disposable data. |
+| `421b8cba`, `6d0eaca8`, `8fd0b9ac` | Filter ambiguous citations before ranking, qualify numeric queries and support cancellable meeting searches. | Compare real source passages and time ranges, then assess responsiveness, keyboard use, VoiceOver and scaling. |
+| `69c67116` | Carry conditions across coding claims, reject contradictory single-plan updates and enforce counted list structure and Slack broadcast removals. | Compare first attempts and repairs on independent examples. Assess false rejections and missed paraphrases. |
+
+The [32-item ledger](cadence-product-ledger.md) distinguishes source changes from observations that still need authorization. None of these revisions was built or run in this review.
 
 ### Document identity review
 

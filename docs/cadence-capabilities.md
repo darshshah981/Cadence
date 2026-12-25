@@ -1,8 +1,12 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `92b3eceb` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `35b27a4b` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## Changes since the source audit
+
+The [product review ledger](cadence-product-ledger.md) covers all 32 open product criteria. The latest changes recheck copy permissions and recovery versions, preserve whitespace-only endings and warn about possible partial typing if selection access changes. Editors that expose accessibility parents from another process may no longer support automatic capture.
+
+Meeting search now offers cancellation and filters ambiguous sources before ranking. It uses keyword overlap, so inspect the source before treating a result as a decision. Unknown nested meeting fields defer editing and restoration. Counted list requests with supplied material reject prose-only output. These stricter checks may reject some otherwise useful drafts.
 
 The [third source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#third-source-pass-from-343f2a04) changes how Compose handles uncertain destinations. When only the application is known, copy the draft manually. If Cadence posted typing events without confirming delivery, compare the saved or temporary result with the editor and copy just the missing ending. Check the match before pasting.
 

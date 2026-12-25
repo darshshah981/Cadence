@@ -2,7 +2,7 @@
 
 Starting point [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). Each row links to its acceptance criterion. The review covers source only. A fix in the log below does not close the corresponding acceptance check.
 
-| Item | Source to review | Risk or observation still needed |
+| Item | Source reviewed | Risk or observation still needed |
 | --- | --- | --- |
 | [004](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-004) | MeetingSummaryService | Numeric matches with unrelated subjects or stale passages |
 | [020](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-020) | ScribeRequestPolicy | Prohibited or hypothetical coding claims presented as completed work |
@@ -76,3 +76,18 @@ Resolved in source. MeetingAskAnswer now searches asynchronously and builds spea
 **038, 051, 062, 067, 072, 104, 108.** Document-memory revocation remembered that typing may already have begun. Selection revocation cleared derived text without carrying that warning. Selection preflight also used the generation and snapshot without the specific insertion attempt ID.
 
 Resolved in source. Each insertion owns its request, capture, generation and attempt. Selection checks surround revalidation, progress and final acknowledgement. Both contextual paths remember the preflight that could have allowed typing. Revocation still discards protected content, but carries a content-free warning to inspect the editor. The follow-up read caught a cancellation path that could report lost access after a memory-backed write. It now reports uncertain delivery. Reproduce revocation and cancellation before and after the first batch when authorized.
+
+
+## Handoff after source review
+
+The review covered all 32 rows through `35b27a4b`. The [evidence log](cadence-development-evidence.md) records the implementation commits. Reinspection traced clipboard writes to the staged authorization check, selection and cursor reads to object comparison, both search views to request cancellation, and contextual insertion callbacks to attempt ownership. No executable verification was performed.
+
+Keep these limitations visible during the next review.
+
+- Exact editor delivery and the underlying causes of the five desktop failures and the partial TextEdit write remain unknown. Cursor movement is indirect evidence.
+- The writing checks cover recognized structures. They cannot prove arbitrary event attribution, bullet sufficiency or the quality of a model’s response. Preserve the original refusal in the comparison.
+- No live field-hint adapter, universal surrounding-text or file-context collector, automatic incoming Slack thread reader or certified Claude Code signature was enabled. Do not infer permission from a recognized app.
+- Preview agreement does not establish a safe split for final-tail decoding. Speaker labels and time windows do not resolve overlapping voices. Real audio and foreground behavior remain unobserved.
+- Backups, disk failures, network and crash-report contents, accessibility and performance still require independent evidence. Do not change acceptance counts on source inspection alone.
+
+When a permitted observation reveals a defect, record its item ID, revision, expected and observed behavior, and the affected source. Reinspect the correction and retain the evidence needed for acceptance. Keep raw recordings, drafts, editor contents and personal identifiers out of this ledger.
