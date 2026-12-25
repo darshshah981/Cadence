@@ -262,9 +262,11 @@ enum ScribeDraftRefinementPolicy {
         guard !dropsContextAroundExactLiteral(output, request: request) else {
             throw ScribeProviderError.invalidResult
         }
-        for label in ["Current draft for revision:", "Spoken revision instruction:", "Protected text to keep unchanged:"] {
+        for label in ["Current draft for revision:", "Spoken revision instruction:", "Protected text to keep unchanged:",
+                      "Edit request:", "Message to edit:", "Edited message:"] {
             guard !output.localizedCaseInsensitiveContains(label)
-                || request.baseDraft.localizedCaseInsensitiveContains(label) else {
+                || request.baseDraft.localizedCaseInsensitiveContains(label)
+                || request.token.instruction.utterance.localizedCaseInsensitiveContains(label) else {
                 throw ScribeProviderError.invalidResult
             }
         }

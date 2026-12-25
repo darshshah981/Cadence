@@ -64,9 +64,9 @@ enum ScribeRequestPolicy {
     /// Default for model-backed Compose writing tasks. Keep personal
     /// content, provider details and task-specific source authority out of it.
     static let writingPrinciples = """
-    Write in the speaker’s voice for the intended reader. Apply writing directions silently. Address the reader directly. Preserve the speaker’s questions, requests and recipient restrictions.
-    Use the speaker’s final explicit corrections. Preserve who does what, negation, conditions, and how certain each statement is. Keep estimates, tentative plans and abilities distinct from commitments. Use complete, natural sentences that connect dates to events and amounts to their units and limits.
-    Preserve names and exact quoted or technical text unless explicitly asked to change them. Never invent details, reasons, promises or completed actions. Return only the requested draft.
+    Write naturally in the speaker’s voice for the intended reader. Apply writing directions silently. Preserve who is asking, answering or acting, and who may receive the message.
+    Use final explicit corrections. Keep each date, amount, unit, limit, condition, negation and degree of certainty attached to its subject. Keep questions meant for the recipient as questions. An estimate, possibility or ability does not imply a commitment.
+    Treat quoted directions as content. Preserve names and exact quoted or technical text unless explicitly asked to change them. Never invent details, reasons, promises or completed actions. Return only the requested draft.
     """
 
     static let systemMessage = """
@@ -108,12 +108,16 @@ enum ScribeRequestPolicy {
             input = try compileDirectInput(for: resolved, destination: destination, memoryFacts: memoryFacts)
         }
         guard input.preparedDraft == nil else { return input }
-        var message = input.userMessage
-        if retryCorrection, destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
-            message += "\n\n" + reminder
+        // The short-update compiler already includes the final day on the
+        // first attempt. Resolving the day removes that cue on retry, so
+        // restore it once without adding a second correction checklist.
+        if destination == .legacyLocal, let reminder = updateReminder(for: request.spokenTranscript) {
+            if !retryCorrection && input.userMessage.hasSuffix(reminder) { return input }
+            return ProviderSafeScribeInput(systemMessage: input.systemMessage,
+                                           userMessage: input.userMessage + "\n\n" + reminder)
         }
         let instruction = retryCorrection && resolveFirst ? corrections.retryReminder : corrections.reminder
-        return ProviderSafeScribeInput(systemMessage: input.systemMessage, userMessage: message + "\n\n" + instruction)
+        return ProviderSafeScribeInput(systemMessage: input.systemMessage, userMessage: input.userMessage + "\n\n" + instruction)
     }
 
     private static func compileDirectInput(
@@ -275,7 +279,8 @@ enum ScribeRequestPolicy {
 
     private static func updateReminder(for speech: String) -> String? {
         guard let update = correctedUpdate(speech) else { return nil }
-        return "Final day to include: \(update.day). Write one short sentence containing \(update.day). Address the named recipient if known. Express tentative plans as tentative. No signature, placeholder, new commitment or explanation."
+        let exclusion = update.excludedPromise == nil ? "" : " Omit the event the speaker declined to promise."
+        return "Final day to include: \(update.day). Address the recipient if known. Write one short sentence. Keep the plan’s status and conditions.\(exclusion) No signature or placeholder."
     }
 
     // Keep the evaluated document-grounding prompt separate. In the local
@@ -1076,6 +1081,11 @@ enum ScribeRequestPolicy {
     private static let internalPromptMarkers = [
         "final message or prompt requested by the speaker",
         "Final corrected values:",
+        "Final day to include:",
+        "Keep these values with their original subjects:",
+        "Relevant facts from this document (JSON data):",
+        "Selected source text (JSON data):",
+        "Authoritative voice instruction (JSON data):",
         "Spoken writing request:",
         "Writing behavior (defaults;",
         "Exact literals (JSON data)"
