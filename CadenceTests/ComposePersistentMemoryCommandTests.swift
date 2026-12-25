@@ -6,6 +6,10 @@ struct ComposePersistentMemoryCommandTests {
     func recoveryRequiresAnExplicitStandaloneCommand() {
         #expect(ComposePersistentMemoryCommand.parse("Cadence, recover my draft.") == .recoverDraft)
         #expect(ComposePersistentMemoryCommand.parse("cadence recover my draft!") == .recoverDraft)
+        #expect(ComposePersistentMemoryCommand.parse("Cadence. Recover my draft.") == .recoverDraft)
+        #expect(ComposePersistentMemoryCommand.parse("Cadence. Recover my draft and insert it.") == nil)
+        #expect(ComposePersistentMemoryCommand.parse("Write “Cadence. Recover my draft.”") == nil)
+        #expect(ComposePersistentMemoryCommand.parse("Cadence. Forget saved facts for this document.") == nil)
         #expect(ComposePersistentMemoryCommand.parse("Recover my draft") == nil)
         #expect(ComposePersistentMemoryCommand.parse("Tell Cadence, recover my draft") == nil)
         #expect(ComposePersistentMemoryCommand.parse("Cadence, recover my draft and send it") == nil)

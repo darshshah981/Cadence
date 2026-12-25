@@ -455,3 +455,9 @@ Recorded the complete counts, unsigned Release identity, signed Debug audio, iso
 **041, 068, 121–125, 151.** A capture labeled dark was actually light, a text-only action used icon spacing, and the ordinary test host prewarmed speech and registered global listeners. Removing the production startup path exposed a focus prerequisite in a keyboard case.
 
 Checked the rendered theme, corrected contrast and action padding, isolated service startup and explicitly scoped the temporary keyboard window. Three signed appearance checks, the palette check and all seven keyboard cases passed. The verification record retains both the earlier timeouts and the remaining accessibility work.
+
+## Review 64
+
+**046, 048, 054.** A real offline transcription kept the intended words but replaced sentence boundaries with commas. The saved-fact correction path missed the request. A period after the wake word also broke standalone recovery.
+
+Accepted those narrow punctuation variants, kept the complete utterance anchored and added rejection controls. The grammar tests and a signed process-level TextEdit voice recovery passed. The current development candidate still needs a full integrated replay.

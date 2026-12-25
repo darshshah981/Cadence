@@ -188,6 +188,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **041, 121–125, 151** — Verified the requested rendered light and dark appearance on the sampled review panels, scrolled the app profiles pane, checked 72 palette pairs and passed seven keyboard cases. The Debug service host avoids production listeners and eager model loading. Full interface and accessibility coverage remains open.
 
+- **046, 048, 054** — Real Base English recognition joined the corrected date clauses with commas and sometimes placed a period after the wake word. The revised bounded grammar and a signed voice recovery passed. The full app menu and relaunch checks are separate.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -73,6 +73,39 @@ struct ScribeTests {
     }
 
     @Test
+    func correctedDaySurvivesRecognizedClauseBoundariesWithoutWideningItsAuthority() throws {
+        let fact = "The client is Nila and the pilot is tentative."
+        let sentence = "Nila, the pilot is tentative for Friday."
+        let speech = "Draft a short update for the client, Thursday, actually Friday, don't promise a launch."
+        for words in [speech, speech.replacingOccurrences(of: "client,", with: "client."),
+                      "Draft a short update for the client, Thursday, actually Friday"] {
+            let request = ScribeRequest.directDictation(processedDictation: words)
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: request, destination: .legacyLocal, memoryFacts: [fact]
+            )
+            #expect(input.preparedDraft == sentence)
+            #expect(!input.userMessage.contains("Thursday"))
+            let retry = try ScribeRequestPolicy.providerSafeInput(
+                for: request, destination: .legacyLocal, memoryFacts: [fact], retryCorrection: true
+            )
+            #expect(retry.preparedDraft == nil && retry.userMessage == sentence)
+            let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [fact])
+            #expect(try review.validate(sentence) == sentence)
+            #expect(throws: (any Error).self) { try review.validate("Nila, the pilot is confirmed for Friday.") }
+        }
+        for other in [speech + " Approve it.", "Quote: " + speech,
+                      speech.replacingOccurrences(of: "client,", with: "client about the workshop,"),
+                      speech.replacingOccurrences(of: "client,", with: "manager,"),
+                      speech.replacingOccurrences(of: "Thursday,", with: "Thursday or Monday,")] {
+            let request = ScribeRequest.directDictation(processedDictation: other)
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: request, destination: .legacyLocal, memoryFacts: [fact]
+            )
+            #expect(input.preparedDraft == nil)
+        }
+    }
+
+    @Test
     func localDateUpdateDefersAmbiguousOrConflictingPlansToOrdinaryWriting() throws {
         let speech = "Write a brief update to the manager. Monday, actually Wednesday. Don’t promise delivery."
         let fact = "The manager is Nora and the review is tentative."

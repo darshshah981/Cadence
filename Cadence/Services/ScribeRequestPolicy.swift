@@ -295,8 +295,11 @@ enum ScribeRequestPolicy {
         Set(text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init)).intersection(weekdays)
     }
 
+    // Speech recognition may join these clauses with commas. Keep the
+    // complete utterance anchored so a trailing action or a quoted example
+    // cannot enter the subjectless local date path.
     private static let shortUpdateCorrection = try! NSRegularExpression(
-        pattern: #"^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to|about)\s+[\p{L} -]{1,80})?[.!]\s+([a-z]+),\s+actually\s+([a-z]+)[.!](?:\s+(?:do not|don['’]t)\s+promise\s+(?:a\s+|the\s+)?([a-z]+)[.!]?)?$"#,
+        pattern: #"^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to|about)\s+[\p{L} -]{1,80})?[.!,]\s+([a-z]+),\s+actually\s+([a-z]+)(?:[.!]?|[.!,]\s+(?:do not|don['’]t)\s+promise\s+(?:a\s+|the\s+)?([a-z]+)[.!]?)$"#,
         options: .caseInsensitive
     )
 
@@ -391,7 +394,7 @@ enum ScribeRequestPolicy {
     static func tentativeUpdateBinding(_ speech: String, facts: [String]) -> TentativeUpdateBinding? {
         guard requiresTentativeDay(speech, facts: facts), let fact = facts.first,
               let update = correctedUpdate(speech),
-              let frame = speech.firstMatch(of: #/(?i)\b(?:for|to) (?:the )?(client|customer|recipient|manager|lead)[.!]/#),
+              let frame = speech.firstMatch(of: #/(?i)\b(?:for|to) (?:the )?(client|customer|recipient|manager|lead)[.!,]/#),
               let saved = fact.firstMatch(of: #/(?i)^\s*(?:the )?(client|customer|recipient|manager|lead) is ([\p{L}\p{M}’'-]{1,48}) and (?:the )?(\p{L}{2,48}) is (tentative|provisional|unconfirmed)[.]?\s*$/#),
               frame.1.lowercased() == saved.1.lowercased(),
               saved.2.first?.isUppercase == true else { return nil }
@@ -419,7 +422,7 @@ enum ScribeRequestPolicy {
 
     private static func hasNoNamedSubject(_ speech: String) -> Bool {
         speech.range(
-            of: #"(?i)^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to)\s+(?:the\s+)?(?:client|customer|recipient|manager|lead))?[.!]"#,
+            of: #"(?i)^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to)\s+(?:the\s+)?(?:client|customer|recipient|manager|lead))?[.!,]"#,
             options: .regularExpression
         ) != nil
     }

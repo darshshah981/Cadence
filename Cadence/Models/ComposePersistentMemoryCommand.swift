@@ -47,7 +47,7 @@ enum ComposePersistentMemoryCommand: Equatable, Sendable {
             in: .whitespacesAndNewlines.union(.init(charactersIn: ".!?"))
         ).lowercased()
         switch normalized {
-        case "cadence, recover my draft", "cadence recover my draft":
+        case "cadence, recover my draft", "cadence recover my draft", "cadence. recover my draft":
             return .recoverDraft
         case "cadence, what do you remember for this document",
              "cadence what do you remember for this document":
