@@ -520,6 +520,23 @@ enum ScribeRequestPolicy {
             throw ScribeProviderError.invalidResult
         }
         let outputBytes = Data(normalized.utf8)
+        // Avoid accepting a longer identifier that merely contains a required
+        // name. Build the token set once, only when a literal needs it.
+        var outputIdentifiers: Set<Data>?
+        func containsLiteral(_ value: String, bytes: Data) -> Bool {
+            guard value.range(of: #"\A[\p{L}_][\p{L}\p{M}\p{N}_]*\z"#, options: .regularExpression) != nil else {
+                return outputBytes.range(of: bytes) != nil
+            }
+            if outputIdentifiers == nil {
+                outputIdentifiers = Set(identifierToken.matches(
+                    in: normalized, range: NSRange(normalized.startIndex..., in: normalized)
+                ).compactMap { match -> Data? in
+                    guard let range = Range(match.range, in: normalized) else { return nil }
+                    return Data(normalized[range].utf8)
+                })
+            }
+            return outputIdentifiers?.contains(bytes) == true
+        }
         let writtenOutputPaths = ScribeWrittenRelativeFilePolicy.values(in: normalized).map { Data($0.utf8) }
         let writtenOutputFlags = writtenFlags(in: normalized).map { Data($0.utf8) }
         guard requiredLiterals.allSatisfy({ literal in
@@ -530,7 +547,7 @@ enum ScribeRequestPolicy {
                 .contains { Data($0.utf8) == literalBytes }
             let present = isRelativeFilePath ? writtenOutputPaths.contains(literalBytes)
                 : isCommandFlag ? writtenOutputFlags.contains(literalBytes)
-                : outputBytes.range(of: literalBytes) != nil
+                : containsLiteral(literal.value, bytes: literalBytes)
             let codingTarget = isExplicitCodingRequest(spokenRequest) && (isRelativeFilePath || isCommandFlag)
             return present || (!codingTarget && explicitlyAuthorizesMutation(
                     of: literal.value, in: literalMutationAuthorization ?? spokenRequest
@@ -1068,17 +1085,37 @@ enum ScribeRequestPolicy {
     // scoped to a recognized formal-writing request and never strips prose.
     private static let formalRewritePrefacePattern = #"^(?:(?:sure|certainly|of course)[,!]?\s+)?here(?:['’]s|\s+is)\s+(?:(?:a|the|your)\s+)?(?:more\s+)?formal\s+(?:version|rewrite|message|draft|greeting)(?:\s+of\s+(?:(?:your|the)\s+)?(?:message|greeting|text))?\s*:"#
 
+    private static let identifierToken = try! NSRegularExpression(pattern: #"[\p{L}\p{M}\p{N}_]+"#)
+
+    // Only a direct instruction can release a protected value. Searching for
+    // "remove" anywhere would also accept negations, quotations and requests
+    // addressed to another person. Match the operand byte-for-byte, including
+    // case, and consume the entire instruction so a prefix cannot authorize it.
+    private static let mutationHead = try! NSRegularExpression(
+        pattern: #"\A\s*(?:please\h+)?(rename|remove)\h+(?:(?:the|this)\h+)?(?:(?:literal|identifier|flag|path|command)\h+)?"#,
+        options: .caseInsensitive
+    )
+
     private static func explicitlyAuthorizesMutation(
         of literal: String,
         in spokenRequest: String
     ) -> Bool {
-        guard !literal.isEmpty else { return false }
-        let escaped = NSRegularExpression.escapedPattern(for: literal)
-        let pattern = "\\b(?:rename|remove)\\b\\s+(?:(?:the|this)\\s+)?(?:(?:literal|identifier|flag|path|command)\\s+)?[`\"'“”‘’]?\(escaped)[`\"'“”‘’]?"
-        return spokenRequest.range(
-            of: pattern,
-            options: [.regularExpression, .caseInsensitive]
-        ) != nil
+        guard !literal.isEmpty,
+              let head = mutationHead.firstMatch(in: spokenRequest, range: NSRange(spokenRequest.startIndex..., in: spokenRequest)),
+              let prefix = Range(head.range, in: spokenRequest),
+              let verb = Range(head.range(at: 1), in: spokenRequest) else { return false }
+        let body = spokenRequest[prefix.upperBound...]
+        let rename = spokenRequest[verb].lowercased() == "rename"
+        let suffix = rename
+            ? #"\A(?:\h+to\h+[^\s,;!?]+)?[.!]?\s*\z"#
+            : #"\A(?:\h+from\h+(?:(?:this|the|my)\h+)?(?:draft|message|text|selection|command|example|prompt))?[.!]?\s*\z"#
+        for (open, close) in [("", ""), ("\u{60}", "\u{60}"), ("\"", "\""), ("'", "'"), ("“", "”"), ("‘", "’")] {
+            let operand = open + literal + close
+            guard body.utf8.starts(with: operand.utf8) else { continue }
+            let rest = String(decoding: body.utf8.dropFirst(operand.utf8.count), as: UTF8.self)
+            if rest.isEmpty || rest.range(of: suffix, options: [.regularExpression, .caseInsensitive]) != nil { return true }
+        }
+        return false
     }
 
     private static func jsonString(_ object: Any) throws -> String {
