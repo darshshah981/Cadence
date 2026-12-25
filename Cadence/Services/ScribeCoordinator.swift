@@ -800,6 +800,8 @@ final class ScribeCoordinator {
             try await transcriptionEngine.startSession()
             try Task.checkCancellation()
             guard beginGeneration == generation else { throw CancellationError() }
+            try contextService.validateRecordingTarget(capture, allowingReviewFocus: false)
+            try Task.checkCancellation()
             var awaitingFirstFrame = true
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
                 guard let self, self.activeRequestID == requestID, self.generation == beginGeneration else { return }
@@ -1873,6 +1875,9 @@ final class ScribeCoordinator {
             }
             // The engine can suspend while the saved document changes.
             guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
+            try Task.checkCancellation()
+            try contextService.validateRecordingTarget(capture, allowingReviewFocus: activePersistentDraftFacts != nil)
+            try Task.checkCancellation()
             let refinementID = action.id
             let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
                 guard let self, self.generation == expectedGeneration,

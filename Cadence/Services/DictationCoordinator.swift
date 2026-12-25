@@ -877,6 +877,7 @@ final class DictationCoordinator {
                             // Waiting for cursor progress can suspend. Sample capability
                             // afterwards, immediately before releasing the next batch.
                             guard targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
+                                  selectionPin?.matchesProgress(postedUTF16Count: posted) != false,
                                   pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
@@ -909,6 +910,7 @@ final class DictationCoordinator {
                     if !wantsReturn, selectionPin != nil, !insertionText.isEmpty {
                         guard let capture = activeTargetCapture, let targetAssessment,
                               targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
+                              selectionPin?.matchesInsertion(of: insertionText) == true,
                               pinnedFieldIsCurrent?() == true, targetAuthority.matchesCurrent(capture.process) else {
                             throw CadenceError.insertionInterrupted
                         }

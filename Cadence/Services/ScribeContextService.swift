@@ -100,6 +100,7 @@ enum ScribeCursorCopyReason {
 protocol ScribeContextServing: AnyObject {
     func cursorCopyReason(for capture: ScribeContextSnapshot) -> ScribeCursorCopyReason?
     func prepareTarget() async throws
+    func validateRecordingTarget(_ capture: ScribeContextSnapshot, allowingReviewFocus: Bool) throws
     func capture() throws -> ScribeContextSnapshot
     func verifyTarget(for capture: ScribeContextSnapshot) throws -> Bool
     func verifyTargetAllowingComposeReviewFocus(for capture: ScribeContextSnapshot) throws -> Bool
@@ -114,6 +115,13 @@ protocol ScribeContextServing: AnyObject {
 }
 
 extension ScribeContextServing {
+    func validateRecordingTarget(_ capture: ScribeContextSnapshot, allowingReviewFocus: Bool) throws {
+        let valid = allowingReviewFocus
+            ? try verifyTargetAllowingComposeReviewFocus(for: capture)
+            : try verifyTarget(for: capture)
+        guard valid else { throw ScribeContextError.targetChanged }
+    }
+
     func cursorCopyReason(for _: ScribeContextSnapshot) -> ScribeCursorCopyReason? { nil }
 
     func insert(_ text: String, for capture: ScribeContextSnapshot,
@@ -435,6 +443,20 @@ final class ScribeContextService: ScribeContextServing {
               frontmostProcessIdentifier() == pid else { throw ScribeContextError.targetChanged }
     }
 
+    func validateRecordingTarget(_ capture: ScribeContextSnapshot, allowingReviewFocus: Bool) throws {
+        // Application-only captures have no pinned focus reader. Process
+        // liveness alone cannot authorize opening the microphone.
+        guard let foreground = frontmostProcessIdentifier(),
+              foreground == capture.target.processIdentifier ||
+                (allowingReviewFocus && foreground == transientControlProcessIdentifier),
+              let active = activeCaptures[capture.id],
+              try verifyTarget(for: capture, allowingTransientControlFocus: allowingReviewFocus) else {
+            throw ScribeContextError.targetChanged
+        }
+        try validateCapability(for: capture.applicationTarget, allowNoneditable: active.mode == .application)
+        guard frontmostProcessIdentifier() == foreground else { throw ScribeContextError.targetChanged }
+    }
+
     private func verifyTarget(
         for capture: ScribeContextSnapshot,
         allowingTransientControlFocus: Bool
@@ -599,7 +621,7 @@ final class ScribeContextService: ScribeContextServing {
             guard activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID else {
                 throw ScribeContextError.targetChanged
             }
-            if checkingProgress != nil, let cursor {
+            if let cursor {
                 guard cursor.matchesProgress(postedUTF16Count: posted),
                       try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
             }
@@ -619,6 +641,7 @@ final class ScribeContextService: ScribeContextServing {
         catch { throw ScribeContextError.insertionUnconfirmed }
         guard !Task.isCancelled, activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
               (try? verifyTarget(for: capture)) == true,
+              cursor?.matchesInsertion(of: text) != false,
               frontmostProcessIdentifier() == capture.target.processIdentifier else {
             throw ScribeContextError.insertionUnconfirmed
         }
