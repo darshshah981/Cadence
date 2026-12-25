@@ -251,6 +251,7 @@ struct ScribeCoordinatorTests {
             let originalPID = try #require(Int32(try String(contentsOf: prior, encoding: .utf8)))
             try #require(originalPID != pid)
         }
+        try await SignedProductRelaunchChecks.run(phase: phase, suffix: suffix, directory: directory)
         let one = "The client is Nila and the pilot is tentative."
         let two = "The client is Neela and the pilot is tentative."
         let speech = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."

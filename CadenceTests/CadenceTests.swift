@@ -3877,6 +3877,164 @@ struct HUDHideDurationTests {
 
 struct TranscriptHistoryPolicyTests {
     @Test
+    func competingWritersKeepExternalBytesAndDelayedReadbackCanBeRetried() throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let suite = "Cadence.HistoryTests." + UUID().uuidString
+        let key = "isolated-history"
+        let first = try #require(UserDefaults(suiteName: suite))
+        let second = try #require(UserDefaults(suiteName: suite))
+        defer { first.removePersistentDomain(forName: suite) }
+        let prior = TranscriptHistoryItem(text: "Unchanged words")
+        let next = TranscriptHistoryItem(text: "New words")
+        let baseline = try JSONEncoder().encode([prior])
+        let proposal = try JSONEncoder().encode([next, prior])
+        let competing = try JSONEncoder().encode([TranscriptHistoryItem(text: "Other process")])
+        first.set(baseline, forKey: key)
+        var writes = 0
+        var blocked: TranscriptHistoryCommit.Result?
+        let won = TranscriptHistoryCommit.save(proposal, replacing: baseline, in: directory, read: {
+            first.object(forKey: key)
+        }, write: { bytes in
+            blocked = TranscriptHistoryCommit.save(competing, replacing: baseline, in: directory,
+                read: { second.object(forKey: key) }, write: { second.set($0, forKey: key) })
+            writes += 1
+            first.set(bytes, forKey: key)
+        })
+        #expect(won == .saved && blocked == .busy && writes == 1)
+        #expect(second.data(forKey: key) == proposal)
+        func save(_ bytes: Data, baseline: Data?) -> TranscriptHistoryCommit.Result {
+            TranscriptHistoryCommit.save(bytes, replacing: baseline, in: directory,
+                read: { second.object(forKey: key) }, write: { writes += 1; second.set($0, forKey: key) })
+        }
+        #expect(save(competing, baseline: baseline) == .conflict)
+        #expect(try #require(first.data(forKey: key)) == proposal)
+
+        var archive = TranscriptHistoryArchive(data: proposal)
+        let deletion = try #require(archive.removing(next))
+        let withoutNext = try #require(deletion.data)
+        let refused = TranscriptHistoryCommit.save(withoutNext, replacing: proposal, in: directory,
+            read: { first.object(forKey: key) }, write: { _ in })
+        #expect(refused == .unconfirmed)
+        #expect(archive.containsCurrent(next) && second.data(forKey: key) == proposal)
+        var delayed: Data?
+        let unconfirmed = TranscriptHistoryCommit.save(withoutNext, replacing: proposal, in: directory,
+            read: { first.object(forKey: key) }, write: { delayed = $0 })
+        #expect(unconfirmed == .unconfirmed)
+        #expect(TranscriptHistoryArchive(data: second.data(forKey: key)).items == [next, prior])
+        first.set(try #require(delayed), forKey: key)
+        #expect(save(withoutNext, baseline: proposal) == .saved)
+        #expect(writes == 1)
+        archive = TranscriptHistoryArchive(data: try #require(UserDefaults(suiteName: suite)).data(forKey: key))
+        #expect(archive.items == [prior])
+        first.set("incompatible", forKey: key)
+        #expect(save(proposal, baseline: nil) == .conflict)
+        #expect(second.string(forKey: key) == "incompatible")
+    }
+
+    @Test
+    func invalidArchivesNeverLoseUnknownDataAndSavePanelsRejectEveryStaleSelection() throws {
+        let draft = TranscriptHistoryItem(text: "Final result", composeOriginalText: "Ask for the orchid budget")
+        let other = TranscriptHistoryItem(text: "Only the unsaved result")
+        let hidden = TranscriptHistoryItem(text: "Unrelated entry")
+        let items = [other, draft, hidden]
+        let archived = try JSONEncoder().encode([draft, hidden])
+        var object = try #require(JSONSerialization.jsonObject(with: archived) as? [[String: Any]])
+        object[0]["fieldFromFutureVersion"] = ["unexpected": true]
+        for data in [try JSONSerialization.data(withJSONObject: object), try JSONEncoder().encode([draft, draft]),
+                     Data(archived.dropLast())] {
+            var invalid = TranscriptHistoryArchive(data: data)
+            #expect(invalid.unreadable && invalid.items.isEmpty)
+            invalid.prepend(other)
+            #expect(invalid.data == nil && invalid.items == [other])
+        }
+
+        let revision = UUID()
+        let unsaved: Set<UUID> = [other.id]
+        let original = TranscriptHistorySearch(text: "orchid", scope: .all, revision: revision)
+        let byOriginal = try original.find(in: items)
+        #expect(byOriginal.map(\.id) == [draft.id] && byOriginal.first?.inOriginal == true)
+        let offline = TranscriptHistorySearch(text: "", scope: .unsaved, revision: revision, unsavedIDs: unsaved)
+        #expect(try offline.find(in: items).map(\.id) == [other.id])
+        let newQuery = TranscriptHistorySearch(text: "orchid", scope: .all, revision: UUID())
+        #expect(newQuery != original)
+        let panel = try #require(TranscriptHistoryExport(
+            history: items, ids: Set(byOriginal.map(\.id)), revision: revision, unsaved: unsaved,
+            stored: archived, includeOriginals: false
+        ))
+        #expect(panel.entries.map(\.id) == [draft.id])
+        let output = try #require(panel.markdown(ifRevision: revision, unsaved: unsaved,
+                                                  stored: archived, selectionIsCurrent: true))
+        #expect(output.contains(draft.text) && !output.contains("orchid") && !output.contains(other.text))
+        #expect(panel.markdown(ifRevision: newQuery.revision, unsaved: unsaved, stored: archived, selectionIsCurrent: true) == nil)
+        #expect(panel.markdown(ifRevision: revision, unsaved: [], stored: archived, selectionIsCurrent: true) == nil)
+        #expect(panel.markdown(ifRevision: revision, unsaved: unsaved, stored: nil, selectionIsCurrent: true) == nil)
+        #expect(panel.markdown(ifRevision: revision, unsaved: unsaved, stored: archived, selectionIsCurrent: false) == nil)
+        let pending = try #require(TranscriptHistoryExport(
+            history: items, ids: unsaved, revision: revision, unsaved: unsaved, stored: archived, includeOriginals: false
+        ))
+        #expect(pending.entries == [other])
+        let unsavedOutput = try #require(pending.markdown(
+            ifRevision: revision, unsaved: unsaved, stored: archived, selectionIsCurrent: true
+        ))
+        #expect(unsavedOutput.contains(other.text) && !unsavedOutput.contains(hidden.text))
+        #expect(TranscriptHistoryExport(history: items, ids: [UUID()], revision: revision,
+                                         unsaved: [], stored: archived, includeOriginals: true) == nil)
+    }
+
+    @Test @MainActor
+    func outdatedHistorySearchCannotPublishAfterAWriteOrAFilterChange() async throws {
+        let item = TranscriptHistoryItem(text: "Final", composeOriginalText: "Original contains iris")
+        let revision = UUID()
+        let query = TranscriptHistorySearch(text: "iris", scope: .unsaved, revision: revision, unsavedIDs: [item.id])
+        let changes = [
+            TranscriptHistorySearch(text: "iris", scope: .unsaved, revision: UUID(), unsavedIDs: [item.id]),
+            TranscriptHistorySearch(text: "iris", scope: .unsaved, revision: revision, unsavedIDs: []),
+            TranscriptHistorySearch(text: "iris", scope: .unsaved, revision: revision, includesOriginals: false,
+                                    unsavedIDs: [item.id])
+        ]
+        let current = await query.currentMatches(in: [item], current: { query })
+        #expect(current?.map(\.id) == [item.id] && current?.first?.inOriginal == true)
+        for changed in changes {
+            var reads = 0
+            let stale = await query.currentMatches(in: [item]) {
+                reads += 1
+                return reads == 1 ? query : changed
+            }
+            #expect(reads == 2 && stale == nil)
+        }
+    }
+
+    @Test
+    func disabledHistoryKeepsTemporaryWordsOutOfSearchExportAndRestart() throws {
+        var retention = TranscriptHistoryRetention(enabled: true)
+        let stalePermit = retention.permit
+        let start = ContinuousClock.now
+        retention.setEnabled(false)
+        let temporary = "Temporary only 🌐 e\u{301}"
+        let entry = TranscriptHistoryItem(text: "Public final", composeOriginalText: "Original request")
+        var archive = TranscriptHistoryArchive(items: [])
+        archive.upsert(entry)
+        let saved = try #require(archive.data)
+        let savedWhileOff = retention.route(temporary, permit: stalePermit, now: start)
+        #expect(!savedWhileOff)
+        let id = try #require(retention.temporary?.id)
+        #expect(retention.words(for: id, now: start + .seconds(119))?.utf8.elementsEqual(temporary.utf8) == true)
+        #expect(retention.words(for: id, now: start + .seconds(120)) == nil)
+        retention.setEnabled(true)
+        let savedWithStalePermit = retention.route(temporary, permit: stalePermit, now: start + .seconds(121))
+        #expect(!savedWithStalePermit)
+        let restored = TranscriptHistoryArchive(data: saved)
+        let lookup = TranscriptHistorySearch(text: "Temporary", scope: .all, revision: UUID())
+        #expect(try lookup.find(in: restored.items).isEmpty)
+        let export = TranscriptHistoryMarkdownFormatter.markdown(for: restored.items, includeOriginals: true)
+        #expect(!export.contains(temporary) && export.contains(entry.text))
+        let reopened = TranscriptHistoryRetention(enabled: false)
+        #expect(reopened.temporary == nil && reopened.words(for: id) == nil)
+        #expect(restored.items == [entry])
+    }
+
+    @Test
     func keepsTheCompleteArchiveAndExpandsThePreviewToOneHundredItems() {
         let existing = (0..<225).map {
             TranscriptHistoryItem(text: "Dictation \($0)")

@@ -599,3 +599,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **006, 118.** The original suites exercised startup and foreground operations mostly in isolation.
 
 [Paused enumeration and a blocked recording directory](cadence-verification.md#item-006) exposed the exact lock and microphone ownership boundaries. All three mutation orders and 16 audio pairings passed. Failed and delayed writes also received explicit checks.
+
+## Review 88
+
+**012, 031, 097, 111.** A save panel could outlive a filter change or a successful retry. The original byte comparison also left simultaneous cooperating writers a window to overwrite one another.
+
+[History and signed restart checks](cadence-verification.md#item-012) now cover delayed visibility, refused deletion, versioned export and a stale cloud replacement during local selection. The installer and normal defaults were untouched.

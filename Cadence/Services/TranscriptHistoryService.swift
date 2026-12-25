@@ -180,6 +180,76 @@ struct HistorySpellingPreview {
     }
 }
 
+/// Serialize the read/compare/write window across cooperating Cadence processes.
+/// The lock contains no history. Never block a keystroke behind another writer.
+enum TranscriptHistoryCommit {
+    enum Result: Equatable { case saved, conflict, busy, unconfirmed }
+
+    static var directory: URL? {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)
+            .first?.appendingPathComponent("Cadence", isDirectory: true)
+    }
+
+    static func save(_ data: Data, replacing baseline: Data?, in folder: URL? = directory,
+                     read: () -> Any?, write: (Data) -> Void) -> Result {
+        guard let folder else { return .busy }
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true,
+                                                    attributes: [.posixPermissions: 0o700])
+        } catch { return .busy }
+        var parent = stat()
+        guard lstat(folder.path, &parent) == 0, parent.st_mode & S_IFMT == S_IFDIR,
+              parent.st_uid == getuid() else { return .busy }
+        let path = folder.appendingPathComponent(".history-write.lock").path
+        let fd = Darwin.open(path, O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard fd >= 0 else { return .busy }
+        defer { Darwin.close(fd) }
+        var opened = stat(), named = stat()
+        guard flock(fd, LOCK_EX | LOCK_NB) == 0,
+              fstat(fd, &opened) == 0, opened.st_mode & S_IFMT == S_IFREG,
+              opened.st_uid == getuid(), opened.st_nlink == 1, lstat(path, &named) == 0,
+              opened.st_dev == named.st_dev, opened.st_ino == named.st_ino else { return .busy }
+        defer { flock(fd, LOCK_UN) }
+
+        let current = read()
+        // A delayed readback can make the intended write visible on retry.
+        if current as? Data == data { return .saved }
+        guard (current == nil || current is Data), (current as? Data) == baseline else { return .conflict }
+        write(data)
+        return read() as? Data == data ? .saved : .unconfirmed
+    }
+}
+
+/// Keep the exact saved and in-memory selection across the modal save panel.
+/// An unsaved retry may change membership without changing a single word.
+struct TranscriptHistoryExport {
+    let entries: [TranscriptHistoryItem]
+    private let revision: UUID
+    private let unsaved: Set<UUID>
+    private let stored: Data?
+    private let includeOriginals: Bool
+
+    init?(history: [TranscriptHistoryItem], ids: Set<UUID>?, revision: UUID, unsaved: Set<UUID>,
+          stored: Data?, includeOriginals: Bool) {
+        let selected = ids.map { wanted in history.filter { wanted.contains($0.id) } } ?? history
+        guard !selected.isEmpty, Set(selected.map(\.id)).count == selected.count,
+              ids == nil || ids?.count == selected.count else { return nil }
+        self.entries = selected
+        self.revision = revision
+        self.unsaved = unsaved
+        self.stored = stored
+        self.includeOriginals = includeOriginals
+    }
+
+    func markdown(ifRevision current: UUID, unsaved currentUnsaved: Set<UUID>, stored currentStored: Data?,
+                  selectionIsCurrent: Bool) -> String? {
+        guard selectionIsCurrent, current == revision, unsaved == currentUnsaved, stored == currentStored else {
+            return nil
+        }
+        return TranscriptHistoryMarkdownFormatter.markdown(for: entries, includeOriginals: includeOriginals)
+    }
+}
+
 /// Keeps the existing JSON array format. Only bytes from a successfully
 /// decoded array or our own encoder can become the unchanged suffix.
 struct TranscriptHistoryArchive {
@@ -485,6 +555,20 @@ struct TranscriptHistorySearch: Hashable, Sendable {
     var unsavedIDs: Set<UUID> = []
 
     var isActive: Bool { !text.isEmpty || scope != .all }
+
+    /// Only the active query may publish a snapshot, even if the worker
+    /// completed just before cancellation or the filter changed in place.
+    @MainActor
+    func currentMatches(in history: [TranscriptHistoryItem],
+                        current: @MainActor () -> Self) async -> [Match]? {
+        guard !Task.isCancelled, self == current() else { return nil }
+        let work = Task.detached(priority: .userInitiated) { try self.find(in: history) }
+        let result = await withTaskCancellationHandler {
+            try? await work.value
+        } onCancel: { work.cancel() }
+        guard !Task.isCancelled, self == current() else { return nil }
+        return result
+    }
 
     func find(in history: [TranscriptHistoryItem]) throws -> [Match] {
         var results = [Match]()

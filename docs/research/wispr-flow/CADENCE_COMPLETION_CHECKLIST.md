@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**144 of 254 checked. 110 remain open.** Of the original 169, 59 now have direct evidence for the stated criterion.
+**148 of 254 checked. 106 remain open.** Of the original 169, 63 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 48 | 19 | 0 | **67** |
+| Product behavior | 44 | 19 | 0 | **63** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 51 | 38 | 21 | **110** |
+| **Total** | 47 | 38 | 21 | **106** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -234,6 +234,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **006, 118** — [Startup and audio checks](../../cadence-verification.md#item-006) exercised three queued provider operations and every audio owner pairing, including unusable meeting storage.
 
+- **012, 031, 097, 111** — [History and restart](../../cadence-verification.md#item-012) checked competing writes, stale export panels and private copy. Two signed processes retained the local choice and only the intended history.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -322,7 +324,7 @@ The six source and project commits above follow the published five. Full feature
 - [x] `54474210` and `5ce3d639` — Retire paused drafts on confirmed Forget all, distinguish deletion from reopening, and keep removal available in Privacy when Compose is disabled.
 - [x] Reconcile the historical U1–U18 roadmap with [current entry points and gaps](../../compose-current-status.md#current-source-and-remaining-roadmap-gaps). Installed behavior remains unverified.
 - [ ] <a name="task-011"></a>**[011 · Implemented but unverified](../../cadence-source-audit.md#item-011)** · product — Once authorized, exercise a standalone command with a populated clipboard, a nonempty selection, an unavailable field and a changed shortcut. Revoke Return and re-enable it during recording. Change field security while cursor progress is pending. Compare exact Unicode bytes and real modifier behavior in the original editor.
-- [ ] <a name="task-012"></a>**[012 · Implemented but unverified](../../cadence-source-audit.md#item-012)** · product — With disposable archives, cover unknown fields, duplicate IDs, external edits, failed writes, interrupted deletion and concurrent writers. Compare unsaved and filtered exports to the selected IDs, including original-only matches. Confirm stale save panels refuse to export.
+- [x] <a name="task-012"></a>**[012 · Verified](../../cadence-verification.md#item-012)** · product — With disposable archives, cover unknown fields, duplicate IDs, external edits, failed writes, interrupted deletion and concurrent writers. Compare unsaved and filtered exports to the selected IDs, including original-only matches. Confirm stale save panels refuse to export.
 - [ ] <a name="task-013"></a>**[013 · Implemented but unverified](../../cadence-source-audit.md#item-013)** · product — On a disposable store, deny key access, interrupt maintenance and fail reopening after a committed deletion. Check the paused draft disappears, retry provisions nothing and Privacy removal works with Compose off.
 
 These six source commits follow the published seven. The 13-of-18 desktop result and separate partial TextEdit delivery are still unresolved. No new runtime evidence accompanies these changes.
@@ -399,7 +401,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Keep transcript and meeting content inside literal Markdown blocks. Select delimiters from the actual text, including embedded code fences (`63cb9a74`).
 - [x] Add an Unsaved filter and explicit retry of the current eligible archive. Preserve outside edits and offer export when saving is unavailable (`dc8f035e`).
 - [x] Recheck microphone permission after startup. Cancel ending capture on source loss, leaving the review, sleep and user switching. Keep take-specific controls outside scrolling content and expose recording activity in the native menu (`7abadafc`, `a27d010d`, `fa2b7724`).
-- [ ] <a name="task-031"></a>**[031 · Implemented but unverified](../../cadence-source-audit.md#item-031)** · product — After authorization, inspect original-only matches, stale searches, unsaved filters, partial archives, competing writes and delayed readback. Reopen after retry and compare stored entries. Confirm no temporary result reaches search or export.
+- [x] <a name="task-031"></a>**[031 · Verified](../../cadence-verification.md#item-031)** · product — After authorization, inspect original-only matches, stale searches, unsaved filters, partial archives, competing writes and delayed readback. Reopen after retry and compare stored entries. Confirm no temporary result reaches search or export.
 - [ ] <a name="task-032"></a>**[032 · Implemented but unverified](../../cadence-source-audit.md#item-032)** · product — Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
 - [ ] <a name="task-033"></a>**[033 · Implemented but unverified](../../cadence-source-audit.md#item-033)** · product — Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
 
@@ -529,7 +531,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-094"></a>**[094 · Verified](../../cadence-verification.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
 - [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
-- [ ] <a name="task-097"></a>**[097 · Implemented but unverified](../../cadence-source-audit.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
+- [x] <a name="task-097"></a>**[097 · Verified](../../cadence-verification.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
 - [ ] <a name="task-098"></a>**[098 · Not started](../../cadence-source-audit.md#item-098)** · evidence — Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.
 - [x] <a name="task-099"></a>**[099 · Verified](../../cadence-verification.md#item-099)** · evidence — Replay known failures using `scripts/replay_scribe_evaluation.sh`. Verify nonzero suite and case counts, hosted `TEST_RUNNER_` variables where applicable, and actual `requests.json` IDs and exact bytes.
 - [ ] <a name="task-100"></a>**[100 · Partially implemented](../../cadence-source-audit.md#item-100)** · evidence — Keep original outputs and grades. Have independent reviewers score blind usefulness, meaning, editing burden, refusals, retries and fallbacks. Report exposed regressions separately.
@@ -547,7 +549,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-108"></a>**[108 · Partially implemented](../../cadence-source-audit.md#item-108)** · product — Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
 - [x] <a name="task-109"></a>**[109 · Verified](../../cadence-verification.md#item-109)** · product — Demonstrate an original multi-version workflow such as keeping prior figures while shortening the opening. Show the exact changes and handle ambiguous references without guessing.
 - [ ] <a name="task-110"></a>**[110 · Not started](../../cadence-source-audit.md#item-110)** · evidence — Compare the multi-version workflow with manual editing on time, corrections and user trust. Retain it only if it improves the task.
-- [ ] <a name="task-111"></a>**[111 · Implemented but unverified](../../cadence-source-audit.md#item-111)** · product — Check history disabled, temporary expiry, search, copy, export, deletion and restart. Verify that sensitive source text and hidden versions stay out of disallowed storage.
+- [x] <a name="task-111"></a>**[111 · Verified](../../cadence-verification.md#item-111)** · product — Check history disabled, temporary expiry, search, copy, export, deletion and restart. Verify that sensitive source text and hidden versions stay out of disallowed storage.
 
 ## 7 · Meetings and platform behavior
 

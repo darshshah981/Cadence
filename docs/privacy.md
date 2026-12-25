@@ -178,11 +178,11 @@ This setting controls the history archive. It does not clear an editor or system
 
 ## When History cannot save
 
-If Cadence finds unfamiliar entry fields, duplicate identifiers or unreadable data, it leaves the original archive alone. New eligible results are available in memory until quit. If another session changes the stored archive, Cadence refuses a stale overwrite. A readback check cannot guarantee durability or exclude a simultaneous write from another process.
+If Cadence finds unfamiliar entry fields, duplicate identifiers or unreadable data, it leaves the original archive alone. New eligible results are available in memory until quit. If another session changes the stored archive, Cadence refuses a stale overwrite. Cadence uses a nonblocking lock file containing no history while comparing, writing and reading back the archive. If another Cadence writer holds it, the update stays unsaved and available for retry. A readback cannot guarantee disk durability or prevent edits by other software.
 
 The **Unsaved** filter shows entries whose last update could not be confirmed. With saving enabled and the archive readable, **Retry saving all unsaved entries** checks the displayed revision and retries the complete eligible archive, including separate Compose originals. Search filters have no effect on saving. A conflicting archive is left alone.
 
-**Export unsaved results** includes entries whose updates could not be confirmed, independent of any search. **Export matching results** includes every match in the current search or filter, even when only the original dictation matched. Both export final results without a separate original. The final text itself can contain sensitive words. Choose a private destination. Temporary results from recordings with History off are excluded.
+**Export unsaved results** includes entries whose updates could not be confirmed, independent of any search. **Export matching results** includes every match in the current search or filter, even when only the original dictation matched. Both export final results without a separate original. If the selected filter, unsaved set, archive revision or saved history bytes change while the panel is open, Cadence asks you to review the entries again. The final text itself can contain sensitive words. Choose a private destination. Temporary results from recordings with History off are excluded.
 
 ## Withdrawing access after rollback
 
@@ -400,7 +400,11 @@ to draft the intended message. These directions are part of the same processed
 dictation already disclosed below. This adds no screen reading, selected-text
 capture, cross-session memory, or new provider input category.
 
-Cadence does not choose or contact a cloud provider until you complete guided setup. Setup first identifies the recipient and shows the data-use disclosure. Cadence creates a setup-only consent receipt only after you affirm that disclosure; a recipient change, provider switch, or setup dismissal clears it. A network request begins only after you choose **Connect and validate**. The first request is a synthetic compatibility check containing only:
+Opening setup, choosing a provider and reviewing its data use make no provider requests. Cadence creates a setup-only consent receipt after you accept the disclosure. Changing the recipient, switching providers or dismissing setup clears it.
+
+For OpenAI Direct and OpenRouter, **Search models** uses the key you entered to fetch the provider’s catalog. Cadence filters it on this Mac. OpenRouter also checks which routes qualify for zero data retention. Connecting checks the selected model again, so discovery can precede the compatibility check. DeepSeek and Advanced skip catalog discovery.
+
+**Connect and validate** sends a compatibility request to the chosen provider using its model and required generation controls. Its only messages are the following.
 
 - System: `Return only OK.`
 - User: `Cadence provider compatibility check.`
@@ -409,7 +413,7 @@ After successful validation, a Compose generation request may contain only:
 
 - Cadence's fixed writing instructions.
 - Text dictated for the current Compose action, transcribed locally.
-- The compiled behavior for the current writing environment.
+- The compiled behavior for the current writing environment, including any normalized Custom guidance you chose.
 - Exact literals identified locally in the current request.
 - The configured model and minimum generation controls.
 

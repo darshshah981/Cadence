@@ -3204,14 +3204,18 @@ final class AppModel: ObservableObject {
     }
 
     func exportTranscriptHistory(includeOriginals: Bool, limitingTo ids: Set<UUID>? = nil,
-                                 expectedRevision: UUID? = nil) {
+                                 expectedRevision: UUID? = nil, whileCurrent: @MainActor () -> Bool = { true }) {
         let revision = transcriptHistoryRevision
-        guard expectedRevision == nil || revision == expectedRevision else {
+        guard whileCurrent(), expectedRevision == nil || revision == expectedRevision else {
             lastError = "History changed. Review the current entries and export again."
             return
         }
-        let entries = ids.map { selected in transcriptHistory.filter { selected.contains($0.id) } } ?? transcriptHistory
-        guard !entries.isEmpty, ids == nil || ids?.count == entries.count else { return }
+        let key = PreferenceKey.transcriptHistory
+        guard let export = TranscriptHistoryExport(
+            history: transcriptHistory, ids: ids, revision: revision, unsaved: unsavedHistoryIDs,
+            stored: defaults.data(forKey: key), includeOriginals: includeOriginals
+        ) else { return }
+        let entries = export.entries
 
         let panel = NSSavePanel()
         if let markdownType = UTType(filenameExtension: "md") {
@@ -3226,13 +3230,15 @@ final class AppModel: ObservableObject {
 
         guard panel.runModal() == .OK, let url = panel.url else { return }
 
-        guard revision == transcriptHistoryRevision else {
+        guard let markdown = export.markdown(
+            ifRevision: transcriptHistoryRevision, unsaved: unsavedHistoryIDs,
+            stored: defaults.data(forKey: key), selectionIsCurrent: whileCurrent()
+        ) else {
             lastError = "History changed while the save panel was open. Review the current entries and export again."
             return
         }
         do {
-            try TranscriptHistoryMarkdownFormatter.markdown(for: entries, includeOriginals: includeOriginals)
-                .write(to: url, atomically: true, encoding: .utf8)
+            try markdown.write(to: url, atomically: true, encoding: .utf8)
             lastError = nil
         } catch {
             lastError = "Cadence could not save your dictation history."
@@ -7353,32 +7359,27 @@ final class AppModel: ObservableObject {
         if !writeTranscriptHistory(data) { unsavedHistoryIDs.insert(id) }
     }
 
-    // Compare against the original bytes, including padding and older
-    // encodings. UserDefaults offers no cross-process atomic compare and swap.
     private func writeTranscriptHistory(_ data: Data) -> Bool {
         let key = PreferenceKey.transcriptHistory
-        let stored = defaults.object(forKey: key)
-        // A prior write may have become visible after its readback failed.
-        // Adopt an exact match without rewriting or merging another archive.
-        if let current = stored as? Data, current == data {
-            historyStorageBaseline = current
-            unsavedHistoryIDs.removeAll()
-            historyWriteWarning = nil
+        let result = TranscriptHistoryCommit.save(
+            data, replacing: historyStorageBaseline,
+            read: { defaults.object(forKey: key) },
+            write: { defaults.set($0, forKey: key) }
+        )
+        switch result {
+        case .saved:
+            historyStorageBaseline = data
+            if !unsavedHistoryIDs.isEmpty { unsavedHistoryIDs.removeAll() }
+            if historyWriteWarning != nil { historyWriteWarning = nil }
             return true
-        }
-        guard (stored == nil || stored is Data), (stored as? Data) == historyStorageBaseline else {
+        case .conflict:
             historyWriteWarning = "Saved history changed outside this session. Saving is paused to protect those changes. Export new entries before reopening Cadence."
-            return false
-        }
-        defaults.set(data, forKey: key)
-        guard defaults.data(forKey: key) == data else {
+        case .busy:
+            historyWriteWarning = "Cadence couldn’t lock history for writing. Retry saving or export your unsaved entries before quitting."
+        case .unconfirmed:
             historyWriteWarning = "Cadence couldn’t confirm the history update. Export new entries before quitting."
-            return false
         }
-        historyStorageBaseline = data
-        if !unsavedHistoryIDs.isEmpty { unsavedHistoryIDs.removeAll() }
-        if historyWriteWarning != nil { historyWriteWarning = nil }
-        return true
+        return false
     }
 
     private static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {

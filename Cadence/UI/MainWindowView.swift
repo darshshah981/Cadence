@@ -1416,7 +1416,7 @@ private struct StenoSpeechHistoryContent: View {
                 }
                 Button("Export unsaved results (\(unsaved.count))…") {
                     appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: unsaved,
-                                                     expectedRevision: request.revision)
+                                                     expectedRevision: request.revision) { appModel.unsavedHistoryIDs == unsaved }
                 }
                 .help("Saves only unsaved entries, without separate Compose originals. Search filters do not apply.")
             }
@@ -1513,7 +1513,7 @@ private struct StenoSpeechHistoryContent: View {
                         Button("Export matching results (\(matches.count))…") {
                             guard completed == request, request == search else { return }
                             appModel.exportTranscriptHistory(includeOriginals: false, limitingTo: Set(matches.map(\.id)),
-                                                             expectedRevision: request.revision)
+                                                             expectedRevision: request.revision) { completed == request && request == search }
                         }
                         .help(request.includesOriginals
                               ? "Exports results even when only the original matched. Separate originals are excluded."
@@ -1523,12 +1523,12 @@ private struct StenoSpeechHistoryContent: View {
                         Menu("Export history") {
                             Button("Results only…") {
                                 guard request == search else { return }
-                                appModel.exportTranscriptHistory(includeOriginals: false, expectedRevision: request.revision)
+                                appModel.exportTranscriptHistory(includeOriginals: false, expectedRevision: request.revision) { request == search }
                             }
                             if request.includesOriginals {
                                 Button("Include original Compose dictation…") {
                                     guard request == search else { return }
-                                    appModel.exportTranscriptHistory(includeOriginals: true, expectedRevision: request.revision)
+                                    appModel.exportTranscriptHistory(includeOriginals: true, expectedRevision: request.revision) { request == search }
                                 }
                             }
                         }
@@ -1552,12 +1552,8 @@ private struct StenoSpeechHistoryContent: View {
             guard request.isActive else { return }
             if !request.text.isEmpty { try? await Task.sleep(for: .milliseconds(150)) }
             guard !Task.isCancelled, request == search else { return }
-            let history = appModel.transcriptHistory
-            let work = Task.detached(priority: .userInitiated) { try request.find(in: history) }
-            let result = await withTaskCancellationHandler {
-                try? await work.value
-            } onCancel: { work.cancel() }
-            guard let result, !Task.isCancelled, request == search else { return }
+            guard let result = await request.currentMatches(in: appModel.transcriptHistory, current: { search }),
+                  !Task.isCancelled, request == search else { return }
             matches = result
             completed = request
         }

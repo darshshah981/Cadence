@@ -122,7 +122,10 @@ def main():
             require((summary["result"], summary["totalTestCount"], summary["passedTests"],
                      summary["failedTests"], summary["skippedTests"]) == ("Passed", 1, 1, 0, 0),
                     f"{phase} must have exactly one passing test and no skips")
-            require(f"Test {TEST} passed" in log.read_text(), f"{phase} ran the wrong test")
+            contents = log.read_text()
+            require(f"Test {TEST} passed" in contents, f"{phase} ran the wrong test")
+            require(f"Signed product checks {phase} passed." in contents,
+                    f"{phase} did not finish offline provider and History checks")
             pid = int((fixture / f"{phase}.pid").read_text())
             require(pid not in pids, "Expected a fresh Cadence process")
             wait_for_exit(pid)
