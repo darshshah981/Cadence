@@ -1,6 +1,6 @@
 # Cadence Completion Checklist
 
-**Implementation active on main · Verification paused**
+**Local main · One unsigned Debug build completed · Further verification paused**
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
@@ -11,16 +11,20 @@ The original audit covers revision 8d0272f4. The next implementation pass starte
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 83 | 32 | 0 | **115** |
-| Evidence, review and release | 6 | 23 | 25 | **54** |
-| **Total** | 89 | 55 | 25 | **169** |
+| Evidence, review and release | 6 | 24 | 24 | **54** |
+| **Total** | 89 | 56 | 24 | **169** |
 
-All [33 original partial product items](../../cadence-source-audit.md#partial-product-work) received source work or a way to collect missing evidence. [112](#task-112) moved to implemented but unverified because meeting pause and resume now have product controls and a recording lifecycle. **32 product items remain partial.** Several describe the same unresolved editor writes. The other major gaps include preserving meaning across varied drafts, finding safe speech boundaries, independent permissions, speaker attribution, recovery and application certification. The [25 not-started items](../../cadence-source-audit.md#not-started) are current-candidate studies, evidence or decisions. Every product row has at least one relevant implementation. Several combine that work with capabilities still missing.
+**Of the 169 open checks, 89 have an implementation awaiting verification, 56 are partial, and 24 have not started. None of these 169 has met its full acceptance criterion.** Grouping the last two unfinished categories gives 80 rows. They cover 32 product gaps and 48 evidence, review or release tasks. The 24 unstarted rows all concern evidence or decisions. The categories describe checklist rows, which can overlap.
+
+The [original audit](../../cadence-source-audit.md#partial-product-work) found 33 partial product rows. [112](#task-112) moved to implemented but unverified when meeting pause and resume gained controls and a recording lifecycle. All [32 remaining product rows](../../cadence-product-ledger.md) have since received source review. Several share the same unresolved desktop failures.
+
+[040](#task-040) moved from not started to partial after the [single build](../../cadence-development-evidence.md#single-headless-build). Xcode compiled and linked the arm64 Debug app and its unit-test bundle at `25810531`. No test cases ran. Later changes have source review only. This is the only classification change from that pass.
 
 - **[Implemented but unverified](../../cadence-source-audit.md#implemented-but-unverified)** means the product path or requested verification tool is present. The required observation is still missing.
 - **[Partially implemented](../../cadence-source-audit.md#partially-implemented)** means a specific part is missing, a failure is unresolved, or only part of a requested review or measurement exists.
 - **[Not started](../../cadence-source-audit.md#not-started)** means no work product for that specific candidate run, study or decision was found in the repository. Older trials and general tooling do not count as starting a new study.
 
-[Browse the audit by status and section](../../cadence-source-audit.md). The follow-up log has 33 open checks that overlap the 136 open items in sections 1–12. Historical checkpoints are 15 of 15 checked. Counts describe checklist rows, not unique features, hours remaining or release readiness. No acceptance result changed during this source-only review.
+[Browse the audit by status and section](../../cadence-source-audit.md). The follow-up log has 33 open checks that overlap the 136 open items in sections 1–12. Historical checkpoints are 15 of 15 checked. Counts track checklist rows. They cannot estimate effort, feature coverage or release readiness.
 
 ## Product follow-up after the audit
 
@@ -170,7 +174,7 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
 
-**Current instruction from Darsh** — Do not run tests, benchmarks, builds or desktop automation, or launch applications, until explicitly authorized. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
+**Verification is paused again.** Darsh authorized one pass, used for the unsigned Debug build at `25810531`. Do not run another build, tests, benchmarks, desktop automation or applications without new authorization. Do not launch editors, take focus, send keystrokes, touch the clipboard or run desktop automation on the occupied Mac. The commands below describe future work.
 
 Start with the [development prompt](README.md) and its three reports, then read the [development evidence](../../cadence-development-evidence.md) and the open items below. The [product follow-up](#product-follow-up-after-the-audit) records changes since the audit. Prioritize independent editor evidence once authorized. The last recorded desktop run passed 13 of 18 cases. See [the unresolved delivery failures](../../../tools/ComposeHeadless/README.md) before planning live verification. Use the implementation log below to continue the source review.
 
@@ -204,7 +208,7 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 
 **Product decision** — Keep the existing model defaults and preview gates. The [paired memory probe](../../../tools/ComposeDocumentMemoryProbe/README.md) recorded a refusal on the forced retry of a tentative pilot and a wrong speaker role on both monthly-limit drafts. The retry instruction subsequently changed. Keep these exposed examples as regressions. Independently author and freeze unseen cases before changing prompts or selecting a model. Capture the actual request and route for each arm when authorized.
 
-**Release decision** — Hold. No integrated build or signed result covers this source. The known editor failures remain open. No installation, notarization or distribution is implied by publication of source.
+**Release remains on hold.** The single Debug pass covers only the source through `25810531`. No signed result covers this candidate. The known editor failures remain open. No installation, notarization or distribution is implied by publication of source.
 
 ### Source work after the seven-commit handoff
 
@@ -387,7 +391,7 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 - [ ] <a name="task-037"></a>**[037 · Partially implemented](../../cadence-source-audit.md#item-037)** · evidence — Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
 - [ ] <a name="task-038"></a>**[038 · Partially implemented](../../cadence-source-audit.md#item-038)** · product — Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
 - [ ] <a name="task-039"></a>**[039 · Implemented but unverified](../../cadence-source-audit.md#item-039)** · evidence — Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
-- [ ] <a name="task-040"></a>**[040 · Not started](../../cadence-source-audit.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings.
+- [ ] <a name="task-040"></a>**[040 · Partially implemented](../../cadence-source-audit.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
 - [ ] <a name="task-041"></a>**[041 · Not started](../../cadence-source-audit.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
 - [ ] <a name="task-042"></a>**[042 · Partially implemented](../../cadence-source-audit.md#item-042)** · evidence — Review the integrated changes on `main`, disclose failures and exclusions, and attach sanitized evidence.
 - [ ] <a name="task-043"></a>**[043 · Partially implemented](../../cadence-source-audit.md#item-043)** · evidence — Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.

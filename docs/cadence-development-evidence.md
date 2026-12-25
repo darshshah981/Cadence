@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `bf22fd41` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The pass from `7275897f` includes one unsigned arm64 Debug build at `25810531` and no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -87,8 +87,35 @@ Development resumed on main at `1a60cbe4`. The candidate through `bf22fd41` has 
 | `e0c50b94` | Retire keyboard sessions and Carbon registrations when the review changes. | Queue Copy, Escape and Return across successive drafts and a transition into failure. |
 | `d9d5342f` | Failed copy and uncertain delivery keep Compose open during outside clicks. | Check actual pasteboard contents, late clicks, message visibility and draft retention. |
 | `bf22fd41` | Visible notch actions check the rendered revision. | Compare queued and current actions across Undo, duplicate text and a replacement request. |
+| `07519595`, `7be7c3a1`, `2ba4b57a` | Keep the original editor pin, show uncertain delivery and retain version-specific recovery. | Observe foreground, exact text and safe recovery over real interruptions. |
+| `927ee088`, `08f42f67` | Use a consistent meeting citation, rank the displayed passage and interrupt obsolete searches. | Compare speakers, dates, amounts, conditions, latency and freshness with the source. |
+| `4219d859`, `0218b51e`, `ef5a8165` | Share draft review, preserve tentative plans and separate approvals from completed commitments. | Compare first attempt, forced retry and user repair. Repeat on unseen examples. |
+| `905a60f5`, `cb77b436` | Preserve quotation and action boundaries in coding requests. Bind Slack destinations and links to supplied material. | Measure false positives and missed claims. Inspect formatting and recipient safety in Slack. |
+| `a772d31c`, `1db5b844` | Keep field identifiers process-local, revalidate authorizations and count field hint bytes separately. | Check each permission, real host stability and spelling comparisons. No signed Claude Code signature is certified. |
+| `1b185a10`, `42cdd30c`, `2cf59b46` | Isolate capture owners, time live drawing and prevent preview reuse from counting as a second vote. | Observe device loss, first visible waveform, full-input decoding and late corrections. |
+| `bbf9232c`, `91399d86` | Tie note and encrypted fact mutations to the reviewed files. Preserve unfamiliar records. | Rehearse interrupted writes, backup, concurrent changes and downgrade with disposable data. |
+| `bbf57453`, `2434395d` | Separate Calendar transport and errors from provider content. Remove continuous frame logging. | Inspect actual caches, sign-out, diagnostics and performance. |
+| `5964a109`, `25810531` | Give tray and History copies independent feedback and recovery choices. | Check the clipboard, menu, keyboard access and announcements with competing writes. |
+| `ce40ad03`, `6b6aaf76` | Hide meeting titles by default, retire late reminders and focus safe Compose inspector actions. | After the build. Compile, observe withdrawal on sign-out and check keyboard and VoiceOver behavior. |
 
-The [32-item ledger](cadence-product-ledger.md) distinguishes source changes from observations that still need authorization. None of these revisions was built or run in this review.
+### Single headless build
+
+On 2026-12-25 one authorized `xcodebuild build-for-testing` invocation returned **exit 0** for `258105316ab86d61a72bc10cb8c28a7eafc7e0c5`. The worktree was clean when compilation began. The output included the Debug executable, its linked debug library, the `CadenceTests.xctest` executable and the arm64 test-run manifest. No test process or application was launched. The [32-item ledger](cadence-product-ledger.md) identifies what remains unobserved.
+
+| Setting | Recorded value |
+| --- | --- |
+| Host and toolchain | macOS 26.6.2 (25G83), Xcode 27.3 (27C47), macOS 27.3 SDK |
+| Project | Tracked `Cadence.xcodeproj`, scheme `Cadence`, configuration Debug, macOS arm64, three jobs |
+| Isolation | Fresh temporary DerivedData, nine matching cached dependencies, automatic package resolution and package updates disabled |
+| Overrides | `CODE_SIGNING_ALLOWED=NO`, `ONLY_ACTIVE_ARCH=YES`, `COMPILER_INDEX_STORE_ENABLE=NO` |
+| Excluded | Release, Intel, signing, installation, launch, tests, benchmarks, live providers, microphone, clipboard and desktop automation |
+
+The quiet log printed nine contradictory “failed with exit code 0” messages alongside warnings. Both executable products linked and the command returned zero. This was a successful compilation with warnings. It establishes no runtime behavior. The log contained warnings at 20 distinct Swift file locations, including repeated diagnostics from generated test macros.
+
+- The Calendar notification callback and three older SwiftUI change observers prompted reviews [38](cadence-product-ledger.md#review-38) and [39](cadence-product-ledger.md#review-39). Their corrections followed the build.
+- The remaining warnings concerned legacy Compose intent compatibility, Foundation Models option naming, noninteractive Keychain access, a deprecated test-only activation option, weak test references, actor isolation, ignored validator outputs and an optional waveform observation. Keep noninteractive key access and existing model behavior intact when planning compatibility changes.
+
+[040](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-040) has partial evidence. [001](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-001), [041](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-041) and [151](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-151) remain open. Further verification requires separate authorization. The compiler did not evaluate standalone probes or the desktop runner.
 
 ### Document identity review
 
