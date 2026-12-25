@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**124 of 254 checked. 130 remain open.** Of the original 169, 39 now have direct evidence for the stated criterion.
+**127 of 254 checked. 127 remain open.** Of the original 169, 42 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 64 | 23 | 0 | **87** |
+| Product behavior | 61 | 23 | 0 | **84** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 67 | 42 | 21 | **130** |
+| **Total** | 64 | 42 | 21 | **127** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -213,6 +213,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **054** — The [visible submenu and spoken recovery checks](../../cadence-verification.md#item-054) both passed on signed development code at `a38eb446` with fresh document pairs and separate processes.
 
 - **071** — A [private system pasteboard](../../cadence-verification.md#item-071) preserved the newer text, binary format and ownership count on two intervening writes. The final targeted run had 109 passes across all three named suites.
+
+- **061, 082, 086** — [Signed offline speech checks](../../cadence-verification.md#item-061) passed on `0e5763a1`. The first Core ML compilation took 35.66 seconds. A separate process took 1.13 seconds to prepare. Review kept the original words and accepted each approved ending at most once. Performance thresholds remain separate.
 
 ## Astra handoff
 
@@ -461,7 +463,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-058"></a>**[058 · Verified](../../cadence-verification.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
 - [ ] <a name="task-059"></a>**[059 · Implemented but unverified](../../cadence-source-audit.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
 - [x] <a name="task-060"></a>**[060 · Verified](../../cadence-verification.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
-- [ ] <a name="task-061"></a>**[061 · Implemented but unverified](../../cadence-source-audit.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
+- [x] <a name="task-061"></a>**[061 · Verified](../../cadence-verification.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
 - [ ] <a name="task-062"></a>**[062 · Partially implemented](../../cadence-source-audit.md#item-062)** · product — Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
 
 ## 3 · Fix real editor delivery — known failures
@@ -491,11 +493,11 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-079"></a>**[079 · Implemented but unverified](../../cadence-source-audit.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
 - [ ] <a name="task-080"></a>**[080 · Implemented but unverified](../../cadence-source-audit.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
 - [ ] <a name="task-081"></a>**[081 · Implemented but unverified](../../cadence-source-audit.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
-- [ ] <a name="task-082"></a>**[082 · Implemented but unverified](../../cadence-source-audit.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
+- [x] <a name="task-082"></a>**[082 · Verified](../../cadence-verification.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
 - [x] <a name="task-083"></a>**[083 · Verified](../../cadence-verification.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
 - [ ] <a name="task-084"></a>**[084 · Implemented but unverified](../../cadence-source-audit.md#item-084)** · product — Measure pause reuse in quiet speech, background noise, long pauses and mid-sentence corrections. Keep it opt-in until accuracy and speed both hold.
 - [ ] <a name="task-085"></a>**[085 · Implemented but unverified](../../cadence-source-audit.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
-- [ ] <a name="task-086"></a>**[086 · Implemented but unverified](../../cadence-source-audit.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
+- [x] <a name="task-086"></a>**[086 · Verified](../../cadence-verification.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
 - [ ] <a name="task-087"></a>**[087 · Implemented but unverified](../../cadence-source-audit.md#item-087)** · product — Check built-in, headset and noisy Bluetooth input, route changes, unplugging, sleep, wake, silence and permission withdrawal.
 - [ ] <a name="task-088"></a>**[088 · Not started](../../cadence-source-audit.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
 

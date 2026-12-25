@@ -6,17 +6,17 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 28 | 64 | 23 | 0 | 87 | 115 |
+| Product | 31 | 61 | 23 | 0 | 84 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 39 | 67 | 42 | 21 | 130 | 169 |
+| **All items** | 42 | 64 | 42 | 21 | 127 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (3 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
-- [044–062  Two-document workflow](#section-044) (16 of 19 verified)
+- [044–062  Two-document workflow](#section-044) (17 of 19 verified)
 - [063–076  Editor delivery](#section-063) (7 of 14 verified)
-- [077–088  Capture and offline use](#section-077) (1 of 12 verified)
+- [077–088  Capture and offline use](#section-077) (3 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (2 of 12 verified)
 - [101–111  Personalization](#section-101) (1 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (1 of 8 verified)
@@ -103,7 +103,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [058](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-058) | [File identity changes](cadence-source-audit.md#item-058) | Product | [Verified](cadence-verification.md#item-058) | Read access is now required. File changes in the same window blocked the stale draft and kept its facts out of the next request. | — |
 | [059](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-059) | [Revocation across the draft lifecycle](cadence-source-audit.md#item-059) | Product | [Implemented but unverified](cadence-source-audit.md#item-059) | Expiry and revocation guards exist for saved sources and review. Cancellation tests cover selected transitions. | Withdraw access during generation, refinement, copy and insertion. Recheck the displayed versions after sleep and clock changes. |
 | [060](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-060) | [Paused-draft lifetime](cadence-source-audit.md#item-060) | Product | [Verified](cadence-verification.md#item-060) | The two-minute ceiling, earlier 30-second fact deadline, immediate discard, wrong ID and consent withdrawal were exercised. | — |
-| [061](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-061) | [Offline use without memory](cadence-source-audit.md#item-061) | Product | [Implemented but unverified](cadence-source-audit.md#item-061) | Words-only speech passed in a network-restricted process with installed weights and no writing-provider calls. | Exercise regular dictation and review with memory off and missing speech or writing models. Check the fallback shown. |
+| [061](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-061) | [Offline use without memory](cadence-source-audit.md#item-061) | Product | [Verified](cadence-verification.md#item-061) | Offline Dictation and words-only review matched the speech. A missing speech model stopped startup. A simulated writer outage preserved the words. | — |
 | [062](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-062) | [Timeout and changed selection](cadence-source-audit.md#item-062) | Product | [Partially implemented](cadence-source-audit.md#item-062) | There are separate controls for stale responses, changed targets and clipboard ownership. | Combine a delayed result with a moved selection and an intervening copy. Confirm permitted original words remain recoverable. |
 
 <a name="section-063"></a>
@@ -136,11 +136,11 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Implemented but unverified](cadence-source-audit.md#item-079) | The menu, floating bar and notch project recording state for multiple capture modes. | Compare all three during dictation, Compose, refinement, meetings and a second ending take. |
 | [080](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-080) | [Cancel before recording starts](cadence-source-audit.md#item-080) | Product | [Implemented but unverified](cadence-source-audit.md#item-080) | Startup checks cancellation and request identity before opening audio. | Cancel in the signed app during permission, target, provider and model waits. Replay a stale cancel against a new take. |
 | [081](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-081) | [Audio before and after activation](cadence-source-audit.md#item-081) | Product | [Implemented but unverified](cadence-source-audit.md#item-081) | Meter and capture paths have separate state. Mic and system-audio smoke checks produced frames. | Trace the callback during idle-to-recording transitions. Confirm start order, no disk or UI work on the callback and timely display. |
-| [082](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-082) | [Cold and cached speech startup](cadence-source-audit.md#item-082) | Product | [Implemented but unverified](cadence-source-audit.md#item-082) | Installed Base English worked offline. The Debug service host no longer warms a speech model for unrelated tests. | Measure cold, cached and missing-weight starts under network observation. Confirm the app never switches providers. |
+| [082](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-082) | [Cold and cached speech startup](cadence-source-audit.md#item-082) | Product | [Verified](cadence-verification.md#item-082) | First preparation took 35.66 s with Core ML compilation, then 1.13 s in a fresh process. Reuse took 0.034 ms. Missing files stopped recording. | — |
 | [083](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-083) | [Final-tail recognition comparison](cadence-source-audit.md#item-083) | Product | [Verified](cadence-verification.md#item-083) | All 40 paired synthetic trials matched full decoding byte for byte, including repeated endings and the corrected day. | — |
 | [084](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-084) | [Pause reuse in noise](cadence-source-audit.md#item-084) | Product | [Implemented but unverified](cadence-source-audit.md#item-084) | Paired synthetic tail comparisons passed. The experiment remains opt-in. | Add background noise, long silences and mid-sentence corrections. Compare accuracy and time against full decoding. |
 | [085](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-085) | [Queue pressure and overflow](cadence-source-audit.md#item-085) | Product | [Implemented but unverified](cadence-source-audit.md#item-085) | Capture has bounded queues and incomplete-recording markers. A suspended-recognizer case exercised meter updates. | Force independent writer and recognizer overload. Check that the surviving audio is a continuous prefix and clearly marked. |
-| [086](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-086) | [Append a missing ending](cadence-source-audit.md#item-086) | Product | [Implemented but unverified](cadence-source-audit.md#item-086) | The ending recorder requires review and has a separate take identity. Voice command text has a regression case. | Exercise the complete append-once flow. Repeat the action after expiry and confirm the source and command state are unchanged. |
+| [086](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-086) | [Append a missing ending](cadence-source-audit.md#item-086) | Product | [Verified](cadence-verification.md#item-086) | The local recognizer kept “press enter” as text. One append succeeded. Repeated, stale and expired actions could not change either take. | — |
 | [087](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-087) | [Microphone routes and interruption](cadence-source-audit.md#item-087) | Product | [Implemented but unverified](cadence-source-audit.md#item-087) | One Mac produced real microphone and system-audio frames. A hardware matrix has not been completed. | Exercise built-in, headset and Bluetooth routes with noise, unplugging, sleep, silence and permission withdrawal. |
 | [088](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-088) | [Resource use under load](cadence-source-audit.md#item-088) | Evidence | [Not started](cadence-source-audit.md#item-088) | No sustained resource study is recorded. Unnecessary test-host speech warmup was removed. | Profile idle, warmup and meetings on one reference Mac. Log CPU, memory, energy, disk and microphone contention. |
 

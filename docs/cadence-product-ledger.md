@@ -539,3 +539,9 @@ Allowed the production reader and writer to accept a private pasteboard. The sec
 **061, 082, 086.** The ending editor combined a read and a separate discard. An old control could consume a newer recording. Ordinary offline transcription and missing-file startup also needed an end-to-end run with the local decoder.
 
 Bound Append, Discard and processing cancellation to the reviewed recording. An accepted ending is consumed once. The three targeted suites passed 110 tests without a skip. A new offline probe passed with generated speech, a private clipboard, an unavailable writer and a process-local denied model directory. Core ML preparation on the first run took 35.663 s. Keep that result distinct from warm reuse and recheck on a clean signed candidate.
+
+## Review 78
+
+**061, 082, 086.** The first local preparation took 35.66 s. A process sample showed Core ML compiling a program library. Measuring only a second preparation would hide that cost.
+
+A clean signed recheck at `0e5763a1` confirmed setup guidance and recording refusal with the cache inaccessible, ordinary local recognition and recovery when a test writing provider reported unavailable. A fresh process prepared in 1.13 s. An explicit ending remained text, appended once and could not consume the next take. See [offline evidence](cadence-verification.md#item-061) for exact timing and exclusions.
