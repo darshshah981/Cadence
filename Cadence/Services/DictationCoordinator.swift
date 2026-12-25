@@ -1615,6 +1615,9 @@ final class DictationEndingRecorder: ObservableObject {
     private let isCurrent: @MainActor () -> Bool
     private var lease: VoiceSessionLease?
     private var stream: SpeechAudioStream?
+    // The audio lease ends before review. Keep only its ID so controls
+    // from a previous review cannot consume a later, identical take.
+    private(set) var takeID: UUID?
 
     init(capture: AudioCaptureServing, engine: TranscriptionEngine, arbiter: VoiceSessionArbiter,
          permissions: any DictationPermissionsServing, isCurrent: @escaping @MainActor () -> Bool) {
@@ -1626,7 +1629,7 @@ final class DictationEndingRecorder: ObservableObject {
     }
 
     func start() {
-        guard lease == nil, isCurrent() else { return }
+        guard lease == nil, takeID == nil, isCurrent() else { return }
         guard permissions.snapshot().microphoneGranted else {
             phase = .failed("Enable microphone access before recording an ending.")
             return
@@ -1636,6 +1639,7 @@ final class DictationEndingRecorder: ObservableObject {
             phase = .failed("Finish the active recording first.")
             return
         }
+        takeID = lease?.id
         phase = .starting
         Task { [self] in
             do {
@@ -1687,7 +1691,13 @@ final class DictationEndingRecorder: ObservableObject {
         }
     }
 
+    func discard(takeID expected: UUID) {
+        guard takeID == expected else { return }
+        discard()
+    }
+
     func discard() {
+        takeID = nil
         guard lease != nil else { phase = .idle; return }
         phase = .cancelling
         // Starting and processing already own cleanup. Keep the lease until
@@ -1703,15 +1713,26 @@ final class DictationEndingRecorder: ObservableObject {
         }
     }
 
-    func appending(to draft: String) -> String? {
-        guard case .review(let words, _) = phase, isCurrent() else { return nil }
+    /// Consume the reviewed ending before exposing its result to SwiftUI.
+    /// The source transcript and command interpreter never receive a write.
+    func appendReviewedEnding(takeID expected: UUID, to draft: String) -> String? {
+        guard takeID == expected, case .review(let words, _) = phase else { return nil }
+        guard isCurrent() else {
+            discard(takeID: expected)
+            return nil
+        }
         let separator = draft.isEmpty || draft.last?.isWhitespace == true ? "" : " "
-        return draft + separator + words
+        let updated = draft + separator + words
+        takeID = nil
+        phase = .idle
+        return updated
     }
 
     private func finish(_ result: Phase) {
+        let next: Phase = phase == .cancelling || !isCurrent() ? .idle : result
+        if case .review = next { takeID = lease?.id } else { takeID = nil }
         if let lease { arbiter.release(lease) }
         lease = nil
-        phase = phase == .cancelling || !isCurrent() ? .idle : result
+        phase = next
     }
 }

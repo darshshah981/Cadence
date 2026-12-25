@@ -1184,7 +1184,9 @@ private struct InterruptedCopyEditor: View {
         case .processing:
             HStack {
                 Text("Transcribing ending…")
-                Button("Cancel") { recorder.discard() }
+                if let take = recorder.takeID {
+                    Button("Cancel") { recorder.discard(takeID: take) }
+                }
             }
         case .cancelling:
             Text("Stopping…").font(.caption)
@@ -1196,13 +1198,14 @@ private struct InterruptedCopyEditor: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxHeight: 100)
-            HStack {
-                Button("Discard ending") { recorder.discard() }
-                Button("Append") {
-                    if let updated = recorder.appending(to: draft) { draft = updated }
-                    recorder.discard()
+            if let take = recorder.takeID {
+                HStack {
+                    Button("Discard ending") { recorder.discard(takeID: take) }
+                    Button("Append") {
+                        if let updated = recorder.appendReviewedEnding(takeID: take, to: draft) { draft = updated }
+                    }
+                    .accessibilityIdentifier("interrupted-append-ending")
                 }
-                .accessibilityIdentifier("interrupted-append-ending")
             }
         }
     }

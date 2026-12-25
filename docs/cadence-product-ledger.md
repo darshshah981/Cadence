@@ -533,3 +533,9 @@ On `a38eb446` the visible menu tracked, displayed the deadline and delivered Rev
 **071.** Earlier checks used stand-in clipboard objects. Real text and binary pasteboard formats needed independent readback without exposing the user’s clipboard.
 
 Allowed the production reader and writer to accept a private pasteboard. The second AppKit handle verified sentinel isolation, failed staging, later ownership and a fresh authorized copy. After correcting a suite selector, all 109 cases passed with zero skips. See [071](cadence-verification.md#item-071) for the boundary of the result.
+
+## Review 77
+
+**061, 082, 086.** The ending editor combined a read and a separate discard. An old control could consume a newer recording. Ordinary offline transcription and missing-file startup also needed an end-to-end run with the local decoder.
+
+Bound Append, Discard and processing cancellation to the reviewed recording. An accepted ending is consumed once. The three targeted suites passed 110 tests without a skip. A new offline probe passed with generated speech, a private clipboard, an unavailable writer and a process-local denied model directory. Core ML preparation on the first run took 35.663 s. Keep that result distinct from warm reuse and recheck on a clean signed candidate.

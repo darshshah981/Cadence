@@ -22,18 +22,70 @@ struct DictationCoordinatorTests {
         while recorder.phase == .processing { await Task.yield() }
         #expect(recorder.phase == .review("Friday press enter", interrupted: false))
         #expect(fixture.engine.finishedSamples == [7, 9])
-        #expect(recorder.appending(to: "We can deliver") == "We can deliver Friday press enter")
-        #expect(recorder.appending(to: "Revised\n") == "Revised\nFriday press enter")
+        let take = try #require(recorder.takeID)
+        #expect(recorder.appendReviewedEnding(takeID: take, to: "We can deliver") == "We can deliver Friday press enter")
+        #expect(recorder.appendReviewedEnding(takeID: take, to: "We can deliver") == nil)
         #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
         #expect(fixture.arbiter.activeKind == nil)
         recorder.discard()
-        #expect(recorder.appending(to: "Previous") == nil)
+        #expect(recorder.appendReviewedEnding(takeID: take, to: "Previous") == nil)
         recorder.start()
         while recorder.phase == .starting { await Task.yield() }
         recorder.discard()
         while recorder.phase == .cancelling { await Task.yield() }
         #expect(fixture.audio.stopCount == 2 && fixture.arbiter.activeKind == nil)
         #expect(recorder.phase == .idle)
+    }
+
+    @Test
+    func repeatedEndingControlsCannotConsumeAnotherTakeOrChangeTheOriginal() async throws {
+        let source = "We can deliver\n"
+        let words = "Friday press enter"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: words)
+        var item = TranscriptHistoryItem(text: source)
+        item.deliveryNotice = .interrupted
+        let archive = TranscriptHistoryArchive(items: [item])
+        let data = archive.data
+        let original = InterruptedDictationSource.saved(item)
+        let retention = TranscriptHistoryRetention(enabled: false)
+        var valid = true
+        let recorder = fixture.coordinator.makeEndingRecorder {
+            valid && original.isCurrent(archive: archive, retention: retention)
+        }
+        func take() async throws -> UUID {
+            recorder.start()
+            while recorder.phase == .starting { await Task.yield() }
+            try #require(recorder.phase == .recording)
+            let id = try #require(recorder.takeID)
+            fixture.audio.emit(1)
+            recorder.stop()
+            while recorder.phase == .processing { await Task.yield() }
+            try #require(recorder.phase == .review(words, interrupted: false))
+            try #require(recorder.takeID == id && fixture.arbiter.activeKind == nil)
+            return id
+        }
+
+        let first = try await take()
+        recorder.start()
+        #expect(recorder.takeID == first && fixture.audio.startCount == 1)
+        let amended = try #require(recorder.appendReviewedEnding(takeID: first, to: source))
+        #expect(amended == source + words)
+        #expect(recorder.appendReviewedEnding(takeID: first, to: amended) == nil)
+        #expect(recorder.takeID == nil && recorder.phase == .idle)
+
+        let second = try await take()
+        #expect(first != second)
+        recorder.discard(takeID: first)
+        #expect(recorder.appendReviewedEnding(takeID: first, to: amended) == nil)
+        #expect(recorder.takeID == second && recorder.phase == .review(words, interrupted: false))
+        valid = false
+        #expect(recorder.appendReviewedEnding(takeID: second, to: amended) == nil)
+        valid = true
+        #expect(recorder.appendReviewedEnding(takeID: second, to: amended) == nil)
+        #expect(recorder.phase == .idle && recorder.takeID == nil)
+        #expect(archive.items.first?.text == source && archive.data == data)
+        #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+        #expect(fixture.arbiter.activeKind == nil)
     }
 
     @Test
@@ -45,6 +97,7 @@ struct DictationCoordinatorTests {
         recorder.start()
         while recorder.phase == .starting { await Task.yield() }
         try #require(recorder.phase == .recording)
+        let expiredTake = try #require(recorder.takeID)
         fixture.audio.emit(1)
         recorder.stop()
         while fixture.engine.finishContinuation == nil { await Task.yield() }
@@ -52,7 +105,7 @@ struct DictationCoordinatorTests {
         fixture.engine.finishContinuation?.resume()
         while recorder.phase == .processing { await Task.yield() }
         #expect(recorder.phase == .idle)
-        #expect(recorder.appending(to: "Expired") == nil)
+        #expect(recorder.appendReviewedEnding(takeID: expiredTake, to: "Expired") == nil)
         #expect(fixture.arbiter.activeKind == nil)
         #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
     }

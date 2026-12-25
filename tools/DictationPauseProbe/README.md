@@ -383,3 +383,11 @@ interactive transcription speed. The separate headless check
 ordered samples across a ring wrap and a late callback after restart.
 To roll back batching, restore the queue, engine protocol and WhisperKit
 implementation from `1a3bf427`. No persisted audio format changes.
+
+## Offline dictation, recovery and missing endings
+
+With a current Cadence Debug product, set `CADENCE_INTEGRATION_DERIVED_DATA` to its DerivedData directory. Use `CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/DictationPauseProbe/offline.sh --run` for a development-signed run. The probe needs the existing Base English payload, the built-in Samantha voice and a macOS installation with sandbox-exec. It never downloads a model.
+
+One process cannot read the local model directory. Both model preparation and recording startup must stop with setup guidance. A second process loads the local recognizer, times the first preparation and immediate reuse, and runs generated speech through normal Dictation, words-only review, unavailable-writer recovery and two missing-ending takes. The only clipboard is a private named pasteboard. The writer reports an unavailable model through the provider interface. IP egress is denied for both probe processes. Hardware, editor events and commercial providers are outside this check.
+
+The first preparation can include Core ML compilation. Record it separately from a fresh process reusing compiled assets and from repeated preparation in the same process. Do not clear the user’s caches to force a cold run.
