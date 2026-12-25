@@ -5084,9 +5084,9 @@ final class AppModel: ObservableObject {
     }
 
     private func copyPolishedScribeResult() {
-        guard let text = scribeCoordinator.takeReviewedDraftForCopy() else { return }
-        commitScribeCopy(text, historyDraft: scribeCoordinator.reviewedHistoryDraft()) { [self] in
-            scribeCoordinator.noteReviewedDraftCopied()
+        guard let copy = scribeCoordinator.prepareReviewedCopy() else { return }
+        commitScribeCopy(copy.text, historyDraft: copy.history) { [self] in
+            scribeCoordinator.noteReviewedDraftCopied(copy)
         }
     }
 

@@ -1949,7 +1949,8 @@ struct ScribeCoordinatorTests {
         #expect(memory.chosenDraftSelections.isEmpty)
         #expect(fixture.coordinator.takeReviewedDraftForCopy() == "Hello, how are you?")
         #expect(memory.chosenDraftSelections.isEmpty)
-        fixture.coordinator.noteReviewedDraftCopied()
+        let copy = try #require(fixture.coordinator.prepareReviewedCopy())
+        fixture.coordinator.noteReviewedDraftCopied(copy)
         #expect(memory.chosenDraftSelections == [.copied])
         fixture.context.simulatesFinalCursor = progress
         try await fixture.coordinator.insertReviewedResult()

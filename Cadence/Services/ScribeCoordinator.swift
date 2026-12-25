@@ -2520,15 +2520,34 @@ final class ScribeCoordinator {
         return DictationUnsentText(text: text, postedUTF16: recovery.postedUTF16)?.remainder
     }
 
-    func takeReviewedDraftForCopy() -> String? {
-        guard ensureSelectedTextAuthorization() else { return nil }
-        guard ensureMemoryDraftAuthorization() else { return nil }
-        return reviewedResult?.text
+    // Copy is one synchronous operation. Decide content and archive eligibility
+    // together so a second, failed authorization cannot leave stale text in
+    // the caller with what looks like an intentionally history-free result.
+    struct ReviewedCopy {
+        let text: String
+        let history: ComposeHistoryDraft?
+        fileprivate let revision: UInt64
+        fileprivate let requestID: UUID
+        fileprivate let versionID: UUID?
     }
 
-    func noteReviewedDraftCopied() {
-        guard let reviewedResult else { return }
-        recordReviewedDraftChoice(.copied, result: reviewedResult)
+    func prepareReviewedCopy() -> ReviewedCopy? {
+        let revision = presentationRevision
+        guard ensureSelectedTextAuthorization(), ensureMemoryDraftAuthorization(),
+              revision == presentationRevision, let result = reviewedResult,
+              activeRequestID == result.requestID else { return nil }
+        return ReviewedCopy(text: result.text, history: eligibleHistoryDraft(for: result),
+                            revision: revision, requestID: result.requestID,
+                            versionID: draftRevisionSession?.currentVersion.id)
+    }
+
+    func takeReviewedDraftForCopy() -> String? { prepareReviewedCopy()?.text }
+
+    func noteReviewedDraftCopied(_ copy: ReviewedCopy) {
+        guard copy.revision == presentationRevision, copy.requestID == activeRequestID,
+              copy.versionID == draftRevisionSession?.currentVersion.id,
+              let result = reviewedResult, result.text.utf8.elementsEqual(copy.text.utf8) else { return }
+        recordReviewedDraftChoice(.copied, result: result)
     }
 
     private func recordReviewedDraftChoice(_ selection: ScribeSessionMemoryDraftSelection, result: ScribeResult) {
@@ -2550,11 +2569,16 @@ final class ScribeCoordinator {
     }
 
     func reviewedHistoryDraft() -> ComposeHistoryDraft? {
-        // Local capture consent does not grant retention of a derivative.
         guard ensureSelectedTextAuthorization(), ensureMemoryDraftAuthorization(),
-              activeMemoryDraftFacts == nil,
-              activePersistentDraftFacts == nil,
-              let reviewedResult, let literalTranscript = literalRecoveryTranscript,
+              let reviewedResult else { return nil }
+        return eligibleHistoryDraft(for: reviewedResult)
+    }
+
+    private func eligibleHistoryDraft(for reviewedResult: ScribeResult) -> ComposeHistoryDraft? {
+        // Local capture consent does not grant retention of a derivative.
+        guard activeRequestID == reviewedResult.requestID, activeSelectedTextSnapshot == nil,
+              activeMemoryDraftFacts == nil, activePersistentDraftFacts == nil,
+              let literalTranscript = literalRecoveryTranscript,
               !literalTranscript.isEmpty else { return nil }
         let manual = draftRevisionSession?.currentVersion.source == .manualEdit
         return ComposeHistoryDraft(
@@ -3219,7 +3243,9 @@ final class ScribeCoordinator {
                 sourceFacts, baseline: persistentExclusionBaseline, for: request.id
             ), current == expected else { return false }
         }
-        return true
+        // Both stores can perform synchronous work. A fact can expire during
+        // those reads even when its record and consent revision still match.
+        return !factsExpired
     }
 
     private func requiresMemoryRead(
