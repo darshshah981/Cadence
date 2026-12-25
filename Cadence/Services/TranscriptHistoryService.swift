@@ -375,6 +375,18 @@ enum TranscriptHistoryPolicy {
 /// longer than every run in the body, even after a carriage return or spaces.
 /// Choosing the shorter of the two delimiters avoids expanding ordinary code.
 enum LiteralMarkdown {
+    // Reports use this for a single line inside a list. Padding keeps
+    // leading and trailing backticks separate from the delimiters.
+    static func inline(_ text: String) -> String {
+        var longest = 0, run = 0
+        for byte in text.utf8 {
+            run = byte == 96 ? run + 1 : 0
+            longest = max(longest, run)
+        }
+        let fence = String(repeating: "\u{60}", count: longest + 1)
+        return fence + " " + text + " " + fence
+    }
+
     static func block(_ text: String) -> String {
         var ticks = 0, tildes = 0, maxTicks = 2, maxTildes = 2
         for byte in text.utf8 {

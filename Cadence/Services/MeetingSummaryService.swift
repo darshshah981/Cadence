@@ -43,6 +43,11 @@ struct MeetingEvidence {
         var lineNumbers: ClosedRange<Int> = 1...1
         // Only the marked line can introduce the optional Owner - Task format.
         var ownerSeparator = false
+
+        var lineLabel: String {
+            let start = lineNumbers.lowerBound, end = lineNumbers.upperBound
+            return start == end ? "line \(start)" : "lines \(start)–\(end)"
+        }
     }
 
     let blocks: [TranscriptSegment]
@@ -298,9 +303,7 @@ struct MeetingRecapSources {
         }
         var labels = [UUID: String]()
         func resolve(_ entry: MeetingEvidence.Entry) -> Citation {
-            let lines = entry.lineNumbers
-            let span = lines.lowerBound == lines.upperBound
-                ? "line \(lines.lowerBound)" : "lines \(lines.lowerBound)–\(lines.upperBound)"
+            let span = entry.lineLabel
             guard let id = entry.segmentID else {
                 return Citation(label: "Notes · \(span)", original: entry.sourceLines)
             }
@@ -376,9 +379,14 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
         return MeetingActionItem(text: line)
     }
 
+    static func subject(for title: String) -> String {
+        let singleLine = title.split(whereSeparator: \.isNewline).joined(separator: " ")
+        return "Subject: \(singleLine) follow-up"
+    }
+
     private static func followUpDraft(title: String, overview: String, actionItems: [MeetingActionItem]) -> String {
         var lines = [
-            "Subject: \(title) follow-up",
+            subject(for: title),
             "",
             "Hi all,",
             "",
@@ -427,13 +435,17 @@ extension MeetingNote {
 }
 
 enum MeetingMarkdownFormatter {
-    static func markdown(for note: MeetingNote) -> String {
-        // Keep simple titles readable as headings. Rich or multiline titles
-        // belong in a literal block like every other user-controlled field.
+    static func heading(for note: MeetingNote, report: String? = nil) -> String {
         let title = note.displayTitle
-        let simple = title.range(of: #"\A[\p{L}\p{M}\p{N} ,()’'–—-]+\z"#, options: .regularExpression) != nil
+        if title.range(of: #"\A[\p{L}\p{M}\p{N} ,()’'–—-]+\z"#, options: .regularExpression) != nil {
+            return "# " + (report.map { $0 + ": " } ?? "") + title
+        }
+        return "# " + (report ?? "Meeting note") + "\n\n" + LiteralMarkdown.block(title)
+    }
+
+    static func markdown(for note: MeetingNote) -> String {
         var lines = [
-            simple ? "# " + title : "# Meeting note\n\n" + LiteralMarkdown.block(title),
+            heading(for: note),
             "",
             "Created: \(note.createdAt.formatted(date: .abbreviated, time: .shortened))",
             "Updated: \(note.updatedAt.formatted(date: .abbreviated, time: .shortened))",

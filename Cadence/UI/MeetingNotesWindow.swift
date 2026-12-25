@@ -2452,7 +2452,7 @@ private enum MeetingReportFormatter {
 
     private static func markedReport(note: MeetingNote, transcriptRuns: [TranscriptRun],
                                      kind: MeetingEvidence.Kind, title: String, empty: String) -> String {
-        var lines = ["# \(title): \(note.displayTitle)", ""]
+        var lines = [MeetingMarkdownFormatter.heading(for: note, report: title), ""]
         let byID = Dictionary(grouping: transcriptRuns, by: \.id)
         var omitted = 0
         let evidence = MeetingEvidence(note: note)
@@ -2469,7 +2469,8 @@ private enum MeetingReportFormatter {
                 source = "Notes"
             }
             let prefix = kind == .action ? "- [ ] " : "- "
-            lines.append("\(prefix)[\(source)] \(entry.body)")
+            let citation = source + " · " + entry.lineLabel
+            lines.append(prefix + LiteralMarkdown.inline(citation) + " — " + LiteralMarkdown.inline(entry.body))
         }
         if omitted > 0 { lines.append("Some passages had ambiguous sources and were omitted (\(omitted)).") }
         if lines.count == 2 { lines.append(empty) }
@@ -2486,7 +2487,7 @@ private enum MeetingReportFormatter {
 
         let overview = note.summary?.overview.trimmingCharacters(in: .whitespacesAndNewlines)
         return [
-            "Subject: \(note.displayTitle) follow-up",
+            LocalHeuristicSummaryProvider.subject(for: note.displayTitle),
             "",
             "Hi all,",
             "",

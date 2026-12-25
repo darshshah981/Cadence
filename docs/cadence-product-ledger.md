@@ -135,3 +135,9 @@ Resolved in source. Copy rechecks the selected note after staging and export rec
 **004, 115, 117, 123, 125.** A condition on a new line was detached from the preceding decision when the same line contained another marker. A dash inside a condition could also turn the entire previous action into an owner name. Both errors affect generated drafts.
 
 Resolved in source for recognized continuations. The parser splits explicit labels first and attaches the opening condition to the preceding claim within the same text block. It carries forward whether the original action used the owner separator. Question marks still downgrade a qualified commitment to a question. Conditions across speakers and free-form owner attribution require human review.
+
+## Eleventh review
+
+**108, 115, 117, 123–125.** The action plan and decision log interpolated note titles, speaker labels and claims as active Markdown. A title could also add extra lines to a draft email subject. Compact reports lacked line references.
+
+Resolved in source. The two compact reports reuse the standard heading policy and use variable-length inline code delimiters around citations and claims. Task checkboxes remain outside those spans. Draft subjects flatten title line breaks without changing the saved title. Check rendering in the intended Markdown destinations and inspect draft wording independently before relying on the output.
