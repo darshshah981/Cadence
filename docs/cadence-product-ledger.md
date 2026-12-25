@@ -605,3 +605,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **012, 031, 097, 111.** A save panel could outlive a filter change or a successful retry. The original byte comparison also left simultaneous cooperating writers a window to overwrite one another.
 
 [History and signed restart checks](cadence-verification.md#item-012) now cover delayed visibility, refused deletion, versioned export and a stale cloud replacement during local selection. The installer and normal defaults were untouched.
+
+## Review 89
+
+**018, 105, 132.** A provider delay accepted signed integers and the privacy page misstated the first authenticated request. Context needed separate checks for pixels, local recognition, storage and transfer.
+
+[The boundary checks](cadence-verification.md#item-105) observed a single synthetic window, actual Vision extraction and every permitted cloud payload. The corrected delay syntax passed. Request expiry remains distinct from the parser.

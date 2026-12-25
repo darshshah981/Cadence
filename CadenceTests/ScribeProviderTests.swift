@@ -27,6 +27,106 @@ struct ScribeProviderTests {
     }
 
     @Test
+    func allFourCloudDestinationsSerializeOnlyTheAuthorizedInputAndRejectLocalFacts() async throws {
+        let endpoint = try AdvancedScribeEndpoint("https://provider.example/openai/v1")
+        let advanced = ScribeEgressDestination.advanced(
+            origin: endpoint.normalizedOrigin, disclosureVersion: ScribeProviderDisclosure.currentVersion
+        )
+        let request = ScribeRequest.directDictation(
+            processedDictation: "Tell Priya the cobalt budget is $75 and only a draft.",
+            resolvedEnvironment: WritingEnvironmentResolver.resolve(
+                recognizedEnvironmentID: .slack, adaptationEnabled: true, preferenceLoadResult: .absent
+            )
+        )
+        let cases: [(ScribeEgressDestination, String, String, Set<String>, ScribeHTTPResponse, String)] = [
+            (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-v4-flash",
+             ["model", "messages", "max_tokens", "temperature", "thinking", "stream"],
+             Self.deepSeekResponse(content: "Draft"), ScribeProviderDisclosure.deepSeek),
+            (advanced, "https://provider.example/openai/v1/chat/completions", "custom-model",
+             ["model", "messages", "max_tokens", "stream"],
+             Self.advancedResponse(content: "Draft"), ScribeProviderDisclosure.advanced(origin: endpoint.normalizedOrigin)),
+            (.openAIDirect, "https://api.openai.com/v1/responses", "gpt-test",
+             ["input", "instructions", "max_output_tokens", "store", "stream", "model"],
+             U4Fixtures.response(url: URL(string: "https://api.openai.com/v1/responses")!,
+                body: #"{"status":"completed","output":[{"type":"message","status":"completed","role":"assistant","content":[{"type":"output_text","text":"Draft"}]}]}"#),
+             ScribeProviderDisclosure.openAIDirect),
+            (.openRouter, "https://openrouter.ai/api/v1/chat/completions", "openai/gpt-test",
+             ["messages", "model", "max_completion_tokens", "provider", "stream"],
+             U4Fixtures.response(url: URL(string: "https://openrouter.ai/api/v1/chat/completions")!,
+                body: #"{"model":"openai/gpt-test","choices":[{"index":0,"finish_reason":"stop","message":{"role":"assistant","content":"Draft"}}]}"#),
+             ScribeProviderDisclosure.openRouter)
+        ]
+        for (destination, url, model, keys, response, disclosure) in cases {
+            let wire = StubScribeHTTPTransport(responses: [.success(response)])
+            let provider: any ScribeProvider
+            switch destination.providerKind {
+            case .advanced:
+                provider = OpenAICompatibleScribeProvider(endpoint: endpoint, model: try ScribeModelIdentifier(model),
+                    credentialLoader: { "fixture" }, transport: wire)
+            case .deepSeek:
+                provider = DeepSeekScribeProvider(credentialLoader: { "fixture" }, transport: wire)
+            case .openAIDirect:
+                provider = OpenAIDirectScribeProvider(model: try ScribeModelIdentifier(model),
+                    credentialLoader: { "fixture" }, transport: wire)
+            case .openRouter:
+                provider = OpenRouterScribeProvider(model: try ScribeModelIdentifier(model),
+                    credentialLoader: { "fixture" }, transport: wire)
+            case .legacyLocal:
+                Issue.record("Local generation cannot use this transport")
+                continue
+            }
+            #expect(throws: (any Error).self) {
+                try ScribeRequestPolicy.providerSafeInput(
+                    for: request, destination: destination, memoryFacts: ["Only available on this Mac"]
+                )
+            }
+            #expect(await wire.requests.isEmpty)
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: destination)
+            let action = ScribeProviderRequest(
+                id: request.id, input: input,
+                resultBinding: .init(requestID: request.id, actionRevision: 17, attemptRevision: 3,
+                                     providerKind: destination.providerKind, modelID: model)
+            )
+            _ = try await provider.generate(action)
+            let requests = await wire.requests
+            #expect(requests.count == 1)
+            let sent = try #require(requests.first)
+            #expect(sent.httpMethod == "POST" && sent.url?.absoluteString == url)
+            #expect(sent.allHTTPHeaderFields == ["Authorization": "Bearer fixture", "Content-Type": "application/json"])
+            let bytes = try #require(sent.httpBody)
+            let body = try Self.json(bytes)
+            #expect(Set(body.keys) == keys)
+            #expect(body["model"] as? String == model && body["stream"] as? Bool == false)
+            if destination == .openAIDirect {
+                #expect(body["store"] as? Bool == false)
+                #expect(body["instructions"] as? String == input.systemMessage)
+                #expect(body["input"] as? String == input.userMessage)
+            } else {
+                #expect(body["messages"] as? [[String: String]] == [
+                    ["role": "system", "content": input.systemMessage],
+                    ["role": "user", "content": input.userMessage]
+                ])
+            }
+            if destination == .openRouter {
+                let routing = try #require(body["provider"] as? [String: Any])
+                #expect(Set(routing.keys) == ["zdr", "data_collection"])
+                #expect(routing["zdr"] as? Bool == true && routing["data_collection"] as? String == "deny")
+            }
+            let serialized = String(decoding: bytes, as: UTF8.self)
+            #expect(serialized.contains("cobalt budget"))
+            #expect(!serialized.contains(request.id.uuidString))
+            #expect(!serialized.contains("Only available on this Mac"))
+            #expect(!serialized.contains("com.tinyspeck.slackmacgap"))
+            let host = try #require(URL(string: url)?.host)
+            #expect(disclosure.contains(host))
+            for field in ["Processed dictation", "compiled preset", "Custom guidance", "literal metadata",
+                          "app identity", "selected text", "screen content", "meetings", "transcript history"] {
+                #expect(disclosure.contains(field) && ScribeProviderDisclosure.directDictationSummary.contains(field))
+            }
+        }
+    }
+
+    @Test
     func deepSeekProductionAndValidationWireProfilesAreExact() async throws {
         let transport = StubScribeHTTPTransport(responses: [
             .success(Self.deepSeekResponse(content: "Draft")),
@@ -183,6 +283,21 @@ struct ScribeProviderTests {
             #expect(failure.retryDisposition == expectedRetry)
         } catch {
             Issue.record("Unexpected error type")
+        }
+    }
+
+    @Test
+    func retryAfterRejectsMalformedDelaysAndBoundsBothHeaderFormats() {
+        let examples: [(String, Int?)] = [
+            ("0", 0), ("  17  ", 17), ("009", 9), ("86401", 86_400),
+            ("Thu, 01 Jan 1970 00:00:00 GMT", 0), ("Fri, 01 Jan 2100 00:00:00 GMT", 86_400),
+            ("", nil), ("+7", nil), ("-0", nil), ("-1", nil), ("4.5", nil), ("12, 13", nil),
+            ("tomorrow", nil), ("Sun, 31 Feb 2030 11:12:13 GMT", nil), (String(repeating: "9", count: 128), nil)
+        ]
+        for (input, expected) in examples {
+            let response = Self.response(status: 429, body: Data(), headers: ["Retry-After": input])
+            let observed = ScribeProviderFailure.retryAfterSeconds(from: response.response)
+            #expect(observed == expected, "Incorrect Retry-After handling for \(input.prefix(40))")
         }
     }
 

@@ -886,8 +886,11 @@ extension ScribeProviderFailure {
             .trimmingCharacters(in: .whitespacesAndNewlines) else {
             return nil
         }
-        if let seconds = Int(raw), seconds >= 0 {
-            return min(seconds, 86_400)
+        // HTTP delay-seconds contains decimal digits only. Int also accepts
+        // signed strings such as "+7" and "-0", which are malformed here.
+        guard !raw.isEmpty, raw.utf8.count <= 64 else { return nil }
+        if raw.utf8.allSatisfy({ (48...57).contains($0) }) {
+            return Int(raw).map { min($0, 86_400) }
         }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
@@ -895,7 +898,7 @@ extension ScribeProviderFailure {
         formatter.dateFormat = "EEE',' dd MMM yyyy HH':'mm':'ss z"
         formatter.calendar = Calendar(identifier: .gregorian)
         formatter.isLenient = false
-        guard raw.utf8.count <= 64, let date = formatter.date(from: raw) else { return nil }
+        guard let date = formatter.date(from: raw) else { return nil }
         return max(0, min(Int(date.timeIntervalSinceNow.rounded(.up)), 86_400))
     }
 

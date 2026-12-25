@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**148 of 254 checked. 106 remain open.** Of the original 169, 63 now have direct evidence for the stated criterion.
+**150 of 254 checked. 104 remain open.** Of the original 169, 65 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 44 | 19 | 0 | **63** |
+| Product behavior | 42 | 19 | 0 | **61** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 47 | 38 | 21 | **106** |
+| **Total** | 45 | 38 | 21 | **104** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -235,6 +235,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **006, 118** — [Startup and audio checks](../../cadence-verification.md#item-006) exercised three queued provider operations and every audio owner pairing, including unusable meeting storage.
 
 - **012, 031, 097, 111** — [History and restart](../../cadence-verification.md#item-012) checked competing writes, stale export panels and private copy. Two signed processes retained the local choice and only the intended history.
+
+- **018, 105, 132** — [A pinned-window capture and four provider routes](../../cadence-verification.md#item-105) passed independently. The provider delay parser also rejected the two malformed headers that had previously passed.
 
 ## Astra handoff
 
@@ -542,7 +544,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-102"></a>**[102 · Implemented but unverified](../../cadence-source-audit.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
 - [x] <a name="task-103"></a>**[103 · Verified](../../cadence-verification.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
 - [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
-- [ ] <a name="task-105"></a>**[105 · Implemented but unverified](../../cadence-source-audit.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
+- [x] <a name="task-105"></a>**[105 · Verified](../../cadence-verification.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
 - [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.
 - [ ] <a name="task-106"></a>**[106 · Implemented but unverified](../../cadence-source-audit.md#item-106)** · product — Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
 - [ ] <a name="task-107"></a>**[107 · Implemented but unverified](../../cadence-source-audit.md#item-107)** · product — Confirm profile, application and global style precedence in the running app. Check spoken overrides, source notices, removal and Undo.
@@ -580,7 +582,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-129"></a>**[129 · Verified](../../cadence-verification.md#item-129)** · product — Confirm failed or cancelled setup leaves no credential or provider configuration. Successful setup creates one app-scoped, non-synchronizing credential.
 - [x] <a name="task-130"></a>**[130 · Verified](../../cadence-verification.md#item-130)** · product — Verify credential replacement validates and stages the new value before switching. A failed replacement preserves the working credential.
 - [x] <a name="task-131"></a>**[131 · Verified](../../cadence-verification.md#item-131)** · product — Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
-- [ ] <a name="task-132"></a>**[132 · Implemented but unverified](../../cadence-source-audit.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
+- [x] <a name="task-132"></a>**[132 · Verified](../../cadence-verification.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
 - [ ] <a name="task-133"></a>**[133 · Partially implemented](../../cadence-source-audit.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
 - [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
 - [ ] <a name="task-135"></a>**[135 · Implemented but unverified](../../cadence-source-audit.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
