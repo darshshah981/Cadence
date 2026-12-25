@@ -30,7 +30,7 @@ struct MeetingSummaryService: Sendable {
 /// Rebuilt from the current note when requested. Never index a generated
 /// summary as evidence or persist a second searchable copy of a transcript.
 struct MeetingEvidence {
-    enum Kind { case decision, action, question, passage }
+    enum Kind: Hashable { case decision, action, question, passage }
 
     struct Entry {
         let segmentID: UUID?
@@ -58,6 +58,17 @@ struct MeetingEvidence {
     private static func entries(in text: String, segmentID: UUID?) -> [Entry] {
         var result = [Entry]()
         for line in text.components(separatedBy: .newlines) {
+            let continuation = line.trimmingCharacters(in: .whitespaces).lowercased()
+            if let previous = result.last, previous.kind == .decision || previous.kind == .action,
+               ["only if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
+                "as long as ", "contingent on "].contains(where: { continuation.hasPrefix($0) }),
+               !labels.contains(where: { continuation.contains($0.0) }) {
+                let suffix = " " + line.trimmingCharacters(in: .whitespaces)
+                result[result.count - 1] = Entry(segmentID: segmentID,
+                    kind: suffix.contains("?") ? .question : previous.kind,
+                    quote: previous.quote + suffix, body: previous.body + suffix)
+                continue
+            }
             // A period can introduce a qualification. Keep it with its
             // marked statement until a new explicit label begins.
             var parts = [String]()
@@ -168,13 +179,20 @@ struct MeetingEvidence {
 
 struct LocalHeuristicSummaryProvider: SummaryProvider {
     func generateSummary(for note: MeetingNote) -> MeetingSummary {
-        let evidence = MeetingEvidence(note: note)
+        generateSummary(for: note, evidence: MeetingEvidence(note: note))
+    }
+
+    func generateSummary(for note: MeetingNote, evidence: MeetingEvidence) -> MeetingSummary {
         let overview: String
         if let first = evidence.entries.first {
             // Keep explicit decisions and questions with their qualifications.
-            overview = first.kind == .passage
-                ? (first.quote.components(separatedBy: ". ").first ?? first.quote)
-                : first.quote
+            if first.kind == .passage, first.quote.count > 400 {
+                // A final segment may contain a whole meeting. Mark excerpts
+                // visibly rather than presenting a truncated passage as final.
+                overview = String(first.quote.prefix(400)) + "…"
+            } else {
+                overview = first.quote
+            }
         } else {
             overview = "\(note.displayTitle) has no meeting content yet."
         }
@@ -401,7 +419,11 @@ struct MeetingFollowUpSource: Sendable {
         let matches = note.effectiveSpeakers.filter { $0.id == id }
         guard matches.count == 1 else { return nil }
         let name = matches[0].displayName.trimmingCharacters(in: .whitespacesAndNewlines)
-        return name.isEmpty || name.contains(where: \.isNewline) ? nil : name
+        guard !name.isEmpty, !name.contains(where: \.isNewline),
+              note.effectiveSpeakers.filter({
+                  $0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(name) == .orderedSame
+              }).count == 1 else { return nil }
+        return name
     }
 
     /// Retain the exact byte offsets, audio windows and recording reference.

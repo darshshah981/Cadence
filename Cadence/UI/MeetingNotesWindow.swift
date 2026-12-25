@@ -1289,6 +1289,27 @@ private struct MeetingNoteEditor: View {
             )
 
             if let summary = visibleSummary {
+                let evidence = MeetingEvidence(note: note)
+                let fresh = LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence)
+                let aligned = summary.overview == fresh.overview && summary.decisions == fresh.decisions
+                    && summary.openQuestions == fresh.openQuestions
+                    && summary.actionItems.map(\.text) == fresh.actionItems.map(\.text)
+                    && summary.actionItems.map(\.owner) == fresh.actionItems.map(\.owner)
+                let runs = Dictionary(grouping: transcriptRuns, by: \.id)
+                let citations = aligned ? evidence.entries.map { entry -> String in
+                    guard let id = entry.segmentID else { return "Notes" }
+                    guard let sources = runs[id], sources.count == 1, let run = sources.first else {
+                        return "Source ambiguous"
+                    }
+                    return run.citation(in: note)
+                } : []
+                if !aligned {
+                    Label("This saved summary differs from the current notes or transcript. Regenerate it before relying on its sources.",
+                          systemImage: "exclamationmark.triangle")
+                        .font(.callout).fixedSize(horizontal: false, vertical: true)
+                } else if let first = citations.first {
+                    Text(first).font(.caption).foregroundStyle(.secondary)
+                }
                 Text(summary.overview)
                     .font(.system(size: 16))
                     .foregroundStyle(FlowTheme.textPrimary)
@@ -1297,14 +1318,15 @@ private struct MeetingNoteEditor: View {
 
                 SummaryMetricStrip(summary: summary, transcriptCount: transcriptRuns.count)
 
-                summaryList(title: "Decisions", items: summary.decisions)
+                let sources = Dictionary(grouping: zip(evidence.entries, citations).map { ($0.0.kind, $0.1) }, by: { $0.0 })
+                summaryList(title: "Decisions", items: summary.decisions, sources: sources[.decision]?.map { $0.1 } ?? [])
                 summaryList(title: "Action Items", items: summary.actionItems.map { item in
                     if let owner = item.owner, !owner.isEmpty {
                         return "\(owner): \(item.text)"
                     }
                     return item.text
-                })
-                summaryList(title: "Open Questions", items: summary.openQuestions)
+                }, sources: sources[.action]?.map { $0.1 } ?? [])
+                summaryList(title: "Open Questions", items: summary.openQuestions, sources: sources[.question]?.map { $0.1 } ?? [])
             } else {
                 EmptyWorkspaceState(
                     systemImage: "doc.text.magnifyingglass",
@@ -1318,7 +1340,7 @@ private struct MeetingNoteEditor: View {
     }
 
     @ViewBuilder
-    private func summaryList(title: String, items: [String]) -> some View {
+    private func summaryList(title: String, items: [String], sources: [String]) -> some View {
         if !items.isEmpty {
             VStack(alignment: .leading, spacing: 5) {
                 Text(title)
@@ -1326,8 +1348,11 @@ private struct MeetingNoteEditor: View {
                     .foregroundStyle(FlowTheme.textTertiary)
                     .textCase(.uppercase)
 
-                ForEach(items, id: \.self) { item in
-                    Text("- \(item)")
+                ForEach(items.indices, id: \.self) { index in
+                    if sources.indices.contains(index) {
+                        Text(sources[index]).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Text("- \(items[index])")
                         .font(.system(size: 12))
                         .foregroundStyle(FlowTheme.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -2478,13 +2503,21 @@ private struct TranscriptRun: Identifiable, Equatable {
         }
         fields.append(timeDescription)
         if origin == .liveDraft { fields.append("live draft") }
-        if speakerID != nil, let speakerDisplayName { fields.append(speakerDisplayName) }
+        if let speakerID, let speakerDisplayName,
+           note.effectiveSpeakers.filter({ $0.id == speakerID }).count == 1,
+           note.effectiveSpeakers.filter({
+               $0.displayName.trimmingCharacters(in: .whitespacesAndNewlines).localizedCaseInsensitiveCompare(speakerDisplayName) == .orderedSame
+           }).count == 1 {
+            fields.append("labeled " + speakerDisplayName)
+        } else {
+            fields.append("speaker unconfirmed")
+        }
         return fields.joined(separator: " · ")
     }
 
     var timeDescription: String {
         let start = Self.timestamp(startTime)
-        guard segmentCount > 1, startTime.rounded() != endTime.rounded() else {
+        guard startTime.rounded() != endTime.rounded() else {
             return start
         }
         return "\(start)-\(Self.timestamp(endTime))"
