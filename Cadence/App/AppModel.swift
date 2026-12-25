@@ -122,7 +122,13 @@ final class AppModel: ObservableObject {
     }
 
     @Published private(set) var permissionSetup = PermissionSetupProgress()
-    @Published private(set) var permissions: PermissionsSnapshot
+    @Published private(set) var permissions: PermissionsSnapshot {
+        didSet {
+            if oldValue.accessibilityGranted && !permissions.accessibilityGranted {
+                scribeCoordinator.documentAccessibilityRevoked()
+            }
+        }
+    }
     @Published private(set) var startingDictationID: String?
     @Published private(set) var state: DictationSessionState = .idle
     @Published private(set) var scribeState: ScribeSessionState = .idle
@@ -3397,6 +3403,14 @@ final class AppModel: ObservableObject {
     }
 
     private func bindPermissionRefresh() {
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.publisher(for: NSWorkspace.willSleepNotification)
+            .merge(with: workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
+                   workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.scribeCoordinator.hideMemoryNoticeOnSleep() }
+            .store(in: &cancellables)
+
         NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
             .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
             .receive(on: RunLoop.main)
@@ -5552,6 +5566,10 @@ final class AppModel: ObservableObject {
         }
         notchViewModel.onReviewPausedDraft = viewModel.onReviewPausedDraft
         notchViewModel.onDiscardPausedDraft = viewModel.onDiscardPausedDraft
+        viewModel.onDismissMemoryNotice = { [weak self] requestID in
+            self?.scribeCoordinator.dismissMemoryNotice(requestID: requestID)
+        }
+        notchViewModel.onDismissMemoryNotice = viewModel.onDismissMemoryNotice
         notchViewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
         }

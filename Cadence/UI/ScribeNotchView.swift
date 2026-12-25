@@ -173,6 +173,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onDiscard: (() -> Void)?
     var onRetry: (() -> Void)?
     var onRetryStartup: ((UUID) -> Void)?
+    var onDismissMemoryNotice: ((UUID) -> Void)?
     var onRefine: (() -> Void)?
     @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
     var onRestoreRevision: ((UUID, UUID) -> Void)?
@@ -1304,7 +1305,10 @@ struct ScribeNotchView: View {
                         .frame(height: 28)
                         .accessibilityIdentifier("scribe-notch-review-paused-draft")
                 }
-                Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onDiscard?() }
+                Button(notice.isPausedDraft ? "Keep for recovery" : "Done") {
+                    model.onDismissMemoryNotice?(notice.requestID)
+                }
+                    .keyboardShortcut(.cancelAction)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)
                     .buttonStyle(.plain)

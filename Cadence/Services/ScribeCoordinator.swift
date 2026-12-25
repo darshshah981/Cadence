@@ -126,7 +126,11 @@ final class ScribeCoordinator {
             memoryDisplayExpiry = nil
             displayBudget = nil
             if case let .memoryNotice(notice) = state, let lifetime = notice.lifetime {
-                scheduleMemoryDisplayExpiry(at: lifetime.expiresAt, requestID: notice.requestID)
+                // Retention can last weeks. A notice exposing fact text
+                // needs a much shorter, independent display lifetime.
+                let deadline = notice.isPausedDraft ? lifetime.expiresAt
+                    : min(lifetime.expiresAt, Date.now.addingTimeInterval(120))
+                scheduleMemoryDisplayExpiry(at: deadline, requestID: notice.requestID)
             }
             if case .reviewing = state {
                 scheduleFactExpiryCheck()
@@ -1394,6 +1398,36 @@ final class ScribeCoordinator {
         default:
             break
         }
+    }
+
+    // A notice has already released its capture. Dismissing it should not
+    // enqueue a cancellation that could stop the next recording.
+    func dismissMemoryNotice(requestID: UUID) {
+        guard case let .memoryNotice(notice) = state, notice.requestID == requestID else { return }
+        state = .idle
+    }
+
+    func hideMemoryNoticeOnSleep() {
+        guard case let .memoryNotice(notice) = state, notice.lifetime != nil else { return }
+        // The separate paused-draft deadline keeps running in the runtime.
+        dismissMemoryNotice(requestID: notice.requestID)
+    }
+
+    func documentAccessibilityRevoked() {
+        // Withdraw document access without deleting saved facts or cancelling
+        // a plain dictation that never used document context.
+        if let recovery = persistentMemoryContext as? any InterruptedDocumentDraftServing,
+           let handle = recovery.pausedDraft {
+            recovery.discardPausedDraft(requestID: handle.id)
+        }
+        sessionMemoryDidInvalidate()
+        persistentMemoryDidInvalidate()
+        if let id = activeRequestID, isSelectedTextRewriteAction {
+            selectedTextAccessRevoked(actionID: id)
+        }
+        selectedTextContext?.clear(actionID: nil)
+        sessionMemoryContext?.clear(actionID: nil)
+        persistentMemoryContext?.clear(actionID: nil)
     }
 
     func refreshMemoryDeadlines() {

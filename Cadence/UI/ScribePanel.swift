@@ -36,6 +36,7 @@ final class ScribePanelViewModel: ObservableObject {
     var onCancel: (() -> Void)?
     var onRetry: (() -> Void)?
     var onRecordAgainAfterFailure: (() -> Void)?
+    var onDismissMemoryNotice: ((UUID) -> Void)?
 
     func enableProviderRetry(for expected: ScribeSessionState, message: String) {
         guard state == expected else { return }
@@ -359,8 +360,11 @@ struct ScribePanelView: View {
                         Button("Review here") { model.onReviewPausedDraft?(notice.requestID) }
                             .accessibilityIdentifier("scribe-review-paused-draft")
                     }
-                    Button(notice.isPausedDraft ? "Keep for recovery" : "Done") { model.onClose?() }
-                        .accessibilityIdentifier("scribe-memory-done")
+                    Button(notice.isPausedDraft ? "Keep for recovery" : "Done") {
+                        model.onDismissMemoryNotice?(notice.requestID)
+                    }
+                    .keyboardShortcut(.cancelAction)
+                    .accessibilityIdentifier("scribe-memory-done")
                 }
             }
         case let .insertionRecovery(result):
