@@ -83,6 +83,8 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
     @Published var cursorCopyReason: ScribeCursorCopyReason?
     var onCopyUnsent: ((UUID) -> Void)?
+    private(set) var screenSourceRevision: UInt64 = 0
+    private(set) var screenPhaseID = UUID()
     @Published private(set) var canUseScreenContext = false
     @Published private(set) var screenDraftPhase: ComposeScreenDraftReviewPhase = .idle
     @Published private(set) var isInspectingSource = false
@@ -155,11 +157,11 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     var onInsert: (() -> Void)?
-    var onBeginScreenDraft: (() -> Void)?
-    var onApproveScreenReading: (() -> Void)?
-    var onApproveScreenProviderUse: (() -> Void)?
-    var onCopyScreenDraft: (() -> Void)?
-    var onCancelScreenDraft: (() -> Void)?
+    var onBeginScreenDraft: ((UInt64) -> Void)?
+    var onApproveScreenReading: ((UUID) -> Void)?
+    var onApproveScreenProviderUse: ((UUID) -> Void)?
+    var onCopyScreenDraft: ((UUID) -> Void)?
+    var onCancelScreenDraft: ((UUID) -> Void)?
     var onExcludeSelectedTextSource: ((UUID) -> Void)?
     var onInspectSelectedTextSource: ((UUID) -> Bool)?
     var onRecordWithoutSelectedSource: ((UUID) -> Void)?
@@ -242,12 +244,14 @@ final class ScribeNotchViewModel: ObservableObject {
         selectedTextContextStatus = status
     }
 
-    func updateScreenDraftAvailability(_ available: Bool) {
+    func updateScreenDraftAvailability(_ available: Bool, revision: UInt64 = 0) {
+        screenSourceRevision = revision
         canUseScreenContext = available
     }
 
-    func updateScreenDraftPhase(_ next: ComposeScreenDraftReviewPhase) {
-        guard screenDraftPhase != next else { return }
+    func updateScreenDraftPhase(_ next: ComposeScreenDraftReviewPhase, phaseID: UUID = UUID()) {
+        guard screenDraftPhase != next || screenPhaseID != phaseID else { return }
+        screenPhaseID = phaseID
         screenDraftPhase = next
         onInteractionAvailabilityChanged?(allowsInteraction)
     }
@@ -967,13 +971,14 @@ struct ScribeNotchView: View {
     }
 
     private var screenDraftCanvas: some View {
-        VStack(alignment: .leading, spacing: 9) {
+        let phaseID = model.screenPhaseID
+        return VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("Use visible context")
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
                 Spacer()
-                Button("Back") { model.onCancelScreenDraft?() }
+                Button("Back") { model.onCancelScreenDraft?(phaseID) }
                     .font(.system(size: 10, weight: .medium))
                     .buttonStyle(.plain)
                     .foregroundStyle(FlowTheme.textSecondary)
@@ -988,7 +993,7 @@ struct ScribeNotchView: View {
                     .foregroundStyle(FlowTheme.textSecondary)
                 Spacer(minLength: 0)
                 screenDraftAction("Choose window", identifier: "scribe-screen-approve-reading") {
-                    model.onApproveScreenReading?()
+                    model.onApproveScreenReading?(phaseID)
                 }
             case .choosingAndReading:
                 Text("Choose the original window in the system picker. Cadence will read only that window on this Mac.")
@@ -1015,7 +1020,7 @@ struct ScribeNotchView: View {
                 }
                 .accessibilityIdentifier("scribe-screen-source-preview")
                 screenDraftAction("Use text for draft", identifier: "scribe-screen-approve-provider") {
-                    model.onApproveScreenProviderUse?()
+                    model.onApproveScreenProviderUse?(phaseID)
                 }
             case .drafting:
                 Text("Drafting from the text you approved…")
@@ -1042,7 +1047,7 @@ struct ScribeNotchView: View {
                 }
                 .accessibilityIdentifier("scribe-screen-draft")
                 screenDraftAction("Copy draft", identifier: "scribe-screen-copy") {
-                    model.onCopyScreenDraft?()
+                    model.onCopyScreenDraft?(phaseID)
                 }
             case .unavailable:
                 Text("Screen context is unavailable for this request. Your previous draft is still here.")
@@ -1057,6 +1062,8 @@ struct ScribeNotchView: View {
         .padding(.top, model.hasHardwareNotch ? 9 : 10)
         .padding(.bottom, 11)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .privacySensitive()
+        .id(phaseID)
         .accessibilityIdentifier("scribe-screen-review")
     }
 
@@ -1088,7 +1095,8 @@ struct ScribeNotchView: View {
                 .accessibilityIdentifier("scribe-edit-draft")
             }
             if model.canUseScreenContext {
-                Button("Use screen") { model.onBeginScreenDraft?() }
+                let sourceRevision = model.screenSourceRevision
+                Button("Use screen") { model.onBeginScreenDraft?(sourceRevision) }
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(FlowTheme.textSecondary)
                     .buttonStyle(.plain)

@@ -3440,6 +3440,7 @@ final class AppModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.activeEndingCapture?.discard()
+                self?.scribeScreenDraftReviewController.cancel()
                 self?.scribeCoordinator.hideMemoryNoticeOnSleep()
             }
             .store(in: &cancellables)
@@ -5261,7 +5262,9 @@ final class AppModel: ObservableObject {
         } else {
             canUseScreenContext = false
         }
-        scribeNotchWindowController.viewModel.updateScreenDraftAvailability(canUseScreenContext)
+        scribeNotchWindowController.viewModel.updateScreenDraftAvailability(
+            canUseScreenContext, revision: scribeCoordinator.presentationRevision
+        )
         let reviewNotice: String?
         if case .reviewing = state {
             reviewNotice = reviewSource?.isExcluded == true ? reviewSource?.exclusionMessage
@@ -5428,7 +5431,10 @@ final class AppModel: ObservableObject {
 
     private func bindScribeCoordinator() {
         scribeScreenDraftReviewController.onPhaseChange = { [weak self] phase in
-            self?.scribeNotchWindowController.viewModel.updateScreenDraftPhase(phase)
+            guard let self else { return }
+            self.scribeNotchWindowController.viewModel.updateScreenDraftPhase(
+                phase, phaseID: self.scribeScreenDraftReviewController.phaseID
+            )
         }
         coordinator.onScribeRequested = { [weak self] in
             self?.handleScribeShortcutPress()
@@ -5453,7 +5459,9 @@ final class AppModel: ObservableObject {
         }
         scribeCoordinator.onStateChange = { [weak self] state in
             guard let self else { return }
-            if self.scribeCoordinator.screenContextReviewCandidate == nil {
+            if self.scribeScreenDraftReviewController.phase != .idle,
+               self.scribeCoordinator.screenContextReviewCandidate == nil ||
+                self.scribeNotchWindowController.viewModel.screenSourceRevision != self.scribeCoordinator.presentationRevision {
                 self.scribeScreenDraftReviewController.cancel()
             }
             // Cancellation and capture interruption may leave listening
@@ -5562,33 +5570,39 @@ final class AppModel: ObservableObject {
                 return false
             }
         }
-        notchViewModel.onBeginScreenDraft = { [weak self] in
-            guard let self,
+        notchViewModel.onBeginScreenDraft = { [weak self] revision in
+            guard let self, self.scribeCoordinator.presentationRevision == revision,
+                  self.scribeScreenDraftReviewController.phase == .idle,
                   let candidate = self.scribeCoordinator.screenContextReviewCandidate,
                   self.featureFlags.composeContextEnabled else { return }
             if !self.scribeScreenDraftReviewController.begin(candidate) {
                 self.scribeNotchWindowController.showCopyFeedback("Screen context is unavailable")
             }
         }
-        notchViewModel.onApproveScreenReading = { [weak self] in
-            guard let self else { return }
-            guard self.permissionsService.requestScreenRecordingAccess() else {
+        notchViewModel.onApproveScreenReading = { [weak self] phaseID in
+            guard let self, self.scribeScreenDraftReviewController.canRequestReading(phaseID: phaseID) else { return }
+            let granted = self.permissionsService.requestScreenRecordingAccess()
+            // The system prompt can run a nested event loop.
+            guard self.scribeScreenDraftReviewController.phaseID == phaseID else { return }
+            guard granted else {
                 self.scribeScreenDraftReviewController.cancel()
                 self.scribeNotchWindowController.showCopyFeedback("Screen Recording access is needed")
                 return
             }
             self.scribeScreenDraftReviewController.approveLocalReading()
         }
-        notchViewModel.onApproveScreenProviderUse = { [weak self] in
-            self?.scribeScreenDraftReviewController.approveProviderUse()
+        notchViewModel.onApproveScreenProviderUse = { [weak self] phaseID in
+            guard let self, self.scribeScreenDraftReviewController.phaseID == phaseID else { return }
+            self.scribeScreenDraftReviewController.approveProviderUse()
         }
-        notchViewModel.onCopyScreenDraft = { [weak self] in
-            guard let self,
+        notchViewModel.onCopyScreenDraft = { [weak self] phaseID in
+            guard let self, self.scribeScreenDraftReviewController.phaseID == phaseID,
                   let text = self.scribeScreenDraftReviewController.copyableDraft() else { return }
             self.commitScribeCopy(text, historyDraft: nil)
         }
-        notchViewModel.onCancelScreenDraft = { [weak self] in
-            self?.scribeScreenDraftReviewController.cancel()
+        notchViewModel.onCancelScreenDraft = { [weak self] phaseID in
+            guard let self, self.scribeScreenDraftReviewController.phaseID == phaseID else { return }
+            self.scribeScreenDraftReviewController.cancel()
         }
         notchViewModel.onInsert = { [weak self] in self?.insertScribeResult() }
         notchViewModel.onExcludeSelectedTextSource = { [weak self] in self?.scribeCoordinator.excludeSelectedTextSource(id: $0) }
