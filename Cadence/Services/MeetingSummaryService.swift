@@ -177,6 +177,21 @@ struct MeetingEvidence {
 
 }
 
+extension MeetingSummary {
+    /// Compare the actual projection, ignoring regenerated IDs and generation
+    /// time. A saved draft from a different title must also be reviewed.
+    func reflects(_ note: MeetingNote, evidence: MeetingEvidence) -> Bool {
+        let fresh = LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence)
+        return overview == fresh.overview && decisions == fresh.decisions
+            && openQuestions == fresh.openQuestions && followUpDraft == fresh.followUpDraft
+            && actionItems.count == fresh.actionItems.count
+            && zip(actionItems, fresh.actionItems).allSatisfy { saved, current in
+                saved.text == current.text && saved.owner == current.owner
+                    && saved.dueDate == current.dueDate && saved.isComplete == current.isComplete
+            }
+    }
+}
+
 struct LocalHeuristicSummaryProvider: SummaryProvider {
     func generateSummary(for note: MeetingNote) -> MeetingSummary {
         generateSummary(for: note, evidence: MeetingEvidence(note: note))
@@ -263,6 +278,9 @@ enum MeetingMarkdownFormatter {
         ]
 
         if let summary = note.summary {
+            if !summary.reflects(note, evidence: MeetingEvidence(note: note)) {
+                lines += ["**Saved recap needs review.** The summary and follow-up below differ from the current source. Check the original notes and transcript before sharing.", ""]
+            }
             lines += [
                 "## Summary",
                 "",
@@ -303,8 +321,12 @@ enum MeetingMarkdownFormatter {
                 "## Transcript",
                 ""
             ]
-            let transcript = TranscriptSegment.collapsed(note.transcriptSegments).map { segment in
-                "- [\(timestamp(segment.startTime))] \(transcriptLine(for: segment, in: note))"
+            let counts = note.transcriptSegments.reduce(into: [UUID: Int]()) { $0[$1.id, default: 0] += 1 }
+            let transcript = TranscriptSegment.collapsed(note.transcriptSegments).enumerated().map { index, segment in
+                guard counts[segment.id] == 1 else { return "- [Source ambiguous] " + segment.text }
+                let reference = MeetingFollowUpSource.reference(for: segment, in: note, blockNumber: index + 1)
+                    ?? "Source timing unavailable"
+                return "- [\(reference)] \(transcriptLine(for: segment, in: note))"
             }.joined(separator: "\n")
             lines += [LiteralMarkdown.block(transcript), ""]
         }
@@ -320,24 +342,13 @@ enum MeetingMarkdownFormatter {
         ] + [LiteralMarkdown.block(items.map { "- \($0)" }.joined(separator: "\n")), ""]
     }
 
-    private static func timestamp(_ seconds: TimeInterval) -> String {
-        MeetingEvidence.timestamp(seconds)
-    }
-
     private static func transcriptLine(for segment: TranscriptSegment, in note: MeetingNote) -> String {
-        // Prefer a user-assigned Speaker identity; fall back to the capture-source
-        // proxy label. If neither is present, emit the text with no speaker prefix.
-        let label: String?
-        if let speakerID = segment.speakerID,
-           let speaker = note.effectiveSpeakers.first(where: { $0.id == speakerID }) {
-            label = speaker.displayName
-        } else {
-            label = segment.speakerDisplayName
+        if let name = MeetingFollowUpSource.speakerName(for: segment, in: note) {
+            return "\(name): \(segment.text)"
         }
-        guard let label, !label.isEmpty else {
-            return segment.text
-        }
-        return "\(label): \(segment.text)"
+        if segment.speakerID != nil { return "Speaker unconfirmed: " + segment.text }
+        guard let source = segment.speakerDisplayName, !source.isEmpty else { return segment.text }
+        return "\(source): \(segment.text)"
     }
 }
 
@@ -385,8 +396,8 @@ struct MeetingFollowUpSource: Sendable {
         return matches.count == 1 ? matches.first : nil
     }
 
-    private static func reference(
-        for segment: TranscriptSegment, in note: MeetingNote, window: ClosedRange<TimeInterval>? = nil
+    fileprivate static func reference(
+        for segment: TranscriptSegment, in note: MeetingNote, blockNumber: Int? = nil, window: ClosedRange<TimeInterval>? = nil
     ) -> String? {
         guard segment.startTime.isFinite, segment.endTime.isFinite, segment.startTime >= 0,
               segment.endTime >= segment.startTime, segment.endTime < Double(Int32.max) else { return nil }
@@ -406,7 +417,8 @@ struct MeetingFollowUpSource: Sendable {
                 parts.append("transcript versions differ")
             }
         } else {
-            parts.append("Transcript block \((note.transcriptSegments.firstIndex { $0.id == segment.id } ?? 0) + 1)")
+            let ordinal = blockNumber ?? ((note.transcriptSegments.firstIndex { $0.id == segment.id } ?? 0) + 1)
+            parts.append("Transcript block \(ordinal)")
         }
         let label = window == nil ? "block" : "audio window"
         parts.append("\(label) \(start)–\(end)")
@@ -414,7 +426,7 @@ struct MeetingFollowUpSource: Sendable {
         return parts.joined(separator: " · ")
     }
 
-    private static func speakerName(for segment: TranscriptSegment, in note: MeetingNote) -> String? {
+    fileprivate static func speakerName(for segment: TranscriptSegment, in note: MeetingNote) -> String? {
         guard let id = segment.speakerID else { return nil }
         let matches = note.effectiveSpeakers.filter { $0.id == id }
         guard matches.count == 1 else { return nil }

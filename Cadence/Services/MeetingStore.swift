@@ -269,18 +269,13 @@ final class MeetingStore {
         guard !normalizedQuery.isEmpty else { return notes }
 
         return notes.filter { note in
-            let haystack = [
-                note.title,
-                note.userNotes,
-                note.transcriptSegments.map(\.text).joined(separator: " "),
-                note.summary?.overview ?? "",
-                note.summary?.decisions.joined(separator: " ") ?? "",
-                note.summary?.actionItems.map(\.text).joined(separator: " ") ?? ""
-            ]
-            .joined(separator: " ")
-            .lowercased()
-
-            return haystack.contains(normalizedQuery)
+            // Every local recap derives from these passages. Avoid joining a
+            // whole meeting on each keystroke or matching removed summary text.
+            if note.title.localizedCaseInsensitiveContains(normalizedQuery)
+                || note.userNotes.localizedCaseInsensitiveContains(normalizedQuery) { return true }
+            return note.transcriptSegments.contains {
+                $0.text.localizedCaseInsensitiveContains(normalizedQuery)
+            }
         }
     }
 

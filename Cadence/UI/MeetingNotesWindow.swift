@@ -1298,11 +1298,7 @@ private struct MeetingNoteEditor: View {
 
             if let summary = visibleSummary {
                 let evidence = MeetingEvidence(note: note)
-                let fresh = LocalHeuristicSummaryProvider().generateSummary(for: note, evidence: evidence)
-                let aligned = summary.overview == fresh.overview && summary.decisions == fresh.decisions
-                    && summary.openQuestions == fresh.openQuestions
-                    && summary.actionItems.map(\.text) == fresh.actionItems.map(\.text)
-                    && summary.actionItems.map(\.owner) == fresh.actionItems.map(\.owner)
+                let aligned = summary.reflects(note, evidence: evidence)
                 let runs = Dictionary(grouping: transcriptRuns, by: \.id)
                 let citations = aligned ? evidence.entries.map { entry -> String in
                     guard let id = entry.segmentID else { return "Notes" }
@@ -2365,6 +2361,9 @@ private enum MeetingReportFormatter {
     }
 
     private static func followUpEmail(note: MeetingNote) -> String {
+        if let saved = note.summary, !saved.reflects(note, evidence: MeetingEvidence(note: note)) {
+            return LocalHeuristicSummaryProvider().generateSummary(for: note).followUpDraft
+        }
         if let draft = note.summary?.followUpDraft.trimmingCharacters(in: .whitespacesAndNewlines), !draft.isEmpty {
             return draft
         }
