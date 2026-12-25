@@ -497,3 +497,9 @@ Added the [169-item ledger](cadence-169-ledger.md) and a read-only reconciliatio
 **041, 049, 055, 151, 167.** A signed helper reopening a registry did not prove that the Cadence executable could close and reopen it. The full signed interface suite on `67c3450b` also finished with all 23 cases passing, including the saved-facts inspector.
 
 Added `python3 -B scripts/test_signed_memory_relaunch.py --run` for the signed Debug test host. It compares application identity and signatures, requires the exact test and a fresh process per phase, waits for exit and checks the next production request and review. The first two-phase run passed from a changing checkout with revision `unknown`. Keep 055 open until the clean candidate repeats it. The host uses a synthetic file, test reader and disposable key material.
+
+## Review 71
+
+**055.** Two test methods running in a single process would miss stale in-memory state. A program exit also needs to be observed before reopening.
+
+A clean rebuild at `1e90db50` passed one named case in each of two separate signed Cadence application processes. The second retrieved only the corrected record and passed it to the production local provider. The [result](cadence-verification.md#item-055) describes the synthetic file reader and disposable security backend. Refreshed the checklist and checked all 169 rows and 387 link targets.

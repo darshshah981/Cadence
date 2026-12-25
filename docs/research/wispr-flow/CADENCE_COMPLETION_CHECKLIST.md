@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**119 of 254 checked. 135 remain open.** Of the original 169, 34 now have direct evidence for the stated criterion.
+**120 of 254 checked. 134 remain open.** Of the original 169, 35 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 68 | 24 | 0 | **92** |
+| Product behavior | 67 | 24 | 0 | **91** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 71 | 43 | 21 | **135** |
+| **Total** | 70 | 43 | 21 | **134** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -203,6 +203,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **167** — Recorded the clean 67c3450b universal builds, signed Debug launch, 1,655 native passes with one independent editor skip, and signed audio smoke. The installed Developer ID app was still aed7e29a. The new source has not been installed, notarized or distributed.
 
 - **166** — Joined all 169 original IDs to their source mappings, findings, evidence and remaining work. The [ledger check](../../../scripts/check_cadence_ledger.py) detects missing IDs, misdirected evidence, stale totals and incomplete rows.
+
+- **055** — The signed Cadence Debug host on `1e90db50` exited between saving the correction and retrieving it in the next local request. Both result bundles contained one passing case. Document observation and encryption credentials were synthetic. See the [relaunch evidence](../../cadence-verification.md#item-055).
 
 ## Astra handoff
 
@@ -445,7 +447,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-052"></a>**[052 · Verified](../../cadence-verification.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
 - [x] <a name="task-053"></a>**[053 · Verified](../../cadence-verification.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
 - [ ] <a name="task-054"></a>**[054 · Implemented but unverified](../../cadence-source-audit.md#item-054)** · product — Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
-- [ ] <a name="task-055"></a>**[055 · Implemented but unverified](../../cadence-source-audit.md#item-055)** · product — Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
+- [x] <a name="task-055"></a>**[055 · Verified](../../cadence-verification.md#item-055)** · product — Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
 - [x] <a name="task-056"></a>**[056 · Verified](../../cadence-verification.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
 - [x] <a name="task-057"></a>**[057 · Verified](../../cadence-verification.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.
 - [ ] <a name="task-058"></a>**[058 · Implemented but unverified](../../cadence-source-audit.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.

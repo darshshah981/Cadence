@@ -6,15 +6,15 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 23 | 68 | 24 | 0 | 92 | 115 |
+| Product | 24 | 67 | 24 | 0 | 91 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 34 | 71 | 43 | 21 | 135 | 169 |
+| **All items** | 35 | 70 | 43 | 21 | 134 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (3 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
-- [044–062  Two-document workflow](#section-044) (12 of 19 verified)
+- [044–062  Two-document workflow](#section-044) (13 of 19 verified)
 - [063–076  Editor delivery](#section-063) (6 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (1 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (2 of 12 verified)
@@ -97,7 +97,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [052](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-052) | [Switch documents during generation](cadence-source-audit.md#item-052) | Product | [Verified](cadence-verification.md#item-052) | Switching to B before the provider returned produced no automatic write. B had no accessible review, draft copy or recovery. | — |
 | [053](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-053) | [Fresh request in the second document](cadence-source-audit.md#item-053) | Product | [Verified](cadence-verification.md#item-053) | B retrieved only its own client. Neither prompt nor the prepared result contained the first document’s facts, dates or draft. | — |
 | [054](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-054) | [Menu and voice recovery](cadence-source-audit.md#item-054) | Product | [Implemented but unverified](cadence-source-audit.md#item-054) | Separate coordinator-menu and recognized voice routes recovered the original draft. The menu command was invoked programmatically. | Exercise the visible menu and an actual edit. Confirm the source, deadline, one insertion and refusal of a second recovery. |
-| [055](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-055) | [Correct a fact and relaunch](cadence-source-audit.md#item-055) | Product | [Implemented but unverified](cadence-source-audit.md#item-055) | A separate signed probe process reopened the corrected record. The next production request used Neela and excluded Nila. | Quit and relaunch the signed Cadence application with disposable storage. Repeat retrieval and request inspection there. |
+| [055](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-055) | [Correct a fact and relaunch](cadence-source-audit.md#item-055) | Product | [Verified](cadence-verification.md#item-055) | Two signed Cadence processes passed. After a confirmed correction and exit, the next local request used Neela and excluded Nila. | — |
 | [056](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-056) | [Forget one fact and its history](cadence-source-audit.md#item-056) | Product | [Verified](cadence-verification.md#item-056) | A new process found neither client name. The store test confirmed the superseded chain was empty and the unrelated record remained. | — |
 | [057](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-057) | [Forget only this document](cadence-source-audit.md#item-057) | Product | [Verified](cadence-verification.md#item-057) | Deletion emptied A while the other document retained its own retrievable fact and compiled request. | — |
 | [058](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-058) | [File identity changes](cadence-source-audit.md#item-058) | Product | [Implemented but unverified](cadence-source-audit.md#item-058) | Same-name isolation worked in real TextEdit windows. Identity checks reject ambiguous targets. | Run rename, move, Save As, duplicate, replacement, unsaved and revoked-access cases with live files. |
