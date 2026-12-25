@@ -106,7 +106,7 @@ enum DictationRemainder: Equatable {
             upper = first.upperBound
         }
         let tail = text[upper...]
-        guard tail.contains(where: { !$0.isWhitespace }) else { return .complete }
+        guard !tail.isEmpty else { return .complete }
         return .found(String(tail))
     }
 }

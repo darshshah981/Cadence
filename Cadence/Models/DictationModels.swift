@@ -791,7 +791,6 @@ struct DictationUnsentText: Equatable, Sendable {
               let cut = String.Index(text.utf16.index(text.utf16.startIndex, offsetBy: count), within: text),
               text.indices.contains(cut) else { return nil }
         let tail = text[cut...]
-        guard tail.contains(where: { !$0.isWhitespace }) else { return nil }
         precedingContext = String(text[..<cut].suffix(36))
         remainder = String(tail)
     }

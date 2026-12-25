@@ -36,3 +36,7 @@ Starting point [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e90
 | [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | AnalyticsService | Sensitive content and identifier retention on opt-out |
 | [157](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-157) | ScribeRequestPolicy | Unrequested Slack broadcasts and quoted formatting |
 | [158](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-158) | ScribeContextService | No Precise routing without a certified signed field |
+
+## Review and resolution log
+
+**038, 062, 064, 067, 070, 072, 108, 123–125.** The saved, temporary, original, spelling, restored, reviewed and unsent copy actions lacked a last source check. All eight AppModel paths now use TranscriptCopyCommit.copyCurrent, which delegates to the same staged writer as matched endings. The archive checks exact UTF-8 and the temporary source checks the deadline. Manual and known-offset recovery now retain trailing whitespace. RecoveryTail explains invisible suffixes, and failure guidance wraps below the button. Repeated matches remain individual buttons with position and selection labels. A clipboard race after the OS clears the board is still possible. Verify keyboard traversal, VoiceOver, narrow layouts, actual delivery and clipboard contention independently.

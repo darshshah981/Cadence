@@ -953,6 +953,30 @@ private struct StenoGlobalAskContent: View {
     }
 }
 
+/// Describe otherwise invisible content without substituting display
+/// markers into the actual clipboard payload.
+private struct RecoveryTail: View {
+    let text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if text.allSatisfy(\.isWhitespace) {
+                let breaks = text.filter(\.isNewline).count
+                let tabs = text.filter { $0 == "\t" }.count
+                let spaces = text.count - breaks - tabs
+                Text("Only whitespace remains. Line breaks \(breaks), tabs \(tabs), other spaces \(spaces).")
+                    .fixedSize(horizontal: false, vertical: true)
+            } else {
+                Text(verbatim: text)
+                    .textSelection(.enabled)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .privacySensitive()
+    }
+}
+
 private struct DictationRemainderReview: View {
     let text: String
     let copy: (String, Int?) -> Bool
@@ -1014,9 +1038,7 @@ private struct DictationRemainderReview: View {
                                 Text("That’s the end of this entry.")
                             case .found(let tail):
                                 Text("Text to copy").fontWeight(.semibold)
-                                Text(verbatim: tail)
-                                    .fixedSize(horizontal: false, vertical: true)
-                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                RecoveryTail(text: tail)
                                 ViewThatFits(in: .horizontal) {
                                     HStack { copyControls(choice) }
                                     VStack(alignment: .leading) { copyControls(choice) }
@@ -1060,15 +1082,14 @@ private struct UnsentDictationReview: View {
             Text(verbatim: unsent.precedingContext)
                 .foregroundStyle(FlowTheme.textSecondary)
                 .textSelection(.enabled)
-            HStack {
-                Button("Copy unsent text") { copied = copy() }
-                    .accessibilityIdentifier("dictation-copy-unsent")
-                if let copied { Text(copied ? "Copied" : "Could not copy").font(.caption) }
+            Button("Copy unsent text") { copied = copy() }
+                .accessibilityIdentifier("dictation-copy-unsent")
+            if let copied {
+                Text(copied ? "Copied" : "Copy failed. Reopen the entry and check where typing stopped.")
+                    .font(.caption)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(verbatim: unsent.remainder)
-                .textSelection(.enabled)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            RecoveryTail(text: unsent.remainder)
         }
         .foregroundStyle(FlowTheme.textPrimary)
         .padding(10)

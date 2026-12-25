@@ -3103,7 +3103,9 @@ final class AppModel: ObservableObject {
     @discardableResult
     func copyTranscript(_ item: TranscriptHistoryItem) -> Bool {
         guard historyArchive.containsCurrent(item) else { return false }
-        return TranscriptCopyCommit.perform(item.text) { [self] in
+        return TranscriptCopyCommit.copyCurrent(item.text, authorized: { [self] in
+            historyArchive.containsCurrent(item)
+        }) { [self] in
             if !item.isComposeResult {
                 let wordCount = Self.wordCount(in: item.text)
                 analytics.track(
@@ -3235,12 +3237,16 @@ final class AppModel: ObservableObject {
 
     func copyTemporaryUnsentText(_ id: UUID) -> Bool {
         guard let unsent = temporaryUnsentText(id) else { return false }
-        return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(unsent.remainder, authorized: { [self] in
+            temporaryUnsentText(id)?.remainder.utf8.elementsEqual(unsent.remainder.utf8) == true
+        })
     }
 
     func copyUnsentText(_ item: TranscriptHistoryItem) -> Bool {
         guard historyArchive.containsCurrent(item), let unsent = item.unsentText else { return false }
-        return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(unsent.remainder, authorized: { [self] in
+            historyArchive.containsCurrent(item)
+        })
     }
 
     func copyDictationRemainder(after ending: String, occurrence: Int? = nil, from source: InterruptedDictationSource) -> Bool {
@@ -3291,12 +3297,16 @@ final class AppModel: ObservableObject {
 
     func copyReviewedDictation(_ edit: String, from source: InterruptedDictationSource) -> Bool {
         guard let text = source.reviewedText(edit, archive: historyArchive, retention: historyRetention) else { return false }
-        return TranscriptCopyCommit.perform(text, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(text, authorized: { [self] in
+            source.isCurrent(archive: historyArchive, retention: historyRetention)
+        })
     }
 
     func copyTemporaryTranscript(_ id: UUID) -> Bool {
         guard let text = historyRetention.words(for: id) else { return false }
-        return TranscriptCopyCommit.perform(text, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(text, authorized: { [self] in
+            historyRetention.words(for: id)?.utf8.elementsEqual(text.utf8) == true
+        })
     }
 
     private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil,
@@ -6332,18 +6342,25 @@ final class AppModel: ObservableObject {
 
     func copySpellingPreview(_ preview: HistorySpellingPreview) -> Bool {
         guard !preview.selected.isEmpty, historyArchive.containsCurrent(preview.item) else { return false }
-        return TranscriptCopyCommit.perform(preview.text, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(preview.text, authorized: { [self] in
+            historyArchive.containsCurrent(preview.item)
+        })
     }
 
     func copyRestoredDictation(for id: UUID, selection: Set<Int>) -> Bool {
         guard let item = transcriptHistory.first, item.id == id,
               let words = dictationOriginal?.restoredText(for: item, selection: selection) else { return false }
-        return TranscriptCopyCommit.perform(words, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(words, authorized: { [self] in
+            historyArchive.containsCurrent(item) &&
+                dictationOriginal?.restoredText(for: item, selection: selection)?.utf8.elementsEqual(words.utf8) == true
+        })
     }
 
     func copyOriginalWords(for id: UUID) -> Bool {
         guard let words = originalWords(for: id) else { return false }
-        return TranscriptCopyCommit.perform(words, onSuccess: {})
+        return TranscriptCopyCommit.copyCurrent(words, authorized: { [self] in
+            originalWords(for: id)?.utf8.elementsEqual(words.utf8) == true
+        })
     }
 
     func forgetOriginalWords(for id: UUID) {

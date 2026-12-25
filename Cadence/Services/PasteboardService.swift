@@ -63,6 +63,18 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
 
 @MainActor
 enum TranscriptCopyCommit {
+    /// The process can re-enter while AppKit stages data. Recheck the
+    /// source version and its retention deadline before claiming the board.
+    @discardableResult
+    static func copyCurrent(_ text: String, authorized: @MainActor () -> Bool,
+                            onSuccess: () -> Void = {}) -> Bool {
+        let board = SystemTextPasteboardWriter()
+        guard board.replaceContents(with: text, ifUnchangedSince: board.changeCount,
+                                    authorized: authorized) == .copied else { return false }
+        onSuccess()
+        return true
+    }
+
     @discardableResult
     static func perform(_ text: String, onSuccess: () -> Void) -> Bool {
         perform(text, using: SystemTextPasteboardWriter(), onSuccess: onSuccess)
