@@ -8,6 +8,7 @@ final class ScribeProviderRuntime {
     let modelCatalog: ScribeModelCatalogService
     let consentAuthority: ScribeProviderConsentAuthority
     let vault: any ScribeCredentialVaulting
+    let transport: any ScribeHTTPTransporting
 
     init(
         libraryStore: any ScribeProviderLibraryPersisting,
@@ -62,6 +63,7 @@ final class ScribeProviderRuntime {
         )
         self.consentAuthority = authority
         self.vault = vault
+        self.transport = transport
         setupSession.catalog = modelCatalog
     }
 

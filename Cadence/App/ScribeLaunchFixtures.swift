@@ -1,5 +1,6 @@
 #if DEBUG
 import Foundation
+import Security
 
 enum ScribeLaunchFixture: String {
     case setup
@@ -38,6 +39,8 @@ enum ScribeLaunchFixtures {
 
     static var usesIsolatedRuntimeStorage: Bool {
         current != nil || NSClassFromString("XCTestCase") != nil
+            || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
+            || ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
     }
 
     static func runtimeDefaults() -> UserDefaults {
@@ -51,10 +54,23 @@ enum ScribeLaunchFixtures {
         return defaults
     }
 
-    static func credentialStore() -> any ScribeCredentialStoring {
-        usesIsolatedRuntimeStorage
-            ? VolatileScribeCredentialStore()
-            : KeychainScribeCredentialStore()
+    /// The V2 reconciler enumerates staged keys at startup. Every store
+    /// used with disposable defaults must have the same lifetime, including
+    /// the credential enumeration and provider discovery paths.
+    static func providerDependencies() -> (vault: any ScribeCredentialVaulting, transport: any ScribeHTTPTransporting) {
+        if usesIsolatedRuntimeStorage {
+            return (KeychainScribeCredentialVault(executor: VolatileScribeCredentialStore()), OfflineFixtureTransport())
+        }
+        return (KeychainScribeCredentialVault(), ScribeHTTPTransport())
+    }
+
+    static func prepareEmptyProviderLibrary(in defaults: UserDefaults) throws {
+        // The normal migration seeds Apple Intelligence on first use. Setup
+        // represents the supported state after the last provider was removed.
+        try ScribeProviderLibraryStore(defaults: defaults).save(
+            .init(revision: 1, configurations: [], activeConfigurationID: nil)
+        )
+        try AdaptiveScribeMigrationMarkerStore(defaults: defaults).markComplete(.providerLibrary)
     }
 
     static var panelWidth: CGFloat? {
@@ -117,6 +133,10 @@ enum ScribeLaunchFixtures {
     static func apply(to defaults: UserDefaults) {
         guard current != nil else { return }
         defaults.removeObject(forKey: ScribeProviderConfigurationStore.defaultKey)
+        if current == .setup {
+            do { try prepareEmptyProviderLibrary(in: defaults) }
+            catch { preconditionFailure("Could not create the isolated provider setup fixture") }
+        }
         defaults.removeObject(forKey: WritingEnvironmentStore.defaultKey)
         defaults.removeObject(forKey: AdaptiveScribeMigrationService.ledgerKey)
         try? OnboardingProgressStore(defaults: defaults).save(OnboardingProgress(
@@ -155,29 +175,32 @@ enum ScribeLaunchFixtures {
     }
 }
 
-private final class VolatileScribeCredentialStore: ScribeCredentialStoring {
-    private var values: [ScribeCredentialReference: String] = [:]
+private actor VolatileScribeCredentialStore: ScribeSecurityItemExecuting {
+    private var values: [String: [String: Data]] = [:]
 
-    func stage(_ credential: String) throws -> ScribeCredentialReference {
-        guard !credential.isEmpty,
-              !credential.unicodeScalars.contains(where: { $0.value < 0x20 || $0.value == 0x7F }) else {
-            throw ScribeCredentialStoreError.invalidCredential
+    func add(service: String, account: String, value: Data) throws {
+        guard values[service]?[account] == nil else {
+            throw ScribeCredentialStoreError.keychain(errSecDuplicateItem)
         }
-        let reference = ScribeCredentialReference(rawValue: UUID().uuidString)
-        values[reference] = credential
-        return reference
+        values[service, default: [:]][account] = value
     }
 
-    func load(reference: ScribeCredentialReference) throws -> String? {
-        values[reference]
+    func load(service: String, account: String) -> Data? {
+        values[service]?[account]
     }
 
-    func delete(reference: ScribeCredentialReference) throws {
-        values.removeValue(forKey: reference)
+    func delete(service: String, account: String) {
+        values[service]?.removeValue(forKey: account)
     }
 
-    func allReferences() throws -> Set<ScribeCredentialReference> {
-        Set(values.keys)
+    func accounts(service: String) -> Set<String> {
+        Set(values[service, default: [:]].keys)
+    }
+}
+
+private struct OfflineFixtureTransport: ScribeHTTPTransporting {
+    func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse {
+        throw ScribeHTTPTransportError.url(.notConnectedToInternet)
     }
 }
 #endif

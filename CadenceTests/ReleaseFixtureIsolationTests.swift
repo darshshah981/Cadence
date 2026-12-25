@@ -19,6 +19,45 @@ struct ReleaseFixtureIsolationTests {
         #expect(fixture.contains("--scribe-fixture"))
     }
 
+    #if DEBUG
+    @Test
+    func hostedFixturesIsolateCredentialEnumerationAndRefuseProviderTraffic() async throws {
+        try #require(ScribeLaunchFixtures.usesIsolatedRuntimeStorage)
+        let first = ScribeLaunchFixtures.providerDependencies()
+        let second = ScribeLaunchFixtures.providerDependencies()
+        let reference = try await first.vault.stageCandidate("synthetic-session")
+        #expect(try await first.vault.candidateReferences() == [reference])
+        #expect(try await second.vault.candidateReferences().isEmpty)
+        #expect(try await second.vault.load(reference) == nil)
+        try await second.vault.delete(reference)
+        #expect(try await first.vault.load(reference) == "synthetic-session")
+        try await first.vault.delete(reference)
+        #expect(try await first.vault.candidateReferences().isEmpty)
+        let url = try #require(URL(string: "https://provider.invalid/v1/models"))
+        await #expect(throws: ScribeHTTPTransportError.url(.notConnectedToInternet)) {
+            try await first.transport.send(URLRequest(url: url), deadline: .seconds(1))
+        }
+    }
+
+    @Test
+    func setupFixtureHasNoActiveProviderEvenAfterNormalMigration() throws {
+        let suite = "Cadence.fixture.migration.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        try ScribeLaunchFixtures.prepareEmptyProviderLibrary(in: defaults)
+        let store = ScribeProviderLibraryStore(defaults: defaults)
+        _ = try ProviderLibraryMigrationService(
+            destinationStore: store, markerStore: AdaptiveScribeMigrationMarkerStore(defaults: defaults)
+        ).migrate(.absent)
+        guard case .valid(let library) = store.load() else {
+            Issue.record("Unavailable setup fixture")
+            return
+        }
+        #expect(library.configurations.isEmpty)
+        #expect(library.activeConfigurationID == nil)
+    }
+    #endif
+
     @Test
     func appModelFixturePresentationIsCompiledOutOfRelease() throws {
         let source = try String(
@@ -28,6 +67,8 @@ struct ReleaseFixtureIsolationTests {
         #expect(source.contains("#if DEBUG"))
         #expect(source.contains("presentScribeLaunchFixtureIfNeeded"))
         #expect(source.contains("ScribeLaunchFixtures.runtimeDefaults()"))
+        #expect(source.contains("ScribeLaunchFixtures.providerDependencies()"))
+        #expect(source.contains("transport: scribeTransport"))
 
         // The fixture entry points must not appear outside DEBUG regions in a
         // way that Release can call them. Guard by requiring each fixture

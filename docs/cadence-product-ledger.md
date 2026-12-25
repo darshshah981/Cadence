@@ -359,3 +359,9 @@ Restored the original observer declaration to the isolated reference implementat
 **039, 121, 151.** A development-signed UI runner hit the sandbox access list of an older ad hoc runner before it reached XCTest. Sharing that container is unnecessary.
 
 The generated project now accepts a runner-only CADENCE_UI_RUNNER_ID override. Its default is unchanged. The signed run used a separate development container and retained the app identity. Xcode timed out before the initial automation authorization arrived. A subsequent authenticated run reached actual cases and exposed provider setup and History navigation failures. No app storage migration or permission override is needed.
+
+## Review 48
+
+**006, 128–131, 134, 151.** The settings fixture removed a legacy provider entry, but migration added the built-in provider again. More seriously, the new provider runtime still constructed its ordinary credential vault and transport when defaults were disposable. The unused legacy fixture store did not protect that path.
+
+All isolated Debug runtimes now route credential reads, staging, enumeration and cleanup into a fresh in-memory executor. A rejecting transport covers discovery, connection validation and generation, including direct DeepSeek and advanced endpoint setup. Only the empty-library setup fixture records an already-completed provider migration. No ordinary settings or stored keys are migrated by this change. Seven targeted suites ran 42 tests successfully, including two fresh vaults, blocked HTTP and migration readback. The first UI attempt stopped after 10 passed cases and 6 failures, with one case in progress. That earlier execution cannot establish credential isolation retrospectively.

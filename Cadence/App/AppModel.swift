@@ -665,13 +665,19 @@ final class AppModel: ObservableObject {
         #endif
         let scribeConfigurationStore = ScribeProviderConfigurationStore(defaults: defaults)
         let scribeProviderLibraryStore = ScribeProviderLibraryStore(defaults: defaults)
+        #if DEBUG
+        let (scribeCredentialVault, scribeTransport) = ScribeLaunchFixtures.providerDependencies()
+        #else
         let scribeCredentialVault = KeychainScribeCredentialVault()
+        let scribeTransport = ScribeHTTPTransport()
+        #endif
         let scribeCleanupLedgerStore = ScribeCredentialCleanupLedgerStore(defaults: defaults)
         let scribeProviderRuntime = ScribeProviderRuntime(
             libraryStore: scribeProviderLibraryStore,
             legacyStore: scribeConfigurationStore,
             ledgerStore: scribeCleanupLedgerStore,
             vault: scribeCredentialVault,
+            transport: scribeTransport,
             legacyLocalProvider: legacyScribeProvider
         )
         let scribeProviderV2Controller = scribeProviderRuntime.controller
@@ -3910,9 +3916,10 @@ final class AppModel: ObservableObject {
                 consentReceipt: receipt,
                 acceptedAt: receipt.acceptedAt
             )
+            let transport = scribeProviderRuntime.transport
             try await connectV2(candidate: candidate, credential: credential, confirmed: confirmed) { candidate, key in
                 try await DeepSeekScribeProvider(
-                    credentialLoader: { key }
+                    credentialLoader: { key }, transport: transport
                 ).validateConnection()
             }
             await recordScribeDiagnostic(
@@ -3962,11 +3969,12 @@ final class AppModel: ObservableObject {
                 consentReceipt: receipt,
                 acceptedAt: receipt.acceptedAt
             )
+            let transport = scribeProviderRuntime.transport
             try await connectV2(candidate: candidate, credential: credential, confirmed: confirmed) { candidate, key in
                 try await OpenAICompatibleScribeProvider(
                     endpoint: try AdvancedScribeEndpoint(candidate.baseURL.absoluteString),
                     model: try ScribeModelIdentifier(candidate.selectedModelID),
-                    credentialLoader: { key }
+                    credentialLoader: { key }, transport: transport
                 ).validateConnection()
             }
             await recordScribeDiagnostic(
