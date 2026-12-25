@@ -518,6 +518,18 @@ struct SettingsView: View {
             settingsSection(title: "Calendar context") {
                 FlowSectionCard {
                     calendarControls
+                    if appModel.googleCalendarConnectionState.isConnected {
+                        let scope = appModel.calendarReminderScope
+                        insetDivider
+                        SettingsToggleRow(
+                            title: "Show meeting titles in notifications",
+                            description: "Applies to future reminders until you quit Cadence or change connections. Titles may appear on the Lock Screen.",
+                            isOn: Binding(get: { appModel.showsCalendarReminderTitles },
+                                          set: { appModel.setShowsCalendarReminderTitles($0, for: scope) }),
+                            accessibilityIdentifier: "settings-calendar-reminder-titles"
+                        )
+                        .disabled(appModel.isConnectingGoogleCalendar)
+                    }
                 }
             }
         }

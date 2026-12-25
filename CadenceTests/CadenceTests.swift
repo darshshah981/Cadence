@@ -2762,6 +2762,21 @@ struct CadenceTests {
     }
 
     @Test
+    func calendarReminderExcludesProviderIdentityAndRequiresTitleOptIn() {
+        let event = GoogleCalendarEvent(
+            id: "private-event-id", title: "Private meeting title",
+            startDate: Date(timeIntervalSince1970: 1_000), endDate: Date(timeIntervalSince1970: 2_000),
+            meetingURL: nil, calendarURL: nil, attendeeEmails: ["person@example.invalid"]
+        )
+        let first = CalendarMeetingReminder(event: event)
+        let next = CalendarMeetingReminder(event: event, includeTitle: true)
+        #expect(first.identifier != next.identifier)
+        #expect(!first.identifier.contains(event.id) && !next.identifier.contains(event.id))
+        #expect(first.body == "Open Cadence to review your upcoming meeting.")
+        #expect(next.body == event.title)
+    }
+
+    @Test
     func meetingDetectionIgnoresNonMeetingEvents() {
         let now = Date(timeIntervalSince1970: 1_000)
         let focus = GoogleCalendarEvent(

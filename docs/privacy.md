@@ -74,7 +74,9 @@ failed response contributes an HTTP status to the log. Its response body
 does not appear in error messages or logs. The explicit CalendarEvents
 cache described above still applies.
 
-Sign-out cancels pending connection work, clears displayed events and attempts to remove the credential and cache. Check any reported removal error. Previously created meeting notes, recordings and exported files remain. A calendar-linked note may contain event details copied when it was created. Reconnecting can create a separate note for the same event. Meeting notifications can show the event title. Requests already received by Google and browser tabs already opened cannot be recalled.
+Sign-out cancels pending connection work, clears displayed events and attempts to remove the credential and cache. Check any reported removal error. Previously created meeting notes, recordings and exported files remain. A calendar-linked note may contain event details copied when it was created. Reconnecting can create a separate note for the same event. Requests already received by Google and browser tabs already opened cannot be recalled.
+
+Calendar reminders use a new random notification identifier for each attempt. By default the notification directs you to Cadence for details. You can include titles on future notifications in Settings under Calendar context. This choice lasts until you quit or change connections. The title may appear on the Lock Screen. Turning the setting off, retiring the event or signing out asks macOS to remove the current reminder, including a late delivery. This cannot retract an alert already seen or remove reminders from an earlier process.
 
 ## Project styles and draft expiry
 

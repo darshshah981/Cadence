@@ -38,7 +38,7 @@ Keep the existing coordinators and move irreversible operations behind narrow ow
 
 ## Calendar ownership
 
-The service checks a connection generation before credential writes and after network waits. AppModel independently owns the sign-in and refresh tasks, pending notification and event list. Sign-out and configuration changes retire pending work. A refresh cannot replace credentials that changed while it was awaiting a response. The current design serializes refresh requests per AppModel. Cross-process Keychain mutation and notification delivery during sign-out remain unverified.
+The service checks a connection generation before credential writes and after network waits. AppModel independently owns the sign-in and refresh tasks, pending notification and event list. Sign-out and configuration changes retire pending work. A refresh cannot replace credentials that changed while it was awaiting a response. The current design serializes refresh requests per AppModel. A reminder uses a random identifier per attempt. Its settings control belongs to a single connection. Replacing the event or connection retires the identifier. A late submission asks macOS to remove only its own notification. Title disclosure defaults off each session. Cross-process Keychain mutation and notification delivery during sign-out remain unverified.
 
 ## Migration and rollback
 

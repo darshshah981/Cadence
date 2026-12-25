@@ -250,7 +250,13 @@ final class AppModel: ObservableObject {
     @Published private(set) var meetingCaptureSource: MeetingCaptureSource
     @Published private(set) var googleCalendarConnectionState: GoogleCalendarConnectionState
     @Published private(set) var upcomingCalendarMeetings: [GoogleCalendarEvent]
-    @Published private(set) var detectedCalendarMeeting: GoogleCalendarEvent?
+    @Published private(set) var detectedCalendarMeeting: GoogleCalendarEvent? {
+        didSet {
+            if oldValue != detectedCalendarMeeting { retireCalendarReminder() }
+        }
+    }
+    @Published private(set) var showsCalendarReminderTitles = false
+    @Published private(set) var calendarReminderScope = UUID()
     @Published private(set) var isRefreshingCalendar = false
     @Published private(set) var isConnectingGoogleCalendar = false
     @Published private(set) var googleOAuthClientID: String
@@ -388,7 +394,8 @@ final class AppModel: ObservableObject {
     private var calendarGeneration = UUID()
     private var calendarSignInTask: Task<Void, Never>?
     private var calendarRefreshTask: Task<[GoogleCalendarEvent], Error>?
-    private var promptedCalendarEventIDs = Set<String>()
+    private var promptedCalendarEvents: [String: Date] = [:]
+    private var calendarReminderID: String?
     #if DEBUG
     private var hudMotionPreviewTask: Task<Void, Never>?
     #endif
@@ -1972,6 +1979,9 @@ final class AppModel: ObservableObject {
 
     private func retireCalendarRequests() {
         calendarGeneration = UUID()
+        retireCalendarReminder()
+        calendarReminderScope = UUID()
+        showsCalendarReminderTitles = false
         googleCalendarService.invalidatePendingOperations()
         calendarSignInTask?.cancel()
         calendarSignInTask = nil
@@ -1984,13 +1994,9 @@ final class AppModel: ObservableObject {
     private func clearCalendarPresentation() {
         upcomingCalendarMeetings = []
         detectedCalendarMeeting = nil
-        let identifiers = promptedCalendarEventIDs.map { "calendar-meeting-" + $0 }
-        promptedCalendarEventIDs.removeAll()
-        if !identifiers.isEmpty {
-            let center = UNUserNotificationCenter.current()
-            center.removePendingNotificationRequests(withIdentifiers: identifiers)
-            center.removeDeliveredNotifications(withIdentifiers: identifiers)
-        }
+        calendarReminderScope = UUID()
+        showsCalendarReminderTitles = false
+        promptedCalendarEvents.removeAll()
     }
 
     func cancelGoogleCalendarSignIn() {
@@ -3660,38 +3666,80 @@ final class AppModel: ObservableObject {
             detectedCalendarMeeting = nil
             return
         }
+        // A transient refresh omission must not repeat a reminder. Drop the
+        // deduplication key when the meeting ends, even during an offline spell.
+        promptedCalendarEvents = promptedCalendarEvents.filter { $0.value > now }
         if let event = detectedCalendarMeeting, !isCurrentCalendarEvent(event) { detectedCalendarMeeting = nil }
         guard detectedCalendarMeeting == nil,
               let event = meetingDetectionService.nextPrompt(
                 from: upcomingCalendarMeetings,
                 now: now,
-                promptedEventIDs: promptedCalendarEventIDs
+                promptedEventIDs: Set(promptedCalendarEvents.keys)
               )
         else {
             return
         }
 
-        promptedCalendarEventIDs.insert(event.id)
+        promptedCalendarEvents[event.id] = event.endDate
         detectedCalendarMeeting = event
         deliverMeetingDetectionNotification(for: event)
         analytics.track("calendar_meeting_detected")
     }
 
-    private func deliverMeetingDetectionNotification(for event: GoogleCalendarEvent) {
+    func setShowsCalendarReminderTitles(_ enabled: Bool, for scope: UUID) {
+        guard scope == calendarReminderScope, enabled != showsCalendarReminderTitles else { return }
+        guard !enabled || (featureFlags.granolaEnabled && googleCalendarConnectionState.isConnected &&
+                           !isConnectingGoogleCalendar) else { return }
+        showsCalendarReminderTitles = enabled
+        if !enabled { retireCalendarReminder() }
+    }
+
+    private static func removeCalendarReminder(_ id: String) {
         let center = UNUserNotificationCenter.current()
+        center.removePendingNotificationRequests(withIdentifiers: [id])
+        center.removeDeliveredNotifications(withIdentifiers: [id])
+    }
+
+    private func retireCalendarReminder() {
+        guard let id = calendarReminderID else { return }
+        calendarReminderID = nil
+        Self.removeCalendarReminder(id)
+    }
+
+    private func ownsCalendarReminder(_ id: String, generation: UUID) -> Bool {
+        guard calendarReminderID == id, calendarGeneration == generation,
+              let event = detectedCalendarMeeting else { return false }
+        return isCurrentCalendarEvent(event)
+    }
+
+    private func deliverMeetingDetectionNotification(for event: GoogleCalendarEvent) {
+        guard detectedCalendarMeeting == event, isCurrentCalendarEvent(event) else { return }
+        retireCalendarReminder()
         let generation = calendarGeneration
-        center.requestAuthorization(options: [.alert, .sound]) { [weak self] granted, _ in
-            guard granted else { return }
-            Task { @MainActor [weak self] in
-                guard let self, self.calendarGeneration == generation,
-                      self.detectedCalendarMeeting == event, self.isCurrentCalendarEvent(event) else { return }
+        let reminder = CalendarMeetingReminder(event: event, includeTitle: showsCalendarReminderTitles)
+        let id = reminder.identifier
+        calendarReminderID = id
+        Task { @MainActor [weak self] in
+            guard self?.ownsCalendarReminder(id, generation: generation) == true else { return }
+            let center = UNUserNotificationCenter.current()
+            do {
+                guard try await center.requestAuthorization(options: [.alert, .sound]),
+                      self?.ownsCalendarReminder(id, generation: generation) == true else {
+                    if self?.calendarReminderID == id { self?.retireCalendarReminder() }
+                    return
+                }
                 let content = UNMutableNotificationContent()
                 content.title = "Meeting starting"
-                content.body = event.title
+                content.body = reminder.body
                 content.sound = .default
-                let request = UNNotificationRequest(identifier: "calendar-meeting-" + event.id,
-                                                    content: content, trigger: nil)
-                center.add(request, withCompletionHandler: nil)
+                try await center.add(UNNotificationRequest(identifier: id, content: content, trigger: nil))
+                // Removal while add was suspended may have arrived too early.
+                // Only remove this attempt, even for a repeated provider event.
+                if self?.ownsCalendarReminder(id, generation: generation) != true {
+                    Self.removeCalendarReminder(id)
+                }
+            } catch {
+                if self?.calendarReminderID == id { self?.retireCalendarReminder() }
             }
         }
     }
