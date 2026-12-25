@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import Foundation
+import SwiftUI
 @testable import Cadence
 
 /// Each phase has its own process, TextEdit instance, identity cache, action
@@ -430,7 +431,12 @@ final class TextEditWorkflow {
         let target = try await focusOriginal()
         Probe.stage = "recovery"
         if phase == .menu {
-            await coordinator.reviewPausedDraft(requestID: handle.id, fromMenu: true)
+            Probe.stage = "visibleMenu"
+            let selected = try VisiblePausedDraftMenu().select(handle)
+            guard selected == menuHandle, NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier
+            else { throw Failure.recoveryFailed }
+            Probe.stage = "menuReview"
+            await coordinator.reviewPausedDraft(requestID: selected.id, fromMenu: true)
         } else {
             try await coordinator.beginDirectDictation(captureSelectedText: false, mode: .savedMemory)
             await coordinator.finishRecording()
@@ -540,6 +546,57 @@ final class TextEditWorkflow {
         print("excluded_from_next_request=true saved_record_preserved=true")
     }
     #endif
+}
+
+/// Present the real SwiftUI submenu and perform only its enabled Review
+/// item while AppKit is tracking it. This sends no global key or mouse event.
+@available(macOS 14.4, *)
+@MainActor
+private final class VisiblePausedDraftMenu: NSObject {
+    private var tracking = false
+    private var selected: [PausedDraftHandle] = []
+    private var discarded = false
+    private var displayedDeadline = false
+
+    @objc private func beganTracking(_ notification: Notification) { tracking = true }
+
+    @objc private func chooseReview(_ timer: Timer) {
+        guard let menu = timer.userInfo as? NSMenu else { return }
+        defer { menu.cancelTrackingWithoutAnimation() }
+        let index = menu.indexOfItem(withTitle: "Review in original document")
+        guard tracking, index >= 0, let item = menu.item(at: index), item.isEnabled, !item.isHidden,
+              menu.item(withTitle: "Discard draft") != nil else { return }
+        displayedDeadline = menu.items.contains { !$0.isHidden && $0.title.hasPrefix("Available until ") }
+        guard displayedDeadline else { return }
+        menu.performActionForItem(at: index)
+    }
+
+    func select(_ draft: PausedDraftHandle) throws -> PausedDraftHandle {
+        _ = NSApplication.shared
+        let content = PausedComposeDraftMenuContent(
+            draft: draft, review: { [weak self] in self?.selected.append($0) },
+            discard: { [weak self] _ in self?.discarded = true }
+        )
+        let menu = NSHostingMenu(rootView: content)
+        let center = NotificationCenter.default
+        center.addObserver(self, selector: #selector(beganTracking(_:)),
+                           name: NSMenu.didBeginTrackingNotification, object: menu)
+        defer { center.removeObserver(self, name: NSMenu.didBeginTrackingNotification, object: menu) }
+        guard let screen = NSScreen.main, draft.expiresAt > Date.now else {
+            throw ComposeTextEditSurfaceProbe.Failure.recoveryFailed
+        }
+        let timer = Timer(timeInterval: 0.3, target: self, selector: #selector(chooseReview(_:)),
+                          userInfo: menu, repeats: false)
+        defer { timer.invalidate() }
+        RunLoop.main.add(timer, forMode: .eventTracking)
+        RunLoop.main.add(timer, forMode: .common)
+        let point = NSPoint(x: screen.visibleFrame.midX, y: screen.visibleFrame.maxY - 40)
+        _ = menu.popUp(positioning: nil, at: point, in: nil)
+        print("menu_tracking=\(tracking) deadline_visible=\(displayedDeadline) review_selected=\(selected == [draft]) discard_selected=\(discarded)")
+        guard tracking, displayedDeadline, selected == [draft], !discarded, draft.expiresAt > Date.now,
+              let current = selected.first else { throw ComposeTextEditSurfaceProbe.Failure.recoveryFailed }
+        return current
+    }
 }
 
 /// The probe observes only Cadence's insertion calls. It never monitors other

@@ -515,3 +515,9 @@ Counted and guarded every delivery, edited and undid the recovered draft, and re
 **058.** A regular file still exposed identity metadata after read access was revoked. Two assertions reproduced reuse of that inaccessible identity.
 
 Require current read access on each observation. Used real file operations, controlled window observations and a fresh request after each late result. All 16 coordinator scenarios and the file tests passed. The [evidence](cadence-verification.md#item-058) distinguishes the operating-system file changes from the controlled Accessibility observations.
+
+## Review 74
+
+**054.** Calling the coordinator directly demonstrated recovery but skipped the menu labels, deadline and actual selection.
+
+Extracted the same SwiftUI menu content used in Cadence and displayed it through an AppKit hosting menu in the signed two-file probe. The driver can perform only the enabled Review item during its own tracking interval. It checks the delivered handle and original frontmost process before recovery. The development run selected Review once, showed the deadline, made no discard and passed the ensuing edit, Undo and insertion checks. Repeat on a clean, identifiable build before closing the row.

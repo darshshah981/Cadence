@@ -66,6 +66,20 @@ private struct CadenceMenuBarIcon: View {
     }
 }
 
+/// The menu keeps only a short-lived handle. The model revalidates it
+/// when the selected command is delivered, even if the menu stayed open.
+struct PausedComposeDraftMenuContent: View {
+    let draft: PausedDraftHandle
+    let review: (PausedDraftHandle) -> Void
+    let discard: (PausedDraftHandle) -> Void
+
+    var body: some View {
+        Text("Available until " + draft.expiresAt.formatted(date: .omitted, time: .standard))
+        Button("Review in original document") { review(draft) }
+        Button("Discard draft", role: .destructive) { discard(draft) }
+    }
+}
+
 private struct CadenceMenuBarMenu: View {
     @ObservedObject var appModel: AppModel
 
@@ -112,9 +126,9 @@ private struct CadenceMenuBarMenu: View {
 
         if let draft = appModel.keptComposeDraft {
             Menu("Paused Compose draft") {
-                Text("Available until " + draft.expiresAt.formatted(date: .omitted, time: .standard))
-                Button("Review in original document") { appModel.reviewKeptComposeDraft(draft) }
-                Button("Discard draft", role: .destructive) { appModel.discardKeptComposeDraft(draft) }
+                PausedComposeDraftMenuContent(
+                    draft: draft, review: appModel.reviewKeptComposeDraft, discard: appModel.discardKeptComposeDraft
+                )
             }
         }
 
