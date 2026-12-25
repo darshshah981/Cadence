@@ -146,6 +146,7 @@ struct MeetingNotesView: View {
                 MeetingRecoverySection(
                     recordings: appModel.recoverableOrphanedRecordings,
                     reviewedFile: appModel.reviewedRecording,
+                    hasConflict: appModel.recordingHasConflict,
                     notice: appModel.recordingRecoveryNotice,
                     onKeep: appModel.keepOrphanedRecording,
                     onDiscard: appModel.discardOrphanedRecording
@@ -298,6 +299,7 @@ private struct EmptyMeetingSelectionView: View {
 private struct MeetingRecoverySection: View {
     let recordings: [OrphanedMeetingRecording]
     let reviewedFile: (OrphanedMeetingRecording) -> MeetingAudioStore.RecoveryFile?
+    let hasConflict: (OrphanedMeetingRecording) -> Bool
     let notice: String?
     let onKeep: (OrphanedMeetingRecording) -> Void
     let onDiscard: (OrphanedMeetingRecording) -> Void
@@ -306,7 +308,7 @@ private struct MeetingRecoverySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             Label("Recording recovery", systemImage: "waveform.badge.exclamationmark").font(.headline)
-            Text("These files have no matching note. Keep dismisses the reminder and leaves the audio on this Mac.")
+            Text("Cadence couldn’t safely link these files to a note. Keep leaves the audio on this Mac.")
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             if let notice { Text(notice).font(.callout).foregroundStyle(FlowTheme.error) }
             ScrollView {
@@ -319,14 +321,18 @@ private struct MeetingRecoverySection: View {
                             } else {
                                 Text("File details unavailable. Removal is disabled.").font(.callout)
                             }
+                            if hasConflict(recording) {
+                                Text("Another file or note uses this recording ID. Automatic linking and removal are disabled.")
+                                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+                            }
                             Text(verbatim: recording.fileName)
                                 .font(.caption.monospaced()).textSelection(.enabled)
                                 .fixedSize(horizontal: false, vertical: true)
                             HStack {
-                                Button("Keep") { onKeep(recording) }
+                                Button(hasConflict(recording) ? "Keep for this session" : "Keep") { onKeep(recording) }
                                     .accessibilityIdentifier("meeting-recovery-keep-\(recording.id.uuidString)")
                                 Button("Move to Trash…", role: .destructive) { pending = file }
-                                    .disabled(file == nil)
+                                    .disabled(file == nil || hasConflict(recording))
                                     .accessibilityIdentifier("meeting-recovery-discard-\(recording.id.uuidString)")
                             }
                             .controlSize(.small)

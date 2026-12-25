@@ -4,6 +4,7 @@ import Foundation
 
 enum MeetingAudioStoreError: LocalizedError {
     case missingRecording(String)
+    case recordingDestinationUnavailable
     case unsupportedAudioFormat
     case incompleteRecording
 
@@ -13,6 +14,8 @@ enum MeetingAudioStoreError: LocalizedError {
             return "Cadence could not find the saved meeting audio."
         case .incompleteRecording:
             return "The saved audio appears incomplete. Cadence kept the existing transcript and audio."
+        case .recordingDestinationUnavailable:
+            return "Cadence could not safely create a new recording. Check the meeting audio folder and reopen Cadence."
         case .unsupportedAudioFormat:
             return "Cadence could not read the saved meeting audio."
         }
@@ -22,6 +25,8 @@ enum MeetingAudioStoreError: LocalizedError {
 struct MeetingRecoveryScanResult: Equatable, Sendable {
     var notes: [MeetingNote]
     var recoverableOrphans: [OrphanedMeetingRecording]
+    var inventoryComplete = true
+    var conflictingRecordingIDs = Set<UUID>()
 }
 
 final class MeetingCaptureChunkQueue: @unchecked Sendable {
@@ -110,15 +115,25 @@ final class MeetingAudioStore {
         self.directoryURL = deferredDirectory
     }
 
+    private var hasRecordingDirectory: Bool {
+        let attributes = try? fileManager.attributesOfItem(atPath: directoryURL.path)
+        return attributes?[.type] as? FileAttributeType == .typeDirectory
+    }
+
+    private func recordingInventory() -> [URL]? {
+        guard hasRecordingDirectory else { return nil }
+        return try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil)
+    }
+
     func prepareDirectory() throws {
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
-        _ = try fileManager.contentsOfDirectory(atPath: directoryURL.path)
+        guard hasRecordingDirectory else { throw MeetingAudioStoreError.incompleteRecording }
     }
 
     init(directoryURL: URL? = nil, fileManager: FileManager = .default) throws {
         self.fileManager = fileManager
         self.directoryURL = try directoryURL ?? Self.defaultDirectoryURL(fileManager: fileManager)
-        try fileManager.createDirectory(at: self.directoryURL, withIntermediateDirectories: true)
+        try prepareDirectory()
     }
 
     func makeRecorder(
@@ -126,9 +141,15 @@ final class MeetingAudioStore {
         recordingID: UUID,
         source: MeetingCaptureSource
     ) throws -> MeetingAudioRecorder {
-        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+        guard hasRecordingDirectory else { throw MeetingAudioStoreError.recordingDestinationUnavailable }
         let fileName = Self.recordingFileName(noteID: noteID, recordingID: recordingID)
         let fileURL = directoryURL.appendingPathComponent(fileName, isDirectory: false)
+        do {
+            _ = try fileManager.attributesOfItem(atPath: fileURL.path)
+            throw MeetingAudioStoreError.recordingDestinationUnavailable
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
+            // Only an absent destination is safe to open for writing.
+        }
         return try MeetingAudioRecorder(
             fileURL: fileURL,
             fileName: fileName,
@@ -148,7 +169,7 @@ final class MeetingAudioStore {
     // Metadata can outlive a move or restore. Never follow a link or accept
     // a nested path when opening or deleting a saved recording.
     func regularAudioURL(fileName: String) -> URL? {
-        guard !fileName.isEmpty, fileName == (fileName as NSString).lastPathComponent,
+        guard hasRecordingDirectory, !fileName.isEmpty, fileName == (fileName as NSString).lastPathComponent,
               (fileName as NSString).pathExtension.lowercased() == "caf" else { return nil }
         let url = directoryURL.appendingPathComponent(fileName, isDirectory: false)
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey]),
@@ -173,7 +194,7 @@ final class MeetingAudioStore {
     /// Lists saved meeting-audio files that no note references — the launch-time
     /// orphan sweep. Never deletes; callers decide keep/discard.
     func orphanedRecordingDescriptors(referencedBy notes: [MeetingNote]) -> [OrphanedMeetingRecording] {
-        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil) else { return [] }
+        guard let files = recordingInventory() else { return [] }
         return orphanedRecordingDescriptors(in: files, referencedBy: notes)
     }
 
@@ -189,28 +210,36 @@ final class MeetingAudioStore {
 
     func recover(notes: [MeetingNote]) -> MeetingRecoveryScanResult {
         // A failed inventory cannot establish that any file is missing.
-        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil) else {
-            return MeetingRecoveryScanResult(notes: notes, recoverableOrphans: [])
+        guard let files = recordingInventory() else {
+            return MeetingRecoveryScanResult(notes: notes, recoverableOrphans: [], inventoryComplete: false)
         }
         let present = Set(files.map(\.lastPathComponent))
+        let orphans = orphanedRecordingDescriptors(in: files, referencedBy: notes)
+        // Include unreadable files and the original ledger in the collision
+        // check. Recovery can remove a missing link or skip an unreadable
+        // candidate, neither of which establishes ownership of its namesake.
+        var claimed = Set(notes.flatMap { $0.effectiveAudioRecordings.map(\.id) })
+        var conflicts = Set<UUID>()
+        for orphan in orphans where !claimed.insert(orphan.id).inserted {
+            conflicts.insert(orphan.id)
+        }
         let recoveredNotes = notes.map { note in
-            let attached = note.effectiveAudioRecordings.filter { present.contains($0.fileName) }
+            let attached = note.effectiveAudioRecordings.filter { present.contains($0.fileName) || conflicts.contains($0.id) }
             var recovered = note.recoveredAfterInterruptedCapture(usableRecordingIDs: Set(attached.map(\.id)))
             // Keep ownership on transient read failures. Completed recordings
             // need no decoder work until explicitly opened.
             if attached.contains(where: {
-                $0.effectiveState != .final && !$0.isKeptDraft && !hasUsableAudio(for: $0)
+                !conflicts.contains($0.id) && $0.effectiveState != .final && !$0.isKeptDraft && !hasUsableAudio(for: $0)
             }) {
                 recovered.transcriptStatusMessage = "Some meeting audio could not be opened. Cadence kept the transcript and links to files still present. Check file access before retrying."
             }
             return recovered
         }
 
-        let orphans = orphanedRecordingDescriptors(in: files, referencedBy: notes)
         var usableOrphans = [OrphanedMeetingRecording]()
         var unusableOrphans = [OrphanedMeetingRecording]()
         for orphan in orphans {
-            if hasUsableAudio(for: orphan) {
+            if !conflicts.contains(orphan.id), hasUsableAudio(for: orphan) {
                 usableOrphans.append(orphan)
             } else {
                 unusableOrphans.append(orphan)
@@ -225,7 +254,8 @@ final class MeetingAudioStore {
         }
         return MeetingRecoveryScanResult(
             notes: notesWithRelinkedRecordingsRecovered,
-            recoverableOrphans: relinked.unrecoverable + unusableOrphans
+            recoverableOrphans: (relinked.unrecoverable + unusableOrphans).sorted { $0.fileName < $1.fileName },
+            conflictingRecordingIDs: conflicts
         )
     }
 
@@ -251,7 +281,10 @@ final class MeetingAudioStore {
     }
 
     func trashReviewedRecording(_ file: RecoveryFile) throws {
-        guard let url = regularAudioURL(fileName: file.recording.fileName),
+        guard let files = recordingInventory(),
+              files.compactMap({ Self.parseRecordingFileName($0.lastPathComponent) })
+                .filter({ $0.id == file.recording.id }) == [file.recording],
+              let url = regularAudioURL(fileName: file.recording.fileName),
               recoveryFile(for: file.recording) == file else { throw MeetingAudioStoreError.incompleteRecording }
         // A volume without Trash support must never fall back to permanent removal.
         try fileManager.trashItem(at: url, resultingItemURL: nil)

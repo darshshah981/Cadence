@@ -226,6 +226,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var unsavedMeetingNoteIDs = Set<UUID>()
     @Published private(set) var meetingNotes: [MeetingNote]
     @Published private(set) var selectedMeetingNoteID: UUID?
+    private var conflictingRecoveryIDs = Set<UUID>()
     private var reviewedRecoveryFiles: [String: MeetingAudioStore.RecoveryFile] = [:]
     @Published private(set) var recordingRecoveryNotice: String?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
@@ -480,8 +481,14 @@ final class AppModel: ObservableObject {
                         ? "Some notes are unavailable, quarantined or from a newer version. Audio recovery is paused to protect their recordings."
                         : Self.meetingQuarantineMessage(count: result.quarantinedFiles.count) + " Audio recovery is paused."
                 } else {
-                    try meetingAudioStore.prepareDirectory()
+                    // Recreating a missing folder would turn an unavailable
+                    // volume into an apparently empty, authoritative scan.
+                    if !result.notes.contains(where: { !$0.effectiveAudioRecordings.isEmpty }) {
+                        try meetingAudioStore.prepareDirectory()
+                    }
                     let recovery = meetingAudioStore.recover(notes: result.notes)
+                    guard recovery.inventoryComplete else { throw MeetingAudioStoreError.incompleteRecording }
+                    self.conflictingRecoveryIDs = recovery.conflictingRecordingIDs
                     loadedMeetingNotes = recovery.notes
                     for (original, recovered) in zip(result.notes, recovery.notes) where original != recovered {
                         do { try meetingStore.save(recovered) }
@@ -494,7 +501,9 @@ final class AppModel: ObservableObject {
                         acknowledged, detectedOrphans: recovery.recoverableOrphans
                     )
                     defaults.set(remaining.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
-                    visibleRecoverableOrphans = recovery.recoverableOrphans.filter { !remaining.contains($0.id) }
+                    visibleRecoverableOrphans = recovery.recoverableOrphans.filter {
+                        recovery.conflictingRecordingIDs.contains($0.id) || !remaining.contains($0.id)
+                    }
                 }
             } catch {
                 storageMessage = "Meeting storage is unavailable. Check disk space and folder access, then reopen Cadence. Dictation remains available."
@@ -1696,6 +1705,10 @@ final class AppModel: ObservableObject {
         return reviewedRecoveryFiles[orphan.fileName]
     }
 
+    func recordingHasConflict(_ recording: OrphanedMeetingRecording) -> Bool {
+        conflictingRecoveryIDs.contains(recording.id)
+    }
+
     func keepOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
         guard recoverableOrphanedRecordings.contains(orphan) else { return }
         var acknowledged = OrphanRecordingAcknowledgements.load(
@@ -1703,7 +1716,7 @@ final class AppModel: ObservableObject {
         )
         // Legacy acknowledgements are keyed by UUID. A collision must not
         // dismiss both files on the next launch.
-        if recoverableOrphanedRecordings.filter({ $0.id == orphan.id }).count == 1 {
+        if !recordingHasConflict(orphan) {
             acknowledged.insert(orphan.id)
             defaults.set(acknowledged.map(\.uuidString), forKey: PreferenceKey.acknowledgedOrphanRecordingIDs)
         }
@@ -1713,7 +1726,7 @@ final class AppModel: ObservableObject {
     }
 
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) {
-        guard let file = reviewedRecording(orphan), activeMeetingRecordingID != orphan.id,
+        guard let file = reviewedRecording(orphan), !recordingHasConflict(orphan), activeMeetingRecordingID != orphan.id,
               meetingStorageNotice == nil, unsavedMeetingNoteIDs.isEmpty,
               !meetingNotes.contains(where: { note in
                   note.effectiveAudioRecordings.contains { $0.id == orphan.id || $0.fileName == orphan.fileName }
