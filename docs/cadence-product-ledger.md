@@ -291,3 +291,9 @@ Removed the temporary instrumentation. Detailed frame collection is opt-in in De
 **038, 062, 067, 072, 124.** A failed tray copy could leave the previous success checkmark visible. A successful suffix looked the same as a full transcript, and a result could outlive the review that requested it.
 
 Check the target revision and idle state again after the clipboard call. Replace feedback on each result, clear it on a new target or recording and announce only a fixed description of the outcome. The recovery instructions remain available without reading any other app. Added unrun model examples for failure, stale feedback and partial recovery.
+
+## Review 37
+
+**038, 062, 067, 072, 108, 123–124.** History displayed the last successful ID alone, so an unsuccessful retry or a revised draft under the same ID could inherit a success. Recent Transcripts also offered immediate full copy without the delivery warning.
+
+Reserve a new feedback token before touching the clipboard and expire it on a superseding attempt or archive mutation. Failed attempts expose Retry copy throughout History, the dashboard and menu surfaces. The system menu offers review and a known unsent suffix for uncertain writes. Its accessibility announcement contains only the result. Added deferred examples for reentry and expiry. Editors and the real clipboard remain unobserved.

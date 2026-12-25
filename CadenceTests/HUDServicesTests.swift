@@ -1503,17 +1503,27 @@ struct HUDReleaseHardeningTests {
     func repeatedCopyRefreshesFeedbackAndRejectsObsoleteExpiry() {
         var feedback = TranscriptCopyFeedback()
         let firstID = UUID()
-        let firstExpiry = feedback.confirm(firstID)
-        let repeatedExpiry = feedback.confirm(firstID)
+        let firstExpiry = feedback.begin(firstID)
+        let firstAccepted = feedback.finish(firstExpiry, copied: true)
+        #expect(firstAccepted)
+        let repeatedExpiry = feedback.begin(firstID)
+        #expect(feedback.status(for: firstID) == .idle)
+        let failureAccepted = feedback.finish(repeatedExpiry, copied: false)
+        #expect(failureAccepted)
         feedback.expire(firstExpiry)
-        #expect(feedback.copiedID == firstID)
+        #expect(feedback.status(for: firstID) == .failed)
 
         let secondID = UUID()
-        let latestExpiry = feedback.confirm(secondID)
+        let interrupted = feedback.begin(firstID)
+        let latestExpiry = feedback.begin(secondID)
+        let staleAccepted = feedback.finish(interrupted, copied: true)
+        let latestAccepted = feedback.finish(latestExpiry, copied: true)
+        #expect(!staleAccepted && latestAccepted)
         feedback.expire(repeatedExpiry)
-        #expect(feedback.copiedID == secondID)
+        #expect(feedback.status(for: firstID) == .idle)
+        #expect(feedback.status(for: secondID) == .copied)
         feedback.expire(latestExpiry)
-        #expect(feedback.copiedID == nil)
+        #expect(!feedback.isActive)
     }
 
     @Test

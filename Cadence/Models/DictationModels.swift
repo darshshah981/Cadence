@@ -2273,22 +2273,53 @@ struct PermissionsSnapshot: Equatable {
     }
 }
 
-/// Each successful copy owns a unique expiry, even when the same item is copied again.
+/// Reserve an attempt before touching the clipboard. Any reentrant copy or
+/// archive replacement invalidates both the completion and its delayed expiry.
 struct TranscriptCopyFeedback {
-    private(set) var copiedID: UUID?
-    private var generation: UUID?
+    enum Status: Equatable {
+        case idle, copied, failed
 
-    mutating func confirm(_ itemID: UUID) -> UUID {
+        func title(_ action: String) -> String {
+            switch self {
+            case .idle: action
+            case .copied: "Copied"
+            case .failed: "Retry copy"
+            }
+        }
+
+        var symbol: String {
+            switch self {
+            case .idle: "doc.on.doc"
+            case .copied: "checkmark"
+            case .failed: "exclamationmark.circle"
+            }
+        }
+    }
+
+    private var itemID: UUID?
+    private var generation: UUID?
+    private var result: Status = .idle
+
+    var isActive: Bool { generation != nil }
+    func status(for id: UUID) -> Status { id == itemID ? result : .idle }
+
+    mutating func begin(_ id: UUID) -> UUID {
         let token = UUID()
-        copiedID = itemID
+        itemID = id
         generation = token
+        result = .idle
         return token
+    }
+
+    mutating func finish(_ token: UUID, copied: Bool) -> Bool {
+        guard generation == token, result == .idle else { return false }
+        result = copied ? .copied : .failed
+        return true
     }
 
     mutating func expire(_ token: UUID) {
         guard generation == token else { return }
-        copiedID = nil
-        generation = nil
+        self = TranscriptCopyFeedback()
     }
 }
 

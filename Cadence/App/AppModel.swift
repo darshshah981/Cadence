@@ -210,7 +210,14 @@ final class AppModel: ObservableObject {
     private var originalExpiry: Task<Void, Never>?
     private(set) var transcriptHistoryRevision = UUID()
     @Published private var historyArchive: TranscriptHistoryArchive {
-        didSet { transcriptHistoryRevision = UUID() }
+        didSet {
+            transcriptHistoryRevision = UUID()
+            if transcriptCopyFeedback.isActive {
+                transcriptCopyFeedbackTask?.cancel()
+                transcriptCopyFeedbackTask = nil
+                transcriptCopyFeedback = TranscriptCopyFeedback()
+            }
+        }
     }
     var transcriptHistory: [TranscriptHistoryItem] { historyArchive.items }
     private var historyStorageBaseline: Data?
@@ -253,8 +260,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var livePreviewUnconfirmedText = ""
     @Published private(set) var lastError: String?
     @Published private(set) var shortcutValidationMessage: String?
-    @Published private var transcriptCopyFeedback = TranscriptCopyFeedback()
-    var copiedTranscriptID: UUID? { transcriptCopyFeedback.copiedID }
+    @Published private(set) var transcriptCopyFeedback = TranscriptCopyFeedback()
     private var transcriptCopyFeedbackTask: Task<Void, Never>?
     @Published private(set) var backendDescription = "Loading transcription backend"
     @Published private(set) var lastVocabularyChange: VocabularyChange?
@@ -3123,7 +3129,9 @@ final class AppModel: ObservableObject {
     @discardableResult
     func copyTranscript(_ item: TranscriptHistoryItem) -> Bool {
         guard historyArchive.containsCurrent(item) else { return false }
-        return TranscriptCopyCommit.copyCurrent(item.text, authorized: { [self] in
+        transcriptCopyFeedbackTask?.cancel()
+        let attempt = transcriptCopyFeedback.begin(item.id)
+        let copied = TranscriptCopyCommit.copyCurrent(item.text, authorized: { [self] in
             historyArchive.containsCurrent(item)
         }) { [self] in
             if !item.isComposeResult {
@@ -3150,17 +3158,14 @@ final class AppModel: ObservableObject {
                     )
                 }
             }
-            let expiry = transcriptCopyFeedback.confirm(item.id)
-            transcriptCopyFeedbackTask?.cancel()
+        }
+        if transcriptCopyFeedback.finish(attempt, copied: copied) {
             transcriptCopyFeedbackTask = Task { @MainActor [weak self] in
-                do {
-                    try await Task.sleep(for: .seconds(1.2))
-                } catch {
-                    return
-                }
-                self?.transcriptCopyFeedback.expire(expiry)
+                do { try await Task.sleep(for: .seconds(copied ? 1.2 : 4)) } catch { return }
+                self?.transcriptCopyFeedback.expire(attempt)
             }
         }
+        return copied
     }
 
     func deleteHistoryEntry(_ snapshot: TranscriptHistoryItem) -> Bool {
@@ -3176,11 +3181,6 @@ final class AppModel: ObservableObject {
             temporaryExpiry = nil
         }
         forgetOriginalWords(for: snapshot.id)
-        if copiedTranscriptID == snapshot.id {
-            transcriptCopyFeedbackTask?.cancel()
-            transcriptCopyFeedbackTask = nil
-            transcriptCopyFeedback = TranscriptCopyFeedback()
-        }
         refreshHUDCanCopyLast()
         return true
     }

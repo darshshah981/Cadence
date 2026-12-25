@@ -158,7 +158,7 @@ struct MenuContentView: View {
             HomeDashboardView(
                 appModel: appModel,
                 transcriptHistory: appModel.transcriptHistory,
-                copiedTranscriptID: appModel.copiedTranscriptID,
+                copyFeedback: appModel.transcriptCopyFeedback,
                 shortcutHint: primaryShortcutHint,
                 expandedTranscriptIDs: $expandedTranscriptIDs,
                 onCopy: { _ = appModel.copyTranscript($0) },
@@ -423,7 +423,7 @@ private struct StatusPillView: View {
 
 private struct TranscriptListView: View {
     let transcriptHistory: [TranscriptHistoryItem]
-    let copiedTranscriptID: UUID?
+    let copyFeedback: TranscriptCopyFeedback
     let shortcutHint: String
     let needsPermissions: Bool
     @Binding var expandedTranscriptIDs: Set<UUID>
@@ -445,7 +445,7 @@ private struct TranscriptListView: View {
                     TranscriptCardView(
                         item: item,
                         isExpanded: expandedTranscriptIDs.contains(item.id),
-                        isCopied: copiedTranscriptID == item.id,
+                        copyStatus: copyFeedback.status(for: item.id),
                         onToggleExpanded: {
                             withAnimation(FlowMotion.enabled(FlowMotion.section, reduceMotion: reduceMotion)) {
                                 if expandedTranscriptIDs.contains(item.id) {
@@ -477,7 +477,7 @@ private struct TranscriptListView: View {
 private struct HomeDashboardView: View {
     @ObservedObject var appModel: AppModel
     let transcriptHistory: [TranscriptHistoryItem]
-    let copiedTranscriptID: UUID?
+    let copyFeedback: TranscriptCopyFeedback
     let shortcutHint: String
     @Binding var expandedTranscriptIDs: Set<UUID>
     let onCopy: (TranscriptHistoryItem) -> Void
@@ -645,7 +645,7 @@ private struct HomeDashboardView: View {
 
                 TranscriptListView(
                     transcriptHistory: transcriptHistory,
-                    copiedTranscriptID: copiedTranscriptID,
+                    copyFeedback: copyFeedback,
                     shortcutHint: shortcutHint,
                     needsPermissions: !appModel.permissions.allRequiredGranted,
                     expandedTranscriptIDs: $expandedTranscriptIDs,
@@ -918,7 +918,7 @@ private struct EmptyTranscriptStateView: View {
 private struct TranscriptCardView: View {
     let item: TranscriptHistoryItem
     let isExpanded: Bool
-    let isCopied: Bool
+    let copyStatus: TranscriptCopyFeedback.Status
     let onToggleExpanded: () -> Void
     let onCopy: () -> Void
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -971,15 +971,15 @@ private struct TranscriptCardView: View {
             }
 
             Button(action: onCopy) {
-                Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
+                Image(systemName: copyStatus.symbol)
                     .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(isCopied ? FlowTheme.accent : FlowTheme.textSecondary)
+                    .foregroundStyle(copyStatus == .failed ? FlowTheme.error : (copyStatus == .copied ? FlowTheme.accent : FlowTheme.textSecondary))
                     .frame(width: 26, height: 26)
-                    .scaleEffect(isCopied ? 1.08 : 1)
+                    .scaleEffect(copyStatus == .copied ? 1.08 : 1)
                     .contentShape(Rectangle())
             }
-            .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
-            .help(item.copyActionTitle)
+            .accessibilityLabel(copyStatus.title(item.copyActionTitle))
+            .help(copyStatus.title(item.copyActionTitle))
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 12)
@@ -987,7 +987,7 @@ private struct TranscriptCardView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())
         .animation(FlowMotion.enabled(FlowMotion.section, reduceMotion: reduceMotion), value: isExpanded)
-        .animation(FlowMotion.enabled(FlowMotion.control, reduceMotion: reduceMotion), value: isCopied)
+        .animation(FlowMotion.enabled(FlowMotion.control, reduceMotion: reduceMotion), value: copyStatus)
     }
 
     private var wordCount: Int {

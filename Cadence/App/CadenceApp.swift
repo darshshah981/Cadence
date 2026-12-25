@@ -198,8 +198,23 @@ private struct CadenceMenuBarMenu: View {
                 Text("No recent transcripts")
             } else {
                 ForEach(appModel.transcriptHistory.prefix(8)) { item in
-                    Button(transcriptMenuTitle(for: item)) {
-                        appModel.copyTranscript(item)
+                    if let notice = item.deliveryNotice,
+                       notice == .interrupted || notice == .checkEditor || notice == .returnSkipped {
+                        Menu(transcriptMenuTitle(for: item)) {
+                            Text(notice.title)
+                            if item.unsentText != nil {
+                                Button("Copy unsent text") {
+                                    announceCopy(appModel.copyUnsentText(item), success: "Unsent text copied. Check the editor before pasting.")
+                                }
+                            }
+                            Button(item.copyActionTitle) {
+                                announceCopy(appModel.copyTranscript(item), success: "Transcript copied. Check before pasting.")
+                            }
+                        }
+                    } else {
+                        Button(transcriptMenuTitle(for: item)) {
+                            announceCopy(appModel.copyTranscript(item), success: "Transcript copied.")
+                        }
                     }
                 }
             }
@@ -211,8 +226,16 @@ private struct CadenceMenuBarMenu: View {
         return Self.menuText("\(time) \(event.title)")
     }
 
+    private func announceCopy(_ copied: Bool, success: String) {
+        NSAccessibility.post(
+            element: NSApp as Any, notification: .announcementRequested,
+            userInfo: [.announcement: copied ? success : "Couldn’t copy. Review this entry in History."]
+        )
+    }
+
     private func transcriptMenuTitle(for item: TranscriptHistoryItem) -> String {
-        let prefix = appModel.copiedTranscriptID == item.id ? "Copied " : ""
+        let status = appModel.transcriptCopyFeedback.status(for: item.id)
+        let prefix = status == .idle ? "" : status.title("") + " · "
         let composeLabel = item.isComposeResult ? "Compose · " : ""
         return Self.menuText(prefix + composeLabel + item.text)
     }

@@ -679,7 +679,7 @@ private struct StenoHomeContent: View {
                     StenoTranscriptHistoryRow(
                         item: item,
                         showsTopSeparator: index > 0,
-                        isCopied: appModel.copiedTranscriptID == item.id,
+                        copyStatus: appModel.transcriptCopyFeedback.status(for: item.id),
                         onOpen: { onOpenTranscript(item) },
                         onCopy: { appModel.copyTranscript(item) }
                     )
@@ -1381,7 +1381,7 @@ private struct StenoSpeechHistoryContent: View {
             .overlay {
                 if let selected {
                     TranscriptHistoryDetailView(
-                        appModel: appModel, item: selected, search: search, isCopied: appModel.copiedTranscriptID == selected.id,
+                        appModel: appModel, item: selected, search: search, copyStatus: appModel.transcriptCopyFeedback.status(for: selected.id),
                         onBack: onBack, onCopy: { appModel.copyTranscript(selected) },
                         onCopyUnsent: { appModel.copyUnsentText(selected) },
                         onDelete: appModel.deleteHistoryEntry
@@ -1480,7 +1480,7 @@ private struct StenoSpeechHistoryContent: View {
                         if let latest = appModel.transcriptHistory.first {
                             StenoLatestTranscriptCard(
                                 item: latest,
-                                isCopied: appModel.copiedTranscriptID == latest.id,
+                                copyStatus: appModel.transcriptCopyFeedback.status(for: latest.id),
                                 onOpen: { onOpenTranscript(latest) },
                                 onCopy: { appModel.copyTranscript(latest) }
                             )
@@ -1569,7 +1569,7 @@ private struct StenoSpeechHistoryContent: View {
     private func row(_ item: TranscriptHistoryItem, first: Bool, match: TranscriptHistorySearch.Match? = nil) -> some View {
         StenoTranscriptHistoryRow(
             item: item, showsTopSeparator: !first,
-            isCopied: appModel.copiedTranscriptID == item.id,
+            copyStatus: appModel.transcriptCopyFeedback.status(for: item.id),
             onOpen: { onOpenTranscript(item) }, onCopy: { appModel.copyTranscript(item) },
             match: match
         )
@@ -1844,7 +1844,7 @@ private struct MeetingProviderIcon: View {
 private struct StenoTranscriptHistoryRow: View {
     let item: TranscriptHistoryItem
     var showsTopSeparator = true
-    let isCopied: Bool
+    let copyStatus: TranscriptCopyFeedback.Status
     let onOpen: () -> Void
     let onCopy: () -> Void
     var match: TranscriptHistorySearch.Match? = nil
@@ -1859,7 +1859,7 @@ private struct StenoTranscriptHistoryRow: View {
                 .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
 
             Button(action: onCopy) { copyLabel }
-                .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
+                .accessibilityLabel(copyStatus.title(item.copyActionTitle))
                 .accessibilityIdentifier("speech-history-copy-\(item.id.uuidString)")
         }
         .buttonStyle(.plain)
@@ -1914,7 +1914,7 @@ private struct StenoTranscriptHistoryRow: View {
     }
 
     private var copyLabel: some View {
-        Label(isCopied ? "Copied" : "Copy", systemImage: isCopied ? "checkmark" : "doc.on.doc")
+        Label(copyStatus.title("Copy"), systemImage: copyStatus.symbol)
             .font(.system(size: 12, weight: .medium))
             .foregroundStyle(FlowTheme.textSecondary)
             .fixedSize()
@@ -1925,7 +1925,7 @@ private struct StenoTranscriptHistoryRow: View {
 
 private struct StenoLatestTranscriptCard: View {
     let item: TranscriptHistoryItem
-    let isCopied: Bool
+    let copyStatus: TranscriptCopyFeedback.Status
     let onOpen: () -> Void
     let onCopy: () -> Void
 
@@ -1942,12 +1942,12 @@ private struct StenoLatestTranscriptCard: View {
                 }
                 Spacer()
                 CadenceActionButton(
-                    title: isCopied ? "Copied" : "Copy",
+                    title: copyStatus.title("Copy"),
                     role: .quiet,
                     accessibilityIdentifier: "speech-latest-copy-button",
                     action: onCopy
                 )
-                .accessibilityLabel(isCopied ? "Copied" : item.copyActionTitle)
+                .accessibilityLabel(copyStatus.title(item.copyActionTitle))
             }
 
             if let notice = item.deliveryNotice { DictationDeliveryLabel(notice: notice) }
@@ -1989,7 +1989,7 @@ private struct TranscriptHistoryDetailView: View {
     @ObservedObject var appModel: AppModel
     let item: TranscriptHistoryItem
     let search: TranscriptHistorySearch
-    let isCopied: Bool
+    let copyStatus: TranscriptCopyFeedback.Status
     let onBack: () -> Void
     let onCopy: () -> Void
     let onCopyUnsent: () -> Bool
@@ -2035,7 +2035,7 @@ private struct TranscriptHistoryDetailView: View {
                          : "This removes the saved transcript. Your clipboard, editor and previous exports stay unchanged.")
                 }
                 CadenceActionButton(
-                    title: isCopied ? "Copied" : item.copyActionTitle,
+                    title: copyStatus.title(item.copyActionTitle),
                     role: .secondary,
                     accessibilityIdentifier: item.isComposeResult ? "compose-history-copy-button" : "dictation-history-copy-button",
                     action: onCopy
@@ -2352,6 +2352,7 @@ private struct DashboardDetailView: View {
 
                 RecentWorkPanel(
                     transcripts: Array(appModel.transcriptHistory.prefix(4)),
+                    copyFeedback: appModel.transcriptCopyFeedback,
                     notes: Array(appModel.meetingNotes.prefix(4)),
                     onOpenMeetings: onOpenMeetings,
                     onCopy: { _ = appModel.copyTranscript($0) }
@@ -2604,6 +2605,7 @@ private struct MeetingCaptureInlineStatus: View {
 
 private struct RecentWorkPanel: View {
     let transcripts: [TranscriptHistoryItem]
+    let copyFeedback: TranscriptCopyFeedback
     let notes: [MeetingNote]
     let onOpenMeetings: () -> Void
     let onCopy: (TranscriptHistoryItem) -> Void
@@ -2621,12 +2623,13 @@ private struct RecentWorkPanel: View {
                 } else {
                     VStack(spacing: 0) {
                         ForEach(transcripts) { transcript in
+                            let status = copyFeedback.status(for: transcript.id)
                             RecentRow(
                                 title: transcript.text,
-                                detail: [transcript.deliveryNotice?.title,
+                                detail: [status.title(transcript.copyActionTitle), transcript.deliveryNotice?.title,
                                          transcript.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute())]
                                     .compactMap { $0 }.joined(separator: " · "),
-                                systemImage: "quote.bubble"
+                                systemImage: status.symbol
                             ) {
                                 onCopy(transcript)
                             }
