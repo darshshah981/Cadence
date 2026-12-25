@@ -298,7 +298,7 @@ final class MeetingAudioStore {
 
     @discardableResult
     func discardOrphanedRecording(_ orphan: OrphanedMeetingRecording) -> Bool {
-        guard Self.parseRecordingFileName(orphan.fileName) == orphan else { return false }
+        guard hasRecordingDirectory, Self.parseRecordingFileName(orphan.fileName) == orphan else { return false }
         let url = directoryURL.appendingPathComponent(orphan.fileName, isDirectory: false)
         if fileManager.fileExists(atPath: url.path), regularAudioURL(fileName: orphan.fileName) == nil { return false }
         do {
@@ -329,17 +329,55 @@ final class MeetingAudioStore {
         return OrphanedMeetingRecording(recordingID: recordingID, noteID: noteID, fileName: fileName)
     }
 
+    struct DeletionReview {
+        let note: MeetingNote
+        let files: [String: RecoveryFile]
+    }
+
+    func reviewDeletion(of note: MeetingNote) -> DeletionReview {
+        var files = [String: RecoveryFile]()
+        for recording in note.effectiveAudioRecordings {
+            guard let descriptor = Self.parseRecordingFileName(recording.fileName),
+                  descriptor.noteID == note.id, descriptor.id == recording.id else { continue }
+            files[recording.fileName] = recoveryFile(for: descriptor)
+        }
+        return DeletionReview(note: note, files: files)
+    }
+
     @discardableResult
     func deleteRecordings(for note: MeetingNote, preserving referenced: Set<String> = []) -> Bool {
+        deleteReviewedRecordings(reviewDeletion(of: note), preserving: referenced, protectedIDs: [])
+    }
+
+    func deleteReviewedRecordings(
+        _ review: DeletionReview, preserving referenced: Set<String>, protectedIDs: Set<UUID>
+    ) -> Bool {
+        let recordings = review.note.effectiveAudioRecordings
+        guard !recordings.isEmpty else { return true }
+        guard let files = recordingInventory() else { return false }
+        let present = Set(files.map(\.lastPathComponent))
+        let candidates = Dictionary(grouping: files.compactMap {
+            Self.parseRecordingFileName($0.lastPathComponent)
+        }, by: \.id)
         var complete = true
-        for recording in note.effectiveAudioRecordings where !referenced.contains(recording.fileName) {
+        for recording in recordings where !referenced.contains(recording.fileName) {
             guard let descriptor = Self.parseRecordingFileName(recording.fileName),
-                  descriptor.noteID == note.id, descriptor.recordingID == recording.id else {
+                  descriptor.noteID == review.note.id, descriptor.id == recording.id,
+                  !protectedIDs.contains(recording.id) else {
                 complete = false
                 continue
             }
-            guard fileManager.fileExists(atPath: fileURL(for: recording).path) else { continue }
-            if !discardOrphanedRecording(descriptor) { complete = false }
+            guard present.contains(recording.fileName) else {
+                if candidates[recording.id] != nil { complete = false }
+                continue
+            }
+            guard candidates[recording.id] == [descriptor],
+                  let reviewed = review.files[recording.fileName],
+                  recoveryFile(for: descriptor) == reviewed,
+                  discardOrphanedRecording(descriptor) else {
+                complete = false
+                continue
+            }
         }
         return complete
     }

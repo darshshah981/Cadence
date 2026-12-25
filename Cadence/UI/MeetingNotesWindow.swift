@@ -183,9 +183,8 @@ struct MeetingNotesView: View {
                         get: { selectedNote.userNotes },
                         set: { appModel.updateMeetingNote(id: selectedNote.id, title: nil, userNotes: $0) }
                     ),
-                    onDelete: {
-                        appModel.deleteMeetingNote(id: selectedNote.id)
-                    },
+                    reviewDeletion: appModel.reviewMeetingDeletion,
+                    onDelete: appModel.deleteMeetingNote,
                     onToggleSystemAudioCapture: {
                         if let recordingID {
                             appModel.stopMeetingCapture(recordingID: recordingID)
@@ -751,7 +750,8 @@ private struct MeetingNoteEditor: View {
     let onSelectCaptureSource: (MeetingCaptureSource) -> Void
     @Binding var title: String
     @Binding var userNotes: String
-    let onDelete: () -> Void
+    let reviewDeletion: (MeetingNote) -> MeetingAudioStore.DeletionReview
+    let onDelete: (MeetingAudioStore.DeletionReview) -> Void
     let onToggleSystemAudioCapture: () -> Void
     let onStopCapture: () -> Void
     let onSelectActiveCaptureNote: () -> Void
@@ -778,7 +778,7 @@ private struct MeetingNoteEditor: View {
     @State private var askAnswer: MeetingAskAnswer?
     @State private var isTranscriptSourceExpanded = false
     @State private var speakerEditRequest: SpeakerEditRequest?
-    @State private var isDeleteConfirmationPresented = false
+    @State private var pendingDeletion: MeetingAudioStore.DeletionReview?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -835,7 +835,7 @@ private struct MeetingNoteEditor: View {
         .onChange(of: note.id) {
             reportFeedback = nil
             speakerEditRequest = nil
-            isDeleteConfirmationPresented = false
+            pendingDeletion = nil
             combinedDraft = MeetingFollowUpDraft()
             followUp = nil
             unavailableFollowUpID = nil
@@ -859,13 +859,18 @@ private struct MeetingNoteEditor: View {
         }
         .confirmationDialog(
             "Delete this note?",
-            isPresented: $isDeleteConfirmationPresented,
-            titleVisibility: .visible
-        ) {
-            Button("Delete Note", role: .destructive, action: onDelete)
+            isPresented: Binding(get: { pendingDeletion != nil }, set: { if !$0 { pendingDeletion = nil } }),
+            titleVisibility: .visible,
+            presenting: pendingDeletion
+        ) { review in
+            Button("Delete Note", role: .destructive) { onDelete(review) }
             Button("Cancel", role: .cancel) {}
-        } message: {
-            Text("This removes the note and its saved recordings from Cadence.")
+        } message: { review in
+            if review.note.effectiveAudioRecordings.isEmpty {
+                Text("This permanently deletes “\(review.note.title)”. You can’t undo this action.")
+            } else {
+                Text("This permanently deletes “\(review.note.title)” and its unshared recordings without using Trash. Cadence keeps any recording it can’t verify.")
+            }
         }
     }
 
@@ -923,7 +928,7 @@ private struct MeetingNoteEditor: View {
                         Divider()
 
                         Button(role: .destructive) {
-                            isDeleteConfirmationPresented = true
+                            pendingDeletion = reviewDeletion(note)
                         } label: {
                             Label("Delete Note…", systemImage: "trash")
                         }

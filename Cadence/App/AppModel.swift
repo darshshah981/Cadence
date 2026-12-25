@@ -1787,14 +1787,22 @@ final class AppModel: ObservableObject {
         persistMeetingNote(updatedNote)
     }
 
-    func deleteMeetingNote(id: UUID) {
+    func reviewMeetingDeletion(_ note: MeetingNote) -> MeetingAudioStore.DeletionReview {
+        meetingAudioStore.reviewDeletion(of: note)
+    }
+
+    func deleteMeetingNote(_ review: MeetingAudioStore.DeletionReview) {
+        let id = review.note.id
+        guard selectedMeetingNote == review.note else {
+            lastError = "The meeting changed. Review it again before deleting."
+            return
+        }
         if activeMeetingCaptureNoteID == id, systemAudioCaptureState.isCaptureBusy {
             lastError = "Stop recording before deleting this meeting note."
             return
         }
 
         guard let index = meetingNotes.firstIndex(where: { $0.id == id }) else { return }
-        let note = meetingNotes[index]
         do {
             try meetingStore.delete(id: id)
         } catch {
@@ -1803,10 +1811,14 @@ final class AppModel: ObservableObject {
         }
         meetingNotes.remove(at: index)
         unsavedMeetingNoteIDs.remove(id)
-        let referenced = Set(meetingNotes.flatMap { $0.effectiveAudioRecordings.map(\.fileName) })
-        let removed = meetingStorageNotice == nil && unsavedMeetingNoteIDs.isEmpty
+        let remaining = meetingNotes.flatMap(\.effectiveAudioRecordings)
+        let referenced = Set(remaining.map(\.fileName))
+        let protectedIDs = conflictingRecoveryIDs.union(remaining.map(\.id))
+        let removed = review.note.effectiveAudioRecordings.isEmpty || (
+            meetingStorageNotice == nil && unsavedMeetingNoteIDs.isEmpty
             && meetingStore.inventoryIsCurrent()
-            && meetingAudioStore.deleteRecordings(for: note, preserving: referenced)
+            && meetingAudioStore.deleteReviewedRecordings(review, preserving: referenced, protectedIDs: protectedIDs)
+        )
         lastError = removed ? nil : "The note was deleted, but some audio remains. Review recovered recordings on the next launch."
 
         if selectedMeetingNoteID == id {
