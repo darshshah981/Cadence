@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**98 of 254 checked. 156 remain open.** Of the original 169, 13 now have direct evidence for the stated criterion.
+**101 of 254 checked. 153 remain open.** Of the original 169, 16 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 81 | 25 | 0 | **106** |
+| Product behavior | 79 | 24 | 0 | **103** |
 | Evidence, review and release | 4 | 23 | 23 | **50** |
-| **Total** | 85 | 48 | 23 | **156** |
+| **Total** | 83 | 47 | 23 | **153** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -178,6 +178,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **091, 093, 104** — In an opt-in local evaluation the model accepted an unstated appointment and repeated a refund approval embedded in visible text. The repaired path uses a neutral acknowledgement or a single question about the spoken subject. All six on-device checks ran. Forced model output and the reviewed proposal are reported separately. This does not establish general resistance to misleading screen text.
 
+- **017, 048, 095** — The exposed Nila pilot passed separately as a prepared draft, forced on-device rewrite and explicit coordinator retry. The first rejection was injected to reach the retry action. The historical refusal and independent writing review remain open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -293,7 +295,7 @@ All checkmarks above describe publication or source changes. The 13-of-18 deskto
 - [x] `f00af445` — Check the full coding draft for repeated or newly introduced first-person completion verbs. This limited check cannot establish whether an action actually happened.
 - [x] `37e4af29` — Offer an eligible retry on a retained draft. Preserve revision history after manual editing, voice changes and Undo.
 - [x] Trace the [prior refusal](../../../tools/ComposeDocumentMemoryProbe/README.md#development-observation-on-macos-2662-build-25g83) to the second arm of a paired comparison. The tentative pilot’s first response was accepted. The probe explicitly requested the second arm regardless of the first result.
-- [ ] <a name="task-017"></a>**[017 · Implemented but unverified](../../cadence-source-audit.md#item-017)** · product — Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
+- [x] <a name="task-017"></a>**[017 · Verified](../../cadence-verification.md#item-017)** · product — Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
 - [ ] <a name="task-018"></a>**[018 · Implemented but unverified](../../cadence-source-audit.md#item-018)** · product — Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
 - [ ] <a name="task-019"></a>**[019 · Implemented but unverified](../../cadence-source-audit.md#item-019)** · product — Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
 - [ ] <a name="task-020"></a>**[020 · Partially implemented](../../cadence-source-audit.md#item-020)** · product — Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
@@ -412,7 +414,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [ ] <a name="task-045"></a>**[045 · Implemented but unverified](../../cadence-source-audit.md#item-045)** · product — In A, explicitly save “The client is Nila and the pilot is tentative.” Inspect the proposal and confirm it. Verify no write occurs before confirmation.
 - [ ] <a name="task-046"></a>**[046 · Implemented but unverified](../../cadence-source-audit.md#item-046)** · product — Speak “Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.”
 - [ ] <a name="task-047"></a>**[047 · Implemented but unverified](../../cadence-source-audit.md#item-047)** · product — Compare the real compiled request with memory off and on. Verify only the approved fact was added, with no unrelated material.
-- [ ] <a name="task-048"></a>**[048 · Partially implemented](../../cadence-source-audit.md#item-048)** · product — Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
+- [x] <a name="task-048"></a>**[048 · Verified](../../cadence-verification.md#item-048)** · product — Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
 - [ ] <a name="task-049"></a>**[049 · Implemented but unverified](../../cadence-source-audit.md#item-049)** · product — Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
 - [ ] <a name="task-050"></a>**[050 · Implemented but unverified](../../cadence-source-audit.md#item-050)** · product — Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
 - [ ] <a name="task-051"></a>**[051 · Partially implemented](../../cadence-source-audit.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
@@ -471,7 +473,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-092"></a>**[092 · Partially implemented](../../cadence-source-audit.md#item-092)** · product — Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
 - [ ] <a name="task-093"></a>**[093 · Partially implemented](../../cadence-source-audit.md#item-093)** · product — Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
 - [ ] <a name="task-094"></a>**[094 · Implemented but unverified](../../cadence-source-audit.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
-- [ ] <a name="task-095"></a>**[095 · Implemented but unverified](../../cadence-source-audit.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
+- [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
 - [ ] <a name="task-097"></a>**[097 · Implemented but unverified](../../cadence-source-audit.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
 - [ ] <a name="task-098"></a>**[098 · Not started](../../cadence-source-audit.md#item-098)** · evidence — Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.

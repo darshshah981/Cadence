@@ -146,6 +146,84 @@ struct ScribeCoordinatorTests {
         await coordinator.cancel()
     }
 
+    #if canImport(FoundationModels)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_DOCUMENT_RETRY"] == "1"))
+    func localPilotComparesPreparedDraftForcedGenerationAndCoordinatorRetry() async throws {
+        guard #available(macOS 26.0, *) else {
+            Issue.record("Local pilot evaluation requires macOS 26")
+            return
+        }
+        let fact = "The client is Nila and the pilot is tentative."
+        let speech = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
+        let request = ScribeRequest.directDictation(processedDictation: speech)
+        let first = try ScribeRequestPolicy.providerSafeInput(
+            for: request, destination: .legacyLocal, memoryFacts: [fact]
+        )
+        let forced = try ScribeRequestPolicy.providerSafeInput(
+            for: request, destination: .legacyLocal, memoryFacts: [fact], retryCorrection: true
+        )
+        let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [fact])
+        let local = FoundationModelsScribeProvider()
+        try #require(local.capabilities.contains(.semanticGeneration))
+        try #require(first.preparedDraft != nil && forced.preparedDraft == nil)
+        let prepared = try await local.generate(.init(id: request.id, input: first))
+        let rewritten = try await local.generate(.init(id: request.id, input: forced))
+        #expect(prepared.text == first.preparedDraft)
+        #expect(first.systemMessage == ScribeRequestPolicy.writingPrinciples)
+        #expect(first.userMessage.contains(fact))
+        #expect(forced.userMessage == prepared.text)
+        #expect(!forced.systemMessage.contains(fact))
+        #expect(!forced.userMessage.contains("Thursday"))
+
+        // Inject one wrong candidate to reach the same user retry action used
+        // by the app. This is not a claim that the first model call failed.
+        let provider = PilotRepairProvider()
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, engine: StubScribeTranscriptionEngine(text: speech)
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact(fact)
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        try #require(coordinator.failure == .spokenCorrectionMismatch)
+        try #require(coordinator.canRetryGeneration)
+        #expect(coordinator.reviewedResult == nil)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(await provider.requests.count == 1)
+        await coordinator.retryGeneration()
+        let calls = await provider.requests
+        try #require(calls.count == 2)
+        #expect(calls[0].id == calls[1].id)
+        #expect(calls[0].resultBinding != calls[1].resultBinding)
+        for (sent, expected) in zip(calls.map(\.input), [first, forced]) {
+            #expect(sent.systemMessage.utf8.elementsEqual(expected.systemMessage.utf8))
+            #expect(sent.userMessage.utf8.elementsEqual(expected.userMessage.utf8))
+            #expect(sent.preparedDraft == expected.preparedDraft)
+            #expect(!sent.userMessage.contains("rejected-output"))
+        }
+        let repaired = try #require(coordinator.reviewedResult?.text)
+        for candidate in [prepared.text, rewritten.text, repaired] {
+            let text = try review.validate(candidate)
+            #expect(text.contains("Nila"))
+            #expect(text.lowercased().contains("pilot") && text.lowercased().contains("tentativ"))
+            #expect(text.contains("Friday"))
+            #expect(!text.contains("Thursday") && !text.lowercased().contains("launch"))
+            #expect(!text.contains("rejected-output"))
+        }
+        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        #expect(coordinator.literalTranscript == speech)
+        #expect(coordinator.reviewedHistoryDraft() == nil)
+        #expect(fixture.audio.startCount == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        print("Synthetic pilot, 1 prepared path, 1 forced rewrite, 1 injected rejection, 1 explicit retry")
+        print("Synthetic pilot forced and retry identical = \(rewritten.text.utf8.elementsEqual(repaired.utf8))")
+        await coordinator.cancel()
+    }
+    #endif
+
     @Test
     func failedCorrectionCanBeRetriedWithoutReRecording() async throws {
         let speech = "Tell Mira the fee is €30, actually €35."
@@ -6674,6 +6752,25 @@ private actor RefinementSequenceEngine: TranscriptionEngine {
         startContinuation = nil
     }
 }
+
+#if canImport(FoundationModels)
+@available(macOS 26.0, *)
+private actor PilotRepairProvider: ScribeProvider {
+    nonisolated let capabilities: ScribeProviderCapabilities = [.semanticGeneration, .cancellation]
+    private(set) var requests: [ScribeProviderRequest] = []
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        requests.append(request)
+        if requests.count == 1 {
+            return ScribeResult(
+                requestID: request.id, text: "Nila, Thursday is confirmed. rejected-output",
+                binding: request.resultBinding
+            )
+        }
+        guard requests.count == 2, request.input.preparedDraft == nil else { throw ScribeProviderError.invalidResult }
+        return try await FoundationModelsScribeProvider().generate(request)
+    }
+}
+#endif
 
 private actor RefinementSequenceProvider: ScribeProvider {
     nonisolated let capabilities = ScribeProviderCapabilities.mock

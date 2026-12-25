@@ -82,3 +82,12 @@ Each `scripts/replay_scribe_evaluation.sh` invocation executed one test in one s
 | Current local sample | `f7afe0accc392e` / `a3496ca5ca70ca` | 17 / 7 | 23 | Missing source for `missing-context` | 1 |
 
 The proposed decline in `no-invention` originally signed itself “Cadence”. The old replay considered it ready. The live review and replay now remove that unrequested assistant closing from a new direct message. A regression test first exposed a CRLF discrepancy, now covered alongside real names, a specifically requested signature, document facts, selected text and a sign-off inside the body. Both replay reports still say semantic quality was not evaluated. Do not relabel a prepared result, a changed draft or a missing-source refusal as model success.
+
+## Saved facts and user-requested repair
+
+<a name="item-017"></a>
+<a name="item-048"></a>
+<a name="item-095"></a>
+**017, 048, 095 · Passed on the exposed pilot.** The opt-in `localPilotComparesPreparedDraftForcedGenerationAndCoordinatorRetry` case ran in 8.661 s on the local Apple model. With one approved fact and one synthetic transcript, the first local route returned its prepared draft. The forced arm sent that draft alone for proofreading. The coordinator received an intentionally wrong first candidate, rejected it, then used its real retry action with a new result binding. The system and user messages for each coordinator call matched its independently compiled arm byte for byte. The rejected text never reached the retry. Both independent model calls returned identical bytes in this run. All three reviewed results addressed Nila, kept the Friday pilot tentative and omitted Thursday and a launch promise. One recording, zero insertions, zero history drafts.
+
+The coordinator used a controlled fact source and a transcript fixture. This isolates the saved-fact prompt and the actual on-device repair path. It does not measure speech recognition, durable storage, independent writing quality, the historical refusal or a physical click. No default or shared prompt changed from this comparison.

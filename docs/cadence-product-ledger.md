@@ -431,3 +431,9 @@ Use DirectDraftReview for both paths and record changes without retaining anothe
 **006, 013, 040, 133, 140–141.** Key lookup still used an obsolete prompt-suppression option. The old request tag was deprecated even though the active coordinator checks it. The measurement reader accepted an incomplete marker.
 
 Give each read and delete its own noninteractive authentication context and keep it out of adds. Keep the compatibility tag and deprecate the unused picker. Use the current SDK’s sampling label on the current compiler and keep the earlier spelling for older toolchains. Verify all four simulated display responses, completion and the slowest value. The unsigned native result contains 1,649 passes and one separately gated controlled-host case. The measured view model responded after one simulated frame at both 60 and 120 Hz for Dictation and Compose. Physical display timing is still open.
+
+## Review 60
+
+**017, 028, 048, 095.** A forced second request alone could not establish what the user’s Retry action actually sent.
+
+Ran the opt-in pilot with the Apple model and a deliberately invalid first candidate. Both coordinator requests matched the expected system and user bytes, with new attempt identity and the same recording. All three approved drafts preserved the tentative Friday pilot. Keep the historical refusal and unseen quality gates separate.
