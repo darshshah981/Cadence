@@ -1,6 +1,14 @@
 # Cadence candidate notes
 
-**Unreleased source through 1f55d1eb.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through fa2b7724.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Finding and saving recent work
+
+In History, choose **Unsaved** to review entries whose writes Cadence could not confirm. **Retry saving all unsaved entries** retries the full archive while saving is enabled. If another session changed the archive, export the results you need before quitting.
+
+Turn off **Include original Compose dictation** in the filter menu to search and view only finished results. The choice lasts for this view. History and meeting Markdown now show dictated content, notes and embedded formatting as literal blocks. A Markdown reader may display them in a fixed-width font.
+
+When recording an ending, Stop and Cancel stay outside the scrolling editor. The status menu also offers these actions. Finish or discard an ending before switching views. Closing a temporary review discards its edits.
 
 ## Recovering after interrupted typing
 
@@ -48,7 +56,7 @@ Recovery shows the filename, size and modification date for an unattached record
 - The menu icon also reflects microphone checks and recording a missing ending. Compose timings distinguish listening, arrival of live audio and a waveform update. These timings do not measure physical key-down or the rendered screen.
 - Where saved memory is enabled, use **Record saved memory command** to inspect or correct a fact without a writing provider. Recovery requires the original saved TextEdit document and an unexpired draft. The active timer includes time asleep.
 
-- History export offers **Saved results only** and **Include original Compose dictation**. If the archive changes while you choose a filename, review it and export again.
+- History export offers **Results only** and **Include original Compose dictation**. If the archive changes while you choose a filename, review it and export again.
 - In Meetings, you can cancel startup. If a save fails, keep Cadence open, free space or restore folder access, then choose **Retry saving changes**. Copy unsaved edits before quitting if the warning persists. A paused recovery scan means Cadence cannot account for every saved note. Preserve the Quarantine folder and audio while resolving it.
 - Slow live captions can stop before recording ends. A final pass can still use the saved file. When audio saving itself fails, check the retained draft and recording for missing speech. Earlier builds may ignore this warning on downgrade.
 

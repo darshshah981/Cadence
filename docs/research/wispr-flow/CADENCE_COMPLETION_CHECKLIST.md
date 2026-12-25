@@ -162,6 +162,17 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [ ] Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
 - [ ] Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
 
+### History recovery, exports and recording controls
+
+- [x] Publish all six writing and draft ownership commits, including the checklist, through [eace5ccb](https://github.com/darshshah981/Cadence/commit/eace5ccb8a7d8f396a83e63483d8e4086dd3a320) on GitHub main.
+- [x] Add a results-only History view. Apply it to search, excerpts, detail and export choices. Bind whole-archive exports to the displayed revision (`a9e9f987`).
+- [x] Keep transcript and meeting content inside literal Markdown blocks. Select delimiters from the actual text, including embedded code fences (`63cb9a74`).
+- [x] Add an Unsaved filter and explicit retry of the current eligible archive. Preserve outside edits and offer export when saving is unavailable (`dc8f035e`).
+- [x] Recheck microphone permission after startup. Cancel ending capture on source loss, leaving the review, sleep and user switching. Keep take-specific controls outside scrolling content and expose recording activity in the native menu (`7abadafc`, `a27d010d`, `fa2b7724`).
+- [ ] After authorization, inspect original-only matches, stale searches, unsaved filters, partial archives, competing writes and delayed readback. Reopen after retry and compare stored entries. Confirm no temporary result reaches search or export.
+- [ ] Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
+- [ ] Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).

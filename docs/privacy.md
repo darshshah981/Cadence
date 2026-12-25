@@ -108,7 +108,11 @@ preferences submission does not guarantee a disk flush during a crash.
 
 ## Exporting dictation history
 
-Both Markdown export choices contain saved results for the archive, including sensitive details that occur in the finished text. **Saved results only** omits the separate original Compose dictation. **Include original Compose dictation** adds it where available. Neither option redacts the result. If the archive changes while the save panel is open, Cadence asks you to start the export again. Choose a private folder. A sync service can copy an exported file, and deleting history in Cadence leaves exported copies in place.
+In the History filter menu, turn off **Include original Compose dictation** to hide separate originals from search, excerpts, detail and export choices in the current view. This does not delete stored originals. Opening a new view can show them again.
+
+History exports and standard meeting Markdown use literal blocks for transcript text, meeting notes and generated content. Embedded Markdown appears as text in readers that honor these blocks. Files and clipboard copies remain readable by their recipients.
+
+Both Markdown export choices contain saved results for the archive, including sensitive details that occur in the finished text. **Results only** omits the separate original Compose dictation. **Include original Compose dictation** adds it where available. Neither option redacts the result. If the archive changes while the save panel is open, Cadence asks you to start the export again. Choose a private folder. A sync service can copy an exported file, and deleting history in Cadence leaves exported copies in place.
 
 ## Pausing dictation history
 
@@ -121,6 +125,8 @@ This setting controls the history archive. It does not clear an editor or system
 ## When History cannot save
 
 If Cadence finds unfamiliar entry fields, duplicate identifiers or unreadable data, it leaves the original archive alone. New eligible results are available in memory until quit. If another session changes the stored archive, Cadence refuses a stale overwrite. A readback check cannot guarantee durability or exclude a simultaneous write from another process.
+
+The **Unsaved** filter shows entries whose last update could not be confirmed. With saving enabled and the archive readable, **Retry saving all unsaved entries** checks the displayed revision and retries the complete eligible archive, including separate Compose originals. Search filters have no effect on saving. A conflicting archive is left alone.
 
 **Export unsaved results** includes entries whose updates could not be confirmed, independent of any search. **Export matching results** includes every match in the current search or filter, even when only the original dictation matched. Both export final results without a separate original. The final text itself can contain sensitive words. Choose a private destination. Temporary results from recordings with History off are excluded.
 
@@ -751,8 +757,9 @@ edits in the copy and keeps the recognized words literal. For example,
 Cadence flags it as partial. You can edit the combined text before copying.
 
 The ending uses the local speech engine. It shares microphone access with
-other Cadence recordings and cannot interrupt a meeting. Switching away
-during capture cancels the ending. Leaving the review discards any pending
+other Cadence recordings and cannot interrupt a meeting. Stop and Cancel are also available in the status menu. Switching away
+during capture, opening a saved entry over a temporary review, sleep or
+switching users cancels the active take. Leaving the review discards any pending
 ending. Expired or removed recordings cannot accept a late transcription.
 The new recording does not create a separate history item.
 

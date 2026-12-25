@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `1f55d1eb` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `fa2b7724` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -43,6 +43,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `1f55d1eb` has 
 | `63011af4` | Index draft clauses for local review. Compare recognized figures within one clause or use shared words for facts without figures. | Check wrong subject, matching dates, absent facts, multilingual wording, false warnings and review latency. |
 | `aebc5e1a`, `47e09f95` | Check whole identifiers and direct mutation instructions. Revise shared principles and use one final-day cue in a local short update. | Inspect actual prompts and outputs on approved routes. Compare literal content, refusals, discarded values, role reversal and output labels. |
 | `5e69803c`, `1f55d1eb` | Release dropped memory sources and bind confirmation to the retained revision list. | Interrupt each store transfer, change versions during review, retry without facts and inspect actual data lifetimes. |
+| `a9e9f987`, `dc8f035e` | Limit the History view to results, filter unsaved entries and retry the current archive after a write failure. | Check search cancellation, original-only matches, stale menu actions, external changes, restart and history off. Preferences readback cannot prove durable storage. |
+| `63cb9a74` | Place exported transcript and meeting content in dynamically sized literal blocks. | Inspect rendered links, image syntax, headings and long nested code fences. Check long exports for latency and memory use. |
+| `7abadafc`, `a27d010d`, `fa2b7724` | Retire hidden ending capture, separate startup from active audio and bind fixed and native menu controls to each take. | Observe actual microphone transitions, permission withdrawal, stale actions, scrolling and sleep. Check narrow layouts and assistive technology. |
 
 ### Document identity review
 
