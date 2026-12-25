@@ -349,6 +349,10 @@ enum ScribeRequestPolicy {
         let day: String
         let excludedPromise: String?
 
+        var preparedSentence: String {
+            "\(recipient), the \(subject) is \(status) for \(day.capitalized)."
+        }
+
         func accepts(_ draft: String) -> Bool {
             if let excludedPromise, ScribeRequestPolicy.mentionsExcludedEvent(excludedPromise, in: draft) {
                 return false
@@ -389,6 +393,15 @@ enum ScribeRequestPolicy {
             }
             return grounded
         }
+    }
+
+    /// Only the same single-plan source that can prepare the initial sentence
+    /// may supply a shorter local variant. An edited draft is checked separately.
+    static func preparedUpdateBinding(for request: ScribeRequest, facts: [String]) -> TentativeUpdateBinding? {
+        guard request.intent == .compose, request.context == nil, request.exactLiterals.isEmpty,
+              permitsPreparedDraft(request), hasNoNamedSubject(request.spokenTranscript), facts.count == 1
+        else { return nil }
+        return tentativeUpdateBinding(request.spokenTranscript, facts: facts)
     }
 
     static func tentativeUpdateBinding(_ speech: String, facts: [String]) -> TentativeUpdateBinding? {
@@ -441,7 +454,7 @@ enum ScribeRequestPolicy {
             sentence = "The revised day is \(day)."
         } else {
             guard let binding = tentativeUpdateBinding(speech, facts: facts) else { return nil }
-            sentence = "\(binding.recipient), the \(binding.subject) is \(binding.status) for \(day)."
+            sentence = binding.preparedSentence
             guard binding.accepts(sentence) else { return nil }
         }
         if retry {

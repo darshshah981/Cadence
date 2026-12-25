@@ -132,3 +132,9 @@ An offline Base English transcription of the synthetic pilot request preserved t
 
 <a name="item-036"></a>
 **036 · Mapped at `bef56fcd`.** The [capability map](cadence-capabilities.md#availability-at-a-glance) groups the detailed feature and editor rows by default availability, opt-in setup, preview gates, Debug fixtures and unavailable routes. The source review traced the parent switches in `CadenceFeatureFlags`, configuration validity, menu and settings entry points, and the separate Debug fixture definitions. `CadenceFeatureFlagTests`, `AdaptiveScribeFeatureGateTests` and `ReleaseFixtureIsolationTests` passed on the integrated native run at `26db9399`. The later Debug entry and appearance changes require a fresh build. This criterion is the inventory. Live editor support and distribution remain separate decisions.
+
+### Shortening an already concise update
+
+Before the change, the signed speech workflow stopped at the revision check. The independent hosted local run also returned the original 40 bytes, with no earlier version to compare and no undo action. The revised logic permits a shorter form only when the current version is the original prepared update and one approved saved fact matches its role, person, subject, date and uncertainty. The second provider input contains the accepted sentence and edit instruction. It supplies no extra fact, rejected draft or original transcript.
+
+All 41 selected policy and coordinator cases passed in 0.218 s. They included a different name, weekday, subject and certainty term, multiple shortening instructions, negative controls, previous/current comparison and byte-exact Undo. The tested successful path uses a locally prepared variation and the usual revision review. It is not evidence of unconstrained model quality. A final assertion checking the provider’s prepared bytes was added for the integrated rerun.

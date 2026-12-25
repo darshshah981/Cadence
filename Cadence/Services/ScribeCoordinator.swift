@@ -2139,9 +2139,18 @@ final class ScribeCoordinator {
             guard let capture = activeCapture,
                   try (retry ? contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
                              : verifyRefinementTarget(capture)) else { throw ScribeContextError.targetChanged }
+            let update: ScribeRequestPolicy.TentativeUpdateBinding?
+            if action.session.currentVersion.source == .originalGeneration,
+               activeMemoryDraftFacts == nil, let saved = activePersistentDraftFacts,
+               let original = activeRequest, original.id == request.token.origin.actionID {
+                update = ScribeRequestPolicy.preparedUpdateBinding(for: original, facts: saved.texts)
+            } else {
+                update = nil
+            }
             let input = try ScribeDraftRefinementPolicy.providerSafeInput(
                 for: request, destination: providerAction.destination,
-                isSlack: capture.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
+                isSlack: capture.target.bundleIdentifier == "com.tinyspeck.slackmacgap",
+                preparedUpdate: update
             )
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {
                 throw ScribeProviderCapabilityRejection.unavailable

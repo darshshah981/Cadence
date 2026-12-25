@@ -467,3 +467,9 @@ Accepted those narrow punctuation variants, kept the complete utterance anchored
 **036, 042, 075.** The capability inventory still presented the original 13-of-18 desktop result as current and conflated availability with the outcome of a build.
 
 Mapped the parent switches and permissions to each family of entry points, preserved the original failures as history and linked to the integrated results. External editor certification and installed-release parity remain open.
+
+## Review 66
+
+**049–050, 095.** The on-device editor returned the same short update, so Compare and Undo had no previous version. The separate spoken flow stopped at the same step.
+
+Added a local shorter form for the original approved single-plan sentence, with ordinary policy review and no extra source in either prompt. Changed text, configured styles, quoted or compound instructions, extra facts and restricted spans defer to the existing path. The isolated policy and coordinator run passed 41 checks. Keep the independent speech check open for its own result.

@@ -147,6 +147,54 @@ struct ScribeCoordinatorTests {
     }
 
     #if canImport(FoundationModels)
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_DOCUMENT_REFINEMENT"] == "1"))
+    func localApprovedUpdateKeepsItsMeaningThroughShorterComparisonAndUndo() async throws {
+        guard #available(macOS 26.0, *) else {
+            Issue.record("Local revision evaluation requires macOS 26")
+            return
+        }
+        let fact = "The client is Nila and the pilot is tentative."
+        let speech = "Draft a short update for the client, Thursday, actually Friday, don't promise a launch."
+        let binding = try #require(ScribeRequestPolicy.tentativeUpdateBinding(speech, facts: [fact]))
+        let provider = RecordedLocalRevisionProvider()
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, engine: RefinementSequenceEngine(texts: [speech, "Shorter."])
+        )
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact(fact)
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let original = try #require(coordinator.reviewedResult?.text)
+        try #require(binding.accepts(original))
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        let revised = try #require(coordinator.reviewedResult?.text)
+        let calls = await provider.requests
+        try #require(calls.count == 2)
+        #expect(calls[0].id != calls[1].id)
+        #expect(calls[1].input.preparedDraft == revised)
+        #expect(calls[1].input.userMessage.contains(original))
+        #expect(!calls[1].input.systemMessage.contains(fact))
+        #expect(!calls[1].input.userMessage.contains(fact))
+        #expect(binding.accepts(revised))
+        #expect(revised.utf8.count < original.utf8.count)
+        let options = try #require(coordinator.comparisonOptions)
+        try #require(options.hasPrevious && coordinator.canUndoRefinement)
+        coordinator.toggleComparison(versionID: options.versionID)
+        let comparison = try #require(coordinator.comparison)
+        #expect(comparison.previous.map(\.text).joined().utf8.elementsEqual(original.utf8))
+        #expect(comparison.current.map(\.text).joined().utf8.elementsEqual(revised.utf8))
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text.utf8.elementsEqual(original.utf8) == true)
+        #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(fixture.audio.startCount == 2)
+        await coordinator.cancel()
+    }
+
     @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_DOCUMENT_RETRY"] == "1"))
     func localPilotComparesPreparedDraftForcedGenerationAndCoordinatorRetry() async throws {
         guard #available(macOS 26.0, *) else {
@@ -6754,6 +6802,16 @@ private actor RefinementSequenceEngine: TranscriptionEngine {
 }
 
 #if canImport(FoundationModels)
+@available(macOS 26.0, *)
+private actor RecordedLocalRevisionProvider: ScribeProvider {
+    nonisolated let capabilities: ScribeProviderCapabilities = [.semanticGeneration, .cancellation]
+    private(set) var requests: [ScribeProviderRequest] = []
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        requests.append(request)
+        return try await FoundationModelsScribeProvider().generate(request)
+    }
+}
+
 @available(macOS 26.0, *)
 private actor PilotRepairProvider: ScribeProvider {
     nonisolated let capabilities: ScribeProviderCapabilities = [.semanticGeneration, .cancellation]

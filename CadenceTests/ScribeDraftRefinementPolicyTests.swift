@@ -755,6 +755,45 @@ struct ScribeDraftRefinementPolicyTests {
         .init(actionID: UUID(), captureID: UUID(), target: .init(processIdentifier: 42, bundleIdentifier: "com.example.private-target"), providerActionIdentity: nil)
     }
 
+    @Test
+    func approvedShortUpdateUsesOnlyTheReviewedPlanAndOneLengthInstruction() throws {
+        let fact = "The manager is Zoë and the rehearsal is provisional."
+        let speech = "Write a brief update to the manager. Monday, actually Wednesday. Don't promise delivery."
+        let original = ScribeRequest.directDictation(processedDictation: speech)
+        let binding = try #require(ScribeRequestPolicy.preparedUpdateBinding(for: original, facts: [fact]))
+        let draft = binding.preparedSentence
+        let shorter = "Zoë, Wednesday’s rehearsal is provisional."
+        for instruction in ["Shorter", "Shorter.", "Please make that more concise.", "Shorten it!"] {
+            let request = makeRequest(instruction: instruction, draft: draft)
+            let ordinary = try ScribeDraftRefinementPolicy.providerSafeInput(for: request, destination: .legacyLocal)
+            let input = try ScribeDraftRefinementPolicy.providerSafeInput(
+                for: request, destination: .legacyLocal, preparedUpdate: binding
+            )
+            #expect(ordinary.preparedDraft == nil && input.preparedDraft == shorter)
+            #expect(ordinary.systemMessage == input.systemMessage && ordinary.userMessage == input.userMessage)
+            #expect(!input.userMessage.contains(fact) && !input.userMessage.contains("Monday"))
+            #expect(try ScribeDraftRefinementPolicy.validateOutput(shorter, for: request, tentativeUpdate: binding) == shorter)
+        }
+        for request in [
+            makeRequest(instruction: "Shorter, and confirm it.", draft: draft),
+            makeRequest(instruction: "Shorter?", draft: draft),
+            makeRequest(instruction: "Quote: Shorter.", draft: draft),
+            makeRequest(instruction: "Shorter", draft: draft + " Wait for approval."),
+            makeRequest(instruction: "Shorter", draft: draft.replacingOccurrences(of: "Wednesday", with: "Tuesday")),
+            makeRequest(instruction: "Shorter", draft: draft, protected: ["the rehearsal"]),
+            makeRequest(instruction: "Shorter", draft: draft, restrictions: [.noFileEdits])
+        ] {
+            let input = try ScribeDraftRefinementPolicy.providerSafeInput(
+                for: request, destination: .legacyLocal, preparedUpdate: binding
+            )
+            #expect(input.preparedDraft == nil)
+        }
+        let styled = ScribeRequest(intent: .compose, spokenTranscript: speech, writingDefaults: [.concise])
+        #expect(ScribeRequestPolicy.preparedUpdateBinding(for: styled, facts: [fact]) == nil)
+        #expect(ScribeRequestPolicy.preparedUpdateBinding(for: original, facts: [fact, fact]) == nil)
+        #expect(ScribeRequestPolicy.preparedUpdateBinding(for: original, facts: []) == nil)
+    }
+
     private func makeRequest(
         instruction: String = "Make that shorter.", draft: String = "Inspect the issue. Do not make any changes.",
         protected: [String] = [], restrictions: [ScribeRecipientRestriction] = [], literals: [ScribeExactLiteral] = []
