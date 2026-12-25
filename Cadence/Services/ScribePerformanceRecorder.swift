@@ -172,11 +172,13 @@ struct DictationStopTiming: Sendable {
 
     var transcript: UInt64?
     var deliveryStart: UInt64?
+    var postingFinished: UInt64?
+    var cursorObserved: UInt64?
     var delivered: UInt64?
 
     enum Interval: CaseIterable {
         case captureStarted, firstAudio, signalToMeter
-        case transcription, preparation, delivery, stopToCursor, readyShortStopToCursor
+        case transcription, preparation, posting, finalCursorWait, delivery, stopToCursor, readyShortStopToCursor
 
         func duration(in sample: DictationStopTiming) -> UInt64? {
             switch self {
@@ -188,14 +190,21 @@ struct DictationStopTiming: Sendable {
             case .preparation:
                 guard let start = sample.transcript, let end = sample.deliveryStart, end >= start else { return nil }
                 return end - start
+            case .posting:
+                guard let start = sample.deliveryStart, let end = sample.postingFinished, end >= start else { return nil }
+                return end - start
+            case .finalCursorWait:
+                guard sample.outcome == .cursorConfirmed, let start = sample.postingFinished,
+                      let end = sample.cursorObserved, end >= start else { return nil }
+                return end - start
             case .delivery:
                 guard sample.outcome == .cursorConfirmed, let start = sample.deliveryStart,
-                      let end = sample.delivered, end >= start else { return nil }
+                      let end = sample.cursorObserved ?? sample.delivered, end >= start else { return nil }
                 return end - start
             case .stopToCursor, .readyShortStopToCursor:
                 guard sample.outcome == .cursorConfirmed,
                       self != .readyShortStopToCursor || sample.readyShortRecording else { return nil }
-                return sample.delivered
+                return sample.cursorObserved ?? sample.delivered
             }
         }
     }

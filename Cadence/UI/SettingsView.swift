@@ -3130,6 +3130,8 @@ private struct DictationTimingReport: View {
         case .signalToMeter: "First signal to meter request"
         case .transcription: "Stop to transcript"
         case .preparation: "Prepare text and target"
+        case .posting: "Delivery start to last text event · includes batch checks"
+        case .finalCursorWait: "Last text event to cursor progress"
         case .delivery: "Delivery to cursor confirmation"
         case .stopToCursor: "Stop to cursor confirmation"
         case .readyShortStopToCursor: "Stop to cursor · short, model ready"

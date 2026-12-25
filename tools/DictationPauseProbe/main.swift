@@ -86,6 +86,43 @@ struct DictationPauseProbe {
             ))
             return (result, milliseconds(since: release), milliseconds(since: start))
         }
+        // A known silent boundary is available only in the synthetic fixture.
+        // This comparison never changes what a production session delivers.
+        if let mode = CommandLine.arguments.last, ["tail", "repeat-tail"].contains(mode) {
+            func decode(_ samples: [Float]) async throws -> String {
+                try await engine.updateConfiguration(.init(livePreviewEnabled: false))
+                try await engine.startSession()
+                await engine.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
+                let result = try await engine.finishSession(metrics: .init(
+                    duration: Double(samples.count) / 16_000, frameCount: samples.count, sampleRate: 16_000,
+                    speechDetected: true, speechFrameCount: samples.count, peakLevel: 0.5
+                ))
+                guard !result.reusedPreview, !result.cleanedText.isEmpty else { exit(2) }
+                return result.cleanedText
+            }
+            var differences = 0
+            for round in 0..<count {
+                let head = try await decode(first)
+                var full = "", tail = ""
+                for split in [round.isMultiple(of: 2), !round.isMultiple(of: 2)] {
+                    let start = clock.now
+                    let text = try await decode(split ? last : first + last)
+                    print("round=\(round) arm=\(split ? "tail" : "full") decode_ms=\(milliseconds(since: start))")
+                    if split { tail = text } else { full = text }
+                }
+                let joined = head + " " + tail
+                let words = joined.lowercased().split { !$0.isLetter }
+                let reference = full.lowercased().split { !$0.isLetter }
+                let exact = joined.utf8.elementsEqual(full.utf8)
+                let expectedTail = mode == "repeat-tail" ? "thursday afternoon actually make that friday morning" : "actually make that friday morning"
+                let expected = ("please schedule the project review for thursday afternoon " + expectedTail).split(separator: " ")
+                print("exact=\(exact) first=\(words.first == reference.first) last=\(words.last == reference.last) splitWords=\(words == expected) fullWords=\(reference == expected)")
+                if !exact || words != expected || reference != expected { differences += 1 }
+            }
+            print("differences=\(differences) of \(count)")
+            if differences > 0 { exit(1) }
+            return
+        }
         var mismatches = 0
         for correction in [false, true] {
             var timings = [[Double](), [Double]()]

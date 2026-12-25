@@ -16,8 +16,9 @@ case "${2:-short}" in
     phrase="Please ask Neela to check the Swift UI update by Friday."
     tail="Please ask Nina to check the schedule by Thursday."
     ;;
-  short|compose|cold) ;;
-  *) echo "Choose short, long, compose, vocabulary or cold." >&2; exit 2 ;;
+  repeat-tail) tail="Thursday afternoon. Actually, make that Friday morning." ;;
+  short|compose|cold|tail) ;;
+  *) echo "Choose short, long, compose, tail, repeat-tail, vocabulary or cold." >&2; exit 2 ;;
 esac
 say -o "$work/start.wav" --data-format=LEI16@16000 "$phrase"
 say -o "$work/end.wav" --data-format=LEI16@16000 "$tail"

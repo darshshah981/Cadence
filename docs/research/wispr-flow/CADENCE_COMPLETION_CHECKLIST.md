@@ -44,6 +44,8 @@ The audit table and item classifications describe `8d0272f4`. The entries below 
 
 - **112, 123–125** — Source inspection focuses Done, returns focus on dismissal, stacks actions and asks before replacing a draft. The menu exposes pause status, source, resume and finish with spoken hints. Full keyboard, VoiceOver, scaled layout and display checks remain deferred.
 
+- **077, 083** — Timing now separates posting with batch checks from final cursor progress and excludes later Return latency. Synthetic tail and repeat-tail modes compare an isolated correction against a full decode at a known pause. Neither was run. Physical input, rendered frames, independent editor observation and safe live speech boundaries remain open. Production still uses full-input finalization.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

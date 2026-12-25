@@ -887,6 +887,7 @@ final class DictationCoordinator {
                             }
                             stoppedAfterUTF16 = nil
                         }
+                        timing.postingFinished = clock.nowNanoseconds()
                         // A short post never reaches a between-batch check.
                         // Without a range we can still detect lost ownership,
                         // but cannot promote the result to confirmed delivery.
@@ -910,6 +911,9 @@ final class DictationCoordinator {
                         else {
                             throw wantsReturn ? CadenceError.returnSkipped : CadenceError.insertionInterrupted
                         }
+                    }
+                    if selectionPin != nil, !insertionText.isEmpty {
+                        timing.cursorObserved = clock.nowNanoseconds()
                     }
                     if !wantsReturn, selectionPin != nil, !insertionText.isEmpty {
                         guard let capture = activeTargetCapture, let targetAssessment,
