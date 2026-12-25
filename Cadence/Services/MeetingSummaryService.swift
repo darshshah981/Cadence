@@ -65,7 +65,7 @@ struct MeetingEvidence {
                !labels.contains(where: { continuation.contains($0.0) }) {
                 let suffix = " " + line.trimmingCharacters(in: .whitespaces)
                 result[result.count - 1] = Entry(segmentID: segmentID,
-                    kind: suffix.contains("?") ? .question : previous.kind,
+                    kind: suffix.contains(where: { "?？؟".contains($0) }) ? .question : previous.kind,
                     quote: previous.quote + suffix, body: previous.body + suffix)
                 continue
             }
@@ -95,6 +95,15 @@ struct MeetingEvidence {
             }
         }
         return result
+    }
+
+    static func recordingLabel(_ id: UUID, in note: MeetingNote) -> String {
+        let recordings = note.effectiveAudioRecordings
+        guard let index = recordings.firstIndex(where: { $0.id == id }),
+              recordings.lastIndex(where: { $0.id == id }) == index else {
+            return "Recording unconfirmed"
+        }
+        return "Recording \(index + 1)"
     }
 
     static func timestamp(_ seconds: TimeInterval) -> String {
@@ -188,8 +197,17 @@ struct MeetingEvidence {
                     values.contains { matchesMeasure($0.0, requested: requested) }
                 }) else { return nil }
             }
-            let count = available.intersection(keywords).count
-            return count == 0 ? nil : count
+            let matched = available.intersection(keywords)
+            // A matching price or date alone is not evidence for a named
+            // subject. Preserve numeric-only and category-only searches.
+            if !numbers.isEmpty {
+                let subjects = keywords.subtracting(numbers).subtracting([
+                    "how", "much", "many", "any", "there", "mention", "mentioned", "mentions",
+                    "say", "said", "around", "amount", "date", "time", "at", "to", "and", "or"
+                ])
+                if !subjects.isEmpty && matched.isDisjoint(with: subjects) { return nil }
+            }
+            return matched.isEmpty ? nil : matched.count
         }
     }
 

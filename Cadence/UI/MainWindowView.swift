@@ -2191,22 +2191,28 @@ private struct GlobalAskAnswer: Equatable, Sendable {
             let evidence = MeetingEvidence(note: note)
             let title = MeetingEvidence.Entry(segmentID: nil, kind: .passage,
                                               quote: note.displayTitle, body: note.displayTitle)
+            var indexed = [UUID: Int]()
+            var ambiguous = Set<UUID>()
+            for (index, segment) in note.transcriptSegments.enumerated() {
+                if indexed.updateValue(index, forKey: segment.id) != nil { ambiguous.insert(segment.id) }
+            }
             for offset in 0...evidence.entries.count {
                 let entry = offset == 0 ? title : evidence.entries[offset - 1]
                 guard !Task.isCancelled else { return nil }
+                if let id = entry.segmentID, ambiguous.contains(id) || indexed[id] == nil { continue }
                 guard let score = query.score(entry) else { continue }
                 let index = best.firstIndex { $0.score < score } ?? best.count
                 count += 1
                 guard index < 8 else { continue }
                 var source = offset == 0 ? "Title" : "Notes"
                 if let id = entry.segmentID {
-                    guard let segment = note.transcriptSegments.first(where: { $0.id == id }) else { continue }
+                    guard let position = indexed[id] else { continue }
+                    let segment = note.transcriptSegments[position]
                     source = segment.effectiveOrigin == .liveDraft ? "Live draft" : "Transcript"
-                    if let recordingID = segment.recordingID,
-                       let position = note.effectiveAudioRecordings.firstIndex(where: { $0.id == recordingID }) {
-                        source += " \(position + 1)"
+                    if let recordingID = segment.recordingID {
+                        source += " · " + MeetingEvidence.recordingLabel(recordingID, in: note)
                     }
-                    source += " · " + MeetingEvidence.timestamp(segment.startTime)
+                    source += " · " + MeetingEvidence.timestamp(segment.startTime.rounded(.down))
                 }
                 let match = GlobalAskMatch(noteID: note.id, revision: note.updatedAt, title: note.displayTitle,
                                            source: source, snippet: query.excerpt(entry.quote))

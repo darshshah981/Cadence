@@ -2266,6 +2266,7 @@ private struct MeetingAskAnswer: Equatable {
         for entry in entries {
             if let id = entry.segmentID {
                 // Duplicate identifiers cannot establish a unique passage.
+                guard note.transcriptSegments.lazy.filter({ $0.id == id }).prefix(2).count == 1 else { continue }
                 let sources = runs.filter { $0.id == id }
                 guard sources.count == 1, let run = sources.first else { continue }
                 lines.append("[\(run.citation(in: note))] \(query.excerpt(entry.quote))")
@@ -2522,8 +2523,8 @@ private struct TranscriptRun: Identifiable, Equatable {
 
     func citation(in note: MeetingNote) -> String {
         var fields = [String]()
-        if let recordingID, let index = note.effectiveAudioRecordings.firstIndex(where: { $0.id == recordingID }) {
-            fields.append("Recording \(index + 1)")
+        if let recordingID {
+            fields.append(MeetingEvidence.recordingLabel(recordingID, in: note))
         } else {
             fields.append("Transcript")
         }
@@ -2542,11 +2543,12 @@ private struct TranscriptRun: Identifiable, Equatable {
     }
 
     var timeDescription: String {
-        let start = Self.timestamp(startTime)
-        guard startTime.rounded() != endTime.rounded() else {
-            return start
+        guard startTime.isFinite, endTime.isFinite, startTime >= 0, endTime >= startTime else {
+            return "Unknown time"
         }
-        return "\(start)-\(Self.timestamp(endTime))"
+        let start = Self.timestamp(startTime.rounded(.down))
+        let end = Self.timestamp(endTime.rounded(.up))
+        return start == end ? start : "\(start)–\(end)"
     }
 
     var isUserSpeaker: Bool {
