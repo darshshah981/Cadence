@@ -2236,13 +2236,14 @@ private struct GlobalAskAnswer: Equatable, Sendable {
                 let entry = offset == 0 ? title : evidence.entries[offset - 1]
                 guard !Task.isCancelled else { return nil }
                 if let id = entry.segmentID, evidence.uniqueBlockIndices[id] == nil { continue }
-                guard let score = query.score(entry) else { continue }
+                guard let hit = query.match(entry) else { continue }
+                let score = hit.score
                 let index = best.firstIndex { $0.score < score } ?? best.count
                 count += 1
                 guard index < 8 else { continue }
                 guard let source = offset == 0 ? "Title" : evidence.citation(for: entry, in: note) else { continue }
                 let match = GlobalAskMatch(noteID: note.id, revision: note.updatedAt, title: note.displayTitle,
-                                           source: source, snippet: query.excerpt(entry.quote))
+                                           source: source, snippet: hit.snippet)
                 best.insert((match, score), at: index)
                 if best.count > 8 { best.removeLast() }
             }

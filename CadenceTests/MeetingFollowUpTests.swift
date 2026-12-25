@@ -13,15 +13,31 @@ struct MeetingFollowUpTests {
         second.endTime = 8.1
         var note = MeetingNote(transcriptSegments: [first, second])
         let evidence = try #require(MeetingEvidence.forSearch(in: note))
-        let decision = try #require(evidence.matches(.init("decisions")).first)
+        let decision = try #require(evidence.matches(.init("decisions")).first?.entry)
         #expect(decision.body == "Pilot on Friday. Only if approved.")
         let citation = try #require(evidence.citation(for: decision, in: note))
         #expect(citation.contains("00:03–00:09"))
         #expect(citation.contains("speaker unconfirmed"))
         #expect(citation.contains("lines 1–2"))
-        #expect(evidence.matches(.init("questions")).first?.body == "Who approves?")
+        #expect(evidence.matches(.init("questions")).first?.entry.body == "Who approves?")
         note.transcriptSegments[1].id = first.id
         #expect(MeetingEvidence(note: note).matches(.init("decisions")).isEmpty)
+    }
+
+    @Test
+    func numericSearchShowsTheQualifyingOccurrenceAndKeepsACondition() throws {
+        let note = MeetingNote(userNotes: """
+        Lunch was $12.50. The pilot was $55.00. Shipping was $12.50.
+        Decision: Trial the pilot. Only if it stays under $12.50.
+        """)
+        let evidence = MeetingEvidence(note: note)
+        let matches = evidence.matches(.init("pilot $12.50"))
+        #expect(matches.count == 1)
+        let hit = try #require(matches.first)
+        #expect(hit.snippet.contains("Trial the pilot. Only if it stays under $12.50."))
+        #expect(hit.entry.lineLabel == "line 2")
+        #expect(evidence.matches(.init("pilot $12.51")).isEmpty)
+        #expect(evidence.matches(.init("shipping $55.00")).isEmpty)
     }
 
     private func fixture() -> MeetingNote {

@@ -128,6 +128,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **004, 038, 115, 117, 123–125** — Both meeting searches, marked reports and recaps use the same collapsed block times, speaker checks and line references. Interrupted searches can stop during extraction. Global results retire on a note publication, including byte-only edits. Check cancellation speed, source accuracy, speaker changes, question punctuation, narrow layouts and accessible retry.
 
+- **004, 091, 115, 117** — Numeric search ranks the passage it displays. Requested amounts, dates and subject terms must coexist in the excerpt, with recognized conditions retained. Compare repeated figures across topics, multiple units, punctuation, non-English sentence breaks and long unpunctuated audio.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

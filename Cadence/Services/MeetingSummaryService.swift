@@ -112,6 +112,16 @@ struct MeetingEvidence {
         ("question:", .question), ("open question:", .question)
     ]
 
+    private static let qualifications = [
+        "only if ", "if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
+        "only after ", "only when ", "as long as ", "contingent on ", "on condition that ",
+        "this depends on ", "this is subject to ", "if and only if ", "not until ", "otherwise "
+    ]
+
+    private static func isQualification(_ lowercased: String) -> Bool {
+        qualifications.contains { lowercased.hasPrefix($0) }
+    }
+
     private static func entries(
         in text: String, segmentID: UUID?, checkpoint: () throws -> Void
     ) rethrows -> [Entry] {
@@ -148,9 +158,7 @@ struct MeetingEvidence {
                 // a condition from the preceding action or decision.
                 if position == 0, let previous = result.last,
                    previous.kind == .decision || previous.kind == .action,
-                   ["only if ", "unless ", "provided ", "subject to ", "pending ", "but ", "except ",
-                    "as long as ", "contingent on ", "on condition that ", "this depends on ",
-                    "this is subject to ", "if and only if "].contains(where: { lower.hasPrefix($0) }) {
+                   isQualification(lower) {
                     let start = previous.lineNumbers.lowerBound
                     result[result.count - 1] = Entry(segmentID: segmentID,
                         kind: quote.contains(where: { "?？؟".contains($0) }) ? .question : previous.kind,
@@ -196,6 +204,7 @@ struct MeetingEvidence {
         let kind: Kind?
         let keywords: Set<String>
         let numbers: Set<String>
+        private let subjects: Set<String>
         // Preserve numeric structure. Splitting on punctuation made 12.50
         // indistinguishable from two unrelated values, 12 and 50.
         private let measures: Set<String>
@@ -203,10 +212,10 @@ struct MeetingEvidence {
             pattern: #"(?<![\p{L}\p{N}_])(?:[$€£¥₹]\h*)?[+-]?\d+(?:[.,:/-]\d+)*(?:\h*[%‰])?(?![\p{L}\p{N}_])"#
         )
 
-        private static func measures(in text: String) -> [(String, String.Index)] {
+        private static func measures(in text: String) -> [String] {
             measure.matches(in: text, range: NSRange(text.startIndex..., in: text)).compactMap { match in
                 guard let range = Range(match.range, in: text) else { return nil }
-                return (String(text[range].filter { !$0.isWhitespace }), range.lowerBound)
+                return String(text[range].filter { !$0.isWhitespace })
             }
         }
 
@@ -234,19 +243,17 @@ struct MeetingEvidence {
             }
             kind = requested
             keywords = terms
-            measures = Set(Self.measures(in: query).map { $0.0 })
+            measures = Set(Self.measures(in: query))
             numbers = terms.filter { $0.contains(where: { $0.isNumber }) }
+            subjects = terms.subtracting(numbers).subtracting([
+                "how", "much", "many", "any", "there", "mention", "mentioned", "mentions",
+                "say", "said", "around", "amount", "date", "time", "at", "to", "and", "or"
+            ])
         }
 
-        func excerpt(_ text: String) -> String {
-            // A final transcript may span the whole call. Preserve the
-            // original spelling around the first matching term.
+        private func excerpt(_ text: String) -> String {
             var anchor = text.startIndex
-            if !measures.isEmpty, let hit = Self.measures(in: text).first(where: { value, _ in
-                measures.contains { matchesMeasure(value, requested: $0) }
-            }) {
-                anchor = hit.1
-            } else if !keywords.isEmpty {
+            if !keywords.isEmpty {
                 var position = text.startIndex
                 while position < text.endIndex {
                     guard let token = text.rangeOfCharacter(from: .alphanumerics, range: position..<text.endIndex) else { break }
@@ -263,43 +270,111 @@ struct MeetingEvidence {
             return (lower == text.startIndex ? "" : "…") + String(text[lower..<upper]) + (upper == text.endIndex ? "" : "…")
         }
 
-        func score(_ entry: Entry) -> Int? {
+        struct Match {
+            let entry: Entry
+            let score: Int
+            let snippet: String
+        }
+
+        func match(_ entry: Entry) -> Match? {
             if let kind, entry.kind != kind { return nil }
-            if keywords.isEmpty { return kind == nil ? nil : 0 }
-            let available = MeetingEvidence.terms(entry.body)
-            guard available.isSuperset(of: numbers) else { return nil }
-            if !measures.isEmpty {
-                let values = Self.measures(in: entry.body)
-                guard measures.allSatisfy({ requested in
-                    values.contains { matchesMeasure($0.0, requested: requested) }
-                }) else { return nil }
+            if keywords.isEmpty {
+                return kind == nil ? nil : Match(entry: entry, score: 0, snippet: excerpt(entry.quote))
             }
-            let matched = available.intersection(keywords)
-            // A matching price or date alone is not evidence for a named
-            // subject. Preserve numeric-only and category-only searches.
-            if !numbers.isEmpty {
-                let subjects = keywords.subtracting(numbers).subtracting([
-                    "how", "much", "many", "any", "there", "mention", "mentioned", "mentions",
-                    "say", "said", "around", "amount", "date", "time", "at", "to", "and", "or"
-                ])
-                if !subjects.isEmpty && matched.isDisjoint(with: subjects) { return nil }
+            if !numbers.isEmpty { return numericMatch(entry) }
+            let matched = MeetingEvidence.terms(entry.body).intersection(keywords)
+            guard !matched.isEmpty else { return nil }
+            return Match(entry: entry, score: matched.count, snippet: excerpt(entry.quote))
+        }
+
+        // A transcript block can span the whole meeting. Require both the
+        // measure and its subject in the actual excerpt the user will see.
+        private func numericMatch(_ entry: Entry) -> Match? {
+            let text = entry.quote
+            guard text.contains(where: \.isNumber) else { return nil }
+            var best: Match?
+
+            func consider(_ range: Range<String.Index>) {
+                guard !Task.isCancelled, !range.isEmpty else { return }
+                guard text[range].contains(where: \.isNumber) else { return }
+                let passage = String(text[range])
+                // For a long unpunctuated turn, inspect a bounded window at
+                // each candidate. Never manufacture a number by slicing a word.
+                func check(_ window: Substring) {
+                    let value = String(window)
+                    let available = MeetingEvidence.terms(value)
+                    guard available.isSuperset(of: numbers),
+                          subjects.isEmpty || !available.isDisjoint(with: subjects) else { return }
+                    let score = available.intersection(keywords).count
+                    guard score > (best?.score ?? -1) else { return }
+                    if !measures.isEmpty {
+                        let values = Self.measures(in: value)
+                        guard measures.allSatisfy({ requested in
+                            values.contains { matchesMeasure($0, requested: requested) }
+                        }) else { return }
+                    }
+                    let prefix = range.lowerBound == text.startIndex && window.startIndex == passage.startIndex ? "" : "…"
+                    let suffix = range.upperBound == text.endIndex && window.endIndex == passage.endIndex ? "" : "…"
+                    best = Match(entry: entry, score: score, snippet: prefix + value + suffix)
+                }
+
+                guard passage.index(passage.startIndex, offsetBy: 241, limitedBy: passage.endIndex) != nil else {
+                    check(passage[...])
+                    return
+                }
+                var scan = passage.startIndex
+                while scan < passage.endIndex, !Task.isCancelled, best?.score != keywords.count {
+                    guard let digit = passage[scan...].firstIndex(where: \.isNumber) else { return }
+                    let afterWord = passage[digit...].firstIndex(where: \.isWhitespace) ?? passage.endIndex
+                    scan = afterWord
+                    var lower = passage.index(digit, offsetBy: -112, limitedBy: passage.startIndex) ?? passage.startIndex
+                    if lower != passage.startIndex {
+                        guard let boundary = passage[lower..<digit].firstIndex(where: \.isWhitespace) else { continue }
+                        lower = passage.index(after: boundary)
+                    }
+                    var upper = passage.index(lower, offsetBy: 240, limitedBy: passage.endIndex) ?? passage.endIndex
+                    if upper != passage.endIndex {
+                        guard upper > digit, let boundary = passage[digit..<upper].lastIndex(where: \.isWhitespace) else { continue }
+                        upper = boundary
+                    }
+                    guard lower <= digit, upper >= afterWord else { continue }
+                    check(passage[lower..<upper])
+                }
             }
-            return matched.isEmpty ? nil : matched.count
+
+            var pending: Range<String.Index>?
+            text.enumerateSubstrings(in: text.startIndex..., options: [.bySentences, .substringNotRequired]) { _, range, _, stop in
+                if Task.isCancelled { stop = true; return }
+                if let earlier = pending {
+                    let start = text[range].drop(while: \.isWhitespace).prefix(32).lowercased()
+                    if MeetingEvidence.isQualification(start) {
+                        pending = earlier.lowerBound..<range.upperBound
+                        return
+                    }
+                    consider(earlier)
+                    if best?.score == keywords.count { stop = true; return }
+                }
+                pending = range
+            }
+            if !Task.isCancelled, best?.score != keywords.count {
+                consider(pending ?? (text.startIndex..<text.endIndex))
+            }
+            return best
         }
     }
 
-    func matches(_ parsed: Query) -> [Entry] {
-        var best = [(entry: Entry, score: Int)]()
+    func matches(_ parsed: Query) -> [Query.Match] {
+        var best = [Query.Match]()
         for entry in entries {
             if Task.isCancelled { return [] }
             if let id = entry.segmentID, uniqueBlockIndices[id] == nil { continue }
-            guard let score = parsed.score(entry) else { continue }
-            let index = best.firstIndex { $0.score < score } ?? best.count
+            guard let match = parsed.match(entry) else { continue }
+            let index = best.firstIndex { $0.score < match.score } ?? best.count
             guard index < 4 else { continue }
-            best.insert((entry, score), at: index)
+            best.insert(match, at: index)
             if best.count > 4 { best.removeLast() }
         }
-        return best.map { $0.entry }
+        return best
     }
 
 }

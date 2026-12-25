@@ -2354,21 +2354,22 @@ private struct MeetingAskAnswer: Equatable, Sendable {
         guard let evidence = MeetingEvidence.forSearch(in: note) else { return nil }
         let entries = evidence.matches(query)
         guard !Task.isCancelled else { return nil }
-        let ids = Set(entries.compactMap(\.segmentID))
+        let ids = Set(entries.compactMap(\.entry.segmentID))
         let runs = ids.isEmpty ? [] : TranscriptRun.makeRuns(from: note, including: ids)
         guard !Task.isCancelled else { return nil }
         var matches = [TranscriptRun]()
         var lines = [String]()
-        for entry in entries {
+        for match in entries {
+            let entry = match.entry
             if let id = entry.segmentID {
                 // Duplicate identifiers cannot establish a unique passage.
                 let sources = runs.filter { $0.id == id }
                 guard sources.count == 1, let run = sources.first else { continue }
                 guard let citation = evidence.citation(for: entry, in: note) else { continue }
-                lines.append("[\(citation)] \(query.excerpt(entry.quote))")
+                lines.append("[\(citation)] \(match.snippet)")
                 if !matches.contains(where: { $0.id == id }) { matches.append(run) }
             } else {
-                lines.append("[Notes · \(entry.lineLabel)] \(query.excerpt(entry.quote))")
+                lines.append("[Notes · \(entry.lineLabel)] \(match.snippet)")
             }
         }
         let answer = lines.isEmpty

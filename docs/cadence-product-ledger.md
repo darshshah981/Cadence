@@ -195,3 +195,9 @@ The same insertion that passes the last ownership check now hands one eligible d
 **004, 038, 115, 117, 123–125.** Global search cited only the first fragment’s start time. The meeting view, recaps and reports could disagree about the time range, source lines or speaker. A search also finished extracting every block after cancellation and depended on whole-array equality to reject late results.
 
 MeetingEvidence now indexes unique collapsed blocks and supplies the attribution and line labels for both searches, recaps and compact reports. Overlapping identical fragments extend the cited time range. Ambiguous IDs remain ineligible. Extraction checks cancellation at source, line, punctuation and entry boundaries. Explicit markers after sentence endings retain the preceding punctuation. Global search binds publication, display and navigation to the same note revision, offers retry after edits, and wraps citations and excerpts. Compact reports no longer construct separate speaker rows. The example covering a repeated live fragment and a two-line condition has not run. Check cancellation cost, original audio, speaker labels, layouts and keyboard navigation independently.
+
+## Review 21
+
+**004, 091, 115, 117.** One final transcript can hold a whole call. The old ranker could find a project at one end and an unrelated price at the other, then show the first occurrence of the price.
+
+The local and global rankers now return the exact excerpt they scored. Numeric matches require all requested values and a matching subject term, if supplied, within a sentence and recognized continuations or a bounded passage in a long turn. The parser keeps amounts, times and dates intact. A subject within the same sentence still cannot prove a semantic relationship. Recheck mixed topics, changed terms, sentence boundaries and long-note cost with authorized evidence. The repeated-price source example is unrun.
