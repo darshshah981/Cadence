@@ -294,3 +294,37 @@ The first assertions overlooked Dictation’s normal trailing separator and assu
 Hosted cases also used a selected passage containing commands, a saved fact, quoted and manufactured instructions, Unicode and a multiline payload. No memory change, selected-source dispatch or insertion occurred in literal review. Ordinary Dictation preserved the entire spoken sentence and emitted no Return. The rolling meeting service retained the sentence as transcript content with editor commands disabled. The meeting and selection cases used controlled inputs.
 
 **103 · Passed.** The same seven hosted suites recorded 551 passes, zero failures and three separate opt-in writing or relaunch checks skipped. Both coordinators rechecked the preference after capture began. For Compose, an off/on/off sequence let the private expansion reach the request body only on the middle take. The original always remained the trigger text. Dictation checks exercised a saved edit, revocation, re-enabling, full and excerpt captions, and final expansion. The private template was absent from both captions, quoted speech and disabled requests. A dictionary alias could not manufacture a new shortcut or a Return event.
+
+## Verification of the 62-item batch
+
+<a name="item-084"></a>
+**084 · Measured with the feature still opt-in.** The [conditions probe](../tools/DictationPauseProbe/README.md#quiet-speech-noise-and-late-corrections) used cached Base English with network egress denied. One warm-up pair per condition preceded five measured pairs in alternating order. Both arms received identical generated audio. All 30 measured pairs and six warm-up pairs produced byte-identical transcripts across settings, with every expected word retained. These are processing medians in ms, measured on this Mac during other development checks. They do not establish shipping latency targets.
+
+| Input | Reused / 5 | Release off | Release on | Total off | Total on |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Quiet | 5 | 104.19 | 0.17 | 104.19 | 102.47 |
+| Added noise | 5 | 98.28 | 0.48 | 98.28 | 99.13 |
+| Four extra seconds of silence | 5 | 106.94 | 4.33 | 106.95 | 103.88 |
+| Mid-sentence correction | 0 | 176.12 | 159.79 | 176.13 | 263.85 |
+| Correction after long pause | 0 | 157.66 | 167.33 | 157.68 | 279.30 |
+| Correction with noise | 0 | 165.36 | 171.36 | 165.37 | 283.32 |
+
+A completed preview shortened release time on unchanged inputs. Corrections consistently needed another decode and raised total processing time. No default was changed. Physical devices and actual environmental noise remain separate checks.
+
+<a name="item-109"></a>
+**109 · Passed in the app-hosted coordinator on `ca50eada`.** In [the three-version example](../CadenceTests/ScribeCoordinatorTests.swift), the instruction was “Keep the exact numbers from the last version, use the shorter opening, and show me what changed.” The fixture supplied the first two drafts. The merge used the production local revision and comparison paths, without another provider call or any editor event.
+
+| Part | First draft | Current revision | Result shown in Compare |
+| --- | --- | --- | --- |
+| Opening | Hello Maya, here is the latest update. | Hi Maya. | Hi Maya. |
+| Monthly cap | $1,250.50 | $900 | **$1,250.50** |
+| Seats | 12 | 8 | **12** |
+| Closing | Thanks. | Please reply. | Please reply. |
+
+The exact reviewed and copyable result was “Hi Maya. The cap is $1,250.50 per month. We need 12 seats. Please reply.” The two comparison columns reconstructed the complete drafts. Undo restored the $900 revision. Requests for “the other version”, an absent prior draft, a discarded numbered branch and a weekly-to-monthly mismatch left the draft unchanged. Separate cases restored a selected amount and preserved reordered sentences. These checks supplied synthetic transcripts to the app coordinator.
+
+### Baseline and release prerequisites
+
+On `ca50eadabad2207c87565cf502e75f7d1d136e1c`, the arm64 native run recorded 1,671 passes, zero failures and two opt-in skips for the controlled editor and signed relaunch. All eight explicit local generation checks ran. The 52 script tests and 8 host tests passed. The development-signed Debug app and library both contained arm64 and x86_64 and passed strict signature and source verification.
+
+**160 and 163 · Blocked for the current candidate.** The available stamped archive, export and read-only mounted image contained the same older `aed7e29a` app. All three app signatures verified with matching code hashes. Gatekeeper classified each as an unnotarized Developer ID app. No stapled tickets were present. The disk image checksum passed, but the image was unsigned and Gatekeeper rejected it. The maintained evidence collector passed its tooling checks, rejected the real image against `ca50eada` at source verification and produced no manifest. The image was detached. No bundle was edited, installed, submitted or distributed.

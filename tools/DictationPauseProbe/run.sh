@@ -11,6 +11,11 @@ tail="Actually, make that Friday morning."
 phrase="Please schedule the project review for Thursday afternoon."
 case "${2:-short}" in
   long) phrase="Before we invite the whole team, I would like to review the budget with Maya and confirm the launch date. The updated schedule should leave enough time for accessibility testing. $phrase" ;;
+  conditions)
+    source=tools/DictationPauseProbe/Conditions.swift
+    phrase="Please schedule the project review for Thursday"
+    tail="Actually Friday, after the budget meeting."
+    ;;
   vocabulary)
     source=tools/DictationPauseProbe/VocabularyProbe.swift
     phrase="Please ask Neela to check the Swift UI update by Friday."
@@ -18,7 +23,7 @@ case "${2:-short}" in
     ;;
   repeat-tail|detect-repeat-tail) tail="Thursday afternoon. Actually, make that Friday morning." ;;
   short|compose|cold|tail|detect-tail) ;;
-  *) echo "Choose short, long, compose, tail, repeat-tail, detect-tail, detect-repeat-tail, vocabulary or cold." >&2; exit 2 ;;
+  *) echo "Choose short, long, compose, tail, repeat-tail, detect-tail, detect-repeat-tail, conditions, vocabulary or cold." >&2; exit 2 ;;
 esac
 say -o "$work/start.wav" --data-format=LEI16@16000 "$phrase"
 say -o "$work/end.wav" --data-format=LEI16@16000 "$tail"
@@ -38,7 +43,10 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
   "$source" \
   "$products/Cadence Debug.app/Contents/MacOS/Cadence Debug.debug.dylib" -o "$work/probe"
-if [[ "${2:-short}" == vocabulary ]]; then
+if [[ "${2:-short}" == conditions ]]; then
+  /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
+    "$work/probe" "$work" "${1:-6}" conditions
+elif [[ "${2:-short}" == vocabulary ]]; then
   "$work/probe" "$work" "$model"
 elif [[ "${2:-short}" == cold ]]; then
   for mode in cold overlap; do

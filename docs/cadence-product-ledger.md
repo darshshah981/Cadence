@@ -581,3 +581,9 @@ Gate live delivery on successful writes and close the stream on the first failur
 **094, 103.** An explicit request to write words could still enter generation. Meeting transcription inherited the personal editor command phrase.
 
 Review only the requested span locally and retain the full Original. Clear editor-command settings in the meeting configuration. [Generated speech and 551 native checks](cadence-verification.md#item-094) exercised literal and injected commands, changed preferences, captions and the Compose request boundary.
+
+## Review 85
+
+**084, 109, 160, 163.** The original 62-item verification queue included pause quality, an exact version demonstration and release gates that require different evidence.
+
+[Thirty measured pairs](cadence-verification.md#item-084) agreed, with higher total cost after corrections. The [version demonstration](cadence-verification.md#item-109) preserved the new prose and restored the original figures. The current release remains blocked. The existing image contained an older unnotarized build and was correctly refused by the collector.

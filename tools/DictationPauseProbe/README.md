@@ -393,3 +393,9 @@ One process cannot read the local model directory. Both model preparation and re
 The literal case speaks “Write the words delete this paragraph.” A disposable shortcut, vocabulary correction and custom Return phrase all match the payload. The review must keep only the requested words byte for byte, retain the full utterance for Original, and make zero writing-provider calls, editor attempts or clipboard changes.
 
 The first preparation can include Core ML compilation. Record it separately from a fresh process reusing compiled assets and from repeated preparation in the same process. Do not clear the user’s caches to force a cold run.
+
+## Quiet speech, noise and late corrections
+
+With the same Debug product and installed Base English model, run `bash tools/DictationPauseProbe/run.sh 5 conditions`. Each condition has a warm-up pair, then alternates which setting runs first. The two arms receive identical generated speech with the switch off or on. The noise is deterministic uniform noise of amplitude 0.008 added to normalized samples. The long gap adds four seconds to the existing half-second pause. The correction continues the sentence after Thursday.
+
+The probe reports medians in milliseconds from release and from first append. These timings cover processing, without waiting for real-time playback. It checks the expected words, compares the full output bytes between settings, and rejects any reuse after speech resumes. It also checks that the setting defaults to off. The comparison concerns synthetic inputs and does not measure real microphone or Bluetooth behavior.
