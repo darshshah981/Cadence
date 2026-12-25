@@ -32,6 +32,7 @@ final class ComposeScreenDraftReviewController {
     private var operationRevision = UUID()
     private var task: Task<Void, Never>?
     private var expiryTask: Task<Void, Never>?
+    private var reviewDeadline: ContinuousClock.Instant?
 
     var onPhaseChange: (@MainActor (ComposeScreenDraftReviewPhase) -> Void)?
     private(set) var phaseID = UUID()
@@ -71,16 +72,28 @@ final class ComposeScreenDraftReviewController {
             )
         } catch { return false }
         candidate = newCandidate
+        limitReview(to: .now + .seconds(ComposeScreenContextConsentController.grantLifetime))
         phase = .awaitingCaptureApproval
+        return true
+    }
+
+    private func limitReview(to proposed: ContinuousClock.Instant) {
+        let deadline = min(reviewDeadline ?? proposed, proposed)
+        reviewDeadline = deadline
+        expiryTask?.cancel()
         let revision = operationRevision
-        let deadline = ContinuousClock.now + .seconds(Int(ComposeScreenContextConsentController.grantLifetime))
         expiryTask = Task { [weak self] in
             do { try await ContinuousClock().sleep(until: deadline) }
             catch { return }
-            guard let self, self.operationRevision == revision else { return }
+            guard let self, !Task.isCancelled, self.operationRevision == revision,
+                  self.reviewDeadline == deadline else { return }
             self.fail()
         }
-        return true
+    }
+
+    private var withinReviewDeadline: Bool {
+        guard let reviewDeadline else { return false }
+        return ContinuousClock.now < reviewDeadline
     }
 
     func canRequestReading(phaseID: UUID) -> Bool {
@@ -124,6 +137,16 @@ final class ComposeScreenDraftReviewController {
                   snapshot.target.action.actionID == candidate.request.id,
                   snapshot.target.action.captureID == candidate.capture.id,
                   !snapshot.screenText.isEmpty else { fail(); return }
+            // Recognition time consumes part of the source lifetime. Never
+            // leave a preview visible for the longer consent window alone.
+            let age = now().timeIntervalSince(snapshot.capturedAt)
+            let maximum = ComposeScreenTextDraftCompiler.maximumSourceAge
+            guard age >= 0, age < maximum, withinReviewDeadline,
+                  consent.isCurrent(actionID: candidate.request.id, capture: candidate.capture) else {
+                fail()
+                return
+            }
+            limitReview(to: .now + .seconds(maximum - age))
             self.snapshot = snapshot
             phase = .awaitingProviderApproval(sourcePreview: snapshot.screenText)
         }
@@ -132,7 +155,7 @@ final class ComposeScreenDraftReviewController {
     /// Call only after a second confirmation naming the exact local recipient
     /// and displaying the OCR text that will be provided to it.
     func approveProviderUse() {
-        guard case .awaitingProviderApproval = phase,
+        guard case .awaitingProviderApproval = phase, withinReviewDeadline,
               let candidate, let snapshot,
               candidateIsCurrent(candidate),
               let identity = candidate.providerAction.actionIdentity else { fail(); return }
@@ -218,30 +241,22 @@ final class ComposeScreenDraftReviewController {
         return text
     }
 
-    func cancel() {
-        operationRevision = UUID()
-        task?.cancel()
-        task = nil
-        expiryTask?.cancel()
-        expiryTask = nil
-        consent.revoke(actionID: candidate?.request.id)
-        candidate = nil
-        snapshot = nil
-        compilation = nil
-        phase = .idle
-    }
+    func cancel() { retire(to: .idle) }
 
-    private func fail() {
+    private func fail() { retire(to: .unavailable) }
+
+    private func retire(to terminal: ComposeScreenDraftReviewPhase) {
         operationRevision = UUID()
         task?.cancel()
         task = nil
         expiryTask?.cancel()
         expiryTask = nil
+        reviewDeadline = nil
         consent.revoke(actionID: candidate?.request.id)
         candidate = nil
         snapshot = nil
         compilation = nil
-        phase = .unavailable
+        if phase != terminal { phase = terminal }
     }
 
     private func revalidate(
@@ -249,7 +264,8 @@ final class ComposeScreenDraftReviewController {
         candidate: ScribeScreenContextReviewCandidate,
         snapshot: ComposeScreenContextSnapshot
     ) -> Bool {
-        (try? ComposeScreenTextDraftCompiler.revalidate(
+        guard withinReviewDeadline else { return false }
+        return (try? ComposeScreenTextDraftCompiler.revalidate(
             compilation, request: candidate.request, snapshot: snapshot,
             provider: compilation.provider, destination: .legacyLocal,
             policy: consent.policy(actionID: candidate.request.id, capture: candidate.capture),
