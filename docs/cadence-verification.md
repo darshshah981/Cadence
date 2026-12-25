@@ -138,3 +138,24 @@ An offline Base English transcription of the synthetic pilot request preserved t
 Before the change, the signed speech workflow stopped at the revision check. The independent hosted local run also returned the original 40 bytes, with no earlier version to compare and no undo action. The revised logic permits a shorter form only when the current version is the original prepared update and one approved saved fact matches its role, person, subject, date and uncertainty. The second provider input contains the accepted sentence and edit instruction. It supplies no extra fact, rejected draft or original transcript.
 
 All 41 selected policy and coordinator cases passed in 0.218 s. They included a different name, weekday, subject and certainty term, multiple shortening instructions, negative controls, previous/current comparison and byte-exact Undo. The tested successful path uses a locally prepared variation and the usual revision review. It is not evidence of unconstrained model quality. A final assertion checking the provider’s prepared bytes was added for the integrated rerun.
+
+## Document memory and spoken review
+
+<a name="item-044"></a>
+<a name="item-045"></a>
+<a name="item-046"></a>
+<a name="item-047"></a>
+**044–047 · Passed with two real saved TextEdit documents and synthetic speech.** The development-signed workflow linked the Debug app’s production services. Each of the three probe processes started with a closed store and no writing authority. One ephemeral key, supplied through a pipe, opened only the new encrypted test directory. No user Keychain item was read or created. Declining activation and declining the initial proposal both left the registry unchanged. Before approval the fact, ID, expiration and confirmation window were checked against the preview. Approval added one record. The separate local-use switch remained off. With it off, neither prompt included the client or budget record. With it on, the writing system message was unchanged and the user message included only the approved client fact. The unrelated budget record and B’s client were excluded.
+
+Samantha rendered the exact pilot request at 16 kHz. With outbound IP connections denied to the probe, the production Base English recognizer returned the expected words, including Thursday, the correction to Friday and the no-launch instruction. Its punctuation varied. The reviewable prepared result retained Nila and the tentative Friday pilot. See [017](#item-017) for a separate forced model call. This verifies synthetic spoken input and the service boundary. The physical microphone and user-specific accuracy require different evidence.
+
+<a name="item-052"></a>
+<a name="item-053"></a>
+**052–053 · Passed on the development-signed voice run.** The writing provider was already handling A’s request when the observer moved to another saved TextEdit window with the same filename. Both editors still contained only their initial text. The coordinator showed a content-free notice, denied recovery in B, and exposed neither a review source nor copyable text. A fresh workshop request in B retrieved only B’s client fact. The probe inspected both compiled messages and the optional locally prepared result for A’s client, corrected name, unrelated code, pilot, dates, launch instruction and previous draft. None was present. The other document stayed unchanged through the later insertion.
+
+<a name="item-056"></a>
+<a name="item-057"></a>
+**056–057 · Passed for the isolated encrypted store.** A new process reopened the corrected fact and the unrelated record, retrieved only the new spelling and returned the corrected local result. The exact-forget proposal named a single active record. Its confirmation left the unrelated record and B intact. A third process reopened A, retrieved no old or new client name and compiled a request without either spelling. The hosted `forgetOneFactRemovesOnlyItsCorrectionChainAndRejectsStaleReview` case separately reopened the store and checked that the superseded lineage was empty. Document-wide deletion was then confirmed in A and B’s record was independently retrieved and compiled. The probe’s signing and process restart do not establish an installed-app relaunch or actual Keychain behavior for 055.
+
+<a name="item-060"></a>
+**060 · Passed.** The integrated host ran all nine interruption cases of `confirmedDocumentFactReachesOnlyItsOwnLocalProviderRequest`, including recovery refusal at 121 seconds and after local writing consent was withdrawn and restored. The production runtime’s two-minute ceiling was also inspected during the live voice run. `pausedDraftUsesFactDeadlineAndOnlyItsOwnDiscardAction` checked the earlier 30-second supporting fact deadline, refusal of the wrong discard ID, immediate matching discard, and preservation of the record without insertion. The time advance was injected. This did not alter the Mac’s clock or put it to sleep.

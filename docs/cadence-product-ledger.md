@@ -473,3 +473,9 @@ Mapped the parent switches and permissions to each family of entry points, prese
 **049–050, 095.** The on-device editor returned the same short update, so Compare and Undo had no previous version. The separate spoken flow stopped at the same step.
 
 Added a local shorter form for the original approved single-plan sentence, with ordinary policy review and no extra source in either prompt. Changed text, configured styles, quoted or compound instructions, extra facts and restricted spans defer to the existing path. The isolated policy and coordinator run passed 41 checks. Keep the independent speech check open for its own result.
+
+## Review 67
+
+**044–047, 049–057, 060.** The earlier desktop proof used a supplied draft, so it could not demonstrate recognized speech, real request compilation, deletion after restart or an actual second-document query. TextEdit also restored previous synthetic windows during repeated development runs.
+
+Added consent-gated three-process workflows for menu recovery, spoken recovery and refinement. They use a single ephemeral key, no user registry, encrypted test storage and generated speech. The editor probe checks only its own process and exact documents, waits for closes and retires successful fixture files. Recorded the successful consent, speech, isolation, erasure and deadline evidence. The new write observer and spoken revision are tracked separately. All three modes refused to start without desktop consent.

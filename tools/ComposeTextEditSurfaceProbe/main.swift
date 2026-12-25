@@ -16,15 +16,17 @@ private let textEditProbeLogger = Logger(
 struct ComposeTextEditSurfaceProbe {
     private static let applicationURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         .standardizedFileURL.resolvingSymlinksInPath()
-    private static let initialText = "SYNTHETIC TextEdit document for Cadence insertion verification.\n"
+    static let initialText = "SYNTHETIC TextEdit document for Cadence insertion verification.\n"
     private static let insertedText = "Nila, Friday is tentative."
     private static let replacementText = "SYNTHETIC revised."
     @MainActor private static var readbackDiagnostic = "none"
-    @MainActor private static var stage = "launch"
+    @MainActor static var stage = "launch"
     @MainActor private static var observedPrefix: Int?
     private static var mode: String { CommandLine.arguments.dropFirst(2).first ?? "--run" }
 
-    private enum Failure: String, Error {
+    enum Failure: String, Error {
+        case cleanup, invalidStore, wrongProposal, privacy, wrongRequest, correction, forget, unexpectedReview
+        case invalidSpeech, refinement, comparison, undo, unexpectedRecovery, secondInsertion
         case documentSwitch, heldDraft, wrongDocument, recoveryFailed, firstBinding, secondBinding, returnBinding, missingFact
         case transcription, unexpectedProvider, prematureInsertion
         case expectedInterruption, unsafeReplay, unsentMismatch, unicodeReadback, wrongCaret
@@ -40,13 +42,16 @@ struct ComposeTextEditSurfaceProbe {
             print("status=blocked reason=desktop_focus_not_authorized")
             exit(2)
         }
-        guard (2...3).contains(CommandLine.arguments.count), ["--run", "--words", "--guarded"].contains(mode) else {
+        guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded"].contains(mode)
+            || TextEditWorkflow.Phase(rawValue: mode) != nil) else {
             print("status=invalid_arguments")
             exit(2)
         }
         do {
             try await run(documentURL: URL(fileURLWithPath: CommandLine.arguments[1]))
-            if mode == "--guarded" {
+            if let phase = TextEditWorkflow.Phase(rawValue: mode) {
+                print("status=passed phase=\(phase.rawValue)")
+            } else if mode == "--guarded" {
                 print("status=passed prefix_utf16=16 replacement_prefix_utf16=16 replay_refused=true unsent_exact=true unicode_exact=true caret=true sibling_unchanged=true")
             } else if mode == "--words" {
                 print("status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true")
@@ -68,7 +73,7 @@ struct ComposeTextEditSurfaceProbe {
             print("status=failed reason=\(error.rawValue) stage=\(stage) readback=\(readbackDiagnostic)")
             exit(1)
         } catch {
-            print("status=failed reason=platform category=\(type(of: error))")
+            print("status=failed reason=platform category=\(type(of: error)) stage=\(stage)")
             exit(1)
         }
     }
@@ -91,11 +96,23 @@ struct ComposeTextEditSurfaceProbe {
             .appendingPathComponent(document.lastPathComponent)
         guard (try? String(contentsOf: sibling, encoding: .utf8)) == initialText,
               sibling.resolvingSymlinksInPath() == sibling else { throw Failure.invalidFixture }
+        let engine: WhisperKitTranscriptionEngine?
+        if let phase = TextEditWorkflow.Phase(rawValue: mode),
+           phase == .menu || phase == .voice || phase == .refine {
+            stage = "speechSetup"
+            let speech = WhisperKitTranscriptionEngine()
+            try await speech.prepare()
+            engine = speech
+        } else {
+            engine = nil
+        }
         let existing = Set(NSRunningApplication.runningApplications(
             withBundleIdentifier: ScribeTextEditDocumentIdentityAdapter.bundleIdentifier
         ).map(\.processIdentifier))
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
+        // A new instance must not restore another window into this fixture.
+        configuration.arguments = ["-ApplePersistenceIgnoreState", "YES", "-NSQuitAlwaysKeepsWindows", "NO"]
         configuration.activates = true
         let app = try await NSWorkspace.shared.open(
             [document, sibling], withApplicationAt: applicationURL, configuration: configuration
@@ -106,7 +123,100 @@ struct ComposeTextEditSurfaceProbe {
             throw Failure.wrongApplication
         }
 
-        defer { app.terminate() }
+        do {
+            try await exercise(app: app, document: document, sibling: sibling, engine: engine)
+        } catch {
+            let closed = await closeOwnedInstance(app, documents: [document, sibling])
+            if !closed { print("fixture_closed=false") }
+            throw error
+        }
+        guard await closeOwnedInstance(app, documents: [document, sibling]) else { throw Failure.cleanup }
+    }
+
+    @MainActor
+    private static func closeOwnedInstance(_ app: NSRunningApplication, documents: [URL]) async -> Bool {
+        if app.isTerminated { return true }
+        let application = AXUIElementCreateApplication(app.processIdentifier)
+        func currentWindows() -> [AXUIElement]? {
+            guard let live = NSRunningApplication(processIdentifier: app.processIdentifier),
+                  live == app, live.launchDate == app.launchDate, live.bundleURL == app.bundleURL else { return nil }
+            var value: CFTypeRef?
+            guard AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &value) == .success,
+                  let windows = value as? [AXUIElement],
+                  windows.allSatisfy({ window in
+                      guard let raw = text(kAXDocumentAttribute as CFString, from: window),
+                            let url = URL(string: raw), url.isFileURL else { return false }
+                      return documents.contains(url.standardizedFileURL.resolvingSymlinksInPath())
+                  }) else { return nil }
+            return windows
+        }
+
+        // Closing and immediately quitting can leave documents in TextEdit's
+        // restoration state. Wait for each exact window to leave the AX list.
+        // Never type into a dialog or quit an instance with an unknown window.
+        var closing: AXUIElement?
+        var emptySamples = 0
+        for _ in 0..<100 {
+            if app.isTerminated { return true }
+            guard let windows = currentWindows() else {
+                print("owned_windows=false")
+                return false
+            }
+            if windows.isEmpty {
+                emptySamples += 1
+                if emptySamples == 4 { break }
+            } else {
+                emptySamples = 0
+                if let closing, windows.contains(where: { CFEqual($0, closing) }) {
+                    try? await Task.sleep(for: .milliseconds(50))
+                    continue
+                }
+                guard let window = windows.first, let close = element(kAXCloseButtonAttribute as CFString, from: window),
+                      AXUIElementPerformAction(close, kAXPressAction as CFString) == .success else { return false }
+                closing = window
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        if app.isTerminated { return true }
+        guard emptySamples == 4, currentWindows()?.isEmpty == true, app.terminate() else {
+            print("quit_accepted=false")
+            return false
+        }
+        // terminate() queues a quit request. Exiting immediately can leave
+        // TextEdit and its windows behind between standalone probe processes.
+        for attempt in 0..<80 {
+            if app.isTerminated || (kill(app.processIdentifier, 0) == -1 && errno == ESRCH) { return true }
+            if attempt == 20 {
+                // Some sandboxed runners accept Quit without delivering it.
+                // Never force a window closed. Retire only this new, now-empty
+                // instance after checking its launch identity and window list again.
+                var remaining: CFTypeRef?
+                guard let current = NSRunningApplication(processIdentifier: app.processIdentifier),
+                      current == app, current.launchDate == app.launchDate, current.bundleURL == app.bundleURL,
+                      AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &remaining) == .success,
+                      let open = remaining as? [AXUIElement], open.isEmpty else { continue }
+                _ = current.forceTerminate()
+            }
+            try? await Task.sleep(for: .milliseconds(50))
+        }
+        print("quit_finished=false")
+        return false
+    }
+
+    @MainActor
+    private static func exercise(
+        app: NSRunningApplication, document: URL, sibling: URL, engine: WhisperKitTranscriptionEngine?
+    ) async throws {
+        if let phase = TextEditWorkflow.Phase(rawValue: mode) {
+            #if canImport(FoundationModels)
+            if #available(macOS 26.0, *) {
+                let workflow = try TextEditWorkflow(app: app, original: document, sibling: sibling, phase: phase)
+                try await workflow.run(engine: engine)
+                return
+            }
+            #endif
+            throw Failure.unexpectedProvider
+        }
         if mode == "--guarded" {
             try await verifyGuardedDelivery(app: app, original: document, sibling: sibling)
             return
@@ -444,7 +554,7 @@ struct ComposeTextEditSurfaceProbe {
     }
 
     @MainActor
-    private static func waitForExactText(
+    static func waitForExactText(
         _ expected: String, in editor: AXUIElement, failure: Failure
     ) async throws {
         for _ in 0..<80 {
@@ -476,7 +586,7 @@ struct ComposeTextEditSurfaceProbe {
     }
 
     @MainActor
-    private static func waitForOwnedEditor(
+    static func waitForOwnedEditor(
         app: NSRunningApplication, document: URL
     ) async throws -> AXUIElement {
         let application = AXUIElementCreateApplication(app.processIdentifier)
@@ -517,14 +627,14 @@ struct ComposeTextEditSurfaceProbe {
         throw Failure.noFocusedEditor
     }
 
-    private static func element(_ name: CFString, from parent: AXUIElement) -> AXUIElement? {
+    static func element(_ name: CFString, from parent: AXUIElement) -> AXUIElement? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(parent, name, &value) == .success,
               let value, CFGetTypeID(value) == AXUIElementGetTypeID() else { return nil }
         return unsafeDowncast(value, to: AXUIElement.self)
     }
 
-    private static func text(_ name: CFString, from element: AXUIElement) -> String? {
+    static func text(_ name: CFString, from element: AXUIElement) -> String? {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, name, &value) == .success else { return nil }
         return value as? String
@@ -532,9 +642,10 @@ struct ComposeTextEditSurfaceProbe {
 }
 
 /// One disposable domain per process. Never read or alter the user's Keychain.
-private final class EphemeralProbeKey: ScribePersistentMemorySecurityBackend, @unchecked Sendable {
+final class EphemeralProbeKey: ScribePersistentMemorySecurityBackend, @unchecked Sendable {
     private let lock = NSLock()
     private var item: Data?
+    init(item: Data? = nil) { self.item = item }
     func copy(_ query: [String: Any]) -> ScribePersistentMemorySecurityDataResult {
         lock.withLock { .init(status: item == nil ? errSecItemNotFound : errSecSuccess, data: item) }
     }
@@ -562,7 +673,7 @@ private actor ForbiddenProvider: ScribeProvider {
     }
 }
 
-private final class GeneratedSpeech: AudioCaptureServing {
+final class GeneratedSpeech: AudioCaptureServing {
     private let samples: [Float]
     init(url: URL) throws {
         samples = try Data(contentsOf: url).withUnsafeBytes {

@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**106 of 254 checked. 148 remain open.** Of the original 169, 21 now have direct evidence for the stated criterion.
+**115 of 254 checked. 139 remain open.** Of the original 169, 30 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 79 | 24 | 0 | **103** |
+| Product behavior | 70 | 24 | 0 | **94** |
 | Evidence, review and release | 3 | 21 | 21 | **45** |
-| **Total** | 82 | 45 | 21 | **148** |
+| **Total** | 73 | 45 | 21 | **139** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -193,6 +193,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **036** — Mapped default, opt-in, experimental, fixture-only and unavailable paths in the [capability inventory](../../cadence-capabilities.md#availability-at-a-glance). The earlier 13-of-18 desktop result now points to the separate controlled rerun.
 
 - **049–050** — The original “Shorter” attempt left no previous version. A narrow local revision now preserves all four details and passes the hosted comparison and Undo checks. The separate spoken and inspector checks are tracked in the verification record.
+
+- **044–047, 052–053, 056–057, 060** — The signed workflow used real TextEdit windows, synthetic on-device speech, three process lifetimes and an isolated encrypted store. It checked consent, prompt isolation, interruption, cross-document refusal and both deletion scopes. Hosted deadline and correction-lineage checks also passed. The probe uses a temporary key and is separate from an installed-app relaunch.
 
 ## Astra handoff
 
@@ -424,23 +426,23 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 
 Use a disposable Mac account, a signed build, two folders containing different saved files named Update.txt and synthetic data. Record the running binary, actual permissions, document identities and initial file contents.
 
-- [ ] <a name="task-044"></a>**[044 · Implemented but unverified](../../cadence-source-audit.md#item-044)** · product — Demonstrate default-off memory, separate consent to retain facts and separate permission to use them in local writing. Confirm declining either works.
-- [ ] <a name="task-045"></a>**[045 · Implemented but unverified](../../cadence-source-audit.md#item-045)** · product — In A, explicitly save “The client is Nila and the pilot is tentative.” Inspect the proposal and confirm it. Verify no write occurs before confirmation.
-- [ ] <a name="task-046"></a>**[046 · Implemented but unverified](../../cadence-source-audit.md#item-046)** · product — Speak “Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.”
-- [ ] <a name="task-047"></a>**[047 · Implemented but unverified](../../cadence-source-audit.md#item-047)** · product — Compare the real compiled request with memory off and on. Verify only the approved fact was added, with no unrelated material.
+- [x] <a name="task-044"></a>**[044 · Verified](../../cadence-verification.md#item-044)** · product — Demonstrate default-off memory, separate consent to retain facts and separate permission to use them in local writing. Confirm declining either works.
+- [x] <a name="task-045"></a>**[045 · Verified](../../cadence-verification.md#item-045)** · product — In A, explicitly save “The client is Nila and the pilot is tentative.” Inspect the proposal and confirm it. Verify no write occurs before confirmation.
+- [x] <a name="task-046"></a>**[046 · Verified](../../cadence-verification.md#item-046)** · product — Speak “Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.”
+- [x] <a name="task-047"></a>**[047 · Verified](../../cadence-verification.md#item-047)** · product — Compare the real compiled request with memory off and on. Verify only the approved fact was added, with no unrelated material.
 - [x] <a name="task-048"></a>**[048 · Verified](../../cadence-verification.md#item-048)** · product — Verify the generated update addresses Nila, ties Friday to the tentative pilot, removes Thursday and makes no launch commitment.
 - [ ] <a name="task-049"></a>**[049 · Implemented but unverified](../../cadence-source-audit.md#item-049)** · product — Show the source fact, document scope, expiry and correction status. Exclude it and verify the next request omits it without deleting it.
 - [ ] <a name="task-050"></a>**[050 · Implemented but unverified](../../cadence-source-audit.md#item-050)** · product — Say “Shorter.” Check meaning, compare versions, undo and confirm the original draft is restored exactly.
 - [ ] <a name="task-051"></a>**[051 · Partially implemented](../../cadence-source-audit.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
-- [ ] <a name="task-052"></a>**[052 · Implemented but unverified](../../cadence-source-audit.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
-- [ ] <a name="task-053"></a>**[053 · Implemented but unverified](../../cadence-source-audit.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
+- [x] <a name="task-052"></a>**[052 · Verified](../../cadence-verification.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
+- [x] <a name="task-053"></a>**[053 · Verified](../../cadence-verification.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
 - [ ] <a name="task-054"></a>**[054 · Implemented but unverified](../../cadence-source-audit.md#item-054)** · product — Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
 - [ ] <a name="task-055"></a>**[055 · Implemented but unverified](../../cadence-source-audit.md#item-055)** · product — Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
-- [ ] <a name="task-056"></a>**[056 · Implemented but unverified](../../cadence-source-audit.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
-- [ ] <a name="task-057"></a>**[057 · Implemented but unverified](../../cadence-source-audit.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.
+- [x] <a name="task-056"></a>**[056 · Verified](../../cadence-verification.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
+- [x] <a name="task-057"></a>**[057 · Verified](../../cadence-verification.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.
 - [ ] <a name="task-058"></a>**[058 · Implemented but unverified](../../cadence-source-audit.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
 - [ ] <a name="task-059"></a>**[059 · Implemented but unverified](../../cadence-source-audit.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
-- [ ] <a name="task-060"></a>**[060 · Implemented but unverified](../../cadence-source-audit.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
+- [x] <a name="task-060"></a>**[060 · Verified](../../cadence-verification.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
 - [ ] <a name="task-061"></a>**[061 · Implemented but unverified](../../cadence-source-audit.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
 - [ ] <a name="task-062"></a>**[062 · Partially implemented](../../cadence-source-audit.md#item-062)** · product — Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
 

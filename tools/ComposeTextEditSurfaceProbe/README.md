@@ -3,8 +3,9 @@
 This development probe opens two synthetic saved TextEdit documents with the
 same filename in different directories. It exercises the production document
 adapter, encrypted store, recovery service, insertion and selection replacement.
-It uses a fixed synthetic draft and one temporary key in RAM. The probe never
-opens the user's memory store or Keychain and needs no microphone or model.
+The basic mode uses a fixed draft and one temporary key in RAM. Speech modes
+use generated audio and an installed recognition model. No mode records the
+microphone or opens the user's memory registry or Keychain.
 
 For a background build, run this from the repository root.
 
@@ -12,9 +13,9 @@ For a background build, run this from the repository root.
 bash tools/ComposeTextEditSurfaceProbe/run.sh --check
 ```
 
-Both live modes take keyboard focus and open two documents per invocation.
-Ask the person using the Mac for explicit permission before each live run.
-Choose one mode for the agreed session. Never retry automatically.
+Live modes take keyboard focus. Run them only in an authorized desktop
+session with the relevant editors available. The runner stops after a failed
+check. It does not retry a write, close another process or grant permissions.
 Use [the headless suites](../ComposeHeadless/README.md) during ordinary work.
 
 ```sh
@@ -36,8 +37,6 @@ the editor acknowledges 16 units. The first unattempted letter must be
 additional keystrokes, document change or lost selection boundary. This
 reproduces the historical prefix under a controlled stop. It cannot
 identify the cause of the original interruption.
-A forced boundary stop establishes the recovery behavior. It cannot identify
-the cause of an earlier spontaneous interruption.
 
 `--check` builds the current Debug module and probe without opening an app.
 `--run` needs an unlocked desktop and Accessibility trust for the actual probe
@@ -83,6 +82,48 @@ includes the verification reads before Insert. It excludes readback settling.
 The `words.log` file contains only timings and status. This exercises the
 transcript-only action directly. The unavailable-model button and cloud
 transport error are covered separately by rendered fixtures and native tests.
+
+## Spoken two-document workflow
+
+Use an unlocked desktop, Base English, the Samantha system voice, and a Mac
+with the local Apple writing provider ready. These modes require macOS 26
+or later. Choose the route being checked.
+
+```sh
+CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow --allow-desktop-focus
+CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow-voice --allow-desktop-focus
+CADENCE_PROBE_DEVELOPMENT_SIGNING=1 bash tools/ComposeTextEditSurfaceProbe/run.sh --workflow-refine --allow-desktop-focus
+```
+
+Each invocation creates two same-named files. Three independent probe
+processes open them in newly launched instances of TextEdit. The first
+compares storage approval and local writing approval, inspects a proposal,
+checks that refusal leaves the store alone, corrects one client and sets up a
+different fact in B. The second opens the encrypted store afresh, compiles a
+request with the corrected fact and confirms an exact deletion. The third
+checks the deletion after restart, forgets A independently of B and records
+the approved synthetic fact for the spoken request.
+
+- The menu route invokes the coordinator's menu entry point directly. The
+  voice route recognizes a separate recovery utterance. Both switch focus
+  before the first provider result, refuse recovery in B, check a fresh
+  request in B, return to A and request exactly one reviewed insertion.
+  The insertion observer forwards the approved text to the real system
+  service, counts Return requests and never monitors global keystrokes.
+- The refinement route checks the saved source, its deadline, a spoken
+  request to shorten the draft, comparison, Undo, and a request without the
+  fact. The retrieved record must still exist and both editors stay unchanged.
+
+The Python driver denies outbound IP connections to each child. A random
+32-byte key goes through standard input. It uses an ephemeral key backend,
+so this does not test Keychain prompts or relaunching the installed app.
+The writing route can prepare a sentence locally. Its result does not
+indicate that a generative model ran. The log admits only bounded status
+information. Audio fixtures are discarded on exit. After an exact successful
+readback the wrapper removes the two synthetic text files so a subsequent
+TextEdit launch cannot restore them. Failed fixtures remain available for
+diagnosis. An unrecognized window prevents the probe from quitting that
+instance. No test sends a message or changes TextEdit preferences.
 
 ## Development signing
 

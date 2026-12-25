@@ -4,13 +4,13 @@ set -euo pipefail
 
 case "${1:-}" in
   --check) [[ $# -eq 1 ]] || exit 2 ;;
-  --run|--words|--guarded)
+  --run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine)
     if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
       echo 'Stopped before build. This opens two TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Usage: run.sh --check | (--run|--words|--guarded) --allow-desktop-focus' >&2; exit 2 ;;
+  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--workflow|--workflow-voice|--workflow-refine) --allow-desktop-focus' >&2; exit 2 ;;
 esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -32,7 +32,8 @@ xcrun swiftc -parse-as-library -swift-version 5 \
   -Xcc "-fmodule-map-file=$derived/Build/Intermediates.noindex/GeneratedModuleMaps/yyjson.modulemap" \
   -Xlinker -rpath -Xlinker "$products/Cadence Debug.app/Contents/MacOS" \
   -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
-  tools/ComposeTextEditSurfaceProbe/main.swift "$library" -o "$binary"
+  tools/ComposeTextEditSurfaceProbe/main.swift tools/ComposeTextEditSurfaceProbe/Workflow.swift \
+  "$library" -o "$binary"
 sign_compose_probe_artifacts "$products/Cadence Debug.app" "$binary"
 
 if [[ "$mode" == "--check" ]]; then
@@ -41,12 +42,48 @@ if [[ "$mode" == "--check" ]]; then
 fi
 
 fixture_dir="$(mktemp -d /tmp/cadence-compose-textedit.XXXXXX)"
+# TextEdit can reopen recently closed documents across new processes. Retire
+# only this successful invocation's two known document paths. On failure keep the
+# files available for diagnosis or for an editor that could not be closed.
+retire_successful_fixture() {
+  local status=$?
+  if [[ "$status" -ne 0 ]]; then return "$status"; fi
+python3 -B - "$fixture_dir" <<'PYTHON'
+from pathlib import Path
+import os, re, sys
+folder = Path(sys.argv[1])
+if (folder.parent != Path("/tmp") or not re.fullmatch(r"cadence-compose-textedit\.[A-Za-z0-9]{6}", folder.name)
+        or folder.is_symlink() or folder.stat().st_uid != os.getuid()
+        or folder.stat().st_mode & 0o777 != 0o700):
+    raise SystemExit("Unexpected document fixture directory")
+folder = folder.resolve()
+original, sibling = folder / "Synthetic.txt", folder / "Second" / "Synthetic.txt"
+header = b"SYNTHETIC TextEdit document for Cadence insertion verification.\n"
+for item in (original, sibling):
+    if item.is_symlink() or item.resolve() != item or item.stat().st_uid != os.getuid():
+        raise SystemExit("Unexpected document fixture identity")
+if not original.read_bytes().startswith(header) or sibling.read_bytes() != header:
+    raise SystemExit("Preserved changed fixture after readback")
+original.unlink()
+sibling.unlink()
+PYTHON
+}
+trap retire_successful_fixture EXIT
 run_dir="$(mktemp -d "$evidence/run.XXXXXX")"
 report_path="$run_dir/report.json"
 printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' \
   > "$fixture_dir/Synthetic.txt"
 mkdir "$fixture_dir/Second"
 cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
+if [[ "$mode" == --workflow* ]]; then
+  route="${mode#--workflow-}"
+  if [[ "$mode" == "--workflow" ]]; then route=menu; fi
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 python3 -B tools/ComposeTextEditSurfaceProbe/workflow.py \
+    "$binary" "$fixture_dir" "$route" | tee "$run_dir/workflow.log"
+  grep -Fxq "status=passed processes=3 route=$route" "$run_dir/workflow.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
 if [[ "$mode" == "--guarded" ]]; then
   CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --guarded | tee "$run_dir/guarded.log"
   grep -Fxq 'status=passed prefix_utf16=16 replacement_prefix_utf16=16 replay_refused=true unsent_exact=true unicode_exact=true caret=true sibling_unchanged=true' "$run_dir/guarded.log"
@@ -136,6 +173,7 @@ report = {
     "workingTreeDirty": bool(command("git", "status", "--porcelain")),
     "adapterSourceSHA256": sha("Cadence/Services/ScribeTextEditDocumentIdentityAdapter.swift"),
     "probeSourceSHA256": sha("tools/ComposeTextEditSurfaceProbe/main.swift"),
+    "workflowSourceSHA256": sha("tools/ComposeTextEditSurfaceProbe/Workflow.swift"),
     "cadenceDebugLibrarySHA256": sha(library),
     "probeExecutableSHA256": sha(binary),
     "limitations": [
