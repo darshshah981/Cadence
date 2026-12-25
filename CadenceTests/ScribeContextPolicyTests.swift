@@ -118,12 +118,20 @@ struct ScribeContextPolicyTests {
     @Test
     func transmissionRequiresEveryCategoryIncludingOCRSeparatelyFromImage() throws {
         let recipient = provider()
+        let approved = action()
         var policy = capturePolicy([.selectedText, .screenshot])
         policy.transmissionGrants = [transmissionGrant(provider: recipient, categories: [.screenText])]
-        _ = try authorize(.transmit(categories: [.screenText], provider: recipient), policy: policy)
+        #expect(throws: ScribeContextPolicyRejection.missingCaptureGrant) {
+            try authorize(.transmit(categories: [.screenText], provider: recipient), policy: policy, action: approved)
+        }
+        policy.captureGrants.append(.init(
+            id: UUID(), scope: .application(bundleIdentifier: appID),
+            categories: [.screenText, .screenshot], window: window(), invocation: approved
+        ))
+        _ = try authorize(.transmit(categories: [.screenText], provider: recipient), policy: policy, action: approved)
         for categories: Set<ScribeContextDataCategory> in [[.screenshot], [.screenText, .selectedText]] {
             #expect(throws: ScribeContextPolicyRejection.missingTransmissionGrant) {
-                try authorize(.transmit(categories: categories, provider: recipient), policy: policy)
+                try authorize(.transmit(categories: categories, provider: recipient), policy: policy, action: approved)
             }
         }
     }
@@ -198,7 +206,7 @@ struct ScribeContextPolicyTests {
     func unresolvedSurfaceCannotBypassSpecificExclusionForItsApp() throws {
         var policy = capturePolicy([.selectedText])
         policy.excludedScopes = [.surface(bundleIdentifier: appID, opaqueSurfaceID: "private-thread")]
-        for unresolved: String? in [nil, ""] {
+        for unresolved: String? in [nil, "", "   "] {
             #expect(throws: ScribeContextPolicyRejection.excludedScope) {
                 try authorize(.capture(.selectedText), policy: policy, action: action(surfaceID: unresolved))
             }
@@ -245,6 +253,48 @@ struct ScribeContextPolicyTests {
         }
         #expect(throws: ScribeContextPolicyRejection.missingPlatformPermission) {
             try ScribeContextPolicy.revalidate(authorization, for: request, using: policy, permissions: .init(), at: now + 1)
+        }
+    }
+
+    @Test
+    func editingAReceiptInPlaceRetiresEarlierAuthorization() throws {
+        let request = ScribeContextPolicyRequest(action: action(), operation: .capture(.selectedText))
+        var policy = capturePolicy([.selectedText])
+        let decision = try ScribeContextPolicy.authorize(request, using: policy, permissions: allPermissions, at: now)
+        let old = policy.captureGrants[0]
+        policy.captureGrants[0] = .init(
+            id: old.id, scope: old.scope, categories: old.categories,
+            window: window(expiresAt: now + 300)
+        )
+        #expect(throws: ScribeContextPolicyRejection.policyChanged) {
+            try ScribeContextPolicy.revalidate(
+                decision, for: request, using: policy, permissions: allPermissions, at: now + 1
+            )
+        }
+    }
+
+    @Test
+    func fieldHintRequiresAnExactBoundedSourceAndBothLiveGrants() throws {
+        let approved = action()
+        let scope = ScribeContextAccessScope.surface(bundleIdentifier: appID, opaqueSurfaceID: "thread-a")
+        var policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [
+            .init(id: UUID(), scope: scope, categories: [.surroundingText], window: window(), invocation: approved),
+            .init(id: UUID(), scope: scope, categories: [.fieldVocabulary], window: window(), invocation: approved)
+        ])
+        let approval = try ScribeFieldHintApproval(
+            action: approved, policy: policy, permissions: allPermissions, at: now
+        )
+        func hint(_ sample: String) throws -> String {
+            try approval.hint("Friday", from: sample, action: approved, policy: policy,
+                              permissions: allPermissions, at: now + 1)
+        }
+        #expect(try hint("Schedule: Friday") == "Friday")
+        for sample in ["FridayPlan", "friday", "Friday-next", "Friday " + String(repeating: "a", count: 250)] {
+            #expect(throws: ScribeContextPolicyRejection.invalidRequest) { try hint(sample) }
+        }
+        for grant in policy.captureGrants {
+            policy.revokedGrantIDs = [grant.id]
+            #expect(throws: ScribeContextPolicyRejection.missingCaptureGrant) { try hint("Friday") }
         }
     }
 

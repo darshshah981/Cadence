@@ -205,7 +205,11 @@ before preparing the hint and on either side of decoding. The report shows
 case-sensitive whole-word matches before and after spelling correction and
 omits the decoded sentences. The unrelated counts include repeated occurrences
 of the other clip’s terms, ignoring case, before and after spelling correction.
-Prompt bytes include the leading tokenizer space. Friday conflicts
+Captured bytes count the entire generated field, including an unrelated
+canary. Hint bytes count only the exact approved word. The canary must stay
+out of the decoder prompt and both transcripts. The report separates raw
+and corrected sentence matches. Prompt bytes include the leading tokenizer
+space. Friday conflicts
 with the second recording. Inspect unrelated insertions, field and prompt
 byte counts, preparation time, decode time, exact matches and empty results.
 The final vocabulary editor is held constant across arms. A successful exit indicates probe completion only.

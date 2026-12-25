@@ -142,6 +142,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **027, 051, 065–066, 104, 134, 158** — Compose matches field paths by position with a process-local key. Review controls bypass identifier collection, and a different app stops the lookup. The signed Claude Code gate is still failed. Check Mac field stability and metadata costs after authorization.
 
+- **038, 101, 104, 134** — Policy revalidation now compares the exact grants used for a decision, even if their IDs survive an edit. The offline vocabulary comparison distinguishes captured bytes from the word supplied to the decoder and checks that the word occurs in the field. No live field reader is enabled. Authorization, spelling and timing checks remain deferred.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

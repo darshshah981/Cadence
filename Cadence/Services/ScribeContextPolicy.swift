@@ -18,13 +18,19 @@ enum ScribeContextPolicy {
         guard request.action.eligibility == .eligible else {
             throw ScribeContextPolicyRejection.ineligibleSurface
         }
-        guard let bundleID = request.action.target.bundleIdentifier, !bundleID.isEmpty else {
+        guard let bundleID = request.action.target.bundleIdentifier,
+              !bundleID.isEmpty, bundleID == bundleID.trimmingCharacters(in: .whitespacesAndNewlines),
+              request.action.target.processIdentifier > 0 else {
             throw ScribeContextPolicyRejection.unknownApplication
         }
         guard !policy.excludedScopes.contains(where: {
             matches($0, action: request.action) || exclusionCouldMatchUnresolvedSurface($0, action: request.action)
         }) else {
             throw ScribeContextPolicyRejection.excludedScope
+        }
+        if let surface = request.action.opaqueSurfaceID,
+           surface.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            throw ScribeContextPolicyRejection.ineligibleSurface
         }
 
         // Each ID must name one receipt. A combined grant may legitimately
@@ -97,7 +103,7 @@ enum ScribeContextPolicy {
             }
         }
         return ScribeContextAccessAuthorization(
-            request: request, policyRevision: policy.revision, grantIDs: grantIDs
+            request: request, using: policy, grantIDs: grantIDs
         )
     }
 
@@ -117,7 +123,7 @@ enum ScribeContextPolicy {
         // Re-run even if the owner forgot to advance its revision. Revocation,
         // exclusions, expiry, and OS permission loss must still deny new work.
         let current = try authorize(currentRequest, using: currentPolicy, permissions: permissions, at: now)
-        guard current.grantIDs == authorization.grantIDs else {
+        guard current == authorization else {
             throw ScribeContextPolicyRejection.policyChanged
         }
     }
@@ -214,7 +220,7 @@ enum ScribeContextPolicy {
               !bundleID.isEmpty, action.target.bundleIdentifier == bundleID else { return false }
         // An app-wide grant cannot bypass a narrower exclusion merely because
         // its adapter failed to identify which conversation is now visible.
-        return action.opaqueSurfaceID?.isEmpty != false
+        return action.opaqueSurfaceID?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty != false
     }
 
     private static func isCurrent(_ window: ScribeContextGrantWindow, at now: Date) -> Bool {
@@ -260,12 +266,18 @@ struct ScribeFieldHintApproval: Sendable {
         }
     }
 
-    func hint(_ term: String, action: ScribeContextActionBinding, policy: ScribeContextPolicySnapshot,
-              permissions: ScribeContextPlatformPermissions, at now: Date) throws -> String {
+    /// No live reader is registered. The comparison must still account for
+    /// all sampled bytes and prove the exact hint came from the supplied field.
+    func hint(_ term: String, from sample: String, action: ScribeContextActionBinding,
+              policy: ScribeContextPolicySnapshot, permissions: ScribeContextPlatformPermissions,
+              at now: Date) throws -> String {
         try revalidate(action: action, policy: policy, permissions: permissions, at: now)
-        guard (1...48).contains(term.utf8.count), term.first?.isLetter == true,
-              term.unicodeScalars.allSatisfy({
-                  CharacterSet.alphanumerics.contains($0) || "_-'’".unicodeScalars.contains($0)
+        let token = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "_-'’"))
+        guard (1...256).contains(sample.utf8.count),
+              (1...48).contains(term.utf8.count), term.first?.isLetter == true,
+              term.unicodeScalars.allSatisfy({ token.contains($0) }),
+              sample.components(separatedBy: token.inverted).contains(where: {
+                  $0.utf8.elementsEqual(term.utf8)
               }) else { throw ScribeContextPolicyRejection.invalidRequest }
         return term
     }

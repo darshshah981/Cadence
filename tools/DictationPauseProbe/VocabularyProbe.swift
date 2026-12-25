@@ -56,16 +56,21 @@ struct VocabularyProbe {
                 let preparation = ContinuousClock.now
                 var prompt = arm == .none ? "" : hint
                 var captured = 0
+                var hintBytes = 0
                 var receipt: ScribeFieldHintApproval?
                 if arm == .field {
                     let authorization = try ScribeFieldHintApproval(action: action, policy: policy, permissions: permissions, at: Date())
                     // The field fixture deliberately conflicts with Thursday in the negative control.
-                    let terms = try authorization.hint("Friday", action: action, policy: policy, permissions: permissions, at: Date())
+                    let sample = "Schedule: Friday (UnrelatedCanary)"
+                    let term = try authorization.hint("Friday", from: sample, action: action, policy: policy,
+                                                      permissions: permissions, at: Date())
                     receipt = authorization
-                    captured = terms.utf8.count
-                    prompt += ", " + terms
+                    captured = sample.utf8.count
+                    hintBytes = term.utf8.count
+                    prompt += ", " + term
                 }
                 let decoderInput = prompt.isEmpty ? "" : " " + prompt
+                guard !decoderInput.localizedCaseInsensitiveContains("UnrelatedCanary") else { exit(2) }
                 let tokens = decoderInput.isEmpty ? [] : tokenizer.encode(text: decoderInput).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
                 guard (arm == .none || !tokens.isEmpty), tokens.count <= 24 else { exit(2) }
                 var options = WhisperKitTranscriptionEngine.decodeOptions(for: settings, sampleCount: audio.count)
@@ -102,7 +107,7 @@ struct VocabularyProbe {
                     return text.split { !$0.isLetter && !$0.isNumber }
                         .filter { blocked.contains($0.lowercased()) }.count
                 }
-                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(decoderInput.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) rawUnrelated=\(unrelatedCount(raw)) finalUnrelated=\(unrelatedCount(final)) exact=\(final == expected) rawSpellings=\(matches(raw)) finalSpellings=\(matches(final))")
+                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) hintBytes=\(hintBytes) promptBytes=\(decoderInput.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) rawUnrelated=\(unrelatedCount(raw)) finalUnrelated=\(unrelatedCount(final)) rawExact=\(raw == expected) exact=\(final == expected) rawSpellings=\(matches(raw)) finalSpellings=\(matches(final))")
             }
         }
         print("emptyDecodes=\(empty) of 6")

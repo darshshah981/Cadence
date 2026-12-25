@@ -162,6 +162,21 @@ struct ScribeContextAccessAuthorization: Equatable, Sendable {
     let request: ScribeContextPolicyRequest
     let policyRevision: UUID
     let grantIDs: Set<UUID>
+
+    // Keep only the receipts actually used. An ID surviving a policy edit
+    // cannot turn an old decision into consent for a replacement grant.
+    private let captures: [ScribeContextCaptureGrant]
+    private let retentions: [ScribeContextRetentionGrant]
+    private let transmissions: [ScribeContextTransmissionGrant]
+
+    init(request: ScribeContextPolicyRequest, using policy: ScribeContextPolicySnapshot, grantIDs: Set<UUID>) {
+        self.request = request
+        policyRevision = policy.revision
+        self.grantIDs = grantIDs
+        captures = policy.captureGrants.filter { grantIDs.contains($0.id) }
+        retentions = policy.retentionGrants.filter { grantIDs.contains($0.id) }
+        transmissions = policy.transmissionGrants.filter { grantIDs.contains($0.id) }
+    }
 }
 
 /// Closed, content-free failures are suitable for coarse diagnostics. Do not

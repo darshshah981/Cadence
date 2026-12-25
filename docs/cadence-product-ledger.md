@@ -237,3 +237,9 @@ Every generated Slack draft and revision now consumes active references from the
 **027, 051, 065–066, 104, 134, 158.** The live editor snapshot kept arbitrary Accessibility identifiers. Omitting unnamed ancestors could make shifted paths agree, and a focus switch still inspected a new app’s ancestry.
 
 Both field readers now keep positions and bounded, process-keyed comparisons. They reject malformed paths and cycles. Verification checks the original objects before inspecting identifiers, and only Cadence can hold temporary review focus. Catalog recognition requires exactly one reviewed, complete path. The release catalog remains empty. The source specification covers missing levels, duplicates and limits. Observe actual AX behavior, permissions, signed host identity, memory and timing after authorization.
+
+## Review 28
+
+**038, 101, 104, 134.** An in-place edit of a still-valid grant could keep its ID and revision while changing its scope, categories or lifetime. The offline field comparison treated the proposed word as the entire captured sample.
+
+Authorization keeps the specific in-memory receipts used for capture, retention and transmission. Revalidation compares those receipts and rejects blank identities. A field hint needs two current field-specific approvals and a byte-exact, whole term in a bounded sample. The synthetic comparison now reports sample, hint and prompt bytes separately, rejects an unrelated canary and distinguishes both stages of sentence matching. Corrected the earlier image-only OCR example in the deferred specifications. Live hints remain disabled. Exercise revocation and inspect spelling, unrelated insertions and latency when authorized.
