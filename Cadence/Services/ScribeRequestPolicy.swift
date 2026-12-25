@@ -862,7 +862,8 @@ enum ScribeRequestPolicy {
     private struct CodingClaim: Hashable {
         enum Frame: Hashable { case asserted, conditional, prohibited }
         enum Quotation: Hashable { case outside, complete, unfinished }
-        let speakerIsTeam: Bool
+        enum Speaker: Hashable { case individual, team, fragment, outcome }
+        let speaker: Speaker
         let frame: Frame
         let quotation: Quotation
         let action: Data
@@ -885,14 +886,33 @@ enum ScribeRequestPolicy {
                 let length = min(128, offset)
                 return source.substring(with: NSRange(location: offset - length, length: length))
             }
-            return matches.enumerated().map { index, match in
+            var capturedQuote: NSRange?
+            return matches.enumerated().compactMap { index, match in
                 let location = match.range.location
                 while quoteIndex < quotes.count, NSMaxRange(quotes[quoteIndex].range) <= location {
                     quoteIndex += 1
                 }
                 let quote = quoteIndex < quotes.count && NSLocationInRange(location, quotes[quoteIndex].range)
                     ? quotes[quoteIndex] : nil
-                let start = match.range(at: 1).location
+                if let quote {
+                    // An excerpt from an approved report can change its
+                    // meaning. Bind the entire report once, even if it has
+                    // many claims, so validation stays linear in quote size.
+                    guard capturedQuote != quote.range else { return nil }
+                    capturedQuote = quote.range
+                }
+                let speaker: CodingClaim.Speaker
+                let start: Int
+                if match.range(at: 1).location != NSNotFound {
+                    speaker = source.substring(with: match.range(at: 1)).lowercased() == "we" ? .team : .individual
+                    start = match.range(at: 2).location
+                } else if match.range(at: 3).location != NSNotFound {
+                    speaker = .fragment
+                    start = match.range(at: 3).location
+                } else {
+                    speaker = .outcome
+                    start = match.range(at: 4).location
+                }
                 let next = index + 1 < matches.count ? matches[index + 1].range.location : source.length
                 let end = min(next, quote?.contentEnd ?? source.length)
                 let clause = source.substring(with: NSRange(location: start, length: max(0, end - start)))
@@ -907,7 +927,7 @@ enum ScribeRequestPolicy {
                 body = body.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?;\\\"”’\n\t"))
                 let leads = [prefix(before: location)] + (quote.map { [prefix(before: $0.range.location)] } ?? [])
                 let condition = leads.contains { lead in
-                    lead.range(of: #"(?i)\b(?:if|unless|whether|suppose|assuming|imagine|provided|in case)\h+(?:you\h+think\h+)?$"#,
+                    lead.range(of: #"(?i)\b(?:if|unless|whether(?:\h+or\h+not)?|suppose|assuming|imagine|provided|in case)\h+(?:you\h+think\h+)?$"#,
                                options: .regularExpression) != nil
                 }
                 let prohibited = leads.contains { lead in
@@ -928,9 +948,13 @@ enum ScribeRequestPolicy {
                 }
                 previousFrame = frame
                 previousQuote = quote?.range
+                if let quote {
+                    body = source.substring(with: NSRange(location: quote.contentStart,
+                                                          length: quote.contentEnd - quote.contentStart))
+                }
                 let action = body.split(whereSeparator: \.isWhitespace).joined(separator: " ")
                 return CodingClaim(
-                    speakerIsTeam: source.substring(with: match.range).lowercased().hasPrefix("we"),
+                    speaker: speaker,
                     frame: frame, quotation: quote.map { $0.closed ? .complete : .unfinished } ?? .outside,
                     action: Data(action.utf8)
                 )
@@ -1155,10 +1179,20 @@ enum ScribeRequestPolicy {
 
     private static let codingDelegationPattern =
         #"^\s*(?:please\s+)?draft\s+a\s+(?:short\s+)?request\s+to\s+(?:inspect|investigate|review|check|locate|find|fix|change|update|modify)\b"#
-    private static let codingCompletionClaims = try! NSRegularExpression(
-        pattern: #"\b(?:I|we)(?:['’]ve|\s+have|\s+had)?\s+(?:(?:already|also|just|recently|then|successfully)\s+){0,3}(fixed|changed|modified|updated|investigated|reviewed|checked|located|found|tested|built|committed|pushed|merged|deployed|verified|implemented|deleted|installed|ran|added|removed|resolved|patched|refactored|reverted|released|completed|published)\b"#,
-        options: .caseInsensitive
-    )
+    private static let codingCompletionClaims: NSRegularExpression = {
+        // Match a completed action, a standalone status fragment, or a
+        // concrete build/test outcome. Imperative requests remain requests.
+        let action = #"fixed|changed|modified|updated|investigated|reviewed|checked|located|found|tested|built|committed|pushed|merged|deployed|verified|implemented|deleted|installed|ran|added|removed|resolved|patched|refactored|reverted|released|completed|published|shipped"#
+        let modifiers = #"(?:(?:already|also|just|recently|then|now|successfully)\h+){0,3}"#
+        let firstPerson = #"\b(I|we)(?:['’]ve|\h+have|\h+had)?\h+\#(modifiers)(\#(action))\b"#
+        let fragment = #"(?:^|(?<=[.!?;]))\h*(?:[-*•]\h+)?(\#(modifiers)(?:\#(action)))\b"#
+        let subject = #"(?:(?:a|an|the|all|any|each|some|both|no|our|your|this|that|these|those|my)\h+)?(?:fix(?:es)?|patch(?:es)?|code|changes?|builds?|branches|branch|tests?|test\h+suites?|checks?|deployment|pull\h+request)"#
+        let outcome = #"\b(\#(subject)\h+(?:(?:(?:has|have)\h+been|was|were|is|are)\h+\#(modifiers)(?:\#(action))|(?:has\h+|have\h+)?(?:passed|failed|succeeded)))\b"#
+        return try! NSRegularExpression(
+            pattern: [firstPerson, fragment, outcome].joined(separator: "|"),
+            options: [.caseInsensitive, .anchorsMatchLines]
+        )
+    }()
 
     /// The parser recognizes only standalone edge commands. If one was
     /// consumed as a writer direction, reproducing that same command in the

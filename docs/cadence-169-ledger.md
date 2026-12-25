@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 32 | 60 | 23 | 0 | 83 | 115 |
+| Product | 33 | 60 | 22 | 0 | 82 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 43 | 63 | 42 | 21 | 126 | 169 |
+| **All items** | 44 | 63 | 41 | 21 | 125 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (3 of 33 verified)
+- [001–033  Follow-up review](#section-001) (4 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (17 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
@@ -50,7 +50,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [017](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-017) | [Saved-fact pilot retry](cadence-source-audit.md#item-017) | Product | [Verified](cadence-verification.md#item-017) | Prepared, forced-generation and user-retry requests preserved the tentative Friday pilot. The rejected draft was absent from retry. | — |
 | [018](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-018) | [Rate limits and delayed retry](cadence-source-audit.md#item-018) | Product | [Implemented but unverified](cadence-source-audit.md#item-018) | Retry uses the provider delay and requires manual re-entry. | Exercise HTTP dates, invalid delays, refusal and expiry while the account, permissions or sleep state changes. |
 | [019](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-019) | [Double retry and stale edits](cadence-source-audit.md#item-019) | Product | [Implemented but unverified](cadence-source-audit.md#item-019) | The real local retry used the expected prompt and a fresh result binding. | Interrupt a correction, retry twice and inspect amounts and qualifiers after edit, Undo and exclusion. |
-| [020](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-020) | [Unsupported coding claims](cadence-source-audit.md#item-020) | Product | [Partially implemented](cadence-source-audit.md#item-020) | The validator recognizes some coding instructions and unsupported changes. | Score quoted reports, conditions and repeated verbs with different objects. Record missed claims and false alarms. |
+| [020](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-020) | [Unsupported coding claims](cadence-source-audit.md#item-020) | Product | [Verified](cadence-verification.md#item-020) | The first 36 examples exposed eight missed claims. A further 20 exposed one more. The final replay had zero misses or false alarms across all 56. | — |
 | [021](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-021) | [Two documents with one filename](cadence-source-audit.md#item-021) | Product | [Implemented but unverified](cadence-source-audit.md#item-021) | Real TextEdit windows with matching filenames kept retrieval and draft recovery separate. | Repeat with Cadence holding focus, a search field selected and the editor replaced. Attempt correction and forgetting from B. |
 | [022](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-022) | [Window identity under pressure](cadence-source-audit.md#item-022) | Product | [Implemented but unverified](cadence-source-audit.md#item-022) | The identity reader has a bounded window cache and rejects ambiguous identity. | Fill all 16 slots, add a seventeenth window and measure latency and refusals after a file swap, minimized tab or relaunch. |
 | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) | [Fact proposal races](cadence-source-audit.md#item-023) | Product | [Implemented but unverified](cadence-source-audit.md#item-023) | Proposal deadlines and revision checks are implemented. The short supporting deadline passed in isolation. | Inspect storage after expiry, concurrent equal-count updates, permission loss, clock changes, sleep and user switching. |

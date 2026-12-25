@@ -11,6 +11,7 @@ private let scribeRecipientRestrictionLogger = Logger(
 enum ScribeQuotedText {
     struct Span {
         let range: NSRange
+        let contentStart: Int
         let contentEnd: Int
         let closed: Bool
     }
@@ -44,7 +45,7 @@ enum ScribeQuotedText {
                 guard character == active.closer, width == active.width else { continue }
                 result.append(.init(
                     range: NSRange(location: active.start, length: offset + width - active.start),
-                    contentEnd: offset, closed: true
+                    contentStart: active.start + active.width, contentEnd: offset, closed: true
                 ))
                 open = nil
                 continue
@@ -61,7 +62,7 @@ enum ScribeQuotedText {
         }
         if let open {
             result.append(.init(range: NSRange(location: open.start, length: offset - open.start),
-                                contentEnd: offset, closed: false))
+                                contentStart: open.start + open.width, contentEnd: offset, closed: false))
         }
         return result
     }

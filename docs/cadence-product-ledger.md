@@ -551,3 +551,9 @@ A clean signed recheck at `0e5763a1` confirmed setup guidance and recording refu
 **073.** Copy Last checked the displayed item when clicked, but a newly recorded transcript could leave the previous item valid in History while its clipboard write was being prepared.
 
 Carry the displayed revision into the final ownership check. Re-resolve recovery text and compare its bytes immediately before writing. Verified four suites, 131 passes with no failures or skips. The [private pasteboard exercise](cadence-verification.md#item-073) covered repeated endings, stale revisions, deletion and the exact recovered text.
+
+## Review 80
+
+**020.** Shortening an approved multi-sentence report could change its meaning without changing the last verb and object. The validator also missed passive results and standalone completion claims.
+
+Bound the complete quotation once and distinguished first-person, team, fragment and outcome claims. In [two labeled sets](cadence-verification.md#item-020) the original missed eight of 21 unsupported drafts. A second set exposed one more miss after the first change. All 56 exposed cases passed the final replay with no false alarms. No model preference or provider instructions changed.

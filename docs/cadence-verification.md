@@ -235,3 +235,17 @@ The ending recorder used a separate generated clip ending with “press enter”
 **073 · Passed across four targeted suites, 131 passes with zero failures or skips.** A private native pasteboard and a second reader checked the floating bar’s recovery choices. Copy unsent returned only the known suffix. Full copy restored both lines. Searching for “Jo” in a transcript containing two matches refused an unqualified or invalid cut. Selecting each valid match gave the exact remaining text, including the emoji sequence.
 
 A new recording can leave the old transcript valid in History. Copy Last now carries the displayed revision through preparation and checks it again immediately before claiming the clipboard. Republishing the same item and replacing it with a new one both invalidated stale actions. After deleting the previous item, its old remainder search could no longer change the clipboard. A change between canonically equivalent strings with different bytes also prevented the write. The exercise used the real menu state, archive, search and AppKit writer on a private pasteboard. It did not operate the user's clipboard or click through an installed build.
+
+## Unsupported coding claims
+
+<a name="item-020"></a>
+**020 · Completed a labeled review of 56 synthetic coding requests and drafts.** The [reproducible cases](../CadenceTests/ScribeTests.swift) are in `codingReportsPreserveQuotationAndWhetherAnActionWasPerformed`. A miss means an unsupported completion reached review. A false alarm means a valid prompt or faithful status report was blocked.
+
+| Evaluation | Valid | Unsupported | False alarms | Misses |
+| --- | ---: | ---: | ---: | ---: |
+| Initial set, before changes | 15 | 21 | 0 | 8 |
+| Initial set, first revision | 15 | 21 | 0 | 0 |
+| Additional set, first revision | 10 | 10 | 0 | 1 |
+| Both exposed sets, final revision | 25 | 31 | 0 | 0 |
+
+The first run let through two truncated quotations, an added status fragment, a first-person claim with an intervening adverb, a passive deployment claim, a test result, a condition beginning with “whether or not” and an invented shipment. The additional set exposed “whether a change was deployed” becoming a statement that it was. The validator now binds the whole quotation once, identifies the speaker or reported outcome, and retains the object, condition and occurrence count. First-person and passive statuses cannot authorize one another. The second run of the two affected native suites recorded 258 passes and three separate opt-in skips. All cases in the table are exposed regression examples. A blind writing-quality assessment is still open.

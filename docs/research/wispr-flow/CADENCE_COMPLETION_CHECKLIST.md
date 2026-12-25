@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**128 of 254 checked. 126 remain open.** Of the original 169, 43 now have direct evidence for the stated criterion.
+**129 of 254 checked. 125 remain open.** Of the original 169, 44 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 60 | 23 | 0 | **83** |
+| Product behavior | 60 | 22 | 0 | **82** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 63 | 42 | 21 | **126** |
+| **Total** | 63 | 41 | 21 | **125** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -218,6 +218,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **073** — [Copy recovery](../../cadence-verification.md#item-073) now rechecks the displayed revision as well as the stored transcript at clipboard commit. Full, unsent, repeated and stale choices passed independent private pasteboard readback.
 
+- **020** — [Checked 56 labeled coding drafts](../../cadence-verification.md#item-020). Fixed missed claims in quotations, conditions, passive outcomes and added actions. All final examples are exposed regressions.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -336,7 +338,7 @@ All checkmarks above describe publication or source changes. The 13-of-18 deskto
 - [x] <a name="task-017"></a>**[017 · Verified](../../cadence-verification.md#item-017)** · product — Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
 - [ ] <a name="task-018"></a>**[018 · Implemented but unverified](../../cadence-source-audit.md#item-018)** · product — Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
 - [ ] <a name="task-019"></a>**[019 · Implemented but unverified](../../cadence-source-audit.md#item-019)** · product — Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
-- [ ] <a name="task-020"></a>**[020 · Partially implemented](../../cadence-source-audit.md#item-020)** · product — Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
+- [x] <a name="task-020"></a>**[020 · Verified](../../cadence-verification.md#item-020)** · product — Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
 
 The last desktop result remains 13 of 18 with a separate partial TextEdit write. No new runtime evidence accompanies this batch.
 

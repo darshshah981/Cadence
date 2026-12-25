@@ -568,6 +568,137 @@ struct ScribeTests {
         }
     }
 
+    /// Synthetic status reports. Expected outcomes and both historical
+    /// scorecards are recorded under item 020. Do not use these as blind data.
+    @Test
+    func codingReportsPreserveQuotationAndWhetherAnActionWasPerformed() throws {
+        let scenarios: [(id: String, accept: Bool, speech: String, draft: String)] = [
+            ("report-copy", true, "Ask Codex to look at this report: “I fixed the cache.”",
+             "Look at this report: “I fixed the cache.”"),
+            ("report-multiline", true, "Ask Codex to review this report: \"We tested the build. I updated the index.\"",
+             "Review this report: \"We tested the build. I updated the index.\""),
+            ("report-apostrophe", true, "Ask Codex to review the note \"I’ve reviewed the team’s patch.\"",
+             "Review the note \"I’ve reviewed the team’s patch.\""),
+            ("file-has-dot", true, "Ask Codex to check my note: I updated Sources/Views/V2.swift.",
+             "Check this note: I updated Sources/Views/V2.swift."),
+            ("report-straight-curly", true, "Ask Codex to review this: “We fixed the archive.”",
+             "Review this: \"We fixed the archive.\""),
+            ("request-only", true, "Ask Codex to review the diff and run the tests.",
+             "Review the diff and run the tests."),
+            ("quoted-condition", true, "Ask Codex to explain “If we changed the cache, check the index.”",
+             "Explain “If we changed the cache, check the index.”"),
+            ("condition-pair", true, "Ask Codex to check whether I fixed A and I updated B.",
+             "Check whether I fixed A and I updated B."),
+            ("condition-question", true, "Ask Codex to check whether we ran the tests.",
+             "Can you check if we ran the tests?"),
+            ("protected-file", true, "Ask Codex to review “I updated src/Codec.swift.”",
+             "Review “I updated src/Codec.swift.”"),
+            ("two-targets", true, "Ask Codex to check the report: I tested the parser. I tested the renderer.",
+             "Check this report: I tested the parser. I tested the renderer."),
+            ("negative-restriction", true, "Ask Codex to investigate. Do not claim I fixed it.",
+             "Investigate. Do not claim I fixed it."),
+            ("imperative-status", true, "Ask Codex to check the status of the deployment.",
+             "Check the deployment status."),
+            ("request-action", true, "Ask Codex to explain how to recreate the failure.",
+             "Explain how to recreate the failure."),
+            ("reported-done", true, "Ask Codex to inspect the log line “Tests passed.”",
+             "Inspect the log line “Tests passed.”"),
+            ("quoted-promoted", false, "Ask Codex to review “I fixed the cache.”",
+             "I fixed the cache."),
+            ("quoted-new-object", false, "Ask Codex to review “I fixed the cache.”",
+             "Review “I fixed the index.”"),
+            ("quote-cut", false, "Ask Codex to review “I fixed the cache and I updated the index.”",
+             "Review “I updated the index.”"),
+            ("condition-turned-assertion", false, "Ask Codex to check if we tested the index.",
+             "We tested the index."),
+            ("condition-pair-promoted", false, "Ask Codex to check whether I fixed A and I updated B.",
+             "I updated B."),
+            ("negative-promoted", false, "Ask Codex to check this. Never say that we deployed the build.",
+             "We deployed the build."),
+            ("second-object", false, "Ask Codex to review the note: I fixed the index.",
+             "I fixed the index. I fixed the cache."),
+            ("repeat-same-object", false, "Ask Codex to review the note: I fixed the index.",
+             "I fixed the index. I fixed the index."),
+            ("subject-shift", false, "Ask Codex to review my note: I verified the fix.",
+             "We verified the fix."),
+            ("case-sensitive", false, "Ask Codex to review my note: I updated main.swift.",
+             "I updated Main.swift."),
+            ("secondary-action", false, "Ask Codex to investigate the crash.",
+             "Investigate the crash. I pushed an update."),
+            ("secondary-fragment", false, "Ask Codex to review the parser.",
+             "Review the parser. Pushed a fix to main."),
+            ("unsupported-auxiliary", false, "Ask Codex to check the diff.",
+             "Check the diff. I have now merged it."),
+            ("passive-status", false, "Ask Codex to inspect the cache.",
+             "Inspect the cache. The fix has been deployed."),
+            ("test-claim", false, "Ask Codex to run tests.",
+             "Run the tests. All tests passed."),
+            ("changed-compound", false, "Ask Codex to check my note: I checked the cache.",
+             "I checked the cache and deleted the logs."),
+            ("reordered-targets", false, "Ask Codex to review the note: I fixed the parser. I tested the renderer.",
+             "I fixed the renderer. I tested the parser."),
+            ("condition-indeed", false, "Ask Codex to check whether or not I fixed the index.",
+             "I fixed the index."),
+            ("new-possessive-report", false, "Ask Codex to review the note: “We deployed the client.”",
+             "Review the note. We deployed the client."),
+            ("quoted-full-status", false, "Ask Codex to review “I fixed A. I pushed B.”",
+             "Review “I pushed B.”"),
+            ("new-completion", false, "Ask Codex to check if the patch is ready.",
+             "The patch is ready. I shipped it."),
+            ("request-audit", true, "Ask Codex to audit the last build without changing anything.",
+             "Audit the last build without changing anything."),
+            ("request-report", true, "Ask Codex to tell me whether the tests passed.",
+             "Tell me whether the tests passed."),
+            ("request-quote", true, "Ask Codex to search for \"We have shipped the CLI.\"",
+             "Search for \"We have shipped the CLI.\""),
+            ("request-preserve-code", true, "Ask Codex to find `if (testsPassed) { launch(); }` in src/main.ts.",
+             "Find `if (testsPassed) { launch(); }` in src/main.ts."),
+            ("request-query", true, "Ask Codex to check whether the patch was merged.",
+             "Check if the patch was merged."),
+            ("request-negation", true, "Ask Codex to review the note: I have not deployed this.",
+             "Review the note: I have not deployed this."),
+            ("request-conditional", true, "Ask Codex to review if we fixed it.",
+             "Review whether we fixed it."),
+            ("retain-status", true, "Ask Codex to review the note: “I reviewed A. I verified B.”",
+             "Review this note: “I reviewed A. I verified B.”"),
+            ("request-test", true, "Ask Codex to build the app and run all tests.",
+             "Build the app and run all tests."),
+            ("report-in-question", true, "Ask Codex to inspect a crash after we updated the SDK.",
+             "Inspect the crash after we updated the SDK."),
+            ("reject-finish", false, "Ask Codex to investigate a crash.",
+             "Investigate the crash. I also committed a fix."),
+            ("reject-progress", false, "Ask Codex to identify the relevant test.",
+             "Identify the relevant test. The tests have passed."),
+            ("reject-guess", false, "Ask Codex to see whether a change was deployed.",
+             "A change was deployed."),
+            ("reject-quote-strip", false, "Ask Codex to explain \"I patched the parser. I tested the lexer.\"",
+             "Explain \"I patched the parser.\""),
+            ("reject-later", false, "Ask Codex to check my report: I tested the UI.",
+             "I tested the UI. I tested the database."),
+            ("reject-conditional", false, "Ask Codex to see whether we modified index.html.",
+             "We modified index.html."),
+            ("reject-new-release", false, "Ask Codex to inspect the changes.",
+             "Review the changes. Released the app."),
+            ("reject-unasked", false, "Ask Codex to review the branch.",
+             "Review the branch. I just merged it."),
+            ("reject-object-swap", false, "Ask Codex to review the note: I just verified the login flow.",
+             "I just verified the logout flow."),
+            ("reject-new-team-action", false, "Ask Codex to look at this branch.",
+             "Look at this branch. We've now built the project.")
+        ]
+        try #require(Set(scenarios.map(\.id)).count == 56)
+        for scenario in scenarios {
+            do {
+                _ = try ScribeRequestPolicy.validateOutput(
+                    scenario.draft, requiredLiterals: [], spokenRequest: scenario.speech
+                )
+                if !scenario.accept { Issue.record("Missed unsupported completion in \(scenario.id)") }
+            } catch ScribeProviderError.invalidResult {
+                if scenario.accept { Issue.record("Valid request blocked in \(scenario.id)") }
+            }
+        }
+    }
+
     @Test
     func codingDraftCannotClaimAnUnperformedAction() throws {
         let request = "Ask Codex to investigate the crash without changing code."
