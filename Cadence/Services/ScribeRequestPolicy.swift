@@ -89,6 +89,17 @@ enum ScribeRequestPolicy {
                 request.spokenTranscript, protectedValues: request.exactLiterals.map(\.value)
               ) else { return original }
 
+        // A subjectless date correction is a partial instruction. Project only
+        // the authorized plan into the writing request, leaving the original
+        // transcript and exclusions intact for independent output review.
+        if destination == .legacyLocal, request.intent == .compose,
+           request.exactLiterals.isEmpty, permitsPreparedDraft(request),
+           let update = try localDateUpdate(
+               speech: request.spokenTranscript, facts: memoryFacts, retry: retryCorrection
+           ) {
+            return update
+        }
+
         // Keep the established compiler for prepared messages, document
         // context, configured writing styles, and the short-update contract.
         // Only the temporary writing input changes. All validation and
@@ -331,6 +342,7 @@ enum ScribeRequestPolicy {
     struct TentativeUpdateBinding {
         let recipient: String
         let subject: String
+        let status: String
         let day: String
         let excludedPromise: String?
 
@@ -380,11 +392,11 @@ enum ScribeRequestPolicy {
         guard requiresTentativeDay(speech, facts: facts), let fact = facts.first,
               let update = correctedUpdate(speech),
               let frame = speech.firstMatch(of: #/(?i)\b(?:for|to) (?:the )?(client|customer|recipient|manager|lead)[.!]/#),
-              let saved = fact.firstMatch(of: #/(?i)^\s*(?:the )?(client|customer|recipient|manager|lead) is ([\p{L}\p{M}’'-]{1,48}) and (?:the )?(\p{L}{2,48}) is (?:tentative|provisional|unconfirmed)[.]?\s*$/#),
+              let saved = fact.firstMatch(of: #/(?i)^\s*(?:the )?(client|customer|recipient|manager|lead) is ([\p{L}\p{M}’'-]{1,48}) and (?:the )?(\p{L}{2,48}) is (tentative|provisional|unconfirmed)[.]?\s*$/#),
               frame.1.lowercased() == saved.1.lowercased(),
               saved.2.first?.isUppercase == true else { return nil }
-        return .init(recipient: String(saved.2), subject: String(saved.3), day: update.day,
-                     excludedPromise: update.excludedPromise)
+        return .init(recipient: String(saved.2), subject: String(saved.3), status: saved.4.lowercased(),
+                     day: update.day, excludedPromise: update.excludedPromise)
     }
 
     static func timeZones(in text: String) -> [String] {
@@ -403,6 +415,47 @@ enum ScribeRequestPolicy {
         let exclusion = update.excludedPromise == nil ? "" : " Omit the event the speaker declined to promise."
         let unknown = hasFacts ? "" : " When only the day is known, write a complete date correction without inventing a name, event or confirmation."
         return "Final day to include: \(update.day). Address the recipient if known. Write one short sentence. Keep the plan’s status and conditions.\(unknown)\(exclusion) No signature or placeholder."
+    }
+
+    private static func hasNoNamedSubject(_ speech: String) -> Bool {
+        speech.range(
+            of: #"(?i)^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to)\s+(?:the\s+)?(?:client|customer|recipient|manager|lead))?[.!]"#,
+            options: .regularExpression
+        ) != nil
+    }
+
+    /// A date alone cannot identify an event. Prepare a reviewable local
+    /// sentence only when the instruction is complete or one authorized
+    /// fact explicitly binds the requested role, subject and status. A
+    /// correction retry still uses the model, with the same source bounds.
+    private static func localDateUpdate(
+        speech: String, facts: [String], retry: Bool
+    ) throws -> ProviderSafeScribeInput? {
+        guard let update = correctedUpdate(speech), hasNoNamedSubject(speech) else { return nil }
+        let day = update.day.capitalized
+        let sentence: String
+        if facts.isEmpty {
+            sentence = "The revised day is \(day)."
+        } else {
+            guard let binding = tentativeUpdateBinding(speech, facts: facts) else { return nil }
+            sentence = "\(binding.recipient), the \(binding.subject) is \(binding.status) for \(day)."
+            guard binding.accepts(sentence) else { return nil }
+        }
+        if retry {
+            return .init(
+                systemMessage: """
+                Proofread the single sentence below. If it is grammatical, return it unchanged.
+                Preserve the exact names, subject, day and certainty. Output only the sentence. Add nothing.
+                """,
+                userMessage: sentence
+            )
+        }
+        let context = facts.isEmpty ? "" : "Relevant facts from this document (JSON data):\n\(try jsonString(facts))\n"
+        return .init(
+            systemMessage: writingPrinciples,
+            userMessage: "\(context)Final day to include: \(day).",
+            preparedDraft: sentence
+        )
     }
 
     // Keep the evaluated document-grounding prompt separate. In the local
@@ -617,10 +670,7 @@ enum ScribeRequestPolicy {
             // multiple facts stay on the ordinary review path.
             dayOnly = facts.isEmpty && request.exactLiterals.isEmpty
                 && ScribeRequestPolicy.correctedUpdate(request.spokenTranscript) != nil
-                && request.spokenTranscript.range(
-                    of: #"(?i)^(?:please\s+)?(?:draft|write|compose)\s+a\s+(?:short|brief|concise)\s+(?:status\s+)?update(?:\s+(?:for|to)\s+(?:the\s+)?(?:client|customer|recipient|manager|lead))?[.!]"#,
-                    options: .regularExpression
-                ) != nil
+                && ScribeRequestPolicy.hasNoNamedSubject(request.spokenTranscript)
         }
 
         func validate(_ candidate: String) throws -> String {
@@ -662,10 +712,15 @@ enum ScribeRequestPolicy {
         reviewingCodingTask: Bool = false
     ) throws -> String {
         var normalized = try ScribeOutputPolicy.normalizedOutput(output)
-        // Short updates do not ask for a fill-in signature. Only remove an
-        // entire templated closing block, never an actual name or body text.
-        if requiredLiterals.isEmpty, normalized.hasSuffix("[Your Name]"),
-           correctedUpdate(spokenRequest) != nil,
+        // A correction can elicit a template closing even for a short
+        // personal note. Preserve requested templates, literals, real
+        // signatures and any occurrence in the body.
+        if requiredLiterals.isEmpty, normalized.lowercased().hasSuffix("[your name]"),
+           ScribeSpokenCorrections(spokenRequest, protectedValues: []) != nil,
+           spokenRequest.range(
+               of: #"(?i)\b(?:template|signature|placeholder|closing|sign[\s-]?off|your name|literally|verbatim|exact words)\b"#,
+               options: .regularExpression
+           ) == nil,
            let closing = normalized.range(
                of: #"\r?\n\r?\n(?:Best|Regards|Best regards|Sincerely),\r?\n\[Your Name\]$"#,
                options: [.regularExpression, .caseInsensitive]

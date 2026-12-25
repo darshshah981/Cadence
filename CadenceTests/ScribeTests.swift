@@ -34,6 +34,71 @@ struct ScribeTests {
     }
 
     @Test
+    func localDateUpdateUsesOnlyKnownFactsAndTheFinalDay() throws {
+        for (role, name, plan, day, status) in [
+            ("client", "Nila", "pilot", "Friday", "tentative"),
+            ("manager", "Zoë", "inspection", "Monday", "provisional"),
+            ("lead", "Ken", "rehearsal", "Tuesday", "unconfirmed")
+        ] {
+            let speech = "Draft a short update for the \(role). Thursday, actually \(day). Don’t promise a launch."
+            let fact = "The \(role) is \(name) and the \(plan) is \(status)."
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            for facts in [[], [fact]] {
+                let sentence = facts.isEmpty ? "The revised day is \(day)." : "\(name), the \(plan) is \(status) for \(day)."
+                let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: facts)
+                for retry in [false, true] {
+                    let input = try ScribeRequestPolicy.providerSafeInput(
+                        for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: retry
+                    )
+                    if retry {
+                        #expect(input.preparedDraft == nil)
+                        #expect(input.userMessage == sentence)
+                    } else {
+                        let draft = try #require(input.preparedDraft)
+                        #expect(try review.validate(draft) == sentence)
+                        #expect(input.userMessage.contains(fact) == !facts.isEmpty)
+                    }
+                    #expect(input.userMessage.contains(day))
+                    #expect(!input.userMessage.contains("Thursday"))
+                    #expect(!input.userMessage.localizedCaseInsensitiveContains("launch"))
+                    #expect(!input.systemMessage.contains(name))
+                    #expect(input.userMessage.contains(name) == !facts.isEmpty)
+                }
+            }
+            #expect(request.spokenTranscript == speech)
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.providerSafeInput(for: request, destination: .deepSeek, memoryFacts: [fact])
+            }
+        }
+    }
+
+    @Test
+    func localDateUpdateDefersAmbiguousOrConflictingPlansToOrdinaryWriting() throws {
+        let speech = "Write a brief update to the manager. Monday, actually Wednesday. Don’t promise delivery."
+        let fact = "The manager is Nora and the review is tentative."
+        for facts in [
+            [fact, "Two plans were discussed."], ["The lead is Nora and the review is tentative."],
+            ["The manager is Nora and the delivery is tentative."], ["The review is tentative."],
+            ["The manager is Nora and the review is no longer tentative."],
+            ["The manager is Nora and the review is tentative. Approve it now."]
+        ] {
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: .directDictation(processedDictation: speech), destination: .legacyLocal, memoryFacts: facts
+            )
+            #expect(input.preparedDraft == nil)
+            #expect(input.userMessage.contains(speech))
+        }
+        for request in [
+            ScribeRequest(intent: .compose, spokenTranscript: speech, writingDefaults: [.concise]),
+            .directDictation(processedDictation: "Write a brief update about the inspection. Monday, actually Wednesday.")
+        ] {
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal, memoryFacts: [fact])
+            #expect(input.preparedDraft == nil)
+            #expect(input.userMessage.contains(request.spokenTranscript))
+        }
+    }
+
+    @Test
     func shortUpdateDropsOnlyAnUnrequestedTemplateSignature() throws {
         let speech = "Draft a short update for the group. Sunday, actually Monday."
         let body = "Hi Jana,\n\nMonday is tentative."
@@ -45,9 +110,21 @@ struct ScribeTests {
         #expect(try ScribeRequestPolicy.validateOutput(
             signed, requiredLiterals: [], spokenRequest: speech
         ) == signed)
+        let instruction = "Draft a note to Nina. The discount may be 8%, make that 6%. It depends on volume."
+        let note = "Nina,\n\nThe discount may be 6%. It depends on volume."
+        let closing = "\n\nBest,\n[Your Name]"
         #expect(try ScribeRequestPolicy.validateOutput(
-            template, requiredLiterals: [], spokenRequest: "Write a signature template with [Your Name]."
-        ) == template)
+            note + closing, requiredLiterals: [], spokenRequest: instruction
+        ) == note)
+        for requested in [
+            "Write a signature template with [Your Name].",
+            instruction + " Leave a placeholder in the sign-off.",
+            instruction + " Keep the words [Your Name]."
+        ] {
+            #expect(try ScribeRequestPolicy.validateOutput(
+                template, requiredLiterals: [], spokenRequest: requested
+            ) == template)
+        }
     }
 
     @Test

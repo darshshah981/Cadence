@@ -21,6 +21,7 @@ struct ComposeDocumentMemoryProbe {
         let speech = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
         let fact = "The client is Nila and the pilot is tentative."
         let request = ScribeRequest.directDictation(processedDictation: speech)
+        let rewrite = CommandLine.arguments.contains("--model-rewrite")
         let clock = ContinuousClock()
         var timings = [[Double](), [Double]()]
         var variants = [ProviderSafeScribeInput]()
@@ -28,7 +29,8 @@ struct ComposeDocumentMemoryProbe {
             for index in [round % 2, 1 - round % 2] {
                 let start = clock.now
                 let input = try ScribeRequestPolicy.providerSafeInput(
-                    for: request, destination: .legacyLocal, memoryFacts: index == 0 ? [] : [fact]
+                    for: request, destination: .legacyLocal, memoryFacts: index == 0 ? [] : [fact],
+                    retryCorrection: rewrite
                 )
                 let elapsed = start.duration(to: clock.now).components
                 if round == 0 {
@@ -48,10 +50,10 @@ struct ComposeDocumentMemoryProbe {
         let provider = FoundationModelsScribeProvider()
         var failures = 0
         for (index, input) in variants.enumerated() {
-            guard input.preparedDraft == nil else { throw ScribeProviderError.invalidResult }
+            guard !rewrite || input.preparedDraft == nil else { throw ScribeProviderError.invalidResult }
             let start = clock.now
             let result = try await provider.generate(.init(id: request.id, input: input))
-            print("Synthetic local draft facts=\(index) elapsed=\(start.duration(to: clock.now))")
+            print("Synthetic local draft facts=\(index) prepared=\(input.preparedDraft != nil) elapsed=\(start.duration(to: clock.now))")
             do {
                 let text = try ScribeRequestPolicy.DirectDraftReview(
                     request: request, facts: index == 1 ? [fact] : []
@@ -147,9 +149,17 @@ struct ComposeDocumentMemoryProbe {
             let request = ScribeRequest.directDictation(processedDictation: speech)
             let reviewPolicy = ScribeRequestPolicy.DirectDraftReview(request: request, facts: facts)
             for arm in firstOnly ? [0] : [index % 2, 1 - index % 2] {
-                let original = try ScribeRequestPolicy.providerSafeInput(
+                var original = try ScribeRequestPolicy.providerSafeInput(
                     for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: arm == 1
                 )
+                // Compare the same two model inputs on both engines. Only
+                // the separate smoke comparison may bypass a prepared draft.
+                if smoke, !compact, original.preparedDraft != nil {
+                    original = try ScribeRequestPolicy.providerSafeInput(
+                        for: request, destination: .legacyLocal, memoryFacts: facts, retryCorrection: true
+                    )
+                    print("case=\(id) comparison=model-rewrite")
+                }
                 let input = compact ? try compactWritingInput(speech, facts: facts) : original
                 if compact {
                     let before = original.systemMessage.utf8.count + original.userMessage.utf8.count
@@ -196,8 +206,8 @@ struct ComposeDocumentMemoryProbe {
         }
         print("attempted=\(attempted) modelResponses=\(generated) accepted=\(accepted) errors=\(errors)")
         guard attempted[0] > 0, firstOnly || attempted[1] > 0, errors == 0,
-              !firstOnly || attempted == accepted,
-              !preparedOnly || (attempted == accepted && generated == [0, 0])
+              attempted == accepted, !preparedOnly || generated == [0, 0],
+              !smoke || generated == attempted
         else { throw ScribeProviderError.invalidResult }
     }
 }

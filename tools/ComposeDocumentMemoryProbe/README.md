@@ -10,6 +10,7 @@ xcodebuild build -project Cadence.xcodeproj -scheme Cadence -configuration Debug
   CODE_SIGNING_ALLOWED=NO
 bash tools/ComposeDocumentMemoryProbe/run.sh
 bash tools/ComposeDocumentMemoryProbe/run.sh --generate
+bash tools/ComposeDocumentMemoryProbe/run.sh --generate --model-rewrite
 ```
 
 The first command after the build warms each path once, alternates order over
@@ -17,11 +18,13 @@ The first command after the build warms each path once, alternates order over
 milliseconds. It times request compilation only. It excludes document lookup,
 encrypted reads, microphone, transcription, model inference, UI and insertion.
 
-The optional generation step uses Apple Intelligence on the Mac. It prints
-two synthetic drafts and individual inference times. It exercises the actual
-provider and direct-draft checks, with a fixed synthetic fact supplied to the
-compiler. Both requests must be generated. A nonzero exit signals an error or
-a missed sample check. Read the output for meaning, completeness and tone.
+The generation step uses the local provider and prints two synthetic drafts,
+their elapsed times and whether each draft was prepared locally. The ordinary
+path can prepare the revised day alone or bind it to one matching role, plan
+and status. Both pass through the same direct-draft checks. Add
+`--model-rewrite` to require Apple Intelligence generation on both samples
+using the correction retry. This comparison does not simulate user repair.
+A nonzero exit signals an error or a missed sample check. Read the output for meaning, completeness and tone.
 A one-word response can contain the correct day and still be a poor update.
 This exposed sample cannot establish general writing quality.
 
@@ -99,8 +102,10 @@ to hide the drafts. Both arms use the original speech for validation.
 Arm 0 compiles the original request and arm 1 compiles the explicit
 correction retry. The order alternates by example. This exercises both
 possibilities even when normal operation would never offer a retry.
-Generation errors produce a nonzero exit. A correction rejection is an
-observed result and is counted separately from a generation error.
+Generation errors and rejected drafts both produce a nonzero exit and are
+counted separately. For the two-message Apple and MLX writing comparisons,
+a prepared sample uses the explicit model rewrite on both engines. The
+summary must show one model response per attempted comparison.
 Inspect the wording separately from the acceptance counts.
 
 ### Development observation on macOS 26.6.2, build 25G83
