@@ -91,3 +91,9 @@ Keep these limitations visible during the next review.
 - Backups, disk failures, network and crash-report contents, accessibility and performance still require independent evidence. Do not change acceptance counts on source inspection alone.
 
 When a permitted observation reveals a defect, record its item ID, revision, expected and observed behavior, and the affected source. Reinspect the correction and retain the evidence needed for acceptance. Keep raw recordings, drafts, editor contents and personal identifiers out of this ledger.
+
+## Fifth review
+
+**038, 062, 077, 083.** WhisperKit finalization detached its preview task before awaiting model readiness. A cancel arriving during that interval could no longer cancel that task. The actor also accepted more audio, a new preview or a duplicate finish while the original finalizer was suspended. Start could resume from retiring an old preview after another start or cancellation had already won.
+
+Resolved in source. Retiring a session closes input and changes ownership before any suspension. A new start must still own that retirement before reopening input. Finalization closes the buffer once, keeps the pending preview cancellable and checks configuration and owner again after preparation and decode. Dictation drains its ingestion task before calling finish. Compose, the ending recorder and both meeting paths start a session before sending input. Independent cancellation and late-audio behavior still require observation.

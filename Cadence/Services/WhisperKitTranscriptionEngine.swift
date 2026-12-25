@@ -64,6 +64,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var preparingModelName: String?
     private var samples = [Float]()
     private var sessionID = UUID()
+    // Close input before the first suspension of finish or cancellation.
+    // sessionID distinguishes a retired owner from its replacement.
+    private var acceptingAudio = false
     private struct EarlyDecode {
         let id = UUID()
         let audio: [Float]
@@ -278,14 +281,18 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func startSession() async throws {
-        await cancelSession()
+        let previous = retireSession()
+        let owner = sessionID
+        _ = await previous?.result
         try Task.checkCancellation()
+        guard owner == sessionID else { throw CancellationError() }
         if injectedDecode == nil, pipeline == nil {
             let base = try Self.modelStoreDirectory(create: false)
             guard Self.localSpeechFolder(for: configuration.model, in: base) != nil else {
                 throw SpeechModelSetupError(model: configuration.model)
             }
         }
+        acceptingAudio = true
     }
 
     func appendAudio(_ chunk: AudioChunk) async {
@@ -302,6 +309,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     private func ingest(_ chunk: AudioChunk) {
+        guard acceptingAudio else { return }
         if samples.isEmpty, !chunk.samples.isEmpty { beginCaptureLoad() }
         samples.append(contentsOf: chunk.samples)
         let rate = Int(WhisperKit.sampleRate)
@@ -323,13 +331,14 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func previewTranscript() async -> PreviewTranscript? {
+        guard acceptingAudio else { return nil }
         if samples.count > Int(WhisperKit.sampleRate) * 30 {
             return await previewRecentSpeech()
         }
         let owner = sessionID
         guard let candidate = beginEarlyDecode(),
               let text = try? await candidate.task.value, !text.isEmpty,
-              !Task.isCancelled, sessionID == owner, earlyDecode?.id == candidate.id,
+              !Task.isCancelled, acceptingAudio, sessionID == owner, earlyDecode?.id == candidate.id,
               configuration == candidate.configuration else { return nil }
         return PreviewTranscript(confirmedText: "", unconfirmedText: Self.normalizeWhitespace(in: text))
     }
@@ -424,21 +433,33 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        guard acceptingAudio else { throw WhisperEngineError.emptyAudio }
+        acceptingAudio = false
         let owner = sessionID
+        let settings = configuration
         let candidate = earlyDecode
         lastExcerptEnd = nil
-        earlyDecode = nil
+        // Keep the task reachable from cancelSession while awaiting it.
         defer {
-            if sessionID == owner { samples.removeAll(keepingCapacity: true) }
+            if sessionID == owner {
+                earlyDecode?.task.cancel()
+                earlyDecode = nil
+                samples.removeAll(keepingCapacity: true)
+            }
         }
+        try Task.checkCancellation()
         guard !samples.isEmpty, metrics.speechDetected else {
             cancelCaptureLoad()
             candidate?.task.cancel()
             _ = await candidate?.task.result
             throw WhisperEngineError.emptyAudio
         }
-        if !(await isPrepared()) { try await prepare() }
-        guard sessionID == owner else { throw CancellationError() }
+        if !(await isPrepared()) {
+            guard sessionID == owner, configuration == settings else { throw CancellationError() }
+            try await prepare()
+        }
+        try Task.checkCancellation()
+        guard sessionID == owner, configuration == settings else { throw CancellationError() }
         let finishStartedAt = Date()
         let inputSampleCount = samples.count
         let speechDuration = metrics.sampleRate > 0
@@ -470,7 +491,6 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // a fresh pass. A failed preview never prevents the normal final pass.
         let decoded: DecodeResult
         let reused: Bool
-        let settings = configuration
         if let candidate, candidate.configuration == settings, settings.livePreviewEnabled,
            unchangedInput || candidate.audio == processedSamples,
            let result = try? await candidate.task.value, !result.isEmpty {
@@ -483,6 +503,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             decoded = try await decode(processedSamples, settings: settings)
             reused = false
         }
+        try Task.checkCancellation()
         guard sessionID == owner, configuration == settings else { throw CancellationError() }
         let text = decoded.text
         let decodeElapsed = Date().timeIntervalSince(decodeStartedAt)
@@ -508,6 +529,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func cancelSession() async {
+        let previous = retireSession()
+        _ = await previous?.result
+    }
+
+    private func retireSession() -> Task<String, Error>? {
+        acceptingAudio = false
         sessionID = UUID()
         cancelCaptureLoad()
         lastVoicedFrame = nil
@@ -517,7 +544,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         earlyDecode = nil
         previous?.cancel()
         samples.removeAll(keepingCapacity: true)
-        _ = await previous?.result
+        return previous
     }
 
     func statusSummary() async -> String {
