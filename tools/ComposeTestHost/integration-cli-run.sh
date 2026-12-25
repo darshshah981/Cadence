@@ -51,6 +51,7 @@ evidence_dir="$(mktemp -d "${TMPDIR:-/tmp}/cadence-compose-U5-cli.XXXXXX")"
 archive_dir="$repo_dir/Build/ComposeRoadmap/$(basename "$evidence_dir")"
 report_path="$evidence_dir/integration-report.json"
 ditto "$repo_dir/Build/ComposeTestHost/ComposeTestHost.app" "$evidence_dir/ComposeTestHost.app"
+ditto "$repo_dir/Build/ComposeTestHost/ComposeAlternateHost.app" "$evidence_dir/ComposeAlternateHost.app"
 
 set +e
 CADENCE_COMPOSE_INSERTION_INTEGRATION=1 \
@@ -62,36 +63,7 @@ runner_status=$?
 set -e
 
 set +e
-python3 - "$report_path" "$runner_status" <<'PY'
-import json
-from pathlib import Path
-import sys
-
-path = Path(sys.argv[1])
-runner_status = int(sys.argv[2])
-try:
-    report = json.loads(path.read_text(encoding="utf-8"))
-except (OSError, ValueError):
-    print(json.dumps({"integrationPassed": False, "status": "missing_evidence"}))
-    sys.exit(1)
-cases = report.get("cases", [])
-passed = (runner_status == 0 and report.get("schemaVersion") == 1
-          and report.get("syntheticOnly") is True
-          and report.get("status") == "passed"
-          and report.get("accessibilityTrustedInActualTestProcess") is True
-          and report.get("expectedCaseCount") == 18
-          and report.get("completedCaseCount") == 18
-          and report.get("passedCaseCount") == 18
-          and report.get("failedCaseCount") == 0
-          and len(cases) == 18
-          and all(case.get("status") == "passed" for case in cases)
-          and bool(report.get("hostBinarySHA256")))
-status = report.get("status", "unknown")
-print(json.dumps({"integrationPassed": passed, "status": status,
-                  "passedCases": report.get("passedCaseCount", 0),
-                  "report": str(path)}, sort_keys=True))
-sys.exit(0 if passed else 3 if status == "blocked_permission" else 4 if status == "blocked_desktop" else 1)
-PY
+python3 "$source_dir/verify_integration_report.py" "$report_path" "$runner_status"
 verification_status=$?
 set -e
 ditto "$evidence_dir" "$archive_dir"

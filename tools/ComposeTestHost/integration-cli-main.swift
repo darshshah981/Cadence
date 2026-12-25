@@ -28,6 +28,8 @@ struct ComposeInsertionCLIRunner {
         await ComposeInsertionIntegrationTests().productionInsertionAgainstControlledSyntheticHost()
         guard let data = try? Data(contentsOf: URL(fileURLWithPath: reportPath)),
               let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              report["schemaVersion"] as? Int == 2,
+              report["crossBundleTarget"] as? String == "synthetic-peer",
               report["status"] as? String == "passed",
               report["accessibilityTrustedInActualTestProcess"] as? Bool == true,
               report["expectedCaseCount"] as? Int == 18,
@@ -40,7 +42,7 @@ struct ComposeInsertionCLIRunner {
 
     private static func writeBlockedReport(path: String, status: String) {
         let report: [String: Any] = [
-            "schemaVersion": 1, "syntheticOnly": true, "status": status,
+            "schemaVersion": 2, "syntheticOnly": true, "status": status,
             "accessibilityTrustedInActualTestProcess": AXIsProcessTrusted(),
             "testProcessID": ProcessInfo.processInfo.processIdentifier,
             "testExecutablePath": Bundle.main.executableURL?.path ?? "unavailable",

@@ -22,5 +22,14 @@ cat > "$app_path/Contents/Info.plist" <<'PLIST'
   <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+# Share the compiled host code, but give the refusal peer a separate bundle
+# identity. Sign after writing each Info.plist so both identities are valid.
+peer_path="$output_dir/ComposeAlternateHost.app"
+mkdir -p "$peer_path/Contents/MacOS"
+cp "$app_path/Contents/MacOS/ComposeTestHost" "$peer_path/Contents/MacOS/ComposeTestHost"
+cp "$app_path/Contents/Info.plist" "$peer_path/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleIdentifier -string com.darshshah.Cadence.compose-alternate-host "$peer_path/Contents/Info.plist"
+/usr/bin/plutil -replace CFBundleName -string "Compose Alternate Host" "$peer_path/Contents/Info.plist"
+codesign --force --sign - "$peer_path"
 codesign --force --sign - "$app_path"
 printf '%s\n' "$app_path"

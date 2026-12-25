@@ -35,9 +35,9 @@ struct ComposeInsertionIntegrationTests {
         }
         var host: SyntheticInsertionHost?
         var otherHost: SyntheticInsertionHost?
-        var externalEditor: NSRunningApplication?
+        var alternateHost: SyntheticInsertionHost?
         defer {
-            externalEditor?.terminate()
+            alternateHost?.terminateOwnedApplication()
             otherHost?.terminateOwnedApplication()
             host?.terminateOwnedApplication()
         }
@@ -46,7 +46,16 @@ struct ComposeInsertionIntegrationTests {
                 appURL: URL(fileURLWithPath: appPath),
                 directory: URL(fileURLWithPath: runPath, isDirectory: true)
             )
+            // Validate both controlled app bundles before opening either one.
+            // A missing peer must never fall back to launching a real editor.
+            let alternate = try SyntheticInsertionHost(
+                appURL: URL(fileURLWithPath: appPath).deletingLastPathComponent()
+                    .appendingPathComponent("ComposeAlternateHost.app", isDirectory: true),
+                directory: URL(fileURLWithPath: runPath + "-alternate", isDirectory: true),
+                role: .alternate
+            )
             host = controller
+            alternateHost = alternate
             try await controller.launch()
             report.hostBinarySHA256 = try controller.binaryHash()
             report.hostProcessIdentifier = controller.processIdentifier
@@ -193,47 +202,26 @@ struct ComposeInsertionIntegrationTests {
                 defer { service.clear(capture) }
                 try controller.requireCapturedHost(capture)
 
-                let appURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
-                let documentURL = URL(fileURLWithPath: runPath + "-external.txt")
-                try "Cadence synthetic focus test.\n".write(to: documentURL, atomically: true, encoding: .utf8)
-                let previousPIDs = Set(NSRunningApplication.runningApplications(
-                    withBundleIdentifier: "com.apple.TextEdit"
-                ).map(\.processIdentifier))
-                let opener = Process()
-                opener.executableURL = URL(fileURLWithPath: "/usr/bin/open")
-                opener.arguments = ["-n", "-a", appURL.path, documentURL.path]
-                try opener.run()
-                opener.waitUntilExit()
-                guard opener.terminationStatus == 0 else {
-                    throw SyntheticIntegrationFailure.externalAppNotReady
+                try await alternate.launch()
+                guard let primaryPID = controller.processIdentifier,
+                      let peerPID = alternate.processIdentifier, primaryPID != peerPID,
+                      let primaryInstance = controller.instanceID,
+                      let peerInstance = alternate.instanceID, primaryInstance != peerInstance else {
+                    throw SyntheticIntegrationFailure.hostIdentityChanged
                 }
-                for _ in 0..<80 {
-                    externalEditor = NSRunningApplication.runningApplications(
-                        withBundleIdentifier: "com.apple.TextEdit"
-                    ).first {
-                        !previousPIDs.contains($0.processIdentifier)
-                            && $0.bundleURL?.standardizedFileURL == appURL.standardizedFileURL
-                    }
-                    if externalEditor != nil { break }
-                    try await Task.sleep(for: .milliseconds(50))
-                }
-                guard let externalEditor else {
-                    throw SyntheticIntegrationFailure.externalAppNotReady
-                }
-                _ = externalEditor.activate(options: [.activateIgnoringOtherApps])
-                for _ in 0..<80 {
-                    if NSWorkspace.shared.frontmostApplication?.processIdentifier
-                        == externalEditor.processIdentifier { break }
-                    try await Task.sleep(for: .milliseconds(50))
-                }
-                guard NSWorkspace.shared.frontmostApplication?.processIdentifier
-                    == externalEditor.processIdentifier else {
-                    throw SyntheticIntegrationFailure.unexpectedForegroundApplication
-                }
-                report.externalEditorProcessIdentifier = externalEditor.processIdentifier
+                report.alternateHostProcessIdentifier = peerPID
+                report.alternateHostInstanceID = peerInstance
+                report.alternateHostBinarySHA256 = try alternate.binaryHash()
+                try await alternate.resetAndFocus("native-field")
                 try await Self.requireProductionRefusal(service, capture: capture, insertion: insertion)
+                // A refusal must not reactivate A, post to B or send anything.
+                try await alternate.requireFrontmostHost()
                 try await controller.requireAllEmpty()
-                externalEditor.terminate()
+                try await alternate.requireAllEmpty()
+                try await alternate.requireFrontmostHost()
+                alternate.terminateOwnedApplication()
+                try await alternate.waitTerminated()
+                alternateHost = nil
             }
             await report.record("recreated-window-refused") {
                 try await controller.resetAndFocus("native-field")
@@ -367,7 +355,6 @@ private enum SyntheticIntegrationFailure: String, Error {
     case changedTargetAcceptedWithoutInsertion
     case partialEventNotReported, duplicateInsertionAccepted
     case harnessBoundaryIntervened, unexpectedReturn, processStillRunning
-    case externalAppNotReady
 }
 
 @MainActor
@@ -378,7 +365,9 @@ private final class InsertionIntegrationReport {
     var hostProcessIdentifier: Int32?
     var hostInstanceID: String?
     var otherHostProcessIdentifier: Int32?
-    var externalEditorProcessIdentifier: Int32?
+    var alternateHostProcessIdentifier: Int32?
+    var alternateHostInstanceID: String?
+    var alternateHostBinarySHA256: String?
     var failures: Int { rows.filter { $0["status"] != "passed" }.count }
 
     init(url: URL) { self.url = url }
@@ -411,7 +400,8 @@ private final class InsertionIntegrationReport {
 
     func save(status: String) {
         var value: [String: Any] = [
-            "schemaVersion": 1, "syntheticOnly": true, "status": status,
+            "schemaVersion": 2, "syntheticOnly": true, "status": status,
+            "crossBundleTarget": "synthetic-peer",
             "productionServices": ["ScribeContextService", "SystemScribeAccessibilityReader", "RuntimeApplicationProcessAuthority", "TextInsertionService"],
             "accessibilityTrustedInActualTestProcess": AXIsProcessTrusted(),
             "testProcessID": ProcessInfo.processInfo.processIdentifier,
@@ -421,13 +411,15 @@ private final class InsertionIntegrationReport {
             "generatedSyntheticDraftRequested": ProcessInfo.processInfo.environment["CADENCE_COMPOSE_GENERATED_SYNTHETIC_DRAFT"] != nil,
             "passedCaseCount": rows.count - failures, "failedCaseCount": failures,
             "cases": rows,
-            "limitations": ["The cross-bundle focus switch uses a new system editor instance with a synthetic document; no user document is read or certified.", "Does not exercise clipboard failure or a naturally occurring partial CGEvent failure.", "A dead process is tested; OS PID reuse is not forced."]
+            "limitations": ["Both bundle identities use controlled synthetic hosts. This does not certify TextEdit or any third-party editor.", "Does not exercise clipboard failure or a naturally occurring partial CGEvent failure.", "A dead process is tested; OS PID reuse is not forced."]
         ]
         if let hostBinarySHA256 { value["hostBinarySHA256"] = hostBinarySHA256 }
         if let hostProcessIdentifier { value["hostProcessID"] = hostProcessIdentifier }
         if let hostInstanceID { value["hostInstanceID"] = hostInstanceID }
         if let otherHostProcessIdentifier { value["otherHostProcessID"] = otherHostProcessIdentifier }
-        if let externalEditorProcessIdentifier { value["externalEditorProcessID"] = externalEditorProcessIdentifier }
+        if let alternateHostProcessIdentifier { value["alternateHostProcessID"] = alternateHostProcessIdentifier }
+        if let alternateHostInstanceID { value["alternateHostInstanceID"] = alternateHostInstanceID }
+        if let alternateHostBinarySHA256 { value["alternateHostBinarySHA256"] = alternateHostBinarySHA256 }
         do {
             let data = try JSONSerialization.data(withJSONObject: value, options: [.prettyPrinted, .sortedKeys])
             try data.write(to: url, options: .atomic)
@@ -458,6 +450,8 @@ private struct SyntheticHostState: Decodable {
     let webFocusedID: String
     let webDocumentFocused: Bool
     let fields: [String: Field]
+    let nativeButtonActivationCount: Int
+    let webButtonActivationCount: Int
     let nativeFieldReturnCount: Int
     let nativeEditorReturnCount: Int
     let secureFieldReturnCount: Int
@@ -466,7 +460,12 @@ private struct SyntheticHostState: Decodable {
 
 @MainActor
 private final class SyntheticInsertionHost {
-    static let bundleID = "com.darshshah.Cadence.compose-test-host"
+    enum Role: String {
+        case primary = "com.darshshah.Cadence.compose-test-host"
+        case alternate = "com.darshshah.Cadence.compose-alternate-host"
+    }
+
+    private let role: Role
     static let fixtures = ["short": "SYNTHETIC alpha 314.", "unicode": "SYNTHETIC café 🌿 東京.",
                            "multiline": "SYNTHETIC first line.\nSYNTHETIC second line.",
                            "partial-prefix": "S"]
@@ -477,10 +476,11 @@ private final class SyntheticInsertionHost {
     private(set) var windowGeneration = 0
     var processIdentifier: Int32? { application?.processIdentifier }
 
-    init(appURL: URL, directory: URL) throws {
+    init(appURL: URL, directory: URL, role: Role = .primary) throws {
+        self.role = role
         self.appURL = appURL.standardizedFileURL.resolvingSymlinksInPath()
         self.directory = directory.standardizedFileURL
-        guard Bundle(url: self.appURL)?.bundleIdentifier == Self.bundleID,
+        guard Bundle(url: self.appURL)?.bundleIdentifier == role.rawValue,
               !FileManager.default.fileExists(atPath: directory.path) else {
             throw SyntheticIntegrationFailure.invalidConfiguration
         }
@@ -504,7 +504,7 @@ private final class SyntheticInsertionHost {
 
     func terminateOwnedApplication() {
         guard let application, !application.isTerminated,
-              application.bundleIdentifier == Self.bundleID,
+              application.bundleIdentifier == role.rawValue,
               application.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == appURL else { return }
         application.terminate()
     }
@@ -579,7 +579,7 @@ private final class SyntheticInsertionHost {
     func requireCapturedHost(_ capture: ScribeContextSnapshot) throws {
         try requireOwnedProcess()
         guard capture.target.processIdentifier == application?.processIdentifier,
-              capture.applicationTarget.process.bundleIdentifier == Self.bundleID,
+              capture.applicationTarget.process.bundleIdentifier == role.rawValue,
               capture.applicationTarget.process.bundleURL == appURL else {
             throw SyntheticIntegrationFailure.hostIdentityChanged
         }
@@ -614,25 +614,38 @@ private final class SyntheticInsertionHost {
 
     func requireAllEmpty() async throws {
         let state = try await command("snapshot")
-        guard state.fields.count == 6,
+        guard hasCompleteControls(state),
               state.fields.values.allSatisfy({ $0.isEmpty && $0.utf16Length == 0 }),
-              noReturn(state) else { throw SyntheticIntegrationFailure.valueMismatch }
+              noUnexpectedActions(state) else { throw SyntheticIntegrationFailure.valueMismatch }
     }
 
     private func matches(_ state: SyntheticHostState, target: String, value: String) -> Bool {
         let hash = SHA256.hash(data: Data(value.utf8)).map { String(format: "%02x", $0) }.joined()
-        guard state.fields.count == 6, let field = state.fields[target],
+        let hasTargetFocus = target.hasPrefix("web-")
+            ? state.webDocumentFocused && state.webFocusedID == target
+            : state.nativeFocusedID == target
+        guard state.windowVisible, hasTargetFocus, hasCompleteControls(state),
+              let field = state.fields[target], field.utf16Length == value.utf16.count,
               field.sha256 == hash, !field.redacted, field.containsOnlySyntheticFixtures,
               state.fields.filter({ $0.key != target }).allSatisfy({ $0.value.isEmpty && $0.value.utf16Length == 0 })
         else { return false }
-        // Newlines inside a multiline Unicode insertion may be represented by
-        // the editor as Return. Zero Return is required for single-line fixtures.
-        return value.contains("\n") || noReturn(state)
+        // Only the multiline native editor fixture can legitimately observe
+        // Return, at most once for each newline in the expected text.
+        let lineBreaks = target == "native-editor" ? value.filter(\.isNewline).count : 0
+        return noUnexpectedActions(state, nativeEditorLineBreaks: lineBreaks)
     }
 
-    private func noReturn(_ state: SyntheticHostState) -> Bool {
-        state.nativeFieldReturnCount == 0 && state.nativeEditorReturnCount == 0
-            && state.secureFieldReturnCount == 0 && state.webReturnCounts.values.allSatisfy { $0 == 0 }
+    private func hasCompleteControls(_ state: SyntheticHostState) -> Bool {
+        let web: Set<String> = ["web-textarea", "web-contenteditable", "web-cursor-button"]
+        return Set(state.webReturnCounts.keys) == web
+            && Set(state.fields.keys) == web.union(["native-field", "native-editor", "native-secure"])
+    }
+
+    private func noUnexpectedActions(_ state: SyntheticHostState, nativeEditorLineBreaks: Int = 0) -> Bool {
+        state.nativeButtonActivationCount == 0 && state.webButtonActivationCount == 0
+            && state.nativeFieldReturnCount == 0 && state.secureFieldReturnCount == 0
+            && (0...nativeEditorLineBreaks).contains(state.nativeEditorReturnCount)
+            && state.webReturnCounts.values.allSatisfy { $0 == 0 }
     }
 
     private func readState() throws -> SyntheticHostState {
@@ -657,7 +670,7 @@ private final class SyntheticInsertionHost {
 
     private func requireOwnedProcess() throws {
         guard let application, !application.isTerminated,
-              application.bundleIdentifier == Self.bundleID,
+              application.bundleIdentifier == role.rawValue,
               application.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == appURL else {
             throw SyntheticIntegrationFailure.hostIdentityChanged
         }
