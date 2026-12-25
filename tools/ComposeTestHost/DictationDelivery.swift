@@ -170,6 +170,59 @@ enum ControlledDictationDelivery {
             try await during()
             await coordinator.finishDictation()
         }
+        if let token = env["CADENCE_DICTATION_JOURNEY"] {
+            guard let id = UUID(uuidString: token) else { throw DeliveryFailure("invalid-journey") }
+            let domain = "com.darshshah.Cadence.debug.journey." + id.uuidString
+            guard let saved = UserDefaults(suiteName: domain) else { throw DeliveryFailure("journey-defaults") }
+            let setup = OnboardingProgressStore(defaults: saved).load()
+            guard setup.isComplete, !setup.wasSkipped, setup.currentStep == .ready else {
+                throw DeliveryFailure("onboarding-incomplete")
+            }
+            // The signed UI process already showed the returning account. Keep
+            // dictation output and permission faults local to this runner.
+            var transcripts = 0
+            var denied = 0
+            var staleID: String?
+            var unexpectedTranscript = false
+            var expected = ""
+            coordinator.onTranscript = { text, _, _, notice in
+                transcripts += 1
+                if !text.utf8.elementsEqual(expected.utf8) || notice != nil { unexpectedTranscript = true }
+            }
+            coordinator.onPermissionsBlocked = { denied += 1 }
+            try await begin("onboarding-denied")
+            permissions.microphoneGranted = false
+            await coordinator.startDictation()
+            try check(denied == 1 && audio.startCount == 0 && engine.startCount == 0 &&
+                      arbiter.activeKind == nil && delivery.posted == 0, "unexpected-capture")
+            try await host.requireAllEmpty()
+            permissions.microphoneGranted = true
+            config.pressEnterCommandEnabled = false
+            for number in 1...100 {
+                let field = number.isMultiple(of: 2) ? "native-field" : "native-editor"
+                try await begin("dictation-\(number)", target: field)
+                expected = number.isMultiple(of: 5) ? unicode : standard
+                engine.transcript = expected
+                await coordinator.startDictation(triggerMode: number.isMultiple(of: 3) ? .holdToTalk : .tapToStartStop)
+                guard let current = coordinator.cancellableSessionID else { throw DeliveryFailure(stage + "-not-recording") }
+                if let staleID {
+                    try check(current != staleID, "reused-id")
+                    coordinator.cancelDictation(sessionID: staleID)
+                    try check(coordinator.cancellableSessionID == current, "stale-stop")
+                }
+                staleID = current
+                audio.emit(0.2)
+                await coordinator.finishDictation()
+                try check(transcripts == number && !unexpectedTranscript && deliveryNotice == nil, "transcript")
+                try check(audio.startCount == number && audio.stopCount == number && engine.startCount == number,
+                          "capture-count")
+                try await observe(expected + " ", target: field)
+            }
+            try check(passed == 100 && expectedReturns == 0 && denied == 1 && delivery.blocked == 0 &&
+                      OnboardingProgressStore(defaults: saved).load() == setup, "journey-summary")
+            print("dictation_delivery=passed cases=100 denial=1 recovery=1 stale_cancels=99 returns=0")
+            return
+        }
         try await begin("command", target: "native-field", phrase: "send now")
         try await dictate("Send now")
         try await observe("", target: "native-field", returns: 1)

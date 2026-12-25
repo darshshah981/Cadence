@@ -52,14 +52,23 @@ enum ScribeLaunchFixtures {
             || ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
     }
 
+    // A single isolated suite may survive the explicit onboarding relaunch.
+    // Never accept a defaults domain or a path from the command line.
+    static var onboardingJourneyID: UUID? {
+        let args = ProcessInfo.processInfo.arguments
+        guard current == .settings, let flag = args.firstIndex(of: "--onboarding-journey"),
+              args.indices.contains(flag + 1) else { return nil }
+        return UUID(uuidString: args[flag + 1])
+    }
+
     static func runtimeDefaults() -> UserDefaults {
         guard usesIsolatedRuntimeStorage else { return .standard }
-        let suffix = current?.rawValue ?? "unit-test-host"
+        let suffix = onboardingJourneyID.map { "journey." + $0.uuidString } ?? current?.rawValue ?? "unit-test-host"
         let suiteName = "com.darshshah.Cadence.debug.\(suffix)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             preconditionFailure("Cadence could not create isolated debug defaults")
         }
-        defaults.removePersistentDomain(forName: suiteName)
+        if onboardingJourneyID == nil { defaults.removePersistentDomain(forName: suiteName) }
         return defaults
     }
 
@@ -155,11 +164,13 @@ enum ScribeLaunchFixtures {
         }
         defaults.removeObject(forKey: WritingEnvironmentStore.defaultKey)
         defaults.removeObject(forKey: AdaptiveScribeMigrationService.ledgerKey)
-        try? OnboardingProgressStore(defaults: defaults).save(OnboardingProgress(
-            stepIndex: OnboardingStep.allCases.count - 1,
-            isComplete: true,
-            wasSkipped: false
-        ))
+        if onboardingJourneyID == nil {
+            try? OnboardingProgressStore(defaults: defaults).save(OnboardingProgress(
+                stepIndex: OnboardingStep.allCases.count - 1,
+                isComplete: true,
+                wasSkipped: false
+            ))
+        }
         if current == .settings,
            ProcessInfo.processInfo.arguments.contains("--scribe-fixture-profiles") {
             // Synthetic profiles only, written into the isolated fixture suite.

@@ -7022,7 +7022,7 @@ final class AppModel: ObservableObject {
         coordinator.updateReturnCommand(next)
         transcriptionConfiguration = next
         scribeCoordinator.updateLocalTextConfiguration(next)
-        persist(configuration: next, replacing: previous)
+        Self.persist(configuration: next, replacing: previous, defaults: defaults)
 
         transcriptionConfigurationTask?.cancel()
         transcriptionConfigurationTask = Task { @MainActor [weak self] in
@@ -7255,7 +7255,8 @@ final class AppModel: ObservableObject {
 
     // Preserve unknown values written by a newer version and avoid rewriting
     // the full vocabulary when an unrelated switch changes.
-    private func persist(configuration: TranscriptionConfiguration, replacing previous: TranscriptionConfiguration) {
+    static func persist(configuration: TranscriptionConfiguration, replacing previous: TranscriptionConfiguration,
+                        defaults: UserDefaults) {
         if configuration.model != previous.model {
             defaults.set(configuration.model.rawValue, forKey: PreferenceKey.whisperModel)
         }
@@ -7361,7 +7362,7 @@ final class AppModel: ObservableObject {
         return false
     }
 
-    private static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {
+    static func loadConfiguration(defaults: UserDefaults) -> TranscriptionConfiguration {
         var configuration = TranscriptionConfiguration()
 
         if let rawValue = defaults.string(forKey: PreferenceKey.whisperModel),

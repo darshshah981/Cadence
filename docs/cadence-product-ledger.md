@@ -647,3 +647,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **011, 025, 069, 074, 080, 136.** Withdrawing a required permission during model load could still start capture. A busy native field could also miss a cursor acknowledgement and truncate safe delivery.
 
 The audio boundary rechecks grants before capture and releases stale request state. Pinned reads have a bounded wait and never replay posted text. [Four signed runs and the 390-case suite](cadence-verification.md#item-011) covered Return, exact Unicode, real target changes, startup interruption and recovery. The OS and full menu matrices remain open.
+
+## Review 96
+
+**009, 120.** An onboarding test that always resets its preferences cannot exercise a returning user. A restored preferences domain can also contain a newer model name and a customized dictionary.
+
+The signed walkthrough now crosses three app processes. The independent runner checks the persisted state before [100 exact deliveries and 99 stale controls](cadence-verification.md#item-120). Four migration scenarios preserved user choices, including unknown values and dictionary bytes. The separate meeting setup and spoken review in 009 remain open.

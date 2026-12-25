@@ -3,8 +3,8 @@
 # The executable and synthetic host both remain local, temporary artifacts.
 set -euo pipefail
 
-if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" && "$1" != "--dictation" ) ]]; then
-  printf '%s\n' 'Usage: bash tools/ComposeTestHost/integration-cli-run.sh --check|--run|--dictation' >&2
+if [[ "$#" -ne 1 || ( "$1" != "--check" && "$1" != "--run" && "$1" != "--dictation" && "$1" != "--journey" ) ]]; then
+  printf '%s\n' 'Usage: bash tools/ComposeTestHost/integration-cli-run.sh --check|--run|--dictation|--journey' >&2
   exit 2
 fi
 mode="$1"
@@ -59,7 +59,11 @@ report_path="$evidence_dir/integration-report.json"
 ditto "$repo_dir/Build/ComposeTestHost/ComposeTestHost.app" "$evidence_dir/ComposeTestHost.app"
 ditto "$repo_dir/Build/ComposeTestHost/ComposeAlternateHost.app" "$evidence_dir/ComposeAlternateHost.app"
 
-if [[ "$mode" == "--dictation" ]]; then
+unset CADENCE_DICTATION_JOURNEY
+if [[ "$mode" == "--journey" ]]; then
+  export CADENCE_DICTATION_JOURNEY="${CADENCE_ONBOARDING_JOURNEY:?Supply the UUID used by the signed onboarding test}"
+fi
+if [[ "$mode" == "--dictation" || "$mode" == "--journey" ]]; then
   CADENCE_DICTATION_DELIVERY=1 \
   CADENCE_COMPOSE_INSERTION_REPORT="$report_path" \
   CADENCE_COMPOSE_TEST_HOST_APP="$evidence_dir/ComposeTestHost.app" \

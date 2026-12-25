@@ -27,6 +27,80 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
+    func testFreshOnboardingSkipResumeAndReturnAcrossLaunches() throws {
+        let supplied = ProcessInfo.processInfo.environment["CADENCE_ONBOARDING_JOURNEY"]
+        let id = try XCTUnwrap(UUID(uuidString: supplied ?? UUID().uuidString))
+        var preserveForDelivery = false
+        let suite = "com.darshshah.Cadence.debug.journey." + id.uuidString
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        XCTAssertNil(defaults.data(forKey: "Cadence.onboardingProgress"))
+        let app = XCUIApplication()
+        app.launchArguments = ["--scribe-fixture", "settings", "--onboarding-journey", id.uuidString]
+        defer {
+            app.terminate()
+            if !preserveForDelivery { defaults.removePersistentDomain(forName: suite) }
+        }
+        func waitForTitle(_ title: String) {
+            let heading = app.staticTexts[title].firstMatch
+            XCTAssertTrue(heading.waitForExistence(timeout: 8), "Missing onboarding step \(title)")
+        }
+        func next(_ title: String) {
+            app.typeKey(.return, modifierFlags: [])
+            waitForTitle(title)
+        }
+        app.launch()
+        waitForTitle("Meet Cadence")
+        next("Your voice stays yours")
+        next("Connect only what is needed")
+        let skip = app.buttons["Skip for now"].firstMatch
+        XCTAssertTrue(skip.waitForExistence(timeout: 4))
+        skip.click()
+        XCTAssertTrue(waitForNonexistence(skip))
+        terminateFixtureApplication()
+
+        app.launch()
+        openSettings(in: app)
+        XCTAssertFalse(skip.exists)
+        selectSettingsCategory("advanced", in: app)
+        let resume = app.buttons["Resume"].firstMatch
+        scrollToExistence(resume, in: app)
+        XCTAssertTrue(resume.waitForExistence(timeout: 5))
+        resume.click()
+        waitForTitle("Connect only what is needed")
+        next("Check your microphone")
+        next("Speak anywhere")
+        next("Draft with Compose")
+        next("Make it sound like you")
+        next("Review your setup")
+        XCTAssertTrue(app.buttons["Start using Cadence"].waitForExistence(timeout: 5))
+        app.typeKey(.return, modifierFlags: [])
+        XCTAssertTrue(waitForNonexistence(skip))
+        terminateFixtureApplication()
+
+        app.launch()
+        app.activate()
+        let settings = app.buttons["sidebar-settings"]
+        XCTAssertTrue(settings.waitForExistence(timeout: 8))
+        XCTAssertFalse(skip.exists)
+        settings.click()
+        // The second process deliberately chose Advanced. A returning user
+        // can open directly there instead of landing in General.
+        let advanced = app.descendants(matching: .any)["settings-category-content-advanced"]
+        if !advanced.waitForExistence(timeout: 3) { selectSettingsCategory("advanced", in: app) }
+        XCTAssertTrue(advanced.waitForExistence(timeout: 4))
+        let replay = app.buttons["Replay"].firstMatch
+        scrollToExistence(replay, in: app)
+        XCTAssertTrue(replay.waitForExistence(timeout: 5))
+        XCTAssertFalse(resume.exists)
+        terminateFixtureApplication()
+        // Replay (instead of Resume) is the returning user's completion signal.
+        // The standalone --journey process independently loads the saved bytes
+        // before it accepts the first dictation. The test runner caches its
+        // original, empty defaults domain for the lifetime of this test.
+        preserveForDelivery = supplied != nil
+    }
+
+    @MainActor
     func testConsentFirstDeepSeekSetupCanExitWithoutAKeyOrNetwork() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--scribe-fixture", "setup"]

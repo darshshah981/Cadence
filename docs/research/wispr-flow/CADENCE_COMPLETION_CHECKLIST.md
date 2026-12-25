@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**167 of 254 checked. 87 remain open.** Of the original 169, 82 now have direct evidence for the stated criterion.
+**168 of 254 checked. 86 remain open.** Of the original 169, 83 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 25 | 19 | 0 | **44** |
+| Product behavior | 24 | 19 | 0 | **43** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 28 | 38 | 21 | **87** |
+| **Total** | 27 | 38 | 21 | **86** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -249,6 +249,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **002** — [Fault recovery](../../cadence-verification.md#item-002) spans stopped startup, queue stalls, retained edits, interrupted exports and a disposable packaging rehearsal. Distribution approval stays separate.
 
 - **011, 025, 069, 074** — [Four signed editor runs and 390 native checks](../../cadence-verification.md#item-011) covered cursor loss, secure fields, Return, delayed startup and recovery. The app-menu and OS grant matrices remain open.
+
+- **120** — [Three signed app launches and the 100-dictation journey](../../cadence-verification.md#item-120) covered skip, resume, permission recovery and obsolete controls.
 
 ## Astra handoff
 
@@ -579,7 +581,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 8 · User experience and accessibility
 
-- [ ] <a name="task-120"></a>**[120 · Implemented but unverified](../../cadence-source-audit.md#item-120)** · product — Walk from first launch and permission onboarding through the hundredth dictation. Include skipped setup, denial, recovery and returning users.
+- [x] <a name="task-120"></a>**[120 · Verified](../../cadence-verification.md#item-120)** · product — Walk from first launch and permission onboarding through the hundredth dictation. Include skipped setup, denial, recovery and returning users.
 - [ ] <a name="task-121"></a>**[121 · Partially implemented](../../cadence-source-audit.md#item-121)** · evidence — Audit menu bar, movable floating bar, notch, review, history, settings, provider setup, dictionary, shortcuts, onboarding, meetings and calendar views.
 - [ ] <a name="task-122"></a>**[122 · Partially implemented](../../cadence-source-audit.md#item-122)** · evidence — Inspect repeated controls, long content, narrow windows, scroll bottoms, empty states, errors, loading, offline, disabled features and recovery.
 - [ ] <a name="task-123"></a>**[123 · Partially implemented](../../cadence-source-audit.md#item-123)** · product — Verify every primary action using only the keyboard. Confirm sensible focus order, Escape, safe defaults, reversible edits and no destructive default.

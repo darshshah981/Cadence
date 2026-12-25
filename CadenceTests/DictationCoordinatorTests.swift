@@ -2607,6 +2607,38 @@ private final class DictationPasteboardFake: DictationPasteboardWriting {
 }
 
 struct DictationEarlyDecodeTests {
+    @MainActor
+    @Test(arguments: ["missing", "futureOfflineModel", "mediumEnglish", "largeV3"])
+    func restoredModelAndDictionarySurviveMigrationAndUnrelatedEdits(_ choice: String) throws {
+        let suite = "Cadence.restoredSpeech." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let stored: String? = choice == "missing" ? nil : choice
+        if let stored { defaults.set(stored, forKey: "FlowState.whisperModel") }
+        let custom = "Café: Cafe\u{301}\nSynth 🪴: SYNTHETIC\nカデンス: Cadence"
+        defaults.set(custom, forKey: "FlowState.vocabularyText")
+        defaults.set(true, forKey: "FlowState.livePreviewEnabled")
+        defaults.set(true, forKey: "Cadence.pressEnterCommandEnabled")
+        defaults.set("send now", forKey: "Cadence.pressEnterCommandPhrase")
+        let first = AppModel.loadConfiguration(defaults: defaults)
+        let expected = WhisperModelOption(rawValue: choice) ?? .baseEnglish
+        #expect(first.model == expected)
+        #expect(first.livePreviewEnabled && first.vocabularyText.utf8.elementsEqual(custom.utf8))
+        #expect(defaults.bool(forKey: "FlowState.didMigrateToFastDefaults"))
+        #expect(defaults.bool(forKey: "FlowState.didUndoLivePreviewDefault.v1"))
+        var next = first
+        next.trimSilence.toggle()
+        AppModel.persist(configuration: next, replacing: first, defaults: defaults)
+        #expect(defaults.string(forKey: "FlowState.whisperModel") == stored)
+        let restored = AppModel.loadConfiguration(defaults: defaults)
+        #expect(restored == next && restored.vocabularyText.utf8.elementsEqual(custom.utf8))
+        if choice == "mediumEnglish" { #expect(restored.model.recognitionModel == .smallEnglish) }
+        let meeting = AppModel.meetingCaptureTranscriptionConfiguration(from: restored)
+        #expect(meeting.model == .baseEnglish && !meeting.pressEnterCommandEnabled)
+        #expect(restored.pressEnterCommandEnabled && restored.pressEnterCommandPhrase == "send now")
+        #expect(defaults.string(forKey: "FlowState.whisperModel") == stored)
+    }
+
     @Test
     func cachedModelRequiresCompleteSelectedPayload() throws {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

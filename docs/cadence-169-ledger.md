@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 71 | 25 | 19 | 0 | 44 | 115 |
+| Product | 72 | 24 | 19 | 0 | 43 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 82 | 28 | 38 | 21 | 87 | 169 |
+| **All items** | 83 | 27 | 38 | 21 | 86 | 169 |
 
 ## Sections
 
@@ -20,7 +20,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (2 of 8 verified)
-- [120–127  Interface and accessibility](#section-120) (0 of 8 verified)
+- [120–127  Interface and accessibility](#section-120) (1 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (5 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
 - [150–164  Release gates](#section-150) (1 of 15 verified)
@@ -39,7 +39,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [006](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-006) | [Staged credential cleanup](cadence-source-audit.md#item-006) | Product | [Verified](cadence-verification.md#item-006) | Startup cleanup serialized three overlapping operations. Denial, failed save and cancellation preserved the correct owner. | — |
 | [007](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-007) | [Accessible provider recovery](cadence-source-audit.md#item-007) | Product | [Implemented but unverified](cadence-source-audit.md#item-007) | The saved-provider controls and guarded recovery path exist. | Use keyboard and VoiceOver, cancel during preparation, revoke memory and deliver both late success and error. |
 | [008](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-008) | [Offline model loading](cadence-source-audit.md#item-008) | Product | [Implemented but unverified](cadence-source-audit.md#item-008) | Startup checks local model assets. Offline synthetic speech worked with installed weights. | Trace startup and download traffic, swap or corrupt a tokenizer during loading, and measure cold start and parsing. |
-| [009](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-009) | [Restored model preferences](cadence-source-audit.md#item-009) | Product | [Implemented but unverified](cadence-source-audit.md#item-009) | The model selector preserves prior choices and offers explicit downloads. | Restore old and unknown settings with a customized dictionary. Check onboarding, refinement and meeting download with VoiceOver. |
+| [009](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-009) | [Restored model preferences](cadence-source-audit.md#item-009) | Product | [Implemented but unverified](cadence-source-audit.md#item-009) | Four restored settings cases preserved custom dictionary bytes, unknown and legacy models. Signed onboarding passed. | Complete the keyboard and VoiceOver review of refinement and separate meeting setup. |
 | [010](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-010) | [Packaging failure rehearsal](cadence-source-audit.md#item-010) | Product | [Verified](cadence-verification.md#item-010) | Disposable packaging trials covered failed submissions, ticket handling, concurrent outputs and source drift. No real distribution occurred. | — |
 | [011](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-011) | [Spoken Return and field safety](cadence-source-audit.md#item-011) | Product | [Verified](cadence-verification.md#item-011) | Four signed editor runs confirmed literal and revoked commands, unchanged clipboard, exact Unicode and unmodified Return. | — |
 | [012](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-012) | [History archive conflicts](cadence-source-audit.md#item-012) | Product | [Verified](cadence-verification.md#item-012) | Two writers, unreadable data, interrupted deletes and late readback passed. Export refused changed bytes, IDs and filters. | — |
@@ -198,7 +198,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [120](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-120) | [First launch through repeated use](cadence-source-audit.md#item-120) | Product | [Implemented but unverified](cadence-source-audit.md#item-120) | Onboarding, settings and recovery have separate checks. No continuous 100-dictation journey has been logged. | Start with fresh preferences. Include skipped and denied setup, recovery, returning use and the hundredth dictation. |
+| [120](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-120) | [First launch through repeated use](cadence-source-audit.md#item-120) | Product | [Verified](cadence-verification.md#item-120) | Three signed launches covered skip, resume and return. Two 100-dictation runs checked denial, recovery and stale cancels. | — |
 | [121](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-121) | [Full interface inventory](cadence-source-audit.md#item-121) | Evidence | [Partially implemented](cadence-source-audit.md#item-121) | Signed fixtures exercised Compose, profiles and five settings categories at multiple widths. | Inspect menu and floating bars, notch, History, dictionary, shortcuts, onboarding, meetings and Calendar together. |
 | [122](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-122) | [Scrolled and exceptional states](cadence-source-audit.md#item-122) | Evidence | [Partially implemented](cadence-source-audit.md#item-122) | The profiles pane was inspected at its bottom. Selected loading, failure and disabled controls have signed checks. | Inspect every repeated control with long content, narrow widths, empty views, offline errors and recovery states. |
 | [123](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-123) | [Keyboard-only actions](cadence-source-audit.md#item-123) | Product | [Partially implemented](cadence-source-audit.md#item-123) | Seven keyboard cases and the inspector’s Keep and Escape flow passed. | Complete every primary action by keyboard alone. Verify tab order, safe defaults and reversible changes in each surface. |
