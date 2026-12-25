@@ -839,7 +839,11 @@ final class DictationCoordinator {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
                     guard let clipboardGenerationAtStart else { throw CadenceError.clipboardChanged }
-                    switch pasteboardWriter.replaceContents(with: insertionText, ifUnchangedSince: clipboardGenerationAtStart) {
+                    let outcome = pasteboardWriter.replaceContents(
+                        with: insertionText, ifUnchangedSince: clipboardGenerationAtStart,
+                        authorized: { (try? verifyStartingField()) != nil }
+                    )
+                    switch outcome {
                     case .copied: break
                     case .ownershipChanged: throw CadenceError.clipboardChanged
                     case .failed: throw CadenceError.clipboardWriteFailed

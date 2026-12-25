@@ -14,10 +14,18 @@ enum PasteboardWriteOutcome: Equatable {
 protocol DictationPasteboardWriting: TextPasteboardWriting {
     // Metadata only. Automatic backup never reads the prior clipboard payload.
     var changeCount: Int { get }
+    func replaceContents(with text: String, ifUnchangedSince generation: Int,
+                         authorized: @MainActor () -> Bool) -> PasteboardWriteOutcome
     func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome
 }
 
 extension DictationPasteboardWriting {
+    func replaceContents(with text: String, ifUnchangedSince generation: Int,
+                         authorized: @MainActor () -> Bool) -> PasteboardWriteOutcome {
+        guard authorized() else { return .ownershipChanged }
+        return replaceContents(with: text, ifUnchangedSince: generation)
+    }
+
     func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome {
         guard changeCount == generation else { return .ownershipChanged }
         return replaceContents(with: text) ? .copied : .failed
@@ -34,6 +42,11 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
     }
 
     func replaceContents(with text: String, ifUnchangedSince generation: Int) -> PasteboardWriteOutcome {
+        replaceContents(with: text, ifUnchangedSince: generation, authorized: { true })
+    }
+
+    func replaceContents(with text: String, ifUnchangedSince generation: Int,
+                         authorized: @MainActor () -> Bool) -> PasteboardWriteOutcome {
         guard !text.isEmpty else { return .failed }
         let pasteboard = NSPasteboard.general
         guard pasteboard.changeCount == generation else { return .ownershipChanged }
@@ -41,7 +54,7 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
         // read or replay another application's payload as a recovery action.
         let item = NSPasteboardItem()
         guard item.setString(text, forType: .string) else { return .failed }
-        guard pasteboard.changeCount == generation else { return .ownershipChanged }
+        guard authorized(), !Task.isCancelled, pasteboard.changeCount == generation else { return .ownershipChanged }
         let claimed = pasteboard.clearContents()
         guard pasteboard.changeCount == claimed else { return .ownershipChanged }
         return pasteboard.writeObjects([item]) ? .copied : .failed

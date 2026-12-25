@@ -441,7 +441,13 @@ protocol UnicodeScalarEventPosting {
     func post(_ scalar: Unicode.Scalar) throws
 }
 
-struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
+/// Keep a short composed character in one event pair where supported.
+/// Scalar-only adapters retain their existing posting and failure semantics.
+private protocol ComposedCharacterPosting {
+    func postCharacter(_ text: String) throws
+}
+
+struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting, ComposedCharacterPosting {
     private let source: CGEventSource
 
     init() throws {
@@ -452,6 +458,10 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
     }
 
     func events(for scalar: Unicode.Scalar) throws -> [CGEvent] {
+        try events(forText: String(scalar))
+    }
+
+    private func events(forText text: String) throws -> [CGEvent] {
         guard let keyDown = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: 0, keyDown: false) else {
             throw CadenceError.eventSourceUnavailable
@@ -462,7 +472,7 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
         // keyboard command in the destination.
         keyDown.flags = []
         keyUp.flags = []
-        let units = Array(String(scalar).utf16)
+        let units = Array(text.utf16)
         units.withUnsafeBufferPointer { buffer in
             keyDown.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress!)
             keyUp.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress!)
@@ -471,8 +481,12 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
     }
 
     func post(_ scalar: Unicode.Scalar) throws {
+        try postCharacter(String(scalar))
+    }
+
+    func postCharacter(_ text: String) throws {
         try autoreleasepool {
-            for event in try events(for: scalar) {
+            for event in try events(forText: text) {
                 event.post(tap: .cghidEventTap)
             }
         }
@@ -516,6 +530,8 @@ final class TextInsertionService: TextInsertionServing {
                 // sequences, and still check between CR and LF.
                 let scalars = character.unicodeScalars
                 var startNewBatch = batchCount > 0 && scalars.count > batchLimit - batchCount
+                let clustered = scalars.count > 1 && !character.isNewline && String(character).utf16.count <= batchLimit
+                    ? poster as? any ComposedCharacterPosting : nil
                 for scalar in scalars {
                     if startNewBatch || batchCount == batchLimit || previousWasLineBreak {
                         await Task.yield()
@@ -530,6 +546,14 @@ final class TextInsertionService: TextInsertionServing {
                         startNewBatch = false
                     }
                     try Task.checkCancellation()
+                    if let clustered {
+                        try clustered.postCharacter(String(character))
+                        posted += scalars.count
+                        batchCount += scalars.count
+                        postedUTF16Count += String(character).utf16.count
+                        previousWasLineBreak = false
+                        break
+                    }
                     try poster.post(scalar)
                     posted += 1
                     batchCount += 1
