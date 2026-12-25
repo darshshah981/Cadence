@@ -1435,24 +1435,79 @@ enum ScribeRequestPolicy {
         }
     }
 
-    /// A tone or length edit has no authority to change Slack destinations,
-    /// reorder references or turn sample code into active message markup.
-    static func validateSlackPresentation(_ output: String, original: String) throws {
-        func references(in text: String) -> [Data] {
-            let raw = text as NSString
-            return slackReference.matches(in: text, range: NSRange(location: 0, length: raw.length)).map { hit in
-                var token = raw.substring(with: hit.range)
-                if hit.range(at: 1).location != NSNotFound {
-                    // Sentence punctuation is not part of a bare URL.
-                    while let last = token.last, ".,!?;:".contains(last) { token.removeLast() }
+    private struct SlackReference {
+        let value: String
+        let range: NSRange
+        var bytes: Data { Data(value.utf8) }
+        var isCode: Bool { value.first == "`" }
+    }
+
+    private static func slackReferences(in text: String) -> [SlackReference] {
+        let raw = text as NSString
+        return slackReference.matches(in: text, range: NSRange(location: 0, length: raw.length)).map { hit in
+            var token = raw.substring(with: hit.range)
+            if hit.range(at: 1).location != NSNotFound {
+                // Trim surrounding prose, preserving balanced URL path components.
+                while let last = token.last, ".,!?;:".contains(last) { token.removeLast() }
+                if token.last == ")", token.filter({ $0 == ")" }).count > token.filter({ $0 == "(" }).count {
+                    token.removeLast()
                 }
-                return Data(token.utf8)
             }
-        }
-        guard references(in: original) == references(in: output) else {
-            throw ScribeProviderError.invalidResult
+            return SlackReference(value: token, range: hit.range)
         }
     }
+
+    /// Active references can come from the accepted draft or the user's
+    /// current instruction. Code examples grant no notification authority.
+    /// Every occurrence consumes a separate source occurrence.
+    static func validateSlackOutput(
+        _ output: String, sources: [String], presentationOnly: Bool = false
+    ) throws {
+        try validateSlackBroadcasts(output, sources: sources)
+        let proposed = slackReferences(in: output)
+        let supplied = sources.map { slackReferences(in: $0) }
+        if presentationOnly, let original = supplied.first,
+           original.map(\.bytes) != proposed.map(\.bytes) {
+            throw ScribeProviderError.invalidResult
+        }
+        let active = proposed.filter { !$0.isCode }
+        guard !active.isEmpty else { return }
+        var available = [Data: Int]()
+        for references in supplied {
+            for reference in references where !reference.isCode { available[reference.bytes, default: 0] += 1 }
+        }
+        for reference in active {
+            let key = reference.bytes
+            guard let count = available[key], count > 0 else { throw ScribeProviderError.invalidResult }
+            available[key] = count - 1
+        }
+        guard let instruction = sources.last, let mentions = supplied.last else { return }
+        let raw = instruction as NSString
+        let activeKeys = Set(active.map(\.bytes))
+        var deniedEnd: Int?
+        for mention in mentions {
+            let start = mention.range.location
+            let length = min(160, start)
+            let lead = raw.substring(with: NSRange(location: start - length, length: length))
+            let continuesDenial = deniedEnd.map { previous in
+                guard start >= previous, start - previous <= 40 else { return false }
+                let gap = raw.substring(with: NSRange(location: previous, length: start - previous))
+                return gap.range(of: #"(?i)^\h*(?:,|,?\h*(?:and|or|nor|&))\h*$"#,
+                                 options: .regularExpression) != nil
+            } ?? false
+            guard continuesDenial || slackRemoval.firstMatch(in: lead, range: NSRange(lead.startIndex..., in: lead)) != nil else {
+                deniedEnd = nil
+                continue
+            }
+            deniedEnd = NSMaxRange(mention.range)
+            let key = mention.isCode ? Data(mention.value.dropFirst().dropLast().utf8) : mention.bytes
+            if activeKeys.contains(key) { throw ScribeProviderError.invalidResult }
+        }
+    }
+
+    private static let slackRemoval = try! NSRegularExpression(
+        pattern: #"(?i)\b(?:(?:do\h+not|don['’]t|never|avoid)\h+(?:ping(?:ing)?|tag(?:ging)?|mention(?:ing)?|notify(?:ing)?|include|including|use|using|link(?:ing)?\h+to)|remove|omit|delete|drop|without)\h+["'“‘\x60]?\h*$"#
+    )
 
     private static let slackCodePattern = #"\x60{3}[\s\S]*?\x60{3}|(?<!\x60)\x60[^\x60\r\n]+\x60(?!\x60)"#
     private static let slackCode = try! NSRegularExpression(pattern: slackCodePattern)
@@ -1503,10 +1558,9 @@ enum ScribeRequestPolicy {
                 guard audiences.contains(audience(token)) else { continue }
                 let length = min(160, match.range.location)
                 let prefix = raw.substring(with: NSRange(location: match.range.location - length, length: length))
-                if prefix.range(
-                    of: #"(?i)\b(?:(?:do\h+not|don['’]t|never|avoid)\h+(?:ping(?:ing)?|tag(?:ging)?|mention(?:ing)?|notify(?:ing)?|include|including|use|using)|remove|omit|delete|drop|without)\h+["'“‘\x60]?\h*$"#,
-                    options: .regularExpression
-                ) != nil { throw ScribeProviderError.invalidResult }
+                if slackRemoval.firstMatch(in: prefix, range: NSRange(prefix.startIndex..., in: prefix)) != nil {
+                    throw ScribeProviderError.invalidResult
+                }
             }
         }
     }

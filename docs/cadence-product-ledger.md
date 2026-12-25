@@ -225,3 +225,9 @@ Revision review compares numeric dates with their month, compound billing units,
 **020, 028, 089, 091–093, 108.** Only a quote immediately before a first-person verb was recognized. A later sentence in a quoted status report could become the writer’s assertion. A style edit also lost the coding-task guard once the initial writing instruction disappeared.
 
 A shared quotation reader identifies full spans, contractions, escaped marks, code delimiters and unclosed spans. Coding review distinguishes the speaker, quotation, condition or prohibition and the action’s UTF-8 bytes after whitespace normalization. Each supplied claim can justify one matching occurrence. The original task now gates revision output as well. Recipient restriction review removes full quoted ranges before identifying clauses. The source cases include multi-sentence reports, repeated verbs, changed files and follow-up edits. Exercise nested delimiters, legitimate first-person paraphrases and missed actions independently before acceptance.
+
+## Review 26
+
+**028, 089, 093, 157.** Broadcast checks covered the first Slack draft, while checks for other destinations only ran on certain style revisions. A model could add a user, change a link, duplicate a channel or use a mention previously confined to code.
+
+Every generated Slack draft and revision now consumes active references from the authorized input by exact UTF-8 bytes and count. A style change also preserves the ordered references including code. Removal instructions can cover a coordinated list. The earlier broadcast guard still checks both total and active occurrences. Explicit model edits can omit unrelated content. Check real formatting, legitimate omissions, notification rendering and stale focus independently. The new specifications have not run.

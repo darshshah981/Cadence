@@ -138,6 +138,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **020, 028, 089, 091–093, 108** — Coding claims retain their full quotation, speaker, condition or prohibition and exact action. Refinement checks the original task after removal of the coding-agent request frame. Review embedded quotes, contractions, repeated verbs, changed objects and legitimate status reports for false positives and omissions.
 
+- **028, 089, 093, 157** — Slack now checks active people, channels, links and markup against supplied occurrences on direct drafts and revisions. Style edits retain the reference order and code. Verify real Slack rendering across all three styles and operations, including explicit removal, focus restoration and retry.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

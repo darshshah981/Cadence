@@ -272,10 +272,9 @@ enum ScribeDraftRefinementPolicy {
         try ScribeRequestPolicy.validateBulletShape(output, directions: directions)
         let presentationOnly = RevisionFactGuard.applies(to: request.token.instruction.utterance)
         if isSlack {
-            try ScribeRequestPolicy.validateSlackBroadcasts(output, sources: [request.baseDraft, request.token.instruction.utterance])
-            if presentationOnly {
-                try ScribeRequestPolicy.validateSlackPresentation(output, original: request.baseDraft)
-            }
+            try ScribeRequestPolicy.validateSlackOutput(
+                output, sources: [request.baseDraft, request.token.instruction.utterance], presentationOnly: presentationOnly
+            )
         }
         // A literal can be byte-perfect while the message around it disappears.
         // Reject only near-bare-literal outputs from a substantive source; the

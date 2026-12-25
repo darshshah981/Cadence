@@ -2970,7 +2970,7 @@ final class ScribeCoordinator {
                     validatedText = try directReview.validate(result.text)
                 }
                 if isSlackTarget {
-                    try ScribeRequestPolicy.validateSlackBroadcasts(validatedText, sources: [request.spokenTranscript])
+                    try ScribeRequestPolicy.validateSlackOutput(validatedText, sources: [request.spokenTranscript])
                 }
                 let validatedResult = ScribeResult(
                     requestID: request.id,

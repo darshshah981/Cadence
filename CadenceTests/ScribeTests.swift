@@ -374,6 +374,30 @@ struct ScribeTests {
     }
 
     @Test
+    func slackDraftsCannotAddDestinationsOrPromoteCodeExamples() throws {
+        let original = "Ask @Mina in #release about https://example.org/v1 and `@ops`."
+        try ScribeRequestPolicy.validateSlackOutput(
+            "@Mina, can you share https://example.org/v1 in #release?", sources: [original]
+        )
+        for changed in ["@mina, can you share it?", "Try #release-2.", "See https://example.org/v2.",
+                        "Notify @ops.", "Notify @Mina and @Mina.", "Ping <@U123>."] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.validateSlackOutput(changed, sources: [original])
+            }
+        }
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try ScribeRequestPolicy.validateSlackOutput(
+                "Ask @Mina in #release.", sources: [original, "Remove @Mina and #release."]
+            )
+        }
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try ScribeRequestPolicy.validateSlackOutput(
+                "Use #release with @Mina.", sources: [original, "Shorter."], presentationOnly: true
+            )
+        }
+    }
+
+    @Test
     func codingClaimsKeepTheirWholeQuotationAndObject() throws {
         let report = "“In the morning I fixed the cache. Later, I pushed the change.”"
         let speech = "Ask Codex to review this status report: " + report
