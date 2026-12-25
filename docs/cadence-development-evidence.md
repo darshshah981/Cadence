@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `bdf1f2fe` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `914e501b` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -49,6 +49,8 @@ Development resumed on main at `1a60cbe4`. The candidate through `bdf1f2fe` has 
 | `45c43c19`, `72e7b952` | Retain a chosen inserted draft only after observed cursor progress. Prepare reviewed copy and history eligibility together and check fact expiry after retrieval. | Check successful and failed copy, missing ranges, a revised draft and facts expiring during a read. The updated coordinator scenario has not run. |
 | `99c1dc14`, `d1e21085`, `8ad434a5`, `bdf1f2fe` | Scope screen controls, picker observers, provider results and expiry to the current review. Retire on sleep or user switch. | Observe late callbacks after a second attempt, clock changes, permission revocation, actual picker and local provider behavior. No live screen capture or provider request was made. |
 | `e6197558` | [Reconcile the 18 Compose goals](compose-current-status.md) with source and prior evidence. Correct the screen adapter disclosure. | The current build, app entry points and released package have not been exercised. |
+| `471fe9a8`, `ea3d6c55` | Reject incomplete recording scans, isolate ID collisions, scope Keep to reviewed file metadata and restore reminders on demand. | Check an inaccessible folder, a missing reference with a duplicate ID, a replacement after Keep, an older dismissal and a changed file before Trash. |
+| `f35b368e`, `914e501b` | Bind Delete Note to the reviewed note and files. Require a known revision for replacement. Defer unfinished first saves and uncertain inventories. | Change notes during confirmation, swap audio, race a new file, interrupt staging and restore from backup. Check refusal and recovery with disposable files. |
 
 ### Document identity review
 

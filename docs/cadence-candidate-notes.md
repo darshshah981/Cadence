@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Unreleased source through bdf1f2fe.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 914e501b.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Reviewing private context
 
@@ -44,7 +44,11 @@ If the provider requests a wait, Cadence shows the delay. When it ends, you deci
 
 With experimental Meetings enabled, play a citation and use the slider or five-second controls to revisit a passage. The clip can include nearby speech. When Cadence retains two transcript versions, expand the comparison to review the wording and speaker labels before choosing which version to keep.
 
-Recovery shows the filename, size and modification date for an unattached recording when available. Keep it in place or confirm Move to Trash. Older versions may ignore the new markers for a deliberately kept draft or an unknown recording source. Back up the meeting library before rolling back.
+Recovery shows the filename, size and modification date for an unattached recording when available. Choose Keep to dismiss a reminder or Review kept recordings to bring reminders back. Earlier dismissals may appear again because older versions saved only the recording ID. A changed file needs a new review. If two files share an ID, dismissal lasts only for this session.
+
+Move to Trash applies only to confirmed unattached audio. Delete Note permanently removes the note and eligible recordings. If the note changes during confirmation, review it again. A recording whose identity or ownership is uncertain stays on disk.
+
+Older versions may ignore the new markers for a deliberately kept draft or an unknown recording source. Back up the meeting library before rolling back.
 
 ## What changes for writers
 

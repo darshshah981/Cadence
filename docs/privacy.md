@@ -16,6 +16,10 @@ When a live draft is retained for comparison, its text and speaker labels remain
 
 If the recording folder cannot be listed, recovery leaves the notes unchanged. A file that is present but unreadable stays linked. For an unattached recording, Move to Trash requires confirmation and a fresh check of file details and note ownership. A trashed file can remain on the Mac until Trash is emptied. Deleting a meeting note uses a separate removal path without this Trash guarantee.
 
+Keep stores the validated UUID-based filename, volume and file numbers, byte count and modification time in local preferences. This reminder contains no speech, title or transcript. Review kept recordings clears those reminders. A complete scan also drops unmatched reminders. Cadence leaves older ID-only preferences in place for rollback and asks for a fresh review. Conflicting IDs and unavailable file details allow dismissal only until the next launch.
+
+A first save stages the note beside its destination. An interruption can leave a hidden `.pending` file containing the note. Cadence preserves it and pauses audio recovery pending review. Preserve the entire library, including hidden files, when backing it up. File checks and removal are separate operations. Another process can still change a file between them.
+
 ## Meeting search and Calendar
 
 Meeting search runs locally over the selected note or the available notebook. It creates no persistent search index. Reports and copied excerpts can contain names, notes and speech. A copied or exported file is outside Cadence’s retention controls.

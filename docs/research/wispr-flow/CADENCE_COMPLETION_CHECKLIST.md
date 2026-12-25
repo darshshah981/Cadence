@@ -198,6 +198,14 @@ The [roadmap review](../../compose-current-status.md) covers all 18 original Com
 - Sections 6 and 9 — Cancel an approval, delay picker callbacks and provider responses, then begin a second review of the same request. Check that only the visible review can authorize reading, drafting or copying. Include clock rollback, sleep and user switching.
 - Section 8 — Inspect the visible source and draft at the two-minute source limit and three-minute consent limit. Include VoiceOver, Back and a changed draft during the permission prompt. These checks await authorization.
 
+### Meeting recovery and deletion
+
+GitHub `main` reached [283f5a63](https://github.com/darshshah981/Cadence/commit/283f5a63872643772d6aeefe5155839f45d40508) with all eight follow-up commits and the roadmap count above. The next source changes leave the open count unchanged.
+
+- Section 7 — `471fe9a8` and `ea3d6c55` distinguish a failed scan from an empty folder, isolate duplicate IDs and let people restore file-specific Keep reminders. With authorization, check inaccessible folders, old dismissals, file replacement, conflicting IDs across launches and recovery after access returns.
+- Sections 1 and 9 — `f35b368e` and `914e501b` bind deletion to the reviewed note and recordings and protect previously unseen note files. Check interrupted first saves, competing changes, shared recordings and backup restoration. A leftover hidden `.pending` note pauses recovery. Filesystem checks cannot exclude every concurrent change.
+- Section 8 — Check keyboard and VoiceOver use of Review kept recordings, session-only dismissal and permanent deletion. Confirm the difference between Trash and permanent removal is clear. All runtime and release checks remain open.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
