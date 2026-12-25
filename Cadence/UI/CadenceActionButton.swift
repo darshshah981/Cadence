@@ -95,6 +95,10 @@ struct CadenceActionButtonStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cadenceAccessibility) private var accessibility
+
+    private var highContrast: Bool { contrast == .increased || accessibility.increasedContrast }
+    private var reduceButtonMotion: Bool { reduceMotion || accessibility.reduceMotion }
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
@@ -108,16 +112,16 @@ struct CadenceActionButtonStyle: ButtonStyle {
                 in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
             )
             .overlay {
-                if showsBorder || contrast == .increased {
+                if showsBorder || highContrast {
                     RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .stroke(contrast == .increased ? Color.primary : borderColor, lineWidth: contrast == .increased ? 2 : 1)
+                        .stroke(highContrast ? Color.primary : borderColor, lineWidth: highContrast ? 2 : 1)
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .opacity(isEnabled ? 1 : (contrast == .increased ? 0.72 : 0.45))
-            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
+            .opacity(isEnabled ? 1 : (highContrast ? 0.72 : 0.45))
+            .scaleEffect(configuration.isPressed && !reduceButtonMotion ? 0.985 : 1)
             .animation(
-                FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceMotion),
+                FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceButtonMotion),
                 value: configuration.isPressed
             )
     }

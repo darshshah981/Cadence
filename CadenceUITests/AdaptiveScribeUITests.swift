@@ -101,7 +101,10 @@ final class AdaptiveScribeUITests: XCTestCase {
         let initialToggleValue = String(describing: adaptationToggle.value!)
         adaptationToggle.click()
         XCTAssertNotEqual(String(describing: adaptationToggle.value!), initialToggleValue)
-        XCTAssertTrue(app.buttons["settings-add-application"].exists)
+        let add = app.buttons["settings-add-application"]
+        scrollToExistence(add, in: app)
+        XCTAssertTrue(add.isHittable)
+        attachScreenshot(app: app, name: "scribe-app-profiles")
         // The settings fixture starts with an active local provider.
         // Replacement belongs in Manage. The setup fixture separately
         // exercises a library with no provider selected.
@@ -115,7 +118,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         XCTAssertTrue(replace.isHittable)
         XCTAssertEqual(replace.label, "Replace")
 
-        attachScreenshot(app: app, name: "scribe-app-profiles")
+        attachScreenshot(app: app, name: "scribe-provider-manage")
     }
 
     @MainActor
@@ -124,8 +127,9 @@ final class AdaptiveScribeUITests: XCTestCase {
         app.launchArguments = [
             "--scribe-fixture", "slackReview",
             "--scribe-fixture-width", "520",
-            "-NSReduceMotion", "YES",
-            "-NSIncreaseContrast", "YES"
+            "--scribe-fixture-appearance", "light",
+            "--scribe-fixture-reduce-motion",
+            "--scribe-fixture-increased-contrast"
         ]
         app.launch()
 
@@ -146,7 +150,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Copy unpolished"].exists)
         XCTAssertTrue(app.buttons["Discard draft"].exists)
         XCTAssertTrue(app.descendants(matching: .any)["scribe-exact-literal-summary"].exists)
-        attachScreenshot(element: app.dialogs.firstMatch, name: "slack-review-520")
+        attachScreenshot(element: app.dialogs.firstMatch, name: "slack-review-520", dark: false)
     }
 
     @MainActor
@@ -155,8 +159,8 @@ final class AdaptiveScribeUITests: XCTestCase {
         app.launchArguments = [
             "--scribe-fixture", "insertionRecovery",
             "--scribe-fixture-width", "720",
-            "-AppleInterfaceStyle", "Dark",
-            "-NSReduceTransparency", "YES"
+            "--scribe-fixture-appearance", "dark",
+            "--scribe-fixture-reduce-transparency"
         ]
         app.launch()
 
@@ -171,7 +175,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         let cues = app.descendants(matching: .any).matching(identifier: "scribe-environment-cue")
         XCTAssertEqual(cues.count, 1)
         XCTAssertEqual(cues.firstMatch.value as? String, "Claude · Coding")
-        attachScreenshot(element: app.dialogs.firstMatch, name: "insertion-recovery-720-dark")
+        attachScreenshot(element: app.dialogs.firstMatch, name: "insertion-recovery-720-dark", dark: true)
     }
 
     @MainActor
@@ -779,9 +783,31 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
-    private func attachScreenshot(element: XCUIElement, name: String) {
+    private func attachScreenshot(element: XCUIElement, name: String, dark: Bool) {
         XCTAssertTrue(element.waitForExistence(timeout: 3))
-        let attachment = XCTAttachment(screenshot: element.screenshot())
+        let capture = element.screenshot()
+        // A launch argument alone cannot prove AppKit rendered that appearance.
+        // Sample only the synthetic panel, away from its rounded transparent edge.
+        guard let bitmap = NSBitmapImageRep(data: capture.pngRepresentation),
+              bitmap.pixelsWide > 100, bitmap.pixelsHigh > 100 else {
+            XCTFail("Could not inspect the fixture panel")
+            return
+        }
+        var lightSamples = 0
+        var darkSamples = 0
+        for x in 1...48 {
+            for y in 1...48 {
+                guard let color = bitmap.colorAt(
+                    x: x * bitmap.pixelsWide / 49, y: y * bitmap.pixelsHigh / 49
+                )?.usingColorSpace(.sRGB), color.alphaComponent > 0.95 else { continue }
+                let intensity = (color.redComponent + color.greenComponent + color.blueComponent) / 3
+                if intensity < 0.35 { darkSamples += 1 }
+                if intensity > 0.75 { lightSamples += 1 }
+            }
+        }
+        XCTAssertGreaterThan(dark ? darkSamples : lightSamples, 48 * 48 * 2 / 3, "Unexpected panel appearance")
+        XCTAssertGreaterThan(dark ? lightSamples : darkSamples, 10, "Missing contrasting foreground")
+        let attachment = XCTAttachment(screenshot: capture)
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)

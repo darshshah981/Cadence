@@ -1,8 +1,35 @@
 import Foundation
+import SwiftUI
 import Testing
 @testable import Cadence
 
 struct CadenceControlSemanticsTests {
+    @MainActor @Test
+    func captionsAndStatusTextRemainLegibleInBothAppearances() {
+        let text = [FlowTheme.textPrimary, FlowTheme.textSecondary, FlowTheme.textTertiary,
+                    FlowTheme.placeholder, FlowTheme.success, FlowTheme.error]
+        let surfaces = [FlowTheme.background, FlowTheme.elevated, FlowTheme.subtle,
+                        FlowTheme.accentSubtle, FlowTheme.successSubtle, FlowTheme.errorSubtle]
+        for scheme in [ColorScheme.light, .dark] {
+            var environment = EnvironmentValues()
+            environment.colorScheme = scheme
+            func luminance(_ color: Color) -> Double {
+                let value = color.resolve(in: environment)
+                return 0.2126 * Double(value.linearRed) + 0.7152 * Double(value.linearGreen)
+                    + 0.0722 * Double(value.linearBlue)
+            }
+            let panel = luminance(FlowTheme.elevated)
+            #expect(scheme == .dark ? panel < 0.1 : panel > 0.9)
+            for foreground in text {
+                for surface in surfaces {
+                    let (a, b) = (luminance(foreground), luminance(surface))
+                    let contrast = (max(a, b) + 0.05) / (min(a, b) + 0.05)
+                    #expect(contrast >= 4.5, "Insufficient caption contrast in \(scheme) with \(foreground) on \(surface)")
+                }
+            }
+        }
+    }
+
     @Test
     func actionDescriptorsHaveStableIdentityAndSafeKeyboardRoles() {
         let result = ScribeResult(requestID: UUID(), text: "Selectable draft")

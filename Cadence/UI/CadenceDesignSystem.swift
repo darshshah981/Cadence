@@ -8,18 +8,20 @@ enum FlowTheme {
     static let borderStrong = Color(dynamicLight: 0xC4C0B6, dark: 0x545048)
     static let textPrimary = Color(dynamicLight: 0x1B1B19, dark: 0xEDEAE0)
     static let brandText = Color(dynamicLight: 0x1B1B19, dark: 0xFFFFFF)
-    static let textSecondary = Color(dynamicLight: 0x6B6B66, dark: 0x9A968A)
-    static let textTertiary = Color(dynamicLight: 0xA8A8A0, dark: 0x5D5A52)
-    static let placeholder = Color(dynamicLight: 0xA8A8A0, dark: 0x5D5A52)
+    // Small captions carry meaningful status, timestamps and privacy details.
+    // Keep the quietest text legible even on tinted cards in either appearance.
+    static let textSecondary = Color(dynamicLight: 0x565650, dark: 0xB1AEA0)
+    static let textTertiary = Color(dynamicLight: 0x65655E, dark: 0x9F9B8F)
+    static let placeholder = textTertiary
     static let accent = Color(dynamicLight: 0x1B1B19, dark: 0xEDEAE0)
     static let accentPressed = Color(dynamicLight: 0x3D3D39, dark: 0xFFFFFF)
     static let accentSubtle = Color(dynamicLight: 0xEFEBE1, dark: 0x2E2E28)
     static let accentBorder = Color(dynamicLight: 0xD6D4CB, dark: 0x5D5A52)
-    static let success = Color(dynamicLight: 0x4F7A5B, dark: 0x7DA088)
+    static let success = Color(dynamicLight: 0x426B4E, dark: 0x86AB92)
     static let successSubtle = Color(dynamicLight: 0xE0EAE0, dark: 0x243328)
-    static let teal = Color(dynamicLight: 0x4F7A5B, dark: 0x7DA088)
+    static let teal = success
     static let tealSubtle = Color(dynamicLight: 0xE0EAE0, dark: 0x243328)
-    static let error = Color(dynamicLight: 0xB84A3A, dark: 0xD17563)
+    static let error = Color(dynamicLight: 0xA53F31, dark: 0xDE8571)
     static let errorSubtle = Color(dynamicLight: 0xF5E3DE, dark: 0x33201C)
 }
 

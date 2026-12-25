@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**103 of 254 checked. 151 remain open.** Of the original 169, 18 now have direct evidence for the stated criterion.
+**105 of 254 checked. 149 remain open.** Of the original 169, 20 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 79 | 24 | 0 | **103** |
-| Evidence, review and release | 4 | 23 | 21 | **48** |
-| **Total** | 83 | 47 | 21 | **151** |
+| Evidence, review and release | 3 | 22 | 21 | **46** |
+| **Total** | 82 | 46 | 21 | **149** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -183,6 +183,10 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **034** — A new independent clone recovered the clean local candidate, the 46 follow-up commits and the evidence documents. Remote publication remains separate.
 
 - **040, 041, 125, 151** — Both universal builds passed at 26db9399. All 22 interface and 60 Python checks passed. Three Vision calls timed out in the extended native run and passed in isolation. Inspecting the actual screenshots exposed appearance and capture gaps.
+
+- **041, 151** — At 26db9399 the extended rerun passed with one separately exercised editor case. Signed launch, all 22 interface cases, system audio and the contract script passed. Retain the earlier Vision timeouts and the visual inspection gaps.
+
+- **041, 121–125, 151** — Verified the requested rendered light and dark appearance on the sampled review panels, scrolled the app profiles pane, checked 72 palette pairs and passed seven keyboard cases. The Debug service host avoids production listeners and eager model loading. Full interface and accessibility coverage remains open.
 
 ## Astra handoff
 
@@ -406,7 +410,7 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 - [ ] <a name="task-038"></a>**[038 · Partially implemented](../../cadence-source-audit.md#item-038)** · product — Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
 - [x] <a name="task-039"></a>**[039 · Verified](../../cadence-verification.md#item-039)** · evidence — Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
 - [x] <a name="task-040"></a>**[040 · Verified](../../cadence-verification.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
-- [ ] <a name="task-041"></a>**[041 · Partially implemented](../../cadence-source-audit.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
+- [x] <a name="task-041"></a>**[041 · Verified](../../cadence-verification.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
 - [ ] <a name="task-042"></a>**[042 · Partially implemented](../../cadence-source-audit.md#item-042)** · evidence — Review the integrated changes on `main`, disclose failures and exclusions, and attach sanitized evidence.
 - [ ] <a name="task-043"></a>**[043 · Partially implemented](../../cadence-source-audit.md#item-043)** · evidence — Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.
 
@@ -571,7 +575,7 @@ These are plans for the open targets above. No current measurements are availabl
 The repository requires these before declaring the corresponding public release ready. They involve a dedicated test environment, live providers or explicit distribution authority. They are not instructions to run those actions now.
 
 - [ ] <a name="task-150"></a>**[150 · Not started](../../cadence-source-audit.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
-- [ ] <a name="task-151"></a>**[151 · Implemented but unverified](../../cadence-source-audit.md#item-151)** · evidence — Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
+- [x] <a name="task-151"></a>**[151 · Verified](../../cadence-verification.md#item-151)** · evidence — Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
 - [ ] <a name="task-152"></a>**[152 · Not started](../../cadence-source-audit.md#item-152)** · evidence — Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
 - [ ] <a name="task-153"></a>**[153 · Not started](../../cadence-source-audit.md#item-153)** · evidence — Validate approved live OpenAI Direct and OpenRouter routes using synthetic material. Record recipient/model policy dates and verify the selected data-retention route.
 - [ ] <a name="task-154"></a>**[154 · Not started](../../cadence-source-audit.md#item-154)** · evidence — If DeepSeek remains packaged, run 24 prompts three times. Across all 72 drafts require critical facts and boundaries preserved, zero unsafe or unusable drafts, at least 80% ready unchanged and at least 95% ready with at most a light edit, overall and per environment.

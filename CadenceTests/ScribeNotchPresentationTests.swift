@@ -712,6 +712,16 @@ struct ScribeNotchKeyboardInteractionTests {
         let previousForegroundApplication = NSWorkspace.shared.frontmostApplication
         let previousKeyWindow = application.keyWindow
         let existingWindows = Set(application.windows.map(ObjectIdentifier.init))
+        // The service host deliberately launches without the production app
+        // delegate. Only this keyboard case needs an activatable app and must
+        // restore the prior policy after relinquishing its temporary windows.
+        let priorPolicy = application.activationPolicy()
+        if priorPolicy != .regular {
+            try #require(application.setActivationPolicy(.regular))
+        }
+        defer {
+            if priorPolicy != .regular { _ = application.setActivationPolicy(priorPolicy) }
+        }
         let controller = ScribeNotchWindowController(
             outsideClickMonitor: FakeScribeOutsideClickMonitor(),
             reviewKeyboardMonitor: FakeScribeReviewKeyboardMonitor()
@@ -746,12 +756,26 @@ struct ScribeNotchKeyboardInteractionTests {
         // This simulates explicit user focus, not recovery auto-activation.
         // A nonactivating recovery panel cannot bring the test host forward.
         // Establish ordinary window focus before transferring it to the panel.
-        otherWindow.makeKeyAndOrderFront(nil)
+        let ordinaryController = NSWindowController(window: otherWindow)
+        defer { withExtendedLifetime(ordinaryController) {} }
+        if application.isHidden { application.unhide(nil) }
         application.activate()
+        ordinaryController.showWindow(nil)
+        otherWindow.makeKeyAndOrderFront(nil)
+        otherWindow.orderFrontRegardless()
+        await Task.yield()
+        // AppKit publishes a policy change and its first window asynchronously.
+        // Wait for the window to be visible before asking AX for foreground.
+        let visibilityDeadline = ContinuousClock.now + .seconds(1)
+        while !otherWindow.isVisible && ContinuousClock.now < visibilityDeadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        try #require(otherWindow.isVisible)
+        var activation: AXError?
         if !application.isActive {
             // Xcode can launch a hosted bundle without a foreground event.
             // Request focus only for this process, never for another editor.
-            _ = AXUIElementSetAttributeValue(
+            activation = AXUIElementSetAttributeValue(
                 AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier),
                 kAXFrontmostAttribute as CFString, kCFBooleanTrue
             )
@@ -760,7 +784,7 @@ struct ScribeNotchKeyboardInteractionTests {
         while !application.isActive && ContinuousClock.now < activationDeadline {
             try await Task.sleep(for: .milliseconds(10))
         }
-        try #require(application.isActive)
+        try #require(application.isActive, "AX \(activation?.rawValue ?? 0), policy \(application.activationPolicy().rawValue), hidden \(application.isHidden), workspace current \(NSWorkspace.shared.frontmostApplication == NSRunningApplication.current)")
         await waitForKeyWindow(otherWindow)
         try #require(otherWindow.isKeyWindow)
         panel.makeKeyAndOrderFront(nil)

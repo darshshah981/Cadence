@@ -1114,7 +1114,13 @@ final class AppModel: ObservableObject {
             )
             await refreshPermissions()
             await applyTranscriptionConfiguration(prewarm: false)
+            #if DEBUG
+            // A settings or review fixture neither records nor needs a speech
+            // model. Avoid a fresh Core ML load on every synthetic app launch.
+            if !ScribeLaunchFixtures.usesIsolatedRuntimeStorage { await warmBackend() }
+            #else
             await warmBackend()
+            #endif
             if featureFlags.granolaEnabled {
                 await refreshTodayTomorrowCalendarEvents()
             }
@@ -7140,6 +7146,9 @@ final class AppModel: ObservableObject {
     }
 
     private static func loadAppearancePreference(defaults: UserDefaults) -> AppearancePreference {
+        #if DEBUG
+        if let requested = ScribeLaunchFixtures.appearance { return requested }
+        #endif
         if let rawValue = defaults.string(forKey: PreferenceKey.appearancePreference),
            let preference = AppearancePreference(rawValue: rawValue) {
             return preference

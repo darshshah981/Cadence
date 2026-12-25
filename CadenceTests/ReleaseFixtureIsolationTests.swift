@@ -20,6 +20,13 @@ struct ReleaseFixtureIsolationTests {
     }
 
     #if DEBUG
+    @MainActor @Test
+    func nativeHostDoesNotStartTheProductionWindowAndListeners() {
+        #expect(ScribeLaunchFixtures.usesServiceTestHost)
+        #expect(ScribeLaunchFixtures.current == nil)
+        #expect(AppDelegate.openMainWindow == nil)
+    }
+
     @Test
     func hostedFixturesIsolateCredentialEnumerationAndRefuseProviderTraffic() async throws {
         try #require(ScribeLaunchFixtures.usesIsolatedRuntimeStorage)

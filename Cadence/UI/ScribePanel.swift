@@ -274,7 +274,7 @@ struct ScribePanelView: View {
                 }
             }
             Spacer()
-            CadenceActionButton(title: "Close", role: .icon, accessibilityIdentifier: "scribe-close") {
+            CadenceActionButton(title: "Close", role: .secondary, accessibilityIdentifier: "scribe-close") {
                 requestClose()
             }
             .accessibilityLabel("Cancel Compose")

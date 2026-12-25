@@ -42,8 +42,11 @@ enum ScribeLaunchFixtures {
         current == .setup
     }
 
-    static var usesIsolatedRuntimeStorage: Bool {
-        current != nil || NSClassFromString("XCTestCase") != nil
+    static var usesIsolatedRuntimeStorage: Bool { current != nil || usesServiceTestHost }
+
+    static var usesServiceTestHost: Bool {
+        guard current == nil else { return false }
+        return NSClassFromString("XCTestCase") != nil
             || ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] != nil
             || ProcessInfo.processInfo.environment["XCTestBundlePath"] != nil
     }
@@ -76,6 +79,13 @@ enum ScribeLaunchFixtures {
             .init(revision: 1, configurations: [], activeConfigurationID: nil)
         )
         try AdaptiveScribeMigrationMarkerStore(defaults: defaults).markComplete(.providerLibrary)
+    }
+
+    static var appearance: AppearancePreference? {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard current != nil, let index = arguments.firstIndex(of: "--scribe-fixture-appearance"),
+              arguments.indices.contains(index + 1) else { return nil }
+        return AppearancePreference(rawValue: arguments[index + 1])
     }
 
     static var panelWidth: CGFloat? {

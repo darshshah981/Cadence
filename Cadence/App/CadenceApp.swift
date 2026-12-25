@@ -2,6 +2,28 @@ import AppKit
 import SwiftUI
 
 @main
+enum CadenceApplicationEntry {
+    @MainActor
+    static func main() {
+        #if DEBUG
+        if ScribeLaunchFixtures.usesServiceTestHost {
+            CadenceServiceTestHost.main()
+            return
+        }
+        #endif
+        CadenceApp.main()
+    }
+}
+
+#if DEBUG
+/// Swift Testing still needs a real AppKit run loop. Service tests create
+/// their own windows and audio pipelines only when a case explicitly needs
+/// them. Starting AppModel here also starts global listeners and model loading.
+private struct CadenceServiceTestHost: App {
+    var body: some Scene { Settings { EmptyView() } }
+}
+#endif
+
 struct CadenceApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     private let rootModel: AppModel

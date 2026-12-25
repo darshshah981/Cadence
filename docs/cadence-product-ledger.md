@@ -449,3 +449,9 @@ Added opt-in signing for the host and TextEdit probes. A dry signing rehearsal c
 **034, 040, 041, 099, 125, 151.** A fresh clone and the matched builds established a reproducible development revision. The first extended run found three Vision timeouts, and the interface assertions missed a light panel labeled dark.
 
 Recorded the complete counts, unsigned Release identity, signed Debug audio, isolated Vision replay and saved-fact export boundaries. The three timeouts and screenshot findings stay visible while the follow-up work runs.
+
+## Review 63
+
+**041, 068, 121–125, 151.** A capture labeled dark was actually light, a text-only action used icon spacing, and the ordinary test host prewarmed speech and registered global listeners. Removing the production startup path exposed a focus prerequisite in a keyboard case.
+
+Checked the rendered theme, corrected contrast and action padding, isolated service startup and explicitly scoped the temporary keyboard window. Three signed appearance checks, the palette check and all seven keyboard cases passed. The verification record retains both the earlier timeouts and the remaining accessibility work.
