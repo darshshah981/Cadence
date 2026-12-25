@@ -325,8 +325,11 @@ none authorizes cloud transmission. Changing local draft use preserves saved
 session facts but invalidates any in-flight memory-backed draft.
 
 A separate default-off switch can remember a reviewed local Compose draft
-after a successful Copy or confirmed Insert in the same verified saved TextEdit
-document. It does not record an unconfirmed insertion, a discarded draft, a
+after a successful Copy in the same verified saved TextEdit document. After
+Insert, remembering the draft additionally requires **Require original cursor**
+and observed progress to the expected final position. Without that evidence,
+ordinary insertion can still proceed under the existing settings. Cadence
+does not read the destination text to establish receipt. It excludes a discarded draft, a
 selected-text rewrite, or a draft made using memory facts. Copy and Insert do
 not prove that a message was delivered or that its claims are true. These
 records remain labeled as chosen drafts, appear only when the user asks to
@@ -500,9 +503,25 @@ data category, send text to a cloud provider, or add cross-session memory.
 
 ### Roadmap context and memory boundaries
 
-The source tree includes screenshot/OCR adapters, conversation identity, scoped
-session-memory and encrypted-memory services. The screen-capture adapter is
-unregistered and denies access by default. OCR verification uses synthetic images.
+The screen preview is off by default. With the context preview enabled on
+macOS 15.2 or later, eligible local Compose reviews can offer **Use screen**
+in the notch. **Choose window** requests Screen Recording access if needed
+and opens the system picker for the original window. Cadence uses local
+optical character recognition to read visible text. The window may contain
+private material beyond the message you want to answer.
+
+Inspect the recognized text before choosing **Use text for draft**. This
+second approval allows the local Apple Intelligence route to receive the
+recognized lines, spoken request and protected literals. The screenshot
+stays out of the writing request. The result is copy-only. This path adds
+no screenshot, source or draft to History or memory. A copied draft remains
+on the system clipboard independently of the review.
+
+The review has a three-minute consent limit and a two-minute source limit
+from capture, whichever comes first. Screen sleep, Mac sleep, user switching
+or a changed Compose revision retires the preview. Scheduling can delay
+visible dismissal. Closing the review cannot recall work already dispatched.
+
 Session facts have a separate, default-off voice retention flow for verified
 saved TextEdit documents and last only for the current app session.
 

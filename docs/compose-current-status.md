@@ -6,14 +6,30 @@ For work on main, see the [source capability matrix](cadence-capabilities.md), [
 
 Use `main` for ongoing work. The historical roadmap below predates these changes. The [capability inventory](cadence-capabilities.md) lists requirements and defaults. The [development evidence](cadence-development-evidence.md) separates implementation from observed results.
 
-| Roadmap | Current entry point | Remaining gap |
+### Roadmap reconciliation through `bdf1f2fe`
+
+The [original U1–U18 roadmap](plans/2026-09-22-0042-feat-compose-feature-roadmap-plan.md) describes goals. The following inventory distinguishes code reached from the app, development tools and missing entry points. The current candidate has no runtime results. Existing installations can retain earlier overrides. See [feature resolution](../Cadence/Models/CadenceFeatureFlags.swift), [Settings](../Cadence/UI/SettingsView.swift), [menu actions](../Cadence/App/CadenceApp.swift) and [application wiring](../Cadence/App/AppModel.swift).
+
+| Goal | Reachable path in source | Evidence boundary or gap |
 | --- | --- | --- |
-| U1–U4 | Choose a writing provider in Compose settings or start a local words-only recording from the menu. | No fresh independent comparison establishes a better default. Llama remains experimental. |
-| U5–U6 | Review before insertion. History offers clipboard and interrupted-delivery recovery. | The later desktop run passed 13 of 18. Partial TextEdit delivery and end-to-end timing remain open. |
-| U7 | Review, compare, edit and undo eligible draft versions. Voice refinement requires a supported local route. | No general cloud voice-refinement entry point. |
-| U8–U12 | Opt-in TextEdit selection, saved-document identity and a gated screen review flow support limited context. | No general browser or chat-thread identity, automatic conversation retrieval or cloud screen route. |
-| U13–U15 | Use saved-memory commands in the original TextEdit document. Select a project style for one recording. Retry opening a previously approved store in Compose settings. | A project style does not share document facts. Signed restart, recovery and provider adherence still need evidence. |
-| U16–U18 | Menu controls, History recovery, Privacy removal during rollback and a separate pending release image are implemented in source. | Full accessibility, app compatibility, packaging rehearsal, signing and distribution approval remain open. |
+| U1 · Scorecard | Developer evaluation and request exports. No in-app quality score. | The older OpenAI reserve below included two prepared notes. It cannot rank current models or prompts. |
+| U2 · Writing directions | Ordinary Compose uses the [request policy](../Cadence/Services/ScribeRequestPolicy.swift). Some supported instructions yield a prepared local draft. | The route has to be observed per request. A prepared draft says nothing about model performance. |
+| U3 · Meaning | Direct drafts check recognized corrections and protected literals. Local fact review flags possible changes in certainty. | These checks cannot establish semantic equivalence. The [forced second attempt](../tools/ComposeDocumentMemoryProbe/README.md) was declined. |
+| U4 · Provider fit | Compose settings offer provider setup. The status menu offers words-only recording. | [Provider support](compose-provider-capability-matrix.md) varies by task. No supported Llama switch or measured new default. |
+| U5 · Insertion | Review → Insert or Copy. History offers recovery after uncertain dictation. | The [later desktop run](../tools/ComposeHeadless/README.md) passed 13 of 18. The earlier 18 of 18 below and one Muse result cannot close those failures or the separate partial TextEdit write. |
+| U6 · Response | Recording indicators, level updates and local timing diagnostics. | A UI update timestamp cannot establish the physical frame or end-to-end latency. |
+| U7 · Revision | Local voice Refine, version comparison, Undo and manual edits on eligible drafts. | No cloud voice refinement. A retained version can be restored only within its review session. |
+| U8 · Access | Context rollout defaults off. Separate settings or one-action approvals govern each source. | Rollout alone grants no content access. No general background context collector. |
+| U9 · Selection | Compose settings → Selected text preview. [Selection controller](../Cadence/Services/ComposeSelectedTextContextController.swift) compiles an explicit local rewrite. | No general nearby-text setting or automatic clipboard import for this path. |
+| U10 · Screen | Eligible local notch review → Use screen → Choose window → Use text for draft. macOS 15.2+ and context rollout required. Copy only. | The [system adapter](../Cadence/Services/SystemComposeScreenCaptureAdapter.swift) is wired. The older unsupported entry in the [surface record](compose-surface-capabilities.md) describes a prior checkpoint. No equivalent panel button, cloud route or current live picker evidence. |
+| U11 · Identity | Saved TextEdit document and pinned editor through the [identity adapter](../Cadence/Services/ScribeTextEditDocumentIdentityAdapter.swift). | No general browser, chat thread or project identity from titles or app names. |
+| U12 · Grounding | Explicit selected rewrite and approved screen text reach local generation. | The [compiler](../Cadence/Services/ComposeContextCompiler.swift) also models a distinct incoming source and reply field. No general user-facing two-field conversation picker. |
+| U13 · Session memory | Context, memory and adapters must all be enabled. Compose settings provide separate TextEdit retention and use controls. | Chosen drafts require successful Copy or observed cursor progress after Insert. They cannot serve as facts for generation. |
+| U14 · Saved facts | U13 rollout gates plus persistent memory. Enable retention, confirm proposals and separately allow local drafting. | No cross-document sharing. Encrypted store and identity probes leave signed restart and isolation open. |
+| U15 · Preferences | My writing defaults, app guidance and explicit one-recording project styles. | A style choice grants no project memory. No automatic cross-project learning. |
+| U16 · Controls | Notch and panel review, History, source exclusions and rollback removal controls in Privacy. | Screen review is notch-specific. Keyboard, VoiceOver and small-window behavior need live inspection. |
+| U17 · App support | Generic typing and optional style recognition across [editor surfaces](cadence-capabilities.md#editor-delivery). | Style recognition cannot authorize reading conversations. Signed Claude Code recognition and Slack workflows remain open. |
+| U18 · Release | [Release checklist](release-checklist.md), packaging safeguards and [rollback notes](cadence-session-ownership.md). | No current build, signed installation, notarization or distribution approval. |
 
 ## October 2, 2026 consolidation baseline
 
