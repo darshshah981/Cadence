@@ -54,6 +54,8 @@ The linked audit preserves the original classifications at `8d0272f4`. See the [
 
 - **027, 038, 051, 062, 064–067, 070, 072, 108** — Compose no longer reactivates a process-only destination from review. A pinned fallback field must survive activation and a scheduling turn. Polished, original, unsent and screen copies renew their own request, version or phase and compare exact UTF-8 before replacing the clipboard. A changed owner stops copying. Desktop failures, external writer races and exact text remain unverified.
 
+- **020, 028, 048, 089, 091–093, 157, 158** — Coding status checks distinguish I from we and quoted from conditional claims. Tentative updates reject contradictory status and separated clauses. Counted lists skip fenced examples. Generated Slack drafts and voice edits reject extra channel-wide notifications. Automatic Claude matching rejects unbounded or free-form identifiers and still has no certified signature. Mixed claims, false rejections, the prior refusal and signed-app behavior remain open.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -6,7 +6,11 @@ extension TargetRecognitionSignature {
     func matchesCertifiedEditor(in signatures: [Self]) -> Bool {
         guard role == "AXTextArea" || role == "AXTextField",
               subrole != "AXSecureTextField", !identifierAncestry.isEmpty,
-              identifierAncestry.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+              identifierAncestry.count <= 6,
+              identifierAncestry.allSatisfy({
+                  $0.utf8.count <= 128 && $0.range(of: #"\A[A-Za-z_][A-Za-z0-9_.:-]*\z"#,
+                                                  options: .regularExpression) != nil
+              })
         else { return false }
         return signatures.filter { $0 == self }.count == 1
     }

@@ -2287,6 +2287,9 @@ final class ScribeCoordinator {
     private func acceptRevision(_ output: String, request: ScribeDraftRefinementRequest,
                                 binding: ScribeProviderResultBinding?, compare: Bool = false) throws {
         let validated = try ScribeDraftRefinementPolicy.validateOutput(output, for: request)
+        if activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap" {
+            try ScribeRequestPolicy.validateSlackBroadcasts(validated, sources: [request.baseDraft, request.token.instruction.utterance])
+        }
         let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
         applyRevision(session, literals: request.exactLiterals, binding: binding)
         if compare { comparison = ScribeDraftComparison(session: session, versionID: session.currentVersion.id) }
@@ -2726,6 +2729,7 @@ final class ScribeCoordinator {
         let requiresTentativeDay: Bool
         let providerRequest: ScribeProviderRequest
         let selectedSource = activeSelectedTextSnapshot
+        let isSlackTarget = activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
         let selectedCompilation: ComposeGroundedCompilation?
         do {
             let input: ProviderSafeScribeInput
@@ -2938,6 +2942,9 @@ final class ScribeCoordinator {
                         protectedValues: requiredLiterals.map(\.value)
                     )
                     try ScribeRecipientRestrictionPolicy.validate(output: validatedText, requirements: recipientRestrictions)
+                }
+                if isSlackTarget {
+                    try ScribeRequestPolicy.validateSlackBroadcasts(validatedText, sources: [request.spokenTranscript])
                 }
                 let validatedResult = ScribeResult(
                     requestID: request.id,
