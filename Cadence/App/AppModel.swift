@@ -5620,7 +5620,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             if self.scribeScreenDraftReviewController.phase != .idle,
                self.scribeCoordinator.screenContextReviewCandidate == nil ||
-                self.scribeNotchWindowController.viewModel.screenSourceRevision != self.scribeCoordinator.presentationRevision {
+                self.scribeNotchWindowController.viewModel.reviewRevision != self.scribeCoordinator.presentationRevision {
                 self.scribeScreenDraftReviewController.cancel()
             }
             // Cancellation and capture interruption may leave listening

@@ -165,3 +165,9 @@ Resolved in source. Each successful registration maps a distinct process-lifetim
 **038, 062, 067, 072, 108, 123.** A failed clipboard write, a permission warning and a failed return to the target app used the same outside-click dismissal as a successful full copy. Checking the editor after copying only a suffix could also discard the complete draft. Queued outside clicks could survive monitor removal.
 
 Resolved in source. Only an ordinary successful copy starts outside-click dismissal. Failures, permission guidance, unsent copies and full copies after uncertain delivery preserve the review. The latter two distinguish which text was copied. A new monitor retires the previous session and queued clicks check its identity. Guidance uses an information icon and a longer display time. Inspect timing, dismissal, VoiceOver and actual clipboard ownership independently.
+
+## Sixteenth review
+
+**038, 051, 062, 108, 123.** The visible notch controls resolved their action against the coordinator at click time. A delayed click could start an action on a replacement review before the downstream revision check captured its initial version.
+
+Resolved in source for the notch action row. The published revision changes even when the new review contains identical text. Copy, Insert, Discard, Refine and untargeted recovery actions compare their rendered revision before dispatch. Existing request, proposal and recovery IDs remain in force. Verify with queued clicks, Undo and repeat requests in the signed app.

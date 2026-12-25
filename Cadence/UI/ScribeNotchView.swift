@@ -84,7 +84,9 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published var unsentRecovery: ScribeCoordinator.UnsentRecovery?
     @Published var cursorCopyReason: ScribeCursorCopyReason?
     var onCopyUnsent: ((UUID) -> Void)?
-    private(set) var screenSourceRevision: UInt64 = 0
+    // Even Undo to identical words is a new publication. Invalidate the
+    // rendered controls independently of the draft string's equality.
+    @Published private(set) var reviewRevision: UInt64 = 0
     private(set) var screenPhaseID = UUID()
     @Published private(set) var canUseScreenContext = false
     @Published private(set) var screenDraftPhase: ComposeScreenDraftReviewPhase = .idle
@@ -246,7 +248,7 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     func updateScreenDraftAvailability(_ available: Bool, revision: UInt64 = 0) {
-        screenSourceRevision = revision
+        if reviewRevision != revision { reviewRevision = revision }
         canUseScreenContext = available
     }
 
@@ -1104,7 +1106,7 @@ struct ScribeNotchView: View {
                 .accessibilityIdentifier("scribe-edit-draft")
             }
             if model.canUseScreenContext {
-                let sourceRevision = model.screenSourceRevision
+                let sourceRevision = model.reviewRevision
                 Button("Use screen") { model.onBeginScreenDraft?(sourceRevision) }
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(FlowTheme.textSecondary)
@@ -1281,12 +1283,13 @@ struct ScribeNotchView: View {
 
     @ViewBuilder
     private var actions: some View {
+        let revision = model.reviewRevision
         HStack(spacing: 6) {
             if case let .persistentMemoryProposal(proposal) = model.presentation.content {
                 notchIconAction(
                     systemName: "xmark", label: "Discard",
                     accessibilityIdentifier: "scribe-notch-memory-discard"
-                ) { model.onDiscard?() }
+                ) { if revision == model.reviewRevision { model.onDiscard?() } }
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
                 Button(proposal.replacingFact == nil ? "Save fact" : "Save correction") {
@@ -1306,7 +1309,7 @@ struct ScribeNotchView: View {
                 notchIconAction(
                     systemName: "xmark", label: "Keep facts",
                     accessibilityIdentifier: "scribe-notch-memory-forget-cancel"
-                ) { model.onDiscard?() }
+                ) { if revision == model.reviewRevision { model.onDiscard?() } }
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
                 Button(proposal.confirmLabel) {
@@ -1351,6 +1354,7 @@ struct ScribeNotchView: View {
                     label: "Discard",
                     accessibilityIdentifier: "scribe-notch-discard"
                 ) {
+                    guard revision == model.reviewRevision else { return }
                     model.onDiscard?()
                 }
                 if model.failureLiteralTranscript != nil {
@@ -1359,6 +1363,7 @@ struct ScribeNotchView: View {
                         label: "Copy",
                         accessibilityIdentifier: "scribe-notch-copy-literal"
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onCopy?()
                     }
                 }
@@ -1392,7 +1397,7 @@ struct ScribeNotchView: View {
                             systemName: "gearshape",
                             label: offer.action == .setup ? "Set up provider" : "Review provider",
                             accessibilityIdentifier: offer.action == .setup ? "scribe-notch-setup-provider" : "scribe-notch-review-provider"
-                        ) { model.onConfigureProvider?() }
+                        ) { if revision == model.reviewRevision { model.onConfigureProvider?() } }
                     }
                     recoveryButton(
                         "Record words only",
@@ -1401,6 +1406,7 @@ struct ScribeNotchView: View {
                     ) { model.onLocalRecording?(offer.id, false) }
                 case .retryGeneration:
                     Button("Try again") {
+                        guard revision == model.reviewRevision else { return }
                         model.onRetry?()
                     }
                     .font(.system(size: 11, weight: .semibold))
@@ -1417,6 +1423,7 @@ struct ScribeNotchView: View {
                         help: "Set up an AI provider for Compose",
                         accessibilityIdentifier: "scribe-notch-setup-provider"
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onConfigureProvider?()
                     }
                 case .reviewProvider:
@@ -1425,6 +1432,7 @@ struct ScribeNotchView: View {
                         help: "Review the saved AI provider",
                         accessibilityIdentifier: "scribe-notch-review-provider"
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onConfigureProvider?()
                     }
                 case .returnToTargetApp:
@@ -1433,6 +1441,7 @@ struct ScribeNotchView: View {
                         help: "Return to the original app if it is still available, then place the cursor",
                         accessibilityIdentifier: "scribe-notch-return-to-app"
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onReturnToTargetApp?()
                     }
                 case .openPermissions:
@@ -1441,6 +1450,7 @@ struct ScribeNotchView: View {
                         help: "Open Cadence permission setup",
                         accessibilityIdentifier: "scribe-notch-open-permissions"
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onOpenPermissions?()
                     }
                 case .none:
@@ -1452,6 +1462,7 @@ struct ScribeNotchView: View {
                     label: "Discard",
                     accessibilityIdentifier: "scribe-notch-discard"
                 ) {
+                    guard revision == model.reviewRevision else { return }
                     model.onDiscard?()
                 }
                 notchIconAction(
@@ -1459,10 +1470,11 @@ struct ScribeNotchView: View {
                     label: model.selectedTextReviewSource?.isExcluded == true ? "Copy previous draft" : "Copy",
                     accessibilityIdentifier: "scribe-notch-copy"
                 ) {
+                    guard revision == model.reviewRevision else { return }
                     model.onCopy?()
                 }
                 if model.showsRefinementActions, model.unsentRecovery == nil {
-                    Button("Refine") { model.onRefine?() }
+                    Button("Refine") { if revision == model.reviewRevision { model.onRefine?() } }
                         .font(.system(size: 11, weight: .semibold))
                         .buttonStyle(.plain)
                         .foregroundStyle(FlowTheme.textSecondary)
@@ -1500,6 +1512,7 @@ struct ScribeNotchView: View {
                     ScribeInsertActionButton(
                         emphasisRevision: model.insertEmphasisRevision
                     ) {
+                        guard revision == model.reviewRevision else { return }
                         model.onInsert?()
                     }
                     .disabled(!model.permitsReviewedInsertion)
