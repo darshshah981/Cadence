@@ -6711,15 +6711,17 @@ final class AppModel: ObservableObject {
             let admission = queue.enqueue(sampleCount: chunk.samples.count, onOverflow: { [recorder] in
                 await recorder.markWriteInterrupted()
             }) { [weak self, recorder, weak queue] in
+                guard let queue else { return }
                 do {
-                    try await recorder.append(chunk, level: level)
+                    let delivery = try await queue.writeAndOffer(chunk, level: level, recorder: recorder)
+                    guard delivery != .unwritten else { return }
+                    await self?.recordMeetingCaptureProgress(
+                        chunk, level: level, noteID: noteID, recordingID: recordingID,
+                        overflow: delivery == .overflow
+                    )
                 } catch {
                     await self?.handleMeetingAudioRecordingError(error, noteID: noteID, recordingID: recordingID)
                 }
-                let overflow = queue?.offerForTranscription(chunk, level: level) == false
-                await self?.recordMeetingCaptureProgress(
-                    chunk, level: level, noteID: noteID, recordingID: recordingID, overflow: overflow
-                )
             }
             // Stop capture without waiting for stalled file I/O. Only the
             // first rejected chunk owns this notification.

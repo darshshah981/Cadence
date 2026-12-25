@@ -46,12 +46,29 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
     private let live = AsyncStream.makeStream(of: LiveChunk.self, bufferingPolicy: .bufferingOldest(256))
     var liveChunks: AsyncStream<LiveChunk> { live.stream }
 
-    func offerForTranscription(_ audio: AudioChunk, level: Double) -> Bool {
-        if case .dropped = live.continuation.yield(.init(audio: audio, level: level)) {
+    enum LiveDelivery { case offered, overflow, stopped, unwritten }
+
+    /// Called from the ordered writer. Only samples present in the recording
+    /// can receive a live citation. A live backlog must not stop file writes.
+    func writeAndOffer(
+        _ audio: AudioChunk, level: Double, recorder: MeetingAudioRecorder
+    ) async throws -> LiveDelivery {
+        do {
+            guard try await recorder.append(audio, level: level) else { return .unwritten }
+        } catch {
             live.continuation.finish()
-            return false
+            throw error
         }
-        return true
+        switch live.continuation.yield(.init(audio: audio, level: level)) {
+        case .enqueued: return .offered
+        case .dropped:
+            live.continuation.finish()
+            return .overflow
+        case .terminated: return .stopped
+        @unknown default:
+            live.continuation.finish()
+            return .stopped
+        }
     }
 
     enum Admission { case accepted, overflow, closed }
@@ -458,10 +475,12 @@ actor MeetingAudioRecorder {
         interruptedWrite = true
     }
 
-    func append(_ chunk: AudioChunk, level: Double) throws {
-        guard !didFinish, !interruptedWrite, let audioFile, chunk.frameCount > 0 else { return }
+    @discardableResult
+    func append(_ chunk: AudioChunk, level: Double) throws -> Bool {
+        guard !didFinish, !interruptedWrite, let audioFile else { return false }
+        if chunk.frameCount == 0 && chunk.samples.isEmpty { return false }
         let frameCount = chunk.frameCount
-        guard frameCount <= chunk.samples.count, frameCount <= Int(UInt32.max),
+        guard frameCount > 0, frameCount <= chunk.samples.count, frameCount <= Int(UInt32.max),
               chunk.sampleRate == format.sampleRate,
               let buffer = AVAudioPCMBuffer(
                 pcmFormat: format,
@@ -490,6 +509,7 @@ actor MeetingAudioRecorder {
             speechDetected = true
             speechFrameCount += frameCount
         }
+        return true
     }
 
     func finish(fallbackMetrics: AudioCaptureSessionMetrics?) -> MeetingAudioRecordingMetadata {

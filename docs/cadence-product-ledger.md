@@ -569,3 +569,9 @@ Rebuilt the revision that reported the decline. The [matched comparison](cadence
 **062.** Timeout recovery, a moved selection and a concurrent clipboard change had only been exercised separately.
 
 The [new signed timeout route](cadence-verification.md#item-062) held the local provider’s correctly bound result through timeout and cancellation, changed a private pasteboard in a second process and moved the selection in TextEdit. Both documents and the other copy survived. Original words remained recoverable until cancellation. The guard was explicitly enabled for these fixtures.
+
+## Review 83
+
+**085, 113.** A file-write failure stopped recording but the same failed chunk and pending later chunks could still be offered to live transcription.
+
+Gate live delivery on successful writes and close the stream on the first failure. A stalled decoder closes only live recognition. [Pressure checks](cadence-verification.md#item-085) read every sample back through the final reader and confirmed both queue limits, one gap marker and isolated recovery. Physical storage exhaustion and hardware changes remain open.

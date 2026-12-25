@@ -1630,6 +1630,63 @@ struct DictationCoordinatorTests {
         #expect(fixture.arbiter.activeKind == nil)
     }
 
+    @Test
+    func stalledRecognitionSealsTheContinuousPrefixUnderSustainedLoad() async throws {
+        let words = "Tell Nila the pilot is tentative press enter"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: words)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(.init(pressEnterCommandEnabled: true))
+        let entered = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        let release = AsyncStream.makeStream(of: Void.self)
+        defer {
+            entered.continuation.finish()
+            release.continuation.finish()
+        }
+        fixture.engine.beforeAppend = {
+            entered.continuation.yield(())
+            for await _ in release.stream { break }
+        }
+        var recovered = [String]()
+        var notices = [DictationDeliveryNotice]()
+        fixture.coordinator.onTranscript = { text, _, _, notice in
+            recovered.append(text)
+            if let notice { notices.append(notice) }
+        }
+        await fixture.coordinator.startDictation()
+        let send = try #require(fixture.audio.handler)
+        let produce: @Sendable (Int) -> Void = { index in
+            let samples = Array(repeating: Float(index) / 8192, count: 320)
+            send(.init(samples: samples, frameCount: 320, sampleRate: 16_000), 0.2)
+        }
+        produce(0)
+        for await _ in entered.stream { break }
+        // One frame is held by recognition. Fill all 256 slots and keep
+        // sending from the audio side after the first rejected submission.
+        await Task.detached {
+            for index in 1..<4096 { produce(index) }
+        }.value
+        let stopped = ContinuousClock.now + .seconds(2)
+        while fixture.audio.stopCount == 0, ContinuousClock.now < stopped { await Task.yield() }
+        #expect(fixture.audio.stopCount == 1)
+        #expect(fixture.engine.samples.isEmpty && recovered.isEmpty)
+        release.continuation.finish()
+        let deadline = ContinuousClock.now + .seconds(3)
+        while recovered.isEmpty, ContinuousClock.now < deadline { await Task.yield() }
+        let prefix = fixture.engine.finishedSamples
+        let exact = prefix.enumerated().allSatisfy { $0.element == Float($0.offset / 320) / 8192 }
+        #expect(prefix.count == 257 * 320 && exact)
+        #expect(recovered == [words] && notices == [.interrupted])
+        #expect(fixture.audio.stopCount == 1 && fixture.arbiter.activeKind == nil)
+        #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+        fixture.engine.beforeAppend = nil
+        fixture.engine.transcript = "Independent second take"
+        await fixture.coordinator.startDictation()
+        produce(4096)
+        fixture.audio.emit(0.75)
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.finishedSamples == [0.75])
+        #expect(fixture.insertion.values == ["Independent second take "])
+    }
+
     @Test(arguments: [false, true])
     func overloadedCaptureCannotInsertATruncatedTranscript(manualStop: Bool) async throws {
         let words = "Call Nila press enter"

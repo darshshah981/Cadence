@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**132 of 254 checked. 122 remain open.** Of the original 169, 47 now have direct evidence for the stated criterion.
+**133 of 254 checked. 121 remain open.** Of the original 169, 48 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 60 | 19 | 0 | **79** |
+| Product behavior | 59 | 19 | 0 | **78** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 63 | 38 | 21 | **122** |
+| **Total** | 62 | 38 | 21 | **121** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -223,6 +223,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **028, 092** — [Replayed the historical refusal](../../cadence-verification.md#item-092) in both orders. The current first draft, forced rewrite and user retry kept the pilot tentative. The old refusal’s cause remains unknown.
 
 - **062** — [One signed workflow](../../cadence-verification.md#item-062) combined a timed-out reply, moved selection, private clipboard change and late answer. Neither editor changed.
+
+- **085** — [Bounded speech and meeting queues](../../cadence-verification.md#item-085) preserved continuous prefixes under separate stalls. A failed file write can no longer feed unsupported speech to the live decoder.
 
 ## Astra handoff
 
@@ -504,7 +506,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-082"></a>**[082 · Verified](../../cadence-verification.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
 - [x] <a name="task-083"></a>**[083 · Verified](../../cadence-verification.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.
 - [ ] <a name="task-084"></a>**[084 · Implemented but unverified](../../cadence-source-audit.md#item-084)** · product — Measure pause reuse in quiet speech, background noise, long pauses and mid-sentence corrections. Keep it opt-in until accuracy and speed both hold.
-- [ ] <a name="task-085"></a>**[085 · Implemented but unverified](../../cadence-source-audit.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
+- [x] <a name="task-085"></a>**[085 · Verified](../../cadence-verification.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
 - [x] <a name="task-086"></a>**[086 · Verified](../../cadence-verification.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
 - [ ] <a name="task-087"></a>**[087 · Implemented but unverified](../../cadence-source-audit.md#item-087)** · product — Check built-in, headset and noisy Bluetooth input, route changes, unplugging, sleep, wake, silence and permission withdrawal.
 - [ ] <a name="task-088"></a>**[088 · Not started](../../cadence-source-audit.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.

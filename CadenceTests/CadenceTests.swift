@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import Carbon
 import Darwin
 import Foundation
@@ -1203,6 +1204,106 @@ struct CadenceTests {
     }
 
     @Test
+    func stalledMeetingDecoderKeepsOnlyTheLivePrefixAndAllSavedAudio() async throws {
+        let directory = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .systemAudio)
+        let queue = MeetingCaptureChunkQueue()
+        var offered = 0, overflowed = 0, stopped = 0
+        // Do not consume live chunks until the file is closed. The recorder
+        // must keep accepting audio after the decoder's bounded stream fills.
+        for index in 0..<600 {
+            let samples = Array(repeating: Float(index + 1) / 1024, count: 320)
+            let chunk = AudioChunk(samples: samples, frameCount: samples.count, sampleRate: 16_000)
+            switch try await queue.writeAndOffer(chunk, level: 0.2, recorder: recorder) {
+            case .offered: offered += 1
+            case .overflow: overflowed += 1
+            case .stopped: stopped += 1
+            case .unwritten: Issue.record("Recording stopped behind a stalled live decoder")
+            }
+        }
+        await queue.drain()
+        let metadata = await recorder.finish(fallbackMetrics: nil)
+        #expect(offered == 256 && overflowed == 1 && stopped == 343)
+        var live = [Int]()
+        for await frame in queue.liveChunks {
+            live.append(Int(frame.audio.samples[0] * 1024))
+        }
+        #expect(live == Array(1...256))
+        #expect(metadata.frameCount == 192_000 && metadata.hasAudioWriteGap != true)
+        let saved = try AVAudioFile(forReading: store.fileURL(for: metadata))
+        #expect(saved.length == 192_000)
+        // A single AVAudioFile read can return fewer frames than requested.
+        // Exercise the actual final pass, then inspect every sample delivered.
+        let engine = SpeechMetricsRequiredTranscriptionEngine()
+        let final = MeetingFinalTranscriptionService(audioStore: store, makeEngine: { engine })
+        let segments = try await final.transcribe(recording: metadata, configuration: .init())
+        #expect(segments.first?.recordingID == metadata.id && segments.first?.endTime == 12)
+        let replay = await engine.receivedSamples
+        let ordered = replay.enumerated().allSatisfy { abs($0.element - Float($0.offset / 320 + 1) / 1024) < 0.0001 }
+        #expect(replay.count == 192_000 && ordered)
+    }
+
+    @Test
+    func failedMeetingWriteCannotCreateLiveSpeechOrBridgeAnAudioGap() async throws {
+        let directory = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .systemAudio)
+        let queue = MeetingCaptureChunkQueue()
+        let good = AudioChunk(samples: [0.25, 0.5], frameCount: 2, sampleRate: 16_000)
+        let invalid = AudioChunk(samples: [0.75], frameCount: 2, sampleRate: 16_000)
+        let later = AudioChunk(samples: [0.9], frameCount: 1, sampleRate: 16_000)
+        let first = try await queue.writeAndOffer(good, level: 0.2, recorder: recorder)
+        #expect(first == .offered)
+        do {
+            _ = try await queue.writeAndOffer(invalid, level: 0.3, recorder: recorder)
+            Issue.record("Malformed audio must seal the saved and live prefixes")
+        } catch MeetingAudioStoreError.incompleteRecording {}
+        let after = try await queue.writeAndOffer(later, level: 0.4, recorder: recorder)
+        #expect(after == .unwritten)
+        await queue.drain()
+        var heard = [Float]()
+        for await frame in queue.liveChunks { heard += frame.audio.samples }
+        let result = await recorder.finish(fallbackMetrics: nil)
+        #expect(heard == good.samples)
+        #expect(result.state == .finalizationFailed && result.hasAudioWriteGap == true && result.frameCount == 2)
+        let saved = try AVAudioFile(forReading: store.fileURL(for: result))
+        #expect(saved.length == 2)
+    }
+
+    @Test(arguments: [false, true])
+    func stalledMeetingWriterSealsBeforeStopAndMarksOneGap(sampleLimit: Bool) async throws {
+        let queue = MeetingCaptureChunkQueue()
+        let trace = IntCollector()
+        let gate = AsyncStream.makeStream(of: Void.self)
+        defer { gate.continuation.finish() }
+        let limit = sampleLimit ? 30 : 1_024
+        let cost = sampleLimit ? 16_000 : 1
+        for index in 0..<limit {
+            let admission = queue.enqueue(sampleCount: cost) {
+                if index == 0 { for await _ in gate.stream { break } }
+                await trace.append(index)
+            }
+            try #require(admission == .accepted)
+        }
+        let first = queue.enqueue(sampleCount: 1, onOverflow: { await trace.append(-1) }) {
+            await trace.append(-2)
+        }
+        let after = queue.enqueue(sampleCount: 1, onOverflow: { await trace.append(-3) }) {
+            await trace.append(-4)
+        }
+        let otherSource = queue.interrupt { await trace.append(-5) }
+        #expect(first == .overflow && after == .closed && !otherSource)
+        #expect(await trace.snapshot().isEmpty)
+        async let stopped: Void = queue.drain()
+        gate.continuation.finish()
+        await stopped
+        #expect(await trace.snapshot() == Array(0..<limit) + [-1])
+    }
+
+    @Test
     func meetingCaptureChunkQueueDrainsQueuedOperationsInOrder() async {
         let queue = MeetingCaptureChunkQueue()
         let values = IntCollector()
@@ -1242,7 +1343,7 @@ struct CadenceTests {
         let queue = MeetingCaptureChunkQueue()
         queue.enqueue {
             try? await Task.sleep(for: .milliseconds(30))
-            try? await recorder.append(
+            _ = try? await recorder.append(
                 AudioChunk(samples: Array(repeating: 0.1, count: 1_600), frameCount: 1_600, sampleRate: 16_000),
                 level: 0.1
             )
@@ -3351,6 +3452,7 @@ private actor IntCollector {
 
 private final actor SpeechMetricsRequiredTranscriptionEngine: TranscriptionEngine {
     private var metrics: AudioCaptureSessionMetrics?
+    private(set) var receivedSamples = [Float]()
 
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
 
@@ -3362,7 +3464,7 @@ private final actor SpeechMetricsRequiredTranscriptionEngine: TranscriptionEngin
 
     func startSession() async throws {}
 
-    func appendAudio(_ chunk: AudioChunk) async {}
+    func appendAudio(_ chunk: AudioChunk) async { receivedSamples.append(contentsOf: chunk.samples) }
 
     func previewTranscript() async -> PreviewTranscript? {
         nil
