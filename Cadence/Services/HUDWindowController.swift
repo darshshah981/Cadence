@@ -1553,17 +1553,22 @@ final class HUDViewModel: ObservableObject {
 
     @Published private(set) var copyTarget: CopyTarget?
     var canCopyLast: Bool { copyTarget != nil }
-    var onCopyRecovery: ((UUID, RecoveryCopy) -> Void)?
+    var onCopyRecovery: ((CopyTarget, RecoveryCopy) -> Void)?
 
     func updateCopyTarget(id: UUID?, hasUnsentText: Bool, notice: DictationDeliveryNotice? = nil) {
         clearCopyFeedback()
         copyTarget = id.map { CopyTarget(id: $0, notice: notice, hasUnsentText: hasUnsentText) }
     }
 
+    func canCopy(_ choice: RecoveryCopy, from displayed: CopyTarget) -> Bool {
+        guard let current = copyTarget, displayed.revision == current.revision,
+              state.visualState == .idle else { return false }
+        return choice != .unsent || current.hasUnsentText
+    }
+
     func requestCopy(_ choice: RecoveryCopy, from displayed: CopyTarget?) {
-        guard let displayed, let current = copyTarget, displayed.revision == current.revision,
-              state.visualState == .idle, choice != .unsent || current.hasUnsentText else { return }
-        onCopyRecovery?(current.id, choice)
+        guard let displayed, canCopy(choice, from: displayed) else { return }
+        onCopyRecovery?(displayed, choice)
     }
 
     enum CopyFeedback: String {

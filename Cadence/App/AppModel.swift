@@ -3145,12 +3145,12 @@ final class AppModel: ObservableObject {
     }
 
     @discardableResult
-    func copyTranscript(_ item: TranscriptHistoryItem) -> Bool {
-        guard historyArchive.containsCurrent(item) else { return false }
+    func copyTranscript(_ item: TranscriptHistoryItem, whileCurrent: @MainActor () -> Bool = { true }) -> Bool {
+        guard whileCurrent(), historyArchive.containsCurrent(item) else { return false }
         transcriptCopyFeedbackTask?.cancel()
         let attempt = transcriptCopyFeedback.begin(item.id)
         let copied = TranscriptCopyCommit.copyCurrent(item.text, authorized: { [self] in
-            historyArchive.containsCurrent(item)
+            whileCurrent() && historyArchive.containsCurrent(item)
         }) { [self] in
             if !item.isComposeResult {
                 let wordCount = Self.wordCount(in: item.text)
@@ -3273,29 +3273,26 @@ final class AppModel: ObservableObject {
         historyRetention.unsentText(for: id)
     }
 
-    func copyTemporaryUnsentText(_ id: UUID, reviewed unsent: DictationUnsentText) -> Bool {
-        guard temporaryUnsentText(id) == unsent else { return false }
-        return TranscriptCopyCommit.copyCurrent(unsent.remainder, authorized: { [self] in
-            temporaryUnsentText(id) == unsent
-        })
+    func copyTemporaryUnsentText(
+        _ id: UUID, reviewed unsent: DictationUnsentText, whileCurrent: @MainActor () -> Bool = { true }
+    ) -> Bool {
+        TranscriptCopyCommit.copyResolved { [self] in
+            guard whileCurrent(), let current = temporaryUnsentText(id), current == unsent else { return nil }
+            return current.remainder
+        }
     }
 
-    func copyUnsentText(_ item: TranscriptHistoryItem) -> Bool {
-        guard historyArchive.containsCurrent(item), let unsent = item.unsentText else { return false }
-        return TranscriptCopyCommit.copyCurrent(unsent.remainder, authorized: { [self] in
-            historyArchive.containsCurrent(item)
-        })
+    func copyUnsentText(_ item: TranscriptHistoryItem, whileCurrent: @MainActor () -> Bool = { true }) -> Bool {
+        TranscriptCopyCommit.copyResolved { [self] in
+            guard whileCurrent(), historyArchive.containsCurrent(item) else { return nil }
+            return item.unsentText?.remainder
+        }
     }
 
     func copyDictationRemainder(after ending: String, occurrence: Int? = nil, from source: InterruptedDictationSource) -> Bool {
-        guard let tail = source.remainder(after: ending, occurrence: occurrence, archive: historyArchive, retention: historyRetention)
-        else { return false }
-        let board = SystemTextPasteboardWriter()
-        return board.replaceContents(with: tail, ifUnchangedSince: board.changeCount) { [self] in
-            guard let current = source.remainder(after: ending, occurrence: occurrence,
-                                                 archive: historyArchive, retention: historyRetention) else { return false }
-            return current.utf8.elementsEqual(tail.utf8)
-        } == .copied
+        TranscriptCopyCommit.copyResolved { [self] in
+            source.remainder(after: ending, occurrence: occurrence, archive: historyArchive, retention: historyRetention)
+        }
     }
 
     func stopEndingCapture(id: UUID) {
@@ -3340,11 +3337,10 @@ final class AppModel: ObservableObject {
         })
     }
 
-    func copyTemporaryTranscript(_ id: UUID) -> Bool {
-        guard let text = historyRetention.words(for: id) else { return false }
-        return TranscriptCopyCommit.copyCurrent(text, authorized: { [self] in
-            historyRetention.words(for: id)?.utf8.elementsEqual(text.utf8) == true
-        })
+    func copyTemporaryTranscript(_ id: UUID, whileCurrent: @MainActor () -> Bool = { true }) -> Bool {
+        TranscriptCopyCommit.copyResolved { [self] in
+            whileCurrent() ? historyRetention.words(for: id) : nil
+        }
     }
 
     private func shouldArchive(_ text: String, permit: UUID?, sourceID: UUID? = nil,
@@ -3566,20 +3562,27 @@ final class AppModel: ObservableObject {
             self.backendDescription = summary
         }
 
-        hudController.viewModel.onCopyRecovery = { [weak self] id, choice in
-            guard let self, let target = self.hudController.viewModel.copyTarget, target.id == id else { return }
+        hudController.viewModel.onCopyRecovery = { [weak self] target, choice in
+            guard let self else { return }
+            let id = target.id
+            // A new recording can keep the previously latest transcript in
+            // History. Copy Last must still belong to the displayed revision.
+            let current = { self.hudController.viewModel.canCopy(choice, from: target) }
+            guard current() else { return }
             let copied: Bool
             if self.historyRetention.usesArchive {
                 copied = HUDCopyLastAction.perform(history: self.transcriptHistory, displayedID: id) { item in
-                    choice == .unsent ? self.copyUnsentText(item) : self.copyTranscript(item)
+                    choice == .unsent
+                        ? self.copyUnsentText(item, whileCurrent: current)
+                        : self.copyTranscript(item, whileCurrent: current)
                 }
             } else {
                 guard self.temporaryTranscriptID == id else { return }
                 if choice == .unsent {
                     guard let unsent = self.temporaryUnsentText(id) else { return }
-                    copied = self.copyTemporaryUnsentText(id, reviewed: unsent)
+                    copied = self.copyTemporaryUnsentText(id, reviewed: unsent, whileCurrent: current)
                 } else {
-                    copied = self.copyTemporaryTranscript(id)
+                    copied = self.copyTemporaryTranscript(id, whileCurrent: current)
                 }
             }
             self.hudController.showCopyResult(copied, choice: choice, for: target)

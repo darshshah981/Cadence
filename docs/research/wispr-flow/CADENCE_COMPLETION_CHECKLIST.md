@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**127 of 254 checked. 127 remain open.** Of the original 169, 42 now have direct evidence for the stated criterion.
+**128 of 254 checked. 126 remain open.** Of the original 169, 43 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 61 | 23 | 0 | **84** |
+| Product behavior | 60 | 23 | 0 | **83** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 64 | 42 | 21 | **127** |
+| **Total** | 63 | 42 | 21 | **126** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -215,6 +215,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **071** — A [private system pasteboard](../../cadence-verification.md#item-071) preserved the newer text, binary format and ownership count on two intervening writes. The final targeted run had 109 passes across all three named suites.
 
 - **061, 082, 086** — [Signed offline speech checks](../../cadence-verification.md#item-061) passed on `0e5763a1`. The first Core ML compilation took 35.66 seconds. A separate process took 1.13 seconds to prepare. Review kept the original words and accepted each approved ending at most once. Performance thresholds remain separate.
+
+- **073** — [Copy recovery](../../cadence-verification.md#item-073) now rechecks the displayed revision as well as the stored transcript at clipboard commit. Full, unsent, repeated and stale choices passed independent private pasteboard readback.
 
 ## Astra handoff
 
@@ -481,7 +483,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-070"></a>**[070 · Verified](../../cadence-verification.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
 - [x] <a name="task-071"></a>**[071 · Verified](../../cadence-verification.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
 - [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
-- [ ] <a name="task-073"></a>**[073 · Implemented but unverified](../../cadence-source-audit.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
+- [x] <a name="task-073"></a>**[073 · Verified](../../cadence-verification.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
 - [ ] <a name="task-074"></a>**[074 · Implemented but unverified](../../cadence-source-audit.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
 - [x] <a name="task-075"></a>**[075 · Verified](../../cadence-verification.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
 - [ ] <a name="task-076"></a>**[076 · Not started](../../cadence-source-audit.md#item-076)** · evidence — Run the larger reliability study in section 10 only after these defects are resolved.

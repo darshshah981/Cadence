@@ -6,16 +6,16 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 31 | 61 | 23 | 0 | 84 | 115 |
+| Product | 32 | 60 | 23 | 0 | 83 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 42 | 64 | 42 | 21 | 127 | 169 |
+| **All items** | 43 | 63 | 42 | 21 | 126 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (3 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (17 of 19 verified)
-- [063–076  Editor delivery](#section-063) (7 of 14 verified)
+- [063–076  Editor delivery](#section-063) (8 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (3 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (2 of 12 verified)
 - [101–111  Personalization](#section-101) (1 of 11 verified)
@@ -121,7 +121,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [070](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-070) | [Unicode and editor transformations](cadence-source-audit.md#item-070) | Product | [Verified](cadence-verification.md#item-070) | Real editor readback preserved joined emoji, combining marks, multiple scripts, spaces, code and newlines. Interrupted writes retained recovery text. | — |
 | [071](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-071) | [Clipboard ownership](cadence-source-audit.md#item-071) | Product | [Verified](cadence-verification.md#item-071) | Selection-only actions made zero reads. A private macOS pasteboard preserved the newer text and binary payload during recording and staging. | — |
 | [072](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-072) | [Delivery outcomes](cadence-source-audit.md#item-072) | Product | [Partially implemented](cadence-source-audit.md#item-072) | The app distinguishes posted events, cursor evidence, uncertain prefixes and failures in its recovery messages. | Demonstrate each outcome in the rendered review and History views. Confirm the suggested action cannot duplicate text. |
-| [073](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-073) | [Copy and partial-text recovery](cadence-source-audit.md#item-073) | Product | [Implemented but unverified](cadence-source-audit.md#item-073) | Copy Last, known suffixes and visible-ending search have separate checks. | Exercise repeated visible endings, ambiguous matches and stale menu actions with an independent clipboard reader. |
+| [073](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-073) | [Copy and partial-text recovery](cadence-source-audit.md#item-073) | Product | [Verified](cadence-verification.md#item-073) | Private pasteboard readback confirmed full and unsent copies, explicit choices for repeated phrases and refusal of older menu actions. | — |
 | [074](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-074) | [Explicit spoken Return](cadence-source-audit.md#item-074) | Product | [Implemented but unverified](cadence-source-audit.md#item-074) | Native cases cover configured phrases, negation, shortcut expansion, target changes and cursor evidence. | Observe the actual Return event in an isolated eligible field. Replay quotation, stale focus and partial insertion without sending. |
 | [075](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-075) | [Controlled editor matrix](cadence-source-audit.md#item-075) | Evidence | [Verified](cadence-verification.md#item-075) | All 18 controlled cases passed with independent values and target identity checks. The earlier 13-of-18 run remains documented. | — |
 | [076](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-076) | [Large reliability study](cadence-source-audit.md#item-076) | Evidence | [Not started](cadence-source-audit.md#item-076) | The controlled matrix has been repeated. The larger stable-target trial has not started. | Resolve the remaining incident and focus questions before running the 1,000-trial study. |

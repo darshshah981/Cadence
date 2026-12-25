@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Cadence
@@ -26,6 +27,88 @@ struct ShortcutFeedbackTests {
         #expect(actions(recording, idle: false, local: true) == [.stop(id)])
         #expect(actions(recording, idle: false).isEmpty)
         #expect(!actions(.listening(requestID: UUID()), idle: false, local: true).contains(.stop(id)))
+    }
+
+    @Test
+    func privateBoardRecoveryRequiresTheDisplayedRevisionAndAnExactEnding() throws {
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let writer = SystemTextPasteboardWriter(pasteboard: board)
+        let observer = NSPasteboard(name: board.name)
+        let model = HUDViewModel()
+        model.reduceMotionProvider = { true }
+        model.apply(.logoIdle)
+        let prefix = "Meet Jo at noon.\n"
+        let suffix = "Bring Jo the 👩🏽‍💻 notes."
+        var item = TranscriptHistoryItem(text: prefix + suffix)
+        item.deliveryNotice = .checkEditor
+        item.stoppedAfterUTF16 = prefix.utf16.count
+        var archive = TranscriptHistoryArchive(items: [item])
+        let retained = TranscriptHistoryRetention(enabled: false)
+        let source = InterruptedDictationSource.saved(item)
+        model.updateCopyTarget(id: item.id, hasUnsentText: true, notice: .checkEditor)
+        let target = try #require(model.copyTarget)
+        var results: [Bool] = []
+        model.onCopyRecovery = { [weak model] displayed, choice in
+            guard let model else { return }
+            let copied = HUDCopyLastAction.perform(history: archive.items, displayedID: displayed.id) { snapshot in
+                TranscriptCopyCommit.copyResolved(using: writer) {
+                    guard model.canCopy(choice, from: displayed), archive.containsCurrent(snapshot) else { return nil }
+                    return choice == .full ? snapshot.text : snapshot.unsentText?.remainder
+                }
+            }
+            results.append(copied)
+        }
+        model.requestCopy(.unsent, from: target)
+        #expect(observer.string(forType: .string) == suffix)
+        model.requestCopy(.full, from: target)
+        #expect(observer.string(forType: .string) == prefix + suffix)
+        #expect(results == [true, true])
+
+        let preview = DictationRemainder.preview(after: "Jo", in: item.text, occurrence: nil)
+        try #require(preview.result == .repeated && preview.choices.count == 2)
+        let originalCount = observer.changeCount
+        func manualCopy(_ occurrence: Int?) -> Bool {
+            TranscriptCopyCommit.copyResolved(using: writer) {
+                source.remainder(after: "Jo", occurrence: occurrence, archive: archive, retention: retained)
+            }
+        }
+        #expect(!manualCopy(nil) && !manualCopy(-1))
+        #expect(observer.changeCount == originalCount)
+        #expect(manualCopy(preview.choices[0].id))
+        #expect(observer.string(forType: .string) == " at noon.\n" + suffix)
+        #expect(manualCopy(preview.choices[1].id))
+        #expect(observer.string(forType: .string) == " the 👩🏽‍💻 notes.")
+
+        // Re-entry while the old item is still present in History, including
+        // an updated presentation of that very same history item.
+        let latest = observer.changeCount
+        let rejected = TranscriptCopyCommit.copyCurrent(item.text, using: writer, authorized: {
+            model.updateCopyTarget(id: item.id, hasUnsentText: true, notice: .checkEditor)
+            return model.canCopy(.full, from: target) && archive.containsCurrent(item)
+        })
+        #expect(!rejected && observer.changeCount == latest)
+        model.requestCopy(.unsent, from: target)
+        #expect(results == [true, true])
+        let revised = try #require(model.copyTarget)
+        let newItem = TranscriptHistoryItem(text: "New transcript")
+        archive.prepend(newItem)
+        model.updateCopyTarget(id: newItem.id, hasUnsentText: false)
+        #expect(archive.containsCurrent(item))
+        model.requestCopy(.full, from: revised)
+        #expect(results == [true, true] && observer.changeCount == latest)
+        model.requestCopy(.full, from: model.copyTarget)
+        #expect(observer.string(forType: .string) == newItem.text)
+        let current = observer.changeCount
+        archive = try #require(archive.removing(item))
+        #expect(!manualCopy(preview.choices[1].id))
+        #expect(observer.changeCount == current && observer.string(forType: .string) == newItem.text)
+        var resolutions = 0
+        #expect(!TranscriptCopyCommit.copyResolved(using: writer) {
+            resolutions += 1
+            return resolutions == 1 ? "e\u{301}" : "é"
+        })
+        #expect(resolutions == 2 && observer.changeCount == current)
     }
 
     @Test

@@ -545,3 +545,9 @@ Bound Append, Discard and processing cancellation to the reviewed recording. An 
 **061, 082, 086.** The first local preparation took 35.66 s. A process sample showed Core ML compiling a program library. Measuring only a second preparation would hide that cost.
 
 A clean signed recheck at `0e5763a1` confirmed setup guidance and recording refusal with the cache inaccessible, ordinary local recognition and recovery when a test writing provider reported unavailable. A fresh process prepared in 1.13 s. An explicit ending remained text, appended once and could not consume the next take. See [offline evidence](cadence-verification.md#item-061) for exact timing and exclusions.
+
+## Review 79
+
+**073.** Copy Last checked the displayed item when clicked, but a newly recorded transcript could leave the previous item valid in History while its clipboard write was being prepared.
+
+Carry the displayed revision into the final ownership check. Re-resolve recovery text and compare its bytes immediately before writing. Verified four suites, 131 passes with no failures or skips. The [private pasteboard exercise](cadence-verification.md#item-073) covered repeated endings, stale revisions, deletion and the exact recovered text.

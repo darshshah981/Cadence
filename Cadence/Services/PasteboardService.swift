@@ -71,13 +71,28 @@ enum TranscriptCopyCommit {
     /// The process can re-enter while AppKit stages data. Recheck the
     /// source version and its retention deadline before claiming the board.
     @discardableResult
-    static func copyCurrent(_ text: String, authorized: @MainActor () -> Bool,
-                            onSuccess: () -> Void = {}) -> Bool {
-        let board = SystemTextPasteboardWriter()
+    static func copyCurrent(_ text: String, using pasteboard: (any DictationPasteboardWriting)? = nil,
+                            authorized: @MainActor () -> Bool, onSuccess: () -> Void = {}) -> Bool {
+        let board = pasteboard ?? SystemTextPasteboardWriter()
         guard board.replaceContents(with: text, ifUnchangedSince: board.changeCount,
                                     authorized: authorized) == .copied else { return false }
         onSuccess()
         return true
+    }
+
+    /// A search result can become stale while AppKit prepares the item.
+    /// Resolve it again from the live source before claiming the clipboard.
+    static func copyResolved(
+        using pasteboard: (any DictationPasteboardWriting)? = nil,
+        _ resolve: @MainActor () -> String?
+    ) -> Bool {
+        let board = pasteboard ?? SystemTextPasteboardWriter()
+        let generation = board.changeCount
+        guard let text = resolve() else { return false }
+        return board.replaceContents(with: text, ifUnchangedSince: generation) {
+            guard let current = resolve() else { return false }
+            return current.utf8.elementsEqual(text.utf8)
+        } == .copied
     }
 
     @discardableResult
