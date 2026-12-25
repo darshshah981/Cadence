@@ -7246,6 +7246,11 @@ final class AppModel: ObservableObject {
         meetingConfiguration.model = .baseEnglish
         meetingConfiguration.decodingMode = .greedy
         meetingConfiguration.keepContext = false
+        // A meeting is a source of speech, never an authorization to act in
+        // the foreground editor. Do not carry the user's custom command.
+        meetingConfiguration.pressEnterCommandEnabled = false
+        meetingConfiguration.pressEnterCommandPhrase = DictationCommandPhrase.defaultValue
+        meetingConfiguration.tapStopsOnNextKeyPress = false
         meetingConfiguration.trimSilence = true
         meetingConfiguration.normalizeAudio = true
         return meetingConfiguration

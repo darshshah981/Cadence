@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 37 | 59 | 19 | 0 | 78 | 115 |
+| Product | 39 | 57 | 19 | 0 | 76 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 48 | 62 | 38 | 21 | 121 | 169 |
+| **All items** | 50 | 60 | 38 | 21 | 119 | 169 |
 
 ## Sections
 
@@ -17,8 +17,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (4 of 12 verified)
-- [089–100  Writing intelligence](#section-089) (3 of 12 verified)
-- [101–111  Personalization](#section-101) (1 of 11 verified)
+- [089–100  Writing intelligence](#section-089) (4 of 12 verified)
+- [101–111  Personalization](#section-101) (2 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (1 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (0 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (0 of 10 verified)
@@ -154,7 +154,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) | [Meaning and commitments](cadence-source-audit.md#item-091) | Product | [Partially implemented](cadence-source-audit.md#item-091) | Date binding and revision checks protect selected names, figures, qualifiers and approvals. The pilot and shorter version passed. | Evaluate multi-event drafts and omissions against independent references. Record each critical meaning change. |
 | [092](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-092) | [Historical refusal](cadence-source-audit.md#item-092) | Product | [Verified](cadence-verification.md#item-092) | The old retry declined twice. The current retry twice kept Nila, Friday and a tentative pilot without a promise. The old cause is unknown. | — |
 | [093](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-093) | [Bullets, literal code and hostile text](cadence-source-audit.md#item-093) | Product | [Partially implemented](cadence-source-audit.md#item-093) | Counted-list and literal checks exist. The on-device screen evaluation exercised embedded instructions. | Run a matched corpus with insufficient source material, quoted directions, code and spoken corrections. Score each omission. |
-| [094](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-094) | [Literal wording versus commands](cadence-source-audit.md#item-094) | Product | [Implemented but unverified](cadence-source-audit.md#item-094) | Command parsing has bounded instructions. Native cases reject some literal Return commands and expansions. | Dictate the exact delete-paragraph example with selection, meeting, dictionary and shortcut context. Observe zero actions. |
+| [094](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-094) | [Literal wording versus commands](cadence-source-audit.md#item-094) | Product | [Verified](cadence-verification.md#item-094) | Offline speech produced just the requested words in Compose. Selected text, aliases, shortcuts and meeting content authorized no action. | — |
 | [095](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-095) | [Keep the fact prompt separate](cadence-source-audit.md#item-095) | Product | [Verified](cadence-verification.md#item-095) | The exposed saved-fact evaluation inspected prompt bytes, the initial local draft, forced generation and explicit repair. No model default changed. | — |
 | [096](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-096) | [Matched model comparison](cadence-source-audit.md#item-096) | Evidence | [Partially implemented](cadence-source-audit.md#item-096) | Apple results and earlier local experiments exist. No current matched comparison covers all available and approved routes. | Freeze common tasks and record the actual Apple, Muse and authorized API paths. Keep Llama experimental. |
 | [097](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-097) | [Local-only routing](cadence-source-audit.md#item-097) | Product | [Implemented but unverified](cadence-source-audit.md#item-097) | Words-only and saved-fact workflows ran under process-level network denial. | Replace and restart a disabled or failing provider. Check retries and settings changes for any unexpected cloud request. |
@@ -169,7 +169,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | --- | --- | --- | --- | --- | --- |
 | [101](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-101) | [Vocabulary hint comparison](cadence-source-audit.md#item-101) | Product | [Verified](cadence-verification.md#item-101) | Six decoder calls compared no hints, dictionary alone and field-specific hints. The result did not support enabling field hints. | — |
 | [102](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-102) | [Scoped vocabulary learning](cadence-source-audit.md#item-102) | Product | [Implemented but unverified](cadence-source-audit.md#item-102) | Global and app-scoped vocabulary, selection capture and reversal are implemented. | Correct a History item, undo it and switch applications. Check for any unintended learning outside the chosen scope. |
-| [103](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-103) | [Disable spoken shortcuts](cadence-source-audit.md#item-103) | Product | [Implemented but unverified](cadence-source-audit.md#item-103) | Shortcut preferences and expansion rules are shared across recording paths. | Toggle shortcuts across Dictation and Compose. Confirm previews never expose unexpanded template contents. |
+| [103](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-103) | [Disable spoken shortcuts](cadence-source-audit.md#item-103) | Product | [Verified](cadence-verification.md#item-103) | Dictation and Compose honored changes during recording. Full and excerpt captions kept shortcut templates private. | — |
 | [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) | [Context permissions](cadence-source-audit.md#item-104) | Product | [Partially implemented](cadence-source-audit.md#item-104) | Feature gates and per-source consent limit selection, document and screen context. | Independently grant and deny each metadata, filename, nearby-text, code, screenshot and recognized-text permission. |
 | [105](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-105) | [Separate data boundaries](cadence-source-audit.md#item-105) | Product | [Implemented but unverified](cadence-source-audit.md#item-105) | Screen text and local drafting have separate approval steps. Controlled on-device cases tested the compiled prompt. | Observe capture, extraction, persistence and transport independently. Inspect the bytes of each permitted request. |
 | [106](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-106) | [Session and saved memory controls](cadence-source-audit.md#item-106) | Product | [Implemented but unverified](cadence-source-audit.md#item-106) | Durable fact correction, deletion, withdrawal, inspection and single-source exclusion have direct checks. | Combine session and saved sources with scope changes, expiration and revocation before dispatch and before commit. |

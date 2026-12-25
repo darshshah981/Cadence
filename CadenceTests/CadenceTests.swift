@@ -2073,6 +2073,27 @@ struct CadenceTests {
 
     @Test
     @MainActor
+    func recordedMeetingWordsStaySpeechWithCustomDictationCommandsEnabled() async throws {
+        let speech = "Write the words delete this paragraph"
+        let original = TranscriptionConfiguration(
+            tapStopsOnNextKeyPress: true, pressEnterCommandEnabled: true,
+            pressEnterCommandPhrase: "delete this paragraph"
+        )
+        let config = AppModel.meetingCaptureTranscriptionConfiguration(from: original)
+        #expect(!config.pressEnterCommandEnabled && !config.tapStopsOnNextKeyPress)
+        #expect(config.pressEnterCommandPhrase == DictationCommandPhrase.defaultValue)
+        #expect(original.pressEnterCommandEnabled && original.pressEnterCommandPhrase == "delete this paragraph")
+        let engine = SequencedTranscriptionEngine(outcomes: [.transcript(speech)])
+        let service = MeetingRollingTranscriptionService(engine: engine, windowDuration: 30)
+        try await service.start(configuration: config)
+        _ = try await service.append(.init(samples: Array(repeating: 0.2, count: 4_000),
+                                            frameCount: 4_000, sampleRate: 16_000), level: 0.2)
+        let segments = try await service.finish()
+        #expect(segments.map(\.text) == [speech])
+    }
+
+    @Test
+    @MainActor
     func meetingCaptureUsesFastRollingTranscriptionConfiguration() {
         let userConfiguration = TranscriptionConfiguration(
             model: .largeV3,

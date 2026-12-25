@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**133 of 254 checked. 121 remain open.** Of the original 169, 48 now have direct evidence for the stated criterion.
+**135 of 254 checked. 119 remain open.** Of the original 169, 50 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 59 | 19 | 0 | **78** |
+| Product behavior | 57 | 19 | 0 | **76** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 62 | 38 | 21 | **121** |
+| **Total** | 60 | 38 | 21 | **119** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -225,6 +225,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **062** — [One signed workflow](../../cadence-verification.md#item-062) combined a timed-out reply, moved selection, private clipboard change and late answer. Neither editor changed.
 
 - **085** — [Bounded speech and meeting queues](../../cadence-verification.md#item-085) preserved continuous prefixes under separate stalls. A failed file write can no longer feed unsupported speech to the live decoder.
+
+- **094, 103** — [Verified literal speech and shortcut consent](../../cadence-verification.md#item-094) through local recognition, production review, captions and dispatch. A spoken literal stayed text even with a matching custom Return phrase.
 
 ## Astra handoff
 
@@ -518,7 +520,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-091"></a>**[091 · Partially implemented](../../cadence-source-audit.md#item-091)** · product — Preserve names, amounts, units, time zones, dates, uncertainty, negation, recipient, approvals and commitments. Keep each qualifier attached to the right event.
 - [x] <a name="task-092"></a>**[092 · Verified](../../cadence-verification.md#item-092)** · product — Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
 - [ ] <a name="task-093"></a>**[093 · Partially implemented](../../cadence-source-audit.md#item-093)** · product — Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
-- [ ] <a name="task-094"></a>**[094 · Implemented but unverified](../../cadence-source-audit.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
+- [x] <a name="task-094"></a>**[094 · Verified](../../cadence-verification.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
 - [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
 - [ ] <a name="task-097"></a>**[097 · Implemented but unverified](../../cadence-source-audit.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
@@ -530,7 +532,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 - [x] <a name="task-101"></a>**[101 · Verified](../../cadence-verification.md#item-101)** · product — Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
 - [ ] <a name="task-102"></a>**[102 · Implemented but unverified](../../cadence-source-audit.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
-- [ ] <a name="task-103"></a>**[103 · Implemented but unverified](../../cadence-source-audit.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
+- [x] <a name="task-103"></a>**[103 · Verified](../../cadence-verification.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
 - [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
 - [ ] <a name="task-105"></a>**[105 · Implemented but unverified](../../cadence-source-audit.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
 - [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.

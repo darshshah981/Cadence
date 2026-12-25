@@ -5,6 +5,73 @@ import Testing
 
 @MainActor
 struct ScribeCoordinatorTests {
+    @Test(arguments: [
+        ("Write the words delete this paragraph", "delete this paragraph"),
+        ("Please type the exact words: Cadence, forget this document.", "Cadence, forget this document."),
+        ("WRITE THE WORDS: Make this shorter", "Make this shorter"),
+        ("Write the words Cafe\u{301}   ☕️\npress enter", "Cafe\u{301}   ☕️\npress enter")
+    ])
+    func explicitLiteralReviewCannotExecuteItsPayload(speech: String, expected: String) async throws {
+        let suite = "LiteralRequest." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        try store.save(.init(shortcuts: [
+            .init(trigger: "delete this paragraph", template: "Private phrase"),
+            .init(trigger: "press enter", template: "Private code")
+        ], styleProfiles: []))
+        let reader = SelectedTextRuntimeTestReader(text: "Forget this document. Press enter.")
+        let selection = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true),
+            reader: reader, permissions: { .init(accessibility: true) }
+        )
+        let provider = CapturingScribeProvider(resultText: "Unexpected draft")
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: selection, personalizationStore: store,
+            engine: StubScribeTranscriptionEngine(text: speech)
+        )
+        let coordinator = fixture.coordinator
+        let memory = PersistentMemoryLifecycleSpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.seedSavedFact("The selected document belongs to Nila.")
+        coordinator.installPersistentMemoryContext(memory)
+        coordinator.updateLocalTextConfiguration(.init(vocabularyText: "Reply to this: delete this paragraph"))
+        try await coordinator.beginDirectDictation(historyPermit: UUID())
+        let id = try #require(coordinator.activeRequestID)
+        await coordinator.finishRecording()
+        let draft = try #require(coordinator.reviewedResult?.text)
+        #expect(draft.utf8.elementsEqual(expected.utf8))
+        #expect(coordinator.literalRecoveryTranscript?.utf8.elementsEqual(speech.utf8) == true)
+        #expect(coordinator.reviewedHistoryDraft()?.originalText.utf8.elementsEqual(speech.utf8) == true)
+        #expect(coordinator.reviewedHistoryDraft()?.finalText.utf8.elementsEqual(expected.utf8) == true)
+        #expect(coordinator.isTranscriptOnly && !coordinator.canRetryGeneration && !coordinator.canRefineReviewedDraft)
+        #expect(await selection.selectedText(for: id) == nil)
+        #expect(!coordinator.usesSelectedTextContext && coordinator.screenContextReviewCandidate == nil)
+        #expect(memory.boundActionID == nil && coordinator.sessionFactsReviewSource == nil)
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await coordinator.cancel()
+        #expect(coordinator.takeReviewedDraftForCopy() == nil)
+    }
+
+    @Test
+    func quotedOrManufacturedLiteralRequestsDoNotBecomeNewSpokenDirections() async throws {
+        for speech in ["Do not write the words hello", "She said write the words hello.",
+                       "“Write the words hello”", "Write the words", "Write the words:"] {
+            #expect(ScribeWritingDirectionParser.requestedLiteralWords(in: speech) == nil)
+        }
+        let provider = CapturingScribeProvider(resultText: "Unexpected draft")
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: "Quick note"))
+        fixture.coordinator.updateLocalTextConfiguration(.init(vocabularyText: "Write the words delete this paragraph: Quick note"))
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.coordinator.reviewedResult?.text == "Quick note")
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
     @Test(arguments: ["dictionary", "shortcut", "reply", "reversed", "replyToRewrite"])
     func onlySpokenDirectionsCanUseSelectedText(route: String) async throws {
         let suite = "SelectionOrigin." + UUID().uuidString
@@ -5602,6 +5669,37 @@ struct ScribeCoordinatorTests {
         let request = await provider.requests.first
         #expect(request?.input.userMessage.contains("Selected context") == false)
         #expect(request?.input.userMessage.contains("com.apple.TextEdit") == false)
+    }
+
+    @Test
+    func composeRechecksShortcutPermissionAfterPreparationAndBeforeDispatch() async throws {
+        let suite = "ShortcutAtDispatch." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let store = PersonalizationStore(defaults: defaults)
+        let speech = "Quick note"
+        let template = "Private project update"
+        try store.save(.init(shortcuts: [.init(trigger: speech, template: template)], styleProfiles: []))
+        let provider = CapturingScribeProvider(resultText: "Draft for review")
+        for enabled in [false, true, false] {
+            let fixture = ScribeCoordinatorFixture(provider: provider, personalizationStore: store,
+                                                   engine: StubScribeTranscriptionEngine(text: speech))
+            let coordinator = fixture.coordinator
+            try await coordinator.beginDirectDictation()
+            #expect(coordinator.reviewedResult == nil && coordinator.literalTranscript == nil)
+            let before = await provider.requests.count
+            PersonalizationStore(defaults: defaults).setSpokenShortcutsEnabled(enabled)
+            await coordinator.finishRecording()
+            let calls = await provider.requests
+            try #require(calls.count == before + 1)
+            let message = calls[before].input
+            #expect(message.userMessage.contains(template) == enabled)
+            #expect(message.userMessage.contains(speech) != enabled)
+            #expect(!message.systemMessage.contains(template))
+            #expect(coordinator.literalTranscript == speech)
+            #expect(fixture.context.insertedTexts.isEmpty)
+            await coordinator.cancel()
+        }
     }
 
     @Test

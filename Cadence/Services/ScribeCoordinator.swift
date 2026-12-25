@@ -933,6 +933,13 @@ final class ScribeCoordinator {
                 publishLiteralReview(transcript, requestID: requestID)
                 return
             }
+            if recordingMode == .writing,
+               let words = ScribeWritingDirectionParser.requestedLiteralWords(in: transcript) {
+                // Keep the entire utterance for Original. The reviewed text is
+                // only the requested span, never a second round of commands.
+                reviewOriginalLocally(transcript, requestID: requestID, requestedWords: words)
+                return
+            }
             // Only recognized words authorize memory operations and their payloads.
             let memoryCommand = ComposePersistentMemoryCommand.parse(transcript)
             if usesProjectStyle, memoryCommand != nil || ComposeSessionMemoryCommand.parse(transcript) != nil {
@@ -1122,6 +1129,7 @@ final class ScribeCoordinator {
                 } else {
                     let edited = ScribeWritingDirectionParser.parse(expandedTranscript, protectedValues: protectedValues)
                     guard edited.unresolvedReferences.isEmpty,
+                          ScribeWritingDirectionParser.requestedLiteralWords(in: expandedTranscript) == nil,
                           ComposePersistentMemoryCommand.parse(expandedTranscript) == nil,
                           ComposeSessionMemoryCommand.parse(expandedTranscript) == nil else {
                         reviewOriginalLocally(transcript, requestID: requestID)
@@ -1614,7 +1622,9 @@ final class ScribeCoordinator {
         reviewOriginalLocally(literalTranscript, requestID: requestID)
     }
 
-    private func reviewOriginalLocally(_ literalTranscript: String, requestID: UUID) {
+    private func reviewOriginalLocally(
+        _ literalTranscript: String, requestID: UUID, requestedWords: String? = nil
+    ) {
         // Selecting the original words ends all generation authority. Keep
         // only the pinned target needed for the user's eventual Insert.
         cancelOutstandingGeneration()
@@ -1624,7 +1634,7 @@ final class ScribeCoordinator {
         activeRequestID = requestID
         self.literalTranscript = literalTranscript
         recordingMode = .wordsOnly
-        publishLiteralReview(literalTranscript, requestID: requestID)
+        publishLiteralReview(requestedWords ?? literalTranscript, requestID: requestID)
     }
 
     private func publishLiteralReview(_ text: String, requestID: UUID) {

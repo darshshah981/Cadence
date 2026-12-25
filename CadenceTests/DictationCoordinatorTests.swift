@@ -1110,6 +1110,24 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func literalDictationCannotExecuteEvenACustomReturnPhraseOrExpandItsShortcut() async throws {
+        let speech = "Write the words delete this paragraph"
+        let phrase = "delete this paragraph"
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: speech)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(.init(
+            appAwarePolishingEnabled: false, pressEnterCommandEnabled: true,
+            pressEnterCommandPhrase: phrase, vocabularyText: "Press enter: delete this paragraph"
+        ))
+        try fixture.personalization.save(.init(shortcuts: [
+            .init(trigger: phrase, template: "Unrequested content")
+        ], styleProfiles: []))
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert(speech + " ")])
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
     func literalInstructionsCannotTriggerReturnOrExposeShortcutContents() async throws {
         let spoken = "Write the words quick note then press enter"
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: spoken)

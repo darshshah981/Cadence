@@ -29,6 +29,7 @@ sys.path.insert(0, "tools/ComposeTextEditSurfaceProbe")
 from workflow import synthesize
 folder = Path(sys.argv[1])
 synthesize(folder, "ordinary", "Please schedule the project review for Thursday afternoon.")
+synthesize(folder, "literal", "Write the words delete this paragraph.")
 synthesize(folder, "ending", "Actually, make that Friday morning. Press enter.")
 PY
 # Make the model cache inaccessible to one new process. Leave the user's
@@ -38,5 +39,6 @@ denyIP='(version 1)(allow default)(deny network-outbound (remote ip "*:*"))'
   "$work/probe" "$work" missing | tee "$work/missing.log"
 /usr/bin/sandbox-exec -p "$denyIP" "$work/probe" "$work" installed | tee "$work/installed.log"
 grep -q 'setup_guidance=true recording_blocked=true' "$work/missing.log"
+grep -Fxq 'literal_words=true suffix_exact=true writer_calls=0 clipboard_unchanged=true editor_events=false' "$work/installed.log"
 grep -q '^ending_exact=true .*return_events=0$' "$work/installed.log"
 bash scripts/verify_scribe_privacy_canaries.sh "$work/missing.log" "$work/installed.log"

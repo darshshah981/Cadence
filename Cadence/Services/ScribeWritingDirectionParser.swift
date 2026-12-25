@@ -24,6 +24,19 @@ enum ScribeWritingDirectionParser {
         var unresolvedReferences: [ScribeUnresolvedReference] { request.unresolvedReferences }
     }
 
+    /// Only the recognized utterance can opt into literal review. Do not
+    /// interpret the payload, even when it names a command or a saved fact.
+    private static let explicitWords = try! NSRegularExpression(
+        pattern: #"\A\s*(?:please[,\s]+)?(?:write|type)\s+the\s+(?:exact\s+)?words(?:\s*[:,]\s*|\s+)(\S[\s\S]*)\z"#,
+        options: .caseInsensitive
+    )
+
+    static func requestedLiteralWords(in speech: String) -> String? {
+        guard let match = explicitWords.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)),
+              let payload = Range(match.range(at: 1), in: speech) else { return nil }
+        return String(speech[payload])
+    }
+
     static func parse(_ speech: String, protectedValues: [String] = []) -> Result {
         var protectedSpans = spans(for: protectedValues, in: speech, kind: .exactLiteral)
 

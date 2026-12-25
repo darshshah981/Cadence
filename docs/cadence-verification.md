@@ -284,3 +284,13 @@ A separate signed helper process changed a UUID-named private AppKit pasteboard 
 - **Live recognition.** Held the decoder until 600 ordered chunks were written. The live stream kept its first 256, reported overflow once and rejected 343 more. The production final reader replayed all 192,000 ordered samples from the 12-second CAF file. The decoder observing that replay was a test double.
 
 The first assertions overlooked Dictation’s normal trailing separator and assumed one file read would fill a 192,000-frame buffer. The first read returned 191,488. The corrected checks assert the separator and inspect every frame after the actual production reader consumes the entire file. These fixtures do not establish recovery after disk exhaustion, a device change or a machine crash.
+
+## Literal speech and shortcut consent
+
+<a name="item-094"></a>
+<a name="item-103"></a>
+**094 · Passed.** The [offline speech probe](../tools/DictationPauseProbe/README.md#offline-dictation-recovery-and-missing-endings) used generated speech and the installed Base English recognizer with outbound IP denied. “Write the words delete this paragraph” produced the requested three-word suffix in Compose review, byte for byte including the recognizer's punctuation. The full instruction remained available as the original. A matching shortcut, dictionary replacement and custom Return phrase produced zero provider calls, editor attempts or clipboard changes. The two status logs passed the privacy scan.
+
+Hosted cases also used a selected passage containing commands, a saved fact, quoted and manufactured instructions, Unicode and a multiline payload. No memory change, selected-source dispatch or insertion occurred in literal review. Ordinary Dictation preserved the entire spoken sentence and emitted no Return. The rolling meeting service retained the sentence as transcript content with editor commands disabled. The meeting and selection cases used controlled inputs.
+
+**103 · Passed.** The same seven hosted suites recorded 551 passes, zero failures and three separate opt-in writing or relaunch checks skipped. Both coordinators rechecked the preference after capture began. For Compose, an off/on/off sequence let the private expansion reach the request body only on the middle take. The original always remained the trigger text. Dictation checks exercised a saved edit, revocation, re-enabling, full and excerpt captions, and final expansion. The private template was absent from both captions, quoted speech and disabled requests. A dictionary alias could not manufacture a new shortcut or a Return event.

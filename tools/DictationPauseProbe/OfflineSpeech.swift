@@ -223,6 +223,34 @@ private struct OfflineSpeech {
         guard audio.starts == 3, audio.stops == 3 else { throw Failure.incompleteCapture }
         print("writer_unavailable=true literal_recovery=true alternate_writer=false")
 
+        let literal = try Clip(root.appendingPathComponent("literal.pcm"))
+        let blocked = UnavailableWriter()
+        let store = PersonalizationStore(defaults: defaults)
+        try store.save(.init(shortcuts: [
+            .init(trigger: "delete this paragraph", template: "Unexpected shortcut")
+        ], styleProfiles: []))
+        let localReview = ScribeCoordinator(
+            audioCaptureService: literal, transcriptionEngine: engine, provider: blocked,
+            contextService: surface, sessionArbiter: arbiter, personalizationStore: store
+        )
+        localReview.updateLocalTextConfiguration(.init(
+            pressEnterCommandEnabled: true, pressEnterCommandPhrase: "delete this paragraph",
+            vocabularyText: "Reply to this: delete this paragraph"
+        ))
+        try await localReview.beginDirectDictation(captureSelectedText: false)
+        await localReview.finishRecording()
+        guard let speech = localReview.literalRecoveryTranscript,
+              words(speech) == words("Write the words delete this paragraph"),
+              let draft = localReview.reviewedResult?.text, words(draft) == words("delete this paragraph"),
+              speech.utf8.suffix(draft.utf8.count).elementsEqual(draft.utf8),
+              localReview.isTranscriptOnly, localReview.sessionFactsReviewSource == nil,
+              await blocked.calls == 0, !surface.attemptedInsertion, events.calls == 0,
+              board.changeCount == ownedCount, literal.starts == 1, literal.stops == 1 else {
+            throw Failure.missingReview
+        }
+        await localReview.cancel()
+        print("literal_words=true suffix_exact=true writer_calls=0 clipboard_unchanged=true editor_events=false")
+
         let ending = try Clip(root.appendingPathComponent("ending.pcm"))
         var current = true
         let recorder = DictationEndingRecorder(

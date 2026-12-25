@@ -575,3 +575,9 @@ The [new signed timeout route](cadence-verification.md#item-062) held the local 
 **085, 113.** A file-write failure stopped recording but the same failed chunk and pending later chunks could still be offered to live transcription.
 
 Gate live delivery on successful writes and close the stream on the first failure. A stalled decoder closes only live recognition. [Pressure checks](cadence-verification.md#item-085) read every sample back through the final reader and confirmed both queue limits, one gap marker and isolated recovery. Physical storage exhaustion and hardware changes remain open.
+
+## Review 84
+
+**094, 103.** An explicit request to write words could still enter generation. Meeting transcription inherited the personal editor command phrase.
+
+Review only the requested span locally and retain the full Original. Clear editor-command settings in the meeting configuration. [Generated speech and 551 native checks](cadence-verification.md#item-094) exercised literal and injected commands, changed preferences, captions and the Compose request boundary.
