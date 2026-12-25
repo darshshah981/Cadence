@@ -8,6 +8,13 @@ Pausing closes a recording and finishes processing its saved audio. Resuming sta
 
 When full editor identification is unavailable, Compose can use Accessibility field and window identity to check the destination without reading its text or selection range. The screen preview requires authorization for both the image and local text recognition. Sending extracted text still requires separate approval. The field vocabulary comparison uses generated examples only.
 
+Each selected-text refresh creates a separate local authorization for that
+invocation. A previous selection cannot authorize the refreshed result.
+The policy also supports separate exclusions for capture-only metadata.
+Nearby text, filenames, code identifiers and vocabulary hints require a
+specific surface and action. These restrictions do not enable new readers,
+grant permission to retain context or authorize sending it to a model.
+
 ## Downloading speech models
 
 The unreleased candidate offers a Download action during onboarding and in Settings → Dictation → Writing Style. WhisperKit requests model and tokenizer files from Hugging Face. The host can observe the requested model and ordinary network metadata. The setup action takes no microphone audio. Cancelling can leave files on this Mac and cannot recall a request already sent.

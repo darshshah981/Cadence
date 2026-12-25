@@ -127,6 +127,9 @@ struct ScribeContextPolicySnapshot: Equatable, Sendable {
     var transmissionGrants: [ScribeContextTransmissionGrant] = []
     var excludedScopes: [ScribeContextAccessScope] = []
     var excludedCategories: Set<ScribeContextDataCategory> = []
+    // Capture-only categories such as filenames do not have a retained
+    // data category. Their exclusions still override positive grants.
+    var excludedCaptureCategories: Set<ScribeContextCaptureCategory> = []
     var revokedGrantIDs: Set<UUID> = []
 }
 

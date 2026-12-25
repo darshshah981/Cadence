@@ -27,6 +27,14 @@ enum ScribeContextPolicy {
             throw ScribeContextPolicyRejection.excludedScope
         }
 
+        // Each ID must name one receipt. A combined grant may legitimately
+        // cover several categories, but distinct receipts never share an ID.
+        var receipts = Set<UUID>()
+        guard policy.captureGrants.allSatisfy({ receipts.insert($0.id).inserted }),
+              policy.retentionGrants.allSatisfy({ receipts.insert($0.id).inserted }),
+              policy.transmissionGrants.allSatisfy({ receipts.insert($0.id).inserted }) else {
+            throw ScribeContextPolicyRejection.invalidRequest
+        }
         var grantIDs: Set<UUID> = []
         switch request.operation {
         case .capture(let category):
@@ -121,29 +129,40 @@ enum ScribeContextPolicy {
         permissions: ScribeContextPlatformPermissions,
         now: Date
     ) throws -> ScribeContextCaptureGrant {
-        let relatedData = ScribeContextDataCategory.allCases.filter { $0.captureCategory == category }
-        guard relatedData.allSatisfy({ !policy.excludedCategories.contains($0) }) else {
+        guard !policy.excludedCaptureCategories.contains(category),
+              !policy.excludedCategories.contains(where: { $0.captureCategory == category }) else {
             throw ScribeContextPolicyRejection.excludedCategory
         }
+        let needsSurface: Bool
         switch category {
-        case .fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary:
-            guard let surface = action.opaqueSurfaceID, !surface.isEmpty else {
+        case .surroundingText, .fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary:
+            needsSurface = true
+        default:
+            needsSurface = false
+        }
+        if needsSurface {
+            guard let surface = action.opaqueSurfaceID,
+                  !surface.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
                 throw ScribeContextPolicyRejection.ineligibleSurface
             }
-            fallthrough
-        case .selectedText, .surroundingText, .applicationMetadata:
+        }
+        switch category {
+        case .selectedText, .surroundingText, .applicationMetadata, .fileNames, .codeIdentifiers,
+             .documentIdentity, .fieldVocabulary:
             guard permissions.accessibility else {
                 throw ScribeContextPolicyRejection.missingPlatformPermission
             }
         case .screenText:
             // OCR always depends on a current image grant for the same action.
             // Require both on the same receipt so neither can be spliced in.
-            guard !policy.excludedCategories.contains(.screenshot) else {
+            guard !policy.excludedCategories.contains(.screenshot),
+                  !policy.excludedCaptureCategories.contains(.screenshot) else {
                 throw ScribeContextPolicyRejection.excludedCategory
             }
             fallthrough
         case .screenshot:
-            guard !policy.excludedCategories.contains(.screenText) else {
+            guard !policy.excludedCategories.contains(.screenText),
+                  !policy.excludedCaptureCategories.contains(.screenText) else {
                 throw ScribeContextPolicyRejection.excludedCategory
             }
             guard permissions.screenRecording else {
@@ -152,7 +171,6 @@ enum ScribeContextPolicy {
         case .sessionMemory, .persistentMemory, .priorDraft:
             break
         }
-        let needsSurface = [ScribeContextCaptureCategory.fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary].contains(category)
         guard let grant = policy.captureGrants.first(where: { grant in
             if let approved = grant.invocation, approved != action { return false }
             if needsSurface || category == .screenText {
