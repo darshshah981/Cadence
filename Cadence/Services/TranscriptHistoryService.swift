@@ -25,11 +25,11 @@ enum InterruptedDictationSource {
         currentWords(archive: archive, retention: retention, now: now)?.1 == .interrupted
     }
 
-    func remainder(after ending: String, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
+    func remainder(after ending: String, occurrence: Int? = nil, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
                    now: ContinuousClock.Instant = .now) -> String? {
         guard let (text, notice) = currentWords(archive: archive, retention: retention, now: now),
               notice == .checkEditor || notice == .returnSkipped,
-              case let .found(tail) = DictationRemainder.find(after: ending, in: text) else { return nil }
+              case let .found(tail) = DictationRemainder.find(after: ending, in: text, occurrence: occurrence) else { return nil }
         return tail
     }
 
@@ -40,17 +40,71 @@ enum InterruptedDictationSource {
     }
 }
 
-/// The user supplies the last visible characters. Searching in both directions
-/// catches overlapping repeats without building an array of every match.
+/// Offsets are relative to a single snapshot. Never persist a search or
+/// accept a cut that was not returned for the current text and exact query.
 enum DictationRemainder: Equatable {
     case missing, repeated, complete, found(String)
 
-    static func find(after ending: String, in text: String) -> Self {
-        guard ending.contains(where: { !$0.isWhitespace }),
-              let match = text.range(of: ending),
-              let upper = String.Index(match.upperBound, within: text),
-              String.Index(match.lowerBound, within: text) != nil else { return .missing }
-        guard text.range(of: ending, options: .backwards) == match else { return .repeated }
+    struct Occurrence: Identifiable {
+        let id: Int
+        let before: String
+        let after: String
+    }
+
+    static let previewLimit = 8
+
+    // Advance by one UTF-16 unit from the beginning of each hit to include
+    // overlaps. Only publish ends that are also Swift character boundaries.
+    private static func matches(_ ending: String, in text: String, limit: Int) -> [Range<String.Index>] {
+        guard ending.contains(where: { !$0.isWhitespace }) else { return [] }
+        let source = text as NSString
+        var start = 0
+        var hits: [Range<String.Index>] = []
+        while start < source.length && hits.count < limit {
+            let result = source.range(of: ending, options: .literal,
+                                      range: NSRange(location: start, length: source.length - start))
+            guard result.location != NSNotFound, result.length > 0 else { break }
+            start = result.location + 1
+            guard let range = Range(result, in: text),
+                  String.Index(range.lowerBound, within: text) != nil,
+                  String.Index(range.upperBound, within: text) != nil else { continue }
+            hits.append(range)
+        }
+        return hits
+    }
+
+    struct Preview {
+        let choices: [Occurrence]
+        let result: DictationRemainder
+    }
+
+    static func preview(after ending: String, in text: String, occurrence: Int?) -> Preview {
+        let hits = matches(ending, in: text, limit: previewLimit + 1)
+        let choices = hits.map { match in
+            Occurrence(id: match.upperBound.utf16Offset(in: text),
+                       before: String(text[..<match.lowerBound].suffix(44)),
+                       after: String(text[match.upperBound...].prefix(44)))
+        }
+        return Preview(choices: choices, result: resolve(hits, in: text, occurrence: occurrence))
+    }
+
+    static func find(after ending: String, in text: String, occurrence: Int? = nil) -> Self {
+        let hits = matches(ending, in: text, limit: occurrence == nil ? 2 : previewLimit + 1)
+        return resolve(hits, in: text, occurrence: occurrence)
+    }
+
+    private static func resolve(_ hits: [Range<String.Index>], in text: String, occurrence: Int?) -> Self {
+        guard let first = hits.first else { return .missing }
+        let upper: String.Index
+        if let occurrence {
+            guard hits.count <= previewLimit,
+                  let chosen = hits.first(where: { $0.upperBound.utf16Offset(in: text) == occurrence })
+            else { return .missing }
+            upper = chosen.upperBound
+        } else {
+            guard hits.count == 1 else { return .repeated }
+            upper = first.upperBound
+        }
         let tail = text[upper...]
         guard tail.contains(where: { !$0.isWhitespace }) else { return .complete }
         return .found(String(tail))

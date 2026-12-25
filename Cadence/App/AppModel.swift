@@ -3126,8 +3126,8 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(unsent.remainder, onSuccess: {})
     }
 
-    func copyDictationRemainder(after ending: String, from source: InterruptedDictationSource) -> Bool {
-        guard let tail = source.remainder(after: ending, archive: historyArchive, retention: historyRetention)
+    func copyDictationRemainder(after ending: String, occurrence: Int? = nil, from source: InterruptedDictationSource) -> Bool {
+        guard let tail = source.remainder(after: ending, occurrence: occurrence, archive: historyArchive, retention: historyRetention)
         else { return false }
         return TranscriptCopyCommit.perform(tail, onSuccess: {})
     }

@@ -952,8 +952,9 @@ private struct StenoGlobalAskContent: View {
 
 private struct DictationRemainderReview: View {
     let text: String
-    let copy: (String) -> Bool
+    let copy: (String, Int?) -> Bool
     @State private var ending = ""
+    @State private var selected: Int?
     @State private var copied: Bool?
 
     var body: some View {
@@ -961,27 +962,65 @@ private struct DictationRemainderReview: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Enter the last few characters visible in your editor, including punctuation. Cadence searches this transcript only.")
                     .fixedSize(horizontal: false, vertical: true)
-                TextField("Last words in the editor", text: $ending)
-                    .textFieldStyle(.roundedBorder)
-                    .autocorrectionDisabled()
-                    .onChange(of: ending) { _, _ in copied = nil }
+                TextField("Last words in the editor", text: Binding(
+                    get: { ending },
+                    set: { value in
+                        ending = value
+                        selected = nil
+                        copied = nil
+                    }
+                ))
+                .textFieldStyle(.roundedBorder)
+                .autocorrectionDisabled()
                 if !ending.isEmpty {
-                    switch DictationRemainder.find(after: ending, in: text) {
-                    case .missing:
-                        Text("No exact match. Check capitalization and spacing.")
-                    case .repeated:
-                        Text("More than one match. Include a few earlier words.")
-                    case .complete:
-                        Text("That’s the end of this transcript.")
-                    case .found(let tail):
-                        Text("Text to copy").fontWeight(.semibold)
-                        Text(verbatim: tail)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                        HStack {
-                            Button("Copy remaining text") { copied = copy(ending) }
-                                .accessibilityIdentifier("dictation-copy-after-match")
-                            if let copied { Text(copied ? "Copied" : "Could not copy") }
+                    let preview = DictationRemainder.preview(after: ending, in: text, occurrence: selected)
+                    let matches = preview.choices
+                    if matches.isEmpty {
+                        Text("No exact match. Check capitalization, punctuation and spacing.")
+                    } else if matches.count > DictationRemainder.previewLimit {
+                        Text("More than \(DictationRemainder.previewLimit) matches. Include a few earlier words.")
+                    } else {
+                        if matches.count > 1 {
+                            Text("Choose where typing stopped. Compare the words on both sides of each match.")
+                                .fixedSize(horizontal: false, vertical: true)
+                            ForEach(Array(matches.enumerated()), id: \.element.id) { index, match in
+                                Button {
+                                    selected = match.id
+                                    copied = nil
+                                } label: {
+                                    HStack(alignment: .firstTextBaseline, spacing: 6) {
+                                        Image(systemName: selected == match.id ? "checkmark.circle.fill" : "circle")
+                                        Text("\(index + 1).")
+                                        (Text(verbatim: match.before) + Text(verbatim: ending).bold()
+                                         + Text(verbatim: match.after).foregroundColor(.secondary))
+                                            .multilineTextAlignment(.leading)
+                                            .fixedSize(horizontal: false, vertical: true)
+                                            .frame(maxWidth: .infinity, alignment: .leading)
+                                    }
+                                    .contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Match \(index + 1) of \(matches.count). \(match.before)\(ending). Following text: \(match.after)")
+                                .accessibilityAddTraits(selected == match.id ? .isSelected : [])
+                            }
+                        }
+                        if matches.count == 1 || selected != nil {
+                            let choice = matches.count == 1 ? nil : selected
+                            switch preview.result {
+                            case .complete:
+                                Text("That’s the end of this transcript.")
+                            case .found(let tail):
+                                Text("Text to copy").fontWeight(.semibold)
+                                Text(verbatim: tail)
+                                    .fixedSize(horizontal: false, vertical: true)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
+                                ViewThatFits(in: .horizontal) {
+                                    HStack { copyControls(choice) }
+                                    VStack(alignment: .leading) { copyControls(choice) }
+                                }
+                            case .missing, .repeated:
+                                Text("Choose a match again.")
+                            }
                         }
                     }
                 }
@@ -990,6 +1029,17 @@ private struct DictationRemainderReview: View {
             .padding(.vertical, 6)
         }
         .privacySensitive()
+    }
+
+    @ViewBuilder
+    private func copyControls(_ choice: Int?) -> some View {
+        let query = ending
+        Button("Copy remaining text") {
+            guard query.utf8.elementsEqual(ending.utf8), choice == selected else { return }
+            copied = copy(query, choice)
+        }
+        .accessibilityIdentifier("dictation-copy-after-match")
+        if let copied { Text(copied ? "Copied" : "Could not copy. Reopen the transcript and try again.") }
     }
 }
 
@@ -1183,7 +1233,7 @@ struct TemporaryTranscriptControls: View {
                         VStack(alignment: .leading, spacing: 8) {
                             if appModel.temporaryDeliveryNotice == .checkEditor || appModel.temporaryDeliveryNotice == .returnSkipped {
                                 DictationRemainderReview(text: text) {
-                                    appModel.copyDictationRemainder(after: $0, from: .temporary(id))
+                                    appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .temporary(id))
                                 }
                                 .id(id)
                             }
@@ -1909,7 +1959,7 @@ private struct TranscriptHistoryDetailView: View {
                     }
                     if !item.isComposeResult, item.deliveryNotice == .checkEditor || item.deliveryNotice == .returnSkipped {
                         DictationRemainderReview(text: item.text) {
-                            appModel.copyDictationRemainder(after: $0, from: .saved(item))
+                            appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .saved(item))
                         }
                     }
                     if let unsent = item.unsentText {
