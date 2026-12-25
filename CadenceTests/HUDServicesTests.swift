@@ -1084,6 +1084,17 @@ struct HUDAnimationClockTests {
     }
 
     @Test
+    func diagnosticsReleaseOlderIntervalsDuringSustainedDrawing() {
+        let diagnostics = HUDFrameDiagnostics(warmUpDuration: 0)
+        diagnostics.begin(targetFramesPerSecond: 120)
+        diagnostics.record(deltaTime: 0.1)
+        for _ in 0..<1_024 { diagnostics.record(deltaTime: 1 / 120) }
+        #expect(diagnostics.summary()?.lateFramePercentage == 0)
+        diagnostics.begin(targetFramesPerSecond: 60)
+        #expect(diagnostics.summary() == nil)
+    }
+
+    @Test
     func diagnosticsClassifyCallbacksOverOneAndAHalfIntervalsAsLate() {
         let diagnostics = HUDFrameDiagnostics(warmUpDuration: 0)
         diagnostics.begin(targetFramesPerSecond: 120)

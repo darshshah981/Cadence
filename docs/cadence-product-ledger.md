@@ -279,3 +279,9 @@ The transient revision token includes the authenticated file digest. Saved-fact 
 **038, 133–134.** Calendar errors could log provider messages or raw response bodies publicly, including identifiers. Token and event requests used the shared network session. An interrupted opt-out could leave an installation ID for the next launch.
 
 The default Calendar transport now uses an ephemeral session, refuses redirects, bypasses shared caches and returns fixed local guidance. Public failures contain only a status. The explicit, connection-scoped event cache remains separate. Updated the deferred mock failure example with a private canary. Analytics removes leftover IDs on disabled startup as well as opt-out. No account, provider, Keychain, network trace or installed cache was accessed for this review.
+
+## Review 35
+
+**077, 124–125, 134.** Temporary HUD diagnostics retained a growing list of display intervals, logged transitions publicly and sorted those intervals when animation ended. A second collector still accumulated intervals in release builds.
+
+Removed the temporary instrumentation. Detailed frame collection is opt-in in Debug only, bounded to the most recent 1,024 samples and reset at the start of a new frame sequence. The single live-draw measurement and normal animation clock are independent of this feature. The new windowing example remains unrun. No throughput, latency or display claim follows from this edit.

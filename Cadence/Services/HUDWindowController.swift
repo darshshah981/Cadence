@@ -15,7 +15,9 @@ struct HUDFrameDiagnosticSummary: Equatable {
 
 final class HUDFrameDiagnostics {
     private(set) var targetFramesPerSecond = 60
+    private static let sampleLimit = 1_024
     private var deltas: [TimeInterval] = []
+    private var replacement = 0
     private let warmUpDuration: TimeInterval
     private var elapsed: TimeInterval = 0
 
@@ -26,14 +28,20 @@ final class HUDFrameDiagnostics {
     func begin(targetFramesPerSecond: Int) {
         self.targetFramesPerSecond = max(1, targetFramesPerSecond)
         deltas.removeAll(keepingCapacity: true)
+        replacement = 0
         elapsed = 0
     }
 
     func record(deltaTime: TimeInterval) {
-        guard deltaTime > 0 else { return }
+        guard deltaTime.isFinite, deltaTime > 0 else { return }
         elapsed += deltaTime
         guard elapsed > warmUpDuration else { return }
-        deltas.append(deltaTime)
+        if deltas.count < Self.sampleLimit {
+            deltas.append(deltaTime)
+        } else {
+            deltas[replacement] = deltaTime
+            replacement = (replacement + 1) % Self.sampleLimit
+        }
     }
 
     func summary() -> HUDFrameDiagnosticSummary? {
@@ -144,7 +152,10 @@ final class HUDDisplayLinkClock: NSObject {
     private var displayLink: CADisplayLink?
     private var previousTimestamp: TimeInterval?
     private lazy var callbackTarget = HUDDisplayLinkCallbackTarget(owner: self)
-    let diagnostics = HUDFrameDiagnostics()
+#if DEBUG
+    private let diagnostics = ProcessInfo.processInfo.environment["CADENCE_HUD_FRAME_DIAGNOSTICS"] == "1"
+        ? HUDFrameDiagnostics() : nil
+#endif
 
     func attach(to view: NSView) {
         guard self.view !== view else { return }
@@ -168,7 +179,9 @@ final class HUDDisplayLinkClock: NSObject {
         // Audio updates request frames repeatedly during the same transition.
         // Preserve the running clock so those requests cannot disturb its cadence.
         guard displayLink.isPaused else { return }
-        diagnostics.begin(targetFramesPerSecond: maximumFPS)
+#if DEBUG
+        diagnostics?.begin(targetFramesPerSecond: maximumFPS)
+#endif
         previousTimestamp = nil
         displayLink.isPaused = false
     }
@@ -191,10 +204,12 @@ final class HUDDisplayLinkClock: NSObject {
             deltaTime = link.duration > 0 ? link.duration : 1 / 60
         }
         previousTimestamp = link.timestamp
-        diagnostics.record(deltaTime: deltaTime)
+#if DEBUG
+        diagnostics?.record(deltaTime: deltaTime)
+#endif
         if onFrame?(deltaTime) != true {
 #if DEBUG
-            if let summary = diagnostics.summary() {
+            if let summary = diagnostics?.summary() {
                 hudLogger.debug(
                     "HUD frames target=\(summary.targetFramesPerSecond, privacy: .public) delivered=\(summary.deliveredFramesPerSecond, privacy: .public) p95_ms=\(summary.p95DeltaMilliseconds, privacy: .public) late_pct=\(summary.lateFramePercentage, privacy: .public) max_ms=\(summary.maximumDeltaMilliseconds, privacy: .public)"
                 )
@@ -607,136 +622,6 @@ final class HUDWindowController {
     private static let idleCollapseSeconds: UInt64 = 8
     private var isIdleSuppressed = false
 
-    // [DEBUG-hud1] Temporary transition instrumentation — remove after diagnosis.
-    private struct HUD1Stats {
-        let label: String
-        let ordinal: Int
-        let startWidth: CGFloat
-        let targetWidth: CGFloat
-        var deltas: [TimeInterval] = []
-    }
-
-    private var hud1Stats: HUD1Stats?
-    private var hud1WaveformDeltas: [TimeInterval]?
-    private var hud1TransitionIndex = 0
-    private var hud1LabelCounts: [String: Int] = [:]
-    private var hud1Reframes = 0
-    private var hud1UpdateCount = 0
-    private var hud1WaveformUpdates = 0
-
-    private static func hud1Name(_ presentation: HUDPresentation) -> String {
-        let base: String
-        switch presentation.visualState {
-        case .idle: base = "idle"
-        case .recording(let mode, let hint):
-            base = "rec(\(mode == .holdToTalk ? "hold" : "tap")\(hint ? "+hint" : ""))"
-        case .scribeRecording: base = "scribeRec"
-        case .preparingModel: base = "preparing"
-        case .transcribing: base = "transcribing"
-        case .scribeTranscribing: base = "scribeTranscribing"
-        case .scribed: base = "scribed"
-        case .inserting: base = "inserting"
-        case .copying: base = "copying"
-        case .copied: base = "copied"
-        case .unverified: base = "unverified"
-        case .success: base = "success"
-        case .cancelled: base = "cancelled"
-        case .error: base = "error"
-        }
-        return presentation.isExpanded ? base + "+tray" : base
-    }
-
-    private func hud1BeginTransition(startWidth: CGFloat, targetWidth: CGFloat) {
-        let fromPresentation = viewModel.previousPresentation ?? viewModel.presentation
-        let label = "\(Self.hud1Name(fromPresentation))→\(Self.hud1Name(viewModel.presentation))"
-        hud1TransitionIndex += 1
-        let ordinal = (hud1LabelCounts[label] ?? 0) + 1
-        hud1LabelCounts[label] = ordinal
-        hud1Stats = HUD1Stats(
-            label: label,
-            ordinal: ordinal,
-            startWidth: startWidth,
-            targetWidth: targetWidth
-        )
-        hud1UpdateCount = 0
-        let message = "[DEBUG-hud1] begin #\(hud1TransitionIndex) [\(label) x\(ordinal)] \(Int(startWidth))→\(Int(targetWidth))pt"
-        hudLogger.info("\(message, privacy: .public)")
-    }
-
-    private func hud1RecordFrame(_ deltaTime: TimeInterval) {
-        if var stats = hud1Stats {
-            stats.deltas.append(deltaTime)
-            if deltaTime > 0.025 {
-                let message = "[DEBUG-hud1] late-frame [\(stats.label) x\(stats.ordinal)] delta=\(Int(deltaTime * 1000))ms frame=\(stats.deltas.count)"
-                hudLogger.info("\(message, privacy: .public)")
-            }
-            hud1Stats = stats
-        } else {
-            hud1WaveformDeltas?.append(deltaTime)
-        }
-    }
-
-    private func hud1FinishTransition() {
-        guard var stats = hud1Stats else { return }
-        hud1Stats = nil
-        let deltas = stats.deltas
-        let updates = hud1UpdateCount
-        let reframes = hud1Reframes
-        hud1UpdateCount = 0
-        guard !deltas.isEmpty else {
-            let message = "[DEBUG-hud1] end [\(stats.label) x\(stats.ordinal)] no-frames updates=\(updates) reframes=\(reframes)"
-            hudLogger.info("\(message, privacy: .public)")
-            return
-        }
-        let sorted = deltas.sorted()
-        let p95 = sorted[min(sorted.count - 1, Int(ceil(Double(sorted.count) * 0.95)) - 1)] * 1000
-        let total = deltas.reduce(0, +)
-        let fps = Double(deltas.count) / max(total, 0.000_001)
-        let lateCount = deltas.filter { $0 > 0.025 }.count
-        let message = "[DEBUG-hud1] end [\(stats.label) x\(stats.ordinal)] frames=\(deltas.count) fps=\(String(format: "%.1f", fps)) p95=\(String(format: "%.1f", p95))ms max=\(String(format: "%.1f", (sorted.last ?? 0) * 1000))ms late25=\(lateCount)/\(deltas.count) first=\(stats.ordinal == 1) updates=\(updates) reframes=\(reframes)"
-        hudLogger.info("\(message, privacy: .public)")
-        hud1Reframes = 0
-    }
-
-    private func hud1AbortTransition(_ reason: String) {
-        guard let stats = hud1Stats else { return }
-        hud1Stats = nil
-        let message = "[DEBUG-hud1] abort [\(stats.label) x\(stats.ordinal)] reason=\(reason) frames=\(stats.deltas.count)"
-        hudLogger.info("\(message, privacy: .public)")
-    }
-
-    private func hud1FinishWaveformWindow() {
-        guard let deltas = hud1WaveformDeltas, !deltas.isEmpty else {
-            hud1WaveformDeltas = nil
-            return
-        }
-        hud1WaveformDeltas = nil
-        let sorted = deltas.sorted()
-        let p95 = sorted[min(sorted.count - 1, Int(ceil(Double(sorted.count) * 0.95)) - 1)] * 1000
-        let total = deltas.reduce(0, +)
-        let fps = Double(deltas.count) / max(total, 0.000_001)
-        let lateCount = deltas.filter { $0 > 0.025 }.count
-        let message = "[DEBUG-hud1] waveform frames=\(deltas.count) fps=\(String(format: "%.1f", fps)) p95=\(String(format: "%.1f", p95))ms max=\(String(format: "%.1f", (sorted.last ?? 0) * 1000))ms late25=\(lateCount)/\(deltas.count) updates=\(hud1WaveformUpdates) reframes=\(hud1Reframes)"
-        hudLogger.info("\(message, privacy: .public)")
-        hud1WaveformUpdates = 0
-        hud1Reframes = 0
-    }
-
-    private func handleAnimationRequest() {
-        if morphTransition == nil {
-            if hud1WaveformDeltas == nil {
-                hud1WaveformDeltas = []
-                hud1WaveformUpdates = 0
-            } else {
-                hud1Reframes += 1
-            }
-        } else {
-            hud1Reframes += 1
-        }
-        displayLinkClock.requestFrames()
-    }
-    // [DEBUG-hud1] end
-
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
     var onAddToDictionary: ((SelectionCaptureSource) -> Void)?
@@ -759,7 +644,7 @@ final class HUDWindowController {
         viewModel.onHide = { [weak self] duration in self?.onHide?(duration) }
         viewModel.onMoveRequested = { [weak self] position in self?.move(to: position, announce: true) }
         viewModel.onAnimationRequested = { [weak self] in
-            self?.handleAnimationRequest()
+            self?.displayLinkClock.requestFrames()
         }
         viewModel.onReducedMotionChanged = { [weak self] reduced in
             guard reduced else { return }
@@ -822,8 +707,6 @@ final class HUDWindowController {
     }
 
     private func applyUpdate(with state: HUDState) {
-        hud1UpdateCount += 1  // [DEBUG-hud1]
-        if hud1WaveformDeltas != nil { hud1WaveformUpdates += 1 }  // [DEBUG-hud1]
         applyAppearanceToPanels()
         let requestedPresentation = HUDPresentation(
             visualState: state.visualState,
@@ -865,7 +748,6 @@ final class HUDWindowController {
         )
         guard state.isVisible, idleBarVisible else {
             morphTransition = nil
-            hud1AbortTransition("hidden")  // [DEBUG-hud1]
             pendingActiveReplacementState = nil
             lockIndicatorWaitsForPillExpansion = false
             viewModel.finishMorph()
@@ -1406,7 +1288,6 @@ final class HUDWindowController {
                 duration: transitionDuration,
                 elapsed: 0
             )
-            hud1BeginTransition(startWidth: startWidth, targetWidth: target.width)  // [DEBUG-hud1]
             if expandsBounds,
                changesPanelFrame,
                let subtitlePanel,
@@ -1423,7 +1304,6 @@ final class HUDWindowController {
     }
 
     private func setPanelFrameImmediately(_ panel: NSPanel, size: NSSize) {
-        hud1AbortTransition("replaced")  // [DEBUG-hud1]
         morphTransition = nil
         let target = targetFrame(for: panel, size: size)
         if panel.frame != target {
@@ -1484,7 +1364,6 @@ final class HUDWindowController {
                     }
                 }
                 morphTransition = nil
-                hud1FinishTransition()  // [DEBUG-hud1]
                 restoreRestingMicIfNeeded()
                 revealPendingLockIndicatorIfNeeded()
                 presentPendingActiveReplacementIfNeeded()
@@ -1493,18 +1372,12 @@ final class HUDWindowController {
                 morphNeedsFrames = true
             }
         }
-        hud1RecordFrame(deltaTime)  // [DEBUG-hud1]
-        let shouldContinue = waveformNeedsFrames || morphNeedsFrames
-        if !shouldContinue, morphTransition == nil {  // [DEBUG-hud1]
-            hud1FinishWaveformWindow()
-        }
-        return shouldContinue
+        return waveformNeedsFrames || morphNeedsFrames
     }
 
     private func finishMorphImmediately() {
         guard let transition = morphTransition, let pillPanel else { return }
         morphTransition = nil
-        hud1FinishTransition()  // [DEBUG-hud1]
         viewModel.finishMorph()
         pillHostingView?.needsLayout = true
         pillHostingView?.layoutSubtreeIfNeeded()

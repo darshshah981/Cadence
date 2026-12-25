@@ -3,6 +3,16 @@
 September 18, 2026. Branch: `codex/shortcut-responsiveness`.
 Baseline: `2fe67bc2c0d800ac1259116e08c347ae00730d58`.
 
+## Current source and the historical measurements below
+
+Ordinary recordings no longer collect arrays of every display interval or
+log individual transitions. Debug builds can opt in with
+`CADENCE_HUD_FRAME_DIAGNOSTICS=1`. After warmup, this keeps the last 1,024
+intervals in the current run of frames. Its summary describes those samples
+only. The separate Settings report times the first live Canvas drawing.
+It cannot tell when a screen displayed that drawing. The earlier numbers
+below describe the earlier candidate.
+
 ## Finding and change
 
 The recording HUD hid available audio behind its entrance animation. Its
