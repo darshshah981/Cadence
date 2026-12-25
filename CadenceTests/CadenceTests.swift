@@ -2486,7 +2486,7 @@ struct CadenceTests {
     }
 
     @Test
-    func googleCalendarRefreshSurfacesCalendarAPIErrorMessage() async throws {
+    func googleCalendarRefreshKeepsRemoteErrorBodiesOutOfUserFeedback() async throws {
         let tokenStore = InMemoryGoogleCalendarTokenStore()
         try tokenStore.saveTokenSet(
             GoogleCalendarTokenSet(
@@ -2503,7 +2503,7 @@ struct CadenceTests {
                 {
                   "error": {
                     "code": 403,
-                    "message": "Google Calendar API has not been used in this project or it is disabled.",
+                    "message": "private-meeting@example.invalid",
                     "status": "PERMISSION_DENIED"
                   }
                 }
@@ -2525,9 +2525,10 @@ struct CadenceTests {
                 now: Date(timeIntervalSince1970: 1_800),
                 configuration: GoogleCalendarOAuthConfiguration(clientID: "123-abc.apps.googleusercontent.com")
             )
-            Issue.record("Expected Calendar API failures to preserve Google's error message.")
+            Issue.record("Expected Calendar API failures to produce a local explanation.")
         } catch GoogleCalendarError.calendarRequestFailed(let message) {
-            #expect(message == "Google Calendar API has not been used in this project or it is disabled.")
+            #expect(message == "Check calendar access and whether the Google Calendar API is enabled.")
+            #expect(!message.contains("private-meeting"))
         } catch {
             Issue.record("Expected calendarRequestFailed, got \(error).")
         }

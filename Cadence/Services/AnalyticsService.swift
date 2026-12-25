@@ -176,14 +176,16 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
         self.session = session ?? URLSession(configuration: configuration, delegate: AnalyticsRedirectPolicy(), delegateQueue: nil)
         self.isEnabled = isEnabled
         self.defaults = defaults
+        // A prior quit can land between saving the opt-out and retiring
+        // the old identifier. A disabled launch finishes that cleanup.
+        if !isEnabled { defaults.removeObject(forKey: Configuration.distinctIDDefaultsKey) }
     }
 
     func setEnabled(_ enabled: Bool) {
         let retiring: [URLSessionDataTask] = lock.withLock {
-            let optedOut = isEnabled && !enabled
             isEnabled = enabled
             guard !enabled else { return [] }
-            if optedOut { defaults.removeObject(forKey: Configuration.distinctIDDefaultsKey) }
+            defaults.removeObject(forKey: Configuration.distinctIDDefaultsKey)
             let tasks = Array(outstanding.values)
             outstanding.removeAll()
             return tasks

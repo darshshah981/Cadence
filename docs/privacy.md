@@ -67,6 +67,13 @@ Meeting search runs locally over the selected note or the available notebook. It
 
 When the Meetings preview is enabled and Google Calendar is connected, refresh can cache event titles, times, links, calendar names and attendee addresses in the local CalendarEvents folder. A random connection identifier links an event cache to the corresponding Keychain credential. A legacy cache without this identifier is ignored. A successful new sign-in rotates the identifier. A token refresh preserves it or assigns one to a legacy credential. Cached events must fall within the active cache window.
 
+The app uses a separate, temporary network session for Google token and
+Calendar requests, with shared cookies, credential storage, URL caching and
+automatic redirects disabled. The browser sign-in step is separate. A
+failed response contributes an HTTP status to the log. Its response body
+does not appear in error messages or logs. The explicit CalendarEvents
+cache described above still applies.
+
 Sign-out cancels pending connection work, clears displayed events and attempts to remove the credential and cache. Check any reported removal error. Previously created meeting notes, recordings and exported files remain. A calendar-linked note may contain event details copied when it was created. Reconnecting can create a separate note for the same event. Meeting notifications can show the event title. Requests already received by Google and browser tabs already opened cannot be recalled.
 
 ## Project styles and draft expiry
@@ -472,7 +479,7 @@ Analytics do not include:
 
 Events include a timestamp and a random installation identifier stored in preferences. Cadence creates that identifier on the first eligible analytics send after opt-in and can reuse an existing identifier. Only allowlisted event names and coarse properties are sent. Session IDs and exact measurements are excluded.
 
-Turning analytics off in Settings cancels tracked requests and removes the installation identifier from preferences. Events already received cannot be recalled. A later opt-in creates a fresh identifier on the next eligible event.
+Turning analytics off in Settings cancels tracked requests and removes the installation identifier from preferences. Starting with analytics disabled also clears an identifier left by an interrupted opt-out. Events already received cannot be recalled. A later opt-in creates a fresh identifier on the next eligible event.
 
 Compose's local diagnostic ring is separate from analytics. It contains at most 200 events and seven days of minute-rounded, closed-enum setup/generation/recovery outcomes. It contains no content, app or writing-environment identity, key, endpoint/model detail, prompt/response, raw error, stable device/account ID, or exact timestamp. It is never uploaded automatically. Settings lets you inspect the disclosure, export the JSON to a location you choose, or clear the ring.
 

@@ -260,6 +260,14 @@ enum GoogleCalendarError: LocalizedError, Equatable {
     }
 }
 
+private final class CalendarRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
+    }
+}
+
 final class GoogleCalendarService: NSObject, @unchecked Sendable {
     @MainActor private var connectionGeneration = UUID()
 
@@ -274,13 +282,31 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
 
     private let tokenStore: GoogleCalendarTokenStoring
     private let urlSession: URLSession
+    private let ownsSession: Bool
 
     init(
         tokenStore: GoogleCalendarTokenStoring = KeychainGoogleCalendarTokenStore(),
-        urlSession: URLSession = .shared
+        urlSession: URLSession? = nil
     ) {
         self.tokenStore = tokenStore
-        self.urlSession = urlSession
+        ownsSession = urlSession == nil
+        if let urlSession {
+            self.urlSession = urlSession
+        } else {
+            let configuration = URLSessionConfiguration.ephemeral
+            configuration.urlCache = nil
+            configuration.httpCookieStorage = nil
+            configuration.urlCredentialStorage = nil
+            configuration.httpShouldSetCookies = false
+            configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+            self.urlSession = URLSession(
+                configuration: configuration, delegate: CalendarRedirectPolicy(), delegateQueue: nil
+            )
+        }
+    }
+
+    deinit {
+        if ownsSession { urlSession.invalidateAndCancel() }
     }
 
     func connectionState(configuration: GoogleCalendarOAuthConfiguration?) -> GoogleCalendarConnectionState {
@@ -512,13 +538,49 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
     private func googleCalendarGET<Response: Decodable>(url: URL, accessToken: String) async throws -> Response {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(accessToken)", forHTTPHeaderField: "Authorization")
-        let (data, response) = try await urlSession.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            let message = Self.googleErrorMessage(from: data)
-            googleCalendarLogger.error("Google Calendar request failed status=\((response as? HTTPURLResponse)?.statusCode ?? -1, privacy: .public) message=\(message, privacy: .public)")
-            throw GoogleCalendarError.calendarRequestFailed(message)
+        return try await requestJSON(request, isTokenRequest: false)
+    }
+
+    /// Provider bodies, calendar URLs and transport descriptions can contain
+    /// account or event data. Only locally authored failures cross this edge.
+    private func requestJSON<Response: Decodable>(
+        _ original: URLRequest, isTokenRequest: Bool
+    ) async throws -> Response {
+        func failure(_ message: String) -> GoogleCalendarError {
+            isTokenRequest ? .tokenRequestFailed(message) : .calendarRequestFailed(message)
         }
-        return try JSONDecoder().decode(Response.self, from: data)
+        var request = original
+        request.cachePolicy = .reloadIgnoringLocalCacheData
+        request.httpShouldHandleCookies = false
+        request.setValue("no-store", forHTTPHeaderField: "Cache-Control")
+        let data: Data
+        let response: URLResponse
+        do {
+            try Task.checkCancellation()
+            (data, response) = try await urlSession.data(for: request)
+            try Task.checkCancellation()
+        } catch {
+            if Task.isCancelled || (error as? URLError)?.code == .cancelled || error is CancellationError {
+                throw CancellationError()
+            }
+            throw failure("Check your network connection and try again.")
+        }
+        let status = (response as? HTTPURLResponse)?.statusCode ?? -1
+        guard status == 200 else {
+            googleCalendarLogger.error("Calendar service request failed status=\(status, privacy: .public)")
+            switch status {
+            case 400 where isTokenRequest, 401:
+                throw failure("Reconnect Google Calendar and try again.")
+            case 403:
+                throw failure("Check calendar access and whether the Google Calendar API is enabled.")
+            case 429, 500...599:
+                throw failure("Google is temporarily unavailable. Try again later.")
+            default:
+                throw failure("Google declined the request. Check your connection settings.")
+            }
+        }
+        do { return try JSONDecoder().decode(Response.self, from: data) }
+        catch { throw failure("Cadence could not read the response from Google.") }
     }
 
     private func exchangeCode(
@@ -545,13 +607,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         .joined(separator: "&")
         .data(using: .utf8)
 
-        let (data, response) = try await urlSession.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            let message = Self.googleErrorMessage(from: data)
-            googleCalendarLogger.error("Google token exchange failed status=\((response as? HTTPURLResponse)?.statusCode ?? -1, privacy: .public) message=\(message, privacy: .public)")
-            throw GoogleCalendarError.tokenRequestFailed(message)
-        }
-        let tokenResponse = try JSONDecoder().decode(GoogleTokenResponse.self, from: data)
+        let tokenResponse: GoogleTokenResponse = try await requestJSON(request, isTokenRequest: true)
         return GoogleCalendarTokenSet(
             accessToken: tokenResponse.accessToken,
             refreshToken: tokenResponse.refreshToken,
@@ -582,13 +638,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         .joined(separator: "&")
         .data(using: .utf8)
 
-        let (data, response) = try await urlSession.data(for: request)
-        guard let httpResponse = response as? HTTPURLResponse, httpResponse.statusCode == 200 else {
-            let message = Self.googleErrorMessage(from: data)
-            googleCalendarLogger.error("Google token refresh failed status=\((response as? HTTPURLResponse)?.statusCode ?? -1, privacy: .public) message=\(message, privacy: .public)")
-            throw GoogleCalendarError.tokenRequestFailed(message)
-        }
-        let tokenResponse = try JSONDecoder().decode(GoogleTokenResponse.self, from: data)
+        let tokenResponse: GoogleTokenResponse = try await requestJSON(request, isTokenRequest: true)
         return GoogleCalendarTokenSet(
             accessToken: tokenResponse.accessToken,
             refreshToken: tokenResponse.refreshToken ?? currentTokenSet.refreshToken,
@@ -649,20 +699,6 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         let formatter = ISO8601DateFormatter()
         formatter.formatOptions = [.withInternetDateTime]
         return formatter.string(from: date)
-    }
-
-    private static func googleErrorMessage(from data: Data) -> String {
-        if let payload = try? JSONDecoder().decode(GoogleAPIErrorEnvelope.self, from: data),
-           let message = payload.error.message.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty {
-            return message
-        }
-        if let payload = try? JSONDecoder().decode(GoogleOAuthErrorResponse.self, from: data) {
-            return [payload.error, payload.errorDescription]
-                .compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty }
-                .joined(separator: ": ")
-        }
-        return String(data: data, encoding: .utf8)?.trimmingCharacters(in: .whitespacesAndNewlines).nilIfEmpty
-            ?? "Unexpected response from Google."
     }
 }
 
@@ -911,24 +947,6 @@ private struct GoogleTokenResponse: Decodable {
         case expiresIn = "expires_in"
         case idToken = "id_token"
     }
-}
-
-private struct GoogleOAuthErrorResponse: Decodable {
-    var error: String?
-    var errorDescription: String?
-
-    enum CodingKeys: String, CodingKey {
-        case error
-        case errorDescription = "error_description"
-    }
-}
-
-private struct GoogleAPIErrorEnvelope: Decodable {
-    var error: GoogleAPIError
-}
-
-private struct GoogleAPIError: Decodable {
-    var message: String
 }
 
 private struct GoogleCalendarListResponse: Decodable {

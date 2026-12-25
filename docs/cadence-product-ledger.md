@@ -273,3 +273,9 @@ Reads check a single owner-only regular file with no additional links, compare t
 **038, 104, 108, 133–134.** A replacement encrypted file could retain the same store ID and revision between review and use. Ordinary Codable decoding could also drop an added nested field on the next mutation.
 
 The transient revision token includes the authenticated file digest. Saved-fact reads, confirmations and forget proposals reject a replaced snapshot. Text identity is byte-exact. The version-one decoder checks the envelope, manifest, record, origin and provenance fields. Mutation compares the current file immediately before replacement and checks the encrypted readback. No storage format or key migration is required. Added deferred examples for a replacement at the same revision and a nested addition. A readback failure can mean an uncertain commit. Storage durability, recovery, Keychain behavior, latency and backup deletion remain open.
+
+## Review 34
+
+**038, 133–134.** Calendar errors could log provider messages or raw response bodies publicly, including identifiers. Token and event requests used the shared network session. An interrupted opt-out could leave an installation ID for the next launch.
+
+The default Calendar transport now uses an ephemeral session, refuses redirects, bypasses shared caches and returns fixed local guidance. Public failures contain only a status. The explicit, connection-scoped event cache remains separate. Updated the deferred mock failure example with a private canary. Analytics removes leftover IDs on disabled startup as well as opt-out. No account, provider, Keychain, network trace or installed cache was accessed for this review.

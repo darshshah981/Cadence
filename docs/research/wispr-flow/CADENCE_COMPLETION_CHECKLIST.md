@@ -154,6 +154,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 104, 108, 133–134** — Saved-fact review now checks the specific encrypted file, even at the same revision. Unknown fields block mutation, and writes compare before replacement and after readback. Check interrupted storage, key availability, backups, deletion and downgrade separately.
 
+- **038, 133–134** — Calendar requests now bypass shared cookies, credentials and network caches. Failure logs contain status codes and the UI uses local explanations. Disabled analytics startup clears an installation ID left by an interrupted opt-out. Inspect actual traffic, logs and cache files later.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
