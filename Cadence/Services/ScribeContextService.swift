@@ -595,15 +595,15 @@ final class ScribeContextService: ScribeContextServing {
             } catch {
                 throw ScribeContextError.targetChanged
             }
-            try validateCapability(for: capture.applicationTarget)
+            let capability = try validateCapability(for: capture.applicationTarget)
             try Task.checkCancellation()
             try reservePosting(for: capture)
-            try await postToVerifiedTarget(text, capture: capture)
+            try await postToVerifiedTarget(text, capture: capture, capability: capability)
             return true
         }
         let targetPID = capture.target.processIdentifier
         try await ensurePinnedFocus(capture, alreadyFocused: alreadyFocused)
-        try validateCapability(for: capture.applicationTarget)
+        var capability = try validateCapability(for: capture.applicationTarget)
 
         if let preflight {
             guard await preflight() else { throw ScribeContextError.selectionChanged }
@@ -614,7 +614,7 @@ final class ScribeContextService: ScribeContextServing {
                   processAuthority.verify(activeCapture.runtimeIdentity) else {
                 throw ScribeContextError.targetChanged
             }
-            try validateCapability(for: capture.applicationTarget)
+            capability = try validateCapability(for: capture.applicationTarget)
         }
 
         // A selection or fact check can suspend. WindowServer may already
@@ -628,12 +628,12 @@ final class ScribeContextService: ScribeContextServing {
         // the exact captured process has been restored and revalidated.
         try Task.checkCancellation()
         try reservePosting(for: capture)
-        try await postToVerifiedTarget(text, capture: capture, checkingProgress: checkingProgress)
+        try await postToVerifiedTarget(text, capture: capture, capability: capability, checkingProgress: checkingProgress)
         return true
     }
 
     private func postToVerifiedTarget(
-        _ text: String, capture: ScribeContextSnapshot,
+        _ text: String, capture: ScribeContextSnapshot, capability: DictationTargetCapabilityAssessment,
         checkingProgress: (@MainActor (Int) async -> Bool)? = nil
     ) async throws {
         let cursor = activeCaptures[capture.id]?.cursor
@@ -647,7 +647,7 @@ final class ScribeContextService: ScribeContextServing {
                     && (try? self.verifyTarget(for: capture)) == true
             }
         }
-        try await textInsertion.insert(text) { [self] posted in
+        try await textInsertion.insert(text, mode: capability.unicodeDeliveryMode) { [self] posted in
             if cursor != nil {
                 guard await cursorReached(posted) else { throw ScribeContextError.insertionUnconfirmed }
                 acknowledged = posted
@@ -659,7 +659,10 @@ final class ScribeContextService: ScribeContextServing {
             // Never restore focus or rerun selected-text preflight here. The
             // initial prefix may already have replaced that selection.
             guard try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
-            try validateCapability(for: capture.applicationTarget)
+            let current = try validateCapability(for: capture.applicationTarget)
+            guard current.permitsContinuation(from: capability) else {
+                throw ScribeContextError.targetChanged
+            }
             // A selection or permission check may have suspended after the
             // last observed cursor position. Never reuse a revoked reader.
             guard activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID else {
@@ -682,8 +685,10 @@ final class ScribeContextService: ScribeContextServing {
         guard !Task.isCancelled, activeCaptures[capture.id] != nil else {
             throw ScribeContextError.insertionUnconfirmed
         }
-        do { try validateCapability(for: capture.applicationTarget) }
-        catch { throw ScribeContextError.insertionUnconfirmed }
+        guard let current = try? validateCapability(for: capture.applicationTarget),
+              current.permitsContinuation(from: capability) else {
+            throw ScribeContextError.insertionUnconfirmed
+        }
         guard !Task.isCancelled, activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
               (try? verifyTarget(for: capture)) == true,
               cursor?.matchesInsertion(of: text) != false,
@@ -773,8 +778,12 @@ final class ScribeContextService: ScribeContextServing {
         }
     }
 
-    private func validateCapability(for capture: ApplicationTargetCapture, allowNoneditable: Bool = false) throws {
-        switch targetCapability.assessFocusedElement(for: capture) {
+    @discardableResult
+    private func validateCapability(
+        for capture: ApplicationTargetCapture, allowNoneditable: Bool = false
+    ) throws -> DictationTargetCapabilityAssessment {
+        let assessment = targetCapability.assessFocusedElement(for: capture)
+        switch assessment {
         case .unknown(.accessibilityUnavailable):
             throw ScribeContextError.accessibilityDenied
         case .unknown(.fieldVerificationFailed):
@@ -783,11 +792,12 @@ final class ScribeContextService: ScribeContextServing {
             // Unknown includes web editors such as Muse that expose an
             // AXButton with a cursor-text hint. It remains eligible for the
             // guarded Unicode path and never gains an automatic Return key.
-            return
+            return assessment
         case .notEditable(.secureTextRole):
             throw ScribeContextError.secureField
         case .notEditable:
             if !allowNoneditable { throw ScribeContextError.unsupportedSelection }
+            return assessment
         }
     }
 

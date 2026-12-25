@@ -21,7 +21,23 @@ Use [the headless suites](../ComposeHeadless/README.md) during ordinary work.
 bash tools/ComposeTextEditSurfaceProbe/run.sh --run --allow-desktop-focus
 # Or for the spoken words check
 bash tools/ComposeTextEditSurfaceProbe/run.sh --words --allow-desktop-focus
+bash tools/ComposeTextEditSurfaceProbe/run.sh --guarded --allow-desktop-focus
 ```
+
+`--guarded` deliberately refuses the first progress check. It requires an exact
+16-unit prefix, the precise unattempted suffix and refusal of a second post
+using the original capture. A new message on a separate capture exercises
+combining marks, a joined emoji with skin tone, several writing systems,
+newlines, code and repeated spaces. The oracle compares UTF-8 bytes after
+settling and checks the final UTF-16 caret, foreground PID and sibling.
+It then selects that synthetic draft and stops a separate replacement after
+the editor acknowledges 16 units. The first unattempted letter must be
+“d”. Reusing the capture must fail before selection preflight, with no
+additional keystrokes, document change or lost selection boundary. This
+reproduces the historical prefix under a controlled stop. It cannot
+identify the cause of the original interruption.
+A forced boundary stop establishes the recovery behavior. It cannot identify
+the cause of an earlier spontaneous interruption.
 
 `--check` builds the current Debug module and probe without opening an app.
 `--run` needs an unlocked desktop and Accessibility trust for the actual probe

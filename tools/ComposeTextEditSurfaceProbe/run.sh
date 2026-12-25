@@ -4,13 +4,13 @@ set -euo pipefail
 
 case "${1:-}" in
   --check) [[ $# -eq 1 ]] || exit 2 ;;
-  --run|--words)
+  --run|--words|--guarded)
     if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
       echo 'Stopped before build. This opens two TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Usage: run.sh --check | (--run|--words) --allow-desktop-focus' >&2; exit 2 ;;
+  *) echo 'Usage: run.sh --check | (--run|--words|--guarded) --allow-desktop-focus' >&2; exit 2 ;;
 esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -45,6 +45,12 @@ printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' 
   > "$fixture_dir/Synthetic.txt"
 mkdir "$fixture_dir/Second"
 cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
+if [[ "$mode" == "--guarded" ]]; then
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --guarded | tee "$run_dir/guarded.log"
+  grep -Fxq 'status=passed prefix_utf16=16 replacement_prefix_utf16=16 replay_refused=true unsent_exact=true unicode_exact=true caret=true sibling_unchanged=true' "$run_dir/guarded.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
 if [[ "$mode" == "--words" ]]; then
   model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whisperkit-coreml/openai_whisper-base.en"
   [[ -d "$model/TextDecoder.mlmodelc" ]] || { echo "Install Base English in Cadence first." >&2; exit 2; }
@@ -81,7 +87,7 @@ import sys
 report_path, output, exit_status, library, binary = sys.argv[1:]
 success = output == "status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true" and exit_status == "0"
 allowed_failures = {
-    "blockedDesktop", "accessibilityDenied", "invalidFixture", "wrongApplication",
+    "guardedStop", "blockedDesktop", "accessibilityDenied", "invalidFixture", "wrongApplication",
     "noFocusedEditor", "cannotSetCaret", "identityRejected", "insertionRejected",
     "selectedCaptureRejected", "selectedReplacementRejected",
     "firstBinding", "secondBinding", "returnBinding", "missingFact",
@@ -94,8 +100,14 @@ observed_failure = fields.get("reason", "") if fields.get("status") == "failed" 
 failure = observed_failure if observed_failure in allowed_failures else "unknown"
 status = "passed" if success else "blocked_desktop" if failure == "blockedDesktop" else "failed"
 readback = fields.get("readback", "none")
-if readback not in {"none", "changedAfterSettle", "unchanged", "partialPrefix", "extraSuffix", "differentText", "missingAXValue"}:
+if readback not in {"none", "complete", "changedAfterSettle", "unchanged", "partialPrefix", "extraSuffix", "differentText", "missingAXValue"}:
     readback = "unknown"
+def bounded_offset(key):
+    value = fields.get(key, "")
+    return int(value) if value.isascii() and value.isdigit() and len(value) <= 5 and int(value) <= 32768 else None
+stage = fields.get("stage")
+if stage not in {"launch", "insertion", "replacement"}:
+    stage = None
 def sha(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 def command(*args):
@@ -106,6 +118,9 @@ report = {
     "status": status,
     "failureReason": "none" if success else failure,
     "readbackDiagnostic": readback,
+    "stageAtFailure": None if success else stage,
+    "postedUTF16": bounded_offset("posted"),
+    "observedPrefixUTF16": bounded_offset("observed"),
     "identityVerified": success,
     "scopedRecoveryVerified": success,
     "exactInsertionObserved": success,

@@ -20,10 +20,14 @@ struct ComposeTextEditSurfaceProbe {
     private static let insertedText = "Nila, Friday is tentative."
     private static let replacementText = "SYNTHETIC revised."
     @MainActor private static var readbackDiagnostic = "none"
+    @MainActor private static var stage = "launch"
+    @MainActor private static var observedPrefix: Int?
+    private static var mode: String { CommandLine.arguments.dropFirst(2).first ?? "--run" }
 
     private enum Failure: String, Error {
         case documentSwitch, heldDraft, wrongDocument, recoveryFailed, firstBinding, secondBinding, returnBinding, missingFact
         case transcription, unexpectedProvider, prematureInsertion
+        case expectedInterruption, unsafeReplay, unsentMismatch, unicodeReadback, wrongCaret
         case blockedDesktop, accessibilityDenied, invalidFixture, wrongApplication
         case noFocusedEditor, cannotSetCaret, identityRejected
         case insertionRejected, selectedCaptureRejected, selectedReplacementRejected
@@ -36,22 +40,32 @@ struct ComposeTextEditSurfaceProbe {
             print("status=blocked reason=desktop_focus_not_authorized")
             exit(2)
         }
-        guard CommandLine.arguments.count == 2 || (CommandLine.arguments.count == 3 && CommandLine.arguments[2] == "--words") else {
+        guard (2...3).contains(CommandLine.arguments.count), ["--run", "--words", "--guarded"].contains(mode) else {
             print("status=invalid_arguments")
             exit(2)
         }
         do {
             try await run(documentURL: URL(fileURLWithPath: CommandLine.arguments[1]))
-            if CommandLine.arguments.count == 3 {
+            if mode == "--guarded" {
+                print("status=passed prefix_utf16=16 replacement_prefix_utf16=16 replay_refused=true unsent_exact=true unicode_exact=true caret=true sibling_unchanged=true")
+            } else if mode == "--words" {
                 print("status=passed transcription=true provider_calls=0 automatic_insertion=false exact_readback=true sibling_unchanged=true")
             } else {
                 print("status=passed identity=true insertion=true exact_readback=true selection=true exact_replacement=true recovery=true")
             }
+        } catch let stopped as GuardedTextInsertionError {
+            let posted: String
+            switch stopped {
+            case .uncertainPartialInsertion: posted = "unknown"
+            case .stoppedBetweenBatches(let offset): posted = String(offset)
+            }
+            print("status=failed reason=guardedStop stage=\(stage) posted=\(posted) observed=\(observedPrefix.map(String.init) ?? "unknown") readback=\(readbackDiagnostic)")
+            exit(1)
         } catch let failure as Failure {
-            print("status=failed reason=\(failure.rawValue) readback=\(readbackDiagnostic)")
+            print("status=failed reason=\(failure.rawValue) stage=\(stage) readback=\(readbackDiagnostic)")
             exit(1)
         } catch let error as ScribeContextError {
-            print("status=failed reason=\(error.rawValue)")
+            print("status=failed reason=\(error.rawValue) stage=\(stage) readback=\(readbackDiagnostic)")
             exit(1)
         } catch {
             print("status=failed reason=platform category=\(type(of: error))")
@@ -77,19 +91,27 @@ struct ComposeTextEditSurfaceProbe {
             .appendingPathComponent(document.lastPathComponent)
         guard (try? String(contentsOf: sibling, encoding: .utf8)) == initialText,
               sibling.resolvingSymlinksInPath() == sibling else { throw Failure.invalidFixture }
+        let existing = Set(NSRunningApplication.runningApplications(
+            withBundleIdentifier: ScribeTextEditDocumentIdentityAdapter.bundleIdentifier
+        ).map(\.processIdentifier))
         let configuration = NSWorkspace.OpenConfiguration()
         configuration.createsNewApplicationInstance = true
         configuration.activates = true
         let app = try await NSWorkspace.shared.open(
             [document, sibling], withApplicationAt: applicationURL, configuration: configuration
         )
-        defer { app.terminate() }
-        guard app.bundleIdentifier == ScribeTextEditDocumentIdentityAdapter.bundleIdentifier,
+        guard !existing.contains(app.processIdentifier),
+              app.bundleIdentifier == ScribeTextEditDocumentIdentityAdapter.bundleIdentifier,
               app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == applicationURL else {
             throw Failure.wrongApplication
         }
 
-        if CommandLine.arguments.count == 3 {
+        defer { app.terminate() }
+        if mode == "--guarded" {
+            try await verifyGuardedDelivery(app: app, original: document, sibling: sibling)
+            return
+        }
+        if mode == "--words" {
             try await verifyWords(app: app, original: document, sibling: sibling)
             return
         }
@@ -100,7 +122,14 @@ struct ComposeTextEditSurfaceProbe {
             initialText + insertedText, in: editor, failure: .insertionReadbackMismatch
         )
 
-        var selected = CFRange(location: initialText.utf16.count, length: insertedText.utf16.count)
+        try await verifyReplacement(in: editor, sibling: otherEditor, sourceText: insertedText, interrupt: false)
+    }
+
+    @MainActor
+    private static func verifyReplacement(
+        in editor: AXUIElement, sibling otherEditor: AXUIElement, sourceText: String, interrupt: Bool
+    ) async throws {
+        var selected = CFRange(location: initialText.utf16.count, length: sourceText.utf16.count)
         guard let selectedRange = AXValueCreate(.cfRange, &selected),
               AXUIElementSetAttributeValue(
                   editor, kAXSelectedTextRangeAttribute as CFString, selectedRange
@@ -119,23 +148,53 @@ struct ComposeTextEditSurfaceProbe {
             actionID: actionID, capture: selectedCapture, destination: .legacyLocal
         )
         guard let source = await controller.selectedText(for: actionID),
-              source.selectedText == insertedText,
+              source.selectedText.utf8.elementsEqual(sourceText.utf8),
               await controller.revalidateSelection(source) == .current else {
             throw Failure.selectedCaptureRejected
         }
         var acknowledged = 0
-        guard try await selectedService.insert(
-            replacementText, for: selectedCapture,
-            selectedTextPreflight: {
-                await controller.revalidateSelection(source) == .current
-            }, checkingProgress: { posted in
-                guard await controller.replacementProgressReached(
-                    source, posted: posted, acknowledged: acknowledged
-                ) else { return false }
-                acknowledged = posted
-                return true
+        stage = interrupt ? "replacementInterruption" : "replacement"
+        do {
+            guard try await selectedService.insert(
+                replacementText, for: selectedCapture,
+                selectedTextPreflight: {
+                    await controller.revalidateSelection(source) == .current
+                }, checkingProgress: { posted in
+                    guard await controller.replacementProgressReached(
+                        source, posted: posted, acknowledged: acknowledged
+                    ) else { return false }
+                    acknowledged = posted
+                    return !interrupt
+                }
+            ) else { throw Failure.selectedReplacementRejected }
+            if interrupt { throw Failure.expectedInterruption }
+        } catch GuardedTextInsertionError.stoppedBetweenBatches(let posted) where interrupt {
+            let prefix = "SYNTHETIC revise"
+            guard acknowledged == 16, posted == acknowledged, posted == prefix.utf16.count,
+                  let unsent = DictationUnsentText(text: replacementText, postedUTF16: posted),
+                  unsent.remainder.utf8.elementsEqual("d.".utf8) else { throw Failure.unsentMismatch }
+            let expected = initialText + prefix
+            try await waitForExactText(expected, in: editor, failure: .replacementReadbackMismatch)
+            var repeatedPreflight = false
+            do {
+                _ = try await selectedService.insert(
+                    replacementText, for: selectedCapture,
+                    selectedTextPreflight: { repeatedPreflight = true; return false }
+                )
+                throw Failure.unsafeReplay
+            } catch ScribeContextError.insertionUnconfirmed {}
+            guard !repeatedPreflight,
+                  await controller.replacementProgressReached(source, posted: posted, acknowledged: acknowledged),
+                  NSWorkspace.shared.frontmostApplication?.processIdentifier == selectedCapture.target.processIdentifier,
+                  text(kAXValueAttribute as CFString, from: otherEditor) == initialText else {
+                throw Failure.unsafeReplay
             }
-        ) else { throw Failure.selectedReplacementRejected }
+            try await waitForExactText(expected, in: editor, failure: .unsafeReplay)
+            return
+        } catch {
+            await recordReadback(in: editor, expected: replacementText)
+            throw error
+        }
         let reached = await controller.replacementProgressReached(
             source, posted: replacementText.utf16.count, acknowledged: acknowledged
         )
@@ -146,6 +205,99 @@ struct ComposeTextEditSurfaceProbe {
         guard text(kAXValueAttribute as CFString, from: otherEditor) == initialText else {
             throw Failure.wrongDocument
         }
+    }
+
+    /// Report only a verified prefix length from the fixed synthetic file.
+    /// Never retain an AX value or assume an emitted event was received.
+    @MainActor
+    private static func recordReadback(in editor: AXUIElement, expected: String) async {
+        try? await Task.sleep(for: .milliseconds(180))
+        guard let value = text(kAXValueAttribute as CFString, from: editor) else {
+            readbackDiagnostic = "missingAXValue"
+            return
+        }
+        guard value.utf8.starts(with: initialText.utf8) else {
+            readbackDiagnostic = "differentText"
+            return
+        }
+        let actual = String(value.dropFirst(initialText.count))
+        guard expected.utf8.starts(with: actual.utf8) else {
+            readbackDiagnostic = "differentText"
+            return
+        }
+        observedPrefix = actual.utf16.count
+        readbackDiagnostic = actual.isEmpty ? "unchanged" : (actual.utf8.elementsEqual(expected.utf8) ? "complete" : "partialPrefix")
+    }
+
+    @MainActor
+    private static func verifyGuardedDelivery(
+        app: NSRunningApplication, original: URL, sibling: URL
+    ) async throws {
+        let other = try await waitForOwnedEditor(app: app, document: sibling)
+        let editor = try await waitForOwnedEditor(app: app, document: original)
+        guard text(kAXValueAttribute as CFString, from: editor) == initialText,
+              text(kAXValueAttribute as CFString, from: other) == initialText else { throw Failure.invalidFixture }
+        var caret = CFRange(location: initialText.utf16.count, length: 0)
+        guard let point = AXValueCreate(.cfRange, &caret),
+              AXUIElementSetAttributeValue(editor, kAXSelectedTextRangeAttribute as CFString, point) == .success else {
+            throw Failure.cannotSetCaret
+        }
+        stage = "interruption"
+        let service = ScribeContextService()
+        try await service.prepareTarget()
+        let capture = try service.capture()
+        defer { service.clear(capture) }
+        let prefix = "Nila, Friday is "
+        var boundaries: [Int] = []
+        guard capture.target.processIdentifier == app.processIdentifier,
+              try service.verifyTarget(for: capture) else { throw Failure.identityRejected }
+        do {
+            _ = try await service.insert(insertedText, for: capture, selectedTextPreflight: {
+                (try? service.verifyTarget(for: capture)) == true
+            }, checkingProgress: { posted in
+                boundaries.append(posted)
+                return false
+            })
+            throw Failure.expectedInterruption
+        } catch GuardedTextInsertionError.stoppedBetweenBatches(let count) {
+            guard boundaries == [16], count == prefix.utf16.count,
+                  let recovery = DictationUnsentText(text: insertedText, postedUTF16: count),
+                  recovery.remainder.utf8.elementsEqual("tentative.".utf8) else { throw Failure.unsentMismatch }
+        }
+        try await waitForExactText(initialText + prefix, in: editor, failure: .insertionReadbackMismatch)
+        stage = "replay"
+        do {
+            _ = try await service.insert(insertedText, for: capture)
+            throw Failure.unsafeReplay
+        } catch ScribeContextError.insertionUnconfirmed {}
+        try await waitForExactText(initialText + prefix, in: editor, failure: .unsafeReplay)
+        guard text(kAXValueAttribute as CFString, from: other) == initialText else { throw Failure.wrongDocument }
+
+        // A separate capture and a new message. No second attempt with the
+        // interrupted draft, and no clipboard or Return key event.
+        stage = "unicode"
+        let message = "  cafe\u{301} 👩🏽‍💻 東京 مرحبا\nlet amount = 12.50  \nनमस्ते ✓\n123456789012345  \n123456789012345  trailing"
+        try await service.prepareTarget()
+        let next = try service.capture()
+        defer { service.clear(next) }
+        guard next.id != capture.id, next.target.processIdentifier == app.processIdentifier,
+              try service.verifyTarget(for: next), try await service.insert(message, for: next) else {
+            throw Failure.insertionRejected
+        }
+        let expected = initialText + prefix + message
+        try await waitForExactText(expected, in: editor, failure: .unicodeReadback)
+        var range: CFTypeRef?
+        var selected = CFRange()
+        guard AXUIElementCopyAttributeValue(editor, kAXSelectedTextRangeAttribute as CFString, &range) == .success,
+              let range, CFGetTypeID(range) == AXValueGetTypeID(),
+              AXValueGetValue(unsafeDowncast(range, to: AXValue.self), .cfRange, &selected),
+              selected.location == expected.utf16.count, selected.length == 0,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == app.processIdentifier else {
+            throw Failure.wrongCaret
+        }
+        guard text(kAXValueAttribute as CFString, from: other) == initialText else { throw Failure.wrongDocument }
+        stage = "selectForInterruption"
+        try await verifyReplacement(in: editor, sibling: other, sourceText: prefix + message, interrupt: true)
     }
 
     @MainActor
@@ -276,12 +428,18 @@ struct ComposeTextEditSurfaceProbe {
               text(kAXValueAttribute as CFString, from: otherEditor) == initialText else {
             throw Failure.recoveryFailed
         }
-        guard try service.verifyTarget(for: returned),
-              try await service.insert(recovered.text, for: returned, selectedTextPreflight: {
-                  (try? runtime.draftFacts(
-                      for: request.spokenTranscript, actionID: action, capture: returned, destination: .legacyLocal
-                  )) == recovered.facts
-              }) else { throw Failure.insertionRejected }
+        stage = "insertion"
+        do {
+            guard try service.verifyTarget(for: returned),
+                  try await service.insert(recovered.text, for: returned, selectedTextPreflight: {
+                      (try? runtime.draftFacts(
+                          for: request.spokenTranscript, actionID: action, capture: returned, destination: .legacyLocal
+                      )) == recovered.facts
+                  }) else { throw Failure.insertionRejected }
+        } catch {
+            await recordReadback(in: editor, expected: recovered.text)
+            throw error
+        }
         return (editor, otherEditor)
     }
 
@@ -290,9 +448,9 @@ struct ComposeTextEditSurfaceProbe {
         _ expected: String, in editor: AXUIElement, failure: Failure
     ) async throws {
         for _ in 0..<80 {
-            if text(kAXValueAttribute as CFString, from: editor) == expected {
+            if text(kAXValueAttribute as CFString, from: editor)?.utf8.elementsEqual(expected.utf8) == true {
                 try await Task.sleep(for: .milliseconds(150))
-                guard text(kAXValueAttribute as CFString, from: editor) == expected else {
+                guard text(kAXValueAttribute as CFString, from: editor)?.utf8.elementsEqual(expected.utf8) == true else {
                     readbackDiagnostic = "changedAfterSettle"
                     throw failure
                 }
@@ -304,9 +462,9 @@ struct ComposeTextEditSurfaceProbe {
         if let observed {
             if observed == initialText {
                 readbackDiagnostic = "unchanged"
-            } else if expected.hasPrefix(observed) {
+            } else if expected.utf8.starts(with: observed.utf8) {
                 readbackDiagnostic = "partialPrefix"
-            } else if observed.hasPrefix(expected) {
+            } else if observed.utf8.starts(with: expected.utf8) {
                 readbackDiagnostic = "extraSuffix"
             } else {
                 readbackDiagnostic = "differentText"

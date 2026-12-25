@@ -865,7 +865,9 @@ final class DictationCoordinator {
                         }
                         // From this point even a thrown error may follow a partial write.
                         failureNotice = .checkEditor
-                        try await textInsertionService.insert(insertionText) { [self] posted in
+                        try await textInsertionService.insert(
+                            insertionText, mode: targetAssessment.unicodeDeliveryMode
+                        ) { [self] posted in
                             // Keep the offset only when this check itself throws.
                             // A later poster failure has an unknown boundary.
                             stoppedAfterUTF16 = posted

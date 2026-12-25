@@ -2,13 +2,26 @@ import AppKit
 import ApplicationServices
 import Foundation
 
+enum UnicodeDeliveryMode: Equatable, Sendable {
+    case individualScalars
+    case boundedText
+}
+
 protocol TextInsertionServing: AnyObject {
     func insert(_ text: String) async throws
     @MainActor func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
+    @MainActor func insert(_ text: String, mode: UnicodeDeliveryMode,
+                           checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func pressReturn() async throws
 }
 
 extension TextInsertionServing {
+    @MainActor
+    func insert(_ text: String, mode: UnicodeDeliveryMode,
+                checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        try await insert(text, checkingContinuation: checkingContinuation)
+    }
+
     // Single-effect adapters have no continuation. Streaming adapters must
     // recheck the target after yielding and before posting any more text.
     @MainActor
@@ -180,7 +193,16 @@ enum DictationTargetCapabilityAssessment: Equatable, Sendable {
     func permitsContinuation(from initial: Self) -> Bool {
         guard reason != .accessibilityUnavailable, reason != .fieldVerificationFailed, !isDefinitelyNotEditable else { return false }
         if case .unknown = self { return self == initial }
-        return true
+        return initial.unicodeDeliveryMode != .boundedText || unicodeDeliveryMode == .boundedText
+    }
+
+    // Custom controls can implement only a single-scalar keydown handler.
+    // A cursor hint or editable ancestor does not establish text input support.
+    var unicodeDeliveryMode: UnicodeDeliveryMode {
+        switch self {
+        case .editable(.standardTextRole), .editable(.selectedTextSettable): return .boundedText
+        default: return .individualScalars
+        }
     }
 
     var needsClipboardBackup: Bool {
@@ -441,13 +463,13 @@ protocol UnicodeScalarEventPosting {
     func post(_ scalar: Unicode.Scalar) throws
 }
 
-/// Keep a short composed character in one event pair where supported.
-/// Scalar-only adapters retain their existing posting and failure semantics.
-private protocol ComposedCharacterPosting {
-    func postCharacter(_ text: String) throws
+/// Send a bounded text fragment as one Unicode event pair. Sending two
+/// spaces as separate keystrokes can invoke an editor's period shortcut.
+protocol UnicodeTextEventPosting: UnicodeScalarEventPosting {
+    func postText(_ text: String) throws
 }
 
-struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting, ComposedCharacterPosting {
+struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
     private let source: CGEventSource
 
     init() throws {
@@ -481,10 +503,10 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting, ComposedCharac
     }
 
     func post(_ scalar: Unicode.Scalar) throws {
-        try postCharacter(String(scalar))
+        try postText(String(scalar))
     }
 
-    func postCharacter(_ text: String) throws {
+    func postText(_ text: String) throws {
         try autoreleasepool {
             for event in try events(forText: text) {
                 event.post(tap: .cghidEventTap)
@@ -513,61 +535,84 @@ final class TextInsertionService: TextInsertionServing {
 
     @MainActor
     func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        try await insert(text, mode: .individualScalars, checkingContinuation: checkingContinuation)
+    }
+
+    @MainActor
+    func insert(_ text: String, mode: UnicodeDeliveryMode,
+                checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
         let poster = try unicodePosterFactory()
-        var posted = 0
+        let textPoster = mode == .boundedText ? poster as? any UnicodeTextEventPosting : nil
         var postedUTF16Count = 0
-        var previousWasLineBreak = false
         var checkpoint: Int?
+        var pending = ""
+        var batchCount = 0
+        let batchLimit = 16
+        var previousWasLineBreak = false
+
+        func flushText() throws {
+            guard let textPoster, !pending.isEmpty else { return }
+            try Task.checkCancellation()
+            // A throwing poster may have emitted an event. Only a boundary
+            // before its first call is evidence that a suffix was untouched.
+            checkpoint = nil
+            try textPoster.postText(pending)
+            postedUTF16Count += pending.utf16.count
+            pending.removeAll(keepingCapacity: true)
+        }
+
+        func changeBatch() async throws {
+            try flushText()
+            checkpoint = postedUTF16Count
+            await Task.yield()
+            try Task.checkCancellation()
+            guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+            try await checkingContinuation(postedUTF16Count)
+            try Task.checkCancellation()
+            guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+            batchCount = 0
+            previousWasLineBreak = false
+        }
+
         do {
-            let batchLimit = 16
-            var batchCount = 0
             for character in text {
-                // Stop before a character that would straddle the next focus
-                // check. A failed check can then leave a copyable suffix.
-                // Keep the hard bound even for arbitrarily long combining
-                // sequences, and still check between CR and LF.
-                let scalars = character.unicodeScalars
-                var startNewBatch = batchCount > 0 && scalars.count > batchLimit - batchCount
-                let clustered = scalars.count > 1 && !character.isNewline && String(character).utf16.count <= batchLimit
-                    ? poster as? any ComposedCharacterPosting : nil
-                for scalar in scalars {
-                    if startNewBatch || batchCount == batchLimit || previousWasLineBreak {
-                        // Until the next post begins, the entire remaining
-                        // suffix is unattempted, including across this yield.
-                        checkpoint = postedUTF16Count
-                        await Task.yield()
-                        try Task.checkCancellation()
-                        guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                        try await checkingContinuation(postedUTF16Count)
-                        try Task.checkCancellation()
-                        guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                        batchCount = 0
-                        startNewBatch = false
+                // Bound real event payloads in UTF-16. Scalar-only adapters
+                // keep their original per-scalar cancellation and checkpoints.
+                let width = textPoster == nil ? character.unicodeScalars.count : String(character).utf16.count
+                if batchCount > 0 && (previousWasLineBreak || width > batchLimit - batchCount) {
+                    try await changeBatch()
+                }
+                if textPoster != nil, width <= batchLimit, !character.isNewline {
+                    pending.append(character)
+                    batchCount += width
+                    continue
+                }
+                // Preserve a checkpoint between CR and LF. Very long
+                // graphemes can exceed the event limit, but a surrogate pair
+                // can never be split into separate events.
+                for scalar in character.unicodeScalars {
+                    let units = textPoster == nil ? 1 : scalar.utf16.count
+                    if previousWasLineBreak || units > batchLimit - batchCount {
+                        try await changeBatch()
                     }
                     try Task.checkCancellation()
-                    // A throwing poster may already have emitted events.
-                    // Never offer that character as certainly unsent.
-                    checkpoint = nil
-                    if let clustered {
-                        try clustered.postCharacter(String(character))
-                        posted += scalars.count
-                        batchCount += scalars.count
-                        postedUTF16Count += String(character).utf16.count
-                        previousWasLineBreak = false
-                        break
+                    if textPoster != nil {
+                        pending.unicodeScalars.append(scalar)
+                    } else {
+                        checkpoint = nil
+                        try poster.post(scalar)
+                        postedUTF16Count += scalar.utf16.count
                     }
-                    try poster.post(scalar)
-                    posted += 1
-                    batchCount += 1
-                    postedUTF16Count += scalar.utf16.count
+                    batchCount += units
                     previousWasLineBreak = scalar == "\n" || scalar == "\r"
                 }
             }
+            try flushText()
         } catch {
             if let checkpoint { throw GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: checkpoint) }
-            guard posted == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
+            guard postedUTF16Count == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
             throw error
         }
     }

@@ -383,3 +383,9 @@ Group History controls as separate accessibility children, pass stable identifie
 **005, 006, 038, 130.** A full run caught a cancelled provider connection surfacing as a stale setup attempt. The original test yielded once, so it could cancel during validation without ever reaching the mutex.
 
 Distinguish task cancellation from changed setup ownership on each side of the asynchronous check. Preserve publication for a save that already committed. Exercise cancellation inside the ownership check, and require the queued case to reach the lock before cancellation. All 44 targeted tests passed across five suites. No remote provider request was used.
+
+## Review 52
+
+**027, 064, 067, 069, 070, 073.** TextEdit converted two pairs of repeated spaces to punctuation during a scalar-by-scalar write. Grouping every editor’s input then dropped text in a WebKit button that implements single-key events. A run with that first change passed 15 of 18 host cases. Two failures involved focus and one was the button’s wrong value.
+
+Dispatch short Unicode fragments only to a confirmed standard text role or a field that exposes writable selected text. Leave ambiguous controls on single-scalar events. Use the existing capability checks before posting and at each continuation, with at most 16 UTF-16 units per grouped event. The focused run passed 377 tests across five suites and the controlled host passed all 18 cases. TextEdit accepted an exact insert and replacement, plus a long multilingual whitespace fixture. Deliberately interrupted insertion and replacement stopped at the expected prefix and both refused a repeated attempt. The original cause of the older interruption remains unknown. See the [verification record](cadence-verification.md#item-067).

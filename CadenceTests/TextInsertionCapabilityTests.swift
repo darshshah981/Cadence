@@ -2,7 +2,62 @@ import CoreGraphics
 import Testing
 @testable import Cadence
 
+private final class RecordingTextEventPoster: UnicodeTextEventPosting {
+    private(set) var fragments: [String] = []
+    func post(_ scalar: Unicode.Scalar) throws { Issue.record("Unexpected scalar post") }
+    func postText(_ text: String) throws { fragments.append(text) }
+}
+
 struct TextInsertionCapabilityTests {
+    @Test
+    func onlyConfirmedTextInputGetsMultiCharacterEvents() {
+        let conventional: [DictationTargetCapabilityAssessment] = [
+            .editable(.selectedTextSettable), .editable(.standardTextRole)
+        ]
+        let other: [DictationTargetCapabilityAssessment] = [
+            .unknown(.webTextCursorHint), .unknown(.unrecognizedRole), .editable(.editableAncestor)
+        ]
+        #expect(conventional.allSatisfy { $0.unicodeDeliveryMode == .boundedText })
+        #expect(other.allSatisfy { $0.unicodeDeliveryMode == .individualScalars })
+        for standard in conventional {
+            #expect(other.allSatisfy { !$0.permitsContinuation(from: standard) })
+        }
+    }
+
+    @MainActor @Test
+    func boundedTextEventsRetainWhitespaceAndGraphemesWithExactProgress() async throws {
+        let poster = RecordingTextEventPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let prefix = String(repeating: "a", count: 13) + "  "
+        let text = prefix + "👩🏽‍💻 e\u{301} 東京\r\nlet n = 12.50  \n" + "x" + String(repeating: "\u{301}", count: 40)
+        var boundaries: [Int] = []
+        try await service.insert(text, mode: .boundedText) { count in
+            #expect(count == poster.fragments.joined().utf16.count)
+            boundaries.append(count)
+        }
+        #expect(poster.fragments.joined().utf8.elementsEqual(text.utf8))
+        #expect(poster.fragments.allSatisfy { !$0.isEmpty && $0.utf16.count <= 16 })
+        #expect(poster.fragments.first == prefix)
+        #expect(poster.fragments[1].hasPrefix("👩🏽‍💻"))
+        #expect(poster.fragments.contains { $0.hasSuffix("\r") })
+        #expect(poster.fragments.contains("\n"))
+        #expect(boundaries.count + 1 == poster.fragments.count)
+        #expect(boundaries == boundaries.sorted())
+    }
+
+    @MainActor @Test
+    func rejectedTextCheckpointReportsOnlyTheUnattemptedSuffix() async throws {
+        let poster = RecordingTextEventPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let prefix = "Nila, Friday is "
+        let sentence = prefix + "tentative."
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 16)) {
+            try await service.insert(sentence, mode: .boundedText) { _ in throw CadenceError.selectionMoved }
+        }
+        #expect(poster.fragments == [prefix])
+        #expect(DictationUnsentText(text: sentence, postedUTF16: 16)?.remainder == "tentative.")
+    }
+
     @MainActor @Test
     func interruptedBatchKeepsJoinedEmojiInTheRecoverableSuffix() async throws {
         let poster = FailingUnicodeScalarPoster(failOnCall: Int.max)
