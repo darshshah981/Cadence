@@ -149,7 +149,9 @@ final class ScribeCoordinator {
     private var recordingMode: RecordingMode = .writing
     var isTranscriptOnly: Bool { recordingMode == .wordsOnly }
     var isRecordingMemoryCommand: Bool { recordingMode == .savedMemory }
-    private(set) var reviewedResult: ScribeResult?
+    private(set) var reviewedResult: ScribeResult? {
+        didSet { cachedFactWarnings = nil }
+    }
     private(set) var failure: ScribeSessionFailure?
     // This delay belongs only to the failed request. Expiry updates visible
     // controls without replaying the request or publishing a session event.
@@ -223,6 +225,10 @@ final class ScribeCoordinator {
     var sessionMemoryReviewStatus: String? {
         sessionFactsReviewSource?.status
     }
+    // Keep only advisory indices and categories across presentation refreshes.
+    // Rebuild permissions, provenance and version controls on every read.
+    private var cachedFactWarnings: [Int: ScribeSpokenCorrections.FactReviewReason]?
+
     var sessionFactsReviewSource: ScribeSessionFactsReviewSource? {
         guard let reviewedResult else { return nil }
         let session = activeMemoryDraftFacts
@@ -233,10 +239,13 @@ final class ScribeCoordinator {
         if session != nil, saved != nil { kind = .mixed }
         else if saved != nil { kind = .saved }
         else { kind = .session }
+        let warnings = cachedFactWarnings
+            ?? ScribeSpokenCorrections.factReviewReasons(texts, draft: reviewedResult.text)
+        cachedFactWarnings = warnings
         return .init(
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
-            kind: kind, reviewedText: reviewedResult.text, versionID: draftRevisionSession?.currentVersion.id,
+            kind: kind, reviewReasons: warnings, versionID: draftRevisionSession?.currentVersion.id,
             providerAvailable: activeProviderAction != nil && !insertionOutcomeUncertain,
             retainedVersionIDs: draftRevisionSession?.versions.map(\.id) ?? [],
             details: (session?.details ?? [:]).merging(saved?.details ?? [:]) { first, _ in first }
@@ -464,8 +473,12 @@ final class ScribeCoordinator {
     private var factBudget: ComposeMemoryDeadline?
     private var factExpiryCheck: Task<Void, Never>?
     private var memoryDisplayExpiry: Task<Void, Never>?
-    private var activeMemoryDraftFacts: ComposeSessionMemoryDraftFacts?
-    private var activePersistentDraftFacts: ComposeSessionMemoryDraftFacts?
+    private var activeMemoryDraftFacts: ComposeSessionMemoryDraftFacts? {
+        didSet { cachedFactWarnings = nil }
+    }
+    private var activePersistentDraftFacts: ComposeSessionMemoryDraftFacts? {
+        didSet { cachedFactWarnings = nil }
+    }
     private var activePersistentMemoryProposal: ScribePersistentMemorySaveProposal?
     private var activePersistentForgetProposal: ScribePersistentMemoryForgetProposal?
     private var isPersistentMemoryCommandAction = false

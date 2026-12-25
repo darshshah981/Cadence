@@ -42,14 +42,15 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
 
     init(
         id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
-        reviewedText: String? = nil, versionID: UUID? = nil, providerAvailable: Bool = true,
+        reviewedText: String? = nil, reviewReasons: [Int: ScribeSpokenCorrections.FactReviewReason]? = nil,
+        versionID: UUID? = nil, providerAvailable: Bool = true,
         retainedVersionIDs: [UUID] = [], details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
     ) {
         self.retainedVersionIDs = retainedVersionIDs
         self.providerAvailable = providerAvailable
         self.details = details
         self.versionID = versionID
-        factReviewReasons = reviewedText.map {
+        factReviewReasons = reviewReasons ?? reviewedText.map {
             ScribeSpokenCorrections.factReviewReasons(facts, draft: $0)
         } ?? [:]
         self.id = id
