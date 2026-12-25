@@ -371,6 +371,23 @@ enum TranscriptHistoryPolicy {
     }
 }
 
+/// Keep speech and provider text out of Markdown structure. Pick a fence
+/// longer than every run in the body, even after a carriage return or spaces.
+/// Choosing the shorter of the two delimiters avoids expanding ordinary code.
+enum LiteralMarkdown {
+    static func block(_ text: String) -> String {
+        var ticks = 0, tildes = 0, maxTicks = 2, maxTildes = 2
+        for byte in text.utf8 {
+            ticks = byte == 96 ? ticks + 1 : 0
+            tildes = byte == 126 ? tildes + 1 : 0
+            maxTicks = max(maxTicks, ticks)
+            maxTildes = max(maxTildes, tildes)
+        }
+        let fence = String(repeating: maxTicks <= maxTildes ? "\u{60}" : "~", count: min(maxTicks, maxTildes) + 1)
+        return fence + "\n" + text + "\n" + fence
+    }
+}
+
 enum TranscriptHistoryMarkdownFormatter {
     static func markdown(
         for history: [TranscriptHistoryItem],
@@ -396,14 +413,14 @@ enum TranscriptHistoryMarkdownFormatter {
                 sections.append(contentsOf: [
                     "**Compose result**",
                     "",
-                    item.text,
+                    LiteralMarkdown.block(item.text),
                     "",
                     "**Original dictation**",
                     "",
-                    originalText,
+                    LiteralMarkdown.block(originalText),
                 ])
             } else {
-                sections.append(item.text)
+                sections.append(LiteralMarkdown.block(item.text))
             }
         }
 

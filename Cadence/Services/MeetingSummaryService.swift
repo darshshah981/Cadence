@@ -232,8 +232,12 @@ struct LocalHeuristicSummaryProvider: SummaryProvider {
 
 enum MeetingMarkdownFormatter {
     static func markdown(for note: MeetingNote) -> String {
+        // Keep simple titles readable as headings. Rich or multiline titles
+        // belong in a literal block like every other user-controlled field.
+        let title = note.displayTitle
+        let simple = title.range(of: #"\A[\p{L}\p{M}\p{N} ,()’'–—-]+\z"#, options: .regularExpression) != nil
         var lines = [
-            "# \(note.displayTitle)",
+            simple ? "# " + title : "# Meeting note\n\n" + LiteralMarkdown.block(title),
             "",
             "Created: \(note.createdAt.formatted(date: .abbreviated, time: .shortened))",
             "Updated: \(note.updatedAt.formatted(date: .abbreviated, time: .shortened))",
@@ -244,7 +248,7 @@ enum MeetingMarkdownFormatter {
             lines += [
                 "## Summary",
                 "",
-                summary.overview,
+                LiteralMarkdown.block(summary.overview),
                 ""
             ]
 
@@ -261,7 +265,7 @@ enum MeetingMarkdownFormatter {
                 lines += [
                     "## Follow-up Draft",
                     "",
-                    summary.followUpDraft,
+                    LiteralMarkdown.block(summary.followUpDraft),
                     ""
                 ]
             }
@@ -271,7 +275,7 @@ enum MeetingMarkdownFormatter {
             lines += [
                 "## Notes",
                 "",
-                note.userNotes,
+                LiteralMarkdown.block(note.userNotes),
                 ""
             ]
         }
@@ -281,10 +285,10 @@ enum MeetingMarkdownFormatter {
                 "## Transcript",
                 ""
             ]
-            lines += TranscriptSegment.collapsed(note.transcriptSegments).map { segment in
+            let transcript = TranscriptSegment.collapsed(note.transcriptSegments).map { segment in
                 "- [\(timestamp(segment.startTime))] \(transcriptLine(for: segment, in: note))"
-            }
-            lines.append("")
+            }.joined(separator: "\n")
+            lines += [LiteralMarkdown.block(transcript), ""]
         }
 
         return lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines) + "\n"
@@ -295,7 +299,7 @@ enum MeetingMarkdownFormatter {
         return [
             "## \(title)",
             ""
-        ] + items.map { "- \($0)" } + [""]
+        ] + [LiteralMarkdown.block(items.map { "- \($0)" }.joined(separator: "\n")), ""]
     }
 
     private static func timestamp(_ seconds: TimeInterval) -> String {
