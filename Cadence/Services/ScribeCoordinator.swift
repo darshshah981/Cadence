@@ -2136,7 +2136,10 @@ final class ScribeCoordinator {
             guard let capture = activeCapture,
                   try (retry ? contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
                              : verifyRefinementTarget(capture)) else { throw ScribeContextError.targetChanged }
-            let input = try ScribeDraftRefinementPolicy.providerSafeInput(for: request, destination: providerAction.destination)
+            let input = try ScribeDraftRefinementPolicy.providerSafeInput(
+                for: request, destination: providerAction.destination,
+                isSlack: capture.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
+            )
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {
                 throw ScribeProviderCapabilityRejection.unavailable
             }
@@ -2286,10 +2289,9 @@ final class ScribeCoordinator {
 
     private func acceptRevision(_ output: String, request: ScribeDraftRefinementRequest,
                                 binding: ScribeProviderResultBinding?, compare: Bool = false) throws {
-        let validated = try ScribeDraftRefinementPolicy.validateOutput(output, for: request)
-        if activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap" {
-            try ScribeRequestPolicy.validateSlackBroadcasts(validated, sources: [request.baseDraft, request.token.instruction.utterance])
-        }
+        let validated = try ScribeDraftRefinementPolicy.validateOutput(
+            output, for: request, isSlack: activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
+        )
         let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
         applyRevision(session, literals: request.exactLiterals, binding: binding)
         if compare { comparison = ScribeDraftComparison(session: session, versionID: session.currentVersion.id) }

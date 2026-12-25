@@ -1310,16 +1310,60 @@ enum ScribeRequestPolicy {
         }
     }
 
+    /// A tone or length edit has no authority to change Slack destinations,
+    /// reorder references or turn sample code into active message markup.
+    static func validateSlackPresentation(_ output: String, original: String) throws {
+        func references(in text: String) -> [Data] {
+            let raw = text as NSString
+            return slackReference.matches(in: text, range: NSRange(location: 0, length: raw.length)).map { hit in
+                var token = raw.substring(with: hit.range)
+                if hit.range(at: 1).location != NSNotFound {
+                    // Sentence punctuation is not part of a bare URL.
+                    while let last = token.last, ".,!?;:".contains(last) { token.removeLast() }
+                }
+                return Data(token.utf8)
+            }
+        }
+        guard references(in: original) == references(in: output) else {
+            throw ScribeProviderError.invalidResult
+        }
+    }
+
+    private static let slackCodePattern = #"\x60{3}[\s\S]*?\x60{3}|(?<!\x60)\x60[^\x60\r\n]+\x60(?!\x60)"#
+    private static let slackCode = try! NSRegularExpression(pattern: slackCodePattern)
+    private static let slackReference = try! NSRegularExpression(
+        pattern: slackCodePattern
+            + #"|<(?:[@#!]|https?://|mailto:)[^<>\r\n]+>|(https?://[^\s<>\x60]+)|(?<![\p{L}\p{N}_.+/-])[@#][\p{L}\p{N}_](?:[\p{L}\p{M}\p{N}_.-]*[\p{L}\p{M}\p{N}_-])?"#,
+        options: .caseInsensitive
+    )
+
     /// Never infer a broadcast from a common word or a style preference.
     static func validateSlackBroadcasts(_ output: String, sources: [String]) throws {
-        func broadcasts(_ text: String) -> [String] {
-            let raw = text as NSString
-            return slackBroadcast.matches(in: text, range: NSRange(location: 0, length: raw.length)).map {
+        func broadcasts(_ text: String, excludingCode: Bool) -> [String] {
+            let visible = excludingCode ? slackCode.stringByReplacingMatches(
+                in: text, range: NSRange(text.startIndex..., in: text), withTemplate: " "
+            ) : text
+            let raw = visible as NSString
+            return slackBroadcast.matches(in: visible, range: NSRange(location: 0, length: raw.length)).map {
                 raw.substring(with: $0.range).lowercased()
             }
         }
-        let proposed = broadcasts(output)
+        // Check total occurrences as well as active occurrences. Adding a
+        // code delimiter must never exempt a new broadcast from validation.
+        func requireSource(_ tokens: [String], excludingCode: Bool) throws {
+            var available = sources.flatMap { broadcasts($0, excludingCode: excludingCode) }
+                .reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
+            for token in tokens {
+                guard let count = available[token], count > 0 else { throw ScribeProviderError.invalidResult }
+                available[token] = count - 1
+            }
+        }
+        let all = broadcasts(output, excludingCode: false)
+        guard !all.isEmpty else { return }
+        try requireSource(all, excludingCode: false)
+        let proposed = broadcasts(output, excludingCode: true)
         guard !proposed.isEmpty else { return }
+        try requireSource(proposed, excludingCode: true)
         // A revision may quote the old draft before asking to remove a
         // broadcast. Its presence in that draft cannot override the edit.
         if let instruction = sources.last {
@@ -1339,11 +1383,6 @@ enum ScribeRequestPolicy {
                     options: .regularExpression
                 ) != nil { throw ScribeProviderError.invalidResult }
             }
-        }
-        var available = sources.flatMap(broadcasts).reduce(into: [String: Int]()) { $0[$1, default: 0] += 1 }
-        for token in proposed {
-            guard let count = available[token], count > 0 else { throw ScribeProviderError.invalidResult }
-            available[token] = count - 1
         }
     }
 
