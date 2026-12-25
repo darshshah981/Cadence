@@ -6,7 +6,7 @@ import Testing
 /// Opt-in synthetic quality check. It uses the actual local provider and the
 /// same prompt compiler as runtime, without microphone, app content or network.
 struct ScribeSessionMemoryOnDeviceEvaluationTests {
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/tmp/CadenceEvalSessionMemoryEnabled")))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_SESSION_MEMORY"] == "1"))
     func delayedRefundFactProducesGroundedUpdateRequest() async throws {
         guard #available(macOS 26.0, *) else {
             Issue.record("The on-device model requires macOS 26 for this evaluation")
@@ -33,7 +33,7 @@ struct ScribeSessionMemoryOnDeviceEvaluationTests {
         #expect(!draft.contains("issued"))
     }
 
-    @Test(.enabled(if: FileManager.default.fileExists(atPath: "/tmp/CadenceEvalSessionMemoryEnabled")))
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_SESSION_MEMORY"] == "1"))
     func ellipticalFollowUpUsesTheSingleVerifiedFactWithoutClaimingResolution() async throws {
         guard #available(macOS 26.0, *) else {
             Issue.record("The on-device model requires macOS 26 for this evaluation")

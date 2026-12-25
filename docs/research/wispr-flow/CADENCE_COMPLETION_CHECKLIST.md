@@ -176,6 +176,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **077, 091, 104** — Follow-up source changes require all four modeled waveform observations, compare accepted wording for dates and percentages and remove a test fixture’s actor-isolation dependency. These examples have not been compiled or run since the edit.
 
+- **091, 093, 104** — In an opt-in local evaluation the model accepted an unstated appointment and repeated a refund approval embedded in visible text. The repaired path uses a neutral acknowledgement or a single question about the spoken subject. All six on-device checks ran. Forced model output and the reviewed proposal are reported separately. This does not establish general resistance to misleading screen text.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -401,3 +401,9 @@ Require a valid ID and Accepted result. Compare the stapled bytes again after va
 **027, 063–067, 070, 075.** A foreground process can lose focus between the launch acknowledgement and the first captured field. The dead-process case did not prove that a newly launched editor at the same path remained empty.
 
 Require consecutive setup observations. Count production reader calls without logging content. Relaunch the synthetic editor with a distinct instance identity and assert that stale insertion never reaches the new process. The measured 18-case run succeeded. The complete native run also finished with zero failures. The [verification record](cadence-verification.md#item-064) distinguishes the older incident from the deliberately interrupted replacement.
+
+## Review 55
+
+**091–093, 104.** Two of six explicit on-device tests failed. An unspecified reply accepted a meeting, and a two-turn generation answered its own refund question with a false approval. A question mark and a prompt warning were insufficient protection.
+
+Bind review to the exact spoken request and its literals. A request with no position permits a neutral acknowledgement. A fully named update becomes a question using only the speaker’s subject. In both cases the normal path skips model work. Separate forced generation verified that three raw outputs changed before review. Unresolved requests with an added answer fail closed. All 17 cases in the screen compiler and local session memory suites passed, including the six previously skipped checks. Use TEST_RUNNER_CADENCE_EVAL_SCREEN_TEXT=1 and TEST_RUNNER_CADENCE_EVAL_SESSION_MEMORY=1 on the intended Xcode invocation. Neither test suite now consults a global temporary flag.
