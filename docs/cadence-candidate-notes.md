@@ -1,8 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through 046a8c5c.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 92b3eceb.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+The [third source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#third-source-pass-from-343f2a04) changes how Compose handles uncertain destinations. When only the application is known, copy the draft manually. If Cadence posted typing events without confirming delivery, compare the saved or temporary result with the editor and copy just the missing ending. Check the match before pasting.
+
+This pass also extends writing rules to revisions and selected text, checks numeric details in meeting answers and clears the local installation identifier on analytics opt-out. Shortcut timing and preview agreement are local diagnostics. No live field hints were enabled.
 
 The [second source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#second-source-pass-from-54497a76) covers the remaining 32 partial product items. These changes await verification.
 

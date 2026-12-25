@@ -1,8 +1,12 @@
 # Cadence platform and editor capabilities
 
-This is a source inventory through `046a8c5c` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
+This is a source inventory through `92b3eceb` on main. No build, installed-app check or release certification covers these changes. The latest recorded desktop matrix passed **13 of 18** cases. A separate TextEdit run left only a prefix. Earlier successes in [the surface record](compose-surface-capabilities.md) describe different checkpoints. See the [failure record](../tools/ComposeHeadless/README.md).
 
 ## Changes since the source audit
+
+The [third source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#third-source-pass-from-343f2a04) changes how Compose handles uncertain destinations. When only the application is known, copy the draft manually. If Cadence posted typing events without confirming delivery, compare the saved or temporary result with the editor and copy just the missing ending. Check the match before pasting.
+
+This pass also extends writing rules to revisions and selected text, checks numeric details in meeting answers and clears the local installation identifier on analytics opt-out. Shortcut timing and preview agreement are local diagnostics. No live field hints were enabled.
 
 The [second source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#second-source-pass-from-54497a76) covers the remaining 32 partial product items. These changes await verification.
 

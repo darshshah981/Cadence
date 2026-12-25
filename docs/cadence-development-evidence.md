@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `046a8c5c` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `92b3eceb` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -64,6 +64,12 @@ Development resumed on main at `1a60cbe4`. The candidate through `046a8c5c` has 
 | `5ffecf63` | Distinguish the speaker and framing of coding claims, protect tentative updates, skip code fences in lists and limit Slack broadcasts. Restrict automatic Claude signatures. | Review model errors and paraphrases. Verify the three Slack styles. The Claude catalog remains empty. |
 | `861c0cab`, `e262a88f` | Recheck file identity at EOF, restrict analytics before dispatch, bind OCR and field grants to the invocation. | Observe interrupted writes, denial, revoked access, captured bytes and outgoing events on an authorized candidate. |
 | `c0d0f5ca`, `c8b2f20f` | Separate queue drain, recognition and formatting. Use monotonic preview timing, safer focus transitions, high contrast controls and file-specific recovery actions. | Observe rendered frames, speech boundaries, reduced motion, scaled layouts and actual assistive navigation. |
+| `70fdbc52`, `8ba7a6e2` | Offer suffix recovery for uncertain Compose delivery and restrict process-only destinations to manual copy. | Observe missing and repeated endings, history off, focus changes, secure fields and clipboard replacement across editors. |
+| `4bd68bff` | Match numeric expressions and recheck cited meeting text at copy time. | Compare dates, amounts and mixed sources with the recording and exercise narrow windows and assistive navigation. |
+| `a7220a40` | Apply shared writing rules, correction guidance and counted list checks across more Compose paths. | Review actual provider output, unsupported claims and over-rejection on independent examples. |
+| `863553f5` | Defer unfamiliar top-level meeting fields and clear the local analytics identifier on opt-out. | Review nested schema changes, restoration and outgoing traffic. |
+| `5b20b111` | Record OS event delay and complete preview prefix agreement in memory. | Physical input, rendering and stable completion still need independent observations. |
+| `92b3eceb` | Require separate nearby text and hint permissions in the offline comparison. | The three-arm comparison has not run. Live context adapters remain disabled. |
 
 ### Document identity review
 

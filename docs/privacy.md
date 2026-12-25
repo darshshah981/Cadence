@@ -879,6 +879,13 @@ contains no audio, words, app names, session IDs or wall-clock times. It
 stays out of exports and analytics. Existing analytics settings still
 govern the separate dictation events.
 
+Separate shortcut rows measure elapsed time from the OS event to recognized
+Dictation press or release. A modifier hold can contribute to this delay.
+No key identity or event timestamp is retained in the report. Preview
+agreement counts whether the complete confirmed prefix survived formatting
+at a word boundary. Excerpts are excluded. The report keeps the outcome
+without storing either version of the text.
+
 Start timing begins when the coordinator accepts a request, after shortcut
 recognition. The capture row ends when capture startup returns. The first
 audio row ends when the first nonempty converted buffer reaches the level

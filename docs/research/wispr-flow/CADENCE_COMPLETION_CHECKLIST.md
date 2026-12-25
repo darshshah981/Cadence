@@ -6,7 +6,7 @@
 
 ## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `046a8c5c`.
+GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `92b3eceb`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
@@ -70,7 +70,7 @@ This pass covers the remaining 32 partial product rows. Each entry describes a s
 
 ### Third source pass from 343f2a04
 
-These are implementation notes. All acceptance checks remain open until the required observations are authorized.
+GitHub [main at 343f2a04](https://github.com/darshshah981/Cadence/commit/343f2a04208470af60aeca93fc12c95661187254) includes the nine preceding commits and checklist. The changes below cover all 32 partial product items through `92b3eceb`. They leave the acceptance counts unchanged. The [evidence log](../../cadence-development-evidence.md) maps each commit to outstanding work.
 
 - **027, 038, 051, 062, 064, 067, 070, 072, 108** — Event-only Compose results retain their warning with history off. Saved and temporary entries can now match the last visible words, preview the exact remainder and copy it after rechecking the version and clipboard. Repeated matches need a choice. Recording a replacement ending stays limited to interrupted dictation. The user still has to observe the editor. No automatic replay occurs.
 
