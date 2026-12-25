@@ -164,6 +164,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 104, 134** — After the Debug pass, Calendar reminders gained per-attempt identifiers and an optional title setting that resets when the app quits or the connection changes. Late notifications retire by their own identifier. This change is uncompiled. Inspect sign-out mid-submission, permission changes, title disclosure and repeated events on a dedicated Mac.
 
+- **038, 104, 108, 123–125, 134** — The shared Compose inspectors pin replacement confirmation to the reviewed source, mark private text, identify the warning’s position and focus Done or Keep my drafts. Keyboard focus, Escape, VoiceOver, larger type and delayed replacement remain unverified. These edits followed the Debug pass.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

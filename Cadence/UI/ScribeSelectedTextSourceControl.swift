@@ -1,7 +1,4 @@
 import SwiftUI
-import OSLog
-
-private let scribeSourceControlLogger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Cadence", category: "ScribeSourceControl")
 
 /// Progressive disclosure of the source behind the current draft. This view
 /// cannot capture, choose a provider, change consent or write a memory record.
@@ -45,7 +42,7 @@ struct ScribeSelectedTextSourceControl: View {
             onPresentationChange(open)
             if !open { triggerFocused = true }
         }
-        .onChange(of: source.id) { _ in isPresented = false }
+        .onChange(of: source.id) { _, _ in isPresented = false }
         .onDisappear { onPresentationChange(false) }
     }
 }
@@ -61,7 +58,11 @@ struct ScribeSelectedTextSourceInspector: View {
     let onRecordNewMessage: (UUID) -> Void
     let onRefresh: (UUID) -> Void
 
-    private enum Replacement { case record, refresh }
+    private struct Replacement {
+        enum Action { case record, refresh }
+        let action: Action
+        let sourceID: UUID
+    }
     @State private var replacement: Replacement?
     @FocusState private var doneFocused: Bool
 
@@ -79,7 +80,8 @@ struct ScribeSelectedTextSourceInspector: View {
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 ScrollView {
-                    Text(source.text)
+                    Text(verbatim: source.text)
+                        .privacySensitive()
                         .font(.body)
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -90,7 +92,7 @@ struct ScribeSelectedTextSourceInspector: View {
                     Text("Complete selection")
                         .font(.caption2).foregroundStyle(.secondary)
                     if source.isExcluded {
-                        Button("Record new message") { replacement = .record }
+                        Button("Record new message") { replacement = Replacement(action: .record, sourceID: source.id) }
                             .help("Discard this draft and record the complete replacement message. This recording will not read selected text.")
                             .accessibilityHint("Discards this draft. Selected-text capture is off for the new recording.")
                             .accessibilityIdentifier(identifier + "-record-new-message")
@@ -100,7 +102,7 @@ struct ScribeSelectedTextSourceInspector: View {
                     }
                 }
                 if !source.isExcluded {
-                    Button("Refresh selection") { replacement = .refresh }
+                    Button("Refresh selection") { replacement = Replacement(action: .refresh, sourceID: source.id) }
                         .help("Discard this draft, read the current selection in the original field, and apply the same spoken edit again.")
                         .accessibilityHint("Discards this draft and creates a new draft from the current selection. Does not record your voice.")
                         .accessibilityIdentifier(identifier + "-refresh")
@@ -110,18 +112,21 @@ struct ScribeSelectedTextSourceInspector: View {
             .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
             .onAppear { doneFocused = true }
             .onChange(of: source.id) { _, _ in replacement = nil }
+            .onChange(of: source.isExcluded) { _, _ in replacement = nil }
             .alert("Replace this draft?", isPresented: Binding(
                 get: { replacement != nil }, set: { if !$0 { replacement = nil } }
-            ), presenting: replacement) { action in
+            ), presenting: replacement) { choice in
                 Button("Keep draft", role: .cancel) { doneFocused = true }
-                Button(action == .record ? "Record new message" : "Refresh selection", role: .destructive) {
-                    switch action {
-                    case .record: onRecordNewMessage(source.id)
-                    case .refresh: onRefresh(source.id)
+                Button(choice.action == .record ? "Record new message" : "Refresh selection", role: .destructive) {
+                    guard choice.sourceID == source.id else { return }
+                    switch choice.action {
+                    case .record where source.isExcluded: onRecordNewMessage(choice.sourceID)
+                    case .refresh where !source.isExcluded: onRefresh(choice.sourceID)
+                    default: return
                     }
                 }
-            } message: { action in
-                Text(action == .record
+            } message: { choice in
+                Text(choice.action == .record
                      ? "This discards the current draft and starts recording without selected text."
                      : "This discards the current draft and reads the selection in the original field again.")
             }
@@ -136,6 +141,7 @@ struct ScribeSessionFactsControl: View {
     let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
     let onPresentationChange: (Bool) -> Void
     @State private var isPresented = false
+    @FocusState private var triggerFocused: Bool
 
     private var needsReview: Bool { !source.factReviewReasons.isEmpty }
     private var hint: String {
@@ -157,6 +163,7 @@ struct ScribeSessionFactsControl: View {
             .foregroundStyle(needsReview ? Color.orange : FlowTheme.textSecondary)
         }
         .buttonStyle(.plain)
+        .focused($triggerFocused)
         .help(hint)
         .accessibilityLabel("Inspect facts supplied for this draft")
         .accessibilityValue(needsReview ? hint : source.status)
@@ -172,8 +179,11 @@ struct ScribeSessionFactsControl: View {
             )
             .id(source.versionID)
         }
-        .onChange(of: isPresented) { onPresentationChange($0) }
-        .onChange(of: source.id) { _ in isPresented = false }
+        .onChange(of: isPresented) { _, open in
+            onPresentationChange(open)
+            if !open { triggerFocused = true }
+        }
+        .onChange(of: source.id) { _, _ in isPresented = false }
         .onDisappear { onPresentationChange(false) }
     }
 }
@@ -184,23 +194,34 @@ struct ScribeSessionFactsInspector: View {
     let onDone: () -> Void
     let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
 
+    private enum Focus: Hashable { case done, keepDrafts, selectedFacts, noFacts }
+    @FocusState private var keyboardFocus: Focus?
+    @State private var previousAction: Focus = .done
+    @State private var restoreAfterKeep = false
     @AccessibilityFocusState private var focusedWarning: Int?
     @State private var lastWarning: Int?
     @State private var excluded: Set<UUID> = []
     @State private var pendingExclusion: ScribeSessionFactsReviewSource.Exclusion?
 
-    private func requestRegeneration(_ ids: Set<UUID>) {
+    private func requestRegeneration(_ ids: Set<UUID>, from action: Focus) {
         let selection = source.exclusion(ids)
-        if source.retainedVersionCount > 1 { pendingExclusion = selection }
-        else { onRegenerate(selection) }
+        if source.retainedVersionCount > 1 {
+            previousAction = action
+            pendingExclusion = selection
+        } else {
+            onRegenerate(selection)
+        }
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 Text("Facts supplied for this draft").font(.headline)
+                    .accessibilityAddTraits(.isHeader)
+                    .fixedSize(horizontal: false, vertical: true)
                 Spacer()
                 Button("Done", action: onDone)
+                    .focused($keyboardFocus, equals: .done)
                     .keyboardShortcut(.cancelAction)
             }
             Text("The local writing model received these facts from this TextEdit document. Session facts also disappear when you quit Cadence.")
@@ -219,7 +240,7 @@ struct ScribeSessionFactsInspector: View {
             }
             ScrollViewReader { proxy in
                 VStack(alignment: .leading, spacing: 8) {
-                    let warnings = source.factReviewReasons.keys.sorted()
+                    let warnings = source.factReviewReasons.keys.filter { source.facts.indices.contains($0) }.sorted()
                     if let first = warnings.first {
                         let next = warnings.first(where: { $0 > (lastWarning ?? -1) }) ?? first
                         Button {
@@ -230,6 +251,7 @@ struct ScribeSessionFactsInspector: View {
                             Label(warnings.count == 1 ? "Show detail to check" : "Next detail to check (\(warnings.count) total)",
                                   systemImage: "exclamationmark.triangle")
                         }
+                        .fixedSize(horizontal: false, vertical: true)
                         .accessibilityHint("Go to fact \(next + 1) of \(source.facts.count)")
                         .accessibilityIdentifier(identifier + "-next-warning")
                     }
@@ -257,9 +279,11 @@ struct ScribeSessionFactsInspector: View {
                                             .font(.caption.weight(.medium))
                                             .fixedSize(horizontal: false, vertical: true)
                                             .accessibilityIdentifier(identifier + "-certainty-\(index)")
+                                            .accessibilityLabel("Fact \(index + 1) of \(source.facts.count). \(cue)")
                                             .accessibilityFocused($focusedWarning, equals: index)
                                     }
-                                    Text(fact)
+                                    Text(verbatim: fact)
+                                        .privacySensitive()
                                         .font(.body)
                                         .textSelection(.enabled)
                                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -295,7 +319,12 @@ struct ScribeSessionFactsInspector: View {
                     Text("Regenerating from your original speech discards all \(source.retainedVersionCount) draft versions, including edits. You can’t undo this. Stored facts stay unchanged.")
                         .font(.caption)
                         .fixedSize(horizontal: false, vertical: true)
-                    Button("Keep my drafts") { self.pendingExclusion = nil }
+                    Button("Keep my drafts") {
+                        restoreAfterKeep = true
+                        self.pendingExclusion = nil
+                    }
+                        .focused($keyboardFocus, equals: .keepDrafts)
+                        .onAppear { keyboardFocus = .keepDrafts }
                         .accessibilityIdentifier(identifier + "-keep-versions")
                     Button(role: .destructive) {
                         self.pendingExclusion = nil
@@ -304,6 +333,7 @@ struct ScribeSessionFactsInspector: View {
                         Text(kept == 0 ? "Discard versions and use no facts"
                              : "Discard versions and use \(kept) \(kept == 1 ? "fact" : "facts")")
                     }
+                    .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier(identifier + "-discard-versions")
                 } else {
                     Text("Regenerating replaces this draft using your original speech. Stored facts stay unchanged.")
@@ -312,13 +342,15 @@ struct ScribeSessionFactsInspector: View {
                         .fixedSize(horizontal: false, vertical: true)
                     if !excluded.isEmpty, remaining > 0 {
                         Button("Regenerate with \(remaining) \(remaining == 1 ? "fact" : "facts")") {
-                            requestRegeneration(excluded)
+                            requestRegeneration(excluded, from: .selectedFacts)
                         }
+                        .focused($keyboardFocus, equals: .selectedFacts)
                         .accessibilityIdentifier(identifier + "-regenerate-selected")
                     }
                     Button("Regenerate without facts") {
-                        requestRegeneration(Set(source.recordIDs))
+                        requestRegeneration(Set(source.recordIDs), from: .noFacts)
                     }
+                    .focused($keyboardFocus, equals: .noFacts)
                     .help("Discard this draft and write a new one from the same speech without these facts.")
                     .accessibilityIdentifier(identifier + "-regenerate-without-facts")
                 }
@@ -326,5 +358,11 @@ struct ScribeSessionFactsInspector: View {
         }
         .padding(16)
         .frame(width: 340)
+        .onAppear { keyboardFocus = .done }
+        .onChange(of: pendingExclusion != nil) { wasPending, isPending in
+            guard wasPending, !isPending, restoreAfterKeep else { return }
+            restoreAfterKeep = false
+            keyboardFocus = previousAction
+        }
     }
 }
