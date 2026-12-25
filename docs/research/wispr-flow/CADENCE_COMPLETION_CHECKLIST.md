@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**101 of 254 checked. 153 remain open.** Of the original 169, 16 now have direct evidence for the stated criterion.
+**103 of 254 checked. 151 remain open.** Of the original 169, 18 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 79 | 24 | 0 | **103** |
-| Evidence, review and release | 4 | 23 | 23 | **50** |
-| **Total** | 83 | 47 | 23 | **153** |
+| Evidence, review and release | 4 | 23 | 21 | **48** |
+| **Total** | 83 | 47 | 21 | **151** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -179,6 +179,10 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **091, 093, 104** — In an opt-in local evaluation the model accepted an unstated appointment and repeated a refund approval embedded in visible text. The repaired path uses a neutral acknowledgement or a single question about the spoken subject. All six on-device checks ran. Forced model output and the reviewed proposal are reported separately. This does not establish general resistance to misleading screen text.
 
 - **017, 048, 095** — The exposed Nila pilot passed separately as a prepared draft, forced on-device rewrite and explicit coordinator retry. The first rejection was injected to reach the retry action. The historical refusal and independent writing review remain open.
+
+- **034** — A new independent clone recovered the clean local candidate, the 46 follow-up commits and the evidence documents. Remote publication remains separate.
+
+- **040, 041, 125, 151** — Both universal builds passed at 26db9399. All 22 interface and 60 Python checks passed. Three Vision calls timed out in the extended native run and passed in isolation. Inspecting the actual screenshots exposed appearance and capture gaps.
 
 ## Astra handoff
 
@@ -394,15 +398,15 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 ## 1 · Preserve and integrate the candidate — background first
 
 - [x] Recheck GitHub main, branch divergence, local changes, other worktrees and the exact commit before resuming. Preserve unrelated work.
-- [ ] <a name="task-034"></a>**[034 · Not started](../../cadence-source-audit.md#item-034)** · evidence — Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
+- [x] <a name="task-034"></a>**[034 · Verified](../../cadence-verification.md#item-034)** · evidence — Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
 - [ ] <a name="task-035"></a>**[035 · Partially implemented](../../cadence-source-audit.md#item-035)** · evidence — Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
 - [ ] <a name="task-036"></a>**[036 · Partially implemented](../../cadence-source-audit.md#item-036)** · evidence — Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
 - [x] Reconcile older roadmap claims with current source and observed behavior. The [U1–U18 review](../../compose-current-status.md) identifies missing entry points, superseded observations and unverified claims. Live certification remains open.
 - [ ] <a name="task-037"></a>**[037 · Partially implemented](../../cadence-source-audit.md#item-037)** · evidence — Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
 - [ ] <a name="task-038"></a>**[038 · Partially implemented](../../cadence-source-audit.md#item-038)** · product — Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
 - [x] <a name="task-039"></a>**[039 · Verified](../../cadence-verification.md#item-039)** · evidence — Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
-- [ ] <a name="task-040"></a>**[040 · Partially implemented](../../cadence-source-audit.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
-- [ ] <a name="task-041"></a>**[041 · Not started](../../cadence-source-audit.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
+- [x] <a name="task-040"></a>**[040 · Verified](../../cadence-verification.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
+- [ ] <a name="task-041"></a>**[041 · Partially implemented](../../cadence-source-audit.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
 - [ ] <a name="task-042"></a>**[042 · Partially implemented](../../cadence-source-audit.md#item-042)** · evidence — Review the integrated changes on `main`, disclose failures and exclusions, and attach sanitized evidence.
 - [ ] <a name="task-043"></a>**[043 · Partially implemented](../../cadence-source-audit.md#item-043)** · evidence — Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.
 

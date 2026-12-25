@@ -443,3 +443,9 @@ Ran the opt-in pilot with the Apple model and a deliberately invalid first candi
 **027, 040, 051, 063, 064.** The standalone controls previously lacked a repeatable way to prove they used the same development signer as the module under test.
 
 Added opt-in signing for the host and TextEdit probes. A dry signing rehearsal covered one and two generated executables and used the exact certificate extracted from the Debug app. The default remains available without a development identity. The isolated signing rehearsal makes no editor delivery claim.
+
+## Review 62
+
+**034, 040, 041, 099, 125, 151.** A fresh clone and the matched builds established a reproducible development revision. The first extended run found three Vision timeouts, and the interface assertions missed a light panel labeled dark.
+
+Recorded the complete counts, unsigned Release identity, signed Debug audio, isolated Vision replay and saved-fact export boundaries. The three timeouts and screenshot findings stay visible while the follow-up work runs.
