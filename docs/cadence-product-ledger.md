@@ -671,3 +671,9 @@ Stream compressed evidence through the gate, feed provider markers over a pipe a
 **081, 113, 126.** The full disk test exposed a 26,240-frame shortfall between a successful recorder response and the reopened file. The first packet in a competing file must also be protected.
 
 Require an exact uncached PCM packet count and check file-close errors. Two repeats preserved every acknowledged sample. [Live feedback and recovery](cadence-verification.md#item-081) include eight real microphone takes, both optional sound switches and all 172 meeting and app checks. Physical device changes stay open.
+
+## Review 100
+
+**007, 024, 026.** Cancelled recovery can return to the same visible state while an earlier target lookup still holds a result. Clipboard ownership can change after a clear or during publication.
+
+[Signed provider checks](cadence-verification.md#item-007) reached the saved actions with real VoiceOver, keyboard confirmation and safe dismissal. Added both delayed outcomes and private-board ownership races. The hidden microphone state and publication result are each checked before the tests accept success.

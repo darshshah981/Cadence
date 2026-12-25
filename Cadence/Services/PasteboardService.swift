@@ -32,13 +32,24 @@ extension DictationPasteboardWriting {
     }
 }
 
+/// The writer needs only the board's revision and a two-step publish operation.
+/// Keeping this boundary narrow also makes ownership changes between steps observable.
+@MainActor
+protocol PasteboardPublication: AnyObject {
+    var changeCount: Int { get }
+    func clearContents() -> Int
+    func writeObjects(_ objects: [any NSPasteboardWriting]) -> Bool
+}
+
+extension NSPasteboard: PasteboardPublication {}
+
 @MainActor
 struct SystemTextPasteboardWriter: DictationPasteboardWriting {
-    private let namedBoard: NSPasteboard?
+    private let namedBoard: (any PasteboardPublication)?
 
-    init(pasteboard: NSPasteboard? = nil) { namedBoard = pasteboard }
+    init(pasteboard: (any PasteboardPublication)? = nil) { namedBoard = pasteboard }
 
-    private var board: NSPasteboard { namedBoard ?? .general }
+    private var board: any PasteboardPublication { namedBoard ?? NSPasteboard.general }
     var changeCount: Int { board.changeCount }
 
     @discardableResult

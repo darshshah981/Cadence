@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**172 of 254 checked. 82 remain open.** Of the original 169, 87 now have direct evidence for the stated criterion.
+**173 of 254 checked. 81 remain open.** Of the original 169, 88 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 21 | 19 | 0 | **40** |
+| Product behavior | 20 | 19 | 0 | **39** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 23 | 38 | 21 | **82** |
+| **Total** | 22 | 38 | 21 | **81** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -258,6 +258,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **081, 113, 126** — [Live feedback and recording recovery](../../cadence-verification.md#item-081) includes eight microphone takes and the corrected full-disk recording path. Keep 113 open for device changes.
 
+- **007, 024, 026** — [Saved provider and recovery checks](../../cadence-verification.md#item-007) include spoken controls, delayed preparation and old dismissal during another take. Private clipboard races passed. The other spoken review paths remain open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -320,7 +322,7 @@ The five source commits above follow `b8b74f13`. All integrated verification, in
 - [x] `a0e5d243` — Ignore cancelled or superseded document checks when reopening a paused draft, including failures after the same screen reappears.
 - [x] <a name="task-005"></a>**[005 · Verified](../../cadence-verification.md#item-005)** · product — With authorization, inspect redacted request destinations and phases for discovery, connection and cancellation. Confirm no silent selection or fallback. Measure network time separately from local persistence and cleanup.
 - [x] <a name="task-006"></a>**[006 · Verified](../../cadence-verification.md#item-006)** · product — Exercise replacement, removal and activation during startup cleanup. Include denied Keychain access, an unreadable library, a failed save and a committed save followed by cancellation. Confirm the working key survives and unused staged keys are reconciled.
-- [ ] <a name="task-007"></a>**[007 · Implemented but unverified](../../cadence-source-audit.md#item-007)** · product — Check keyboard and VoiceOver access to saved providers. Cancel a paused review during target preparation, reopen the same screen, revoke memory access and deliver a late success or error. Confirm no obsolete alert, insertion or lost draft.
+- [x] <a name="task-007"></a>**[007 · Verified](../../cadence-verification.md#item-007)** · product — Check keyboard and VoiceOver access to saved providers. Cancel a paused review during target preparation, reopen the same screen, revoke memory access and deliver a late success or error. Confirm no obsolete alert, insertion or lost draft.
 
 These four implementation commits follow the published six. All integrated checks remain open.
 

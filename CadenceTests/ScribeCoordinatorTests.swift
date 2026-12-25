@@ -1093,9 +1093,38 @@ struct ScribeCoordinatorTests {
                 await coordinator.dismissPanel()
                 let kept = try #require(menuHandle)
                 #expect(kept.id == retry.requestID && kept.expiresAt == paused.lifetime?.expiresAt)
+                // Cancel while target preparation is in flight, then return to
+                // exactly the same visible state. Both late outcomes must be inert.
+                for fail in [false, true] {
+                    let gate = SuspendedDispatchAuthorization()
+                    let previousCaptures = fixture.context.captureCount
+                    fixture.context.beforePreparation = {
+                        _ = await gate.authorize()
+                        if fail { throw ScribeContextError.targetChanged }
+                    }
+                    let pendingReview = Task {
+                        await coordinator.reviewPausedDraft(requestID: kept.id, fromMenu: true)
+                    }
+                    await gate.waitUntilEntered()
+                    await coordinator.dismissPanel()
+                    let restored = coordinator.presentationRevision
+                    fixture.context.beforePreparation = nil
+                    await gate.resume()
+                    await pendingReview.value
+                    #expect(coordinator.state == .idle && coordinator.presentationRevision == restored)
+                    #expect(menuHandle == kept && !coordinator.isPreparingPausedReview)
+                    #expect(fixture.context.captureCount == previousCaptures && fixture.audio.startCount == starts)
+                    #expect(fixture.context.insertedTexts.isEmpty && coordinator.reviewedResult == nil)
+                }
                 await coordinator.reviewPausedDraft(requestID: retry.requestID)
                 #expect(coordinator.reviewedResult == nil)
                 try await coordinator.beginDirectDictation(mode: .wordsOnly)
+                let currentRequest = try #require(coordinator.activeRequestID)
+                let currentPresentation = coordinator.presentationRevision
+                coordinator.dismissMemoryNotice(requestID: retry.requestID)
+                coordinator.discardPausedDraft(requestID: retry.requestID)
+                #expect(coordinator.activeRequestID == currentRequest && fixture.audio.isCapturing)
+                #expect(coordinator.presentationRevision == currentPresentation && menuHandle == kept)
                 await coordinator.finishRecording()
                 try await coordinator.insertReviewedResult()
                 #expect(fixture.context.insertedTexts == ["Separate note."] && menuHandle == kept)
@@ -3846,6 +3875,43 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.reviewedHistoryDraft()?.finalText == speech)
         #expect(coordinator.editableDraft?.source == .originalTranscript)
         #expect(!coordinator.canRetryGeneration && fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func revokingDocumentAccessDuringPausedReviewRejectsLatePreparation(fails: Bool) async throws {
+        let fixture = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write an update about the SwiftUI project."))
+        let memory = RecoverableMemorySpy(audio: fixture.audio)
+        memory.permitsLocalDraftUse = true
+        memory.simulateInterruption = true
+        memory.seedSavedFact("The SwiftUI project is delayed.", lifetime: 30)
+        let coordinator = fixture.coordinator
+        coordinator.installPersistentMemoryContext(memory)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let handle = try #require(memory.pausedDraft)
+        let gate = SuspendedDispatchAuthorization()
+        let starts = fixture.audio.startCount
+        let captures = fixture.context.captureCount
+        fixture.context.beforePreparation = {
+            _ = await gate.authorize()
+            if fails { throw ScribeContextError.targetChanged }
+        }
+        let pending = Task { await coordinator.reviewPausedDraft(requestID: handle.id) }
+        await gate.waitUntilEntered()
+        memory.permitsLocalDraftUse = false
+        coordinator.documentAccessibilityRevoked()
+        let revision = coordinator.presentationRevision
+        #expect(memory.pausedDraft == nil && coordinator.state == .idle)
+        fixture.context.beforePreparation = nil
+        await gate.resume()
+        await pending.value
+        #expect(coordinator.state == .idle && coordinator.presentationRevision == revision)
+        #expect(!coordinator.isPreparingPausedReview && coordinator.reviewedResult == nil)
+        #expect(coordinator.takeReviewedDraftForCopy() == nil && coordinator.activeRequestID == nil)
+        #expect(fixture.context.captureCount == captures && fixture.audio.startCount == starts)
+        #expect(fixture.context.insertedTexts.isEmpty && fixture.arbiter.activeKind == nil)
     }
 
     @Test
@@ -7175,8 +7241,8 @@ private final class StubScribeContextService: ScribeContextServing {
         )
     }
 
-    var beforePreparation: (@MainActor () async -> Void)?
-    func prepareTarget() async throws { await beforePreparation?() }
+    var beforePreparation: (@MainActor () async throws -> Void)?
+    func prepareTarget() async throws { try await beforePreparation?() }
 
     func capture() throws -> ScribeContextSnapshot {
         captureCount += 1

@@ -6,6 +6,105 @@ import Testing
 @MainActor
 struct ShortcutFeedbackTests {
     @Test
+    func remainderSelectionUsesExactOverlappingUnicodeBoundariesAndEightChoiceLimit() throws {
+        let suffix = " e\u{301} 👩🏽‍💻\r\nTail"
+        let text = "ababa" + suffix
+        let preview = DictationRemainder.preview(after: "aba", in: text, occurrence: nil)
+        #expect(preview.choices.map(\.id) == [3, 5])
+        #expect(preview.result == .repeated)
+        for (id, expected) in [(3, "ba" + suffix), (5, suffix)] {
+            let answer = DictationRemainder.find(after: "aba", in: text, occurrence: id)
+            guard case let .found(recovered) = answer else {
+                Issue.record("An overlapping match was not selectable")
+                return
+            }
+            #expect(recovered.utf8.elementsEqual(expected.utf8))
+        }
+        #expect(DictationRemainder.find(after: "é", in: text) == .missing)
+        #expect(DictationRemainder.find(after: "e", in: text) == .missing)
+        #expect(DictationRemainder.find(after: "\u{301}", in: text) == .missing)
+        #expect(DictationRemainder.find(after: "👩🏽", in: text) == .missing)
+        #expect(DictationRemainder.find(after: "e\u{301}", in: text) == .found(" 👩🏽‍💻\r\nTail"))
+        #expect(DictationRemainder.find(after: "👩🏽‍💻", in: text) == .found("\r\nTail"))
+        let eight = String(repeating: "👩🏽‍💻 ", count: 8) + "complete"
+        let allowed = DictationRemainder.preview(after: "👩🏽‍💻", in: eight, occurrence: nil)
+        let eighth = try #require(allowed.choices.last?.id)
+        #expect(allowed.choices.count == 8)
+        #expect(DictationRemainder.find(after: "👩🏽‍💻", in: eight, occurrence: eighth) == .found(" complete"))
+        let many = eight + String(repeating: " 👩🏽‍💻", count: 20)
+        let blocked = DictationRemainder.preview(after: "👩🏽‍💻", in: many, occurrence: eighth)
+        #expect(blocked.choices.count == 9)
+        #expect(blocked.result == .missing)
+        #expect(DictationRemainder.find(after: "👩🏽‍💻", in: many, occurrence: eighth) == .missing)
+    }
+
+    @Test
+    func privateRemainderCopyPreservesEveryCompetingClipboardOwner() throws {
+        final class Publication: PasteboardPublication {
+            enum Event { case none, afterClear, failedWrite }
+            let board = NSPasteboard.withUniqueName()
+            var event = Event.none
+            var writes = 0
+            var changeCount: Int { board.changeCount }
+            func takeOver() {
+                board.clearContents()
+                #expect(board.setString("Competing owner", forType: .string))
+            }
+            func clearContents() -> Int {
+                let claimed = board.clearContents()
+                if event == .afterClear { takeOver() }
+                return claimed
+            }
+            func writeObjects(_ objects: [any NSPasteboardWriting]) -> Bool {
+                writes += 1
+                if event == .failedWrite { takeOver(); return false }
+                return board.writeObjects(objects)
+            }
+        }
+        let publication = Publication()
+        defer { publication.board.releaseGlobally() }
+        let observer = NSPasteboard(name: publication.board.name)
+        let writer = SystemTextPasteboardWriter(pasteboard: publication)
+        let suffix = " e\u{301} 👩🏽‍💻\r\nRemain"
+        let archive = TranscriptHistoryArchive(items: [])
+        let start = ContinuousClock.now
+        var history = TranscriptHistoryRetention(enabled: false)
+        _ = history.route("ababa" + suffix, permit: nil, notice: .checkEditor, now: start)
+        let source = InterruptedDictationSource.temporary(try #require(history.temporary?.id))
+        func resolve(_ now: ContinuousClock.Instant) -> String? {
+            source.remainder(after: "aba", occurrence: 5, archive: archive, retention: history, now: now)
+        }
+        var lookups = 0
+        #expect(!TranscriptCopyCommit.copyResolved(using: writer) {
+            lookups += 1
+            if lookups == 2 { publication.takeOver() }
+            return resolve(start)
+        })
+        #expect(lookups == 2 && publication.writes == 0)
+        #expect(observer.string(forType: .string) == "Competing owner")
+        let prior = observer.changeCount
+        lookups = 0
+        #expect(!TranscriptCopyCommit.copyResolved(using: writer) {
+            lookups += 1
+            return resolve(start + .seconds(lookups == 1 ? 119 : 120))
+        })
+        #expect(observer.changeCount == prior)
+        publication.event = .afterClear
+        #expect(!TranscriptCopyCommit.copyResolved(using: writer) { resolve(start) })
+        #expect(publication.writes == 0)
+        #expect(observer.string(forType: .string) == "Competing owner")
+        publication.event = .failedWrite
+        #expect(!TranscriptCopyCommit.copyResolved(using: writer) { resolve(start) })
+        #expect(publication.writes == 1)
+        #expect(observer.string(forType: .string) == "Competing owner")
+        publication.event = .none
+        #expect(TranscriptCopyCommit.copyResolved(using: writer) { resolve(start) })
+        let recovered = try #require(observer.string(forType: .string))
+        #expect(recovered.utf8.elementsEqual(suffix.utf8))
+        #expect(publication.writes == 2)
+    }
+
+    @Test
     func localRecordingMenuProtectsReviewsAndStopsOnlyTheDisplayedRecording() {
         func actions(_ state: ScribeSessionState, idle: Bool = true, local: Bool = false,
                      memory: Bool = false) -> [LocalRecordingMenuAction] {
