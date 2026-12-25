@@ -413,7 +413,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
             try process.run()
             return true
         } catch {
-            googleCalendarLogger.error("open command failed: \(error.localizedDescription, privacy: .public)")
+            googleCalendarLogger.error("Calendar authorization could not open")
             return false
         }
     }

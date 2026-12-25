@@ -76,23 +76,68 @@ struct CompositeAnalyticsSink: AnalyticsSink {
     }
 }
 
+// Every production sink applies this boundary even when invoked directly.
+// Unknown events and arbitrary strings are never remote or public log data.
+private extension AnalyticsEvent {
+    static let allowedNames: Set<String> = [
+        "analytics_consent_updated", "app_launched", "audio_capture_failed",
+        "backspace_or_replace_soon_after_insert", "calendar_event_join_clicked", "calendar_event_opened",
+        "calendar_event_record_clicked", "calendar_meeting_detected", "dictation_abandoned",
+        "dictation_blocked", "dictation_cancelled", "dictation_completed",
+        "dictation_failed", "dictation_started", "dictionary_capture_completed",
+        "engine_prepare_completed", "engine_prepare_failed", "engine_prepare_started",
+        "first_preview_latency_ms", "first_successful_dictation", "google_calendar_connect_clicked",
+        "google_calendar_connect_failed", "google_calendar_connected", "google_calendar_disconnected",
+        "google_calendar_events_refresh_failed", "google_calendar_events_refreshed", "google_oauth_credentials_setup_opened",
+        "google_oauth_redirect_uri_copied", "hud_visibility_changed", "main_window_opened",
+        "manual_copy_after_dictation", "meeting_capture_failed", "meeting_capture_started",
+        "meeting_capture_stop_timed_out", "meeting_capture_stopped", "meeting_final_transcription_completed",
+        "meeting_final_transcription_failed", "meeting_note_created", "meeting_note_deleted",
+        "meeting_note_markdown_copied", "meeting_note_markdown_exported", "meeting_notes_window_opened",
+        "meeting_summary_generated", "meeting_transcription_timed_out", "model_load_failed",
+        "permission_request_clicked", "permissions_granted_changed", "permissions_setup_opened",
+        "recommended_preset_reset", "repeat_dictation_within_10s", "screen_opened",
+        "setting_changed", "setup_check_started", "setup_completed",
+        "shortcut_changed", "shortcut_conflict_detected", "shortcut_dock_visibility_changed",
+        "shortcut_enabled_changed", "shortcut_mode_changed", "shortcut_used",
+        "text_insertion_failed", "transcript_copied", "transcript_created",
+    ]
+    static let allowedValues: [String: Set<String>] = [
+        "deliveryEvidence": ["clipboard", "events", "caret"],
+        "durationBucket": ["0-2s", "2-10s", "10-30s", "30s+"],
+        "speechBucket": ["0-2s", "2-10s", "10-30s", "30s+"],
+        "charactersBucket": ["0-49", "50-199", "200-799", "800+"],
+        "trigger": ["holdToTalk", "tapToStartStop"],
+        "source": ["microphone", "systemAudio", "microphoneAndSystemAudio"],
+        "outcome": ["added", "nothingSelected", "failed"],
+        "enabled": ["true", "false"]
+    ]
+
+    var deliverableProperties: [String: AnalyticsValue] {
+        properties.filter { key, value in
+            switch value {
+            case .string(let category): return Self.allowedValues[key]?.contains(category) == true
+            case .bool: return ["enabled", "livePreviewEnabled", "tapStopsOnNextKeyPress", "appAwarePolishingEnabled"].contains(key)
+            case .int, .double: return false
+            }
+        }
+    }
+}
+
 struct LoggingAnalyticsSink: AnalyticsSink {
-    private let logger = Logger(
-        subsystem: Bundle.main.bundleIdentifier ?? "Cadence",
-        category: "Analytics"
-    )
+    private let logger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Cadence", category: "Analytics")
 
     func send(_ event: AnalyticsEvent) {
-        logger.info(
-            "analytics event=\(event.name, privacy: .public) properties=\(Self.format(event.properties), privacy: .public)"
-        )
+        guard AnalyticsEvent.allowedNames.contains(event.name) else { return }
+        logger.info("analytics event=\(event.name, privacy: .public)")
     }
+}
 
-    private static func format(_ properties: [String: AnalyticsValue]) -> String {
-        properties
-            .sorted { $0.key < $1.key }
-            .map { "\($0.key)=\($0.value.logDescription)" }
-            .joined(separator: ",")
+private final class AnalyticsRedirectPolicy: NSObject, URLSessionTaskDelegate, @unchecked Sendable {
+    func urlSession(_ session: URLSession, task: URLSessionTask,
+                    willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest,
+                    completionHandler: @escaping (URLRequest?) -> Void) {
+        completionHandler(nil)
     }
 }
 
@@ -118,23 +163,39 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
     private let session: URLSession
     private let encoder = JSONEncoder()
     private let iso8601Formatter = ISO8601DateFormatter()
-    private let distinctID: String
+    private let defaults: UserDefaults
+    private let lock = NSLock()
     private var isEnabled: Bool
+    private var outstanding: [UUID: URLSessionDataTask] = [:]
 
-    init(isEnabled: Bool, session: URLSession = .shared, defaults: UserDefaults = .standard) {
-        self.session = session
+    init(isEnabled: Bool, session: URLSession? = nil, defaults: UserDefaults = .standard) {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil
+        configuration.httpCookieStorage = nil
+        configuration.urlCredentialStorage = nil
+        self.session = session ?? URLSession(configuration: configuration, delegate: AnalyticsRedirectPolicy(), delegateQueue: nil)
         self.isEnabled = isEnabled
-        self.distinctID = Self.loadOrCreateDistinctID(defaults: defaults)
+        self.defaults = defaults
     }
 
-    func setEnabled(_ isEnabled: Bool) {
-        self.isEnabled = isEnabled
+    func setEnabled(_ enabled: Bool) {
+        let retiring: [URLSessionDataTask] = lock.withLock {
+            isEnabled = enabled
+            guard !enabled else { return [] }
+            let tasks = Array(outstanding.values)
+            outstanding.removeAll()
+            return tasks
+        }
+        retiring.forEach { $0.cancel() }
     }
 
     func send(_ event: AnalyticsEvent) {
+        guard AnalyticsEvent.allowedNames.contains(event.name) else { return }
+        lock.lock()
+        defer { lock.unlock() }
         guard isEnabled else { return }
-
-        var properties = event.properties
+        let distinctID = Self.loadOrCreateDistinctID(defaults: defaults)
+        var properties = event.deliverableProperties
         properties["distinct_id"] = .string(distinctID)
         properties["$process_person_profile"] = .bool(false)
 
@@ -151,9 +212,11 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.httpBody = try encoder.encode(requestBody)
 
-            let task = session.dataTask(with: request) { [logger] _, response, error in
-                if let error {
-                    logger.error("posthog send failed error=\(error.localizedDescription, privacy: .public)")
+            let id = UUID()
+            let task = session.dataTask(with: request) { [weak self, logger] _, response, error in
+                guard let self, self.lock.withLock({ self.outstanding.removeValue(forKey: id) != nil }) else { return }
+                if error != nil {
+                    logger.error("Analytics delivery failed")
                     return
                 }
 
@@ -162,14 +225,17 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
                     logger.error("posthog send failed status=\(httpResponse.statusCode, privacy: .public)")
                 }
             }
+            outstanding[id] = task
             task.resume()
         } catch {
-            logger.error("posthog encode failed error=\(error.localizedDescription, privacy: .public)")
+            logger.error("Analytics encoding failed")
         }
     }
 
     private static func loadOrCreateDistinctID(defaults: UserDefaults) -> String {
-        if let existing = defaults.string(forKey: Configuration.distinctIDDefaultsKey), !existing.isEmpty {
+        if let existing = defaults.string(forKey: Configuration.distinctIDDefaultsKey),
+           existing.hasPrefix("cadence-macos-"),
+           UUID(uuidString: String(existing.dropFirst("cadence-macos-".count))) != nil {
             return existing
         }
 
