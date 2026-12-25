@@ -86,6 +86,10 @@ GitHub [main at 343f2a04](https://github.com/darshshah981/Cadence/commit/343f2a0
 
 - **101, 104** — The synthetic comparison requires separate action-bound, field-specific grants for nearby text and vocabulary use. It rechecks both around decoding, limits the hint to one short term and reports whole-word accuracy before and after correction without printing decoded sentences. Live capture remains disabled. Six decodes and permission-change observations are deferred.
 
+### Fourth source pass from d4d9e908
+
+Follow the [32-item review ledger](../../cadence-product-ledger.md) for the source findings, corrections and remaining observations. All runtime checks remain deferred.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

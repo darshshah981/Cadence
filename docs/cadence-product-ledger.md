@@ -1,0 +1,38 @@
+# Product review ledger
+
+Starting point [d4d9e908](https://github.com/darshshah981/Cadence/commit/d4d9e908cd39e0645156703e36734238dcba9122). Each row links to its acceptance criterion. The review covers source only. A fix in the log below does not close the corresponding acceptance check.
+
+| Item | Source to review | Risk or observation still needed |
+| --- | --- | --- |
+| [004](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-004) | MeetingSummaryService | Numeric matches with unrelated subjects or stale passages |
+| [020](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-020) | ScribeRequestPolicy | Prohibited or hypothetical coding claims presented as completed work |
+| [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | ScribeContextService | Independent signed editor matrix and field-read cost |
+| [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | ScribeRequestPolicy | Distinguish actual repair from forced retry and preserve the original refusal |
+| [038](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-038) | AppModel | Check ownership again after clipboard staging |
+| [048](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-048) | ScribeRequestPolicy | Observe the recipient, corrected day and degree of certainty together |
+| [051](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-051) | ScribeContextService | Inspect both editors and absence of a send event |
+| [062](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-062) | AppModel | Expiry or clipboard replacement while preparing a copy |
+| [064](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-064) | TranscriptHistoryService | Exact recovery including trailing whitespace |
+| [065](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-065) | ScribeContextService | Unexpected foreground change during activation |
+| [066](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-066) | ScribeContextService | Host replacement between focus snapshots |
+| [067](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-067) | TranscriptHistoryService | Partial write with repeated or ambiguous ending |
+| [070](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-070) | DictationModels | Character-safe cut and preservation of the entire remaining suffix |
+| [072](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-072) | MainWindowView | Distinguish a whitespace suffix from complete delivery |
+| [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) | HotkeyService | Missing native timestamps or overlapping recognition intervals |
+| [083](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-083) | DictationCoordinator | Punctuation and repeated boundaries in stable prefixes |
+| [089](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-089) | ScribeRequestPolicy | Shared principles versus path-specific restrictions |
+| [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) | ScribeRequestPolicy | Preserve qualifiers attached to individual values |
+| [092](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-092) | ScribeRequestPolicy | Keep hypothetical claims distinct from assertions |
+| [093](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-093) | ScribeRequestPolicy | Duplicate points and protected code under counted requests |
+| [101](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-101) | VocabularyProbe | Report exact spellings and unrelated insertions before and after editing |
+| [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) | ScribeContextPolicy | Refuse invalid or revoked field grants independently of source permission |
+| [108](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-108) | AppModel | Stale saved, edited and temporary versions during copy |
+| [115](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-115) | MeetingSummaryService | Show uncertainty in timing and speaker attribution |
+| [117](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-117) | MeetingNotesWindow | Revalidate reviewed sources during follow-up copy |
+| [123](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-123) | MainWindowView | Keyboard choice among repeated endings |
+| [124](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-124) | MainWindowView | Audible match position and whitespace description |
+| [125](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-125) | MainWindowView | Long context and large text at narrow widths |
+| [133](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-133) | MeetingStore | Unrecognized nested fields during downgrade or interrupted restore |
+| [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | AnalyticsService | Sensitive content and identifier retention on opt-out |
+| [157](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-157) | ScribeRequestPolicy | Unrequested Slack broadcasts and quoted formatting |
+| [158](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-158) | ScribeContextService | No Precise routing without a certified signed field |
