@@ -143,7 +143,7 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
     private struct WindowState {
         let process: ApplicationProcessIdentity
         let window: AXUIElement
-        var editor: AXUIElement
+        let editor: AXUIElement
         let incarnation: UUID
         let identityFence: ScribeTextEditWindowIdentityFence
     }
@@ -166,19 +166,41 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
                   editorWindowIsFocused: CFEqual(window, focusedWindow)
               ).permitsDocumentIdentity else { return nil }
 
-        windows.removeAll { !validProcess($0.process, requiresActive: false) }
-        if let index = windows.firstIndex(where: { $0.process == process && CFEqual($0.window, window) }) {
+        // A transient inability to inspect a running process is not proof
+        // of termination. Keep its replacement-file fences intact.
+        windows.removeAll {
+            $0.process.processIdentifier == process.processIdentifier && $0.process.launchDate != process.launchDate
+        }
+        if let index = windows.firstIndex(where: {
+            $0.process.processIdentifier == process.processIdentifier && CFEqual($0.window, window)
+        }) {
             guard windows[index].identityFence.accepts(documentID(window: window, editor: editor)) else {
                 return nil
             }
-            windows[index].editor = editor
+            let previous = windows[index]
+            if previous.process != process || !CFEqual(previous.editor, editor) {
+                // A new editor in the same window needs its own binding.
+                // Never retarget a previous action's evidence in place.
+                windows[index] = WindowState(process: process, window: window, editor: editor,
+                    incarnation: UUID(), identityFence: previous.identityFence)
+            }
             return observation(windows[index])
         }
         guard let documentID = documentID(window: window, editor: editor) else { return nil }
+        // Eviction by age can make an invalidated, still-open window look
+        // new. Absence from AXWindows alone is inconclusive (tabs, Spaces).
+        if windows.count >= maximumWindows {
+            guard let retired = windows.firstIndex(where: { state in
+                let status = AXUIElementSetMessagingTimeout(state.window, messageTimeout)
+                guard status == .success else { return status == .invalidUIElement }
+                var role: CFTypeRef?
+                return AXUIElementCopyAttributeValue(state.window, kAXRoleAttribute as CFString, &role) == .invalidUIElement
+            }) else { return nil }
+            windows.remove(at: retired)
+        }
         let state = WindowState(process: process, window: window, editor: editor,
                                 incarnation: UUID(), identityFence: .init(documentID: documentID))
         windows.append(state)
-        if windows.count > maximumWindows { windows.removeFirst(windows.count - maximumWindows) }
         return observation(state)
     }
 
@@ -190,6 +212,7 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
               windowIsStillOpen(state.window, in: state.process),
               belongsToProcess(state.window, state.process),
               belongsToProcess(state.editor, state.process),
+              string(kAXRoleAttribute as CFString, from: state.editor) == "AXTextArea",
               let editorWindow = element(kAXWindowAttribute as CFString, from: state.editor),
               CFEqual(editorWindow, state.window),
               state.identityFence.accepts(documentID(window: state.window, editor: state.editor)) else { return nil }
