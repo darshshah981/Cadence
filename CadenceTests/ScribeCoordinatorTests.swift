@@ -3275,8 +3275,12 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.finishRecording()
         #expect(fixture.coordinator.reviewedResult != nil)
         #expect(fixture.coordinator.reviewedHistoryDraft() == nil)
+        fixture.coordinator.onInsertedHistoryDraft = { _, _ in
+            Issue.record("A selected-text derivative must stay out of History")
+        }
         try await fixture.coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["Draft"])
+        #expect(fixture.coordinator.completedDelivery == .cursorAdvanced)
         #expect(fixture.coordinator.reviewedHistoryDraft() == nil)
         #expect(!fixture.coordinator.usesSelectedTextContext)
     }
@@ -5007,9 +5011,16 @@ struct ScribeCoordinatorTests {
         #expect(fixture.coordinator.reviewedHistoryDraft()?.composedText == "A polished update.")
         #expect(fixture.arbiter.activeKind == nil)
 
+        var deliveries: [ScribeCoordinator.DeliveryEvidence] = []
+        fixture.coordinator.onInsertedHistoryDraft = { draft, evidence in
+            #expect(draft.composedText == "A polished update.")
+            deliveries.append(evidence)
+        }
         try await fixture.coordinator.insertReviewedResult()
         #expect(fixture.context.insertedTexts == ["A polished update."])
         #expect(fixture.context.clearedCaptureIDs.count == 1)
+        #expect(deliveries == [.eventsPosted])
+        #expect(fixture.coordinator.completedDelivery == .eventsPosted)
 
         await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
             try await fixture.coordinator.insertReviewedResult()

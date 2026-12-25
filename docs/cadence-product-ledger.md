@@ -183,3 +183,9 @@ Resolved in source. The copy action rechecks the presentation before and after a
 **027, 038, 051, 062, 065–066, 072, 077.** Refreshing the idle bar while model startup was suspended could erase the field pin, selection, Return setting and clipboard generation. An older delivery timer could also hide a new Compose action, and a dismissed error could leave an interrupted refinement waiting indefinitely.
 
 DictationCoordinator reserves presentation through suspended startup and cancellation, including the interval after the public cancel token is gone. Permission, visibility and motion-preview refreshes also respect Compose and terminal feedback. Compose can retire the prior timer and pin without redrawing the logo. Dismissing an error returns the session to idle while preserving the separate error message. A suspended-start example is recorded in DictationCoordinatorTests and remains unrun. Observe foreground identity, editor contents and startup timing on an authorized Mac.
+
+## Review 19
+
+**038, 051, 062, 067, 072, 108, 124, 134.** An event-only Compose insert silently dismissed the status bar. A returning button task could replace detailed recovery instructions with a generic error and owned a second, delayed path to save the draft.
+
+The same insertion that passes the last ownership check now hands one eligible draft and its evidence to the existing retention policy. Selected and memory-derived results remain excluded. Both versions share a revision-bound action. Event-only delivery gets a 2.5-second “Check text” notice with the existing accessibility description, even when History is unavailable. The recovery state owns all context-specific wording. Cursor movement still cannot establish exact editor contents. Verify delivery, announcements and History eligibility later. The new source examples have not run.

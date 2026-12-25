@@ -1547,6 +1547,7 @@ enum HUDApplicationCueTransition {
 
 enum HUDTerminalTiming {
     static func displayMilliseconds(for visualState: HUDVisualState) -> Int {
+        if visualState == .unverified { return 2_500 }
         guard case .error(let message) = visualState else { return 900 }
         return min(6_000, max(1_500, 650 + message.count * 55))
     }

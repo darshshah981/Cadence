@@ -1134,6 +1134,11 @@ final class DictationCoordinator {
         return true
     }
 
+    func presentComposeDeliveryNotice() {
+        guard claimPresentationForCompose() else { return }
+        publishTerminalHUD(.unverified)
+    }
+
     private func invalidateTerminalHUD() {
         hudPresentationGeneration += 1
         terminalHUDTask?.cancel()

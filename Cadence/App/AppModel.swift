@@ -4993,51 +4993,23 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func insertScribeResult() {
-        let requestID = scribeCoordinator.activeRequestID
+    private func insertScribeResult(unpolished: Bool = false) {
+        guard let requestID = scribeCoordinator.activeRequestID else { return }
         let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
-            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
-            let historyDraft = self.scribeCoordinator.reviewedHistoryDraft()
+            guard let self, self.scribeCoordinator.activeRequestID == requestID,
+                  self.scribeCoordinator.presentationRevision == revision else { return }
             do {
-                let evidence = try await self.scribeCoordinator.insertReviewedResultWithEvidence()
-                if let historyDraft {
-                    self.appendComposeDraftToHistory(historyDraft, delivery: evidence)
-                }
-            } catch let error as ScribeContextError {
-                guard self.scribeCoordinator.activeRequestID == requestID else { return }
-                self.updateScribePresentation(
-                    self.scribeState,
-                    failureMessageOverride: self.scribeCoordinator.failure == .memoryUnavailable
-                        ? nil : error.userMessage
-                )
+                if unpolished { try await self.scribeCoordinator.insertUnpolishedResult() }
+                else { try await self.scribeCoordinator.insertReviewedResult() }
+            } catch is ScribeContextError {
+                // The coordinator already published the recovery state, including
+                // a known stopping point or access loss after posting started.
+                return
             } catch {
-                guard self.scribeCoordinator.activeRequestID == requestID else { return }
-                self.lastError = "Cadence could not safely insert that draft. Copy it instead."
-            }
-        }
-    }
-
-    private func insertUnpolishedScribeResult() {
-        let requestID = scribeCoordinator.activeRequestID
-        let revision = scribeCoordinator.presentationRevision
-        Task { @MainActor [weak self] in
-            guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
-            let historyDraft = self.scribeCoordinator.unpolishedHistoryDraft()
-            do {
-                let evidence = try await self.scribeCoordinator.insertUnpolishedResultWithEvidence()
-                if let historyDraft {
-                    self.appendComposeDraftToHistory(historyDraft, delivery: evidence)
-                }
-            } catch let error as ScribeContextError {
-                guard self.scribeCoordinator.activeRequestID == requestID else { return }
-                self.updateScribePresentation(
-                    self.scribeState,
-                    failureMessageOverride: error.userMessage
-                )
-            } catch {
-                guard self.scribeCoordinator.activeRequestID == requestID else { return }
-                self.lastError = "Cadence could not safely insert the unpolished dictation. Copy it instead."
+                guard !(error is CancellationError), self.scribeCoordinator.activeRequestID == requestID,
+                      self.scribeCoordinator.presentationRevision == revision else { return }
+                self.lastError = "Check the original editor and the current draft before trying another action."
             }
         }
     }
@@ -5533,7 +5505,11 @@ final class AppModel: ObservableObject {
 
         guard visualState != .idle else {
             if case .succeeded = state {
-                hudController.update(with: .idle)
+                if scribeCoordinator.completedDelivery == .eventsPosted {
+                    coordinator.presentComposeDeliveryNotice()
+                } else {
+                    hudController.update(with: .idle)
+                }
             } else {
                 let discardedComposedDraft: Bool
                 if case .cancelled = state {
@@ -5629,6 +5605,9 @@ final class AppModel: ObservableObject {
             )
             self.scribePanelWindowController.viewModel.enableProviderRetry(for: self.scribeState, message: message)
         }
+        scribeCoordinator.onInsertedHistoryDraft = { [weak self] draft, evidence in
+            self?.appendComposeDraftToHistory(draft, delivery: evidence)
+        }
         scribeCoordinator.onStateChange = { [weak self] state in
             guard let self else { return }
             if self.scribeScreenDraftReviewController.phase != .idle,
@@ -5712,7 +5691,7 @@ final class AppModel: ObservableObject {
         viewModel.onConfirmPersistentMemoryForget = { [weak self] in
             _ = self?.scribeCoordinator.confirmPersistentMemoryForgetProposal(id: $0)
         }
-        viewModel.onInsertUnpolished = { [weak self] in self?.insertUnpolishedScribeResult() }
+        viewModel.onInsertUnpolished = { [weak self] in self?.insertScribeResult(unpolished: true) }
         viewModel.onCopyUnsent = { [weak self] id in
             guard let self, let text = self.scribeCoordinator.unsentTextForCopy(id: id) else { return }
             self.commitScribeCopy(text, historyDraft: nil, unsentOnly: true, authorized: {

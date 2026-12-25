@@ -2379,7 +2379,9 @@ final class ScribeCoordinator {
         lastRefinementInstruction = nil
     }
 
-    enum DeliveryEvidence { case eventsPosted, cursorAdvanced }
+    enum DeliveryEvidence: Equatable { case eventsPosted, cursorAdvanced }
+    private(set) var completedDelivery: DeliveryEvidence?
+    var onInsertedHistoryDraft: ((ComposeHistoryDraft, DeliveryEvidence) -> Void)?
 
     func insertReviewedResult() async throws {
         _ = try await insertReviewedResultWithEvidence()
@@ -2523,10 +2525,16 @@ final class ScribeCoordinator {
             if source == .polished, observedCursor {
                 recordReviewedDraftChoice(.inserted, result: result)
             }
+            // Capture only a permitted derivative at the final ownership check.
+            // The caller may resume after a different request has begun.
+            let evidence: DeliveryEvidence = observedCursor || selectedSource != nil ? .cursorAdvanced : .eventsPosted
+            let history = source == .polished ? eligibleHistoryDraft(for: result) : unpolishedHistoryDraft()
             clearContext()
             clearContent()
+            completedDelivery = evidence
+            if let history { onInsertedHistoryDraft?(history, evidence) }
             state = .succeeded(requestID: result.requestID)
-            return observedCursor || selectedSource != nil ? .cursorAdvanced : .eventsPosted
+            return evidence
         } catch let error as ScribeContextError {
             guard ownsAttempt() else { throw ScribeContextError.captureCleared }
             if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }
@@ -3264,6 +3272,7 @@ final class ScribeCoordinator {
     }
 
     private func clearContent() {
+        completedDelivery = nil
         factExpiryCheck?.cancel()
         factExpiryCheck = nil
         shortcutPreparation = nil
