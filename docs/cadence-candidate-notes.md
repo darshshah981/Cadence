@@ -1,8 +1,14 @@
 # Cadence candidate notes
 
-**Unreleased source through 59e2b853.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through 046a8c5c.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
 
 ## Changes since the source audit
+
+The [second source pass](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#second-source-pass-from-54497a76) covers the remaining 32 partial product items. These changes await verification.
+
+- If Compose cannot identify the original field, return to the editor yourself or use Copy. Cadence will not bring that app forward on process identity alone. Copy stops if the reviewed version or clipboard ownership changes during staging.
+- Meetings searches current passages across segment boundaries. Markdown flags saved recaps that differ from a fresh local summary. Follow-up email generation uses the current projection when the saved one differs.
+- Provider disclosure and connection require an explicit button action. Dictation timing separates queue drain, final recognition and formatting.
 
 - **Meetings** saves each paused take separately. Resume uses the same note and audio source after finalization. The paused state lasts for the app session. Recaps can show recording ranges and warn about ambiguous speakers or stale summaries. An eligible unfinished first save can be restored without overwriting an existing note.
 - **Compose** marks event-only delivery for editor review. Check the destination before retrying. Selected-text refresh and replacement recording ask before discarding a draft. The Claude Code automatic profile remains unavailable without a certified signature.

@@ -6,7 +6,7 @@
 
 ## Current open work
 
-GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `59e2b853`.
+GitHub [main at 8d0272f4](https://github.com/darshshah981/Cadence/commit/8d0272f49bb50d3029ac7f24b29cfa1dd92a0e28) includes all seven Compose follow-ups. **85 of 254 boxes are checked. All 169 remaining boxes were reviewed against that source revision.** Checkboxes still track acceptance. Each open item links to its original source finding. The table below reflects subsequent source work through `046a8c5c`.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |

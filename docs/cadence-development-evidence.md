@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `59e2b853` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `046a8c5c` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -59,6 +59,11 @@ Development resumed on main at `1a60cbe4`. The candidate through `59e2b853` has 
 | `b7b5c336`, `a649ae81` | Limit analytics, separate OCR grants and add a field-scoped synthetic vocabulary comparison. | Review outgoing data and revocation, denied surfaces and unrelated suggestions. No new live field collection. |
 | `74daf618`, `e257a580` | Add Slack drafting guidance, unify automatic Claude matching, confirm draft replacement and expose paused meeting actions. | Check Slack modes, keyboard, VoiceOver and scaled layouts. Claude certification remains blocked without signed evidence. |
 | `29ca3232` | Separate the final cursor wait and prepare synthetic final-tail comparisons. | Measure actual display and editor behavior separately. A known silent split cannot establish safe live segmentation. |
+| `dbcf94f6`, `046a8c5c` | Search current passages with bounded overlap. Check saved recap content before reuse and export recording ranges with speaker ambiguity. | Compare cross-block phrases, deleted facts, conflicting sources and exported text against original audio. |
+| `c7a4ae34` | Require a field pin to activate a fallback destination and recheck all four Compose copy paths after staging. | Observe focus, exact output and clipboard ownership through delay, cancellation and mid-write interruption. |
+| `5ffecf63` | Distinguish the speaker and framing of coding claims, protect tentative updates, skip code fences in lists and limit Slack broadcasts. Restrict automatic Claude signatures. | Review model errors and paraphrases. Verify the three Slack styles. The Claude catalog remains empty. |
+| `861c0cab`, `e262a88f` | Recheck file identity at EOF, restrict analytics before dispatch, bind OCR and field grants to the invocation. | Observe interrupted writes, denial, revoked access, captured bytes and outgoing events on an authorized candidate. |
+| `c0d0f5ca`, `c8b2f20f` | Separate queue drain, recognition and formatting. Use monotonic preview timing, safer focus transitions, high contrast controls and file-specific recovery actions. | Observe rendered frames, speech boundaries, reduced motion, scaled layouts and actual assistive navigation. |
 
 ### Document identity review
 
