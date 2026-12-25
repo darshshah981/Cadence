@@ -19,12 +19,15 @@ struct ScribePersistentMemoryRevisionToken: Equatable, Sendable {
 struct ScribePersistentMemorySaveProposal: Equatable, Sendable {
     let token: ScribePersistentMemoryRevisionToken
     let record: ScribeSessionMemoryRecord
+    var confirmationDeadline: Date? = nil
 }
 
 struct ScribePersistentMemoryForgetProposal: Equatable, Sendable {
     let token: ScribePersistentMemoryRevisionToken
     let activeFactCount: Int
     var selectedRecord: ScribeSessionMemoryRecord? = nil
+    var confirmationDeadline: Date? = nil
+    var reviewedRecordIDs: Set<UUID> = []
 }
 
 /// The caller obtains this decision for the concrete proposal. There is no

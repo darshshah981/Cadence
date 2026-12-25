@@ -954,7 +954,9 @@ final class ScribeCoordinator {
                             requestID: requestID, proposalID: proposal.token.id,
                             fact: proposal.record.text
                         ))
-                        scheduleMemoryDisplayExpiry(at: proposal.record.expiresAt, requestID: requestID)
+                        scheduleMemoryDisplayExpiry(
+                            at: proposal.confirmationDeadline ?? proposal.record.expiresAt, requestID: requestID
+                        )
                     case let .correct(oldFact, newFact):
                         let correction = try memory.prepareCorrection(
                             oldFact: oldFact, newFact: newFact,
@@ -968,7 +970,8 @@ final class ScribeCoordinator {
                             replacingFact: correction.previous.text
                         ))
                         scheduleMemoryDisplayExpiry(
-                            at: min(correction.previous.expiresAt, correction.proposal.record.expiresAt),
+                            at: min(correction.previous.expiresAt,
+                                    correction.proposal.confirmationDeadline ?? correction.proposal.record.expiresAt),
                             requestID: requestID
                         )
                     case .inspectCurrentDocument:
@@ -1007,8 +1010,8 @@ final class ScribeCoordinator {
                                 proposalID: proposal.token.id,
                                 factCount: proposal.activeFactCount, selectedFact: proposal.selectedRecord?.text
                             ))
-                            if let selected = proposal.selectedRecord {
-                                scheduleMemoryDisplayExpiry(at: selected.expiresAt, requestID: requestID)
+                            if let deadline = proposal.confirmationDeadline ?? proposal.selectedRecord?.expiresAt {
+                                scheduleMemoryDisplayExpiry(at: deadline, requestID: requestID)
                             }
                         }
                     }

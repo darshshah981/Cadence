@@ -78,6 +78,13 @@ final class ScribePersistentMemoryStore {
         self.limits = limits
     }
 
+    func confirmationDeadline(for read: ScribePersistentMemoryRead) throws -> Date {
+        guard let lease = readLeases[read.token.id], lease.result == read else {
+            throw ScribePersistentMemoryError.staleToken
+        }
+        return lease.deadline
+    }
+
     /// Freezes the exact record for user review without saving its content.
     func beginSave(_ record: ScribeSessionMemoryRecord, for access: ScribeSessionMemoryAccess) throws -> ScribePersistentMemorySaveProposal {
         let environment = try currentEnvironment()
@@ -90,17 +97,21 @@ final class ScribePersistentMemoryStore {
         return try files.withExclusiveLock(at: url) {
             let (manifest, key) = try loadManifest()
             try validateAddition(record, to: manifest, at: environment.now)
-            let proposal = ScribePersistentMemorySaveProposal(token: token(manifest, scope: record.scopeKey), record: record)
+            let deadline = min(record.expiresAt, environment.now.addingTimeInterval(limits.operationLifetime))
+            let proposal = ScribePersistentMemorySaveProposal(
+                token: token(manifest, scope: record.scopeKey), record: record, confirmationDeadline: deadline
+            )
             pendingSaves[proposal.token.id] = .init(proposal: proposal, access: access, authorization: authorization,
                                                    keyFingerprint: fingerprint(key),
-                                                   deadline: environment.now.addingTimeInterval(limits.operationLifetime))
+                                                   deadline: deadline)
             return proposal
         }
     }
 
     func completeSave(
         _ proposal: ScribePersistentMemorySaveProposal, decision: ScribePersistentMemorySaveDecision,
-        for access: ScribeSessionMemoryAccess
+        for access: ScribeSessionMemoryAccess,
+        stillAuthorized: () -> Bool = { true }
     ) throws {
         let environment = try currentEnvironment()
         guard let pending = pendingSaves.removeValue(forKey: proposal.token.id), pending.proposal == proposal,
@@ -115,8 +126,12 @@ final class ScribePersistentMemoryStore {
             var (manifest, key) = try loadManifest()
             guard fingerprint(key) == pending.keyFingerprint else { throw ScribePersistentMemoryError.staleToken }
             try validate(proposal.token, against: manifest)
-            try validateAddition(proposal.record, to: manifest, at: environment.now)
-            pruneExpired(&manifest, at: environment.now)
+            guard stillAuthorized() else { throw ScribePersistentMemoryError.identityChanged }
+            let current = try currentEnvironment()
+            guard current.now < pending.deadline else { throw ScribePersistentMemoryError.staleToken }
+            try revalidate(pending.authorization, current)
+            try validateAddition(proposal.record, to: manifest, at: current.now)
+            pruneExpired(&manifest, at: current.now)
             guard manifest.records.count < limits.maximumRecords else { throw ScribePersistentMemoryError.capacityExceeded }
             manifest.records.append(proposal.record)
             if let prior = proposal.record.supersedesRecordID { manifest.supersededRecordIDs.insert(prior) }
@@ -202,7 +217,9 @@ final class ScribePersistentMemoryStore {
     /// already returned or transmitted copies cannot be retroactively recalled.
     func forget(
         scopeKey: ScribeConversationMemoryKey,
-        expectedRevision: ScribePersistentMemoryRevisionToken? = nil
+        expectedRevision: ScribePersistentMemoryRevisionToken? = nil,
+        reviewedRecordIDs: Set<UUID>? = nil,
+        stillAuthorized: () -> Bool = { true }
     ) throws {
         guard validScopeKey(scopeKey) else { throw ScribePersistentMemoryError.scopeMismatch }
         if let expectedRevision, expectedRevision.scopeKey != scopeKey {
@@ -212,6 +229,16 @@ final class ScribePersistentMemoryStore {
         try files.withExclusiveLock(at: url) {
             var (manifest, key) = try loadManifest()
             if let expectedRevision { try validate(expectedRevision, against: manifest) }
+            guard stillAuthorized() else { throw ScribePersistentMemoryError.identityChanged }
+            if let reviewedRecordIDs {
+                let now = try currentEnvironment().now
+                let scoped = manifest.records.filter { $0.scopeKey == scopeKey }
+                let active = Set(scoped.filter {
+                    $0.expiresAt > now && !manifest.supersededRecordIDs.contains($0.id)
+                }.map(\.id))
+                guard !active.isEmpty, active == reviewedRecordIDs,
+                      scoped.allSatisfy({ $0.createdAt <= now }) else { throw ScribePersistentMemoryError.staleToken }
+            }
             manifest.records.removeAll { $0.scopeKey == scopeKey }
             manifest.supersededRecordIDs.formIntersection(manifest.records.map(\.id))
             try advanceRevision(&manifest)
@@ -222,15 +249,17 @@ final class ScribePersistentMemoryStore {
     /// A selected deletion always requires a reviewed, current record.
     /// Missing or expired targets never broaden the operation to the scope.
     func forgetFact(_ record: ScribeSessionMemoryRecord,
-                    expectedRevision: ScribePersistentMemoryRevisionToken) throws {
+                    expectedRevision: ScribePersistentMemoryRevisionToken,
+                    stillAuthorized: () -> Bool = { true }) throws {
         guard record.scopeKey == expectedRevision.scopeKey, record.kind == .explicitUserFact else {
             throw ScribePersistentMemoryError.scopeMismatch
         }
-        let now = try currentEnvironment().now
         invalidateOperations()
         try files.withExclusiveLock(at: url) {
             var (manifest, key) = try loadManifest()
             try validate(expectedRevision, against: manifest)
+            guard stillAuthorized() else { throw ScribePersistentMemoryError.identityChanged }
+            let now = try currentEnvironment().now
             let records = Dictionary(uniqueKeysWithValues: manifest.records.map { ($0.id, $0) })
             guard let current = records[record.id], current == record,
                   current.text.utf8.elementsEqual(record.text.utf8),

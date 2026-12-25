@@ -135,6 +135,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     private var store: ScribePersistentMemoryStore?
     private var maintenance: ScribePersistentMemoryMaintenance?
     private var activeActionID: UUID?
+    private var pendingForget: ScribePersistentMemoryForgetProposal?
     var onPausedDraftChange: ((PausedDraftHandle?) -> Void)?
     var onMaintenanceUnavailable: (() -> Void)?
     var pausedDraft: PausedDraftHandle? {
@@ -269,6 +270,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     func begin(actionID: UUID, capture: ScribeContextSnapshot) -> Bool {
         guard isOpen else { return false }
         guard scope.begin(actionID: actionID, capture: capture) != nil else { return false }
+        pendingForget = nil
         activeActionID = actionID
         store?.invalidateOperations()
         return true
@@ -284,6 +286,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
             clear()
             return false
         }
+        pendingForget = nil
         activeActionID = newActionID
         store?.invalidateOperations()
         return true
@@ -341,7 +344,9 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         actionID: UUID, capture: ScribeContextSnapshot
     ) throws {
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
-        try store.completeSave(proposal, decision: decision, for: access)
+        try store.completeSave(proposal, decision: decision, for: access) {
+            self.scope.isCurrent(access)
+        }
         if held?.key == access.conversation.memoryKey { discardHeldDraft() }
     }
 
@@ -385,6 +390,9 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         let read = try store.read(for: access)
         defer { store.releaseRead(read) }
         try store.revalidateRead(read, for: access)
+        pendingForget = nil
+        let deadline = try store.confirmationDeadline(for: read)
+        let proposal: ScribePersistentMemoryForgetProposal
         if let fact {
             let key = ComposeMemoryFactMatch.key(fact)
             guard !key.isEmpty else { throw ComposePersistentMemoryRuntimeError.factNotFound }
@@ -393,9 +401,16 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
             }
             guard let record = matches.first else { throw ComposePersistentMemoryRuntimeError.factNotFound }
             guard matches.count == 1 else { throw ComposePersistentMemoryRuntimeError.ambiguousFact }
-            return .init(token: read.token, activeFactCount: 1, selectedRecord: record)
+            proposal = .init(token: read.token, activeFactCount: 1, selectedRecord: record,
+                             confirmationDeadline: min(deadline, record.expiresAt),
+                             reviewedRecordIDs: [record.id])
+        } else {
+            proposal = .init(token: read.token, activeFactCount: read.records.count,
+                             confirmationDeadline: min(deadline, read.records.map(\.expiresAt).min() ?? deadline),
+                             reviewedRecordIDs: Set(read.records.map(\.id)))
         }
-        return .init(token: read.token, activeFactCount: read.records.count)
+        pendingForget = proposal
+        return proposal
     }
 
     func confirmForgetCurrentDocument(
@@ -406,10 +421,18 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
         guard proposal.token.scopeKey == access.conversation.memoryKey else {
             throw ScribePersistentMemoryError.scopeMismatch
         }
+        guard pendingForget == proposal, let deadline = proposal.confirmationDeadline,
+              deadline > now(), proposal.activeFactCount > 0 else { throw ScribePersistentMemoryError.staleToken }
+        pendingForget = nil
         if let selected = proposal.selectedRecord {
-            try store.forgetFact(selected, expectedRevision: proposal.token)
+            try store.forgetFact(selected, expectedRevision: proposal.token) {
+                self.scope.isCurrent(access) && self.now() < deadline
+            }
         } else {
-            try store.forget(scopeKey: access.conversation.memoryKey, expectedRevision: proposal.token)
+            try store.forget(scopeKey: access.conversation.memoryKey, expectedRevision: proposal.token,
+                             reviewedRecordIDs: proposal.reviewedRecordIDs) {
+                self.scope.isCurrent(access) && self.now() < deadline
+            }
         }
         if held?.key == access.conversation.memoryKey { discardHeldDraft() }
         clear(actionID: actionID)
@@ -417,7 +440,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
 
     func forgetCurrentDocument(actionID: UUID, capture: ScribeContextSnapshot) throws {
         let (store, access) = try currentStoreAndAccess(actionID: actionID, capture: capture)
-        try store.forget(scopeKey: access.conversation.memoryKey)
+        try store.forget(scopeKey: access.conversation.memoryKey) { self.scope.isCurrent(access) }
         if held?.key == access.conversation.memoryKey { discardHeldDraft() }
         // Forget also ends this action's authority. A delayed callback from
         // the same recording must not create a new proposal after deletion.
@@ -457,6 +480,7 @@ final class ComposePersistentMemoryRuntime: ComposePersistentMemoryContextServin
     func clear(actionID: UUID? = nil) {
         if let actionID, activeActionID != actionID { return }
         scope.clear(actionID: actionID)
+        pendingForget = nil
         activeActionID = nil
         store?.invalidateOperations()
     }
