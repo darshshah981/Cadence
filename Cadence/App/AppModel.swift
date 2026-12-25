@@ -170,7 +170,9 @@ final class AppModel: ObservableObject {
     }
     @Published private(set) var projectStyles: [ComposeProjectStyle] = []
     @Published private(set) var projectStylesUnavailable = false
+    @Published private(set) var endingCaptureID: UUID?
     @Published private var endingRecordingID: UUID?
+    var isRecordingEnding: Bool { endingRecordingID != nil }
     private var activeEndingCapture: DictationEndingRecorder?
     @Published private var checkingMicrophone = false
     @Published private(set) var scribeGlobalWritingDefaults = ComposeGlobalWritingDefaults()
@@ -3123,6 +3125,16 @@ final class AppModel: ObservableObject {
         return TranscriptCopyCommit.perform(tail, onSuccess: {})
     }
 
+    func stopEndingCapture(id: UUID) {
+        guard endingCaptureID == id, isRecordingEnding else { return }
+        activeEndingCapture?.stop()
+    }
+
+    func cancelEndingCapture(id: UUID) {
+        guard endingCaptureID == id else { return }
+        activeEndingCapture?.discard()
+    }
+
     func makeEndingRecorder(for source: InterruptedDictationSource) -> DictationEndingRecorder {
         let id = UUID()
         let recorder = coordinator.makeEndingRecorder { [weak self] in
@@ -3130,8 +3142,16 @@ final class AppModel: ObservableObject {
             return source.isCurrent(archive: self.historyArchive, retention: self.historyRetention)
         }
         recorder.onCaptureOwnershipChanged = { [weak self] owner, active in
-            if active { self?.activeEndingCapture = owner }
-            else if self?.activeEndingCapture === owner { self?.activeEndingCapture = nil }
+            guard let self else { return }
+            if active {
+                self.activeEndingCapture = owner
+                // A single review can record several takes. A control from a
+                // discarded take must never stop the next one.
+                self.endingCaptureID = UUID()
+            } else if self.activeEndingCapture === owner {
+                self.activeEndingCapture = nil
+                self.endingCaptureID = nil
+            }
         }
         recorder.onRecordingChanged = { [weak self] recording in
             if recording { self?.endingRecordingID = id }

@@ -41,6 +41,35 @@ struct FlowToggleStyle: ToggleStyle {
     }
 }
 
+/// Keep the active take reachable even when the editor scrolls offscreen.
+struct EndingCaptureControls: View {
+    @ObservedObject var appModel: AppModel
+
+    var body: some View {
+        if let id = appModel.endingCaptureID {
+            HStack(spacing: 10) {
+                if appModel.isRecordingEnding {
+                    Label("Recording ending", systemImage: "mic.fill")
+                        .foregroundStyle(FlowTheme.error)
+                    Button("Stop") { appModel.stopEndingCapture(id: id) }
+                        .accessibilityLabel("Stop and review recorded ending")
+                        .accessibilityIdentifier("interrupted-stop-ending")
+                } else {
+                    Text("Starting microphone…")
+                }
+                Button("Cancel") { appModel.cancelEndingCapture(id: id) }
+                    .accessibilityLabel("Cancel ending recording")
+                    .accessibilityIdentifier("interrupted-cancel-ending")
+            }
+            .font(.callout)
+            .padding(10)
+            .frame(maxWidth: .infinity)
+            .background(FlowTheme.elevated)
+            .id(id)
+        }
+    }
+}
+
 struct MenuContentView: View {
     @ObservedObject var appModel: AppModel
     @State private var expandedTranscriptIDs = Set<UUID>()
@@ -54,6 +83,8 @@ struct MenuContentView: View {
             .padding(.horizontal, 16)
             .padding(.top, 14)
             .padding(.bottom, 12)
+
+            EndingCaptureControls(appModel: appModel)
 
             if let sessionID = appModel.cancellableDictationID {
                 Button("Cancel dictation", role: .destructive) {

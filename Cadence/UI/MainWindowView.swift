@@ -133,6 +133,9 @@ struct MainWindowView: View {
 
             ZStack(alignment: .topTrailing) {
                 detail
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        EndingCaptureControls(appModel: appModel)
+                    }
                     .clipped()
 
                 if showsTopToolbar {
@@ -1120,16 +1123,12 @@ private struct InterruptedCopyEditor: View {
             Button("Record ending") { recorder.start() }
                 .accessibilityHint("Transcribe locally and review before appending")
                 .accessibilityIdentifier("interrupted-record-ending")
-        case .starting, .recording, .processing:
+        case .starting, .recording:
+            // The fixed controls own Stop and Cancel for this take.
+            EmptyView()
+        case .processing:
             HStack {
-                if recorder.phase == .recording {
-                    Label("Recording ending", systemImage: "mic.fill")
-                        .foregroundStyle(FlowTheme.error)
-                    Button("Stop") { recorder.stop() }
-                        .accessibilityIdentifier("interrupted-stop-ending")
-                } else {
-                    Text(recorder.phase == .starting ? "Starting microphone…" : "Transcribing ending…")
-                }
+                Text("Transcribing ending…")
                 Button("Cancel") { recorder.discard() }
             }
         case .cancelling:
