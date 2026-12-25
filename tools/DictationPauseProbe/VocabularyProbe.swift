@@ -33,9 +33,11 @@ struct VocabularyProbe {
         let policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [
             .init(id: UUID(), scope: .surface(bundleIdentifier: app, opaqueSurfaceID: "synthetic.schedule"),
                   categories: [.fieldVocabulary], window: .init(acceptedAt: Date(), expiresAt: Date().addingTimeInterval(600)),
+                  invocation: action),
+            .init(id: UUID(), scope: .surface(bundleIdentifier: app, opaqueSurfaceID: "synthetic.schedule"),
+                  categories: [.surroundingText], window: .init(acceptedAt: Date(), expiresAt: Date().addingTimeInterval(600)),
                   invocation: action)
         ])
-        let request = ScribeContextPolicyRequest(action: action, operation: .capture(.fieldVocabulary))
         let permissions = ScribeContextPlatformPermissions(accessibility: true)
         // An explicit, scoped spelling correction is the competing local approach.
         // This alias was selected after observing the first baseline transcript.
@@ -54,12 +56,11 @@ struct VocabularyProbe {
                 let preparation = ContinuousClock.now
                 var prompt = arm == .none ? "" : hint
                 var captured = 0
-                var receipt: ScribeContextAccessAuthorization?
+                var receipt: ScribeFieldHintApproval?
                 if arm == .field {
-                    let authorization = try ScribeContextPolicy.authorize(request, using: policy, permissions: permissions, at: Date())
+                    let authorization = try ScribeFieldHintApproval(action: action, policy: policy, permissions: permissions, at: Date())
                     // The field fixture deliberately conflicts with Thursday in the negative control.
-                    let terms = "Friday"
-                    try ScribeContextPolicy.revalidate(authorization, for: request, using: policy, permissions: permissions, at: Date())
+                    let terms = try authorization.hint("Friday", action: action, policy: policy, permissions: permissions, at: Date())
                     receipt = authorization
                     captured = terms.utf8.count
                     prompt += ", " + terms
@@ -70,7 +71,7 @@ struct VocabularyProbe {
                 if !tokens.isEmpty { options.promptTokens = tokens }
                 func checkReceipt() throws {
                     if let receipt {
-                        try ScribeContextPolicy.revalidate(receipt, for: request, using: policy, permissions: permissions, at: Date())
+                        try receipt.revalidate(action: action, policy: policy, permissions: permissions, at: Date())
                     }
                 }
                 try checkReceipt()
@@ -86,10 +87,17 @@ struct VocabularyProbe {
                     let corrected = VocabularyPostProcessor.apply(to: raw, configuration: scoped, bundleIdentifier: app)
                     let unrelated = VocabularyPostProcessor.apply(to: raw, configuration: scoped, bundleIdentifier: "synthetic.unrelated")
                     guard unrelated == raw else { exit(2) }
-                    print("synthetic=\(file) scopedAliasExact=\(corrected == expected) corrected=\(corrected)")
+                    print("synthetic=\(file) scopedAliasExact=\(corrected == expected)")
                 }
-                let unrelated = file == "end.pcm" && ["Neela", "SwiftUI", "Friday"].contains { final.localizedCaseInsensitiveContains($0) }
-                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(prompt.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) unrelated=\(unrelated) exact=\(final == expected) raw=\(raw) final=\(final)")
+                let positive = file == "start.pcm"
+                let wanted = positive ? ["Neela", "SwiftUI", "Friday"] : ["Nina", "Thursday"]
+                let forbidden = positive ? ["Nina", "Thursday"] : ["Neela", "SwiftUI", "Friday"]
+                func matches(_ text: String) -> String {
+                    let words = Set(text.split { !$0.isLetter && !$0.isNumber }.map(String.init))
+                    return wanted.map { "\($0)=\(words.contains($0))" }.joined(separator: ",")
+                }
+                let unrelated = forbidden.contains { final.localizedCaseInsensitiveContains($0) }
+                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(prompt.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) unrelated=\(unrelated) exact=\(final == expected) rawSpellings=\(matches(raw)) finalSpellings=\(matches(final))")
             }
         }
         print("emptyDecodes=\(empty) of 6")

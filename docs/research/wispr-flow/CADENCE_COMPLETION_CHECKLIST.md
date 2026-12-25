@@ -84,6 +84,8 @@ These are implementation notes. All acceptance checks remain open until the requ
 
 - **077, 083, 134** — Recognized Dictation presses and releases report elapsed time from the OS event, including a modifier hold delay. Settings separately counts stable full-preview prefixes retained after formatting. No keys, text or absolute event timestamps enter these buffers. Hardware key-down, visible frames, safe tail splitting and independent completion still need evidence.
 
+- **101, 104** — The synthetic comparison requires separate action-bound, field-specific grants for nearby text and vocabulary use. It rechecks both around decoding, limits the hint to one short term and reports whole-word accuracy before and after correction without printing decoded sentences. Live capture remains disabled. Six decodes and permission-change observations are deferred.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

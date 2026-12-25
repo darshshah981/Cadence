@@ -205,3 +205,50 @@ enum ScribeContextPolicy {
             && window.acceptedAt <= now && now < window.expiresAt
     }
 }
+
+/// A single field hint derived from nearby text needs both permissions.
+/// This grants no permission to persist the term or send it to a provider.
+struct ScribeFieldHintApproval: Sendable {
+    private let source: ScribeContextAccessAuthorization
+    private let use: ScribeContextAccessAuthorization
+
+    init(action: ScribeContextActionBinding, policy: ScribeContextPolicySnapshot,
+         permissions: ScribeContextPlatformPermissions, at now: Date) throws {
+        func receipt(_ category: ScribeContextCaptureCategory) throws -> ScribeContextAccessAuthorization {
+            let result = try ScribeContextPolicy.authorize(
+                .init(action: action, operation: .capture(category)),
+                using: policy, permissions: permissions, at: now
+            )
+            let grants = policy.captureGrants.filter { result.grantIDs.contains($0.id) }
+            guard grants.count == 1, let grant = grants.first,
+                  case .surface = grant.scope, grant.invocation == action,
+                  grant.categories == [category] else {
+                throw ScribeContextPolicyRejection.missingCaptureGrant
+            }
+            return result
+        }
+        source = try receipt(.surroundingText)
+        use = try receipt(.fieldVocabulary)
+        guard source.grantIDs.isDisjoint(with: use.grantIDs) else {
+            throw ScribeContextPolicyRejection.invalidRequest
+        }
+    }
+
+    func revalidate(action: ScribeContextActionBinding, policy: ScribeContextPolicySnapshot,
+                    permissions: ScribeContextPlatformPermissions, at now: Date) throws {
+        let current = try Self(action: action, policy: policy, permissions: permissions, at: now)
+        guard source == current.source, use == current.use else {
+            throw ScribeContextPolicyRejection.policyChanged
+        }
+    }
+
+    func hint(_ term: String, action: ScribeContextActionBinding, policy: ScribeContextPolicySnapshot,
+              permissions: ScribeContextPlatformPermissions, at now: Date) throws -> String {
+        try revalidate(action: action, policy: policy, permissions: permissions, at: now)
+        guard (1...48).contains(term.utf8.count), term.first?.isLetter == true,
+              term.unicodeScalars.allSatisfy({
+                  CharacterSet.alphanumerics.contains($0) || "_-'’".unicodeScalars.contains($0)
+              }) else { throw ScribeContextPolicyRejection.invalidRequest }
+        return term
+    }
+}
