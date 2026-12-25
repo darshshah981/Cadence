@@ -84,7 +84,7 @@ enum ComposeScreenTextDraftCompiler {
         }
 
         let captureRequest = ScribeContextPolicyRequest(
-            action: snapshot.target.action, operation: .capture(.screenshot)
+            action: snapshot.target.action, operation: .capture(.screenText)
         )
         let transmitRequest = ScribeContextPolicyRequest(
             action: snapshot.target.action,

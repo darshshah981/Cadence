@@ -119,7 +119,7 @@ final class ComposeScreenContextService {
             // Resuming the deadline race is itself an async boundary. A
             // queued permission/action change can invalidate the inner result.
             try validateLiveState(snapshot.target, authorization: snapshot.authorization,
-                                  request: .init(action: snapshot.target.action, operation: .capture(.screenshot)))
+                                  request: .init(action: snapshot.target.action, operation: .capture(.screenText)))
             guard withinDeadline() else { throw ComposeScreenCaptureFailure.timedOut }
             return .captured(snapshot)
         } catch let rejection as ScribeContextPolicyRejection {
@@ -142,7 +142,7 @@ final class ComposeScreenContextService {
         target: ComposeScreenContextTarget,
         budget: ComposeScreenCaptureBudget
     ) async throws -> ComposeScreenContextSnapshot {
-        let request = ScribeContextPolicyRequest(action: target.action, operation: .capture(.screenshot))
+        let request = ScribeContextPolicyRequest(action: target.action, operation: .capture(.screenText))
         try validateLiveTarget(target)
         let authorization = try ScribeContextPolicy.authorize(
             request,

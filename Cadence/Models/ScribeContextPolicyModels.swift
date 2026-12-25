@@ -2,6 +2,9 @@ import Foundation
 
 /// Capture permission does not imply permission to retain or transmit the result.
 enum ScribeContextCaptureCategory: String, CaseIterable, Hashable, Sendable {
+    // Capture-only grants have no representation in retention or egress.
+    case applicationMetadata, documentIdentity, fileNames, codeIdentifiers, fieldVocabulary
+    case screenText
     case selectedText
     case surroundingText
     case screenshot
@@ -23,7 +26,8 @@ enum ScribeContextDataCategory: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .selectedText: return .selectedText
         case .surroundingText: return .surroundingText
-        case .screenshot, .screenText: return .screenshot
+        case .screenshot: return .screenshot
+        case .screenText: return .screenText
         case .sessionMemory: return .sessionMemory
         case .persistentMemory: return .persistentMemory
         case .priorDraft: return .priorDraft

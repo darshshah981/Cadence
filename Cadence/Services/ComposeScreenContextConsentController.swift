@@ -127,7 +127,7 @@ final class ComposeScreenContextConsentController {
         var policy = ScribeContextPolicySnapshot(
             revision: active.revision, isEnabled: true,
             captureGrants: [.init(id: captureGrantID, scope: scope,
-                                  categories: [.screenshot], window: window)]
+                                  categories: [.screenshot, .screenText], window: window)]
         )
         if let transmission = active.transmission,
            providerIsCurrent(transmission.provider) {

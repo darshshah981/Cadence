@@ -25,24 +25,46 @@ struct VocabularyProbe {
         let entries = VocabularyEntry.parseList(from: settings.vocabularyText, bundleIdentifier: app)
         let hint = entries.map(\.canonical).joined(separator: ", ")
         guard hint == "Neela, SwiftUI" else { exit(2) }
-        let tokens = tokenizer.encode(text: " " + hint).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
-        guard !tokens.isEmpty, tokens.count <= 24 else { exit(2) }
+        enum Arm: String { case none, dictionary, field }
+        let action = ScribeContextActionBinding(
+            actionID: UUID(), captureID: UUID(), target: .init(processIdentifier: 1, bundleIdentifier: app),
+            opaqueSurfaceID: "synthetic.schedule", eligibility: .eligible
+        )
+        let policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [
+            .init(id: UUID(), scope: .surface(bundleIdentifier: app, opaqueSurfaceID: "synthetic.schedule"),
+                  categories: [.fieldVocabulary], window: .init(acceptedAt: Date(), expiresAt: Date().addingTimeInterval(600)))
+        ])
+        let request = ScribeContextPolicyRequest(action: action, operation: .capture(.fieldVocabulary))
+        let permissions = ScribeContextPlatformPermissions(accessibility: true)
         // An explicit, scoped spelling correction is the competing local approach.
         // This alias was selected after observing the first baseline transcript.
         var scoped = settings
         scoped.vocabularyText += "\n[app=synthetic.editor] Neela: Nila"
         var empty = 0
         for (file, expected, order) in [
-            ("start.pcm", "Please ask Neela to check the SwiftUI update by Friday.", [false, true]),
-            ("end.pcm", "Please ask Nina to check the schedule by Thursday.", [true, false])
+            ("start.pcm", "Please ask Neela to check the SwiftUI update by Friday.", [Arm.none, .dictionary, .field]),
+            ("end.pcm", "Please ask Nina to check the schedule by Thursday.", [Arm.field, .dictionary, .none])
         ] {
             let pcm = try Data(contentsOf: root.appendingPathComponent(file)).withUnsafeBytes {
                 $0.bindMemory(to: Int16.self).map { Float($0) / 32_768 }
             }
             let audio = TranscriptionAudioPreprocessor.preprocess(pcm, configuration: settings)
-            for hinted in order {
+            for arm in order {
+                let preparation = ContinuousClock.now
+                var prompt = arm == .none ? "" : hint
+                var captured = 0
+                if arm == .field {
+                    let authorization = try ScribeContextPolicy.authorize(request, using: policy, permissions: permissions, at: Date())
+                    // The field fixture deliberately conflicts with Thursday in the negative control.
+                    let terms = "Friday"
+                    try ScribeContextPolicy.revalidate(authorization, for: request, using: policy, permissions: permissions, at: Date())
+                    captured = terms.utf8.count
+                    prompt += ", " + terms
+                }
+                let tokens = prompt.isEmpty ? [] : tokenizer.encode(text: " " + prompt).filter { $0 < tokenizer.specialTokens.specialTokenBegin }
+                guard (arm == .none || !tokens.isEmpty), tokens.count <= 24 else { exit(2) }
                 var options = WhisperKitTranscriptionEngine.decodeOptions(for: settings, sampleCount: audio.count)
-                if hinted { options.promptTokens = tokens }
+                if !tokens.isEmpty { options.promptTokens = tokens }
                 let start = ContinuousClock.now
                 let results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
                 let elapsed = start.duration(to: .now)
@@ -50,15 +72,16 @@ struct VocabularyProbe {
                 let final = VocabularyPostProcessor.apply(to: raw, configuration: settings, bundleIdentifier: app)
                 guard !final.contains("UnrelatedCanary") else { exit(2) }
                 if raw.isEmpty { empty += 1 }
-                if !hinted {
+                if arm == .none {
                     let corrected = VocabularyPostProcessor.apply(to: raw, configuration: scoped, bundleIdentifier: app)
                     let unrelated = VocabularyPostProcessor.apply(to: raw, configuration: scoped, bundleIdentifier: "synthetic.unrelated")
                     guard unrelated == raw else { exit(2) }
                     print("synthetic=\(file) scopedAliasExact=\(corrected == expected) corrected=\(corrected)")
                 }
-                print("synthetic=\(file) tokens=\(hinted ? tokens.count : 0) decode=\(elapsed) exact=\(final == expected) raw=\(raw) final=\(final)")
+                let unrelated = file == "end.pcm" && ["Neela", "SwiftUI", "Friday"].contains { final.localizedCaseInsensitiveContains($0) }
+                print("synthetic=\(file) arm=\(arm.rawValue) capturedBytes=\(captured) promptBytes=\(prompt.utf8.count) tokens=\(tokens.count) prep=\(preparation.duration(to: start)) decode=\(elapsed) unrelated=\(unrelated) exact=\(final == expected) raw=\(raw) final=\(final)")
             }
         }
-        print("emptyDecodes=\(empty) of 4")
+        print("emptyDecodes=\(empty) of 6")
     }
 }

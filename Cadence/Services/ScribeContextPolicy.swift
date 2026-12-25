@@ -121,29 +121,45 @@ enum ScribeContextPolicy {
         permissions: ScribeContextPlatformPermissions,
         now: Date
     ) throws -> ScribeContextCaptureGrant {
-        // Excluding an image also excludes its derived OCR text, and excluding
-        // OCR prevents a capture authorization from bypassing that decision.
         let relatedData = ScribeContextDataCategory.allCases.filter { $0.captureCategory == category }
         guard relatedData.allSatisfy({ !policy.excludedCategories.contains($0) }) else {
             throw ScribeContextPolicyRejection.excludedCategory
         }
         switch category {
-        case .selectedText, .surroundingText:
+        case .fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary:
+            guard let surface = action.opaqueSurfaceID, !surface.isEmpty else {
+                throw ScribeContextPolicyRejection.ineligibleSurface
+            }
+            fallthrough
+        case .selectedText, .surroundingText, .applicationMetadata:
             guard permissions.accessibility else {
                 throw ScribeContextPolicyRejection.missingPlatformPermission
             }
+        case .screenText:
+            // OCR always depends on a current image grant for the same action.
+            // Require both on the same receipt so neither can be spliced in.
+            guard !policy.excludedCategories.contains(.screenshot) else {
+                throw ScribeContextPolicyRejection.excludedCategory
+            }
+            fallthrough
         case .screenshot:
+            guard !policy.excludedCategories.contains(.screenText) else {
+                throw ScribeContextPolicyRejection.excludedCategory
+            }
             guard permissions.screenRecording else {
                 throw ScribeContextPolicyRejection.missingPlatformPermission
             }
         case .sessionMemory, .persistentMemory, .priorDraft:
             break
         }
-        guard let grant = policy.captureGrants.first(where: {
-            !policy.revokedGrantIDs.contains($0.id)
-                && matches($0.scope, action: action)
-                && $0.categories.contains(category)
-                && isCurrent($0.window, at: now)
+        let needsSurface = [ScribeContextCaptureCategory.fileNames, .codeIdentifiers, .documentIdentity, .fieldVocabulary].contains(category)
+        guard let grant = policy.captureGrants.first(where: { grant in
+            if needsSurface, case .application = grant.scope { return false }
+            if category == .screenText, !grant.categories.contains(.screenshot) { return false }
+            return !policy.revokedGrantIDs.contains(grant.id)
+                && matches(grant.scope, action: action)
+                && grant.categories.contains(category)
+                && isCurrent(grant.window, at: now)
         }) else { throw ScribeContextPolicyRejection.missingCaptureGrant }
         return grant
     }

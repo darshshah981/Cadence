@@ -174,6 +174,10 @@ by itself. The headless check `shortcutPreparationHonorsEditsAndRevocationDuring
 changes the library during one simulated recording and disables shortcuts
 during the next.
 
+### Isolated final-tail comparison
+
+The optional `tail` and `repeat-tail` modes compare the full recording with a separate prefix and ending decoded on either side of a known synthetic pause. The latter repeats “Thursday afternoon” before correcting it. They alternate decode order, report exact and word-level differences and reject missing, repeated or changed words against the fixture. A match here cannot establish a safe boundary in live audio. Neither mode is enabled in the app. Both await authorization to run.
+
 ### Dictionary hints versus explicit spelling corrections
 
 With a current Debug build and Base English already cached, run
@@ -182,10 +186,13 @@ This mode uses two generated WAV files, the production audio preprocessor
 and decoding options, and a synthetic dictionary. No microphone, editor,
 real dictionary, clipboard or playback is involved. The two orders are
 reversed across recordings. The argument 1 is a placeholder. The comparison
-always makes four decoder calls. Inspect the reported exact matches and
-empty results. A successful exit indicates probe completion only.
+makes six decoder calls across no decoder prompt, dictionary prompt, and
+dictionary plus a temporary grant for one synthetic field. Friday conflicts
+with the second recording. Inspect unrelated insertions, field and prompt
+byte counts, preparation time, decode time, exact matches and empty results.
+The final vocabulary editor is held constant across arms. A successful exit indicates probe completion only.
 
-On an M1 Pro with Base English, the unhinted decoder returned “Nila” for
+In the earlier two-arm run on an M1 Pro with Base English, the unhinted decoder returned “Nila” for
 “Neela” and “Swift UI” for “SwiftUI”. The configured app alias fixed the
 latter. The second clip correctly retained “Nina” and “Thursday”. Passing
 the five prompt tokens for “Neela, SwiftUI” produced empty text for both

@@ -87,7 +87,7 @@ final class ComposeScreenContextActionController: @preconcurrency ComposeScreenT
             actionID: actionID, captureID: capture.id, target: capture.target,
             opaqueSurfaceID: nil, eligibility: eligibility
         )
-        let request = ScribeContextPolicyRequest(action: action, operation: .capture(.screenshot))
+        let request = ScribeContextPolicyRequest(action: action, operation: .capture(.screenText))
         let authorization: ScribeContextAccessAuthorization
         do {
             authorization = try ScribeContextPolicy.authorize(
@@ -172,7 +172,7 @@ final class ComposeScreenContextActionController: @preconcurrency ComposeScreenT
         }
         try ScribeContextPolicy.revalidate(
             active.authorization,
-            for: .init(action: active.action, operation: .capture(.screenshot)),
+            for: .init(action: active.action, operation: .capture(.screenText)),
             using: policy(), permissions: permissions(), at: now()
         )
     }

@@ -176,7 +176,7 @@ final class ComposeScreenDraftReviewController {
                 actionID: candidate.request.id, capture: candidate.capture
             )
             let captureAuthorization = try ScribeContextPolicy.authorize(
-                .init(action: snapshot.target.action, operation: .capture(.screenshot)),
+                .init(action: snapshot.target.action, operation: .capture(.screenText)),
                 using: currentPolicy, permissions: permissions(), at: now()
             )
             let authorizedSnapshot = ComposeScreenContextSnapshot(
