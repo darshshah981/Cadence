@@ -1,6 +1,12 @@
 # Cadence candidate notes
 
-**Unreleased source through fa2b7724.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Unreleased source through bdf1f2fe.** These notes describe the changes awaiting verification. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+
+## Reviewing private context
+
+If you opt into remembering chosen drafts for a saved TextEdit document, a successful Copy can remember an eligible draft. After Insert, Cadence also requires **Require original cursor** and an observed final cursor position. No editor text is read to prove receipt.
+
+The optional **Use screen** preview opens from eligible notch reviews. Check the recognized text before approving local drafting. The preview closes on sleep or user switching and expires at the earlier of three minutes from consent or two minutes from capture. Copying leaves a separate copy on your clipboard.
 
 ## Finding and saving recent work
 

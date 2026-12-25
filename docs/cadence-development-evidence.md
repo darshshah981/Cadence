@@ -2,7 +2,7 @@
 
 ## Source changes after the main handoff
 
-Development resumed on main at `1a60cbe4`. The candidate through `fa2b7724` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
+Development resumed on main at `1a60cbe4`. The candidate through `bdf1f2fe` has no new runtime evidence. Earlier build results, installation history and provider comparisons below apply only to their recorded revisions. The last recorded desktop run passed 13 of 18 cases. The separate partial TextEdit write remains unresolved.
 
 | Source commit | What changed | Evidence still needed |
 | --- | --- | --- |
@@ -46,6 +46,9 @@ Development resumed on main at `1a60cbe4`. The candidate through `fa2b7724` has 
 | `a9e9f987`, `dc8f035e` | Limit the History view to results, filter unsaved entries and retry the current archive after a write failure. | Check search cancellation, original-only matches, stale menu actions, external changes, restart and history off. Preferences readback cannot prove durable storage. |
 | `63cb9a74` | Place exported transcript and meeting content in dynamically sized literal blocks. | Inspect rendered links, image syntax, headings and long nested code fences. Check long exports for latency and memory use. |
 | `7abadafc`, `a27d010d`, `fa2b7724` | Retire hidden ending capture, separate startup from active audio and bind fixed and native menu controls to each take. | Observe actual microphone transitions, permission withdrawal, stale actions, scrolling and sleep. Check narrow layouts and assistive technology. |
+| `45c43c19`, `72e7b952` | Retain a chosen inserted draft only after observed cursor progress. Prepare reviewed copy and history eligibility together and check fact expiry after retrieval. | Check successful and failed copy, missing ranges, a revised draft and facts expiring during a read. The updated coordinator scenario has not run. |
+| `99c1dc14`, `d1e21085`, `8ad434a5`, `bdf1f2fe` | Scope screen controls, picker observers, provider results and expiry to the current review. Retire on sleep or user switch. | Observe late callbacks after a second attempt, clock changes, permission revocation, actual picker and local provider behavior. No live screen capture or provider request was made. |
+| `e6197558` | [Reconcile the 18 Compose goals](compose-current-status.md) with source and prior evidence. Correct the screen adapter disclosure. | The current build, app entry points and released package have not been exercised. |
 
 ### Document identity review
 

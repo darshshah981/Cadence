@@ -4,6 +4,23 @@
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
+## Remaining work at the roadmap review
+
+The published checkpoint [464767cd](https://github.com/darshshah981/Cadence/commit/464767cd05beb515d4f4a304569d337bf4065f1e) included the seven History and recording commits. It had 170 open boxes. The subsequent roadmap review closed one source-review item. **169 of 254 boxes remain open** at this snapshot. The implementation log includes follow-up checks that overlap the numbered plan. Counts track evidence obligations and give no estimate of engineering hours or release readiness.
+
+| Work | Open | Total |
+| --- | ---: | ---: |
+| Follow-up log | 33 | 97 |
+| Historical checkpoints | 0 | 15 |
+| 1 · Integration | 10 | 12 |
+| 2 · Two-document workflow | 19 | 19 |
+| 3–4 · Editor delivery and capture | 26 | 27 |
+| 5–6 · Writing and personalization | 23 | 24 |
+| 7–9 · Meetings, accessibility and privacy | 26 | 27 |
+| 10–12 · Measurements, release and final decisions | 32 | 33 |
+
+Use sections 1–12 for a stable view of the core plan. They have **136 of 142** boxes open. The follow-up log provides finer detail. Count an item as done only when its stated evidence is available. Keep source changes separate from live results.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -173,6 +190,14 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [ ] Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
 - [ ] Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
 
+### Copy, session retention and screen preview
+
+The [roadmap review](../../compose-current-status.md) covers all 18 original Compose goals. The [evidence log](../../cadence-development-evidence.md) records source work through `bdf1f2fe`. No runtime gate changed.
+
+- Sections 2 and 6 — Compare Copy and Insert with cursor protection off, on, revoked and missing. Check stored choices after a failed clipboard write, a late fact expiry and an intervening revision. Ordinary insertion must remain available under existing settings.
+- Sections 6 and 9 — Cancel an approval, delay picker callbacks and provider responses, then begin a second review of the same request. Check that only the visible review can authorize reading, drafting or copying. Include clock rollback, sleep and user switching.
+- Section 8 — Inspect the visible source and draft at the two-minute source limit and three-minute consent limit. Include VoiceOver, Back and a changed draft during the permission prompt. These checks await authorization.
+
 ## 0 · Historical checkpoints
 
 - [x] Publish the development prompt and three research reports on [GitHub](https://github.com/darshshah981/Cadence/tree/main/docs/research/wispr-flow).
@@ -197,7 +222,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [ ] Verify that a fresh checkout of `main` can recover the work before cleaning up any local worktree.
 - [ ] Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
 - [ ] Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
-- [ ] Reconcile older roadmap claims with current source and observed behavior. Identify which promised features still lack a usable entry point.
+- [x] Reconcile older roadmap claims with current source and observed behavior. The [U1–U18 review](../../compose-current-status.md) identifies missing entry points, superseded observations and unverified claims. Live certification remains open.
 - [ ] Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
 - [ ] Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
 - [ ] Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
