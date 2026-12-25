@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**122 of 254 checked. 132 remain open.** Of the original 169, 37 now have direct evidence for the stated criterion.
+**123 of 254 checked. 131 remain open.** Of the original 169, 38 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 66 | 23 | 0 | **89** |
+| Product behavior | 65 | 23 | 0 | **88** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 69 | 42 | 21 | **132** |
+| **Total** | 68 | 42 | 21 | **131** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -209,6 +209,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **051, 054** — [Observed one exact write](../../cadence-verification.md#item-051) after an edit and Undo in each of two signed TextEdit sessions. Voice and the menu handler passed. Visible menu activation is still open.
 
 - **058** — Fixed a reproducible read-permission gap. [Document identity checks](../../cadence-verification.md#item-058) exercised real file transitions and controlled editor observations, including a late result and the next prompt.
+
+- **054** — The [visible submenu and spoken recovery checks](../../cadence-verification.md#item-054) both passed on signed development code at `a38eb446` with fresh document pairs and separate processes.
 
 ## Astra handoff
 
@@ -450,7 +452,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-051"></a>**[051 · Verified](../../cadence-verification.md#item-051)** · product — Insert once into A. Independently inspect the full text, location, focus, B’s unchanged contents and absence of a send action.
 - [x] <a name="task-052"></a>**[052 · Verified](../../cadence-verification.md#item-052)** · product — Switch to B while A is generating. Confirm neither editor receives an automatic write and B cannot inspect or recover A’s draft.
 - [x] <a name="task-053"></a>**[053 · Verified](../../cadence-verification.md#item-053)** · product — Start a fresh request in B. Inspect retrieval and both prompt messages for leaked names, facts, instructions or draft text.
-- [ ] <a name="task-054"></a>**[054 · Implemented but unverified](../../cadence-source-audit.md#item-054)** · product — Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
+- [x] <a name="task-054"></a>**[054 · Verified](../../cadence-verification.md#item-054)** · product — Return to A before expiry. Recover through the menu and, in a separate run, by voice. Confirm provenance, editability, one successful insertion and no repeated recovery.
 - [x] <a name="task-055"></a>**[055 · Verified](../../cadence-verification.md#item-055)** · product — Correct Nila to Neela. Confirm the exact change, quit, relaunch the signed app and show the corrected fact in retrieval and the next real request.
 - [x] <a name="task-056"></a>**[056 · Verified](../../cadence-verification.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
 - [x] <a name="task-057"></a>**[057 · Verified](../../cadence-verification.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.

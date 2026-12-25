@@ -521,3 +521,9 @@ Require current read access on each observation. Used real file operations, cont
 **054.** Calling the coordinator directly demonstrated recovery but skipped the menu labels, deadline and actual selection.
 
 Extracted the same SwiftUI menu content used in Cadence and displayed it through an AppKit hosting menu in the signed two-file probe. The driver can perform only the enabled Review item during its own tracking interval. It checks the delivered handle and original frontmost process before recovery. The development run selected Review once, showed the deadline, made no discard and passed the ensuing edit, Undo and insertion checks. Repeat on a clean, identifiable build before closing the row.
+
+## Review 75
+
+**054.** Recovery through SwiftUI needed a separate repeat on the same signed revision as the recognized voice route.
+
+On `a38eb446` the visible menu tracked, displayed the deadline and delivered Review exactly once. A separate voice run passed with a new pair of files. Both runs passed origin, edit, Undo, write, focus, sibling, repeat refusal and privacy checks. [Observed scope](cadence-verification.md#item-054) includes the hosted production submenu, excluding any interaction with the installed release.
