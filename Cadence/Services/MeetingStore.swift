@@ -34,6 +34,7 @@ final class MeetingStore {
     private let encoder: JSONEncoder
     private let decoder: JSONDecoder
     private struct FileRevision: Equatable {
+        let volume: UInt64
         let inode: UInt64
         let bytes: UInt64
         let modified: Date
@@ -43,12 +44,13 @@ final class MeetingStore {
     private func revision(of url: URL) throws -> FileRevision {
         let attributes = try fileManager.attributesOfItem(atPath: url.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
+              let volume = attributes[.systemNumber] as? NSNumber,
               let inode = attributes[.systemFileNumber] as? NSNumber,
               let bytes = attributes[.size] as? NSNumber,
               let modified = attributes[.modificationDate] as? Date else {
             throw MeetingStoreError.incompatibleNote
         }
-        return FileRevision(inode: inode.uint64Value, bytes: bytes.uint64Value, modified: modified)
+        return FileRevision(volume: volume.uint64Value, inode: inode.uint64Value, bytes: bytes.uint64Value, modified: modified)
     }
 
     convenience init(directoryURL: URL? = nil, fileManager: FileManager = .default) throws {
@@ -75,27 +77,41 @@ final class MeetingStore {
         return try loadNotesWithDiagnostics().notes
     }
 
+    private func isDirectory(_ url: URL) -> Bool {
+        let attributes = try? fileManager.attributesOfItem(atPath: url.path)
+        return attributes?[.type] as? FileAttributeType == .typeDirectory
+    }
+
     func loadNotesWithDiagnostics() throws -> MeetingStoreLoadResult {
         try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
 
-        let fileURLs = try fileManager.contentsOfDirectory(
+        guard isDirectory(directoryURL) else { throw MeetingStoreError.incompatibleNote }
+        let entries = try fileManager.contentsOfDirectory(
             at: directoryURL,
             includingPropertiesForKeys: nil
         )
-        .filter { $0.pathExtension == "json" && !$0.hasDirectoryPath }
+        let fileURLs = entries.filter { $0.pathExtension.lowercased() == "json" }
 
         var notes = [MeetingNote]()
         var quarantinedFiles = [QuarantinedMeetingFile]()
 
         // Quarantined notes can still own audio on future launches.
-        let quarantine = directoryURL.appendingPathComponent("Quarantine", isDirectory: true)
-        var deferred = 0
-        if fileManager.fileExists(atPath: quarantine.path) {
-            let files = try? fileManager.contentsOfDirectory(atPath: quarantine.path)
-            deferred = files?.filter { $0.hasSuffix(".json") }.count ?? 1
+        // A crash during a first save can leave a staged note. It may
+        // still own audio. Do not delete it or infer that audio is free.
+        var deferred = entries.filter { $0.pathExtension == "pending" }.count
+        for folder in entries where folder.lastPathComponent.lowercased() == "quarantine" {
+            guard isDirectory(folder), let files = try? fileManager.contentsOfDirectory(atPath: folder.path) else {
+                deferred += 1
+                continue
+            }
+            deferred += files.filter { $0.lowercased().hasSuffix(".json") }.count
         }
         var seen = Set<UUID>()
         for fileURL in fileURLs {
+            guard fileURL.pathExtension == "json", !fileURL.hasDirectoryPath else {
+                deferred += 1
+                continue
+            }
             // Read and write failures are not evidence of corruption. A
             // newer schema may also contain fields this binary cannot decode.
             guard let before = try? revision(of: fileURL),
@@ -143,52 +159,52 @@ final class MeetingStore {
 
     private struct Version: Decodable { let schemaVersion: Int? }
 
-    private struct Header: Decodable {
-        let schemaVersion: Int?
-        let id: UUID?
-    }
-
     /// Read-only preflight before removing audio. Do not reload, migrate,
     /// quarantine or refresh write baselines as a side effect of this check.
     func inventoryIsCurrent() -> Bool {
-        guard let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil)
+        guard isDirectory(directoryURL), let files = try? fileManager.contentsOfDirectory(at: directoryURL, includingPropertiesForKeys: nil)
         else { return false }
         let notes = files.filter { $0.pathExtension.lowercased() == "json" }
-        guard notes.count == knownFiles.count else { return false }
+        guard notes.count == knownFiles.count,
+              !files.contains(where: { $0.pathExtension == "pending" }) else { return false }
         for file in notes {
             guard let id = UUID(uuidString: file.deletingPathExtension().lastPathComponent),
                   file.lastPathComponent == fileURL(for: id).lastPathComponent,
                   let known = knownFiles[id], (try? revision(of: file)) == known else { return false }
         }
-        if let quarantine = files.first(where: { $0.lastPathComponent == "Quarantine" }) {
-            guard let entries = try? fileManager.contentsOfDirectory(atPath: quarantine.path),
+        for quarantine in files where quarantine.lastPathComponent.lowercased() == "quarantine" {
+            guard isDirectory(quarantine), let entries = try? fileManager.contentsOfDirectory(atPath: quarantine.path),
                   !entries.contains(where: { $0.lowercased().hasSuffix(".json") }) else { return false }
         }
         return true
     }
 
     private func checkExistingFile(_ url: URL, id: UUID) throws {
-        if let known = knownFiles[id] {
-            guard try revision(of: url) == known else { throw MeetingStoreError.incompatibleNote }
-            return
+        guard isDirectory(directoryURL), let known = knownFiles[id], try revision(of: url) == known else {
+            throw MeetingStoreError.incompatibleNote
         }
-        guard fileManager.fileExists(atPath: url.path) else { return }
-        let values = try url.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey])
-        guard values.isRegularFile == true, values.isSymbolicLink == false else { throw MeetingStoreError.incompatibleNote }
-        let header = try decoder.decode(Header.self, from: Data(contentsOf: url, options: .mappedIfSafe))
-        guard header.id == id, (0...MeetingNote.currentSchemaVersion).contains(header.schemaVersion ?? 0)
-        else { throw MeetingStoreError.incompatibleNote }
     }
 
     func save(_ note: MeetingNote) throws {
         guard note.schemaVersion <= MeetingNote.currentSchemaVersion else { throw MeetingStoreError.incompatibleNote }
-        try checkExistingFile(fileURL(for: note.id), id: note.id)
-        try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         var noteToSave = note
         noteToSave.schemaVersion = MeetingNote.currentSchemaVersion
         let data = try encoder.encode(noteToSave)
         let url = fileURL(for: note.id)
-        try data.write(to: url, options: [.atomic])
+        if knownFiles[note.id] != nil {
+            try checkExistingFile(url, id: note.id)
+            try data.write(to: url, options: [.atomic])
+        } else {
+            // A matching header alone never authorizes replacing a file.
+            // Stage the complete first save beside its destination. Moving
+            // it into place must fail if another writer already created it.
+            try fileManager.createDirectory(at: directoryURL, withIntermediateDirectories: true)
+            guard isDirectory(directoryURL) else { throw MeetingStoreError.incompatibleNote }
+            let staged = directoryURL.appendingPathComponent(".\(UUID().uuidString).pending")
+            try data.write(to: staged, options: .atomic)
+            defer { try? fileManager.removeItem(at: staged) }
+            try fileManager.moveItem(at: staged, to: url)
+        }
         knownFiles[note.id] = try revision(of: url)
     }
 
@@ -238,6 +254,7 @@ final class MeetingStore {
         let quarantineDirectory = directoryURL.appendingPathComponent("Quarantine", isDirectory: true)
         try fileManager.createDirectory(at: quarantineDirectory, withIntermediateDirectories: true)
 
+        guard isDirectory(quarantineDirectory) else { throw MeetingStoreError.incompatibleNote }
         let originalFileName = fileURL.lastPathComponent
         let quarantineFileName = "\(fileURL.deletingPathExtension().lastPathComponent)-\(UUID().uuidString).json"
         let quarantineURL = quarantineDirectory.appendingPathComponent(quarantineFileName, isDirectory: false)
