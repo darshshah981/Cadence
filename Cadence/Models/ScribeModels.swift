@@ -20,9 +20,8 @@ struct ComposeHistoryDraft: Equatable, Sendable {
     }
 }
 
-/// Legacy source compatibility only. Scribe has one direct-dictation flow and
-/// never uses an intent or selected text at runtime.
-@available(*, deprecated, message: "Compose is direct dictation only")
+/// A compatibility tag carried by requests and checked by direct writing
+/// and memory. A legacy tag alone never grants access to a selection.
 enum ScribeIntent: String, CaseIterable, Codable, Identifiable, Sendable {
     case compose
     case respond
@@ -66,6 +65,7 @@ enum ScribeContextScope: String, Codable, Equatable, Sendable {
     case selectedText
 }
 
+@available(*, deprecated, message: "Use direct dictation or an explicitly authorized selection.")
 enum ScribeIntentPickerResult: Equatable, Sendable {
     case selected(ScribeIntent)
     case cancelled

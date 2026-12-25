@@ -208,16 +208,16 @@ struct ComposeSelectedTextContextTests {
     func clearAndControllerDeallocationDoNotResurrectLateContent() async {
         let reader = SelectedTextRuntimeTestReader(suspend: true)
         var controller: ComposeSelectedTextContextController? = makeController(reader)
-        weak var released = controller
+        let released = { [weak controller] in controller == nil }
         controller?.beginCapture(actionID: UUID(), capture: selectedTextRuntimeCapture(), destination: .legacyLocal)
         await reader.waitForRead()
         controller?.clear(actionID: nil)
         controller = nil
-        #expect(released == nil)
+        #expect(released())
         await reader.resume()
         // Complete the uncooperative reader after every owner and grant is gone.
         await Task.yield()
-        #expect(released == nil)
+        #expect(released())
     }
 
     @Test

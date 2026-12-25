@@ -22,10 +22,12 @@ enum OnDeviceScribeGeneration {
     static func generate(systemMessage: String, userMessage: String, preparedDraft: String? = nil) async throws -> String {
         try await generate(preparedDraft: preparedDraft, gate: productionGate) {
             let session = LanguageModelSession(instructions: systemMessage)
-            let response = try await session.respond(
-                to: userMessage,
-                options: GenerationOptions(sampling: .greedy, maximumResponseTokens: maximumResponseTokens)
-            )
+            #if compiler(>=6.4)
+            let options = GenerationOptions(samplingMode: .greedy, maximumResponseTokens: maximumResponseTokens)
+            #else
+            let options = GenerationOptions(sampling: .greedy, maximumResponseTokens: maximumResponseTokens)
+            #endif
+            let response = try await session.respond(to: userMessage, options: options)
             return response.content
         }
     }

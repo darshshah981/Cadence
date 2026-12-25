@@ -1,4 +1,5 @@
 import Foundation
+import LocalAuthentication
 import Security
 import Testing
 @testable import Cadence
@@ -51,8 +52,15 @@ struct ScribePersistentMemoryKeyStoreTests {
         #expect(attributes[kSecAttrSynchronizable as String] as? Bool == false)
         #expect(attributes[kSecUseDataProtectionKeychain as String] == nil)
         #expect(attributes[kSecAttrAccessible as String] as! CFString == kSecAttrAccessibleWhenUnlockedThisDeviceOnly)
-        #expect(attributes[kSecUseAuthenticationUI as String] == nil)
+        #expect(attributes[kSecUseAuthenticationContext as String] == nil)
         let read = try #require(snapshot.lastCopy)
+        let readContext = try #require(read[kSecUseAuthenticationContext as String] as? LAContext)
+        #expect(readContext.interactionNotAllowed)
+        _ = try store.keyData()
+        let next = try #require(fixture.backend.snapshot().lastCopy)
+        let nextContext = try #require(next[kSecUseAuthenticationContext as String] as? LAContext)
+        #expect(nextContext.interactionNotAllowed)
+        #expect(readContext !== nextContext)
         #expect(read[kSecMatchLimit as String] as! CFString == kSecMatchLimitOne)
         #expect(read[kSecReturnData as String] as? Bool == true)
         #expect(read[kSecAttrService as String] as? String == fixture.namespace.service)
@@ -220,7 +228,8 @@ struct ScribePersistentMemoryKeyStoreTests {
         #expect(query[kSecAttrAccount as String] as? String == fixture.account)
         #expect(query[kSecAttrService as String] as? String == fixture.namespace.service)
         #expect(query[kSecAttrSynchronizable as String] as? Bool == false)
-        #expect(query[kSecUseAuthenticationUI as String] as! CFString == kSecUseAuthenticationUIFail)
+        let context = try #require(query[kSecUseAuthenticationContext as String] as? LAContext)
+        #expect(context.interactionNotAllowed)
     }
 
     @Test

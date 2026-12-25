@@ -425,3 +425,9 @@ Use the full-width accessible disclosure style in provider and style settings, g
 **020, 089, 091, 093, 099.** The on-device decline added an assistant signature. The offline replay implemented only part of the live review, which could hide changes between generation and display.
 
 Use DirectDraftReview for both paths and record changes without retaining another copy of the draft. Remove a narrow terminal assistant signature only from fresh direct writing without a relevant explicit instruction or supporting facts. Keep real names and requested signatures. A CRLF test caught a mismatch between string and UTF-16 regular-expression search. The affected 292 tests and both live and archived replays passed. See the [two separate samples](cadence-verification.md#item-099).
+
+## Review 59
+
+**006, 013, 040, 133, 140–141.** Key lookup still used an obsolete prompt-suppression option. The old request tag was deprecated even though the active coordinator checks it. The measurement reader accepted an incomplete marker.
+
+Give each read and delete its own noninteractive authentication context and keep it out of adds. Keep the compatibility tag and deprecate the unused picker. Use the current SDK’s sampling label on the current compiler and keep the earlier spelling for older toolchains. Verify all four simulated display responses, completion and the slowest value. The unsigned native result contains 1,649 passes and one separately gated controlled-host case. The measured view model responded after one simulated frame at both 60 and 120 Hz for Dictation and Compose. Physical display timing is still open.

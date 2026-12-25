@@ -1,5 +1,6 @@
 import CryptoKit
 import Foundation
+import LocalAuthentication
 import OSLog
 import Security
 
@@ -193,7 +194,9 @@ final class KeychainScribePersistentMemoryKeyStore: ScribePersistentMemoryKeyPro
         var query = itemIdentity()
         // Query-only: reads/deletions fail rather than prompting in a callback.
         // Explicit provisioning uses SecItemAdd attributes, not query options.
-        query[kSecUseAuthenticationUI as String] = kSecUseAuthenticationUIFail
+        let context = LAContext()
+        context.interactionNotAllowed = true
+        query[kSecUseAuthenticationContext as String] = context
         return query
     }
 
