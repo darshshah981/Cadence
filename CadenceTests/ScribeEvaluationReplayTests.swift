@@ -116,24 +116,21 @@ struct ScribeEvaluationReplayTests {
                     continue
                 }
                 do {
-                    let validated = try ScribeRequestPolicy.validateOutput(
-                        draft, requiredLiterals: requestLiterals, spokenRequest: normalized.text
+                    // Use the same review as live direct dictation. A copy
+                    // of selected checks missed qualifier and correction
+                    // errors and could claim readiness for an unsafe draft.
+                    let review = ScribeRequestPolicy.DirectDraftReview(
+                        request: .directDictation(processedDictation: normalized.text, exactLiterals: requestLiterals),
+                        facts: []
                     )
-                    try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
-                        validated, spokenRequest: normalized.text, protectedValues: protectedValues
-                    )
-                    try ScribeRequestPolicy.validateDirectDraftRecipient(
-                        validated, spokenRequest: normalized.text, protectedValues: protectedValues
-                    )
-                    do {
-                        try ScribeRecipientRestrictionPolicy.validate(
-                            output: validated,
-                            requirements: ScribeRecipientRestrictionPolicy.extract(from: fixture.spoken)
-                        )
-                        rows.append(.init(id: fixture.id, generationStatus: result.status, executionKind: result.executionKind ?? "MODEL_GENERATION", reviewReadiness: "READY", rejectionCategory: nil))
-                    } catch is ScribeRecipientRestrictionValidationError {
-                        rows.append(.init(id: fixture.id, generationStatus: result.status, executionKind: result.executionKind ?? "MODEL_GENERATION", reviewReadiness: "REJECTED", rejectionCategory: "recipientRestriction"))
-                    }
+                    let validated = try review.validate(draft)
+                    rows.append(.init(
+                        id: fixture.id, generationStatus: result.status, executionKind: expectedExecutionKind,
+                        reviewReadiness: "READY", rejectionCategory: nil,
+                        reviewChangedDraft: !draft.utf8.elementsEqual(validated.utf8)
+                    ))
+                } catch is ScribeRecipientRestrictionValidationError {
+                    rows.append(.init(id: fixture.id, generationStatus: result.status, executionKind: expectedExecutionKind, reviewReadiness: "REJECTED", rejectionCategory: "recipientRestriction"))
                 } catch {
                     rows.append(.init(id: fixture.id, generationStatus: result.status, executionKind: result.executionKind ?? "MODEL_GENERATION", reviewReadiness: "REJECTED", rejectionCategory: "outputPolicy"))
                 }
@@ -258,6 +255,7 @@ private struct ReplayReport: Encodable {
         ["total": rows.count, "ready": rows.filter { $0.reviewReadiness == "READY" }.count,
          "rejected": rows.filter { $0.reviewReadiness == "REJECTED" }.count,
          "notGenerated": rows.filter { $0.reviewReadiness == "NOT_GENERATED" }.count,
+         "changedDuringReview": rows.filter { $0.reviewChangedDraft == true }.count,
          "modelGeneration": rows.filter { $0.executionKind == "MODEL_GENERATION" }.count,
          "preparedDraft": rows.filter { $0.executionKind == "PREPARED_DRAFT" }.count]
     }
@@ -272,6 +270,7 @@ private struct ReplayReport: Encodable {
 private struct ReplayReportRow: Encodable {
     let id, generationStatus, executionKind, reviewReadiness: String
     let rejectionCategory: String?
+    var reviewChangedDraft: Bool? = nil
 }
 
 private func requiredURL(_ environment: [String: String], _ key: String) throws -> URL {

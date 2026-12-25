@@ -68,3 +68,17 @@ The ordinary decoder preserved Friday but missed the first name and compound tec
 An equal-time edit changing only the Unicode encoding made the previous answer ineligible. Removing the passage, changing the decision, deleting the note and replacing the live segment each invalidated old evidence. The final result cited 14 May 2027 and $11.25. Empty, whitespace, malformed and unrelated segment batches left live evidence in place. The valid pass replaced only its own recording and preserved the earlier recording and its citation. This is a store and presentation-logic observation. It makes no accuracy claim about a particular speaker or recording.
 
 The [search probe](../tools/MeetingTimingProbe/README.md#long-note-search) used 1,503 lines, 123,105 UTF-8 bytes and nine iterations per operation with the Debug library. All 27 lookups returned exactly one intended source. Median / maximum milliseconds were 51.04 / 55.96 for collecting evidence, 11.99 / 16.86 for subject search, 8.68 / 9.96 for amount, 8.73 / 9.35 for date and 13.84 / 22.75 for formatting Markdown. UI work ran concurrently. Rendering, disk I/O and human time to locate words are excluded.
+
+## Local writing and replay
+
+<a name="item-099"></a>
+**099 · Passed.** One explicit hosted export test ran with `TEST_RUNNER_CADENCE_EXPORT_ON_DEVICE_FIXTURES=1` and `TEST_RUNNER_CADENCE_SCRIBE_EVALUATION_DIRECTORY` pointing at a new empty directory. The artifact contained all 24 IDs in corpus order. Independently checking the corpus and the UTF-8 bytes of both messages, their separator and the optional prepared-draft suffix reproduced each request hash. The generator ran locally. All 24 IDs returned. The unedited results were retained separately from the review.
+
+Each `scripts/replay_scribe_evaluation.sh` invocation executed one test in one suite and produced a fresh, hash-bound report. Both replays used the generator bytes corresponding to their inputs and the current live direct-review policy. The first table column identifies a development sample, which remains exposed. Neither sample provides independent quality grades.
+
+| Sample | Requests / results hash prefixes | Generated / prepared | Review-ready | Rejected | Changed by review |
+| --- | --- | ---: | ---: | --- | ---: |
+| Archived U2 | `f3b0e5dd749560` / `078e3de29f0444` | 12 / 4 | 15 | Missing source for `holdout-ambiguous-this` | 0 |
+| Current local sample | `f7afe0accc392e` / `a3496ca5ca70ca` | 17 / 7 | 23 | Missing source for `missing-context` | 1 |
+
+The proposed decline in `no-invention` originally signed itself “Cadence”. The old replay considered it ready. The live review and replay now remove that unrequested assistant closing from a new direct message. A regression test first exposed a CRLF discrepancy, now covered alongside real names, a specifically requested signature, document facts, selected text and a sign-off inside the body. Both replay reports still say semantic quality was not evaluated. Do not relabel a prepared result, a changed draft or a missing-source refusal as model success.

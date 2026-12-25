@@ -419,3 +419,9 @@ Use that revision to invalidate the view and compare the reviewed note before re
 **007, 072, 107, 121–125, 151.** The signed UI suite ran all 22 cases. Nineteen passed. The style editor’s Cancel label matched four controls, the provider label missed the disclosure action and the insertion fixture still expected confirmed delivery.
 
 Use the full-width accessible disclosure style in provider and style settings, give sheet actions unique identities and map Escape to Cancel. An event-only insertion now has a keyboard symbol and exposes both the attempted state and the advice to check before sending. The focused check passed for that state. After addressing the native disclosure role, the other two cases passed, including Restore, Cancel, Save and reopening the sheet. The complete rerun remains a separate observation.
+
+## Review 58
+
+**020, 089, 091, 093, 099.** The on-device decline added an assistant signature. The offline replay implemented only part of the live review, which could hide changes between generation and display.
+
+Use DirectDraftReview for both paths and record changes without retaining another copy of the draft. Remove a narrow terminal assistant signature only from fresh direct writing without a relevant explicit instruction or supporting facts. Keep real names and requested signatures. A CRLF test caught a mismatch between string and UTF-16 regular-expression search. The affected 292 tests and both live and archived replays passed. See the [two separate samples](cadence-verification.md#item-099).

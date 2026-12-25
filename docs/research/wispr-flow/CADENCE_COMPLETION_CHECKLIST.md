@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**97 of 254 checked. 157 remain open.** Of the original 169, 12 now have direct evidence for the stated criterion.
+**98 of 254 checked. 156 remain open.** Of the original 169, 13 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 81 | 25 | 0 | **106** |
-| Evidence, review and release | 5 | 23 | 23 | **51** |
-| **Total** | 86 | 48 | 23 | **157** |
+| Evidence, review and release | 4 | 23 | 23 | **50** |
+| **Total** | 85 | 48 | 23 | **156** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -475,7 +475,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
 - [ ] <a name="task-097"></a>**[097 · Implemented but unverified](../../cadence-source-audit.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
 - [ ] <a name="task-098"></a>**[098 · Not started](../../cadence-source-audit.md#item-098)** · evidence — Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.
-- [ ] <a name="task-099"></a>**[099 · Implemented but unverified](../../cadence-source-audit.md#item-099)** · evidence — Replay known failures using `scripts/replay_scribe_evaluation.sh`. Verify nonzero suite and case counts, hosted `TEST_RUNNER_` variables where applicable, and actual `requests.json` IDs and exact bytes.
+- [x] <a name="task-099"></a>**[099 · Verified](../../cadence-verification.md#item-099)** · evidence — Replay known failures using `scripts/replay_scribe_evaluation.sh`. Verify nonzero suite and case counts, hosted `TEST_RUNNER_` variables where applicable, and actual `requests.json` IDs and exact bytes.
 - [ ] <a name="task-100"></a>**[100 · Partially implemented](../../cadence-source-audit.md#item-100)** · evidence — Keep original outputs and grades. Have independent reviewers score blind usefulness, meaning, editing burden, refusals, retries and fallbacks. Report exposed regressions separately.
 
 ## 6 · Personalization, context and control

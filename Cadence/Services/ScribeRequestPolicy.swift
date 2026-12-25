@@ -659,10 +659,20 @@ enum ScribeRequestPolicy {
         private let binding: TentativeUpdateBinding?
         private let requiresHedge: Bool
         private let dayOnly: Bool
+        private let canRemoveAssistantClosing: Bool
 
         init(request: ScribeRequest, facts: [String]) {
             speech = request.spokenTranscript
             literals = request.exactLiterals
+            // This narrow cleanup applies to a new message only. Keep source
+            // text, approved memory, code, protected text and requested names
+            // out of it, even if the author genuinely goes by Cadence.
+            canRemoveAssistantClosing = facts.isEmpty && request.exactLiterals.isEmpty
+                && !ScribeRequestPolicy.isCodingDelegation(request.spokenTranscript)
+                && request.spokenTranscript.range(
+                    of: #"(?i)\b(?:cadence|template|signature|placeholder|closing|sign(?:ed|ing)?(?:[\s-]?off)?|your name|literally|verbatim|exact|quote)\b"#,
+                    options: .regularExpression
+                ) == nil
             binding = ScribeRequestPolicy.tentativeUpdateBinding(request.spokenTranscript, facts: facts)
             requiresHedge = ScribeRequestPolicy.requiresTentativeDay(request.spokenTranscript, facts: facts)
             // An unnamed role and a corrected weekday provide no authority
@@ -674,8 +684,11 @@ enum ScribeRequestPolicy {
         }
 
         func validate(_ candidate: String) throws -> String {
+            let message = canRemoveAssistantClosing
+                ? ScribeRequestPolicy.removingGeneratedClosing(candidate, allowAssistantName: true)
+                : candidate
             let output = try ScribeRequestPolicy.validateOutput(
-                candidate, requiredLiterals: literals, spokenRequest: speech, literalMutationAuthorization: speech
+                message, requiredLiterals: literals, spokenRequest: speech, literalMutationAuthorization: speech
             )
             guard binding?.accepts(output) != false,
                   !requiresHedge || ScribeSpokenCorrections.retainsTentativeDay(in: output) else {
@@ -704,6 +717,19 @@ enum ScribeRequestPolicy {
         }
     }
 
+    // Use the UTF-16 match range explicitly. On macOS, native String
+    // searches can miss CRLF ranges even though the expression matched.
+    private static let generatedClosing = try! NSRegularExpression(
+        pattern: #"(?i)\r?\n\r?\n(?:Best|Regards|Best regards|Sincerely),\r?\n(?:(Cadence)|\[Your Name\])\s*\z"#
+    )
+
+    private static func removingGeneratedClosing(_ text: String, allowAssistantName: Bool) -> String {
+        guard let match = generatedClosing.firstMatch(in: text, range: NSRange(text.startIndex..., in: text)),
+              allowAssistantName || match.range(at: 1).location == NSNotFound,
+              let closing = Range(match.range, in: text) else { return text }
+        return String(text[..<closing.lowerBound])
+    }
+
     static func validateOutput(
         _ output: String,
         requiredLiterals: [ScribeExactLiteral],
@@ -720,12 +746,10 @@ enum ScribeRequestPolicy {
            spokenRequest.range(
                of: #"(?i)\b(?:template|signature|placeholder|closing|sign[\s-]?off|your name|literally|verbatim|exact words)\b"#,
                options: .regularExpression
-           ) == nil,
-           let closing = normalized.range(
-               of: #"\r?\n\r?\n(?:Best|Regards|Best regards|Sincerely),\r?\n\[Your Name\]$"#,
-               options: [.regularExpression, .caseInsensitive]
-           ) {
-            normalized = try ScribeOutputPolicy.normalizedOutput(String(normalized[..<closing.lowerBound]))
+           ) == nil {
+            normalized = try ScribeOutputPolicy.normalizedOutput(
+                removingGeneratedClosing(normalized, allowAssistantName: false)
+            )
         }
         // These are internal request labels, not draft content. Reject rather
         // than deleting model prose; literal requests may legitimately quote them.

@@ -128,6 +128,28 @@ struct ScribeTests {
     }
 
     @Test
+    func aNewDirectMessageCannotSignItselfAsTheAssistant() throws {
+        let speech = "Tell Jo I cannot attend. Keep it polite and do not give a reason."
+        let note = "Jo,\n\nI'm sorry, but I won't be able to attend."
+        let signed = note + "\n\nBest,\nCadence"
+        func review(_ spoken: String, facts: [String] = []) -> ScribeRequestPolicy.DirectDraftReview {
+            .init(request: .directDictation(processedDictation: spoken), facts: facts)
+        }
+        for closing in ["\n\nBest,\nCadence", "\r\n\r\nRegards,\r\n[Your Name]  "] {
+            #expect(try review(speech).validate(note + closing) == note)
+        }
+        for text in [note + "\n\nBest,\nAda", signed + "\nP.S. Please confirm.",
+                     "Cadence is the name of the event. " + note] {
+            #expect(try review(speech).validate(text) == text)
+        }
+        #expect(try review(speech + " Sign as Cadence.").validate(signed) == signed)
+        #expect(try review(speech, facts: ["My name is Cadence."]).validate(signed) == signed)
+        #expect(try ScribeRequestPolicy.validateOutput(
+            signed, requiredLiterals: [], spokenRequest: "Proofread this selection."
+        ) == signed)
+    }
+
+    @Test
     func correctedBriefUpdateKeepsTheFinalDayAndRejectsInventedCommitments() throws {
         let speech = "Write a brief update for the team. Tuesday, actually Wednesday. Don't promise delivery."
         for bad in ["Tuesday, actually Wednesday.", "The plan is tentative.",
