@@ -56,6 +56,8 @@ The linked audit preserves the original classifications at `8d0272f4`. See the [
 
 - **020, 028, 048, 089, 091–093, 157, 158** — Coding status checks distinguish I from we and quoted from conditional claims. Tentative updates reject contradictory status and separated clauses. Counted lists skip fenced examples. Generated Slack drafts and voice edits reject extra channel-wide notifications. Automatic Claude matching rejects unbounded or free-form identifiers and still has no certified signature. Mixed claims, false rejections, the prior refusal and signed-app behavior remain open.
 
+- **133, 134** — Encrypted memory reads compare the opened file to its directory entry at EOF, including owner, link count, size and revision. Lock acquisition checks the same identity and descriptors close on exec. Analytics now applies the event and property allowlists before dispatch to any adapter. No files were migrated. Backup recovery, corrupted stores, crash reports and actual traffic remain unverified.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

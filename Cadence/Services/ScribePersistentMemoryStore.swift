@@ -505,11 +505,23 @@ final class ScribePersistentMemoryStore {
 /// Atomic file replacement preserves the previous encrypted bytes on failure.
 @MainActor
 final class SystemScribePersistentMemoryFileAccess: ScribePersistentMemoryFileAccess {
+    private func stillNames(_ url: URL, _ opened: stat) -> Bool {
+        var current = stat()
+        return lstat(url.path, &current) == 0 && (current.st_mode & S_IFMT) == S_IFREG
+            && current.st_uid == geteuid() && current.st_nlink == 1
+            && current.st_dev == opened.st_dev && current.st_ino == opened.st_ino
+            && current.st_size == opened.st_size
+            && current.st_mtimespec.tv_sec == opened.st_mtimespec.tv_sec
+            && current.st_mtimespec.tv_nsec == opened.st_mtimespec.tv_nsec
+            && current.st_ctimespec.tv_sec == opened.st_ctimespec.tv_sec
+            && current.st_ctimespec.tv_nsec == opened.st_ctimespec.tv_nsec
+    }
+
     func withExclusiveLock<T>(at url: URL, _ operation: () throws -> T) throws -> T {
         do { try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true) }
         catch { throw ScribePersistentMemoryError.ioFailure }
         let descriptor = Darwin.open(url.appendingPathExtension("lock").path,
-                                     O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK, S_IRUSR | S_IWUSR)
+                                     O_CREAT | O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC, S_IRUSR | S_IWUSR)
         guard descriptor >= 0 else { throw ScribePersistentMemoryError.ioFailure }
         defer { Darwin.close(descriptor) }
         var metadata = stat()
@@ -520,12 +532,15 @@ final class SystemScribePersistentMemoryFileAccess: ScribePersistentMemoryFileAc
             throw errno == EWOULDBLOCK ? ScribePersistentMemoryError.storeBusy : ScribePersistentMemoryError.ioFailure
         }
         defer { flock(descriptor, LOCK_UN) }
+        guard stillNames(url.appendingPathExtension("lock"), metadata) else {
+            throw ScribePersistentMemoryError.ioFailure
+        }
         return try operation()
     }
 
     func read(at url: URL, maximumBytes: Int) throws -> Data? {
         guard maximumBytes > 0, maximumBytes < Int.max else { throw ScribePersistentMemoryError.capacityExceeded }
-        let descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+        let descriptor = Darwin.open(url.path, O_RDONLY | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC)
         guard descriptor >= 0 else {
             if errno == ENOENT { return nil }
             throw ScribePersistentMemoryError.ioFailure
@@ -543,7 +558,13 @@ final class SystemScribePersistentMemoryFileAccess: ScribePersistentMemoryFileAc
         while data.count <= maximumBytes {
             let requested = min(buffer.count, maximumBytes + 1 - data.count)
             let count = buffer.withUnsafeMutableBytes { Darwin.read(descriptor, $0.baseAddress, requested) }
-            if count == 0 { return data }
+            if count == 0 {
+                guard data.count == Int(metadata.st_size), stillNames(url, metadata) else {
+                    throw ScribePersistentMemoryError.ioFailure
+                }
+                return data
+            }
+            if count < 0 && errno == EINTR { continue }
             guard count > 0 else { throw ScribePersistentMemoryError.ioFailure }
             data.append(contentsOf: buffer.prefix(count))
         }

@@ -269,12 +269,18 @@ final class AnalyticsService {
 
     func track(_ name: String, properties: [String: String] = [:]) {
         guard isEnabled else { return }
-        sink.send(AnalyticsEvent(name, properties: sanitizedStringProperties(properties)))
+        deliver(AnalyticsEvent(name, properties: sanitizedStringProperties(properties)))
     }
 
     func track(_ name: String, properties: [String: AnalyticsValue]) {
         guard isEnabled else { return }
-        sink.send(AnalyticsEvent(name, properties: sanitizedProperties(properties)))
+        deliver(AnalyticsEvent(name, properties: sanitizedProperties(properties)))
+    }
+
+    // No sink, including a future diagnostic adapter, receives raw properties.
+    private func deliver(_ event: AnalyticsEvent) {
+        guard AnalyticsEvent.allowedNames.contains(event.name) else { return }
+        sink.send(AnalyticsEvent(event.name, properties: event.deliverableProperties, timestamp: event.timestamp))
     }
 
     private func sanitizedStringProperties(_ properties: [String: String]) -> [String: AnalyticsValue] {
