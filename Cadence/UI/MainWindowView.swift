@@ -1011,6 +1011,7 @@ private struct DictationRemainderReview: View {
     @State private var ending = ""
     @State private var selected: Int?
     @State private var copied: Bool?
+    @AccessibilityFocusState private var spokenMatch: Int?
 
     var body: some View {
         DisclosureGroup("Find where typing stopped") {
@@ -1021,12 +1022,14 @@ private struct DictationRemainderReview: View {
                     get: { ending },
                     set: { value in
                         ending = value
+                        spokenMatch = nil
                         selected = nil
                         copied = nil
                     }
                 ))
                 .textFieldStyle(.roundedBorder)
                 .autocorrectionDisabled()
+                .accessibilityIdentifier("dictation-remainder-query")
                 if !ending.isEmpty {
                     let preview = DictationRemainder.preview(after: ending, in: text, occurrence: selected)
                     let matches = preview.choices
@@ -1036,11 +1039,12 @@ private struct DictationRemainderReview: View {
                         Text("More than \(DictationRemainder.previewLimit) matches. Include a few earlier words.")
                     } else {
                         if matches.count > 1 {
-                            Text("Choose where typing stopped. Compare the words on both sides of each match.")
+                            Text("Choose where typing stopped. Compare both sides of each match, or press Command and its number (1–\(matches.count)).")
                                 .fixedSize(horizontal: false, vertical: true)
                             ForEach(Array(matches.enumerated()), id: \.element.id) { index, match in
                                 Button {
                                     selected = match.id
+                                    spokenMatch = index
                                     copied = nil
                                 } label: {
                                     HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -1057,6 +1061,9 @@ private struct DictationRemainderReview: View {
                                 .buttonStyle(.plain)
                                 .accessibilityLabel("Match \(index + 1) of \(matches.count). \(match.before)\(ending). Following text: \(match.after)")
                                 .accessibilityAddTraits(selected == match.id ? .isSelected : [])
+                                .accessibilityIdentifier("dictation-remainder-match-\(index + 1)")
+                                .accessibilityFocused($spokenMatch, equals: index)
+                                .keyboardShortcut(KeyEquivalent(Character(String(index + 1))), modifiers: .command)
                             }
                         }
                         if matches.count == 1 || selected != nil {
@@ -1083,6 +1090,7 @@ private struct DictationRemainderReview: View {
         }
         .privacySensitive()
         .onChange(of: Version(text: text)) { _, _ in
+            spokenMatch = nil
             ending = ""
             selected = nil
             copied = nil

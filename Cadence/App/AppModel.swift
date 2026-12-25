@@ -6194,6 +6194,27 @@ final class AppModel: ObservableObject {
             requestID: UUID(),
             text: "Update `parseID` after reviewing this synthetic fixture draft."
         )
+        if let example = ScribeLaunchFixtures.reviewExample(id: result.requestID) {
+            scribeState = example.state
+            if ScribeLaunchFixtures.usesNotchPresentation {
+                scribePanelWindowController.close()
+                scribeNotchWindowController.update(.project(
+                    state: example.state, literalTranscript: nil, failureMessage: nil
+                ))
+                scribeNotchWindowController.viewModel.updateSessionFactsReviewSource(example.facts)
+                updateScribeHUD(for: example.state)
+                Task { @MainActor [weak self] in
+                    try? await Task.sleep(for: .milliseconds(120))
+                    self?.mainWindowController.window?.orderOut(nil)
+                }
+            } else {
+                scribePanelWindowController.update(
+                    state: example.state, failureMessage: nil, literalTranscript: nil
+                )
+                scribePanelWindowController.viewModel.updateSessionFactsReviewSource(example.facts)
+            }
+            return
+        }
         if ScribeLaunchFixtures.usesNotchPresentation {
             presentScribeNotchLaunchFixture(fixture, result: result)
             return

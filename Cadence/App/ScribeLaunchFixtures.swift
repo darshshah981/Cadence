@@ -132,8 +132,50 @@ enum ScribeLaunchFixtures {
         ProcessInfo.processInfo.arguments.contains("--scribe-notch-presentation")
     }
 
+    /// Inert local review data for the actual panel and notch renderers.
+    /// Only a synthetic review fixture can select one of these screens.
+    static func reviewExample(id: UUID) -> (state: ScribeSessionState, facts: ScribeSessionFactsReviewSource?)? {
+        let args = ProcessInfo.processInfo.arguments
+        guard current == .slackReview, let i = args.firstIndex(of: "--local-review"),
+              args.indices.contains(i + 1) else { return nil }
+        let deadline = Date.now.addingTimeInterval(90)
+        switch args[i + 1] {
+        case "save":
+            return (.persistentMemoryProposal(.init(requestID: id, proposalID: UUID(),
+                fact: "The design review is tentatively scheduled for Friday.", confirmationDeadline: deadline)), nil)
+        case "forget":
+            return (.persistentMemoryForgetProposal(.init(requestID: id, proposalID: UUID(), factCount: 1,
+                selectedFact: "The design review is tentatively scheduled for Friday.",
+                confirmationDeadline: deadline)), nil)
+        case "facts":
+            let result = ScribeResult(requestID: id, text: "The workshop starts Friday. The review is confirmed for Monday.")
+            let ids = [UUID(), UUID(), UUID()]
+            let source = ScribeSessionFactsReviewSource(
+                id: id, facts: ["The review might start Friday.", "The workshop starts Monday.",
+                               "The workshop budget is at most $400."],
+                recordIDs: ids, kind: .mixed, reviewedText: result.text,
+                versionID: UUID(), details: [
+                    ids[0]: .init(kind: .saved, expiresAt: deadline, corrected: true),
+                    ids[1]: .init(kind: .session, expiresAt: deadline, corrected: false),
+                    ids[2]: .init(kind: .session, expiresAt: deadline, corrected: false)
+                ]
+            )
+            return (.reviewing(result), source)
+        default: return nil
+        }
+    }
+
     static var transcriptHistory: [TranscriptHistoryItem] {
         guard current == .history else { return [] }
+        if ProcessInfo.processInfo.arguments.contains("--remainder-review") {
+            var item = TranscriptHistoryItem(
+                id: UUID(uuidString: "E6A927B0-6045-4413-972D-5C0B621F5D57")!,
+                text: "First Jo sends the note. Then Jo checks the café schedule 👩🏽‍💻.",
+                createdAt: Date(timeIntervalSince1970: 1_722_000_000)
+            )
+            item.deliveryNotice = .checkEditor
+            return [item]
+        }
         return [
             TranscriptHistoryItem(
                 id: UUID(uuidString: "A3416A3E-8332-4EFF-A8DA-72DC81C72DE7")!,

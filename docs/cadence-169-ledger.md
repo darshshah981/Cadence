@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 76 | 20 | 19 | 0 | 39 | 115 |
+| Product | 77 | 19 | 19 | 0 | 38 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 88 | 22 | 38 | 21 | 81 | 169 |
+| **All items** | 89 | 21 | 38 | 21 | 80 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (23 of 33 verified)
+- [001–033  Follow-up review](#section-001) (24 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -56,7 +56,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) | [Fact proposal races](cadence-source-audit.md#item-023) | Product | [Implemented but unverified](cadence-source-audit.md#item-023) | Six reopened stores rejected both stale actions. Leaving a session now invalidates a pending Save or Forget. | Check an actual sleep cycle and user switch, including recovery before and after the original deadline. |
 | [024](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-024) | [Accessible confirmation deadlines](cadence-source-audit.md#item-024) | Product | [Implemented but unverified](cadence-source-audit.md#item-024) | Old dismissal and discard left a second recording active. Both surfaces exposed the deadline and actions. | Confirm the visible deadline, spoken order and keyboard dismissal on the panel and notch. |
 | [025](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-025) | [Cancelled model startup](cadence-source-audit.md#item-025) | Product | [Verified](cadence-verification.md#item-025) | Actual editor changes, stall and relaunch plus controlled permission loss stopped startup. Capture and lease checks passed. | — |
-| [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Implemented but unverified](cadence-source-audit.md#item-026) | Passed overlapping and Unicode cuts, eight-choice limit, expiry and private clipboard races during staging, clearing and failure. | Check actual keyboard and VoiceOver selection in the signed History view. |
+| [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Verified](cadence-verification.md#item-026) | Exact continuations and clipboard races passed. Command-1 and Command-2 selected distinct endings spoken by VoiceOver. | — |
 | [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Partially implemented](cadence-source-audit.md#item-027) | A controlled rerun passed all 18 cases. TextEdit reproduced a bounded stop and refused blind replay. | Repeat the historical intervention and focus cases under the same signer. Isolate extra field-read time from typing. |
 | [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | [Counterfactual writing repair](cadence-source-audit.md#item-028) | Product | [Verified](cadence-verification.md#item-028) | First request, forced rewrite and Retry preserved the tentative plan. Literal, question, label and compound-edit checks passed. | — |
 | [029](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-029) | [Fact warning accuracy](cadence-source-audit.md#item-029) | Product | [Implemented but unverified](cadence-source-audit.md#item-029) | The inspector can flag missing, strengthened and mismatched claims. | Score different events, repeated dates and changed limits. Time review and check warnings in both keyboard and VoiceOver paths. |

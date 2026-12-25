@@ -683,3 +683,9 @@ Require an exact uncached PCM packet count and check file-close errors. Two repe
 **023, 059.** Save and Forget still accepted a confirmation after the session ended. A same-count fact replacement also left an older result visible during review and refinement.
 
 Retired the pending decision synchronously and rechecked document authority on wake and clock changes. Reopened six disposable encrypted stores. The targeted storage suites passed 57 cases and the coordinator passed 227 with its separate signed case skipped. [Evidence and outstanding device checks](cadence-verification.md#saved-decisions-wake-and-competing-edits).
+
+## Review 102
+
+**026.** Keyboard navigation returned to the input before reaching the second repeated match. Users had no reliable way to compare the numbered continuations with the current keyboard settings.
+
+Added direct keyboard shortcuts and moved VoiceOver to the selected match. Both real continuations and private clipboard ownership checks passed. Added disposable History and local review presentations for the signed checks. [Evidence](cadence-verification.md#item-026).

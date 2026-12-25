@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**173 of 254 checked. 81 remain open.** Of the original 169, 88 now have direct evidence for the stated criterion.
+**174 of 254 checked. 80 remain open.** Of the original 169, 89 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 20 | 19 | 0 | **39** |
+| Product behavior | 19 | 19 | 0 | **38** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 22 | 38 | 21 | **81** |
+| **Total** | 21 | 38 | 21 | **80** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -262,6 +262,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **023, 059** — Reopened six encrypted stores and fixed stale decisions and drafts in the sleep and wake handlers. [Evidence and remaining physical checks](../../cadence-verification.md#saved-decisions-wake-and-competing-edits).
 
+- **026** — [Exact continuation and VoiceOver results](../../cadence-verification.md#item-026). Both keyboard choices produced the expected suffix. Independent clipboard races preserved the newer owner.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -406,7 +408,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Recheck the live app and pinned field after speech startup. Limit explicit return to the original app instance. Remove forced window and field changes and unused global Undo and demo typing paths (`252ae51e`, `ca383d74`).
 - [x] Separate failed field checks from unsupported attributes. Recheck Compose and refinement destinations before microphone start and resample available cursor evidence before further typing and final acknowledgement (`bd66b973`, `ad47867e`).
 - [x] <a name="task-025"></a>**[025 · Verified](../../cadence-verification.md#item-025)** · product — After authorization, interrupt model loading with cancellation, permission loss, a secure field, another window, a relaunched host and a timed-out Accessibility reply. Include app-only captures, Cadence review focus and editors with missing ranges. Check microphone and lease cleanup.
-- [ ] <a name="task-026"></a>**[026 · Implemented but unverified](../../cadence-source-audit.md#item-026)** · product — Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
+- [x] <a name="task-026"></a>**[026 · Verified](../../cadence-verification.md#item-026)** · product — Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
 - [ ] <a name="task-027"></a>**[027 · Partially implemented](../../cadence-source-audit.md#item-027)** · product — Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
 
 ### Writing accuracy and draft ownership
