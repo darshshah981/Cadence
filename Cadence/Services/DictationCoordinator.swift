@@ -136,8 +136,8 @@ final class DictationCoordinator {
     private var latestAudioLevel = 0.0
     private var latestWaveformLevels = Array(repeating: 0.0, count: 16)
     private var waveformSensitivity: Double
-    private var lastSpeechTimestamp = Date()
-    private var lastPreviewTimestamp = Date.distantPast
+    private var lastSpeechTimestamp = ContinuousClock.now
+    private var lastPreviewTimestamp: ContinuousClock.Instant?
     private var sessionStartedAt: Date?
     private var activeSessionID: String? {
         didSet {
@@ -529,7 +529,7 @@ final class DictationCoordinator {
             let audio = SpeechAudioStream(engine: transcriptionEngine, onIngestedLevel: { [weak self] level in
                 guard let self, self.state == .listening, self.activeSessionID == sessionID,
                       level >= PreviewTuning.activeSpeechThreshold else { return }
-                self.lastSpeechTimestamp = Date()
+                self.lastSpeechTimestamp = ContinuousClock.now
             }) { [weak self] chunk, level in
                 guard let self, self.state == .listening, self.activeSessionID == sessionID else { return }
                 self.latestAudioLevel = level
@@ -538,7 +538,7 @@ final class DictationCoordinator {
                     samples: chunk.samples,
                     sensitivity: self.waveformSensitivity
                 )
-                if level >= PreviewTuning.activeSpeechThreshold { self.lastSpeechTimestamp = Date() }
+                if level >= PreviewTuning.activeSpeechThreshold { self.lastSpeechTimestamp = ContinuousClock.now }
                 let mode = self.activeTriggerMode ?? triggerMode
                 self.publishHUD(
                     visualState: .recording(triggerMode: mode, showsHint: self.shouldShowHoldHint(for: mode)),
@@ -691,6 +691,7 @@ final class DictationCoordinator {
                 throw SpeechAudioStream.Failure.overflow
             }
 
+            timing.drained = clock.nowNanoseconds()
             let transcriptReadyStartedAt = Date()
             // Preview text is provisional. Only the engine can verify that
             // its decoded audio includes every sample accepted through stop.
@@ -715,6 +716,7 @@ final class DictationCoordinator {
                 )
             }
             let engineStartedAt = Date()
+            timing.engineStart = clock.nowNanoseconds()
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
             timing.transcript = clock.nowNanoseconds()
             guard activeSessionID == sessionID else { return }
@@ -751,6 +753,7 @@ final class DictationCoordinator {
                 configuration: transcriptionConfiguration,
                 targetApplication: activeTargetApplication
             )
+            timing.formatted = clock.nowNanoseconds()
             let finalText = polishResult.text
             let insertionText = commandInterpretation.shouldPressReturn
                 ? polishResult.text
@@ -1155,21 +1158,24 @@ final class DictationCoordinator {
     private func schedulePreviews() {
         guard transcriptionConfiguration.livePreviewEnabled else { return }
         let previewSessionID = activeSessionID
-        lastSpeechTimestamp = Date()
-        lastPreviewTimestamp = .distantPast
+        lastSpeechTimestamp = ContinuousClock.now
+        lastPreviewTimestamp = nil
         previewTask = Task { [weak self] in
             while !Task.isCancelled {
                 try? await Task.sleep(for: PreviewTuning.pauseInterval)
                 guard let self, !Task.isCancelled, self.state == .listening,
                       self.activeSessionID == previewSessionID,
                       self.transcriptionConfiguration.livePreviewEnabled else { return }
-                let now = Date()
+                let now = ContinuousClock.now
                 let lastSpeech = self.lastSpeechTimestamp
-                guard lastSpeech > self.lastPreviewTimestamp,
-                      now.timeIntervalSince(lastSpeech) >= PreviewTuning.pauseThreshold,
-                      now.timeIntervalSince(self.lastPreviewTimestamp) >= 1 else { continue }
+                guard lastSpeech.duration(to: now) >= .seconds(PreviewTuning.pauseThreshold) else { continue }
+                if let prior = self.lastPreviewTimestamp,
+                   lastSpeech <= prior || prior.duration(to: now) < .seconds(1) { continue }
                 self.lastPreviewTimestamp = now
                 if let preview = await self.transcriptionEngine.previewTranscript(), let previewSessionID {
+                    guard !Task.isCancelled, self.state == .listening,
+                          self.activeSessionID == previewSessionID, self.lastSpeechTimestamp == lastSpeech,
+                          self.transcriptionConfiguration.livePreviewEnabled else { continue }
                     let editor = await self.preparedVocabulary(for: previewSessionID)
                     guard !Task.isCancelled,
                           self.state == .listening,

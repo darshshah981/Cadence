@@ -170,6 +170,9 @@ struct DictationStopTiming: Sendable {
         }
     }
 
+    var drained: UInt64?
+    var engineStart: UInt64?
+    var formatted: UInt64?
     var transcript: UInt64?
     var deliveryStart: UInt64?
     var postingFinished: UInt64?
@@ -178,13 +181,20 @@ struct DictationStopTiming: Sendable {
 
     enum Interval: CaseIterable {
         case captureStarted, firstAudio, signalToMeter
-        case transcription, preparation, posting, finalCursorWait, delivery, stopToCursor, readyShortStopToCursor
+        case drain, recognition, transcription, formatting, preparation, posting, finalCursorWait, delivery, stopToCursor, readyShortStopToCursor
 
         func duration(in sample: DictationStopTiming) -> UInt64? {
             switch self {
             case .captureStarted: return sample.captureStarted
             case .firstAudio: return sample.firstAudio
             case .signalToMeter: return sample.signalToMeter
+            case .drain: return sample.drained
+            case .recognition:
+                guard let start = sample.engineStart, let end = sample.transcript, end >= start else { return nil }
+                return end - start
+            case .formatting:
+                guard let start = sample.transcript, let end = sample.formatted, end >= start else { return nil }
+                return end - start
             case .transcription:
                 return sample.transcript
             case .preparation:

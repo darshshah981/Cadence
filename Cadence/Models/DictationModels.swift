@@ -703,6 +703,7 @@ struct PreviewTranscript: Sendable, Equatable {
     /// Display agreement only. Each new hypothesis replaces the whole previous
     /// one, including any formerly stable words that the decoder has revised.
     func updating(with text: String) -> Self {
+        guard !isExcerpt else { return Self(confirmedText: "", unconfirmedText: text) }
         let previous = composedText.split(separator: " ", omittingEmptySubsequences: false)
         let latest = text.split(separator: " ", omittingEmptySubsequences: false)
         var shared = 0
