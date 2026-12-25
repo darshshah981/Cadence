@@ -196,7 +196,7 @@ struct MeetingNotesView: View {
                 let recordingID = appModel.stoppableMeetingRecordingID
                 let source = appModel.meetingCaptureSource
                 MeetingNoteEditor(
-                    note: selectedNote,
+                    note: selectedNote, notesRevision: appModel.meetingNotesRevision,
                     currentNote: { appModel.selectedMeetingNote },
                     excerptPlayer: appModel.meetingExcerptPlayer,
                     permissions: appModel.permissions,
@@ -784,6 +784,7 @@ private struct MeetingTranscriptReview: View {
 
 private struct MeetingNoteEditor: View {
     let note: MeetingNote
+    let notesRevision: UInt64
     let currentNote: () -> MeetingNote?
     let excerptPlayer: MeetingExcerptPlayer
     let permissions: PermissionsSnapshot
@@ -827,6 +828,7 @@ private struct MeetingNoteEditor: View {
     private struct Lookup: Identifiable {
         let id = UUID()
         let noteID: UUID
+        let revision: UInt64
         let question: String
     }
     @State private var lookup: Lookup?
@@ -889,6 +891,15 @@ private struct MeetingNoteEditor: View {
         .onChange(of: note.updatedAt) {
             deliveryFeedback = nil
             reportFeedback = nil
+        }
+        .onChange(of: notesRevision) {
+            // An edit, deletion or final pass may keep the same timestamp.
+            // A completed answer belongs to the reviewed source bytes. Keep
+            // it across unrelated library publications only if still exact.
+            if let result = askAnswer, result.isCurrent(in: note) {
+                askAnswer?.revision = notesRevision
+                return
+            }
             if lookup != nil || askAnswer != nil {
                 lookup = nil
                 askAnswer = nil
@@ -903,17 +914,19 @@ private struct MeetingNoteEditor: View {
         }
         .task(id: lookup?.id) {
             guard let request = lookup, !Task.isCancelled else { return }
-            guard let snapshot = currentNote(), snapshot.id == request.noteID else {
+            guard request.revision == notesRevision, let snapshot = currentNote(), snapshot.id == request.noteID else {
                 lookup = nil
                 lookupNeedsRefresh = true
                 return
             }
-            let result = await MeetingAskAnswer.answer(question: request.question, note: snapshot)
+            let result = await MeetingAskAnswer.answer(
+                question: request.question, note: snapshot, revision: request.revision
+            )
             guard !Task.isCancelled, lookup?.id == request.id,
                   askQuestion.trimmingCharacters(in: .whitespacesAndNewlines).utf8.elementsEqual(request.question.utf8)
             else { return }
             lookup = nil
-            guard let result, currentNote()?.matchesReviewedReport(snapshot) == true else {
+            guard let result, result.isCurrent(in: currentNote()) else {
                 lookupNeedsRefresh = true
                 return
             }
@@ -1598,7 +1611,7 @@ private struct MeetingNoteEditor: View {
                 ProgressView("Searching this meeting…")
                 Button("Cancel search") { lookup = nil }
                     .keyboardShortcut(.cancelAction)
-            } else if lookupNeedsRefresh || (askAnswer != nil && askAnswer?.revision != note.updatedAt) {
+            } else if lookupNeedsRefresh || (askAnswer != nil && askAnswer?.revision != notesRevision) {
                 Button("Meeting changed. Search again") { submitAskQuestion() }
                     .disabled(askQuestion.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             } else if let askAnswer, askAnswer.noteID == note.id {
@@ -2085,7 +2098,7 @@ private struct MeetingNoteEditor: View {
         guard !question.isEmpty else { return }
         askAnswer = nil
         lookupNeedsRefresh = false
-        lookup = Lookup(noteID: note.id, question: question)
+        lookup = Lookup(noteID: note.id, revision: notesRevision, question: question)
         selectedMode = .ask
     }
 
@@ -2341,14 +2354,19 @@ private struct MeetingRecapCitationView: View {
     }
 }
 
-private struct MeetingAskAnswer: Equatable, Sendable {
-    let noteID: UUID
-    let revision: Date
+struct MeetingAskAnswer: Equatable, Sendable {
+    private let reviewed: MeetingNote
+    var noteID: UUID { reviewed.id }
+    var revision: UInt64
     let question: String
     let answer: String
-    let matches: [TranscriptRun]
+    fileprivate let matches: [TranscriptRun]
 
-    nonisolated static func answer(question: String, note: MeetingNote) async -> MeetingAskAnswer? {
+    func isCurrent(in note: MeetingNote?) -> Bool {
+        note?.matchesReviewedReport(reviewed) == true
+    }
+
+    nonisolated static func answer(question: String, note: MeetingNote, revision: UInt64) async -> MeetingAskAnswer? {
         guard !Task.isCancelled else { return nil }
         let query = MeetingEvidence.Query(question)
         guard let evidence = MeetingEvidence.forSearch(in: note) else { return nil }
@@ -2375,7 +2393,7 @@ private struct MeetingAskAnswer: Equatable, Sendable {
         let answer = lines.isEmpty
             ? "No matching passage found. Try a name, a number or a phrase from this meeting."
             : lines.joined(separator: "\n\n")
-        return MeetingAskAnswer(noteID: note.id, revision: note.updatedAt, question: question,
+        return MeetingAskAnswer(reviewed: note, revision: revision, question: question,
                                 answer: answer, matches: matches)
     }
 }

@@ -40,6 +40,75 @@ struct MeetingFollowUpTests {
         #expect(evidence.matches(.init("shipping $55.00")).isEmpty)
     }
 
+    @Test
+    func searchAndSummaryUseTheSameConditionalPassageAcrossEqualTimeEditsAndFinalization() async throws {
+        let recordingID = UUID()
+        let speaker = MeetingSpeakerIdentity(displayName: "Ravi")
+        let duplicate = MeetingSpeakerIdentity(displayName: " RAVI ")
+        let decision = "Start the pilot on 12 May 2027."
+        let condition = "Only if the cap remains $12.50."
+        let alternative = "Otherwise the trial is deferred."
+        let lines = ["Decision: " + decision, condition, alternative]
+        let paragraph = lines.joined(separator: "\n")
+        let segment = TranscriptSegment(
+            text: paragraph, startTime: 12.5, endTime: 16.2,
+            origin: .liveDraft, recordingID: recordingID, speakerID: speaker.id
+        )
+        var note = MeetingNote(
+            title: "Pilot", userNotes: "Café. Shipping cost $11.50 on 12 May 2026.",
+            transcriptSegments: [segment], speakers: [speaker, duplicate]
+        )
+        let missing = MeetingEvidence(note: note).blockLabel(for: segment.id, in: note)
+        #expect(missing?.contains("timing unavailable") == true)
+        note.audioRecordings = [.init(id: recordingID, fileName: "synthetic.caf", source: .microphone)]
+        let summary = LocalHeuristicSummaryProvider().generateSummary(for: note)
+        #expect(summary.decisions == [[decision, condition, alternative].joined(separator: " ")])
+        let sources = try #require(MeetingRecapSources(summary: summary, note: note))
+        let citation = try #require(sources.byKind[.decision]?.first)
+        #expect(citation.original.map(String.init) == paragraph)
+        #expect(citation.label.contains("speaker unconfirmed"))
+        #expect(citation.label.contains("00:12–00:17"))
+        #expect(citation.label.contains("lines 1–3"))
+        let answer = try #require(await MeetingAskAnswer.answer(
+            question: "pilot $12.50", note: note, revision: 5
+        ))
+        #expect(answer.isCurrent(in: note))
+        #expect(!answer.isCurrent(in: nil))
+        #expect(answer.answer.contains("speaker unconfirmed"))
+        for part in [decision, condition, alternative] { #expect(answer.answer.contains(part)) }
+        let dated = try #require(await MeetingAskAnswer.answer(
+            question: "pilot 12 May 2027", note: note, revision: 5
+        ))
+        #expect(dated.answer.contains(alternative))
+        #expect(!dated.answer.contains("2026"))
+        var edited = note
+        edited.userNotes = "Cafe\u{301}. Shipping cost $11.50 on 12 May 2026."
+        #expect(edited == note)
+        #expect(!answer.isCurrent(in: edited))
+        edited = note
+        edited.transcriptSegments[0].text = "Decision: Defer the trial."
+        #expect(!answer.isCurrent(in: edited))
+        #expect(MeetingRecapSources(summary: summary, note: edited) == nil)
+        #expect(MeetingEvidence(note: edited).matches(.init("pilot $12.50")).isEmpty)
+        edited = note
+        edited.transcriptSegments.removeAll()
+        #expect(!answer.isCurrent(in: edited))
+        #expect(MeetingRecapSources(summary: summary, note: edited) == nil)
+
+        let final = TranscriptSegment(text: "Decision: Pilot moves to 14 May 2027. Only if capped at $11.25.",
+                                      startTime: 0, endTime: 18, origin: .final, recordingID: recordingID)
+        let accepted = note.applyFinalSegments([final], forRecording: recordingID)
+        #expect(accepted)
+        #expect(!answer.isCurrent(in: note))
+        #expect(MeetingRecapSources(summary: summary, note: note) == nil)
+        #expect(MeetingEvidence(note: note).matches(.init("pilot $12.50")).isEmpty)
+        let fresh = try #require(await MeetingAskAnswer.answer(
+            question: "pilot $11.25", note: note, revision: 6
+        ))
+        #expect(fresh.answer.contains("14 May 2027"))
+        #expect(!fresh.answer.contains("12 May 2027"))
+    }
+
     private func fixture() -> MeetingNote {
         let recording = UUID()
         return MeetingNote(

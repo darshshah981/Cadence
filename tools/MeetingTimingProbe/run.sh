@@ -5,6 +5,19 @@ derived="$CADENCE_INTEGRATION_DERIVED_DATA"
 products="$derived/Build/Products/Debug"
 macos="$products/Cadence Debug.app/Contents/MacOS"
 lib="$macos/Cadence Debug.debug.dylib"
+if [[ "$#" == 1 && "$1" == "--search" ]]; then
+  [[ -f "$lib" && -z "$(find Cadence -name '*.swift' -newer "$lib" -print -quit)" ]] ||
+    { echo "Current Debug build required." >&2; exit 2; }
+  work="$(mktemp -d "${TMPDIR:-/tmp}/cadence-meeting-search.XXXXXX")"
+  trap 'rm -rf "$work"' EXIT
+  xcrun swiftc -parse-as-library -swift-version 5 -I "$products" -F "$products/PackageFrameworks" \
+    -Xcc "-fmodule-map-file=$derived/Build/Intermediates.noindex/GeneratedModuleMaps/yyjson.modulemap" \
+    -Xlinker -rpath -Xlinker "$macos" -Xlinker -rpath -Xlinker "$products/PackageFrameworks" \
+    tools/MeetingTimingProbe/Search.swift "$lib" -o "$work/search"
+  "$work/search"
+  exit 0
+fi
+[[ "$#" == 0 ]] || { echo "Usage: run.sh [--search]" >&2; exit 2; }
 model="$HOME/Library/Application Support/Cadence/WhisperKit/models/argmaxinc/whisperkit-coreml/openai_whisper-base.en"
 [[ -d "$model/TextDecoder.mlmodelc" && -f "$lib" && -z "$(find Cadence -name '*.swift' -newer "$lib" -print -quit)" ]] ||
   { echo "Current Debug build and cached Base English model required." >&2; exit 2; }

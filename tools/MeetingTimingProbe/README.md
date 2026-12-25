@@ -43,3 +43,7 @@ The check fails on a missing or ambiguous anchor, an uncovered phrase,
 or a median range at least half the recording duration. It does not grade
 the rest of the transcript. A separate, explicitly supervised test is still
 needed for audible playback and output-device changes.
+
+## Long-note search
+
+Run `CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData bash tools/MeetingTimingProbe/run.sh --search` against a current Debug library. This arm uses no recording, speech model, real note or editor. It builds 1,500 synthetic note lines and a final three-line conditional decision. Nine passes check exact source lines and the selected segment for subject, amount and date queries. The timer reports collection, each query and Markdown formatting separately. The timings exclude view rendering and disk access. Compare like configurations on the same machine.

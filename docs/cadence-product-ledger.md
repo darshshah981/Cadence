@@ -407,3 +407,9 @@ Require consecutive setup observations. Count production reader calls without lo
 **091–093, 104.** Two of six explicit on-device tests failed. An unspecified reply accepted a meeting, and a two-turn generation answered its own refund question with a false approval. A question mark and a prompt warning were insufficient protection.
 
 Bind review to the exact spoken request and its literals. A request with no position permits a neutral acknowledgement. A fully named update becomes a question using only the speaker’s subject. In both cases the normal path skips model work. Separate forced generation verified that three raw outputs changed before review. Unresolved requests with an added answer fail closed. All 17 cases in the screen compiler and local session memory suites passed, including the six previously skipped checks. Use TEST_RUNNER_CADENCE_EVAL_SCREEN_TEXT=1 and TEST_RUNNER_CADENCE_EVAL_SESSION_MEMORY=1 on the intended Xcode invocation. Neither test suite now consults a global temporary flag.
+
+## Review 56
+
+**004, 032, 114, 117.** Single-meeting answers used the note date after publication. Two changes carrying the same timestamp could leave an old excerpt visible. The global library already maintained a separate revision.
+
+Use that revision to invalidate the view and compare the reviewed note before retaining an answer across unrelated changes. Check date, amount, conditions, ambiguous speakers, deletion, byte-only edits and finalization against the actual answer and recap. All 15 cases passed. The new long-note arm separates search and export time. See the [meeting observations](cadence-verification.md#item-004).

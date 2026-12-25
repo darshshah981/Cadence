@@ -8,13 +8,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**95 of 254 checked. 159 remain open.** Of the original 169, 10 now have direct evidence for the stated criterion.
+**97 of 254 checked. 157 remain open.** Of the original 169, 12 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 82 | 26 | 0 | **108** |
+| Product behavior | 81 | 25 | 0 | **106** |
 | Evidence, review and release | 5 | 23 | 23 | **51** |
-| **Total** | 87 | 49 | 23 | **159** |
+| **Total** | 86 | 48 | 23 | **157** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -227,7 +227,7 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 - [x] `0e18d270` — Separate joining from recording. Add sign-in cancellation, scope Calendar cache and note linkage to a connection, and guard against late refresh, sign-out and notification callbacks.
 - [x] Map each workstream to [source, prior results and outstanding evidence](../../cadence-development-evidence.md#remaining-work-by-checklist-section). Update the [candidate notes](../../cadence-candidate-notes.md), [privacy disclosures](../../privacy.md) and [rollback guidance](../../cadence-session-ownership.md).
 - [ ] <a name="task-003"></a>**[003 · Implemented but unverified](../../cadence-source-audit.md#item-003)** · product — After authorization, inspect actual delivery in pinned and unpinned fields, distinguish repeated meeting statements by speaker and time, and confirm cancellation through account replacement. Verify that Join alone never records and recording alone never opens a meeting link. Use disposable accounts and intercepted links.
-- [ ] <a name="task-004"></a>**[004 · Partially implemented](../../cadence-source-audit.md#item-004)** · product — Compare search and summary results with the original passages. Include dates, amounts, ambiguous speakers and a conditional decision spanning several sentences. Check result freshness after edits, deletion and final transcription. Time long-note search separately.
+- [x] <a name="task-004"></a>**[004 · Verified](../../cadence-verification.md#item-004)** · product — Compare search and summary results with the original passages. Include dates, amounts, ambiguous speakers and a conditional decision spanning several sentences. Check result freshness after edits, deletion and final transcription. Time long-note search separately.
 
 The five source commits above follow `b8b74f13`. All integrated verification, independent evaluation and release gates remain open. Keep the current writing instructions and provider defaults until fresh evidence is available.
 
@@ -497,7 +497,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 - [ ] <a name="task-112"></a>**[112 · Implemented but unverified](../../cadence-source-audit.md#item-112)** · product — Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
 - [ ] <a name="task-113"></a>**[113 · Implemented but unverified](../../cadence-source-audit.md#item-113)** · product — Preserve durable raw audio through interruption, crash, restart, disk exhaustion and device changes. Exercise orphan recovery, keep and discard.
-- [ ] <a name="task-114"></a>**[114 · Implemented but unverified](../../cadence-source-audit.md#item-114)** · product — Confirm empty or invalid final transcription preserves live drafts. Replace only the matching recording and preserve simultaneous notes from other meetings.
+- [x] <a name="task-114"></a>**[114 · Verified](../../cadence-verification.md#item-114)** · product — Confirm empty or invalid final transcription preserves live drafts. Replace only the matching recording and preserve simultaneous notes from other meetings.
 - [ ] <a name="task-115"></a>**[115 · Partially implemented](../../cadence-source-audit.md#item-115)** · product — Verify timestamps against real multi-speaker audio, overlap, noise and silence. Measure how long it takes a person to locate the cited words.
 - [ ] <a name="task-116"></a>**[116 · Implemented but unverified](../../cadence-source-audit.md#item-116)** · product — Check playback, stop, seeking, output-device change, unavailable audio and permission loss in an approved session.
 - [ ] <a name="task-117"></a>**[117 · Partially implemented](../../cadence-source-audit.md#item-117)** · product — Verify speaker correction, unresolved decisions, summaries, multi-passage selection, custom introduction, reorder and copy. Every attributed claim must trace to the right meeting and time.
