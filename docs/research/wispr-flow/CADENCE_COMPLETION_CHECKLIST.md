@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**137 of 254 checked. 117 remain open.** Of the original 169, 52 now have direct evidence for the stated criterion.
+**142 of 254 checked. 112 remain open.** Of the original 169, 57 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 55 | 19 | 0 | **74** |
+| Product behavior | 50 | 19 | 0 | **69** |
 | Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 58 | 38 | 21 | **117** |
+| **Total** | 53 | 38 | 21 | **112** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -230,6 +230,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **084, 109** — [Matched 30 pause pairs](../../cadence-verification.md#item-084) and [demonstrated the three-version budget edit](../../cadence-verification.md#item-109). Keep pause processing optional because corrected speech cost more work.
 
+- **005, 128–131** — [Provider verification](../../cadence-verification.md#item-005) measured request phases separately and checked cancellation, replacement, removal and redirects using disposable credentials.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -290,7 +292,7 @@ The five source commits above follow `b8b74f13`. All integrated verification, in
 - [x] `87bfc88f` — Separate discovery from model selection. Use one credential per attempt and retire temporary discovery access. Keep setup from displacing an active draft.
 - [x] `fca102e5` — Share a continuous 15-second network budget within each setup operation. Check cancellation before dispatch and reject late responses.
 - [x] `a0e5d243` — Ignore cancelled or superseded document checks when reopening a paused draft, including failures after the same screen reappears.
-- [ ] <a name="task-005"></a>**[005 · Implemented but unverified](../../cadence-source-audit.md#item-005)** · product — With authorization, inspect redacted request destinations and phases for discovery, connection and cancellation. Confirm no silent selection or fallback. Measure network time separately from local persistence and cleanup.
+- [x] <a name="task-005"></a>**[005 · Verified](../../cadence-verification.md#item-005)** · product — With authorization, inspect redacted request destinations and phases for discovery, connection and cancellation. Confirm no silent selection or fallback. Measure network time separately from local persistence and cleanup.
 - [ ] <a name="task-006"></a>**[006 · Implemented but unverified](../../cadence-source-audit.md#item-006)** · product — Exercise replacement, removal and activation during startup cleanup. Include denied Keychain access, an unreadable library, a failed save and a committed save followed by cancellation. Confirm the working key survives and unused staged keys are reconciled.
 - [ ] <a name="task-007"></a>**[007 · Implemented but unverified](../../cadence-source-audit.md#item-007)** · product — Check keyboard and VoiceOver access to saved providers. Cancel a paused review during target preparation, reopen the same screen, revoke memory access and deliver a late success or error. Confirm no obsolete alert, insertion or lost draft.
 
@@ -570,10 +572,10 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 9 · Privacy, durability and recovery
 
-- [ ] <a name="task-128"></a>**[128 · Implemented but unverified](../../cadence-source-audit.md#item-128)** · product — Verify fresh setup makes no provider network requests before affirmative connection. Validate with only the two synthetic messages.
-- [ ] <a name="task-129"></a>**[129 · Implemented but unverified](../../cadence-source-audit.md#item-129)** · product — Confirm failed or cancelled setup leaves no credential or provider configuration. Successful setup creates one app-scoped, non-synchronizing credential.
-- [ ] <a name="task-130"></a>**[130 · Implemented but unverified](../../cadence-source-audit.md#item-130)** · product — Verify credential replacement validates and stages the new value before switching. A failed replacement preserves the working credential.
-- [ ] <a name="task-131"></a>**[131 · Implemented but unverified](../../cadence-source-audit.md#item-131)** · product — Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
+- [x] <a name="task-128"></a>**[128 · Verified](../../cadence-verification.md#item-128)** · product — Verify fresh setup makes no provider network requests before affirmative connection. Validate with only the two synthetic messages.
+- [x] <a name="task-129"></a>**[129 · Verified](../../cadence-verification.md#item-129)** · product — Confirm failed or cancelled setup leaves no credential or provider configuration. Successful setup creates one app-scoped, non-synchronizing credential.
+- [x] <a name="task-130"></a>**[130 · Verified](../../cadence-verification.md#item-130)** · product — Verify credential replacement validates and stages the new value before switching. A failed replacement preserves the working credential.
+- [x] <a name="task-131"></a>**[131 · Verified](../../cadence-verification.md#item-131)** · product — Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
 - [ ] <a name="task-132"></a>**[132 · Implemented but unverified](../../cadence-source-audit.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
 - [ ] <a name="task-133"></a>**[133 · Partially implemented](../../cadence-source-audit.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
 - [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.

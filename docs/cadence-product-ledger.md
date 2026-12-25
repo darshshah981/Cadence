@@ -587,3 +587,9 @@ Review only the requested span locally and retain the full Original. Clear edito
 **084, 109, 160, 163.** The original 62-item verification queue included pause quality, an exact version demonstration and release gates that require different evidence.
 
 [Thirty measured pairs](cadence-verification.md#item-084) agreed, with higher total cost after corrections. The [version demonstration](cadence-verification.md#item-109) preserved the new prose and restored the original figures. The current release remains blocked. The existing image contained an older unnotarized build and was correctly refused by the collector.
+
+## Review 86
+
+**005, 128–131.** The earlier simulated lifecycle did not measure network, save and cleanup time independently or observe a second redirect origin.
+
+[The disposable provider run](cadence-verification.md#item-005) used the real HTTP transport on loopback and a private Mac keychain. It observed every setup phase and both successful and refused transitions. The test never contacted a vendor.

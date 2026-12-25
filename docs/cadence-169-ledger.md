@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 41 | 55 | 19 | 0 | 74 | 115 |
+| Product | 46 | 50 | 19 | 0 | 69 | 115 |
 | Evidence and release | 11 | 3 | 19 | 21 | 43 | 54 |
-| **All items** | 52 | 58 | 38 | 21 | 117 | 169 |
+| **All items** | 57 | 53 | 38 | 21 | 112 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (5 of 33 verified)
+- [001–033  Follow-up review](#section-001) (6 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (8 of 14 verified)
@@ -21,7 +21,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [101–111  Personalization](#section-101) (3 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (1 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (0 of 8 verified)
-- [128–137  Privacy and recovery](#section-128) (0 of 10 verified)
+- [128–137  Privacy and recovery](#section-128) (4 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
 - [150–164  Release gates](#section-150) (1 of 15 verified)
 - [165–169  Final decisions](#section-165) (2 of 5 verified)
@@ -35,7 +35,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [002](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-002) | [Failure recovery across stages](cadence-source-audit.md#item-002) | Product | [Implemented but unverified](cadence-source-audit.md#item-002) | The packaging rehearsal covered source changes. Storage and recording have separate failure handling. | Delay writes and recognition, interrupt startup and export, then check stale actions and unsaved edits together. |
 | [003](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-003) | [Meeting actions and editor focus](cadence-source-audit.md#item-003) | Product | [Implemented but unverified](cadence-source-audit.md#item-003) | Join and recording are separate actions. The controlled editor matrix passed on its own. | Use an intercepted meeting link and a disposable account. Replace it mid-request and check both field types and speaker attribution. |
 | [004](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-004) | [Meeting search and summaries](cadence-source-audit.md#item-004) | Product | [Verified](cadence-verification.md#item-004) | Synthetic notes covered conditional decisions, ambiguous speakers, amounts and dates. A long-note search was timed separately. | — |
-| [005](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-005) | [Provider setup traffic](cadence-source-audit.md#item-005) | Product | [Implemented but unverified](cadence-source-audit.md#item-005) | Discovery, connection and authorization are separate operations. | Capture redacted destinations, cancellation and fallback decisions. Time network, saving and cleanup separately. |
+| [005](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-005) | [Provider setup traffic](cadence-source-audit.md#item-005) | Product | [Verified](cadence-verification.md#item-005) | Observed all 13 approved setup requests in order, zero fallback and separate loopback, save and cleanup timings. | — |
 | [006](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-006) | [Staged credential cleanup](cadence-source-audit.md#item-006) | Product | [Implemented but unverified](cadence-source-audit.md#item-006) | The provider library stages changes and defers cleanup after failed writes. | Race startup cleanup with activation, replacement and removal. Deny access and verify the working key survives. |
 | [007](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-007) | [Accessible provider recovery](cadence-source-audit.md#item-007) | Product | [Implemented but unverified](cadence-source-audit.md#item-007) | The saved-provider controls and guarded recovery path exist. | Use keyboard and VoiceOver, cancel during preparation, revoke memory and deliver both late success and error. |
 | [008](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-008) | [Offline model loading](cadence-source-audit.md#item-008) | Product | [Implemented but unverified](cadence-source-audit.md#item-008) | Startup checks local model assets. Offline synthetic speech worked with installed weights. | Trace startup and download traffic, swap or corrupt a tokenizer during loading, and measure cold start and parsing. |
@@ -212,10 +212,10 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [128](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-128) | [No network before consent](cadence-source-audit.md#item-128) | Product | [Implemented but unverified](cadence-source-audit.md#item-128) | Provider discovery and connection have explicit controls. Test fixtures use isolated transports. | Observe fresh startup before consent and exactly two synthetic messages afterward. Record attempted network destinations. |
-| [129](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-129) | [Setup credential lifecycle](cadence-source-audit.md#item-129) | Product | [Implemented but unverified](cadence-source-audit.md#item-129) | Setup uses staged credentials and app-scoped storage. Test key backends are isolated. | Cancel and fail setup before each commit point. Inspect successful item scope and synchronization in a disposable Keychain. |
-| [130](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-130) | [Replace credentials safely](cadence-source-audit.md#item-130) | Product | [Implemented but unverified](cadence-source-audit.md#item-130) | The connection manager validates and stages before switching. Cleanup and rejected-library handling have test coverage. | Replace a disposable credential with valid and invalid values. Confirm the old working credential survives every failed switch. |
-| [131](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-131) | [Disable and remove providers](cadence-source-audit.md#item-131) | Product | [Implemented but unverified](cadence-source-audit.md#item-131) | Saved providers can be disabled, activated and removed. Redirect safeguards are implemented. | Exercise the complete lifecycle with a second provider present. Inspect redirect targets and prove no authorization data is forwarded. |
+| [128](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-128) | [No network before consent](cadence-source-audit.md#item-128) | Product | [Verified](cadence-verification.md#item-128) | Fresh setup sent zero requests. All six validations carried exactly the two approved synthetic messages. | — |
+| [129](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-129) | [Setup credential lifecycle](cadence-source-audit.md#item-129) | Product | [Verified](cadence-verification.md#item-129) | Failure and late success after dismissal left no state. A successful connection stored one non-syncing item in a disposable keychain. | — |
+| [130](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-130) | [Replace credentials safely](cadence-source-audit.md#item-130) | Product | [Verified](cadence-verification.md#item-130) | Rejected replacement kept the original. Success validated, added a new key, saved and then deleted the old key in order. | — |
+| [131](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-131) | [Disable and remove providers](cadence-source-audit.md#item-131) | Product | [Verified](cadence-verification.md#item-131) | Disable, re-enable and removal preserved the second provider. Five redirect codes sent zero requests to the other server. | — |
 | [132](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-132) | [Payload and disclosure review](cadence-source-audit.md#item-132) | Product | [Implemented but unverified](cadence-source-audit.md#item-132) | Provider compilation and permitted-source checks exist. Local prompt bytes were inspected. | Capture each authorized route’s actual request and compare it to the allowlist and user disclosure. Check for silent fallback. |
 | [133](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-133) | [Encryption and downgrade safety](cadence-source-audit.md#item-133) | Product | [Partially implemented](cadence-source-audit.md#item-133) | Disposable encrypted storage reopened corrected records and retained unrelated data after deletion. | Test file corruption, low disk, interrupted writes, backup and rollback across supported schema versions. |
 | [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | [Privacy of retained artifacts](cadence-source-audit.md#item-134) | Product | [Partially implemented](cadence-source-audit.md#item-134) | Selected probe logs and contract results passed canary scans. That covers only the scanned artifacts. | Trace sensitive values through diagnostics, analytics, crash reports, caches, support exports and meeting storage. |
