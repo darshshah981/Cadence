@@ -86,10 +86,11 @@ extension ScribeAccessibilityReading {
 }
 
 enum ScribeCursorCopyReason {
-    case missingRange, settingChanged
+    case missingRange, settingChanged, missingField
 
     var message: String {
         switch self {
+        case .missingField: return "Copy only. Cadence could not identify the original field. Paste into the intended editor yourself."
         case .missingRange: return "Copy only. The editor didn’t provide a cursor position."
         case .settingChanged: return "Copy only. Cursor protection changed after recording began."
         }
@@ -284,7 +285,12 @@ final class ScribeContextService: ScribeContextServing {
         // Scribe is dictation-only.  In particular, never ask AX for selected
         // text: selection can contain unrelated private content and is not an
         // input to the model or insertion operation.
-        let pinned = try? reader.readPinnedSnapshot()
+        let pinned: ScribeAccessibilityReadSnapshot?
+        do {
+            pinned = try reader.readPinnedSnapshot()
+        } catch ScribeContextError.noFocusedTarget {
+            pinned = nil
+        }
         let prepared = preparedApplicationTarget
         let raw = pinned.flatMap { snapshot -> ScribeAccessibilityReadSnapshot? in
             guard let prepared else { return snapshot }
@@ -529,6 +535,7 @@ final class ScribeContextService: ScribeContextServing {
 
     private func cursorCopyReason(for active: ActiveCapture) -> ScribeCursorCopyReason? {
         if active.cursorPolicyID != cursorPolicyID { return .settingChanged }
+        if active.mode == .application && active.fallbackFieldIsCurrent == nil { return .missingField }
         return requiresOriginalCursor && active.cursor == nil ? .missingRange : nil
     }
 
@@ -868,9 +875,10 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
 
     func readPinnedSnapshot() throws -> ScribeAccessibilityReadSnapshot {
         guard isTrusted else { throw ScribeContextError.accessibilityDenied }
-        guard pinnedOwner?.isTerminated == false, let focusedElement = pinnedElement, let window = pinnedWindow else {
+        guard let focusedElement = pinnedElement, let window = pinnedWindow else {
             throw ScribeContextError.noFocusedTarget
         }
+        guard let pinnedOwner, !pinnedOwner.isTerminated else { throw ScribeContextError.targetChanged }
         return try snapshot(
             focusedElement: focusedElement,
             window: window
@@ -920,9 +928,16 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             throw ScribeContextError.noFocusedTarget
         }
 
+        var windowOwner: pid_t = 0
+        guard AXUIElementGetPid(window, &windowOwner) == .success, windowOwner == processIdentifier else {
+            throw ScribeContextError.targetChanged
+        }
         let bundleIdentifier = NSRunningApplication(processIdentifier: processIdentifier)?.bundleIdentifier
         let role = copyStringAttribute(kAXRoleAttribute as CFString, from: focusedElement)
         let subrole = copyStringAttribute(kAXSubroleAttribute as CFString, from: focusedElement)
+        guard role != "AXSecureTextField", subrole != "AXSecureTextField" else {
+            throw ScribeContextError.secureField
+        }
 
         return ScribeAccessibilityReadSnapshot(
             target: ScribeTargetIdentity(

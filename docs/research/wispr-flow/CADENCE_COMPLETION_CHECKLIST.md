@@ -74,6 +74,8 @@ These are implementation notes. All acceptance checks remain open until the requ
 
 - **027, 038, 051, 062, 064, 067, 070, 072, 108** — Event-only Compose results retain their warning with history off. Saved and temporary entries can now match the last visible words, preview the exact remainder and copy it after rechecking the version and clipboard. Repeated matches need a choice. Recording a replacement ending stays limited to interrupted dictation. The user still has to observe the editor. No automatic replay occurs.
 
+- **027, 051, 064–067, 072, 104, 158** — Compose still records and drafts when an app exposes no field, but offers Copy instead of posting to an unidentified editor. Only missing focus can fall back. Secure fields, terminated owners and cross-process window metadata fail closed. This intentionally limits automatic insertion in unsupported apps. No signed Claude Code signature or desktop evidence was collected.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
