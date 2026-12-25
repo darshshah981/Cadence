@@ -261,3 +261,9 @@ The Compose report separates the first converted buffer, meter input and wavefor
 **038, 077, 083.** A repeat request for the same early decode could promote that answer to a stable prefix. A queued batch could also schedule a full preview at an internal pause despite a correction already in that batch.
 
 Full previews carry an in-memory hypothesis ID through caption editing and the offline comparison. Cached results can refresh captions without confirming themselves. Compose evaluates pause eligibility at the end of each available batch. Excerpt publication checks that recording is still active. The timing report separates prefix agreement after fresh recognition from exact-input reuse. Added unrun specifications for cached wording, repeated words and a correction inside one batch. Tail splicing remains experimental and disabled. Real first and last words, corrections, time and energy require separate evidence.
+
+## Review 32
+
+**038, 115, 117, 133–134.** Note identity previously relied on length, modification date, device and inode. Two cooperating writers could validate the same old version. Reload retained old write baselines. A completed first save was removed even if its final move failed.
+
+Reads check a single owner-only regular file with no additional links, compare the opened descriptor with its path on both sides of the read and track nanosecond change times. Save, restore, quarantine and delete share a nonblocking advisory lock. Reload rebuilds known revisions and a failed first move leaves the completed private stage available for recovery. Inventory checks include case variants of pending extensions. Added a deferred same-size, restored-date scenario. External programs can ignore the lock. Verify filesystem behavior, recovery and latency before accepting.

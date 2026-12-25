@@ -662,6 +662,29 @@ struct CadenceTests {
     }
 
     @Test
+    func meetingStoreRejectsSameSizeExternalEditsAndRestoredDates() throws {
+        let directory = temporaryMeetingStoreURL()
+        let store = try MeetingStore(directoryURL: directory)
+        let note = MeetingNote(title: "Before")
+        try store.save(note)
+        let url = directory.appendingPathComponent(note.id.uuidString).appendingPathExtension("json")
+        let fileManager = FileManager.default
+        let original = try fileManager.attributesOfItem(atPath: url.path)
+        let bytes = try Data(contentsOf: url)
+        let edited = Data(String(decoding: bytes, as: UTF8.self)
+            .replacingOccurrences(of: "Before", with: "After!").utf8)
+        let file = try FileHandle(forWritingTo: url)
+        try file.write(contentsOf: edited)
+        try file.close()
+        let modified = try #require(original[.modificationDate] as? Date)
+        try fileManager.setAttributes([.modificationDate: modified], ofItemAtPath: url.path)
+        #expect(!store.inventoryIsCurrent())
+        #expect(throws: MeetingStoreError.self) { try store.save(note) }
+        #expect(throws: MeetingStoreError.self) { try store.delete(id: note.id) }
+        #expect(try Data(contentsOf: url) == edited)
+    }
+
+    @Test
     func meetingStoreSearchesAcrossMeetingContent() throws {
         let store = try MeetingStore(directoryURL: temporaryMeetingStoreURL())
         let customerCall = MeetingNote(

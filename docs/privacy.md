@@ -6,6 +6,13 @@ Cadence is a local-first macOS dictation and meeting-capture app. Optional Cloud
 
 Pausing closes a recording and finishes processing its saved audio. Resuming starts a separate recording on the same note. When a first save is interrupted, Meetings can offer to move the staged note into place. Audio cleanup stays blocked until a fresh inventory. The restore action does not upload the note. A note containing an unknown top-level field or unsupported version stays on disk outside the editable inventory. This also pauses audio cleanup.
 
+Meeting note writes use a local lock file that contains no meeting text.
+Cadence checks the file owner, identity, link count and change time before
+replacing or deleting a known note. Linked or changing files stay outside
+the editable inventory. A completed first save can remain staged if moving
+it into place fails. Keep a separate backup. The local lock only coordinates
+writers that honor it and cannot guarantee recovery after disk failure.
+
 If microphone or system sound capture reports lost input, Meetings stops
 accepting audio from both sources. It finishes earlier writes, keeps the
 saved portion and live draft, and flags the recording as incomplete.

@@ -150,6 +150,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 077, 083** — Cached previews now retain their decoder identity and cannot confirm themselves. A backlog schedules optional work only at the latest pause. Local counts separate fresh final recognition from exact input reuse. The full-versus-tail comparison, corrections and repeated endings remain unmeasured.
 
+- **038, 115, 117, 133–134** — Meeting notes now use checked file descriptors and a shared write lock. Stale file identity or change time blocks replacement and cleanup. A failed first move keeps the completed staged note. Verify coexistence with backups, interrupted restores, simultaneous writers, disk exhaustion and downgrade on disposable data.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
