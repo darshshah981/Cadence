@@ -2386,6 +2386,14 @@ final class AppModel: ObservableObject {
             recordingID: recordingID,
             queue: chunkQueue
         )
+        let interrupted: @Sendable () -> Void = { [weak self, chunkQueue, audioRecorder] in
+            guard chunkQueue.interrupt({ await audioRecorder.markWriteInterrupted() }) else { return }
+            Task { @MainActor [weak self] in
+                self?.handleMeetingAudioRecordingError(
+                    MeetingAudioStoreError.incompleteRecording, noteID: targetNoteID, recordingID: recordingID
+                )
+            }
+        }
         analytics.track("meeting_capture_started", properties: ["source": .string(meetingCaptureSource.rawValue)])
 
         meetingCaptureStartTask = Task { @MainActor [weak self] in
@@ -2400,10 +2408,16 @@ final class AppModel: ObservableObject {
                 if captureSource.requiresMicrophone {
                     try self.meetingMicrophoneCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingMicrophoneCaptureActive = true
+                    if let microphone = self.meetingMicrophoneCaptureService as? CaptureInterruptionObserving {
+                        microphone.observeCaptureInterruption(interrupted)
+                    }
                 }
                 if captureSource.requiresScreenRecording {
                     try await self.systemAudioCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingSystemAudioCaptureActive = true
+                    if let system = self.systemAudioCaptureService as? CaptureInterruptionObserving {
+                        system.observeCaptureInterruption(interrupted)
+                    }
                 }
                 try Task.checkCancellation()
                 self.pausedMeeting = nil
@@ -2548,7 +2562,7 @@ final class AppModel: ObservableObject {
                 self.updateMeetingTranscriptState(
                     noteID: noteID,
                     state: interrupted ? .finalizationFailed : .finalizing,
-                    message: interrupted ? "Audio saving was interrupted. Check the live draft before using it."
+                    message: interrupted ? "Recording was interrupted. Check the saved audio and live draft before using them."
                         : "Creating final transcript from saved audio"
                 )
             }
@@ -6687,9 +6701,9 @@ final class AppModel: ObservableObject {
         updateMeetingTranscriptState(
             noteID: noteID,
             state: .finalizationFailed,
-            message: "Saved audio failed: \(error.localizedDescription)"
+            message: "Recording was interrupted. Check the saved audio and live draft before using them."
         )
-        lastError = error.localizedDescription
+        lastError = "Recording stopped because Cadence could not capture continuous audio."
     }
 
     private func handleMeetingTranscriptionError(_ error: Error) {
@@ -6852,11 +6866,12 @@ final class AppModel: ObservableObject {
     }
 
     private func stopActiveMeetingCaptureServicesWithTimeout() async -> AudioCaptureSessionMetrics {
+        let owner = activeMeetingRecordingID
         let result = await withCheckedContinuation { continuation in
             let gate = MeetingAudioStopGate()
 
             Task { @MainActor [weak self] in
-                guard let self else {
+                guard let self, let owner, self.activeMeetingRecordingID == owner else {
                     gate.resume(continuation, with: .timedOut)
                     return
                 }
@@ -6874,6 +6889,7 @@ final class AppModel: ObservableObject {
         case .completed(let metrics):
             return metrics
         case .timedOut:
+            guard activeMeetingRecordingID == owner else { return fallbackMeetingCaptureMetrics() }
             meetingMicrophoneCaptureActive = false
             meetingSystemAudioCaptureActive = false
             analytics.track("meeting_capture_stop_timed_out")

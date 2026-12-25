@@ -87,6 +87,21 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
         }
     }
 
+    /// Seal both inputs when either device loses audio. Complete every
+    /// admitted write before marking the gap, even if Stop is already waiting.
+    func interrupt(_ markGap: @escaping @Sendable () async -> Void) -> Bool {
+        lock.withLock {
+            guard !sealed else { return false }
+            sealed = true
+            let previous = tail
+            tail = Task {
+                await previous?.value
+                await markGap()
+            }
+            return true
+        }
+    }
+
     private func complete(sampleCount: Int) {
         lock.withLock {
             pendingOperations -= 1

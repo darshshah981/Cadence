@@ -144,6 +144,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 101, 104, 134** — Policy revalidation now compares the exact grants used for a decision, even if their IDs survive an edit. The offline vocabulary comparison distinguishes captured bytes from the word supplied to the decoder and checks that the word occurs in the field. No live field reader is enabled. Authorization, spelling and timing checks remain deferred.
 
+- **038, 062, 077, 083, 115, 117, 133–134** — Microphone buffers, converter and metrics belong to a single capture. System sound startup and cancellation check stream ownership. A detected input gap seals the meeting queue and preserves earlier saved audio. Device changes, delayed callbacks, simultaneous Stop, saved prefixes and timestamps still need observation.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

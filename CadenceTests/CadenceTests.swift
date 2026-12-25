@@ -1186,6 +1186,20 @@ struct CadenceTests {
     }
 
     @Test
+    func interruptionMarksTheGapAfterEarlierWritesAndRejectsBothInputs() async {
+        let queue = MeetingCaptureChunkQueue()
+        let values = IntCollector()
+        queue.enqueue { await values.append(1) }
+        let first = queue.interrupt { await values.append(2) }
+        let duplicate = queue.interrupt { await values.append(3) }
+        queue.enqueue { await values.append(4) }
+        await queue.drain()
+        #expect(first)
+        #expect(!duplicate)
+        #expect(await values.snapshot() == [1, 2])
+    }
+
+    @Test
     func meetingCaptureChunkQueueDrainsRecorderWritesBeforeFinish() async throws {
         let store = try MeetingAudioStore(directoryURL: temporaryMeetingAudioStoreURL())
         let noteID = UUID()

@@ -2285,12 +2285,12 @@ private final class DictationPermissionsFake: DictationPermissionsServing {
     func requestMicrophoneAccess() async -> Bool { true }
 }
 
-private final class DictationAudioFake: AudioCaptureServing, SpeechInterruptionObserving {
+private final class DictationAudioFake: AudioCaptureServing, CaptureInterruptionObserving {
     var firstAudioUptime: UInt64?
     var firstSignalUptime: UInt64?
     var duration: TimeInterval = 1
     var interrupt: (@Sendable () -> Void)?
-    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
         interrupt = handler
     }
 

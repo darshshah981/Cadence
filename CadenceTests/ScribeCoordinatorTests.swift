@@ -6402,9 +6402,9 @@ private final class StubScribeContextService: ScribeContextServing {
     func discardPreparedTarget() { discardPreparedTargetCount += 1 }
 }
 
-private final class StubAudioCaptureService: AudioCaptureServing, SpeechInterruptionObserving {
+private final class StubAudioCaptureService: AudioCaptureServing, CaptureInterruptionObserving {
     var interrupt: (@Sendable () -> Void)?
-    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
         interrupt = handler
     }
 

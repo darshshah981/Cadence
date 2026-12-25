@@ -6,9 +6,9 @@ protocol AudioCaptureServing: AnyObject {
     func stopCapture() -> AudioCaptureSessionMetrics
 }
 
-// Only dictation and Compose subscribe. Meeting capture owns its own lifecycle.
-protocol SpeechInterruptionObserving: AnyObject {
-    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void)
+// A capture reports lost input to its owner. Stopping is the owner’s decision.
+protocol CaptureInterruptionObserving: AnyObject {
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void)
 }
 
 /// One gate per capture. Buffered audio protects the start of a word,
@@ -22,6 +22,8 @@ final class SpeechOnsetGate {
     private(set) var speechFrames = 0
 
     init() { pending.reserveCapacity(Self.capacity) }
+
+    func discardPreroll() { pending.removeAll() }
 
     func accept(_ chunk: AudioChunk, level: Double, emit: (AudioChunk, Double) -> Void) {
         guard chunk.frameCount > 0 else { return }
@@ -46,104 +48,145 @@ final class SpeechOnsetGate {
     }
 }
 
-final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObserving {
-    private var configurationObserver: NSObjectProtocol?
-    private var interruption: (@Sendable () -> Void)?
+final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObserving {
+    /// A tap can still be returning as the engine stops. It owns its
+    /// converter, onset buffer, counters and interruption callback for life.
+    /// Neither a late buffer nor an old notification can touch a new run.
+    private final class Capture: @unchecked Sendable {
+        private let lock = NSLock()
+        private let converter: AVAudioConverter
+        private let format: AVAudioFormat
+        private let onset = SpeechOnsetGate()
+        private let started = DispatchTime.now().uptimeNanoseconds
+        private var totalFrames = 0
+        private var peakLevel = 0.0
+        private var closed = false
+        private var interrupted = false
+        private var interruption: (@Sendable () -> Void)?
 
-    func observeSpeechInterruption(_ handler: @escaping @Sendable () -> Void) {
-        interruption = handler
+        init(converter: AVAudioConverter, format: AVAudioFormat) {
+            self.converter = converter
+            self.format = format
+        }
+
+        func observe(_ handler: @escaping @Sendable () -> Void) {
+            let missed = lock.withLock {
+                guard !closed else { return false }
+                interruption = handler
+                return interrupted
+            }
+            if missed { handler() }
+        }
+
+        func interrupt() {
+            let handler = lock.withLock { () -> (@Sendable () -> Void)? in
+                guard !closed, !interrupted else { return nil }
+                interrupted = true
+                return interruption
+            }
+            handler?()
+        }
+
+        func process(_ buffer: AVAudioPCMBuffer, emit: (AudioChunk, Double) -> Void) {
+            guard buffer.frameLength > 0 else { return }
+            let failure = lock.withLock { () -> (@Sendable () -> Void)? in
+                guard !closed, !interrupted else { return nil }
+                guard let chunk = AudioCaptureService.makeChunk(
+                    from: buffer, converter: converter, targetFormat: format
+                ) else {
+                    // A missing buffer makes the stream discontinuous. A
+                    // speech owner may offer the contiguous prefix for review.
+                    interrupted = true
+                    return interruption
+                }
+                let level = AudioCaptureService.calculateLevel(for: chunk.samples)
+                peakLevel = max(peakLevel, level)
+                totalFrames += chunk.frameCount
+                onset.accept(chunk, level: level, emit: emit)
+                return nil
+            }
+            failure?()
+        }
+
+        func finish(at stopped: UInt64) -> AudioCaptureSessionMetrics {
+            let (metrics, handler) = lock.withLock {
+                closed = true
+                onset.discardPreroll()
+                let metrics = AudioCaptureSessionMetrics(
+                    duration: stopped >= started ? Double(stopped - started) / 1_000_000_000 : 0,
+                    frameCount: totalFrames, sampleRate: format.sampleRate,
+                    speechDetected: onset.firstSignalUptime != nil, speechFrameCount: onset.speechFrames,
+                    peakLevel: peakLevel, firstAudioUptime: onset.firstAudioUptime,
+                    firstSignalUptime: onset.firstSignalUptime
+                )
+                let handler = interrupted ? interruption : nil
+                interruption = nil
+                return (metrics, handler)
+            }
+            // Stop may overtake the notification between unlocking and
+            // delivery. The speech queue latches an interruption exactly once.
+            handler?()
+            return metrics
+        }
+    }
+
+    private var configurationObserver: NSObjectProtocol?
+    private var active: Capture?
+    private let engine = AVAudioEngine()
+    private let targetFormat = AVAudioFormat(
+        commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false
+    )!
+
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
+        guard let active else { handler(); return }
+        if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
+        active.observe(handler)
         configurationObserver = NotificationCenter.default.addObserver(
             forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil
-        ) { _ in handler() }
-        // Cover a stop between engine.start() and registration.
-        if !engine.isRunning { handler() }
+        ) { [weak active] _ in active?.interrupt() }
+        if !engine.isRunning { active.interrupt() }
     }
 
     deinit {
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
     }
 
-    private let engine = AVAudioEngine()
-    private var converter: AVAudioConverter?
-    private let targetFormat = AVAudioFormat(
-        commonFormat: .pcmFormatFloat32,
-        sampleRate: 16_000,
-        channels: 1,
-        interleaved: false
-    )!
-    private var startDate: Date?
-    private var totalFrames = 0
-    private var currentSampleRate = 16_000.0
-    private var peakLevel = 0.0
-    private var onset = SpeechOnsetGate()
-
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        guard active == nil else { throw CadenceError.dictationAlreadyRunning }
         let inputNode = engine.inputNode
-
-        stopEngineIfNeeded()
-        totalFrames = 0
-        peakLevel = 0
-        let gate = onset
-        startDate = Date()
-
         let inputFormat = inputNode.outputFormat(forBus: 0)
-        currentSampleRate = targetFormat.sampleRate
-        guard inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
-              let newConverter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
+        guard inputFormat.sampleRate.isFinite, inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
+              let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
             throw CadenceError.audioInputUnavailable
         }
-        converter = newConverter
-
-        inputNode.removeTap(onBus: 0)
+        let capture = Capture(converter: converter, format: targetFormat)
+        active = capture
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
-            guard let converter = self.converter,
-                  let chunk = Self.makeChunk(from: buffer, converter: converter, targetFormat: self.targetFormat) else {
-                return
-            }
-            let level = Self.calculateLevel(for: chunk.samples)
-            self.peakLevel = max(self.peakLevel, level)
-            self.totalFrames += chunk.frameCount
-
-            gate.accept(chunk, level: level, emit: chunkHandler)
+            capture.process(buffer, emit: chunkHandler)
         }
-
         engine.prepare()
         do { try engine.start() } catch {
-            stopEngineIfNeeded()
+            _ = stopCapture()
             throw error
         }
     }
 
     func stopCapture() -> AudioCaptureSessionMetrics {
-        if let interruption, !engine.isRunning { interruption() }
-        let duration = Date().timeIntervalSince(startDate ?? Date())
-        let gate = onset
-        stopEngineIfNeeded()
-
-        return AudioCaptureSessionMetrics(
-            duration: duration,
-            frameCount: totalFrames,
-            sampleRate: currentSampleRate,
-            speechDetected: gate.firstSignalUptime != nil,
-            speechFrameCount: gate.speechFrames,
-            peakLevel: peakLevel,
-            firstAudioUptime: gate.firstAudioUptime,
-            firstSignalUptime: gate.firstSignalUptime
-        )
-    }
-
-    private func stopEngineIfNeeded() {
+        guard let active else {
+            return .init(duration: 0, frameCount: 0, sampleRate: targetFormat.sampleRate,
+                         speechDetected: false, speechFrameCount: 0, peakLevel: 0)
+        }
+        let stopped = DispatchTime.now().uptimeNanoseconds
         if let configurationObserver {
             NotificationCenter.default.removeObserver(configurationObserver)
             self.configurationObserver = nil
         }
-        interruption = nil
+        if !engine.isRunning { active.interrupt() }
         engine.inputNode.removeTap(onBus: 0)
-        converter = nil
-        onset = SpeechOnsetGate()
-        if engine.isRunning {
-            engine.stop()
-        }
+        if engine.isRunning { engine.stop() }
+        let metrics = active.finish(at: stopped)
+        self.active = nil
+        return metrics
     }
 
     private static func calculateLevel(for samples: [Float]) -> Double {
@@ -164,7 +207,9 @@ final class AudioCaptureService: AudioCaptureServing, SpeechInterruptionObservin
         converter: AVAudioConverter,
         targetFormat: AVAudioFormat
     ) -> AudioChunk? {
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * targetFormat.sampleRate / buffer.format.sampleRate) + 16
+        let frames = Double(buffer.frameLength) * targetFormat.sampleRate / buffer.format.sampleRate
+        guard frames.isFinite, frames > 0, frames <= Double(UInt32.max - 16) else { return nil }
+        let capacity = AVAudioFrameCount(frames) + 16
         guard let convertedBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
             return nil
         }
@@ -355,7 +400,7 @@ final class SpeechAudioStream {
             case .stopped: break
             }
         }
-        (capture as? SpeechInterruptionObserving)?.observeSpeechInterruption { [queue] in
+        (capture as? CaptureInterruptionObserving)?.observeCaptureInterruption { [queue] in
             if queue.signal() { requestStop() }
         }
     }

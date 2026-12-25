@@ -45,6 +45,13 @@ final class OnboardingMicrophoneMonitor: ObservableObject {
             }
             isListening = true
             errorMessage = nil
+            (captureService as? CaptureInterruptionObserving)?.observeCaptureInterruption { [weak self] in
+                Task { @MainActor [weak self] in
+                    guard let self, self.lease == lease, self.isListening else { return }
+                    self.stop()
+                    self.errorMessage = "Microphone input stopped. Check your device and try again."
+                }
+            }
         } catch VoiceSessionArbiterError.busy {
             errorMessage = "Finish the active recording before checking the microphone."
         } catch {

@@ -243,3 +243,9 @@ Both field readers now keep positions and bounded, process-keyed comparisons. Th
 **038, 101, 104, 134.** An in-place edit of a still-valid grant could keep its ID and revision while changing its scope, categories or lifetime. The offline field comparison treated the proposed word as the entire captured sample.
 
 Authorization keeps the specific in-memory receipts used for capture, retention and transmission. Revalidation compares those receipts and rejects blank identities. A field hint needs two current field-specific approvals and a byte-exact, whole term in a bounded sample. The synthetic comparison now reports sample, hint and prompt bytes separately, rejects an unrelated canary and distinguishes both stages of sentence matching. Corrected the earlier image-only OCR example in the deferred specifications. Live hints remain disabled. Exercise revocation and inspect spelling, unrelated insertions and latency when authorized.
+
+## Review 29
+
+**038, 062, 077, 083, 115, 117, 133–134.** A late tap could use another recording’s converter and mutate the next session’s counters. Missing audio conversions were ignored. System audio could stop delivering frames while Meetings still appeared to be recording, leaving later citations shifted.
+
+A capture owns its converter, counters, buffered onset and failure notification. Stop freezes metrics after admitted callbacks and drops leftover preroll. A stale system-audio start can retire only its stream. Device and conversion failures now use the speech interruption path, release a microphone check or seal both meeting inputs. The writer records a gap after the last accepted buffer and preserves the live draft. Removed the display ID from system audio logging. A deferred queue specification describes the stop race. Review device loss during startup, tap latency, callback order, rapid restarts, partial audio and recovery on a Mac.

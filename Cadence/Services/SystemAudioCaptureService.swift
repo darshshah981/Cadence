@@ -57,7 +57,7 @@ protocol SystemAudioCaptureServing: AnyObject {
     func stopCapture() async -> AudioCaptureSessionMetrics
 }
 
-final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
+final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing, CaptureInterruptionObserving {
     private static let sampleRate = 16_000.0
 
     private let outputQueue = DispatchQueue(label: "com.darshshah.Cadence.system-audio")
@@ -68,7 +68,12 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
         interleaved: false
     )!
 
+    // Read and write the following state on outputQueue, including while
+    // waiting for shareable content and for an old stream to stop.
+    private var acquisitionID: UUID?
     private var stream: SCStream?
+    private var interrupted = false
+    private var interruption: (@Sendable () -> Void)?
     private var converter: AVAudioConverter?
     private var chunkHandler: (@Sendable (AudioChunk, Double) -> Void)?
     private var startDate: Date?
@@ -77,13 +82,39 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
     private var speechDetected = false
     private var peakLevel = 0.0
 
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
+        let missed = outputQueue.sync {
+            guard stream != nil, !interrupted else { return true }
+            interruption = handler
+            return false
+        }
+        if missed { handler() }
+    }
+
+    private func interruptOnOutputQueue() {
+        guard !interrupted else { return }
+        interrupted = true
+        chunkHandler = nil
+        interruption?()
+        interruption = nil
+    }
+
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) async throws {
         guard CGPreflightScreenCaptureAccess() else {
             throw SystemAudioCaptureError.screenRecordingPermissionRequired
         }
 
-        await stopCapture()
         try Task.checkCancellation()
+        let owner = UUID()
+        try outputQueue.sync {
+            guard self.stream == nil, acquisitionID == nil else { throw CadenceError.dictationAlreadyRunning }
+            acquisitionID = owner
+        }
+        defer {
+            outputQueue.sync {
+                if acquisitionID == owner { acquisitionID = nil }
+            }
+        }
 
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: false)
         try Task.checkCancellation()
@@ -122,28 +153,45 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
 
         let stream = SCStream(filter: filter, configuration: configuration, delegate: self)
         try stream.addStreamOutput(self, type: .audio, sampleHandlerQueue: outputQueue)
-        outputQueue.sync {
-            resetMetrics()
-            self.chunkHandler = chunkHandler
-            startDate = Date()
-            self.stream = stream
-        }
         do {
+            try outputQueue.sync {
+                guard acquisitionID == owner, self.stream == nil else { throw CancellationError() }
+                resetMetrics()
+                interrupted = false
+                interruption = nil
+                self.chunkHandler = chunkHandler
+                startDate = Date()
+                self.stream = stream
+            }
             try Task.checkCancellation()
             try await stream.startCapture()
             try Task.checkCancellation()
+            guard outputQueue.sync(execute: { acquisitionID == owner && self.stream === stream }) else {
+                throw CancellationError()
+            }
         } catch {
-            _ = await stopCapture()
+            _ = await stopCapture(only: stream)
             throw error
         }
-        systemAudioLogger.info("System audio capture started display=\(display.displayID, privacy: .public) displays=\(content.displays.count, privacy: .public) apps=\(content.applications.count, privacy: .public) excludedApps=\(excludedApplications.count, privacy: .public) sampleRate=\(Int(Self.sampleRate), privacy: .public) channels=1 queueDepth=8 excludesCurrentProcess=true")
+        systemAudioLogger.info("System audio capture started displays=\(content.displays.count, privacy: .public) apps=\(content.applications.count, privacy: .public) excludedApps=\(excludedApplications.count, privacy: .public) sampleRate=\(Int(Self.sampleRate), privacy: .public) channels=1 queueDepth=8 excludesCurrentProcess=true")
     }
 
     @discardableResult
     func stopCapture() async -> AudioCaptureSessionMetrics {
+        await stopCapture(only: nil)
+    }
+
+    private func stopCapture(only expected: SCStream?) async -> AudioCaptureSessionMetrics {
         // Freeze the retiring stream's counters before stopCapture can
         // suspend. A timeout may allow another recording to start.
-        let (activeStream, metrics) = outputQueue.sync {
+        let (activeStream, metrics): (SCStream?, AudioCaptureSessionMetrics) = outputQueue.sync {
+            if let expected, stream !== expected {
+                // Startup lost ownership while suspended. Only its own
+                // provisional stream may be retired by this callback.
+                return (expected, .init(duration: 0, frameCount: 0, sampleRate: Self.sampleRate,
+                                        speechDetected: false, speechFrameCount: 0, peakLevel: 0))
+            }
+            acquisitionID = nil
             let current = stream
             let metrics = AudioCaptureSessionMetrics(
                 duration: Date().timeIntervalSince(startDate ?? Date()),
@@ -157,6 +205,9 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
             converter = nil
             chunkHandler = nil
             startDate = nil
+            interruption = nil
+            interrupted = false
+            resetMetrics()
             return (current, metrics)
         }
 
@@ -192,11 +243,14 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
     }
 
     private func handle(sampleBuffer: CMSampleBuffer) {
+        guard !interrupted else { return }
+        if sampleBuffer.isValid, CMSampleBufferGetNumSamples(sampleBuffer) == 0 { return }
         guard let chunk = Self.makeChunk(
             from: sampleBuffer,
             converter: &converter,
             targetFormat: targetFormat
         ) else {
+            interruptOnOutputQueue()
             return
         }
 
@@ -222,9 +276,11 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
         }
         let sourceFormat = AVAudioFormat(cmAudioFormatDescription: formatDescription)
 
-        let frameCount = AVAudioFrameCount(CMSampleBufferGetNumSamples(sampleBuffer))
-        guard frameCount > 0,
-              let sourceBuffer = AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: frameCount) else {
+        let count = CMSampleBufferGetNumSamples(sampleBuffer)
+        guard sourceFormat.sampleRate.isFinite, sourceFormat.sampleRate > 0, sourceFormat.channelCount > 0,
+              count > 0, count <= Int(Int32.max) else { return nil }
+        let frameCount = AVAudioFrameCount(count)
+        guard let sourceBuffer = AVAudioPCMBuffer(pcmFormat: sourceFormat, frameCapacity: frameCount) else {
             return nil
         }
 
@@ -255,7 +311,9 @@ final class SystemAudioCaptureService: NSObject, SystemAudioCaptureServing {
         converter: AVAudioConverter,
         targetFormat: AVAudioFormat
     ) -> AudioChunk? {
-        let capacity = AVAudioFrameCount(Double(buffer.frameLength) * targetFormat.sampleRate / buffer.format.sampleRate) + 16
+        let frames = Double(buffer.frameLength) * targetFormat.sampleRate / buffer.format.sampleRate
+        guard frames.isFinite, frames > 0, frames <= Double(UInt32.max - 16) else { return nil }
+        let capacity = AVAudioFrameCount(frames) + 16
         guard let convertedBuffer = AVAudioPCMBuffer(pcmFormat: targetFormat, frameCapacity: capacity) else {
             return nil
         }
@@ -303,7 +361,7 @@ extension SystemAudioCaptureService: SCStreamDelegate {
     func stream(_ stream: SCStream, didStopWithError error: Error) {
         outputQueue.async { [weak self] in
             guard let self, self.stream === stream else { return }
-            self.chunkHandler = nil
+            self.interruptOnOutputQueue()
         }
     }
 }
