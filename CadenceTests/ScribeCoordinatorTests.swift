@@ -445,7 +445,8 @@ struct ScribeCoordinatorTests {
         let request = "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch."
         let provider = RefinementSequenceProvider(outputs: [
             "Nila, we’re tentatively planning the pilot for Friday.", "Friday is tentative.",
-            scenario == .switched ? "Nila, Friday is tentative." : "Neela, Friday is tentative.", "Friday is tentative.",
+            scenario == .switched ? "Nila, the pilot is tentative for Friday." : "Neela, the pilot is tentative for Friday.",
+            "Friday is tentative.",
             "Friday is tentative."
         ])
         let recover = "Cadence, recover my draft."
@@ -657,7 +658,7 @@ struct ScribeCoordinatorTests {
                 #expect(coordinator.canRefineReviewedDraft)
                 try await coordinator.beginRefinement()
                 await coordinator.finishRecording()
-                #expect(coordinator.reviewedResult?.text == "Nila, Friday is tentative.")
+                #expect(coordinator.reviewedResult?.text == "Nila, the pilot is tentative for Friday.")
                 coordinator.undoRefinement()
                 #expect(coordinator.sessionFactsReviewSource?.facts == [fact])
                 try await coordinator.insertReviewedResult()

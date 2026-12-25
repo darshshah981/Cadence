@@ -257,8 +257,10 @@ enum ScribeDraftRefinementPolicy {
         pattern: #"^(\p{Lu}[\p{L}-]*, I cannot attend\.) Thank you for the invitation, and I hope the event goes well\.$"#
     )
 
-    static func validateOutput(_ output: String, for request: ScribeDraftRefinementRequest,
-                               isSlack: Bool = false) throws -> String {
+    static func validateOutput(
+        _ output: String, for request: ScribeDraftRefinementRequest, isSlack: Bool = false,
+        tentativeUpdate: ScribeRequestPolicy.TentativeUpdateBinding? = nil
+    ) throws -> String {
         let output = try ScribeRequestPolicy.validateOutput(
             output, requiredLiterals: request.exactLiterals,
             spokenRequest: request.baseDraft + "\n" + request.token.instruction.utterance,
@@ -266,9 +268,10 @@ enum ScribeDraftRefinementPolicy {
         )
         let directions = ScribeWritingDirectionParser.parse(request.token.instruction.utterance).request.writingDirections
         try ScribeRequestPolicy.validateBulletShape(output, directions: directions)
+        let presentationOnly = RevisionFactGuard.applies(to: request.token.instruction.utterance)
         if isSlack {
             try ScribeRequestPolicy.validateSlackBroadcasts(output, sources: [request.baseDraft, request.token.instruction.utterance])
-            if RevisionFactGuard.applies(to: request.token.instruction.utterance) {
+            if presentationOnly {
                 try ScribeRequestPolicy.validateSlackPresentation(output, original: request.baseDraft)
             }
         }
@@ -301,9 +304,15 @@ enum ScribeDraftRefinementPolicy {
             throw ScribeDraftRefinementError.protectedTextChanged
         }
         try ScribeRecipientRestrictionPolicy.validate(output: output, requirements: request.recipientRestrictions)
-        if RevisionFactGuard.applies(to: request.token.instruction.utterance),
-           !RevisionFactGuard.preservesFacts(in: request.baseDraft, output: output) {
-            throw ScribeDraftRefinementError.factsChanged
+        if presentationOnly {
+            guard RevisionFactGuard.preservesFacts(in: request.baseDraft, output: output) else {
+                throw ScribeDraftRefinementError.factsChanged
+            }
+            // Respect the user's current version. A prior explicit edit can
+            // retire an old binding, while a style change cannot erase it.
+            if let tentativeUpdate, tentativeUpdate.accepts(request.baseDraft), !tentativeUpdate.accepts(output) {
+                throw ScribeDraftRefinementError.factsChanged
+            }
         }
         return output
     }

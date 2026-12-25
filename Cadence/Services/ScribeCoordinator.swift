@@ -2291,8 +2291,13 @@ final class ScribeCoordinator {
 
     private func acceptRevision(_ output: String, request: ScribeDraftRefinementRequest,
                                 binding: ScribeProviderResultBinding?, compare: Bool = false) throws {
+        let facts = (activeMemoryDraftFacts?.texts ?? []) + (activePersistentDraftFacts?.texts ?? [])
+        let bindingForReview = activeRequest.flatMap {
+            ScribeRequestPolicy.tentativeUpdateBinding($0.spokenTranscript, facts: facts)
+        }
         let validated = try ScribeDraftRefinementPolicy.validateOutput(
-            output, for: request, isSlack: activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap"
+            output, for: request, isSlack: activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap",
+            tentativeUpdate: bindingForReview
         )
         let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
         applyRevision(session, literals: request.exactLiterals, binding: binding)

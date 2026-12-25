@@ -207,3 +207,9 @@ The local and global rankers now return the exact excerpt they scored. Numeric m
 **028, 048, 089, 091–093.** The development comparison skipped the live recipient and tentative-subject binding. The live review rejected the previously recorded two-sentence pilot draft, accepted a hyphenated name extension and could accept a new follow-up promise. The fact-free control could return the weekday alone.
 
 DirectDraftReview now checks the live draft and both synthetic arms against the original speech. It shares a single direction parse across recipient, uncertainty and instruction checks. Only an immediately preceding introduction can supply the subject for “it”. A role-only correction without facts asks for a complete date correction and rejects bare days, invented named greetings, numbers and common confirmation claims. The existing saved-fact cue and shared writing principles are preserved. These structural checks cannot establish semantic fidelity. The historical refusal stays open. Compare both model arms and an actual repair on authorized hardware, including multilingual phrasing and benign negative statements.
+
+## Review 23
+
+**028, 048, 091, 108.** An accepted fact-grounded update could lose the project or change the addressee during “Shorter” while its day and hedge remained unchanged. A later edit could also reintroduce an event the speaker declined to promise.
+
+At revision acceptance the coordinator derives the original narrow binding from the current authorized facts. A presentation edit must preserve it if it still describes the current draft. A previous explicit or manual factual change can supersede it. The binding is neither stored with the revision nor sent to a provider. The document recovery example now keeps the subject, and a separate unrun example records the omissions as failures. Verify prompt output, Undo and corrected names after reopening the document.

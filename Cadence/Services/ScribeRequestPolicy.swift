@@ -305,14 +305,33 @@ enum ScribeRequestPolicy {
         return true
     }
 
+    // A bare event on a date can imply a commitment without future tense.
+    // A style edit cannot introduce a previously excluded event either.
+    private static func mentionsExcludedEvent(_ subject: String, in output: String) -> Bool {
+        let event = subject.lowercased()
+        let stem = event == "delivery" ? "deliver" : event
+        let words = output.lowercased().split(whereSeparator: { !$0.isLetter })
+        let verb = stem.hasSuffix("e") ? String(stem.dropLast()) : stem
+        let forms: Set<String> = [event, stem, stem + "s", stem + "es", verb + "ed", verb + "ing"]
+        let mentionsEvent = words.contains { forms.contains(String($0)) }
+        let promisesRelatedAction = words.contains { $0.hasPrefix(stem) }
+            && output.range(of: #"\b(?:will|guaranteed|confirmed|scheduled|definitely|promis(?:e|ed)|moved to)\b|['’]ll\b"#,
+                            options: [.regularExpression, .caseInsensitive]) != nil
+        return mentionsEvent || promisesRelatedAction
+    }
+
     /// Only resolve an explicitly requested role from a single declarative
     /// fact. Do not guess from prose, multiple people or a different role.
     struct TentativeUpdateBinding {
         let recipient: String
         let subject: String
         let day: String
+        let excludedPromise: String?
 
         func accepts(_ draft: String) -> Bool {
+            if let excludedPromise, ScribeRequestPolicy.mentionsExcludedEvent(excludedPromise, in: draft) {
+                return false
+            }
             let name = NSRegularExpression.escapedPattern(for: recipient)
             let address = #"^\s*(?:(?i:hi|hello|hey|dear|good morning|good afternoon|good evening)[,\s]+)?"#
                 + name + #"(?=[\s,:!—–]|-\h|$)"#
@@ -358,7 +377,8 @@ enum ScribeRequestPolicy {
               let saved = fact.firstMatch(of: #/(?i)^\s*(?:the )?(client|customer|recipient|manager|lead) is ([\p{L}\p{M}’'-]{1,48}) and (?:the )?(\p{L}{2,48}) is (?:tentative|provisional|unconfirmed)[.]?\s*$/#),
               frame.1.lowercased() == saved.1.lowercased(),
               saved.2.first?.isUppercase == true else { return nil }
-        return .init(recipient: String(saved.2), subject: String(saved.3), day: update.day)
+        return .init(recipient: String(saved.2), subject: String(saved.3), day: update.day,
+                     excludedPromise: update.excludedPromise)
     }
 
     static func timeZones(in text: String) -> [String] {
@@ -1020,22 +1040,8 @@ enum ScribeRequestPolicy {
                   output.range(of: #"\[[^\]\n]{1,80}\]"#, options: .regularExpression) == nil else {
                 throw ScribeProviderError.invalidResult
             }
-            if let subject = update.excludedPromise {
-                // This bounded format explicitly omits the excluded event.
-                // A bare “launch on Friday” can imply a commitment without
-                // any future tense. Reject it before offering the draft.
-                let event = subject.lowercased()
-                let stem = event == "delivery" ? "deliver" : event
-                let words = output.lowercased().split(whereSeparator: { !$0.isLetter })
-                let verb = stem.hasSuffix("e") ? String(stem.dropLast()) : stem
-                let forms: Set<String> = [event, stem, stem + "s", stem + "es", verb + "ed", verb + "ing"]
-                let mentionsEvent = words.contains { forms.contains(String($0)) }
-                let promisesRelatedAction = words.contains { $0.hasPrefix(stem) }
-                    && output.range(of: #"\b(?:will|guaranteed|confirmed|scheduled|definitely|promis(?:e|ed)|moved to)\b|['’]ll\b"#,
-                                    options: [.regularExpression, .caseInsensitive]) != nil
-                if mentionsEvent || promisesRelatedAction {
-                    throw ScribeSpokenCorrections.Mismatch()
-                }
+            if let excluded = update.excludedPromise, mentionsExcludedEvent(excluded, in: output) {
+                throw ScribeSpokenCorrections.Mismatch()
             }
         }
         let zones = timeZones(in: spokenRequest)

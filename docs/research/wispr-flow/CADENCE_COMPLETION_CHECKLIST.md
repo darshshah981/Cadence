@@ -132,6 +132,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **028, 048, 089, 091–093** — Direct generation and the document-memory comparison now review the same original speech and authorized facts. A short update can introduce one plan before “it” and must still preserve the recipient, uncertainty and final day. The no-fact path requests a complete correction and rejects a bare weekday. Compare the actual first, forced-retry and user-repair prompts separately. The historical refusal and writing-quality checks remain open.
 
+- **028, 048, 091, 108** — Style-only revisions now preserve a bound recipient, plan, day and excluded event when those constraints still describe the current draft. A changed fact remains editable. Check shortening, cancellation, Undo, recovery and explicit changes with authorized document facts.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

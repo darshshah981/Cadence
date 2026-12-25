@@ -398,6 +398,26 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func styleRevisionCannotEraseTheBoundSubjectOrRestoreAnExcludedEvent() throws {
+        let binding = try #require(ScribeRequestPolicy.tentativeUpdateBinding(
+            "Draft a short update for the client. Thursday, actually Friday. Don’t promise a launch.",
+            facts: ["The client is Nila and the pilot is tentative."]
+        ))
+        let original = "Hi Nila, the pilot is tentatively planned for Friday."
+        let request = makeRequest(instruction: "Shorter.", draft: original)
+        let shorter = "Nila, the pilot is tentative for Friday."
+        #expect(try ScribeDraftRefinementPolicy.validateOutput(
+            shorter, for: request, tentativeUpdate: binding
+        ) == shorter)
+        for change in ["Nila, Friday is tentative.", "Nina, the pilot is tentative for Friday.",
+                       "Nila, the pilot launch is tentative for Friday."] {
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                try ScribeDraftRefinementPolicy.validateOutput(change, for: request, tentativeUpdate: binding)
+            }
+        }
+    }
+
+    @Test
     func styleEditsCannotChangeQuantitiesOrReverseCommitments() throws {
         let changes = [
             ("The cap is $1,250.50 per month.", "Cap is $12,500.50 per month."),
