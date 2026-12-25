@@ -34,7 +34,7 @@ enum ScribeContextError: String, Error, Equatable, Sendable {
         case .invalidContent:
             return "The selection contains content Cadence cannot safely use."
         case .targetChanged:
-            return "Return to the original app before inserting."
+            return "Return to the original app and field before inserting. If the field has changed, copy the draft instead."
         case .cursorUnverified:
             return "Cadence couldn’t verify the original cursor. Nothing was typed. Copy the draft or start a new recording."
         case .selectionChanged:
@@ -42,7 +42,7 @@ enum ScribeContextError: String, Error, Equatable, Sendable {
         case .captureCleared:
             return "This Compose request has ended. Start a new request to continue."
         case .insertionUnconfirmed:
-            return "Cadence could not confirm insertion. Check the original app; your draft is still available to copy."
+            return "Some text may already be in the editor. Check it before copying or pasting. Cadence won’t retry automatically."
         }
     }
 }
@@ -173,6 +173,7 @@ final class ScribeContextService: ScribeContextServing {
         let runtimeIdentity: ApplicationProcessIdentity
         let mode: CaptureMode
         let cursorPolicyID: UUID
+        let fallbackFieldIsCurrent: (@MainActor () -> Bool)?
         var cursor: DictationSelectionPin?
         var observedFinalCursor = false
     }
@@ -356,11 +357,26 @@ final class ScribeContextService: ScribeContextServing {
             recognitionSignature: raw?.recognitionSignature,
             applicationTarget: applicationTarget
         )
+        // Even if the full context reader could not pin an editor, the
+        // metadata-only inspector may still identify its field and window.
+        // Do not read the range or upgrade this to content access.
+        let fallbackField: (@MainActor () -> Bool)?
+        if raw == nil {
+            switch targetCapability.inspectField(for: applicationTarget) {
+            case .secure: throw ScribeContextError.secureField
+            case .verificationFailed: throw ScribeContextError.targetChanged
+            case .unavailable: fallbackField = nil
+            case .pinned(let current, _): fallbackField = current
+            }
+        } else {
+            fallbackField = nil
+        }
         activeCaptures[capture.id] = ActiveCapture(
             verificationToken: verificationToken,
             runtimeIdentity: resolved.identity,
             mode: raw == nil ? .application : .accessibilityElement,
             cursorPolicyID: cursorPolicyID,
+            fallbackFieldIsCurrent: fallbackField,
             cursor: requiresOriginalCursor && raw != nil
                 ? reader.pinnedCursorReader().flatMap { DictationSelectionPin(readRange: $0) } : nil
         )
@@ -459,7 +475,9 @@ final class ScribeContextService: ScribeContextServing {
             throw ScribeContextError.targetChanged
         }
         try validateCapability(for: capture.applicationTarget, allowNoneditable: active.mode == .application)
-        guard frontmostProcessIdentifier() == foreground else { throw ScribeContextError.targetChanged }
+        guard frontmostProcessIdentifier() == foreground,
+              foreground != capture.target.processIdentifier || active.fallbackFieldIsCurrent?() != false
+        else { throw ScribeContextError.targetChanged }
     }
 
     private func verifyTarget(
@@ -540,6 +558,8 @@ final class ScribeContextService: ScribeContextServing {
                 // Only an explicit handoff from our own review can restore
                 // focus. Never reactivate over an unrelated foreground app.
                 guard foreground == transientControlProcessIdentifier,
+                      processAuthority.verify(activeCapture.runtimeIdentity),
+                      !Task.isCancelled, frontmostProcessIdentifier() == foreground,
                       targetAuthority.activate(capture.applicationTarget) else {
                     throw ScribeContextError.targetChanged
                 }
@@ -599,6 +619,7 @@ final class ScribeContextService: ScribeContextServing {
         checkingProgress: (@MainActor (Int) async -> Bool)? = nil
     ) async throws {
         let cursor = activeCaptures[capture.id]?.cursor
+        let fallbackField = activeCaptures[capture.id]?.fallbackFieldIsCurrent
         var acknowledged = 0
         func cursorReached(_ posted: Int) async -> Bool {
             guard let cursor else { return true }
@@ -630,7 +651,8 @@ final class ScribeContextService: ScribeContextServing {
                 guard cursor.matchesProgress(postedUTF16Count: posted),
                       try verifyTarget(for: capture) else { throw ScribeContextError.targetChanged }
             }
-            guard frontmostProcessIdentifier() == capture.target.processIdentifier else {
+            guard fallbackField?() != false,
+                  frontmostProcessIdentifier() == capture.target.processIdentifier else {
                 throw ScribeContextError.targetChanged
             }
         }
@@ -647,6 +669,7 @@ final class ScribeContextService: ScribeContextServing {
         guard !Task.isCancelled, activeCaptures[capture.id]?.cursorPolicyID == cursorPolicyID,
               (try? verifyTarget(for: capture)) == true,
               cursor?.matchesInsertion(of: text) != false,
+              fallbackField?() != false,
               frontmostProcessIdentifier() == capture.target.processIdentifier else {
             throw ScribeContextError.insertionUnconfirmed
         }
@@ -679,7 +702,9 @@ final class ScribeContextService: ScribeContextServing {
         // The application verifier can suspend, and AX calls can outlive
         // focus. All modes must still own the foreground before event one.
         guard try verifyTarget(for: capture),
-              frontmostProcessIdentifier() == capture.target.processIdentifier else {
+              active.fallbackFieldIsCurrent?() != false,
+              frontmostProcessIdentifier() == capture.target.processIdentifier,
+              !Task.isCancelled else {
             throw ScribeContextError.targetChanged
         }
         insertionsAttempted.insert(capture.id)

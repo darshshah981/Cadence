@@ -2372,7 +2372,13 @@ final class ScribeCoordinator {
         lastRefinementInstruction = nil
     }
 
+    enum DeliveryEvidence { case eventsPosted, cursorAdvanced }
+
     func insertReviewedResult() async throws {
+        _ = try await insertReviewedResultWithEvidence()
+    }
+
+    func insertReviewedResultWithEvidence() async throws -> DeliveryEvidence {
         guard !isRefining, !isSelectedTextSourceExcluded,
               failure != .selectedTextUnchanged else { throw ScribeCoordinatorError.invalidState }
         guard !insertionCompleted, insertionAttemptID == nil, !insertionOutcomeUncertain else {
@@ -2381,10 +2387,14 @@ final class ScribeCoordinator {
         guard let result = reviewedResult else {
             throw ScribeCoordinatorError.invalidState
         }
-        try await insert(result, source: .polished)
+        return try await insert(result, source: .polished)
     }
 
     func insertUnpolishedResult() async throws {
+        _ = try await insertUnpolishedResultWithEvidence()
+    }
+
+    func insertUnpolishedResultWithEvidence() async throws -> DeliveryEvidence {
         guard !isRefining else { throw ScribeCoordinatorError.invalidState }
         guard !insertionCompleted, insertionAttemptID == nil, !insertionOutcomeUncertain else {
             throw ScribeCoordinatorError.insertionAlreadyCompleted
@@ -2394,12 +2404,12 @@ final class ScribeCoordinator {
               !literalTranscript.isEmpty else {
             throw ScribeCoordinatorError.invalidState
         }
-        try await insert(ScribeResult(requestID: requestID, text: literalTranscript), source: .unpolished)
+        return try await insert(ScribeResult(requestID: requestID, text: literalTranscript), source: .unpolished)
     }
 
     private enum InsertSource { case polished, unpolished }
 
-    private func insert(_ result: ScribeResult, source: InsertSource) async throws {
+    private func insert(_ result: ScribeResult, source: InsertSource) async throws -> DeliveryEvidence {
         guard !insertionCompleted, insertionAttemptID == nil, !insertionOutcomeUncertain else {
             throw ScribeCoordinatorError.insertionAlreadyCompleted
         }
@@ -2485,13 +2495,19 @@ final class ScribeCoordinator {
                 guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
                 guard reached == true else { throw ScribeContextError.insertionUnconfirmed }
             }
+            guard generation == insertionGeneration, insertionAttemptID == attemptID,
+                  activeRequestID == result.requestID, !Task.isCancelled else {
+                throw ScribeContextError.insertionUnconfirmed
+            }
+            let observedCursor = contextService.observedInsertionProgress(for: capture)
             insertionCompleted = true
-            if source == .polished, contextService.observedInsertionProgress(for: capture) {
+            if source == .polished, observedCursor {
                 recordReviewedDraftChoice(.inserted, result: result)
             }
             clearContext()
             clearContent()
             state = .succeeded(requestID: result.requestID)
+            return observedCursor || selectedSource != nil ? .cursorAdvanced : .eventsPosted
         } catch let error as ScribeContextError {
             guard generation == insertionGeneration else { throw ScribeContextError.captureCleared }
             if insertedMemoryDraft, !ensureMemoryDraftAuthorization() { throw ScribeContextError.captureCleared }

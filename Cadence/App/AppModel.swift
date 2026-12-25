@@ -4949,9 +4949,9 @@ final class AppModel: ObservableObject {
             guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
             let historyDraft = self.scribeCoordinator.reviewedHistoryDraft()
             do {
-                try await self.scribeCoordinator.insertReviewedResult()
+                let evidence = try await self.scribeCoordinator.insertReviewedResultWithEvidence()
                 if let historyDraft {
-                    self.appendComposeDraftToHistory(historyDraft)
+                    self.appendComposeDraftToHistory(historyDraft, delivery: evidence)
                 }
             } catch let error as ScribeContextError {
                 guard self.scribeCoordinator.activeRequestID == requestID else { return }
@@ -4974,9 +4974,9 @@ final class AppModel: ObservableObject {
             guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
             let historyDraft = self.scribeCoordinator.unpolishedHistoryDraft()
             do {
-                try await self.scribeCoordinator.insertUnpolishedResult()
+                let evidence = try await self.scribeCoordinator.insertUnpolishedResultWithEvidence()
                 if let historyDraft {
-                    self.appendComposeDraftToHistory(historyDraft)
+                    self.appendComposeDraftToHistory(historyDraft, delivery: evidence)
                 }
             } catch let error as ScribeContextError {
                 guard self.scribeCoordinator.activeRequestID == requestID else { return }
@@ -6357,13 +6357,18 @@ final class AppModel: ObservableObject {
         refreshHUDCanCopyLast()
     }
 
-    private func appendComposeDraftToHistory(_ draft: ComposeHistoryDraft) {
-        guard let item = TranscriptHistoryPolicy.historyItem(
+    private func appendComposeDraftToHistory(
+        _ draft: ComposeHistoryDraft, delivery: ScribeCoordinator.DeliveryEvidence? = nil
+    ) {
+        guard var item = TranscriptHistoryPolicy.historyItem(
             for: draft,
             existing: transcriptHistory
         ) else { return }
         guard !historyArchive.wasRemoved(item.id),
               shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id) else { return }
+        // A posted event is weaker evidence than observed cursor progress.
+        // Do not retain target content or imply that the editor was read.
+        if delivery == .eventsPosted { item.deliveryNotice = .checkEditor }
         historyArchive.upsert(item)
         if transcriptHistory.first?.id != dictationOriginal?.itemID { replaceOriginalWords(with: nil) }
         persistTranscriptHistory(changed: item.id)
