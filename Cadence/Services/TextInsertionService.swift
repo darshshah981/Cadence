@@ -6,7 +6,6 @@ protocol TextInsertionServing: AnyObject {
     func insert(_ text: String) async throws
     @MainActor func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func pressReturn() async throws
-    func deleteLastInsertion() async throws
 }
 
 extension TextInsertionServing {
@@ -449,7 +448,6 @@ struct SystemUnicodeScalarEventPoster: UnicodeScalarEventPosting {
 }
 
 final class TextInsertionService: TextInsertionServing {
-    private var hasLastInsertion = false
     private let isAccessibilityTrusted: () -> Bool
     private let unicodePosterFactory: () throws -> any UnicodeScalarEventPosting
 
@@ -472,7 +470,6 @@ final class TextInsertionService: TextInsertionServing {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
         let poster = try unicodePosterFactory()
-        hasLastInsertion = false
         var posted = 0
         var postedUTF16Count = 0
         var previousWasLineBreak = false
@@ -513,13 +510,6 @@ final class TextInsertionService: TextInsertionServing {
             guard posted == 0 else { throw GuardedTextInsertionError.uncertainPartialInsertion }
             throw error
         }
-        hasLastInsertion = !text.isEmpty
-    }
-
-    func deleteLastInsertion() async throws {
-        guard hasLastInsertion else { return }
-        try postModifiedKeystroke(keyCode: 6, modifiers: .maskCommand)
-        hasLastInsertion = false
     }
 
     @MainActor
@@ -528,18 +518,15 @@ final class TextInsertionService: TextInsertionServing {
         guard isAccessibilityTrusted() else {
             throw CadenceError.accessibilityPermissionMissing
         }
-        try postModifiedKeystroke(keyCode: 36, modifiers: [])
-    }
-
-    private func postModifiedKeystroke(keyCode: CGKeyCode, modifiers: CGEventFlags) throws {
+        let keyCode: CGKeyCode = 36
         guard let source = CGEventSource(stateID: .hidSystemState),
               let keyDown = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: true),
               let keyUp = CGEvent(keyboardEventSource: source, virtualKey: keyCode, keyDown: false) else {
             throw CadenceError.eventSourceUnavailable
         }
 
-        keyDown.flags = modifiers
-        keyUp.flags = modifiers
+        keyDown.flags = []
+        keyUp.flags = []
         keyDown.post(tap: .cghidEventTap)
         keyUp.post(tap: .cghidEventTap)
     }

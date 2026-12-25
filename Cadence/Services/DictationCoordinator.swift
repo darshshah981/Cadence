@@ -221,10 +221,6 @@ final class DictationCoordinator {
         }
     }
 
-    func insertPreviewText() async throws {
-        try await textInsertionService.insert("Cadence preview insert.\n")
-    }
-
     func makeEndingRecorder(isCurrent: @escaping @MainActor () -> Bool) -> DictationEndingRecorder {
         DictationEndingRecorder(capture: audioCaptureService, engine: transcriptionEngine,
                                 arbiter: sessionArbiter, permissions: permissionsService, isCurrent: isCurrent)

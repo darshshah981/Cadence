@@ -219,11 +219,6 @@ final class FocusedApplicationMonitor {
         return live.isFrontmost(identity)
     }
 
-    func activateMostRecentValidatedExternal() -> Bool {
-        guard let candidate = history.first else { return false }
-        return source.activate(candidate.process)
-    }
-
     func activateValidatedExternal(_ identity: ApplicationProcessIdentity) -> Bool {
         guard history.contains(where: { $0.process == identity }) else { return false }
         return source.activate(identity)

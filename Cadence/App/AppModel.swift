@@ -2555,20 +2555,6 @@ final class AppModel: ObservableObject {
         persistMeetingNote(updatedNote)
     }
 
-    func startStopDemoInsert() {
-        Task {
-            do {
-                if focusedApplicationMonitor.activateMostRecentValidatedExternal() {
-                    try? await Task.sleep(for: .milliseconds(180))
-                }
-                try await coordinator.insertPreviewText()
-                lastError = nil
-            } catch {
-                lastError = error.localizedDescription
-            }
-        }
-    }
-
     @Published private(set) var installingSpeechModel: WhisperModelOption?
     @Published private(set) var stoppingSpeechDownload = false
     @Published private(set) var speechModelNotice: [WhisperModelOption: String] = [:]
@@ -4624,7 +4610,9 @@ final class AppModel: ObservableObject {
         let startupID = UUID()
         let historyPermit = historyRetention.permit
         scribePerformanceRecorder.begin(actionID: startupID)
-        scribeRecoveryApplication = focusedApplicationMonitor.currentExternal?.process
+        scribeRecoveryApplication = focusedApplicationMonitor.currentExternal.flatMap { candidate in
+            focusedApplicationMonitor.matchesForeground(candidate.process) ? candidate.process : nil
+        }
         activeScribeTriggerMode = triggerMode
         scribeShortcutReleasePending = false
         let startupTask = Task { @MainActor [weak self] in
@@ -5623,11 +5611,10 @@ final class AppModel: ObservableObject {
             self?.presentScribeProviderSetup()
         }
         notchViewModel.onReturnToTargetApp = { [weak self] in
-            guard let self else { return }
-            let didActivate = self.scribeRecoveryApplication.map {
-                self.focusedApplicationMonitor.activateValidatedExternal($0)
-            } ?? self.focusedApplicationMonitor.activateMostRecentValidatedExternal()
-            if didActivate {
+            guard let self, case .failed = self.scribeState, self.scribeStartup == nil,
+                  self.scribeNotchWindowController.viewModel.failureRecovery == .returnToTargetApp else { return }
+            if let original = self.scribeRecoveryApplication,
+               self.focusedApplicationMonitor.activateValidatedExternal(original) {
                 self.cancelScribe(dismissImmediately: true)
             } else {
                 self.scribeNotchWindowController.showCopyFeedback(

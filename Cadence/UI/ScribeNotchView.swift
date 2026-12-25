@@ -1406,7 +1406,7 @@ struct ScribeNotchView: View {
                 case .returnToTargetApp:
                     recoveryButton(
                         "Return to app",
-                        help: "Return to the most recent app and place the cursor",
+                        help: "Return to the original app if it is still available, then place the cursor",
                         accessibilityIdentifier: "scribe-notch-return-to-app"
                     ) {
                         model.onReturnToTargetApp?()

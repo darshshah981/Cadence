@@ -752,6 +752,7 @@ final class ScribeContextService: ScribeContextServing {
 final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
     private var pinnedElement: AXUIElement?
     private var pinnedWindow: AXUIElement?
+    private var pinnedOwner: NSRunningApplication?
 
     var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -781,6 +782,12 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
                 from: AXUIElementCreateApplication(frontmost.processIdentifier)
             )
         }
+        var pid: pid_t = 0
+        guard AXUIElementGetPid(focusedElement, &pid) == .success, pid > 0,
+              let owner = NSRunningApplication(processIdentifier: pid), !owner.isTerminated else {
+            throw ScribeContextError.noFocusedTarget
+        }
+        pinnedOwner = owner
         pinnedElement = focusedElement
         pinnedWindow = (try? copyElementAttribute(kAXWindowAttribute as CFString, from: focusedElement))
             ?? focusedElement
@@ -800,6 +807,20 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
     func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot {
         guard isTrusted else { throw ScribeContextError.accessibilityDenied }
         let (focusedElement, window) = try currentFocusedElementAndWindow()
+        // Hashes in a snapshot are not proof that two AX objects are equal.
+        // A Cadence review control may own transient focus in another process.
+        if let pinnedOwner, let pinnedElement, let pinnedWindow {
+            var pid: pid_t = 0
+            guard !pinnedOwner.isTerminated,
+                  AXUIElementGetPid(focusedElement, &pid) == .success else {
+                throw ScribeContextError.targetChanged
+            }
+            if pid == pinnedOwner.processIdentifier {
+                guard CFEqual(focusedElement, pinnedElement), CFEqual(window, pinnedWindow) else {
+                    throw ScribeContextError.targetChanged
+                }
+            }
+        }
         return try snapshot(
             focusedElement: focusedElement,
             window: window
@@ -850,44 +871,29 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
             throw ScribeContextError.noFocusedTarget
         }
 
-        var pinnedProcessIdentifier: pid_t = 0
-        guard AXUIElementGetPid(pinnedElement, &pinnedProcessIdentifier) == .success,
-              pinnedProcessIdentifier == processIdentifier,
-              let application = NSRunningApplication(
-                processIdentifier: processIdentifier
-              ) else {
+        guard let owner = pinnedOwner, !owner.isTerminated, owner.processIdentifier == processIdentifier else {
             throw ScribeContextError.targetChanged
         }
-
-        application.activate(options: [])
-        _ = AXUIElementPerformAction(
-            pinnedWindow,
-            kAXRaiseAction as CFString
-        )
-        _ = AXUIElementSetAttributeValue(
-            pinnedWindow,
-            kAXMainAttribute as CFString,
-            kCFBooleanTrue
-        )
-        _ = AXUIElementSetAttributeValue(
-            pinnedWindow,
-            kAXFocusedAttribute as CFString,
-            kCFBooleanTrue
-        )
-        let focusStatus = AXUIElementSetAttributeValue(
-            pinnedElement,
-            kAXFocusedAttribute as CFString,
-            kCFBooleanTrue
-        )
-        // Web and Electron editors frequently rebuild their AX wrapper while
-        // Scribe is running. Activation/raise can still restore the correct
-        // process even when the stale element refuses this advisory focus
-        // write; the caller re-reads and verifies the actual focused PID
-        // before emitting any Unicode events.
-        _ = focusStatus
+        // Never raise an old window or force an editor back into focus.
+        // The host may have selected another field while Cadence was key.
+        let app = AXUIElementCreateApplication(processIdentifier)
+        guard AXUIElementSetMessagingTimeout(app, 0.025) == .success,
+              let field = try? copyElementAttribute(kAXFocusedUIElementAttribute as CFString, from: app),
+              CFEqual(field, pinnedElement) else { throw ScribeContextError.targetChanged }
+        if !CFEqual(pinnedWindow, pinnedElement) {
+            guard let window = try? copyElementAttribute(kAXFocusedWindowAttribute as CFString, from: app),
+                  CFEqual(window, pinnedWindow) else { throw ScribeContextError.targetChanged }
+        }
+        guard let front = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              !owner.isTerminated, !Task.isCancelled else { throw ScribeContextError.targetChanged }
+        if front == processIdentifier { return }
+        guard front == ProcessInfo.processInfo.processIdentifier, owner.activate(options: []) else {
+            throw ScribeContextError.targetChanged
+        }
     }
 
     func clearPinnedTarget() {
+        pinnedOwner = nil
         pinnedElement = nil
         pinnedWindow = nil
     }
@@ -938,10 +944,10 @@ final class SystemScribeAccessibilityReader: ScribeAccessibilityReading {
     ) throws -> AXUIElement {
         var value: CFTypeRef?
         guard AXUIElementCopyAttributeValue(element, attribute, &value) == .success,
-              let value else {
+              let value, CFGetTypeID(value) == AXUIElementGetTypeID() else {
             throw ScribeContextError.noFocusedTarget
         }
-        return unsafeBitCast(value, to: AXUIElement.self)
+        return unsafeDowncast(value, to: AXUIElement.self)
     }
 
     private func copyStringAttribute(_ attribute: CFString, from element: AXUIElement) -> String? {
