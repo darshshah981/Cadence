@@ -159,6 +159,13 @@ struct ScribeSessionFactsInspector: View {
     let onRegenerate: (ScribeSessionFactsReviewSource.Exclusion) -> Void
 
     @State private var excluded: Set<UUID> = []
+    @State private var pendingExclusion: ScribeSessionFactsReviewSource.Exclusion?
+
+    private func requestRegeneration(_ ids: Set<UUID>) {
+        let selection = source.exclusion(ids)
+        if source.retainedVersionCount > 1 { pendingExclusion = selection }
+        else { onRegenerate(selection) }
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
@@ -216,6 +223,7 @@ struct ScribeSessionFactsInspector: View {
                                        isOn: Binding(
                                         get: { excluded.contains(source.recordIDs[index]) },
                                         set: { omit in
+                                            pendingExclusion = nil
                                             if omit { excluded.formUnion(group) }
                                             else { excluded.subtract(group) }
                                         }
@@ -232,21 +240,38 @@ struct ScribeSessionFactsInspector: View {
             .frame(maxHeight: 180)
             if source.allowsRegeneration {
                 let remaining = source.recordIDs.count - excluded.count
-                Text("Regenerating replaces this draft using your original speech. Stored facts stay unchanged.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                if !excluded.isEmpty, remaining > 0 {
-                    Button("Regenerate with \(remaining) \(remaining == 1 ? "fact" : "facts")") {
-                        onRegenerate(source.exclusion(excluded))
+                if let pendingExclusion {
+                    let kept = source.recordIDs.count - pendingExclusion.recordIDs.count
+                    Text("Regenerating from your original speech discards all \(source.retainedVersionCount) draft versions, including edits. You can’t undo this. Stored facts stay unchanged.")
+                        .font(.caption)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Keep my drafts") { self.pendingExclusion = nil }
+                        .accessibilityIdentifier(identifier + "-keep-versions")
+                    Button(role: .destructive) {
+                        self.pendingExclusion = nil
+                        onRegenerate(pendingExclusion)
+                    } label: {
+                        Text(kept == 0 ? "Discard versions and use no facts"
+                             : "Discard versions and use \(kept) \(kept == 1 ? "fact" : "facts")")
                     }
-                    .accessibilityIdentifier(identifier + "-regenerate-selected")
+                    .accessibilityIdentifier(identifier + "-discard-versions")
+                } else {
+                    Text("Regenerating replaces this draft using your original speech. Stored facts stay unchanged.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if !excluded.isEmpty, remaining > 0 {
+                        Button("Regenerate with \(remaining) \(remaining == 1 ? "fact" : "facts")") {
+                            requestRegeneration(excluded)
+                        }
+                        .accessibilityIdentifier(identifier + "-regenerate-selected")
+                    }
+                    Button("Regenerate without facts") {
+                        requestRegeneration(Set(source.recordIDs))
+                    }
+                    .help("Discard this draft and write a new one from the same speech without these facts.")
+                    .accessibilityIdentifier(identifier + "-regenerate-without-facts")
                 }
-                Button("Regenerate without facts") {
-                    onRegenerate(source.exclusion(Set(source.recordIDs)))
-                }
-                .help("Discard this draft and write a new one from the same speech without these facts.")
-                .accessibilityIdentifier(identifier + "-regenerate-without-facts")
             }
         }
         .padding(16)

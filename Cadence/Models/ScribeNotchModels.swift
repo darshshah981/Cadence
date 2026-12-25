@@ -12,6 +12,8 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     let recordIDs: [UUID]
     let kind: Kind
     let versionID: UUID?
+    let retainedVersionIDs: [UUID]
+    var retainedVersionCount: Int { retainedVersionIDs.count }
     let factReviewReasons: [Int: ScribeSpokenCorrections.FactReviewReason]
     var tentativeFactIndices: Set<Int> { Set(factReviewReasons.keys) }
 
@@ -19,10 +21,11 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
         let sourceID: UUID
         let versionID: UUID?
         let recordIDs: Set<UUID>
+        let retainedVersionIDs: [UUID]
     }
 
     func exclusion(_ ids: Set<UUID>) -> Exclusion {
-        .init(sourceID: id, versionID: versionID, recordIDs: ids)
+        .init(sourceID: id, versionID: versionID, recordIDs: ids, retainedVersionIDs: retainedVersionIDs)
     }
 
     func matchingRecordIDs(at index: Int) -> Set<UUID> {
@@ -40,8 +43,9 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     init(
         id: UUID, facts: [String], recordIDs: [UUID] = [], kind: Kind = .session,
         reviewedText: String? = nil, versionID: UUID? = nil, providerAvailable: Bool = true,
-        details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
+        retainedVersionIDs: [UUID] = [], details: [UUID: ComposeSessionMemoryDraftFacts.Detail] = [:]
     ) {
+        self.retainedVersionIDs = retainedVersionIDs
         self.providerAvailable = providerAvailable
         self.details = details
         self.versionID = versionID

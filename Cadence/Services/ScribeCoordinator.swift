@@ -237,7 +237,8 @@ final class ScribeCoordinator {
             id: reviewedResult.requestID, facts: texts,
             recordIDs: (session?.recordIDs ?? []) + (saved?.recordIDs ?? []),
             kind: kind, reviewedText: reviewedResult.text, versionID: draftRevisionSession?.currentVersion.id,
-            providerAvailable: activeProviderAction != nil,
+            providerAvailable: activeProviderAction != nil && !insertionOutcomeUncertain,
+            retainedVersionIDs: draftRevisionSession?.versions.map(\.id) ?? [],
             details: (session?.details ?? [:]).merging(saved?.details ?? [:]) { first, _ in first }
         )
     }
@@ -1724,7 +1725,9 @@ final class ScribeCoordinator {
 
     @discardableResult
     func regenerateExcludingFacts(_ selection: ScribeSessionFactsReviewSource.Exclusion) async -> Bool {
-        guard let version = selection.versionID, draftRevisionSession?.currentVersion.id == version else { return false }
+        guard let version = selection.versionID, let session = draftRevisionSession,
+              session.currentVersion.id == version,
+              session.versions.map(\.id) == selection.retainedVersionIDs else { return false }
         return await regenerateExcludingSessionFacts(sourceID: selection.sourceID, recordIDs: selection.recordIDs)
     }
 
