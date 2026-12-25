@@ -78,6 +78,20 @@ for canary in "${CANARIES[@]}"; do
   fi
 done
 
+# Xcode stores diagnostic string tables inside Zstandard frames. Raw-byte
+# searches miss their contents. Decode to a stream and fail on decoder errors.
+if python3 -B "$(dirname "$0")/scan_compressed_evidence.py" "${#CANARIES[@]}" "${CANARIES[@]}" "$@"; then
+  :
+else
+  compressed_status=$?
+  if [[ "$compressed_status" -eq 1 ]]; then
+    failed=1
+    matched_count=$((matched_count + 1))
+  else
+    scan_error=1
+  fi
+fi
+
 if [[ "$failed" -ne 0 ]]; then
   echo "Privacy canary scan FAILED ($matched_count match(es)). Evidence bundle is invalid." >&2
   exit 1

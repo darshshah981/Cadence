@@ -1,6 +1,8 @@
 """The privacy evidence gate must inspect every requested artifact."""
 
+import gzip
 import os
+import shutil
 from pathlib import Path
 import subprocess
 import tempfile
@@ -50,6 +52,58 @@ class VerifyScribePrivacyCanariesTests(unittest.TestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("FAILED", result.stderr)
         self.assertNotIn(CANARY, result.stderr)
+
+    def test_activity_log_marker_spanning_read_boundary_is_detected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "action.xcactivitylog"
+            artifact.write_bytes(gzip.compress(b"Z" * (512 * 1024 - 4) + CANARY.encode()))
+            self.assertNotIn(CANARY.encode(), artifact.read_bytes())
+            result = self.run_scan(artifact)
+        self.assertEqual(result.returncode, 1)
+        self.assertNotIn(CANARY, result.stderr + result.stdout)
+
+    def test_incomplete_compressed_results_fail_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            artifact = Path(directory) / "data.0~private"
+            for invalid in (gzip.compress(b"safe")[:-5], b"\x28\xb5\x2f\xfd\x01"):
+                artifact.write_bytes(invalid)
+                result = self.run_scan(artifact)
+                self.assertEqual(result.returncode, 2, result.stderr)
+                self.assertNotIn(str(artifact), result.stderr)
+                self.assertNotIn("passed", result.stdout)
+
+    @unittest.skipUnless(shutil.which("zstd"), "Zstandard tool unavailable")
+    def test_compressed_diagnostic_table_and_independent_members(self):
+        def encoded(data):
+            return subprocess.check_output(["zstd", "-q", "-c"], input=data)
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "example.xcresult" / "Data"
+            root.mkdir(parents=True)
+            mark = CANARY.encode()
+            # No file contains the complete marker. Order must be irrelevant.
+            (root / "data.0~a").write_bytes(encoded(mark[:10]))
+            (root / "data.0~b").write_bytes(encoded(mark[10:]))
+            self.assertEqual(self.run_scan(root).returncode, 0)
+            table = root / "data.0~c"
+            table.write_bytes(encoded((b"\x00" + mark + b"\x00") * 500))
+            result = self.run_scan(root)
+            self.assertEqual(result.returncode, 1)
+            self.assertNotIn(str(table), result.stderr)
+            self.assertNotIn(CANARY, result.stderr + result.stdout)
+
+    @unittest.skipUnless(shutil.which("zstd"), "Zstandard tool unavailable")
+    def test_decoder_failure_cannot_be_reported_as_a_pass(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            artifact = root / "data.0~a"
+            artifact.write_bytes(subprocess.check_output(["zstd", "-q", "-c"], input=b"safe"))
+            shim = root / "zstd"
+            shim.write_text("#!/bin/sh\nexit 4\n")
+            shim.chmod(0o755)
+            result = self.run_scan(artifact, env={"PATH": f"{root}:{os.environ['PATH']}"})
+        self.assertEqual(result.returncode, 2)
+        self.assertNotIn("passed", result.stdout)
 
     def test_explicit_symlink_cannot_hide_artifact_contents(self):
         with tempfile.TemporaryDirectory() as directory:

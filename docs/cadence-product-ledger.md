@@ -659,3 +659,9 @@ The signed walkthrough now crosses three app processes. The independent runner c
 **008.** The dependency could re-open the same vocabulary and fall back to a network request after the app had validated its first read.
 
 Use one local tokenizer and reject revisions that change during parsing. [Offline observations](cadence-verification.md#item-008) include all four vocabularies, damaged assets, switching, explicit cancellation and repeated preparation.
+
+## Review 98
+
+**135, 159.** Raw scans missed synthetic credentials embedded in compressed Xcode diagnostic tables. That interface bundle was rejected and quarantined.
+
+Stream compressed evidence through the gate, feed provider markers over a pipe and re-run the signed interface suite separately. [Verification](cadence-verification.md#item-135) covers 24 signed cases, scanner controls and the cumulative evidence inventory. Neutrality checks separately cover 160 host-field combinations, with actual missing apps still open.

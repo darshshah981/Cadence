@@ -60,7 +60,8 @@ def main():
             with (binary.parent / "lifecycle.log").open("x") as log:
                 subprocess.run(["/usr/bin/sandbox-exec", "-p", profile, str(binary), "lifecycle", str(binary.parent)],
                                env={**os.environ, "CADENCE_FIXTURE_PORT": str(fixture.server_port), "NSUnbufferedIO": "YES"},
-                               check=True, timeout=60, stdin=subprocess.DEVNULL, stdout=log)
+                               check=True, timeout=60, stdout=log,
+                               input=b"SCRIBE_KEY_CANARY_SK_91D0\nSCRIBE_MODEL_CANARY_0E27\n")
         finally:
             fixture.shutdown()
     expected = ["/catalog", "/validation"] * 5 + ["/routerCatalog", "/routerEligibility", "/routerValidation"]

@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**169 of 254 checked. 85 remain open.** Of the original 169, 84 now have direct evidence for the stated criterion.
+**170 of 254 checked. 84 remain open.** Of the original 169, 85 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 23 | 19 | 0 | **42** |
-| Evidence, review and release | 3 | 19 | 21 | **43** |
-| **Total** | 26 | 38 | 21 | **85** |
+| Evidence, review and release | 2 | 19 | 21 | **42** |
+| **Total** | 25 | 38 | 21 | **84** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -253,6 +253,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **120** — [Three signed app launches and the 100-dictation journey](../../cadence-verification.md#item-120) covered skip, resume, permission recovery and obsolete controls.
 
 - **008** — [Offline speech evidence](../../cadence-verification.md#item-008) covers file replacement, switching, preparation timing and one intercepted install request through cancellation.
+
+- **135, 159** — [Evidence scan and neutral hosts](../../cadence-verification.md#item-135) records the quarantined Xcode bundle, the clean replacement and the separate real-app coverage still needed.
 
 ## Astra handoff
 
@@ -601,7 +603,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-132"></a>**[132 · Verified](../../cadence-verification.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
 - [ ] <a name="task-133"></a>**[133 · Partially implemented](../../cadence-source-audit.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
 - [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
-- [ ] <a name="task-135"></a>**[135 · Implemented but unverified](../../cadence-source-audit.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
+- [x] <a name="task-135"></a>**[135 · Verified](../../cadence-verification.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
 - [ ] <a name="task-136"></a>**[136 · Implemented but unverified](../../cadence-source-audit.md#item-136)** · product — Verify permissions after reboot, denial, revocation and OS changes. Reject secure fields and unsupported targets without exposing speech.
 - [ ] <a name="task-137"></a>**[137 · Partially implemented](../../cadence-source-audit.md#item-137)** · evidence — Rehearse feature rollback, restoring the prior build and preserving user data. Document any incompatible storage version before enabling it.
 

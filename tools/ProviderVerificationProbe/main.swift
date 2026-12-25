@@ -108,7 +108,9 @@ private actor InterceptedWire: ScribeHTTPTransporting {
     private(set) var phases = [String]()
     private let timings: Timings
     private let port: UInt16
-    init(_ timings: Timings, _ port: UInt16) {
+    private let key: String
+    init(_ timings: Timings, _ port: UInt16, key: String) {
+        self.key = key
         self.timings = timings
         self.port = port
     }
@@ -120,7 +122,7 @@ private actor InterceptedWire: ScribeHTTPTransporting {
     func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse {
         attempted += 1
         guard let url = request.url, url.scheme == "https",
-              request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer SCRIBE_KEY_CANARY_SK_91D0") == true,
+              request.value(forHTTPHeaderField: "Authorization")?.hasPrefix("Bearer " + key) == true,
               deadline > .zero else { invalid = true; throw Failure.unexpectedWire }
         let result: String
         switch (url.absoluteString, request.httpMethod) {
@@ -186,7 +188,6 @@ private actor InterceptedWire: ScribeHTTPTransporting {
 @main
 @MainActor
 private struct ProviderProbe {
-    private static let key = "SCRIBE_KEY_CANARY_SK_91D0"
     private static var stage = "setup"
 
     static func main() async {
@@ -237,7 +238,12 @@ private struct ProviderProbe {
         guard let raw = ProcessInfo.processInfo.environment["CADENCE_FIXTURE_PORT"],
               let port = UInt16(raw), port >= 1024 else { throw Failure.arguments }
         let library = ObservedLibrary(ScribeProviderLibraryStore(defaults: defaults), items.timings)
-        let transport = InterceptedWire(items.timings, port)
+        // The runner supplies these synthetic markers over a private pipe.
+        // Literal secrets in a binary can enter Xcode's diagnostic string tables.
+        guard let key = readLine(), key.hasPrefix("SCRIBE_KEY_CANARY_"),
+              let modelQuery = readLine(), modelQuery.hasPrefix("SCRIBE_MODEL_CANARY_"),
+              readLine() == nil else { throw Failure.arguments }
+        let transport = InterceptedWire(items.timings, port, key: key)
         let vault = KeychainScribeCredentialVault(executor: ScribeSecurityItemExecutor(backend: items))
         let runtime = ScribeProviderRuntime(
             libraryStore: library, legacyStore: ScribeProviderConfigurationStore(defaults: defaults),
@@ -283,7 +289,7 @@ private struct ProviderProbe {
         try await runtime.controller.reconcileAtStartup()
         for kind in [ScribeProviderKind.deepSeek, .advanced, .openRouter, .openAIDirect] {
             await runtime.switchSetupProvider(to: kind)
-            runtime.setupSession.setModelSearchQuery("SCRIBE_MODEL_CANARY_0E27")
+            runtime.setupSession.setModelSearchQuery(modelQuery)
             await runtime.dismissSetup()
         }
         guard await transport.count == 0 else { throw Failure.consent }
