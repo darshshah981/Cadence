@@ -5242,19 +5242,28 @@ final class AppModel: ObservableObject {
     }
 
     private func commitScribeCopy(
-        _ text: String, historyDraft: ComposeHistoryDraft?, authorized: @MainActor () -> Bool,
-        onCopied: (() -> Void)? = nil
+        _ text: String, historyDraft: ComposeHistoryDraft?, unsentOnly: Bool = false,
+        authorized: @MainActor () -> Bool, onCopied: (() -> Void)? = nil
     ) {
+        let revision = scribeCoordinator.presentationRevision
         let board = SystemTextPasteboardWriter()
         let outcome = board.replaceContents(with: text, ifUnchangedSince: board.changeCount, authorized: authorized)
         guard outcome == .copied else {
+            guard revision == scribeCoordinator.presentationRevision else { return }
             let message = outcome == .ownershipChanged ? "Copy stopped. Check the draft and clipboard." : "Couldn't copy — try again"
-            scribeNotchWindowController.showCopyFeedback(message)
+            scribeNotchWindowController.showReviewFeedback(message)
             return
         }
         onCopied?()
         if let historyDraft { appendComposeDraftToHistory(historyDraft) }
-        scribeNotchWindowController.showCopyFeedback("Copied to clipboard")
+        guard revision == scribeCoordinator.presentationRevision else { return }
+        if unsentOnly {
+            scribeNotchWindowController.showReviewFeedback("Unsent text copied. Check the editor before pasting.")
+        } else if scribeCoordinator.insertionOutcomeUncertain {
+            scribeNotchWindowController.showReviewFeedback("Full text copied. Check for duplicates before pasting.")
+        } else {
+            scribeNotchWindowController.showCopyFeedback("Copied to clipboard")
+        }
     }
 
     private var scribeFailureMessage: String? {
@@ -5693,7 +5702,7 @@ final class AppModel: ObservableObject {
         viewModel.onInsertUnpolished = { [weak self] in self?.insertUnpolishedScribeResult() }
         viewModel.onCopyUnsent = { [weak self] id in
             guard let self, let text = self.scribeCoordinator.unsentTextForCopy(id: id) else { return }
-            self.commitScribeCopy(text, historyDraft: nil, authorized: {
+            self.commitScribeCopy(text, historyDraft: nil, unsentOnly: true, authorized: {
                 self.scribeCoordinator.unsentTextForCopy(id: id)?.utf8.elementsEqual(text.utf8) == true
             })
         }
@@ -5728,7 +5737,7 @@ final class AppModel: ObservableObject {
                   let candidate = self.scribeCoordinator.screenContextReviewCandidate,
                   self.featureFlags.composeContextEnabled else { return }
             if !self.scribeScreenDraftReviewController.begin(candidate) {
-                self.scribeNotchWindowController.showCopyFeedback("Screen context is unavailable")
+                self.scribeNotchWindowController.showReviewFeedback("Screen context is unavailable")
             }
         }
         notchViewModel.onApproveScreenReading = { [weak self] phaseID in
@@ -5738,7 +5747,7 @@ final class AppModel: ObservableObject {
             guard self.scribeScreenDraftReviewController.phaseID == phaseID else { return }
             guard granted else {
                 self.scribeScreenDraftReviewController.cancel()
-                self.scribeNotchWindowController.showCopyFeedback("Screen Recording access is needed")
+                self.scribeNotchWindowController.showReviewFeedback("Screen Recording access is needed")
                 return
             }
             self.scribeScreenDraftReviewController.approveLocalReading()
@@ -5831,7 +5840,7 @@ final class AppModel: ObservableObject {
                self.focusedApplicationMonitor.activateValidatedExternal(original) {
                 self.cancelScribe(dismissImmediately: true)
             } else {
-                self.scribeNotchWindowController.showCopyFeedback(
+                self.scribeNotchWindowController.showReviewFeedback(
                     "Open the app where you want to write, place the cursor, and try again."
                 )
             }

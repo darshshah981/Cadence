@@ -159,3 +159,9 @@ Resolved in source. The poster now records the attempted UTF-16 count before yie
 **038, 051, 062, 077, 108, 123.** Carbon reused command IDs for each Compose review. A queued key could resolve against a later registration, and the deferred callback looked up the latest handler. The controller checked command availability but two drafts can both permit Copy, Insert or Discard.
 
 Resolved in source. Each successful registration maps a distinct process-lifetime ID to one command. Stopping invalidates that map before unregistering the keys. The controller retires keyboard callbacks before changing reviews and checks a session ID for local failure actions and global shortcuts. Physical keyboard delivery, rapid review changes, overlap with other shortcuts and focus still need independent observation.
+
+## Fifteenth review
+
+**038, 062, 067, 072, 108, 123.** A failed clipboard write, a permission warning and a failed return to the target app used the same outside-click dismissal as a successful full copy. Checking the editor after copying only a suffix could also discard the complete draft. Queued outside clicks could survive monitor removal.
+
+Resolved in source. Only an ordinary successful copy starts outside-click dismissal. Failures, permission guidance, unsent copies and full copies after uncertain delivery preserve the review. The latter two distinguish which text was copied. A new monitor retires the previous session and queued clicks check its identity. Guidance uses an information icon and a longer display time. Inspect timing, dismissal, VoiceOver and actual clipboard ownership independently.

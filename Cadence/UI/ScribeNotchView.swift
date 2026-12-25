@@ -65,6 +65,7 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var statusText = "Transcribing"
     @Published private(set) var hasHardwareNotch = true
     @Published private(set) var topGap: CGFloat = 0
+    @Published private(set) var feedbackNeedsReview = false
     @Published private(set) var feedbackMessage = ""
     @Published private(set) var feedbackOpacity = 0.0
     @Published private(set) var completedSourceTypeOn = false
@@ -387,7 +388,7 @@ final class ScribeNotchViewModel: ObservableObject {
         transitionTask?.cancel()
         transitionTask = nil
         if next.content == .hidden { updateEditableDraft(nil) }
-        if next.pill == .listening {
+        if next.pill == .listening || !feedbackMessage.isEmpty {
             feedbackTask?.cancel()
             feedbackTask = nil
             feedbackMessage = ""
@@ -480,14 +481,15 @@ final class ScribeNotchViewModel: ObservableObject {
         isInspectingFacts = false
     }
 
-    func showFeedback(_ message: String) {
+    func showFeedback(_ message: String, needsReview: Bool = false) {
         feedbackTask?.cancel()
+        feedbackNeedsReview = needsReview
         feedbackMessage = message
         withAnimation(reducedMotion ? nil : ScribeNotchMotion.feedback) {
             feedbackOpacity = 1
         }
         feedbackTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(1_100))
+            try? await Task.sleep(for: .milliseconds(needsReview ? 3_000 : 1_100))
             guard let self, !Task.isCancelled else { return }
             withAnimation(self.reducedMotion ? nil : ScribeNotchMotion.feedback) {
                 self.feedbackOpacity = 0
@@ -896,9 +898,10 @@ struct ScribeNotchView: View {
     private var feedback: some View {
         if !model.feedbackMessage.isEmpty {
             HStack(spacing: 6) {
-                Image(systemName: "checkmark")
+                Image(systemName: model.feedbackNeedsReview ? "info.circle" : "checkmark")
                     .font(.system(size: 9, weight: .bold))
-                    .foregroundStyle(FlowTheme.success)
+                    .foregroundStyle(model.feedbackNeedsReview ? FlowTheme.textPrimary : FlowTheme.success)
+                    .accessibilityHidden(true)
                 Text(model.feedbackMessage)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)

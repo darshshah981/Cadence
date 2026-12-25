@@ -278,6 +278,7 @@ final class ScribeNotchWindowController {
     private var panel: NSPanel?
     private var screenChangeObserver: NSObjectProtocol?
     private var dismissalTask: Task<Void, Never>?
+    private var outsideClickSession: UUID?
     private var keyboardSession: UUID?
     private var failureKeyboardMonitor: Any?
     private let outsideClickMonitor: ScribeOutsideClickMonitoring
@@ -398,15 +399,24 @@ final class ScribeNotchWindowController {
     }
 
     func showCopyFeedback(_ message: String) {
+        showFeedback(message, dismissOnOutsideClick: true)
+    }
+
+    func showReviewFeedback(_ message: String) {
+        showFeedback(message, dismissOnOutsideClick: false)
+    }
+
+    private func showFeedback(_ message: String, dismissOnOutsideClick: Bool) {
         dismissalTask?.cancel()
+        stopOutsideClickDismissalMonitoring()
         let panel = makePanelIfNeeded()
         position(panel)
         panel.ignoresMouseEvents = !viewModel.allowsInteraction
         panel.orderFrontRegardless()
-        viewModel.showFeedback(message)
-        startOutsideClickDismissalMonitoring()
+        viewModel.showFeedback(message, needsReview: !dismissOnOutsideClick)
+        if dismissOnOutsideClick { startOutsideClickDismissalMonitoring() }
         dismissalTask = Task { @MainActor [weak self] in
-            try? await Task.sleep(for: .milliseconds(1_300))
+            try? await Task.sleep(for: .milliseconds(dismissOnOutsideClick ? 1_300 : 3_200))
             guard let self, !Task.isCancelled else { return }
             guard self.viewModel.presentation.content == .hidden else {
                 self.panel?.ignoresMouseEvents = !self.viewModel.allowsInteraction
@@ -481,8 +491,11 @@ final class ScribeNotchWindowController {
     }
 
     private func startOutsideClickDismissalMonitoring() {
+        let session = UUID()
+        outsideClickSession = session
         outsideClickMonitor.start { [weak self] clickLocation in
-            self?.dismissCopiedReviewIfOutside(clickLocation)
+            guard let self, self.outsideClickSession == session else { return }
+            self.dismissCopiedReviewIfOutside(clickLocation)
         }
     }
 
@@ -498,6 +511,7 @@ final class ScribeNotchWindowController {
     }
 
     private func stopOutsideClickDismissalMonitoring() {
+        outsideClickSession = nil
         outsideClickMonitor.stop()
     }
 
