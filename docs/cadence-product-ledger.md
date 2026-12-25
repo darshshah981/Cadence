@@ -341,3 +341,9 @@ Retained the tone cue on the first request and repair without resending the disc
 **021, 023, 025, 060, 062, 069, 106, 108.** Some synthetic memory proposals expired in 2023. Some test readers used the real computer’s Accessibility permissions, and the older fixtures expected Undo to delete the redo version or permit typing without a field owner.
 
 Scoped fake OCR receipts to the authorized invocation. Tests now exercise live proposal lifetimes, enforce the earlier recovery deadline, check the exact restored facts and version history, and refuse delivery when only a process is known. The four affected suites passed in the hosted Debug run. The separate keyboard activation failure remains open.
+
+## Review 45
+
+**068, 071, 123.** The Xcode test host was inactive. Its nonactivating recovery panel could not request local keyboard events. Repeating activation alone failed. The clipboard test could overwrite a newer copy on teardown.
+
+Activated only the test process through its own Accessibility element, required a normal key window before transferring focus, and ran all seven keyboard cases without an external helper. Both the active and inactive window assertions passed. The UI clipboard check now compares the three exact copies, protects intervening clipboard changes and refuses to replace an item it cannot restore. XCTest UI automation timed out before the interface suite started. The clipboard case remains unverified.

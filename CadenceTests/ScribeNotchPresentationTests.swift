@@ -744,12 +744,25 @@ struct ScribeNotchKeyboardInteractionTests {
         // The hosted test app can be inactive. WindowServer must acknowledge
         // activation/focus before synthetic local key events are meaningful.
         // This simulates explicit user focus, not recovery auto-activation.
-        application.activate(ignoringOtherApps: true)
-        let activationDeadline = ContinuousClock.now + .seconds(1)
+        // A nonactivating recovery panel cannot bring the test host forward.
+        // Establish ordinary window focus before transferring it to the panel.
+        otherWindow.makeKeyAndOrderFront(nil)
+        application.activate()
+        if !application.isActive {
+            // Xcode can launch a hosted bundle without a foreground event.
+            // Request focus only for this process, never for another editor.
+            _ = AXUIElementSetAttributeValue(
+                AXUIElementCreateApplication(ProcessInfo.processInfo.processIdentifier),
+                kAXFrontmostAttribute as CFString, kCFBooleanTrue
+            )
+        }
+        let activationDeadline = ContinuousClock.now + .seconds(4)
         while !application.isActive && ContinuousClock.now < activationDeadline {
             try await Task.sleep(for: .milliseconds(10))
         }
         try #require(application.isActive)
+        await waitForKeyWindow(otherWindow)
+        try #require(otherWindow.isKeyWindow)
         panel.makeKeyAndOrderFront(nil)
         await waitForKeyWindow(panel)
         try #require(panel.isKeyWindow)

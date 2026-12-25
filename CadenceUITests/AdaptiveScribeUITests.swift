@@ -420,17 +420,40 @@ final class AdaptiveScribeUITests: XCTestCase {
     @MainActor
     func testHistoryCopyConfirmsWithoutOpeningComposeAndDetailAlsoConfirms() throws {
         let pasteboard = NSPasteboard.general
-        let savedItems = (pasteboard.pasteboardItems ?? []).map { item in
-            item.types.compactMap { type in item.data(forType: type).map { (type, $0) } }
+        let originalRevision = pasteboard.changeCount
+        let savedItems = try (pasteboard.pasteboardItems ?? []).map { item in
+            let saved = NSPasteboardItem()
+            for type in item.types {
+                guard let bytes = item.data(forType: type), saved.setData(bytes, forType: type) else {
+                    throw XCTSkip("Clipboard includes a representation that cannot be restored.")
+                }
+            }
+            return saved
+        }
+        var ownedRevision = originalRevision
+        let latest = "The composed fixture result."
+        let earlier = "An earlier composed fixture result."
+        func requireUnchangedClipboard() throws {
+            guard pasteboard.changeCount == ownedRevision else {
+                throw XCTSkip("Another app changed the clipboard during the fixture.")
+            }
+        }
+        func verifyCopy(_ expected: String) throws {
+            let revision = pasteboard.changeCount
+            guard revision != ownedRevision, pasteboard.string(forType: .string) == expected,
+                  pasteboard.changeCount == revision else {
+                // Keep arbitrary clipboard data out of XCTest diagnostics.
+                XCTFail("Fixture copy did not publish the expected text.")
+                throw NSError(domain: "CadenceFixtureCopy", code: 1)
+            }
+            ownedRevision = revision
         }
         defer {
-            pasteboard.clearContents()
-            let items = savedItems.map { values in
-                let item = NSPasteboardItem()
-                for (type, data) in values { item.setData(data, forType: type) }
-                return item
+            // An unrelated copy made while the fixture was open belongs to its author.
+            if ownedRevision != originalRevision, pasteboard.changeCount == ownedRevision {
+                pasteboard.clearContents()
+                if !savedItems.isEmpty { XCTAssertTrue(pasteboard.writeObjects(savedItems)) }
             }
-            if !items.isEmpty { pasteboard.writeObjects(items) }
         }
         let app = XCUIApplication()
         app.launchArguments = ["--scribe-fixture", "history"]
@@ -441,21 +464,27 @@ final class AdaptiveScribeUITests: XCTestCase {
 
         let latestCopy = app.buttons["speech-latest-copy-button"]
         XCTAssertTrue(latestCopy.waitForExistence(timeout: 3))
+        try requireUnchangedClipboard()
         latestCopy.click()
+        try verifyCopy(latest)
         XCTAssertEqual(latestCopy.label, "Copied")
         XCTAssertFalse(app.descendants(matching: .any)["compose-history-detail"].exists)
 
         let earlierID = "692A27CF-7AE0-4867-9CCA-7BF9790508CC"
         let earlierCopy = app.buttons["speech-history-copy-" + earlierID]
         XCTAssertTrue(earlierCopy.exists)
+        try requireUnchangedClipboard()
         earlierCopy.click()
+        try verifyCopy(earlier)
         XCTAssertEqual(earlierCopy.label, "Copied")
         XCTAssertFalse(app.descendants(matching: .any)["compose-history-detail"].exists)
 
         app.buttons["speech-history-open-" + earlierID].click()
         XCTAssertTrue(app.descendants(matching: .any)["compose-history-detail"].waitForExistence(timeout: 3))
         let detailCopy = app.buttons["compose-history-copy-button"]
+        try requireUnchangedClipboard()
         detailCopy.click()
+        try verifyCopy(earlier)
         XCTAssertEqual(detailCopy.label, "Copied")
     }
 
