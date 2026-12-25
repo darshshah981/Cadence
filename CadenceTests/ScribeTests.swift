@@ -374,6 +374,28 @@ struct ScribeTests {
     }
 
     @Test
+    func codingClaimsKeepTheirWholeQuotationAndObject() throws {
+        let report = "“In the morning I fixed the cache. Later, I pushed the change.”"
+        let speech = "Ask Codex to review this status report: " + report
+        let draft = "Review this status report: " + report
+        #expect(try ScribeRequestPolicy.validateOutput(
+            draft, requiredLiterals: [], spokenRequest: speech
+        ) == draft)
+        for (source, output) in [
+            (speech, "I pushed the change."),
+            (speech, "In the morning I fixed the cache."),
+            ("Ask Codex to review whether I fixed the cache and I updated the index.", "I updated the index."),
+            ("Ask Codex to check this note: I fixed the cache.", "I fixed the cache. I also fixed the index."),
+            ("Ask Codex to check this note: I fixed the cache.", "I fixed the cache. We just released it."),
+            ("Ask Codex to review this note: I fixed Cafe\u{301}.swift.", "I fixed Café.swift.")
+        ] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try ScribeRequestPolicy.validateOutput(output, requiredLiterals: [], spokenRequest: source)
+            }
+        }
+    }
+
+    @Test
     func codingDraftCannotClaimAnUnperformedAction() throws {
         let request = "Ask Codex to investigate the crash without changing code."
         for result in [

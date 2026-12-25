@@ -642,7 +642,8 @@ enum ScribeRequestPolicy {
         _ output: String,
         requiredLiterals: [ScribeExactLiteral],
         spokenRequest: String,
-        literalMutationAuthorization: String? = nil
+        literalMutationAuthorization: String? = nil,
+        reviewingCodingTask: Bool = false
     ) throws -> String {
         var normalized = try ScribeOutputPolicy.normalizedOutput(output)
         // Short updates do not ask for a fill-in signature. Only remove an
@@ -665,7 +666,9 @@ enum ScribeRequestPolicy {
         guard !isLeakedLiteralMetadata(normalized, literals: requiredLiterals, spokenRequest: spokenRequest) else {
             throw ScribeProviderError.invalidResult
         }
-        guard !isUnrequestedCodingCompletionClaim(normalized, spokenRequest: spokenRequest) else {
+        guard !isUnrequestedCodingCompletionClaim(
+            normalized, spokenRequest: spokenRequest, reviewingCodingTask: reviewingCodingTask
+        ) else {
             throw ScribeProviderError.invalidResult
         }
         guard !isUnrequestedProviderRefusal(normalized, spokenRequest: spokenRequest) else {
@@ -740,62 +743,91 @@ enum ScribeRequestPolicy {
         return normalized
     }
 
-    /// A request to a coding agent is a draft, not an action Cadence has taken.
-    /// Reject a first-person completion claim that the speaker did not make.
-    /// This stays narrow so an explicitly dictated status report can retain
-    /// its own words, and other kinds of recipient content are unaffected.
-    private static func isUnrequestedCodingCompletionClaim(
-        _ output: String, spokenRequest: String
-    ) -> Bool {
-        guard isExplicitCodingRequest(spokenRequest) ||
-                spokenRequest.range(of: codingDelegationPattern, options: [.regularExpression, .caseInsensitive]) != nil
-        else { return false }
+    static func isCodingDelegation(_ speech: String) -> Bool {
+        isExplicitCodingRequest(speech) ||
+            speech.range(of: codingDelegationPattern, options: [.regularExpression, .caseInsensitive]) != nil
+    }
 
-        // A valid opening instruction must not conceal a later invented
-        // status report. Match whole first-person claims, including when a
-        // writer repeats a claim once for each item in a list.
-        func claims(in text: String) -> [String] {
+    private struct CodingClaim: Hashable {
+        enum Frame: Hashable { case asserted, conditional, prohibited }
+        enum Quotation: Hashable { case outside, complete, unfinished }
+        let speakerIsTeam: Bool
+        let frame: Frame
+        let quotation: Quotation
+        let action: Data
+    }
+
+    private static func isUnrequestedCodingCompletionClaim(
+        _ output: String, spokenRequest: String, reviewingCodingTask: Bool
+    ) -> Bool {
+        guard reviewingCodingTask || isCodingDelegation(spokenRequest) else { return false }
+
+        func claims(in text: String) -> [CodingClaim] {
             let source = text as NSString
             let matches = codingCompletionClaims.matches(in: text, range: NSRange(location: 0, length: source.length))
-            var previousFrame: String?
+            guard !matches.isEmpty else { return [] }
+            let quotes = ScribeQuotedText.spans(in: text)
+            var quoteIndex = 0
+            var previousFrame: CodingClaim.Frame?
+            var previousQuote: NSRange?
+            func prefix(before offset: Int) -> String {
+                let length = min(128, offset)
+                return source.substring(with: NSRange(location: offset - length, length: length))
+            }
             return matches.enumerated().map { index, match in
+                let location = match.range.location
+                while quoteIndex < quotes.count, NSMaxRange(quotes[quoteIndex].range) <= location {
+                    quoteIndex += 1
+                }
+                let quote = quoteIndex < quotes.count && NSLocationInRange(location, quotes[quoteIndex].range)
+                    ? quotes[quoteIndex] : nil
                 let start = match.range(at: 1).location
-                let end = index + 1 < matches.count ? matches[index + 1].range.location : source.length
-                let clause = source.substring(with: NSRange(location: start, length: end - start))
-                // Keep file extensions, paths and flags. A verb alone cannot
-                // authorize a different object or a second completed action.
-                let boundary = clause.range(of: #"[.!?;](?=\s|$)|[\r\n]"#, options: .regularExpression)
-                let body = clause[..<(boundary?.lowerBound ?? clause.endIndex)]
-                    .trimmingCharacters(in: CharacterSet(charactersIn: " .,!?;\\\"”’\n\t"))
-                let prefix = source.substring(with: NSRange(location: max(0, match.range.location - 64),
-                                                            length: min(64, match.range.location)))
-                let subject = source.substring(with: match.range).lowercased().hasPrefix("we") ? "we" : "i"
-                let condition = prefix.range(of: #"(?i)\b(?:if|unless|whether|suppose|assuming|imagine|provided|in case)\h+(?:you\h+think\h+)?$"#,
-                                             options: .regularExpression) != nil
-                let quote = prefix.range(of: #"["'“‘\x60]\h*$"#, options: .regularExpression) != nil
-                let prohibited = prefix.range(
-                    of: #"(?i)\b(?:do\h+not|don['’]t|never|avoid)\h+(?:say(?:ing)?|claim(?:ing)?|report(?:ing)?|writ(?:e|ing)|imply(?:ing)?)\h+(?:that\h+)?["'“‘\x60]?\h*$"#,
-                    options: .regularExpression
-                ) != nil
-                var frame = prohibited ? "prohibited" : (condition ? "conditional" : (quote ? "quoted" : "asserted"))
-                if index > 0, frame == "asserted", let previousFrame, previousFrame != "asserted" {
+                let next = index + 1 < matches.count ? matches[index + 1].range.location : source.length
+                let end = min(next, quote?.contentEnd ?? source.length)
+                let clause = source.substring(with: NSRange(location: start, length: max(0, end - start)))
+                // Keep periods in file names. Whitespace between words may
+                // change, but a repeated verb cannot authorize a new object.
+                let boundary = clause.range(of: #"[.!?;](?=\s|$)|[\r\n。！？]"#, options: .regularExpression)
+                var body = String(clause[..<(boundary?.lowerBound ?? clause.endIndex)])
+                if boundary == nil, end == next, index + 1 < matches.count {
+                    body = body.replacingOccurrences(of: #"(?i)(?:,\h*|\h+)(?:and|or|nor)\h+$"#,
+                                                     with: "", options: .regularExpression)
+                }
+                body = body.trimmingCharacters(in: CharacterSet(charactersIn: " .,!?;\\\"”’\n\t"))
+                let leads = [prefix(before: location)] + (quote.map { [prefix(before: $0.range.location)] } ?? [])
+                let condition = leads.contains { lead in
+                    lead.range(of: #"(?i)\b(?:if|unless|whether|suppose|assuming|imagine|provided|in case)\h+(?:you\h+think\h+)?$"#,
+                               options: .regularExpression) != nil
+                }
+                let prohibited = leads.contains { lead in
+                    lead.range(
+                        of: #"(?i)\b(?:do\h+not|don['’]t|never|avoid)\h+(?:say(?:ing)?|claim(?:ing)?|report(?:ing)?|writ(?:e|ing)|imply(?:ing)?)\h*(?:that\h+)?[:,"'“‘\x60]?\h*$"#,
+                        options: .regularExpression
+                    ) != nil
+                }
+                var frame: CodingClaim.Frame = prohibited ? .prohibited : (condition ? .conditional : .asserted)
+                if index > 0, frame == .asserted, let previousFrame, previousFrame != .asserted,
+                   previousQuote == quote?.range {
                     let priorEnd = NSMaxRange(matches[index - 1].range)
-                    let bridge = source.substring(with: NSRange(location: priorEnd, length: match.range.location - priorEnd))
-                    // Keep coordinated claims inside the same condition,
-                    // quotation or prohibition. Stop at a closed quotation
-                    // or sentence rather than carrying the frame indefinitely.
+                    let bridge = source.substring(with: NSRange(location: priorEnd, length: location - priorEnd))
                     if bridge.range(of: #"(?i)\b(?:and|or|nor)\h+$"#, options: .regularExpression) != nil,
-                       bridge.range(of: #"[.!?;](?=\s|$)|[\r\n"”’\x60]|'(?=\s|$)"#, options: .regularExpression) == nil {
+                       bridge.range(of: #"[.!?;](?=\s|$)|[\r\n。！？]"#, options: .regularExpression) == nil {
                         frame = previousFrame
                     }
                 }
                 previousFrame = frame
-                return subject + "|" + frame + "|" + body.split(whereSeparator: { $0.isWhitespace }).joined(separator: " ")
+                previousQuote = quote?.range
+                let action = body.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                return CodingClaim(
+                    speakerIsTeam: source.substring(with: match.range).lowercased().hasPrefix("we"),
+                    frame: frame, quotation: quote.map { $0.closed ? .complete : .unfinished } ?? .outside,
+                    action: Data(action.utf8)
+                )
             }
         }
         let proposed = claims(in: output)
         guard !proposed.isEmpty else { return false }
-        var remaining = claims(in: spokenRequest).reduce(into: [String: Int]()) { counts, claim in
+        var remaining = claims(in: spokenRequest).reduce(into: [CodingClaim: Int]()) { counts, claim in
             counts[claim, default: 0] += 1
         }
         for claim in proposed {
@@ -1013,7 +1045,7 @@ enum ScribeRequestPolicy {
     private static let codingDelegationPattern =
         #"^\s*(?:please\s+)?draft\s+a\s+(?:short\s+)?request\s+to\s+(?:inspect|investigate|review|check|locate|find|fix|change|update|modify)\b"#
     private static let codingCompletionClaims = try! NSRegularExpression(
-        pattern: #"\b(?:I|we)(?:['’]ve|\s+have|\s+had)?\s+(?:already\s+)?(fixed|changed|modified|updated|investigated|reviewed|checked|located|found|tested|built|committed|pushed|merged|deployed|verified|implemented|deleted|installed|ran)\b"#,
+        pattern: #"\b(?:I|we)(?:['’]ve|\s+have|\s+had)?\s+(?:(?:already|also|just|recently|then|successfully)\s+){0,3}(fixed|changed|modified|updated|investigated|reviewed|checked|located|found|tested|built|committed|pushed|merged|deployed|verified|implemented|deleted|installed|ran|added|removed|resolved|patched|refactored|reverted|released|completed|published)\b"#,
         options: .caseInsensitive
     )
 

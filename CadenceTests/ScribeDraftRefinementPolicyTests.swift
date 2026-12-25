@@ -398,6 +398,14 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func aStyleEditRemembersAnOriginalCodingTaskAfterTheWrapperIsRemoved() {
+        let request = makeRequest(instruction: "Shorter.", draft: "Please inspect the cache and explain the issue.")
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try ScribeDraftRefinementPolicy.validateOutput("I fixed the cache.", for: request, reviewingCodingTask: true)
+        }
+    }
+
+    @Test
     func aCorrectionCannotTurnARequiredApprovalIntoACompletedOne() throws {
         let check = try #require(ScribeSpokenCorrections(
             "Tell Max the pilot might start Tuesday, actually Friday. We still need approval.", protectedValues: []

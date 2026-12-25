@@ -6,6 +6,82 @@ private let scribeRecipientRestrictionLogger = Logger(
     category: "ScribeRecipientRestrictionPolicy"
 )
 
+/// Delimiters are inspected once per message. UTF-16 offsets let callers
+/// compare an entire quoted report with the ranges emitted by Foundation.
+enum ScribeQuotedText {
+    struct Span {
+        let range: NSRange
+        let contentEnd: Int
+        let closed: Bool
+    }
+
+    static func spans(in text: String) -> [Span] {
+        var result = [Span]()
+        var open: (closer: Character, width: Int, start: Int)?
+        var position = text.startIndex
+        var offset = 0
+        var escaped = false
+        while position < text.endIndex {
+            let start = position
+            let character = text[position]
+            position = text.index(after: position)
+            if character == "`" {
+                while position < text.endIndex, text[position] == "`" {
+                    position = text.index(after: position)
+                }
+            }
+            let width = text[start..<position].utf16.count
+            defer { offset += width }
+            if escaped { escaped = false; continue }
+            if character == "\\" { escaped = true; continue }
+            if character == "'" || character == "’" {
+                let before = start > text.startIndex ? text[text.index(before: start)] : nil
+                let after = position < text.endIndex ? text[position] : nil
+                if before?.isLetter == true && after?.isLetter == true { continue }
+                if open == nil && (before?.isLetter == true || before?.isNumber == true) { continue }
+            }
+            if let active = open {
+                guard character == active.closer, width == active.width else { continue }
+                result.append(.init(
+                    range: NSRange(location: active.start, length: offset + width - active.start),
+                    contentEnd: offset, closed: true
+                ))
+                open = nil
+                continue
+            }
+            let closer: Character
+            switch character {
+            case "\"", "'", "`": closer = character
+            case "“": closer = "”"
+            case "‘": closer = "’"
+            case "«": closer = "»"
+            default: continue
+            }
+            open = (closer, width, offset)
+        }
+        if let open {
+            result.append(.init(range: NSRange(location: open.start, length: offset - open.start),
+                                contentEnd: offset, closed: false))
+        }
+        return result
+    }
+
+    static func removingQuotedText(from text: String) -> String {
+        let quotes = spans(in: text)
+        guard !quotes.isEmpty else { return text }
+        var result = ""
+        var position = text.startIndex
+        for quote in quotes {
+            guard let range = Range(quote.range, in: text) else { continue }
+            result.append(contentsOf: text[position..<range.lowerBound])
+            result.append(" ")
+            position = range.upperBound
+        }
+        result.append(contentsOf: text[position...])
+        return result
+    }
+}
+
 /// Detects only clear, standalone recipient action restrictions. It deliberately
 /// does not infer broader intent from unknown wording. Quoted search text and
 /// explicit requests to remove a literal are excluded clause by clause.
@@ -13,9 +89,8 @@ enum ScribeRecipientRestrictionPolicy {
     static func extract(from speech: String) -> [ScribeRecipientRestriction] {
         var found: [ScribeRecipientRestriction] = []
         for clause in clauses(in: speech) {
-            let unquoted = removingQuotedSpans(from: clause)
-            guard !isExplicitLiteralRemoval(unquoted) else { continue }
-            let normalized = normalize(unquoted)
+            guard !isExplicitLiteralRemoval(clause) else { continue }
+            let normalized = normalize(clause)
             for restriction in ScribeRecipientRestriction.allCases where !found.contains(restriction) {
                 if isSourceRestriction(restriction, clause: normalized) {
                     found.append(restriction)
@@ -29,7 +104,8 @@ enum ScribeRecipientRestrictionPolicy {
         output: String,
         requirements: [ScribeRecipientRestriction]
     ) throws {
-        let outputClauses = clauses(in: output).map { normalize(removingQuotedSpans(from: $0)) }
+        guard !requirements.isEmpty else { return }
+        let outputClauses = clauses(in: output).map(normalize)
         for requirement in requirements where !outputClauses.contains(where: { isOutputRestriction(requirement, clause: $0) }) {
             // Do not log text, request contents, or the generated output.
             scribeRecipientRestrictionLogger.debug("Recipient restriction omission detected")
@@ -109,22 +185,9 @@ enum ScribeRecipientRestrictionPolicy {
     private static func clauses(in text: String) -> [String] {
         var result: [String] = []
         var clause = ""
-        var quote: Character?
-        let characters = Array(text)
+        let characters = Array(ScribeQuotedText.removingQuotedText(from: text))
         for (index, character) in characters.enumerated() {
-            if quote != nil {
-                clause.append(character)
-                if character == quote! { quote = nil }
-                continue
-            }
-            if let closer = quoteCloser(
-                for: character,
-                previous: index > 0 ? characters[index - 1] : nil,
-                next: index + 1 < characters.count ? characters[index + 1] : nil
-            ) {
-                quote = closer
-                clause.append(character)
-            } else if isClauseBoundary(character, next: index + 1 < characters.count ? characters[index + 1] : nil) {
+            if isClauseBoundary(character, next: index + 1 < characters.count ? characters[index + 1] : nil) {
                 result.append(clause)
                 clause = ""
             } else {
@@ -133,45 +196,6 @@ enum ScribeRecipientRestrictionPolicy {
         }
         result.append(clause)
         return result
-    }
-
-    private static func removingQuotedSpans(from text: String) -> String {
-        var result = ""
-        var quote: Character?
-        let characters = Array(text)
-        for (index, character) in characters.enumerated() {
-            if quote != nil {
-                if character == quote! { quote = nil }
-                result.append(" ")
-                continue
-            }
-            if let closer = quoteCloser(
-                for: character,
-                previous: index > 0 ? characters[index - 1] : nil,
-                next: index + 1 < characters.count ? characters[index + 1] : nil
-            ) {
-                quote = closer
-                result.append(" ")
-            } else {
-                result.append(character)
-            }
-        }
-        return result
-    }
-
-    private static func quoteCloser(for character: Character, previous: Character?, next: Character?) -> Character? {
-        switch character {
-        case "\"": return "\""
-        case "“": return "”"
-        case "‘": return "’"
-        case "«": return "»"
-        case "`": return "`"
-        case "'":
-            // Apostrophes in contractions such as don't are not quote delimiters.
-            guard !(previous?.isLetter == true && next?.isLetter == true) else { return nil }
-            return "'"
-        default: return nil
-        }
     }
 
     private static func isExplicitLiteralRemoval(_ clause: String) -> Bool {

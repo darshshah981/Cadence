@@ -136,6 +136,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **028, 089, 091–093, 108** — Correction and style review now check pending approval independently of approval already granted. Revisions compare calendar months, compound billing bases and commitment wording. Verify legitimate paraphrases, ambiguous clauses, time zones, negative conditions and mixed-language dates with independent samples.
 
+- **020, 028, 089, 091–093, 108** — Coding claims retain their full quotation, speaker, condition or prohibition and exact action. Refinement checks the original task after removal of the coding-agent request frame. Review embedded quotes, contractions, repeated verbs, changed objects and legitimate status reports for false positives and omissions.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

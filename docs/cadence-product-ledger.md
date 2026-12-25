@@ -219,3 +219,9 @@ At revision acceptance the coordinator derives the original narrow binding from 
 **028, 089, 091–093, 108.** The same digits could pass a style edit after a change of calendar month or the second part of a billing period. A conditional approval could become a completed one, or an ability could become a promise.
 
 Revision review compares numeric dates with their month, compound billing units, approval dependencies and future commitments including contractions. A spoken repair also checks a clear outstanding approval and a named approver. Conditional phrases are masked before checking for grants. Unrelated mixed approvals do not trigger a guessed binding. The new examples are specifications only. Review paraphrases, possible false rejections, multiple approvers and international formats independently.
+
+## Review 25
+
+**020, 028, 089, 091–093, 108.** Only a quote immediately before a first-person verb was recognized. A later sentence in a quoted status report could become the writer’s assertion. A style edit also lost the coding-task guard once the initial writing instruction disappeared.
+
+A shared quotation reader identifies full spans, contractions, escaped marks, code delimiters and unclosed spans. Coding review distinguishes the speaker, quotation, condition or prohibition and the action’s UTF-8 bytes after whitespace normalization. Each supplied claim can justify one matching occurrence. The original task now gates revision output as well. Recipient restriction review removes full quoted ranges before identifying clauses. The source cases include multi-sentence reports, repeated verbs, changed files and follow-up edits. Exercise nested delimiters, legitimate first-person paraphrases and missed actions independently before acceptance.

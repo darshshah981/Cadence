@@ -259,12 +259,14 @@ enum ScribeDraftRefinementPolicy {
 
     static func validateOutput(
         _ output: String, for request: ScribeDraftRefinementRequest, isSlack: Bool = false,
-        tentativeUpdate: ScribeRequestPolicy.TentativeUpdateBinding? = nil
+        tentativeUpdate: ScribeRequestPolicy.TentativeUpdateBinding? = nil,
+        reviewingCodingTask: Bool = false
     ) throws -> String {
         let output = try ScribeRequestPolicy.validateOutput(
             output, requiredLiterals: request.exactLiterals,
             spokenRequest: request.baseDraft + "\n" + request.token.instruction.utterance,
-            literalMutationAuthorization: request.token.instruction.utterance
+            literalMutationAuthorization: request.token.instruction.utterance,
+            reviewingCodingTask: reviewingCodingTask
         )
         let directions = ScribeWritingDirectionParser.parse(request.token.instruction.utterance).request.writingDirections
         try ScribeRequestPolicy.validateBulletShape(output, directions: directions)

@@ -2297,7 +2297,8 @@ final class ScribeCoordinator {
         }
         let validated = try ScribeDraftRefinementPolicy.validateOutput(
             output, for: request, isSlack: activeCapture?.target.bundleIdentifier == "com.tinyspeck.slackmacgap",
-            tentativeUpdate: bindingForReview
+            tentativeUpdate: bindingForReview,
+            reviewingCodingTask: activeRequest.map { ScribeRequestPolicy.isCodingDelegation($0.spokenTranscript) } ?? false
         )
         let session = try draftRevisionStore.completeRevision(request.token, refinedDraft: validated)
         applyRevision(session, literals: request.exactLiterals, binding: binding)
