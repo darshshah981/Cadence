@@ -1110,11 +1110,24 @@ final class AppModel: ObservableObject {
         }
     }
 
-    var isActivelyRecording: Bool {
-        if checkingMicrophone || endingRecordingID != nil || meetingMicrophoneCaptureActive || meetingSystemAudioCaptureActive { return true }
-        if case .listening = scribeState { return true }
-        return state == .listening || meetingCaptureSession?.phase == .recording
+    // One content-free description for the status item and menu. Pending
+    // microphone startup alone must never light the recording indicator.
+    var recordingActivity: String? {
+        if isRecordingEnding { return "Recording ending" }
+        if checkingMicrophone { return "Checking microphone" }
+        if meetingMicrophoneCaptureActive || meetingSystemAudioCaptureActive || meetingCaptureSession?.phase == .recording {
+            return "Recording meeting"
+        }
+        if case .listening = scribeState {
+            if scribeCoordinator.isRefining { return "Recording revision" }
+            if scribeCoordinator.isRecordingMemoryCommand { return "Recording memory command" }
+            if scribeCoordinator.isTranscriptOnly { return "Recording words only" }
+            return "Recording Compose"
+        }
+        return state == .listening ? "Recording dictation" : nil
     }
+
+    var isActivelyRecording: Bool { recordingActivity != nil }
 
     var localRecordingActions: [LocalRecordingMenuAction] {
         guard featureFlags.scribeEnabled else { return [] }

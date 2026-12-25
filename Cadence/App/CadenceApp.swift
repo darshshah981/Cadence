@@ -18,7 +18,7 @@ struct CadenceApp: App {
         MenuBarExtra {
             CadenceMenuBarMenu(appModel: appModel)
         } label: {
-            CadenceMenuBarIcon(isRecording: appModel.isActivelyRecording)
+            CadenceMenuBarIcon(activity: appModel.recordingActivity)
         }
         .menuBarExtraStyle(.menu)
 
@@ -33,14 +33,14 @@ struct CadenceApp: App {
 }
 
 private struct CadenceMenuBarIcon: View {
-    let isRecording: Bool
+    let activity: String?
 
     var body: some View {
-        Image(systemName: isRecording ? "waveform.circle.fill" : "waveform.circle")
+        Image(systemName: activity != nil ? "waveform.circle.fill" : "waveform.circle")
             .symbolRenderingMode(.monochrome)
             .imageScale(.medium)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(isRecording ? "Cadence, recording" : "Cadence")
+            .accessibilityLabel(activity.map { "Cadence, " + $0 } ?? "Cadence")
     }
 }
 
@@ -52,6 +52,17 @@ private struct CadenceMenuBarMenu: View {
             appModel.showMainWindow()
         }
         .keyboardShortcut("o")
+
+        if let activity = appModel.recordingActivity { Text(activity) }
+        if let id = appModel.endingCaptureID {
+            if appModel.isRecordingEnding {
+                Button("Stop and review ending") { appModel.stopEndingCapture(id: id) }
+            }
+            Button("Cancel ending recording") { appModel.cancelEndingCapture(id: id) }
+        }
+        if let id = appModel.cancellableDictationID {
+            Button("Cancel dictation", role: .destructive) { appModel.cancelDictation(sessionID: id) }
+        }
 
         if appModel.localRecordingActions.contains(.recordWords), !appModel.projectStyles.isEmpty {
             Menu("Compose with project style") {

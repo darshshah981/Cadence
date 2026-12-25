@@ -199,6 +199,12 @@ struct MenuContentView: View {
     }
 
     private var headerStatus: MenuHeaderStatus {
+        if let activity = appModel.recordingActivity {
+            return MenuHeaderStatus(text: activity, color: FlowTheme.accent)
+        }
+        if appModel.endingCaptureID != nil {
+            return MenuHeaderStatus(text: "Starting microphone", color: FlowTheme.teal)
+        }
         if appModel.startingDictationID != nil {
             return MenuHeaderStatus(text: "Starting dictation", color: FlowTheme.teal)
         }
