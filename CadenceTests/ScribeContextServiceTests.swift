@@ -631,6 +631,7 @@ struct ScribeContextServiceTests {
         let destroyedService = ScribeContextService(
             reader: destroyedReader,
             processAuthority: process,
+            targetCapability: StubScribeTargetCapabilityService(.editable(.standardTextRole)),
             insertionFocusSettleDelay: .zero,
             textInsertion: destroyedInsertion
         )
@@ -844,7 +845,8 @@ struct ScribeContextServiceTests {
         #expect(try await service.insert("Polished draft", for: capture))
         #expect(reader.restoredProcessIdentifiers == [42])
         #expect(textInsertion.insertedTexts == ["Polished draft"])
-        #expect(reader.currentFocusReadCount == 3)
+        // Includes the final checks after restoring focus and reserving delivery.
+        #expect(reader.currentFocusReadCount == 5)
 
         reader.currentSnapshot = .init(
             target: .init(processIdentifier: 100, bundleIdentifier: "com.apple.Safari"),
@@ -943,8 +945,11 @@ struct ScribeContextServiceTests {
                 bundleID: "com.apple.TextEdit"
             ),
             targetAuthority: monitor,
+            targetCapability: StubScribeTargetCapabilityService(.editable(.standardTextRole)),
             insertionFocusSettleDelay: .zero,
-            textInsertion: textInsertion
+            focusAcquisitionRetryDelay: .zero,
+            textInsertion: textInsertion,
+            frontmostProcessIdentifier: { 42 }
         )
 
         try await service.prepareTarget()
@@ -957,9 +962,14 @@ struct ScribeContextServiceTests {
         }
         #expect(monitor.activatedCaptures.isEmpty)
         #expect(try service.verifyTarget(for: capture))
-        #expect(try await service.insert("Scribed draft", for: capture))
-        #expect(monitor.activatedCaptures == [capture.applicationTarget])
-        #expect(textInsertion.insertedTexts == ["Scribed draft"])
+        // A valid process keeps drafting available. Without a field identity
+        // the same capture must offer Copy and refuse all automatic typing.
+        #expect(service.cursorCopyReason(for: capture) == .missingField)
+        await #expect(throws: ScribeContextError.cursorUnverified) {
+            try await service.insert("Scribed draft", for: capture)
+        }
+        #expect(monitor.activatedCaptures.isEmpty)
+        #expect(textInsertion.insertedTexts.isEmpty)
     }
 
     @Test
@@ -995,7 +1005,9 @@ struct ScribeContextServiceTests {
         let monitor = ScribeTargetAuthorityFake(pid: 42, bundleID: "com.apple.TextEdit")
         let process = ScribeProcessAuthorityFake(pid: 42, bundleID: "com.apple.TextEdit")
         let service = ScribeContextService(
-            reader: reader, processAuthority: process, targetAuthority: monitor
+            reader: reader, processAuthority: process, targetAuthority: monitor,
+            targetCapability: StubScribeTargetCapabilityService(.editable(.standardTextRole)),
+            frontmostProcessIdentifier: { 42 }
         )
         let capture = try service.capture()
         #expect(capture.applicationTarget.process.bundleURL.path == "/Applications/TextEdit.app")
@@ -1015,7 +1027,9 @@ struct ScribeContextServiceTests {
         let monitor = ScribeTargetAuthorityFake(pid: 99, bundleID: "other.app")
         let process = ScribeProcessAuthorityFake(pid: 42, bundleID: "com.apple.TextEdit")
         let service = ScribeContextService(
-            reader: reader, processAuthority: process, targetAuthority: monitor
+            reader: reader, processAuthority: process, targetAuthority: monitor,
+            targetCapability: StubScribeTargetCapabilityService(.editable(.standardTextRole)),
+            frontmostProcessIdentifier: { 42 }
         )
         let capture = try service.capture()
 

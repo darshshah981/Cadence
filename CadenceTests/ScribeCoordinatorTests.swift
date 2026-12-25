@@ -1028,7 +1028,13 @@ struct ScribeCoordinatorTests {
         #expect(coordinator.sessionFactsReviewSource?.tentativeFactIndices.isEmpty == true)
         #expect(coordinator.reviewedHistoryDraft() == nil)
         coordinator.undoRefinement()
-        #expect(coordinator.sessionFactsReviewSource == source)
+        let restored = try #require(coordinator.sessionFactsReviewSource)
+        #expect(restored.id == source.id && restored.versionID == source.versionID)
+        #expect(restored.facts == source.facts && restored.recordIDs == source.recordIDs)
+        #expect(restored.factReviewReasons == source.factReviewReasons)
+        #expect(restored.kind == source.kind && restored.allowsRegeneration == source.allowsRegeneration)
+        #expect(restored.retainedVersionIDs == coordinator.draftRevisionSession?.versions.map(\.id))
+        #expect(restored.retainedVersionCount == 2) // Redo still owns the second version.
         model.beginEditing(initial.id)
         try #require(model.editingID == initial.id)
         memory.permitsLocalDraftUse = false
@@ -1066,7 +1072,13 @@ struct ScribeCoordinatorTests {
         await coordinator.finishRecording()
         #expect(coordinator.sessionFactsReviewSource?.tentativeFactIndices.isEmpty == true)
         coordinator.undoRefinement()
-        #expect(coordinator.sessionFactsReviewSource == source)
+        let restored = try #require(coordinator.sessionFactsReviewSource)
+        #expect(restored.id == source.id && restored.versionID == source.versionID)
+        #expect(restored.facts == source.facts && restored.recordIDs == source.recordIDs)
+        #expect(restored.factReviewReasons == source.factReviewReasons)
+        #expect(restored.kind == source.kind && restored.allowsRegeneration == source.allowsRegeneration)
+        #expect(restored.retainedVersionIDs == coordinator.draftRevisionSession?.versions.map(\.id))
+        #expect(restored.retainedVersionCount == 2) // Redo still owns the second version.
         #expect(coordinator.reviewedHistoryDraft() == nil)
         #expect(fixture.context.insertedTexts.isEmpty)
         #expect(await provider.requests.count == 2)
@@ -3076,7 +3088,13 @@ struct ScribeCoordinatorTests {
             Issue.record("Expected interrupted draft notice")
             return
         }
-        #expect(notice.isPausedDraft && notice.lifetime?.expiresAt == memory.savedFacts.first?.expiresAt)
+        #expect(notice.isPausedDraft)
+        let expires = try #require(notice.lifetime?.expiresAt)
+        let factExpires = try #require(memory.savedFacts.first?.expiresAt)
+        #expect(expires == memory.pausedDraft?.expiresAt)
+        // The continuous clock may shorten the budget while preparing the draft.
+        #expect(expires <= factExpires)
+        #expect(factExpires.timeIntervalSince(expires) < 1)
         #expect(!notice.detail.contains("SwiftUI"))
         coordinator.discardPausedDraft(requestID: UUID())
         #expect(memory.heldID == notice.requestID && coordinator.state == .memoryNotice(notice))
@@ -5130,7 +5148,10 @@ struct ScribeCoordinatorTests {
         #expect(!fixture.coordinator.canRefineReviewedDraft)
         #expect(fixture.coordinator.takeReviewedDraftForCopy() == result.text)
         #expect(fixture.context.insertedTexts.isEmpty)
-        #expect(ScribeContextError.insertionUnconfirmed.userMessage.contains("Check the original app"))
+        let warning = ScribeContextError.insertionUnconfirmed.userMessage
+        #expect(warning.contains("Some text may already be in the editor"))
+        #expect(warning.contains("Check it before copying or pasting"))
+        #expect(warning.contains("won’t retry automatically"))
         await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
             try await fixture.coordinator.insertReviewedResult()
         }
@@ -5919,7 +5940,7 @@ private class PersistentMemoryLifecycleSpy: ComposePersistentMemoryContextServin
     ) throws -> ScribePersistentMemorySaveProposal {
         guard acceptsExplicitSaves else { throw ComposePersistentMemoryRuntimeError.unavailable }
         let scopeKey = ScribeConversationMemoryKey(opaqueValue: "synthetic-memory-scope")
-        let now = Date(timeIntervalSince1970: 1_700_000_000)
+        let now = Date.now
         let proposal = ScribePersistentMemorySaveProposal(
             token: .init(id: UUID(), storeID: UUID(), storeIncarnation: UUID(),
                          revision: 0, scopeKey: scopeKey),

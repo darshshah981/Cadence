@@ -398,6 +398,8 @@ struct ScribeSessionMemoryStoreTests {
     func CodableProjectionPreservesAttributedRecordWithoutRestoringStore() throws {
         let fixture = MemoryFixture()
         let access = try fixture.access()
+        // An OCR-derived draft requires a grant for this specific action.
+        fixture.policy.captureGrants[0].invocation = access.contextAction
         let record = try fixture.commit("Chosen claim is not proven", provenance: .chosenDraft(draftID: UUID(), selection: .inserted, derivedFrom: [.screenText]), for: access)
         let data = try JSONEncoder().encode(record)
         #expect(try JSONDecoder().decode(ScribeSessionMemoryRecord.self, from: data) == record)

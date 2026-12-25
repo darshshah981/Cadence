@@ -335,3 +335,9 @@ Bound positive screen fixtures to the exact action and both permissions. Added n
 **020, 028, 089, 091–093.** Resolving a spoken date before local rewriting erased the signal for an explicitly upbeat scheduling announcement. An explicit instruction to remove an exact literal from a note was also ignored.
 
 Retained the tone cue on the first request and repair without resending the discarded date. The literal exception now covers a note only for an unconditional, single-operand edit. The writing suites checked exact mutation boundaries, uncertainty, omitted source material, generated request labels and corrected weekdays. All writing tests passed. No provider quality or unseen-set result is implied.
+
+## Review 44
+
+**021, 023, 025, 060, 062, 069, 106, 108.** Some synthetic memory proposals expired in 2023. Some test readers used the real computer’s Accessibility permissions, and the older fixtures expected Undo to delete the redo version or permit typing without a field owner.
+
+Scoped fake OCR receipts to the authorized invocation. Tests now exercise live proposal lifetimes, enforce the earlier recovery deadline, check the exact restored facts and version history, and refuse delivery when only a process is known. The four affected suites passed in the hosted Debug run. The separate keyboard activation failure remains open.

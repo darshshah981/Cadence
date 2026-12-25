@@ -160,6 +160,8 @@ struct ScribePersistentMemoryStoreTests {
         let fixture = PersistentMemoryFixture()
         defer { fixture.removeFiles() }
         let access = try fixture.access()
+        // An OCR-derived draft requires a grant for this specific action.
+        fixture.policy.captureGrants[0].invocation = access.contextAction
         let record = fixture.record("SYNTHETIC-CANARY: payment is only a draft claim.", for: access,
                                     provenance: .chosenDraft(draftID: UUID(), selection: .copied, derivedFrom: [.screenText]))
         try fixture.save(record, using: fixture.makeStore(), for: access)
