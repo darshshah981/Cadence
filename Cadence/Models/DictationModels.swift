@@ -1637,6 +1637,28 @@ enum HUDPosition: String, CaseIterable, Equatable {
     }
 }
 
+/// One recording's first live Canvas draw. It has no callback into the UI,
+/// no audio and no identity that could be reused by another recording.
+final class LiveWaveformDrawing: Equatable, @unchecked Sendable {
+    private let lock = NSLock()
+    private var firstDraw: UInt64?
+
+    static func == (lhs: LiveWaveformDrawing, rhs: LiveWaveformDrawing) -> Bool { lhs === rhs }
+
+    func record(at uptime: UInt64 = DispatchTime.now().uptimeNanoseconds) {
+        lock.withLock {
+            if firstDraw == nil { firstDraw = uptime }
+        }
+    }
+
+    func elapsed(since signal: UInt64?) -> UInt64? {
+        lock.withLock {
+            guard let signal, let firstDraw, firstDraw >= signal else { return nil }
+            return firstDraw - signal
+        }
+    }
+}
+
 struct HUDState: Equatable {
     let visualState: HUDVisualState
     let subtitle: String
@@ -1645,6 +1667,7 @@ struct HUDState: Equatable {
     let isVisible: Bool
     let showsSubtitle: Bool
     var dictationPreview: PreviewTranscript? = nil
+    var waveformDrawing: LiveWaveformDrawing? = nil
 
     var showsControls: Bool {
         return false

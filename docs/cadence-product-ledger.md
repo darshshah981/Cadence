@@ -249,3 +249,9 @@ Authorization keeps the specific in-memory receipts used for capture, retention 
 **038, 062, 077, 083, 115, 117, 133–134.** A late tap could use another recording’s converter and mutate the next session’s counters. Missing audio conversions were ignored. System audio could stop delivering frames while Meetings still appeared to be recording, leaving later citations shifted.
 
 A capture owns its converter, counters, buffered onset and failure notification. Stop freezes metrics after admitted callbacks and drops leftover preroll. A stale system-audio start can retire only its stream. Device and conversion failures now use the speech interruption path, release a microphone check or seal both meeting inputs. The writer records a gap after the last accepted buffer and preserves the live draft. Removed the display ID from system audio logging. A deferred queue specification describes the stop race. Review device loss during startup, tap latency, callback order, rapid restarts, partial audio and recovery on a Mac.
+
+## Review 30
+
+**038, 077, 124–125.** A quiet buffer can arrive well before the meter receives a live level. Both timing reports previously ended their waveform measurement before drawing any bars.
+
+The Compose report separates the first converted buffer, meter input and waveform request. Both reports compute an additional recording-specific interval from first signal to the first live Canvas drawing. The draw records no levels or text. Decorative, superseded and missing draws cannot supply a later recording’s endpoint. The deferred specification covers a draw arriving after Stop. Physical input, actual screen presentation, refresh rate and the cost of this instrumentation remain unmeasured.

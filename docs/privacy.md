@@ -926,7 +926,10 @@ audio row ends when the first nonempty converted buffer reaches the level
 gate, even if it contains only quiet input. These events can arrive in either
 order. First signal to meter measures the time from crossing the level
 threshold to submitting the first live waveform update. The threshold can
-also detect noise. This excludes display rendering and physical key travel.
+also detect noise. Dictation and Compose separately measure the first signal
+to the first live waveform drawing by the app. An entrance animation cannot
+supply that measurement. Physical key travel, display refresh and whether
+the person actually saw the waveform are outside this measurement.
 Only elapsed differences enter the report. A missing measurement contributes
 no sample to its row.
 

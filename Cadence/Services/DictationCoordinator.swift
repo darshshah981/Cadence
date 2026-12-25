@@ -132,7 +132,7 @@ final class DictationCoordinator {
     }
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
-    private var startup: (accepted: UInt64, started: UInt64, meter: UInt64?)?
+    private var startup: (accepted: UInt64, started: UInt64, meter: UInt64?, drawing: LiveWaveformDrawing)?
     private var latestAudioLevel = 0.0
     private var latestWaveformLevels = Array(repeating: 0.0, count: 16)
     private var waveformSensitivity: Double
@@ -540,6 +540,9 @@ final class DictationCoordinator {
                 )
                 if level >= PreviewTuning.activeSpeechThreshold { self.lastSpeechTimestamp = ContinuousClock.now }
                 let mode = self.activeTriggerMode ?? triggerMode
+                if self.startup?.meter == nil {
+                    self.startup?.meter = DispatchTime.now().uptimeNanoseconds
+                }
                 self.publishHUD(
                     visualState: .recording(triggerMode: mode, showsHint: self.shouldShowHoldHint(for: mode)),
                     subtitle: self.latestPreview.composedText,
@@ -547,9 +550,6 @@ final class DictationCoordinator {
                     waveformLevels: self.latestWaveformLevels,
                     showsSubtitle: !self.latestPreview.composedText.isEmpty
                 )
-                if self.startup?.meter == nil {
-                    self.startup?.meter = DispatchTime.now().uptimeNanoseconds
-                }
             }
             audioStream = audio
             do {
@@ -573,7 +573,7 @@ final class DictationCoordinator {
                 throw error
             }
 
-            startup = (accepted, DispatchTime.now().uptimeNanoseconds, nil)
+            startup = (accepted, DispatchTime.now().uptimeNanoseconds, nil, LiveWaveformDrawing())
             sessionStartedAt = Date()
             firstPreviewTracked = false
             startingSessionID = nil
@@ -664,7 +664,7 @@ final class DictationCoordinator {
         let metrics = audioCaptureService.stopCapture()
         if let startup {
             timing.recordStartup(accepted: startup.accepted, started: startup.started,
-                                 meter: startup.meter, metrics: metrics)
+                                 meter: startup.meter, metrics: metrics, drawing: startup.drawing)
         }
         let releasePreview = latestPreview
         let speechDuration = metrics.sampleRate > 0
@@ -1090,6 +1090,9 @@ final class DictationCoordinator {
             isVisible: true,
             showsSubtitle: showsSubtitle
         )
+        if case .recording = visualState, startup?.meter != nil, waveformLevels.contains(where: { $0 > 0 }) {
+            hudState.waveformDrawing = startup?.drawing
+        }
         if case .recording = visualState, showsSubtitle, !latestPreview.composedText.isEmpty {
             hudState.dictationPreview = latestPreview
         }

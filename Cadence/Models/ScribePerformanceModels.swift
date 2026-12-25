@@ -35,6 +35,10 @@ struct ScribePerformanceSample: Equatable, Codable, Sendable {
     let stages: [ScribePerformanceStageTiming]
     let terminalOutcome: ScribePerformanceTerminalOutcome
     let totalElapsedNanoseconds: UInt64
+    // Audio callbacks and Canvas share system uptime, independent of the
+    // injected clock used to order main-actor stages. Store durations only.
+    var firstBufferNanoseconds: UInt64? = nil
+    var signalToDrawingNanoseconds: UInt64? = nil
 }
 
 struct ScribePerformanceTimingSummary: Equatable, Sendable {
@@ -46,13 +50,15 @@ struct ScribePerformanceTimingSummary: Equatable, Sendable {
 /// Intervals within one recording. A retry with no recording cannot supply
 /// the missing endpoint of an earlier action.
 enum ScribePerformanceInterval: CaseIterable {
-    case startup, firstAudio, waveform, transcription, draftPreparation, stopToReview
+    case startup, firstBuffer, firstAudio, waveform, signalToDrawing, transcription, draftPreparation, stopToReview
 
     func duration(in sample: ScribePerformanceSample) -> UInt64? {
         func offset(_ stage: ScribePerformanceStage) -> UInt64? {
             sample.stages.first { $0.stage == stage }?.elapsedNanoseconds
         }
         if self == .startup { return offset(.listening) }
+        if self == .firstBuffer { return sample.firstBufferNanoseconds }
+        if self == .signalToDrawing { return sample.signalToDrawingNanoseconds }
         if self == .firstAudio || self == .waveform {
             let start = offset(self == .firstAudio ? .listening : .firstAudioFrame)
             let end = offset(self == .firstAudio ? .firstAudioFrame : .firstWaveformUpdate)

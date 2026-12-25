@@ -146,6 +146,8 @@ The [review ledger](../../cadence-product-ledger.md#review-17) separates source 
 
 - **038, 062, 077, 083, 115, 117, 133–134** — Microphone buffers, converter and metrics belong to a single capture. System sound startup and cancellation check stream ownership. A detected input gap seals the meeting queue and preserves earlier saved audio. Device changes, delayed callbacks, simultaneous Stop, saved prefixes and timestamps still need observation.
 
+- **038, 077, 124–125** — Compose now separates the first converted buffer from meter input. Both recording modes time the first live waveform drawing independently of the entrance animation. Observe actual key and display timing, reduced motion and external monitors separately.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

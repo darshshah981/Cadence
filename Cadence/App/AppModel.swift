@@ -5547,14 +5547,19 @@ final class AppModel: ObservableObject {
         let localLabel = scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
             : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac"
                 : (scribeCoordinator.usesProjectStyle ? "Project style · One recording" : ""))
-        hudController.update(with: HUDState(
+        var hud = HUDState(
             visualState: visualState,
             subtitle: localLabel,
             level: scribeAudioLevel,
             waveformLevels: scribeWaveformLevels,
             isVisible: true,
             showsSubtitle: !localLabel.isEmpty
-        ))
+        )
+        if case .listening(let id) = state, !scribeCoordinator.isRefining,
+           scribeWaveformLevels.contains(where: { $0 > 0 }) {
+            hud.waveformDrawing = scribePerformanceRecorder.drawing(for: id)
+        }
+        hudController.update(with: hud)
     }
 
     private func updateScribeAudioLevel(_ level: Double) {

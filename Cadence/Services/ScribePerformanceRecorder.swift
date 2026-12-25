@@ -82,6 +82,10 @@ extension ScribePerformanceTimingSummary {
 final class ScribePerformanceRecorder {
     private struct ActiveAction {
         let startedAt: UInt64
+        let acceptedUptime = DispatchTime.now().uptimeNanoseconds
+        let drawing = LiveWaveformDrawing()
+        var firstBuffer: UInt64?
+        var signalToDrawing: UInt64?
         var lastStageIndex = -1
         var timings: [ScribePerformanceStageTiming] = []
     }
@@ -123,11 +127,26 @@ final class ScribePerformanceRecorder {
         activeActions[actionID] = active
     }
 
+    func drawing(for actionID: UUID) -> LiveWaveformDrawing? {
+        activeActions[actionID]?.drawing
+    }
+
+    func recordCapture(_ metrics: AudioCaptureSessionMetrics, actionID: UUID) {
+        guard var active = activeActions[actionID] else { return }
+        if let first = metrics.firstAudioUptime, first >= active.acceptedUptime {
+            active.firstBuffer = first - active.acceptedUptime
+        }
+        active.signalToDrawing = active.drawing.elapsed(since: metrics.firstSignalUptime)
+        activeActions[actionID] = active
+    }
+
     func finish(actionID: UUID, outcome: ScribePerformanceTerminalOutcome) {
         guard let active = activeActions.removeValue(forKey: actionID) else { return }
         guard let sink else { return }
         sink.record(.init(actionID: actionID, stages: active.timings, terminalOutcome: outcome,
-                          totalElapsedNanoseconds: elapsed(since: active.startedAt)))
+                          totalElapsedNanoseconds: elapsed(since: active.startedAt),
+                          firstBufferNanoseconds: active.firstBuffer,
+                          signalToDrawingNanoseconds: active.signalToDrawing))
     }
 
     func elapsedNanoseconds(for stage: ScribePerformanceStage, actionID: UUID) -> UInt64? {
@@ -161,9 +180,11 @@ struct DictationStopTiming: Sendable {
     var captureStarted: UInt64?
     var firstAudio: UInt64?
     var signalToMeter: UInt64?
+    var signalToDrawing: UInt64?
 
     mutating func recordStartup(accepted: UInt64, started: UInt64, meter: UInt64?,
-                                metrics: AudioCaptureSessionMetrics) {
+                                metrics: AudioCaptureSessionMetrics, drawing: LiveWaveformDrawing? = nil) {
+        signalToDrawing = drawing?.elapsed(since: metrics.firstSignalUptime)
         if started >= accepted { captureStarted = started - accepted }
         if let first = metrics.firstAudioUptime, first >= accepted { firstAudio = first - accepted }
         if let signal = metrics.firstSignalUptime, let meter, meter >= signal {
@@ -181,7 +202,7 @@ struct DictationStopTiming: Sendable {
     var delivered: UInt64?
 
     enum Interval: CaseIterable {
-        case captureStarted, firstAudio, signalToMeter
+        case captureStarted, firstAudio, signalToMeter, signalToDrawing
         case drain, recognition, transcription, formatting, preparation, posting, finalCursorWait, delivery, stopToCursor, readyShortStopToCursor
 
         func duration(in sample: DictationStopTiming) -> UInt64? {
@@ -189,6 +210,7 @@ struct DictationStopTiming: Sendable {
             case .captureStarted: return sample.captureStarted
             case .firstAudio: return sample.firstAudio
             case .signalToMeter: return sample.signalToMeter
+            case .signalToDrawing: return sample.signalToDrawing
             case .drain: return sample.drained
             case .recognition:
                 guard let start = sample.engineStart, let end = sample.transcript, end >= start else { return nil }

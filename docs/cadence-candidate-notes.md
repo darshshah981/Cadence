@@ -91,7 +91,7 @@ Older versions may ignore the new markers for a deliberately kept draft or an un
 - Use **Record words only** in the menu bar to keep a recording local without a writing model. Use **Stop and review** before inserting or copying. You can cancel while recording is starting.
 - Create a project style in **Settings → Compose → Project styles**. Choose it in the menu bar for one recording. For example, choose a formal tone, ask for a warmer revision, then ask for a shorter one. The new revision logic keeps the earlier spoken tone override on that branch. Undo returns to the previous version. Model adherence remains unmeasured.
 - If an editor loses focus, check the original document before adding more text. Cadence now checks foreground ownership at both ends of a Compose write. An editor can still drop or transform keystrokes.
-- The menu icon also reflects microphone checks and recording a missing ending. Compose timings distinguish listening, arrival of live audio and a waveform update. These timings do not measure physical key-down or the rendered screen.
+- The menu icon also reflects microphone checks and recording a missing ending. Timing reports distinguish the first audio buffer, meter request and first live waveform drawing by Cadence. Physical key-down and display timing still need independent observation.
 - Where saved memory is enabled, use **Record saved memory command** to inspect or correct a fact without a writing provider. Recovery requires the original saved TextEdit document and an unexpired draft. The active timer includes time asleep.
 
 - History export offers **Results only** and **Include original Compose dictation**. If the archive changes while you choose a filename, review it and export again.

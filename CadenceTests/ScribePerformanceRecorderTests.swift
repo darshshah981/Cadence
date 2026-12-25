@@ -92,6 +92,32 @@ struct ScribePerformanceRecorderTests {
     }
 
     @Test
+    func drawingBelongsToTheRecordingAndFreezesAtStop() throws {
+        let sink = ScribePerformanceSampleBuffer()
+        let recorder = ScribePerformanceRecorder(sink: sink)
+        let first = UUID(), next = UUID()
+        let metrics = AudioCaptureSessionMetrics(
+            duration: 1, frameCount: 100, sampleRate: 16_000, speechDetected: true,
+            speechFrameCount: 80, peakLevel: 0.1, firstSignalUptime: 20
+        )
+        recorder.begin(actionID: first)
+        let initialDrawing = try #require(recorder.drawing(for: first))
+        initialDrawing.record(at: 35)
+        initialDrawing.record(at: 45)
+        recorder.recordCapture(metrics, actionID: first)
+        recorder.finish(actionID: first, outcome: .completed)
+        recorder.begin(actionID: next)
+        let laterDrawing = try #require(recorder.drawing(for: next))
+        #expect(initialDrawing !== laterDrawing)
+        recorder.recordCapture(metrics, actionID: next)
+        laterDrawing.record(at: 50)
+        recorder.finish(actionID: next, outcome: .completed)
+        #expect(sink.samples.first?.signalToDrawingNanoseconds == 15)
+        #expect(sink.samples.last?.signalToDrawingNanoseconds == nil)
+        #expect(sink.timing(for: .signalToDrawing).sampleCount == 1)
+    }
+
+    @Test
     func skippedStagesRemainValidWhileDuplicateAndBackwardMarksAreIgnored() {
         let clock = TestScribePerformanceClock()
         let sink = ScribePerformanceSampleBuffer()

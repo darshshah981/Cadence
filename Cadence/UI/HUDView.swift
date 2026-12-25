@@ -479,9 +479,10 @@ struct HUDView: View {
                 .fixedSize()
         }
 
-        WaveformCanvasView(levels: model.displayBars)
+        let opacity = revealsContent ? waveformReveal : 1
+        WaveformCanvasView(levels: model.displayBars, drawing: opacity > 0 ? model.liveWaveformDrawing : nil)
             .frame(width: HUDMetrics.waveformWidth, height: HUDMetrics.waveformHeight)
-            .opacity(revealsContent ? waveformReveal : 1)
+            .opacity(opacity)
     }
 
     private var applicationCueReveal: Double {
@@ -1149,6 +1150,7 @@ enum HUDSpinnerMotion {
 
 private struct WaveformCanvasView: View {
     let levels: [Double]
+    let drawing: LiveWaveformDrawing?
 
     var body: some View {
         Canvas { context, size in
@@ -1176,6 +1178,7 @@ private struct WaveformCanvasView: View {
                 let path = Path(roundedRect: rect, cornerRadius: 2)
                 context.fill(path, with: .color(FlowTheme.accent.opacity(0.96)))
             }
+            if size.width > 0, size.height > 0 { drawing?.record() }
         }
     }
 }

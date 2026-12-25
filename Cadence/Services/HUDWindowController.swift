@@ -1708,6 +1708,18 @@ final class HUDViewModel: ObservableObject {
     var onMoveRequested: ((HUDPosition) -> Void)?
 
     private var targetBars = Array(repeating: 0.0, count: 16)
+    private var liveSource: LiveWaveformDrawing?
+
+    var liveWaveformDrawing: LiveWaveformDrawing? {
+        guard state.isVisible, isRecordingState, let liveSource,
+              liveSource === state.waveformDrawing, displayBars.contains(where: { $0 > 0 })
+        else { return nil }
+        return liveSource
+    }
+
+    private func noteLiveSource() {
+        liveSource = targetBars.contains(where: { $0 > 0 }) ? state.waveformDrawing : nil
+    }
     private var reducedMotion = false
     private var hasPulsedThisSession = false
     private var activationSweepElapsed: TimeInterval?
@@ -1722,6 +1734,7 @@ final class HUDViewModel: ObservableObject {
 
         if reducedMotion {
             activationSweepElapsed = nil
+            noteLiveSource()
             displayBars = targetBars
         }
         onReducedMotionChanged?(reducedMotion)
@@ -1887,6 +1900,9 @@ final class HUDViewModel: ObservableObject {
             activationSweepElapsed = nil
             displayBars = targetBars
         }
+        // Only bars computed from this recording’s audio can own a draw.
+        // The entrance sweep and outgoing bars have no live source.
+        noteLiveSource()
         guard !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars) else {
             displayBars = targetBars
             return false
@@ -1914,6 +1930,7 @@ final class HUDViewModel: ObservableObject {
             isExpanded = false
         }
         targetBars = normalizedBars(from: state.waveformLevels)
+        if liveSource !== state.waveformDrawing { liveSource = nil }
 
         guard state.isVisible else {
             displayBars = Array(repeating: 0.0, count: 16)
@@ -1923,6 +1940,7 @@ final class HUDViewModel: ObservableObject {
         }
 
         if isReducedMotionEnabled {
+            noteLiveSource()
             displayBars = targetBars
             return
         }

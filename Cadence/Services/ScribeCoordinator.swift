@@ -889,6 +889,7 @@ final class ScribeCoordinator {
         performanceRecorder?.mark(.stopRequested, actionID: requestID)
         state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
+        performanceRecorder?.recordCapture(metrics, actionID: requestID)
         let endingStream = audioStream
         let complete = await finishAudioIngestion(cancel: false)
         guard runGeneration == generation else { return }
