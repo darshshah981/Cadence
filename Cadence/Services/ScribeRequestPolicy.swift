@@ -1216,6 +1216,19 @@ enum ScribeRequestPolicy {
     private static func behaviorInstructions(
         for request: ScribeRequest, parsedDirections: [ScribeWritingDirection]? = nil
     ) -> String {
+        let style = styleInstructions(for: request, parsedDirections: parsedDirections)
+        guard request.resolvedEnvironment?.environmentID == .slack else { return style }
+        return """
+        \(style)
+        Return only the outgoing Slack message. Preserve supplied @mentions, #channels, links and code exactly. Never create a notification such as @here or @channel from an ordinary word.
+        For a reply, treat a quoted incoming message as someone else's words. Answer only with the user's stated position. Never infer agreement, availability or a commitment from the question.
+        For an edit, apply the requested change to the supplied draft and preserve untouched facts, list boundaries and code fences. Never claim to have read the thread or sent the message.
+        """
+    }
+
+    private static func styleInstructions(
+        for request: ScribeRequest, parsedDirections: [ScribeWritingDirection]?
+    ) -> String {
         let defaults = request.effectiveWritingDefaults
         if !defaults.isEmpty {
             let explicit = parsedDirections ?? ScribeWritingDirectionParser.parse(

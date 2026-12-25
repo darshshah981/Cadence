@@ -1,5 +1,17 @@
 import Foundation
 
+extension TargetRecognitionSignature {
+    /// A role alone also matches ordinary chat. Both automatic resolvers must
+    /// require one unambiguous, explicitly certified editor path.
+    func matchesCertifiedEditor(in signatures: [Self]) -> Bool {
+        guard role == "AXTextArea" || role == "AXTextField",
+              subrole != "AXSecureTextField", !identifierAncestry.isEmpty,
+              identifierAncestry.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty })
+        else { return false }
+        return signatures.filter { $0 == self }.count == 1
+    }
+}
+
 struct WritingEnvironmentRecognitionCatalog: Equatable, Sendable {
     let slackBundleIdentifiers: Set<String>
     let claudeDesktopBundleIdentifier: String
@@ -39,10 +51,11 @@ struct WritingEnvironmentRecognizer: Sendable {
         if catalog.slackBundleIdentifiers.contains(bundleIdentifier) {
             matches.append(.slack)
         }
-        if bundleIdentifier == catalog.claudeDesktopBundleIdentifier, let signature {
-            matches.append(contentsOf: catalog.certifiedClaudeCodeSignatures.compactMap {
-                $0 == signature ? .claudeCode : nil
-            })
+        if bundleIdentifier == catalog.claudeDesktopBundleIdentifier {
+            guard matches.isEmpty,
+                  signature?.matchesCertifiedEditor(in: catalog.certifiedClaudeCodeSignatures) == true
+            else { return .global }
+            return .claudeCode
         }
         return matches.count == 1 ? matches[0] : .global
     }

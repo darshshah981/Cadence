@@ -19,8 +19,8 @@ struct CertifiedApplicationGuidanceCatalog: Equatable, Sendable {
     let certifiedClaudeCodeSignatures: [TargetRecognitionSignature]
 
     static let releaseOne = CertifiedApplicationGuidanceCatalog(
-        claudeDesktopBundleIdentifier: "com.anthropic.Claude",
-        certifiedClaudeCodeSignatures: []
+        claudeDesktopBundleIdentifier: WritingEnvironmentRecognitionCatalog.releaseOne.claudeDesktopBundleIdentifier,
+        certifiedClaudeCodeSignatures: WritingEnvironmentRecognitionCatalog.releaseOne.certifiedClaudeCodeSignatures
     )
 }
 
@@ -220,7 +220,7 @@ enum ScribeGuidanceResolver {
         }
         if descriptor.bundleIdentifier == certifiedCatalog.claudeDesktopBundleIdentifier,
            let targetSignature,
-           certifiedCatalog.certifiedClaudeCodeSignatures.contains(targetSignature),
+           targetSignature.matchesCertifiedEditor(in: certifiedCatalog.certifiedClaudeCodeSignatures),
            let family = catalog.family(.coding),
            let preset = catalog.preset(family.defaultPresetID, in: .coding) {
             return resolved(preset: preset, custom: nil, source: .bundledDefault)
