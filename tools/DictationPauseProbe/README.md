@@ -56,7 +56,7 @@ The fast result assumes the pause pass already finished. At the time of this mea
 
 ## Compose pause scheduling
 
-Compose and voice refinements use the existing **Transcribe during pauses** switch, which defaults to off. With silence trimming enabled and a warm recognizer, the Compose engine can start a local pass after 320 ms of quiet audio in the first 30 seconds. It waits at least five seconds between attempts. The optional pass never starts a download or sends words to a writing provider. Meetings and Dictation retain their separate scheduling.
+Compose and voice refinements use the existing **Transcribe during pauses** switch, which defaults to off. With silence trimming enabled and a warm recognizer, the Compose engine can start a local pass after 320 ms of quiet audio in the first 30 seconds. It examines complete 10 ms windows across audio callbacks and waits at least five seconds between attempts. The optional pass never starts a download or sends words to a writing provider. Meetings and Dictation retain their separate scheduling.
 
 Calling the Dictation preview timer from Compose would add a second session lifecycle and infer silence from wall time even when audio delivery stalls. Instead the Compose engine counts captured frames after speech, starts the same bounded decoder task as Dictation, and keeps accepting audio. Only finalization can use its result. Changed decoder input, a failed early pass or different recognition settings require a full pass. Speculative decoding can waste energy or delay the final pass when speech resumes. Disable the setting to restore release-only behavior, or remove the Compose initializer flag to roll back Compose independently.
 
@@ -177,6 +177,18 @@ during the next.
 ### Isolated final-tail comparison
 
 The optional `tail` and `repeat-tail` modes compare the full recording with a separate prefix and ending decoded on either side of a known synthetic pause. The latter repeats “Thursday afternoon” before correcting it. They alternate decode order, report exact and word-level differences and reject missing, repeated or changed words against the fixture. A match here cannot establish a safe boundary in live audio. Neither mode is enabled in the app. Both await authorization to run.
+
+The optional `detect-tail` and `detect-repeat-tail` modes locate the longest
+internal pause using the same 16 kHz window tracker as Compose. They require
+speech after the gap and split at its midpoint without supplying the fixture
+join to the tracker. Two successive previews provide the prefix. The report
+separates prefix work, ending work and a fresh full decode, and shows whether
+the confirmed words survived. An unavailable prefix is not agreement. An
+absent usable gap or failed preview makes the comparison inconclusive.
+A changed prefix or output mismatch exits with status 1. Missing stable
+prefixes without a mismatch exit with status 2.
+Only generated speech is eligible. No split is applied to a live transcript.
+These modes have not been run.
 
 ### Dictionary hints versus explicit spelling corrections
 

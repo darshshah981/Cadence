@@ -89,7 +89,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     // Dictation schedules its own visible previews. Compose can start the
     // same decode without publishing partial instructions or provider input.
     private let isComposeEngine: Bool
-    private var lastVoicedFrame: Int?
+    private var pauses = TranscriptionAudioPreprocessor.PauseTracker()
     private var lastPauseAttempt: Int?
     private var lastExcerptEnd: Int?
     private let includeAudioWindows: Bool
@@ -316,18 +316,13 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard isComposeEngine, configuration.livePreviewEnabled, configuration.trimSilence,
               !includeAudioWindows, samples.count <= rate * 30, !chunk.samples.isEmpty,
               injectedDecode != nil || pipeline != nil else { return }
-        if !TranscriptionAudioPreprocessor.isQuiet(chunk.samples) {
-            lastVoicedFrame = samples.count
-            return
-        }
-        // Measure the pause in captured samples so a delayed consumer or
-        // stalled microphone cannot manufacture silence. Try once per pause.
-        guard let lastVoicedFrame, samples.count - lastVoicedFrame >= rate * 320 / 1_000,
-              samples.count >= rate / 2,
-              lastPauseAttempt.map({ samples.count - $0 >= rate * 5 }) ?? true else { return }
-        self.lastVoicedFrame = nil
-        lastPauseAttempt = samples.count
-        _ = beginEarlyDecode()
+        pauses.advance(in: samples)
+        // Schedule at most once per captured pause and keep the five-second
+        // work budget. A backlog may already contain resumed speech.
+        guard let gap = pauses.trailingPause, samples.count >= rate / 2,
+              lastPauseAttempt.map({ gap.lowerBound >= $0 && samples.count - $0 >= rate * 5 }) ?? true
+        else { return }
+        if beginEarlyDecode() != nil { lastPauseAttempt = samples.count }
     }
 
     func previewTranscript() async -> PreviewTranscript? {
@@ -537,7 +532,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         acceptingAudio = false
         sessionID = UUID()
         cancelCaptureLoad()
-        lastVoicedFrame = nil
+        pauses = .init()
         lastPauseAttempt = nil
         lastExcerptEnd = nil
         let previous = earlyDecode?.task

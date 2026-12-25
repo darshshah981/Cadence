@@ -86,9 +86,49 @@ struct DictationPauseProbe {
             ))
             return (result, milliseconds(since: release), milliseconds(since: start))
         }
-        // A known silent boundary is available only in the synthetic fixture.
-        // This comparison never changes what a production session delivers.
-        if let mode = CommandLine.arguments.last, ["tail", "repeat-tail"].contains(mode) {
+        // Detected arms do not receive the join offset. Keep the fixed
+        // boundary arms for comparison with earlier measurements.
+        if let mode = CommandLine.arguments.last,
+           ["tail", "repeat-tail", "detect-tail", "detect-repeat-tail"].contains(mode) {
+            let recording = first + last
+            let detected = mode.hasPrefix("detect-")
+            let prefixAudio: [Float]
+            let suffixAudio: [Float]
+            if detected {
+                var tracker = TranscriptionAudioPreprocessor.PauseTracker()
+                tracker.advance(in: recording)
+                guard let gap = tracker.longestInternalPause else {
+                    print("No internal pause with resumed speech. Full recognition required.")
+                    exit(2)
+                }
+                let cut = gap.lowerBound + gap.count / 2
+                guard cut >= 16_000, recording.count - cut >= 8_000 else { exit(2) }
+                prefixAudio = Array(recording[..<cut])
+                suffixAudio = Array(recording[cut...])
+                print("quietFrames=\(gap.count) prefixFrames=\(cut) suffixFrames=\(suffixAudio.count)")
+            } else {
+                prefixAudio = first
+                suffixAudio = last
+            }
+
+            func previewPrefix() async throws -> PreviewTranscript {
+                try await engine.updateConfiguration(.init(livePreviewEnabled: true))
+                try await engine.startSession()
+                let partial = prefixAudio.count / 2
+                var previous = PreviewTranscript(confirmedText: "", unconfirmedText: "")
+                for range in [0..<partial, partial..<prefixAudio.count] {
+                    let audio = Array(prefixAudio[range])
+                    await engine.appendAudio(.init(samples: audio, frameCount: audio.count, sampleRate: 16_000))
+                    guard let preview = await engine.previewTranscript(), !preview.isExcerpt,
+                          !preview.composedText.isEmpty else {
+                        await engine.cancelSession()
+                        throw WhisperEngineError.noTranscript
+                    }
+                    previous = previous.updating(with: preview.composedText)
+                }
+                await engine.cancelSession()
+                return previous
+            }
             func decode(_ samples: [Float]) async throws -> String {
                 try await engine.updateConfiguration(.init(livePreviewEnabled: false))
                 try await engine.startSession()
@@ -101,12 +141,25 @@ struct DictationPauseProbe {
                 return result.cleanedText
             }
             var differences = 0
+            var changedPrefixes = 0
+            var missingPrefixes = 0
             for round in 0..<count {
-                let head = try await decode(first)
+                let prefixStart = clock.now
+                let preview: PreviewTranscript?
+                let head: String
+                if detected {
+                    let current = try await previewPrefix()
+                    preview = current
+                    head = current.composedText
+                } else {
+                    preview = nil
+                    head = try await decode(prefixAudio)
+                }
+                print("round=\(round) prefix_ms=\(milliseconds(since: prefixStart))")
                 var full = "", tail = ""
                 for split in [round.isMultiple(of: 2), !round.isMultiple(of: 2)] {
                     let start = clock.now
-                    let text = try await decode(split ? last : first + last)
+                    let text = try await decode(split ? suffixAudio : recording)
                     print("round=\(round) arm=\(split ? "tail" : "full") decode_ms=\(milliseconds(since: start))")
                     if split { tail = text } else { full = text }
                 }
@@ -114,13 +167,24 @@ struct DictationPauseProbe {
                 let words = joined.lowercased().split { !$0.isLetter }
                 let reference = full.lowercased().split { !$0.isLetter }
                 let exact = joined.utf8.elementsEqual(full.utf8)
-                let expectedTail = mode == "repeat-tail" ? "thursday afternoon actually make that friday morning" : "actually make that friday morning"
+                let expectedTail = mode.hasSuffix("repeat-tail") ? "thursday afternoon actually make that friday morning" : "actually make that friday morning"
                 let expected = ("please schedule the project review for thursday afternoon " + expectedTail).split(separator: " ")
                 print("exact=\(exact) first=\(words.first == reference.first) last=\(words.last == reference.last) splitWords=\(words == expected) fullWords=\(reference == expected)")
+                if let preview {
+                    let retained = preview.retainedPrefix(in: full)
+                    if retained == nil { missingPrefixes += 1 }
+                    if retained == false { changedPrefixes += 1 }
+                    let stable = retained.map { $0 ? "retained" : "changed" } ?? "unavailable"
+                    print("stablePrefix=\(stable) stableWords=\(preview.confirmedText.split(whereSeparator: \.isWhitespace).count)")
+                }
                 if !exact || words != expected || reference != expected { differences += 1 }
             }
             print("differences=\(differences) of \(count)")
-            if differences > 0 { exit(1) }
+            if detected {
+                print("prefixChanged=\(changedPrefixes) prefixUnavailable=\(missingPrefixes) of \(count)")
+            }
+            if differences > 0 || changedPrefixes > 0 { exit(1) }
+            if missingPrefixes > 0 { exit(2) }
             return
         }
         var mismatches = 0

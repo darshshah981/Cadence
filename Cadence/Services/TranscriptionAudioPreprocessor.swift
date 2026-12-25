@@ -6,9 +6,37 @@ enum TranscriptionAudioPreprocessor {
     private static let silenceThreshold: Float = 0.008
     private static let trimPaddingSamples = 2_400
 
-    /// A hint for scheduling optional work only. Never use it to discard audio.
-    static func isQuiet(_ samples: [Float]) -> Bool {
-        samples.reduce(Float.zero) { $0 + abs($1) } < silenceThreshold * Float(samples.count)
+    /// Incremental scheduling hints for append-only 16 kHz PCM. Fixed
+    /// 10 ms windows span callbacks. Only offsets survive this scan.
+    /// A quiet gap is never permission to discard or splice live audio.
+    struct PauseTracker {
+        private var scanned = 0
+        private var voicedEnd: Int?
+        private(set) var longestInternalPause: Range<Int>?
+
+        var trailingPause: Range<Int>? {
+            guard let voicedEnd, scanned - voicedEnd >= 32 * silenceWindowSize else { return nil }
+            return voicedEnd..<scanned
+        }
+
+        mutating func advance(in samples: [Float]) {
+            if samples.count < scanned { self = Self() }
+            while samples.count - scanned >= silenceWindowSize {
+                let end = scanned + silenceWindowSize
+                let magnitude = vDSP.sumOfMagnitudes(samples[scanned..<end])
+                if !magnitude.isFinite {
+                    // Corrupt input cannot establish a boundary.
+                    voicedEnd = nil
+                    longestInternalPause = nil
+                } else if magnitude >= silenceThreshold * Float(silenceWindowSize) {
+                    if let gap = trailingPause, gap.count > (longestInternalPause?.count ?? 0) {
+                        longestInternalPause = gap
+                    }
+                    voicedEnd = end
+                }
+                scanned = end
+            }
+        }
     }
 
     static func preprocess(_ samples: [Float], configuration: TranscriptionConfiguration) -> [Float] {
