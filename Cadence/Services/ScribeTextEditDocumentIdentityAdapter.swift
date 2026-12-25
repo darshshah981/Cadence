@@ -292,23 +292,47 @@ final class SystemScribeTextEditDocumentIdentityReader: ScribeTextEditDocumentId
         return value
     }
 
-    private func documentID(window: AXUIElement, editor: AXUIElement) -> ScribeConversationStableID? {
-        let windowDocument = string(kAXDocumentAttribute as CFString, from: window)
-        let editorDocument = string(kAXDocumentAttribute as CFString, from: editor)
-        guard let document = windowDocument ?? editorDocument else { return nil }
-        let stable = Self.stableDocumentID(documentURLString: document)
-        if let windowDocument, let editorDocument {
-            guard Self.stableDocumentID(documentURLString: windowDocument)
-                    == Self.stableDocumentID(documentURLString: editorDocument) else { return nil }
+    private enum DocumentAttribute {
+        case absent
+        case value(String)
+        case unavailable
+    }
+
+    private func documentAttribute(_ element: AXUIElement) -> DocumentAttribute {
+        guard AXUIElementSetMessagingTimeout(element, messageTimeout) == .success else { return .unavailable }
+        var result: CFTypeRef?
+        switch AXUIElementCopyAttributeValue(element, kAXDocumentAttribute as CFString, &result) {
+        case .attributeUnsupported, .noValue: return .absent
+        case .success:
+            guard let document = result as? String, !document.isEmpty else { return .unavailable }
+            return .value(document)
+        default: return .unavailable
         }
-        return stable
+    }
+
+    private func documentID(window: AXUIElement, editor: AXUIElement) -> ScribeConversationStableID? {
+        // An unsupported attribute can be omitted. A timeout, denial or
+        // malformed response cannot be treated as corroborating evidence.
+        switch (documentAttribute(window), documentAttribute(editor)) {
+        case let (.value(document), .absent), let (.absent, .value(document)):
+            return Self.stableDocumentID(documentURLString: document)
+        case let (.value(first), .value(second)):
+            guard let identity = Self.stableDocumentID(documentURLString: first) else { return nil }
+            if first.utf8.elementsEqual(second.utf8) { return identity }
+            guard Self.stableDocumentID(documentURLString: second) == identity else { return nil }
+            return identity
+        default: return nil
+        }
     }
 
     static func stableDocumentID(documentURLString: String) -> ScribeConversationStableID? {
         guard documentURLString.utf8.count <= 4_096,
               let url = URL(string: documentURLString), url.isFileURL,
-              url.query == nil, url.fragment == nil,
-              url.host == nil || url.host == "localhost" else { return nil }
+              url.query == nil, url.fragment == nil, url.user == nil, url.password == nil, url.port == nil,
+              url.host == nil || url.host == "localhost",
+              url.path.hasPrefix("/"), !url.path.hasPrefix("//"), !url.path.utf8.contains(0),
+              !documentURLString.lowercased().contains("%00"),
+              !documentURLString.lowercased().contains("%2f") else { return nil }
         let file = url.standardizedFileURL.resolvingSymlinksInPath()
         guard !file.hasDirectoryPath,
               let attributes = try? FileManager.default.attributesOfItem(atPath: file.path),
