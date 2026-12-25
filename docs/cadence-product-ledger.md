@@ -147,3 +147,9 @@ Resolved in source. The two compact reports reuse the standard heading policy an
 **038, 062, 067, 072, 108, 124.** A delivery annotation can revise the stopping point without replacing the temporary recording ID. The temporary review button fetched the latest suffix at click time even when the displayed suffix came from an earlier annotation. Both history views could keep a previous copy confirmation across a changed boundary. An all-whitespace preceding context also appeared blank.
 
 Resolved in source. A temporary review passes its original boundary, preceding context and unsent text to the copy action. The action checks exact bytes, offset, identity and expiry before staging and again before taking the clipboard. The HUD keeps its revision check. Saved and temporary cards reset confirmation on entry or boundary changes and describe invisible preceding whitespace. Reinspection found no automatic paste in either copy path. This establishes no proof of what the editor received. Reproduce the partial write and compare the actual editor, reviewed text and clipboard when authorized.
+
+## Thirteenth review
+
+**038, 062, 067, 070, 072.** The shared Unicode poster recorded the stopping point after yielding and checking permission. Cancellation or permission loss during the yield discarded an available boundary even though the next batch had never started. The poster also cleared the boundary before its final cancellation check.
+
+Resolved in source. The poster now records the attempted UTF-16 count before yielding and clears it immediately before invoking either event poster. A thrown post remains uncertain. Dictation and Compose both require a valid character boundary before offering the remainder, and both retain their session checks. Recheck permission loss and cancellation around the yield, CRLF and long combining sequences, and a poster that fails after emitting an event. Exact editor readback is still outstanding.

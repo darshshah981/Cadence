@@ -534,18 +534,22 @@ final class TextInsertionService: TextInsertionServing {
                     ? poster as? any ComposedCharacterPosting : nil
                 for scalar in scalars {
                     if startNewBatch || batchCount == batchLimit || previousWasLineBreak {
+                        // Until the next post begins, the entire remaining
+                        // suffix is unattempted, including across this yield.
+                        checkpoint = postedUTF16Count
                         await Task.yield()
                         try Task.checkCancellation()
                         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                        checkpoint = postedUTF16Count
                         try await checkingContinuation(postedUTF16Count)
                         try Task.checkCancellation()
                         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-                        checkpoint = nil
                         batchCount = 0
                         startNewBatch = false
                     }
                     try Task.checkCancellation()
+                    // A throwing poster may already have emitted events.
+                    // Never offer that character as certainly unsent.
+                    checkpoint = nil
                     if let clustered {
                         try clustered.postCharacter(String(character))
                         posted += scalars.count

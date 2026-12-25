@@ -110,6 +110,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 [Review 12](../../cadence-product-ledger.md#twelfth-review) covers items 038, 062, 067, 072, 108 and 124. Temporary copy now requires the same reviewed stopping point and text. Check a changed stopping point, expiry during copy, whitespace and feedback in the signed app when authorized. The actual editor contents remain unknown until independently read back.
 
+[Review 13](../../cadence-product-ledger.md#thirteenth-review) covers the shared Dictation and Compose event poster. It retains a stopping point across permission and cancellation checks between batches, then drops that guarantee before posting. Items 038, 062, 067, 070 and 072 still require interruption and readback evidence.
+
 ## Astra handoff
 
 Start directly from `main`. No branch switch is needed. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
