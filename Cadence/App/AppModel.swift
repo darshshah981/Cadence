@@ -1159,7 +1159,12 @@ final class AppModel: ObservableObject {
         #if DEBUG
         // This runner owns a synthetic source and a private recording store.
         // Do not start desktop observers, shortcuts, permission prompts or UI.
+        if ScribeLaunchFixtures.offscreenReview {
+            precondition(hotkeyService.isIsolatedFromDesktop && recordingJourney?.meetingReview == true)
+            return
+        }
         if let load = JourneyMeetingLoad.current {
+            precondition(hotkeyService.isIsolatedFromDesktop)
             Task { @MainActor in await load.run(model: self, arbiter: self.voiceSessionArbiter) }
             return
         }
@@ -7999,3 +8004,32 @@ private final class MeetingAudioStopGate: @unchecked Sendable {
         continuation.resume(returning: result)
     }
 }
+
+#if DEBUG
+extension AppModel {
+    // Direct, in-memory presentation inputs. No sync, save, application
+    // lookup, provider request or recording is needed for the layout pass.
+    func stageInterfaceReview(history: [TranscriptHistoryItem], meetings: [MeetingNote],
+                              events: [GoogleCalendarEvent], shortcuts: [PersonalShortcut],
+                              warning: String? = nil, loading: Bool = false) {
+        precondition(ScribeLaunchFixtures.offscreenReview && hotkeyService.isIsolatedFromDesktop)
+        historyArchive = TranscriptHistoryArchive(items: history)
+        historyWriteWarning = warning
+        meetingNotes = meetings
+        selectedMeetingNoteID = meetings.first?.id
+        meetingStorageNotice = warning
+        personalizationLibrary = PersonalizationLibrary(shortcuts: shortcuts, styleProfiles: shortcuts.isEmpty ? [] : [
+            WritingStyleProfile(name: "Project notes", appBundleIdentifier: "com.apple.TextEdit"),
+            WritingStyleProfile(name: "Weekly email", appBundleIdentifier: "com.apple.mail")
+        ])
+        transcriptionConfiguration.vocabularyText = shortcuts.isEmpty ? "" : (1...18).map {
+            "RefactorProject\($0) = refactor project \($0)"
+        }.joined(separator: "\n")
+        googleCalendarConnectionState = .init(isConfigured: true, isConnected: !events.isEmpty,
+                                              accountEmail: nil, errorMessage: warning)
+        upcomingCalendarMeetings = events
+        isRefreshingCalendar = loading
+        lastError = warning
+    }
+}
+#endif

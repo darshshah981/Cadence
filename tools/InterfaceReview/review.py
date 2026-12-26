@@ -1,0 +1,155 @@
+"""Capture Cadence's own isolated review views. No screen capture or visible windows."""
+import argparse
+import hashlib
+import html
+import json
+import os
+import plistlib
+from pathlib import Path
+import re
+import shutil
+import subprocess
+from tempfile import TemporaryDirectory
+import uuid
+
+SOURCE = Path(__file__).resolve().with_name("Review.swift")
+RULES = """(version 1)(allow default)(deny network-outbound (remote ip "*:*"))
+(deny file-write* (subpath (param "REALHOME")))
+(deny file-read* (subpath (string-append (param "REALHOME") "/Library/Application Support/Cadence"))
+(subpath (string-append (param "REALHOME") "/Documents"))
+(subpath (string-append (param "REALHOME") "/Desktop")))"""
+
+
+def require(ok, message):
+    if not ok:
+        raise ValueError(message)
+
+
+def digest(file):
+    return hashlib.sha256(file.read_bytes()).hexdigest()
+
+
+def checked_frames(directory):
+    manifest = directory / "manifest.json"
+    require(manifest.is_file() and not manifest.is_symlink(), "Missing manifest")
+    data = json.loads(manifest.read_bytes())
+    require(len({r["name"] for r in data}) == len(data) > 0, "Empty or duplicate frames")
+    require(set(p.name for p in directory.iterdir()) == {r["name"] for r in data} | {"manifest.json"},
+            "Unexpected files")
+    for r in data:
+        name = r["name"]
+        require(re.fullmatch(r"(light|dark|large)-[a-z0-9-]+\.png", name), "Invalid file name")
+        file = directory / name
+        require(not file.is_symlink() and digest(file) == r["sha256"], "Changed pixels")
+        if name.endswith("-bottom.png"):
+            require(r["scrollExtent"] > 0 and min(abs(r["scrollOffset"] - bound)
+                    for bound in (0, r["scrollExtent"])) <= 2, "Incomplete scroll")
+    return data
+
+
+def gallery(data, output):
+    variants = ["light", "dark", "large"]
+    groups = {}
+    for phase, frames in data.items():
+        for frame in frames:
+            appearance, suffix = frame["name"][:-4].split("-", 1)
+            groups.setdefault((phase, suffix), {})[appearance] = frame
+    body = []
+    for (phase, suffix), panes in groups.items():
+        require(set(panes) == set(variants), "Missing appearance")
+        title = suffix.replace("-", " ").capitalize()
+        cards = []
+        for variant in variants:
+            row = panes[variant]
+            url = f'{phase}/{row["name"]}'
+            label = {"light": "Light", "dark": "Dark", "large": "Larger text request · high contrast"}[variant]
+            cards.append(f'<figure><figcaption>{label}</figcaption><a href="{url}">'
+                         f'<img width="{row["width"]}" height="{row["height"]}" loading="lazy" '
+                         f'src="{url}" alt="{html.escape(title)} in {label}"></a></figure>')
+        body.append(f'<section><h2>{html.escape(title)}</h2><div>{"".join(cards)}</div></section>')
+    page = """<!doctype html><html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' file:; style-src 'unsafe-inline'">
+<title>Cadence · Interface review</title>
+<style>
+*{box-sizing:border-box}body{font:15px/1.4 -apple-system,system-ui;margin:0;background:#f5f4f0;color:#252322}
+main{max-width:1650px;padding:24px 4vw;margin:auto}header{max-width:780px}h1{font-size:32px;letter-spacing:-1px}
+section{border-top:1px solid #cdcac2;margin:32px 0}h2{font-size:18px;font-weight:600}
+section>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-items:start}
+figure{margin:0}figcaption{margin-bottom:7px;font-size:13px;color:#534e47}
+img{display:block;max-width:100%;height:auto;box-shadow:0 1px 6px #0002;border-radius:6px}
+a:focus-visible{outline:3px solid #007a72}a{display:block;background:#dfddd7}
+@media(max-width:760px){section>div{grid-template-columns:1fr}}
+</style><main><header><h1>Cadence interface review</h1>
+<p>Private, synthetic views rendered without opening windows. Choose a frame for the full image.
+The menu shows its content without the system menu chrome. The meeting sidebar and detail render separately.
+Fixed-size fonts can look identical across variants. No keyboard, spoken feedback or physical display result
+can be inferred from a still frame.</p></header>"""
+    (output / "index.html").write_text(page + "\n".join(body) + "</main></html>\n")
+
+
+def run(derived, output):
+    os.umask(0o077)
+    output.mkdir(mode=0o700, exist_ok=False)
+    product = derived / "Build/Products/Debug"
+    contents = product / "Cadence Debug.app/Contents"
+    app = contents / "MacOS"
+    library = app / "Cadence Debug.debug.dylib"
+    module = derived / "Build/Intermediates.noindex/GeneratedModuleMaps/yyjson.modulemap"
+    resources = contents / 'Resources'
+    sources = [library, SOURCE, Path(__file__), resources / 'Assets.car', resources / 'AppIcon.icns']
+    before = {p.name: digest(p) for p in sources}
+    data = {}
+    with TemporaryDirectory(prefix="cadence-ui-build-", dir="/private/tmp") as build:
+        bundle = Path(build) / "Review.app/Contents"
+        (bundle / "MacOS").mkdir(parents=True)
+        (bundle / "Resources").mkdir()
+        tool = bundle / "MacOS/review"
+        # SwiftUI's Image(named:) looks up the compiled asset catalog in Bundle.main.
+        # Use a distinct, inert bundle identity and only copy the two required assets.
+        (bundle / "Info.plist").write_bytes(plistlib.dumps({
+            "CFBundleExecutable": "review", "CFBundlePackageType": "APPL",
+            "CFBundleIdentifier": "local.cadence.offscreen." + uuid.uuid4().hex,
+            "LSBackgroundOnly": True
+        }))
+        for filename in ("Assets.car", "AppIcon.icns"):
+            shutil.copyfile(resources / filename, bundle / "Resources" / filename)
+        subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
+                        "-I", product, "-F", product / "PackageFrameworks", "-Xcc", "-fmodule-map-file=" + str(module),
+                        "-Xlinker", "-rpath", "-Xlinker", app, "-Xlinker", "-rpath", "-Xlinker",
+                        product / "PackageFrameworks", SOURCE, library, "-o", tool], check=True)
+        for phase in ("full", "disabled"):
+            with TemporaryDirectory(prefix="cadence-interface-", dir="/private/tmp") as folder:
+                root = Path(folder)
+                for d in ["tmp", "home", "frames"]:
+                    (root / d).mkdir()
+                env = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "HOME": str(root / "home"),
+                       "CFFIXED_USER_HOME": str(root / "home"), "TMPDIR": str(root / "tmp") + "/",
+                       "CADENCE_REVIEW_MODE": phase, "CADENCE_GRANOLA_ENABLED": "1" if phase == "full" else "0"}
+                command = ["/usr/bin/sandbox-exec", "-D", "REALHOME=" + str(Path.home()), "-p", RULES,
+                           tool, "--scribe-fixture", "settings", "--recording-journey", str(uuid.uuid4()).upper(),
+                           "--meeting-review", "--offscreen-review"]
+                if phase == "disabled":
+                    command.append("--disable-scribe")
+                subprocess.run(command, env=env, cwd=root, check=True, timeout=240)
+                require(not (root / "frames").is_symlink(), "Unexpected frame directory")
+                data[phase] = checked_frames(root / "frames")
+                shutil.copytree(root / "frames", output / phase)
+                require(checked_frames(output / phase) == data[phase], "Copy changed")
+    require(before == {p.name: digest(p) for p in sources}, "Inputs changed")
+    gallery(data, output)
+    result = {"inputs": before, "groups": {key: {
+        "count": len(rows), "manifest": digest(output / key / "manifest.json"),
+        "bottoms": sum(r["name"].endswith("-bottom.png") for r in rows),
+        "views": sum(r["name"].endswith("-top.png") for r in rows)}
+        for key, rows in data.items()}}
+    (output / "receipt.json").write_text(json.dumps(result, indent=2, sort_keys=True) + "\n")
+    print(result["groups"])
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("derived", type=lambda p: Path(p).resolve(strict=True))
+    parser.add_argument("output", type=lambda p: Path(p).absolute())
+    args = parser.parse_args()
+    run(args.derived, args.output)

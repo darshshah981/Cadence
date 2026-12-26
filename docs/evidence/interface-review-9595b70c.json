@@ -1,0 +1,23 @@
+{
+  "groups": {
+    "disabled": {
+      "bottoms": 0,
+      "count": 9,
+      "manifest": "98c6ea4e74f2f49be34a56a7b824e9ae679064b08acf849e6b98faf2ab920192",
+      "views": 9
+    },
+    "full": {
+      "bottoms": 90,
+      "count": 330,
+      "manifest": "70d906f2367c823834117f3dbce9bb832a14da56bdf5b80c4e80236286f7007c",
+      "views": 147
+    }
+  },
+  "inputs": {
+    "AppIcon.icns": "663defd7bb23e5f11f0e6314df499ab98f431b19206d037b8d983be2299c6e75",
+    "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+    "Cadence Debug.debug.dylib": "a14299cb60b23387624c82860de0eec8e4265322578fb7d0cd2db385059ad9a4",
+    "Review.swift": "3ab09fa873717e0897c6d5024f262a060052cc2d8738cba9c4a3d4f23c9241db",
+    "review.py": "ea7f8ec8b1714ddc81c565682c284f595f2fa1373bcbb8d6d23bb1874a9f83d6"
+  }
+}

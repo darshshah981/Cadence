@@ -1,0 +1,14 @@
+# Private interface gallery
+
+Run from the checkout with the testable macOS Debug product and modules from the same revision. The output must be new. The tool does not build Cadence, open a visible window, use the microphone, send keystrokes or read the screen.
+
+```sh
+python3 -B tools/InterfaceReview/review.py "$CADENCE_INTEGRATION_DERIVED_DATA" \
+  "$PWD/Build/CadenceEvidence/interface-review-01"
+```
+
+Each of the two processes gets a temporary home, an isolated meeting journey, a unique defaults domain and a separate background-only bundle containing the real app icons. The sandbox blocks outbound IP connections, access to regular Cadence storage, Documents and Desktop, and writes into the real home directory. Only generated notes, calendar entries, profiles, vocabulary and review text are staged. The host stops if its own windows ever become visible during layout or it becomes active. No global hotkey registration is needed.
+
+Open `index.html` locally to compare light, dark and high-contrast Aqua. The third column requests a larger SwiftUI type size, reduced motion, reduced transparency and differentiation without color. Fixed fonts may stay the same size. Preferences on the Mac are unchanged. Select an image for the full-size view. The receipt includes the binary, source, resource and manifest hashes. Each manifest includes the PNG hashes, point dimensions, scroll extent and actual offset. The renderer moves the underlying scroll view and checks each reached offset before saving. It separately visits the long calendar message, the meeting list and the frontmost History detail.
+
+The menu shows the actual menu content in a stack. The meeting split view is inspected as a sidebar and a detail surface. The gallery is evidence for the layout and content audit. It cannot establish system menu chrome, focus traversal, speech output, live permissions, animation timing or second-display behavior. Check those separately.

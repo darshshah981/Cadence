@@ -1,0 +1,300 @@
+import AppKit
+import CryptoKit
+import Foundation
+import SwiftUI
+@testable import Cadence
+
+/// The host never orders a window in, joins the menu bar, reads the display
+/// or posts input. Scroll only the private NSScrollView instances below.
+@main @MainActor
+private enum InterfaceReview {
+    enum Failure: Error { case isolation, bitmap, navigation, missingScroll }
+    struct Frame: Encodable {
+        let name: String
+        let width: Int
+        let height: Int
+        let scrollExtent: Int
+        let scrollOffset: Int
+        let sha256: String
+    }
+
+    static var frames: [Frame] = []
+    static let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath, isDirectory: true)
+    static let paragraph = "Please review the provisional schedule with Jo. Keep the 3:30 PM IST meeting tentative. "
+    static let draft = String(repeating: paragraph + "\n", count: 15)
+    static let warning = "The local folder is unavailable. Your changes are still in this window. Check storage and try saving again."
+
+    static func main() {
+        setbuf(stdout, nil)
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        Task { @MainActor in
+            do {
+                guard ScribeLaunchFixtures.offscreenReview, ScribeLaunchFixtures.usesIsolatedRuntimeStorage,
+                      let id = ScribeLaunchFixtures.meetingJourneyID,
+                      root.lastPathComponent.hasPrefix("cadence-interface-"),
+                      root.deletingLastPathComponent().resolvingSymlinksInPath().path ==
+                        URL(fileURLWithPath: "/private/tmp", isDirectory: true).resolvingSymlinksInPath().path,
+                      URL(fileURLWithPath: NSHomeDirectory()).resolvingSymlinksInPath().path ==
+                        root.appendingPathComponent("home", isDirectory: true).resolvingSymlinksInPath().path
+                else { throw Failure.isolation }
+                let mode = ProcessInfo.processInfo.environment["CADENCE_REVIEW_MODE"] ?? "full"
+                let meetingFolder = FileManager.default.temporaryDirectory
+                    .appendingPathComponent("CadenceRecordingChecks", isDirectory: true)
+                    .appendingPathComponent(id.uuidString, isDirectory: true)
+                guard !FileManager.default.fileExists(atPath: meetingFolder.path),
+                      meetingFolder.deletingLastPathComponent().resolvingSymlinksInPath().path ==
+                        FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+                            .appendingPathComponent("CadenceRecordingChecks", isDirectory: true).path
+                else { throw Failure.isolation }
+                guard let icon = NSImage(named: "AppIcon"), NSImage(named: "GoogleG") != nil else {
+                    throw Failure.bitmap
+                }
+                app.applicationIconImage = icon
+                let model = AppModel()
+                guard let journey = model.recordingJourney, journey.id == id, journey.meetingReview,
+                      journey.meetingDirectory.standardizedFileURL == meetingFolder.standardizedFileURL
+                else { throw Failure.isolation }
+                let enabled = ProcessInfo.processInfo.environment["CADENCE_GRANOLA_ENABLED"] == "1"
+                guard ["full", "settings", "smoke", "disabled"].contains(mode),
+                      model.featureFlags.granolaEnabled == enabled,
+                      model.featureFlags.scribeEnabled == (mode != "disabled")
+                else { throw Failure.navigation }
+                print("meetings", enabled, "compose", model.featureFlags.scribeEnabled)
+                try await run(model, mode: mode)
+                guard !frames.isEmpty, !NSApp.isActive, !NSApp.windows.contains(where: \.isVisible) else {
+                    throw Failure.isolation
+                }
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+                try encoder.encode(frames).write(to: root.appendingPathComponent("frames/manifest.json"),
+                                                 options: .withoutOverwriting)
+                UserDefaults.standard.removePersistentDomain(forName: "com.darshshah.Cadence.debug.recording." + id.uuidString)
+                print("saved", frames.count, "visible windows 0")
+                exit(0)
+            } catch {
+                print("Review stopped", (error as? Failure).map(String.init(describing:)) ?? "platform")
+                exit(1)
+            }
+        }
+        app.run()
+    }
+
+    static func run(_ model: AppModel, mode: String) async throws {
+        let sample = mode == "smoke"
+        let variants: [(String, Bool, Bool)] = sample ? [("light", false, false)]
+            : [("light", false, false), ("dark", true, false), ("large", false, true)]
+        for (label, dark, large) in variants {
+            let render = Renderer(label: label, dark: dark, large: large)
+            model.stageInterfaceReview(history: [], meetings: [], events: [], shortcuts: [])
+            if mode == "disabled" {
+                try await render.capture("home-disabled", 980, 640, MainWindowView.review(.home, model: model))
+                try await render.capture("disabled-menu", 340, 490, VStack(alignment: .leading, spacing: 8) {
+                    CadenceMenuBarMenu(appModel: model)
+                }.padding(10))
+                model.selectSettingsCategory(.general)
+                try await render.capture("disabled-settings", 720, 560, SettingsView(appModel: model))
+                guard !model.availableOnboardingSteps.contains(.scribe),
+                      !model.featureFlags.granolaEnabled else { throw Failure.navigation }
+                continue
+            }
+            if mode != "settings" {
+                try await render.capture("home-empty", 980, 640, MainWindowView.review(.home, model: model))
+                try await render.capture("history-empty", 980, 640, MainWindowView.review(.history, model: model))
+                try await render.capture("meeting-sidebar-empty", 220, 620, MeetingNotesView(appModel: model).reviewSidebar)
+                try await render.capture("meeting-empty", 759, 640, MeetingNotesView(appModel: model, presentation: .embedded))
+                if !sample {
+                    try await render.capture("menu", 340, 490, VStack(alignment: .leading, spacing: 8) {
+                        CadenceMenuBarMenu(appModel: model)
+                    }.padding(10))
+                    model.replayOnboarding()
+                    for (index, step) in model.availableOnboardingSteps.enumerated() {
+                        guard step == model.currentOnboardingStep else { throw Failure.navigation }
+                        try await render.capture("onboard-" + step.rawValue, 820, 560, OnboardingView(appModel: model))
+                        if index + 1 < model.availableOnboardingSteps.count { model.advanceOnboarding() }
+                    }
+                    model.skipOnboarding()
+                    try await render.overlayStates()
+                }
+            }
+            let history = (0..<18).map { n in
+                var item = TranscriptHistoryItem(id: UUID(), text: n == 0 ? draft : "Review number \(n). " + paragraph,
+                    createdAt: Date().addingTimeInterval(Double(-n * 900)), composeOriginalText: n % 2 == 0 ? paragraph : nil)
+                if n % 3 == 0 { item.deliveryNotice = .checkEditor }
+                return item
+            }
+            let meetings = (0..<14).map { n in
+                MeetingNote(title: "Quarterly research review \(n) — " + paragraph, userNotes: draft,
+                    transcriptSegments: [.init(text: paragraph, startTime: 12, endTime: 35)])
+            }
+            let events = (0..<6).map { n in
+                GoogleCalendarEvent(id: "review-\(n)", title: "Planning review \(n) — " + paragraph,
+                    startDate: Date().addingTimeInterval(3600 + Double(n * 60)),
+                    endDate: Date().addingTimeInterval(5400 + Double(n * 60)),
+                    meetingURL: nil, calendarURL: nil, attendeeEmails: ["a@example.invalid", "b@example.invalid"])
+            }
+            let shortcuts = (0..<8).map { n in
+                PersonalShortcut(trigger: "share the weekly project update number \(n)", template: paragraph + paragraph,
+                                 isEnabled: n % 2 == 0,
+                                 scope: n % 3 == 0 ? .application("com.apple.TextEdit") : .global)
+            }
+            model.stageInterfaceReview(history: history, meetings: meetings, events: events,
+                                       shortcuts: shortcuts, warning: warning, loading: true)
+            if mode != "settings" && !sample {
+                for (name, destination) in [("home-offline", MainWindowView.ReviewDestination.home),
+                                            ("notes", .notes), ("ask", .ask), ("history", .history),
+                                            ("history-detail", .historyDetail)] {
+                    try await render.capture(name, 980, 640, MainWindowView.review(destination, model: model))
+                }
+                try await render.capture("menu-connected", 340, 580, VStack(alignment: .leading, spacing: 8) {
+                    CadenceMenuBarMenu(appModel: model)
+                }.padding(10))
+                try await render.capture("meeting-sidebar", 260, 620, MeetingNotesView(appModel: model).reviewSidebar)
+                model.stageInterfaceReview(history: history, meetings: meetings, events: events, shortcuts: shortcuts,
+                                           warning: String(repeating: "Calendar synchronization was interrupted. ", count: 7)
+                                             + "Check the connection and try again.")
+                try await render.capture("meeting-sidebar-recovery", 220, 500, MeetingNotesView(appModel: model).reviewSidebar)
+                try await render.capture("meeting-sidebar-message", 220, 500, MeetingNotesView(appModel: model).reviewSidebar)
+                try await render.capture("meeting-detail", 759, 640,
+                                         MeetingNotesView(appModel: model, presentation: .embedded))
+                model.stageInterfaceReview(history: history, meetings: meetings, events: events, shortcuts: shortcuts)
+                try await render.capture("calendar", 1228, 768, MainWindowView.review(.home, model: model))
+            }
+            for width in sample ? [520] : [520, 720] {
+                let categories: [SettingsCategoryID] = sample ? [.general, .dictation] :
+                    SettingsCategoryID.visibleCategories(scribeEnabled: model.featureFlags.scribeEnabled,
+                                                         granolaEnabled: model.featureFlags.granolaEnabled)
+                for category in categories {
+                    model.selectSettingsCategory(category)
+                    guard category == model.settingsPresentationState.selectedCategory else { throw Failure.navigation }
+                    if category == .advanced { model.setAdvancedSettingsExpanded(true) }
+                    try await render.capture("settings-" + category.rawValue, width, 560, SettingsView(appModel: model))
+                }
+                if mode != "settings" { try await render.panelStates(width: width, sample: sample) }
+            }
+        }
+    }
+
+    struct Renderer {
+        let label: String
+        let dark: Bool
+        let large: Bool
+
+        @MainActor func panelStates(width: Int, sample: Bool) async throws {
+            let setup = ScribeProviderSetupView(onDeviceUnavailableReason: "Local writing is unavailable on this Mac.",
+                onSelectOnDevice: {}, onConnectDeepSeek: { _ in }, onConnectOpenAI: { _, _ in },
+                onConnectOpenRouter: { _, _ in }, onAcceptDisclosure: { _, _ in }, onDiscoverModels: { _, _, _, _ in [] },
+                onConnectAdvanced: { _, _, _ in }, onGeneratePractice: { "" }, onSwitchProvider: { _ in }, onDismiss: {})
+            try await capture("provider", width, 520, setup)
+            let result = ScribeResult(requestID: UUID(), text: draft)
+            let variants: [(String, ScribeSessionState)] = [
+                ("review", .reviewing(result)), ("waiting", .generatingSlow(requestID: UUID())),
+                ("offline", .failed(requestID: UUID(), error: .offline)), ("recovery", .insertionRecovery(result))]
+            for (key, state) in variants.prefix(sample ? 1 : 4) {
+                let model = ScribePanelViewModel()
+                model.setPanelWidth(CGFloat(width))
+                model.apply(state: state, failureMessage: key == "offline" ? ScribeProviderError.offline.userMessage : nil,
+                            literalTranscript: paragraph, environmentCue: "Email · Professional",
+                            targetDisplayName: "Research planning and follow-up", exactLiterals: [], canRetryGeneration: true)
+                try await capture("panel-" + key, width, 460, ScribePanelView(model: model))
+            }
+        }
+
+        @MainActor func overlayStates() async throws {
+            for hardware in [false, true] {
+                let model = ScribeNotchViewModel()
+                model.configureDisplay(hasHardwareNotch: hardware)
+                model.setReducedMotion(large)
+                model.apply(.init(content: .ready(ScribeResult(requestID: UUID(), text: draft)), pill: .scribed))
+                try await Task.sleep(for: .milliseconds(190))
+                let size = ScribeNotchMotion.canvasSize
+                try await capture(hardware ? "notch" : "notch-floating", Int(size.width), Int(size.height),
+                                  ScribeNotchView(model: model).environment(\.colorScheme, .dark))
+            }
+            let hud = HUDViewModel()
+            var overlay = HUDRecordingOverlay()
+            hud.position = .bottomRight
+            guard let state = overlay.set(.meeting(.microphoneAndSystemAudio)) else { throw Failure.navigation }
+            hud.apply(state)
+            try await capture("bar", 209, 44, HUDView(model: hud))
+        }
+
+        @MainActor func capture<V: View>(_ name: String, _ width: Int, _ height: Int, _ content: V) async throws {
+            let key = "\(label)-\(name)-\(width)"
+            let view = content
+                .environment(\.colorScheme, dark ? .dark : .light)
+                .environment(\.dynamicTypeSize, large ? .accessibility2 : .large)
+                .environment(\.cadenceAccessibility, .init(reduceMotion: large, reduceTransparency: large,
+                                                          differentiateWithoutColor: large, increasedContrast: large))
+                .background(FlowTheme.background)
+            let bounds = NSRect(x: 0, y: 0, width: width, height: height)
+            let panel = NSPanel(contentRect: bounds, styleMask: [.borderless, .nonactivatingPanel],
+                                backing: .buffered, defer: false)
+            panel.isReleasedWhenClosed = false
+            panel.ignoresMouseEvents = true
+            panel.appearance = NSAppearance(named: dark ? .darkAqua : (large ? .accessibilityHighContrastAqua : .aqua))
+            let host = NSHostingView(rootView: view)
+            host.sizingOptions = []
+            host.frame = bounds
+            host.appearance = panel.appearance
+            panel.contentView = host
+            defer { panel.contentView = nil; panel.close() }
+            func settle() async throws {
+                host.layoutSubtreeIfNeeded()
+                try await Task.sleep(for: .milliseconds(75))
+                host.layoutSubtreeIfNeeded()
+                host.displayIfNeeded()
+                guard !NSApp.isActive, !panel.isVisible, !panel.isKeyWindow, !NSApp.windows.contains(where: \.isVisible)
+                else { throw Failure.isolation }
+            }
+            try await settle()
+            func scrolls(_ view: NSView) -> [NSScrollView] {
+                if let scroll = view as? NSScrollView { return [scroll] }
+                return view.subviews.flatMap(scrolls)
+            }
+            // History deliberately keeps the hidden list mounted behind
+            // an open record. Only scroll the frontmost detail in that state.
+            let candidates = scrolls(host).filter { extent($0) > 0 }
+            let scroll: NSScrollView?
+            if name == "history-detail" {
+                scroll = candidates.last
+            } else if name == "meeting-sidebar-message" {
+                guard candidates.count == 2, let message = candidates.min(by: {
+                    $0.contentView.bounds.height < $1.contentView.bounds.height
+                }), message.contentView.bounds.height <= 96 else { throw Failure.missingScroll }
+                scroll = message
+            } else {
+                scroll = candidates.max { extent($0) < extent($1) }
+            }
+            let distance = scroll.map(extent) ?? 0
+            func save(_ suffix: String) throws {
+                guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw Failure.bitmap }
+                host.cacheDisplay(in: host.bounds, to: bitmap)
+                guard let png = bitmap.representation(using: .png, properties: [:]) else { throw Failure.bitmap }
+                let filename = key + "-" + suffix + ".png"
+                try png.write(to: root.appendingPathComponent("frames/" + filename), options: .withoutOverwriting)
+                frames.append(Frame(name: filename, width: width, height: height, scrollExtent: Int(distance.rounded()),
+                                     scrollOffset: Int((scroll?.contentView.bounds.minY ?? 0).rounded()),
+                                     sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()))
+            }
+            try save("top")
+            print(key, "scroll", Int(distance))
+            if let scroll, let document = scroll.documentView, distance > 1 {
+                let steps = min(18, max(1, Int(ceil(distance / max(1, scroll.contentView.bounds.height * 0.82)))))
+                for step in 1...steps {
+                    let offset = distance * CGFloat(step) / CGFloat(steps)
+                    let target = document.isFlipped ? offset : distance - offset
+                    scroll.contentView.scroll(to: .init(x: 0, y: target))
+                    scroll.reflectScrolledClipView(scroll.contentView)
+                    try await settle()
+                    let actual = scroll.contentView.bounds.minY
+                    guard abs(actual - target) <= 1.5 else { throw Failure.missingScroll }
+                    try save(step == steps ? "bottom" : "middle-\(step)")
+                }
+            }
+        }
+        @MainActor func extent(_ scroll: NSScrollView) -> CGFloat {
+            max(0, (scroll.documentView?.frame.height ?? 0) - scroll.contentView.bounds.height)
+        }
+    }
+}

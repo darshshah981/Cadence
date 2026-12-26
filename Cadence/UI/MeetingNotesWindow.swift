@@ -86,6 +86,15 @@ struct MeetingNotesView: View {
         }
     }
 
+    #if DEBUG
+    // The native split view composites its sidebar separately. Host that
+    // same content directly for the private, never-ordered layout check.
+    var reviewSidebar: some View {
+        precondition(ScribeLaunchFixtures.offscreenReview)
+        return meetingList
+    }
+    #endif
+
     private var meetingList: some View {
         VStack(spacing: 0) {
             GoogleCalendarConnectionCard(
@@ -444,22 +453,35 @@ private struct GoogleCalendarConnectionCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
                 Image(systemName: state.isConnected ? "calendar.badge.checkmark" : "calendar.badge.exclamationmark")
                     .foregroundStyle(state.isConnected ? FlowTheme.success : FlowTheme.textTertiary)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(stateTitle)
                         .font(.system(size: 12.5, weight: .semibold))
+                        .fixedSize(horizontal: false, vertical: true)
                         .foregroundStyle(FlowTheme.textPrimary)
 
-                    Text(stateDetail)
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                        .lineLimit(2)
+                    // A connection error can put the recovery step last. Keep it
+                    // readable without pushing the note list or actions offscreen.
+                    ViewThatFits(in: .vertical) {
+                        Text(verbatim: stateDetail)
+                            .fixedSize(horizontal: false, vertical: true)
+                        ScrollView {
+                            Text(verbatim: stateDetail)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .textSelection(.enabled)
+                        }
+                        .accessibilityLabel("Calendar status details")
+                    }
+                    .frame(maxHeight: 96, alignment: .topLeading)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .font(.system(size: 11.5))
+                    .foregroundStyle(FlowTheme.textSecondary)
                 }
 
-                Spacer()
+                Spacer(minLength: 0)
             }
 
             if let nextMeeting {
@@ -467,7 +489,9 @@ private struct GoogleCalendarConnectionCard: View {
                     Text(nextMeeting.title)
                         .font(.system(size: 12, weight: .semibold))
                         .foregroundStyle(FlowTheme.textPrimary)
-                        .lineLimit(1)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .help(nextMeeting.title)
 
                     Text(nextMeeting.startDate.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
                         .font(.system(size: 11))
@@ -561,7 +585,8 @@ private struct MeetingNoteRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(note.displayTitle)
                     .font(.system(size: 13, weight: .semibold))
-                    .lineLimit(1)
+                    .lineLimit(2)
+                    .help(note.displayTitle)
 
                 Text(rowDetail)
                     .font(.system(size: 11))

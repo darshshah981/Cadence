@@ -34,8 +34,19 @@ enum ScribeLaunchFixtures {
         return ScribeLaunchFixture(rawValue: arguments[index + 1])
     }
 
+    // A standalone review process hosts views without opening Cadence's
+    // windows. Never reuse the ordinary app's storage, account or devices.
+    static var offscreenReview: Bool {
+        guard let id = meetingJourneyID else { return false }
+        let arguments = ProcessInfo.processInfo.arguments
+        let review = ["--scribe-fixture", "settings", "--recording-journey", id.uuidString,
+                      "--meeting-review", "--offscreen-review"]
+        return arguments.dropFirst().elementsEqual(review)
+            || arguments.dropFirst().elementsEqual(review + ["--disable-scribe"])
+    }
+
     static var settingsContentWidth: CGFloat? {
-        guard current == .settings || current == .setup else { return nil }
+        guard !offscreenReview, current == .settings || current == .setup else { return nil }
         return panelWidth ?? 720
     }
 

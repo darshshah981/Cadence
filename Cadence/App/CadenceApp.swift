@@ -191,7 +191,7 @@ struct PausedComposeDraftMenuContent: View {
     }
 }
 
-private struct CadenceMenuBarMenu: View {
+struct CadenceMenuBarMenu: View {
     @ObservedObject var appModel: AppModel
 
     var body: some View {
@@ -236,7 +236,7 @@ private struct CadenceMenuBarMenu: View {
         }
 
         #if DEBUG
-        if let journey = appModel.recordingJourney {
+        if let journey = appModel.recordingJourney, !ScribeLaunchFixtures.offscreenReview {
             RecordingJourneyMenu(journey: journey, model: appModel)
         }
         #endif
@@ -327,7 +327,11 @@ private struct CadenceMenuBarMenu: View {
                         Text(appModel.isConnectingGoogleCalendar ? "Opening Google..." : "Sign in with Google")
                     } icon: {
                         Image("GoogleG")
+                            .resizable()
                             .renderingMode(.original)
+                            .scaledToFit()
+                            .frame(width: 16, height: 16)
+                            .accessibilityHidden(true)
                     }
                 }
                 .disabled(appModel.isConnectingGoogleCalendar || !appModel.isGoogleCalendarSignInAvailable)

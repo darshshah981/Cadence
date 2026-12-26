@@ -2790,3 +2790,28 @@ private struct RecentRow: View {
         .buttonStyle(.plain)
     }
 }
+
+#if DEBUG
+extension MainWindowView {
+    enum ReviewDestination { case home, notes, history, historyDetail, ask }
+
+    static func review(_ destination: ReviewDestination, model: AppModel) -> Self {
+        precondition(ScribeLaunchFixtures.offscreenReview)
+        var view = Self(appModel: model)
+        switch destination {
+        case .home: break
+        case .notes:
+            view._selection = State(initialValue: .meetings)
+            view._activeSidebarItem = State(initialValue: .allNotes)
+        case .history, .historyDetail:
+            let selected = destination == .historyDetail ? model.transcriptHistory.first?.id : nil
+            view._selection = State(initialValue: selected.map(MainWindowDestination.speechToTextItem) ?? .speechToText)
+            view._activeSidebarItem = State(initialValue: .speechToText)
+        case .ask:
+            view._selection = State(initialValue: .ask)
+            view._activeSidebarItem = State(initialValue: .ask)
+        }
+        return view
+    }
+}
+#endif
