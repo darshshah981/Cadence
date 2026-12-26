@@ -735,3 +735,27 @@ The read-only release verifier now rejects the fixture switch in the universal e
 **035, 043, 150, 168 · Pinned source `1847a498`.** All 16 packaging and snapshot tests passed with simulated signing and Apple clients. The same run checked that the actual earlier Developer ID export was refused without a byte change. Project regeneration on an isolated clean checkout produced no diff. The other 50 Python checks passed. These are 66 distinct script tests. No real submission was made during these checks.
 
 In `verify62_supportFinal3` one of eight host checks failed because a private process mask changed the requested public directory mode into the correct private mode. The production guard was right to accept it. The original eight passed under the ordinary creation mask. The fixture now explicitly sets the intended child mode inside a private test directory, verifies that the private root is accepted and checks public and linked paths separately. All eight passed with both 022 and 077 creation masks (`verify62_hostMask3`). The production guard is unchanged.
+
+## Private signed candidate at 1847a498
+
+<a name="item-150"></a>
+**150 · Candidate frozen.** The [technical review](cadence-candidate-review.md) and [digest-bound local evidence](evidence/1847a498-local.json) identify the clean commit `1847a498533404d8c30b7ec7351e7c7ca8f49409`, Release 1.0 (1), deployment target 14.0, reference system macOS 26.6.2 (25G83), Xcode 27.3 (27C47), arm64 and x86_64. The privately signed image measured 13,688,763 bytes. Its SHA-256 before notarization was `063483618a80d042fc0c1a54a6ea452290d3d8d75b895e39e1160517b5a6ff74`. Only submissions for this corrected image are eligible. Neither earlier rehearsal is a distribution candidate.
+
+In `verify62_releaseLocal3` and `verify62_signedInspect3`, the archive, export and read-only mounted app carried the same revision, identifiers and version. The export and mount matched on executable and property-list hashes. All app signatures and the disk image's Developer ID signature passed. Both architectures in the archive and export retained the intended enable and disable arguments, while the Debug-only switch was absent. The image was detached with its hash unchanged. Gatekeeper rejected both the pending image and mounted app, and no stapled ticket was present. `verify62_pendingEvidence3` confirmed that no release manifest could be created from it. Rows 160 and 163 are separate.
+
+The full native run at this revision recorded **1,722 passes, two skipped and no failures** in the Xcode result bundle (`verify62_fullNativeFinal3`). The eight local writing-model checks and the new grant and fixture cases were required by name. The focused wrapper ran 558 tests in 33 suites and ten scanner tests, then screened 1,482 compressed members (`verify62_contractWrapper3`). These counts overlap. No signed UI, live provider or hardware result from a different revision is included as a pass for this candidate.
+
+## Release evidence handling
+
+<a name="item-162"></a>
+**162 · Aggregate evidence handling verified.** The [nine-gate table](cadence-candidate-review.md#nine-release-gates) records two failures and seven unrun gates. Zero live task records or private content were attached. The recursive development scans `verify62_privacyFinal1` and `verify62_privacyFinal3` covered 71 and two new Xcode bundles respectively, together with the previously reviewed tree. The final set contains 200 raw bundles, 199 readable test summaries and a staged tree of 1,058 files including available logs, exports and disposable settings. One interrupted bundle had no readable summary. The earlier contaminated UI bundle remained quarantined, outside this set.
+
+The separate local evidence record was generated from vetted counts, exact build data and closed outcomes. Its own scan passed before attachment and its bytes were compared with the staged original. The record SHA-256 is `5ea6dea28d0ac199a78f679973a4520a049209c86f8b5d2ab7660e7f34a7b7f3`. A canary scan detects the listed markers. It cannot prove a full production privacy review or replace verification of a live provider route.
+
+## Product and release decisions
+
+<a name="item-168"></a>
+<a name="item-169"></a>
+**168 · Experiment limits and follow-up.** The [review](cadence-candidate-review.md#what-stays-disabled) ties the launch controls to the measured builds and maps every quantitative target to its next experiment. The corrected optimized resolver preserved a saved opt-out. No automatic context, memory, field hints, split recognition, unverified Claude prompt or Meetings rollout was enabled.
+
+**169 · Technical decisions recorded for this candidate.** Continue development. Withhold the release. See the [separate decisions and reasons](cadence-candidate-review.md). Both decisions apply to this frozen evidence set. No product-level completion, user acceptance, release-owner approval or publication is implied. Every unmet delivery, reliability, performance, provider and distribution criterion keeps its own open row.

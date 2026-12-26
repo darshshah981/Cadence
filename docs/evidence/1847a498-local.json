@@ -1,0 +1,89 @@
+{
+  "candidate": {
+    "archive": {
+      "executableSHA256": "abafac4d5db26a9676c531e24fe1619edba3e8243970eb8ef70a2cdd75080f2c",
+      "plistSHA256": "4498798cfc2917ea24e943be936a8f3c98728d1e9985e251ab441e48592fceed"
+    },
+    "build": "1",
+    "commit": "1847a498533404d8c30b7ec7351e7c7ca8f49409",
+    "exportAndMountedApp": {
+      "executableSHA256": "732c5ad9d412748afd4f7b9cb122fa72e396a5a95eb08e9ae75fa56b5e400296",
+      "plistSHA256": "4498798cfc2917ea24e943be936a8f3c98728d1e9985e251ab441e48592fceed"
+    },
+    "minimumMacOS": "14.0",
+    "pendingDMGBytes": 13688763,
+    "pendingDMGSHA256": "063483618a80d042fc0c1a54a6ea452290d3d8d75b895e39e1160517b5a6ff74",
+    "qualityCorpusSHA256": "3654735dc8dbf5f271a844c0445d4264c9633bc7066ee7e520aa2666991e1d97",
+    "referenceMac": {
+      "architecture": "arm64",
+      "build": "25G83",
+      "macOS": "26.6.2",
+      "xcode": "27.3",
+      "xcodeBuild": "27C47"
+    },
+    "slices": [
+      "arm64",
+      "x86_64"
+    ],
+    "version": "1.0"
+  },
+  "gates": {
+    "accessibilityGate": "NOT RUN",
+    "deterministicPRGates": "NOT RUN",
+    "fiveWorkdayDogfoodGate": "NOT RUN",
+    "liveDeepSeekGate": "NOT RUN",
+    "liveOpenAIDirectGate": "NOT RUN",
+    "liveOpenRouterGate": "NOT RUN",
+    "privacyGate": "NOT RUN",
+    "realAppGate": "FAIL",
+    "signedCandidateGate": "FAIL"
+  },
+  "observations": {
+    "additionalOfflineChecks": {
+      "initialHostFixtureUnderPrivateMask": "FAIL",
+      "originalHostTests": 8,
+      "originalHostUnderOrdinaryMask": "PASS",
+      "otherScriptTests": 50,
+      "source": "1847a498533404d8c30b7ec7351e7c7ca8f49409",
+      "unchangedProjectGeneration": "PASS"
+    },
+    "fixtureSwitch": {
+      "absenceInBothArchiveSlices": "PASS",
+      "absenceInBothExportSlices": "PASS",
+      "optimizedReleaseOptOut": "PASS",
+      "source": "1847a498533404d8c30b7ec7351e7c7ca8f49409"
+    },
+    "focusedContracts": {
+      "native": 558,
+      "scanner": 10,
+      "source": "1847a498533404d8c30b7ec7351e7c7ca8f49409",
+      "suites": 33
+    },
+    "native": {
+      "failedTests": 0,
+      "passedTests": 1722,
+      "skippedTests": 2,
+      "source": "1847a498533404d8c30b7ec7351e7c7ca8f49409"
+    },
+    "packagingAndEvidence": {
+      "signedExportRejection": "PASS",
+      "simulatedClients": true,
+      "source": "1847a498533404d8c30b7ec7351e7c7ca8f49409",
+      "tests": 16
+    }
+  },
+  "schemaVersion": 1,
+  "signedImage": {
+    "developerID": "PASS",
+    "gatekeeperImage": "FAIL",
+    "gatekeeperMountedApp": "FAIL",
+    "notarization": "NOT RUN",
+    "readOnlyComparison": "PASS",
+    "ticket": "FAIL"
+  },
+  "stage": "private-pre-notarization",
+  "technicalDecision": {
+    "product": "CONTINUE DEVELOPMENT",
+    "release": "WITHHOLD"
+  }
+}

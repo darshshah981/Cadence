@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Private candidate 1.0 (1), built from `1cd237d7`. Release withheld.** The [signed archive and disk image](cadence-verification.md#private-signed-candidate-at-1cd237d7) include Apple silicon and Intel code. Inspection on an Apple silicon Mac confirmed that the mounted app matched the export. The initial disk image had no ticket and failed both Gatekeeper checks. The installed copy is unchanged. Consult the [verification record](cadence-verification.md) for subsequent checks and their exact revisions.
+**Private 1.0 (1) candidate at `1847a498`. Release withheld.** The [corrected signed disk image](cadence-verification.md#private-signed-candidate-at-1847a498) includes Apple silicon and Intel code. On the reference Apple silicon Mac, the mounted app matched the export. The test launch switch that could override a disabled Compose preference is absent from both architectures. The [technical review](cadence-candidate-review.md) records the pre-notarization result for each gate. The installed copy is unchanged.
 
 ## Changes since the source audit
 

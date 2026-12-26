@@ -2,6 +2,8 @@
 
 **Local main · Integrated verification in progress · Release withheld**
 
+Read the [technical decision for the signed candidate](../../cadence-candidate-review.md) for its exact identity, release gates and next experiments.
+
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
 ## Current open work
@@ -10,13 +12,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**187 of 254 checked. 67 remain open.** Of the original 169, 102 now have direct evidence for the stated criterion.
+**191 of 254 checked. 63 remain open.** Of the original 169, 106 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 19 | 0 | **26** |
-| Evidence, review and release | 2 | 19 | 20 | **41** |
-| **Total** | 9 | 38 | 20 | **67** |
+| Evidence, review and release | 2 | 16 | 19 | **37** |
+| **Total** | 9 | 35 | 19 | **63** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -666,7 +668,7 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 
 ### Next experiments after authorization
 
-These are plans for the open targets above. No current measurements are available. Pair against `1a60cbe4` and identify the exact candidate and environment in each result.
+The [target-by-target plan](../../cadence-candidate-review.md#next-experiment-for-each-target) distinguishes preliminary observations from paired acceptance results. Pair against `1a60cbe4` and identify the exact candidate and environment in each result.
 
 | Target | First experiment and decision if it misses |
 | --- | --- |
@@ -682,7 +684,7 @@ These are plans for the open targets above. No current measurements are availabl
 
 The repository requires these before declaring the corresponding public release ready. They involve a dedicated test environment, live providers or explicit distribution authority. They are not instructions to run those actions now.
 
-- [ ] <a name="task-150"></a>**[150 · Partially implemented](../../cadence-source-audit.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
+- [x] <a name="task-150"></a>**[150 · Verified](../../cadence-verification.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
 - [x] <a name="task-151"></a>**[151 · Verified](../../cadence-verification.md#item-151)** · evidence — Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
 - [ ] <a name="task-152"></a>**[152 · Not started](../../cadence-source-audit.md#item-152)** · evidence — Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
 - [ ] <a name="task-153"></a>**[153 · Not started](../../cadence-source-audit.md#item-153)** · evidence — Validate approved live OpenAI Direct and OpenRouter routes using synthetic material. Record recipient/model policy dates and verify the selected data-retention route.
@@ -694,7 +696,7 @@ The repository requires these before declaring the corresponding public release 
 - [ ] <a name="task-159"></a>**[159 · Implemented but unverified](../../cadence-source-audit.md#item-159)** · product — Verify Claude Chat, Cowork, terminal, editor, diff, search, Settings and generic fields stay neutral. Check Terminal, iTerm, Warp, VS Code, JetBrains, Safari, Chrome and other browsers for false matches.
 - [ ] <a name="task-160"></a>**[160 · Implemented but unverified](../../cadence-source-audit.md#item-160)** · evidence — Verify the archived, exported and mounted app identities without modifying the bundle. Check the Developer ID signature, notarization, stapled ticket and Gatekeeper acceptance.
 - [ ] <a name="task-161"></a>**[161 · Not started](../../cadence-source-audit.md#item-161)** · evidence — Complete five workdays of real use with at least 40 tasks, including 20 Slack, 20 certified Claude Code and six Respond/Edit actions. Require at least 90% with at most a light edit and zero wrong writes, silent profile switches, lost actionable drafts or privacy incidents.
-- [ ] <a name="task-162"></a>**[162 · Partially implemented](../../cadence-source-audit.md#item-162)** · evidence — Retain only aggregate real-use outcomes. Run the recursive privacy scan before attaching evidence. Record PASS, FAIL or NOT RUN for every gate.
+- [x] <a name="task-162"></a>**[162 · Verified](../../cadence-verification.md#item-162)** · evidence — Retain only aggregate real-use outcomes. Run the recursive privacy scan before attaching evidence. Record PASS, FAIL or NOT RUN for every gate.
 - [ ] <a name="task-163"></a>**[163 · Implemented but unverified](../../cadence-source-audit.md#item-163)** · evidence — Generate the immutable evidence manifest with `scripts/collect_adaptive_scribe_evidence.sh`. Confirm source, app, image and evidence match. A tooling check alone cannot pass a release gate.
 - [x] Prepare [draft release notes](../../cadence-candidate-notes.md), minimum OS and permissions, install instructions, feature gates, known issues, rollback and support guidance. Candidate identity, checksum and actual release approval remain open.
 - [ ] <a name="task-164"></a>**[164 · Not started](../../cadence-source-audit.md#item-164)** · evidence — Obtain release-owner approval. If distribution is authorized, publish only the verified Release disk image and verify the downloaded artifact.
@@ -704,8 +706,8 @@ The repository requires these before declaring the corresponding public release 
 - [ ] <a name="task-165"></a>**[165 · Partially implemented](../../cadence-source-audit.md#item-165)** · evidence — Publish a concise before-and-after demonstration, benchmark instructions, reviewable change summary, supported-feature matrix and outstanding limitations.
 - [x] <a name="task-166"></a>**[166 · Verified](../../cadence-verification.md#item-166)** · evidence — Link each original requirement to its implementation, observed result and evidence. Review every unresolved failure and every unrun item.
 - [x] <a name="task-167"></a>**[167 · Verified](../../cadence-verification.md#item-167)** · evidence — Distinguish built, installed, verified on a signed Mac, notarized and distributed. Name the tested commit and any different installed version.
-- [ ] <a name="task-168"></a>**[168 · Partially implemented](../../cadence-source-audit.md#item-168)** · evidence — Keep incomplete experiments disabled. Document the next experiment for every missed target. Do not claim completion on the strength of isolated source checks.
-- [ ] <a name="task-169"></a>**[169 · Not started](../../cadence-source-audit.md#item-169)** · evidence — Record a final product decision and a separate release decision. Keep the goal open where required evidence remains missing.
+- [x] <a name="task-168"></a>**[168 · Verified](../../cadence-verification.md#item-168)** · evidence — Keep incomplete experiments disabled. Document the next experiment for every missed target. Do not claim completion on the strength of isolated source checks.
+- [x] <a name="task-169"></a>**[169 · Verified](../../cadence-verification.md#item-169)** · evidence — Record a final product decision and a separate release decision. Keep the goal open where required evidence remains missing.
 
 ## Evidence and related notes
 

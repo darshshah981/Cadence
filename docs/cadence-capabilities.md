@@ -1,6 +1,6 @@
 # Cadence platform and editor capabilities
 
-This inventory began at `bef56fcd`. The editor results below include the follow-up review for the [private candidate](cadence-verification.md#private-signed-candidate-at-1cd237d7). It describes available entry points and the conditions for using them. The [verification record](cadence-verification.md) identifies what ran, on which revision, and with which limitations. The [earlier 13-of-18 desktop result](../tools/ComposeHeadless/README.md) and the later [18-of-18 controlled run](cadence-verification.md#item-075) remain separate. Neither certifies a third-party editor. The installed Developer ID release has its own source revision.
+This inventory began at `bef56fcd`. The editor results below include the follow-up review for the [private candidate](cadence-verification.md#private-signed-candidate-at-1847a498). It describes available entry points and the conditions for using them. The [verification record](cadence-verification.md) identifies what ran, on which revision, and with which limitations. The [earlier 13-of-18 desktop result](../tools/ComposeHeadless/README.md) and the later [18-of-18 controlled run](cadence-verification.md#item-075) remain separate. Neither certifies a third-party editor. The installed Developer ID release has its own source revision.
 
 ## Availability at a glance
 

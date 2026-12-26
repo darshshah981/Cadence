@@ -821,3 +821,9 @@ The [source matrix](cadence-verification.md#independent-context-grants) exercise
 **043, 075, 150.** A host validation fixture depended on the caller’s file-creation mask. Under a restrictive mask, the test accidentally supplied a private, valid directory and expected it to be rejected.
 
 [The fixture](cadence-verification.md#corrected-candidate-packaging-controls) sets the intended permissions on a disposable child inside a private parent. It also checks that the correct parent is accepted. All eight cases passed under both ordinary and restrictive masks. No production guard or packaged code changed.
+
+## Review 125
+
+**150, 160, 162, 163, 168, 169.** Earlier checks came from several revisions. The original pending image also contained the test activation switch. A signed build alone could not justify a release claim.
+
+[The candidate decision](cadence-candidate-review.md) binds five groups of observed results to clean `1847a498`, identifies all nine gates and separates the two no-go decisions from release approval. The corrected export, both architectures, read-only mount, 1,722 native passes, two skips, 558 focused cases and privacy scans are recorded. The protected original and attached JSON matched by digest. The pending image still lacks a ticket and a verified release manifest.
