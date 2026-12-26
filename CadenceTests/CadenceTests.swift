@@ -33,6 +33,26 @@ struct CadenceTests {
     }
 
     @Test
+    func analyticsRefusesSharedStorageAndFinishesInterruptedOptOut() throws {
+        let config = PostHogAnalyticsSink.ephemeralConfiguration()
+        #expect(config.urlCache == nil && config.httpCookieStorage == nil && config.urlCredentialStorage == nil)
+        #expect(!config.httpShouldSetCookies && !config.waitsForConnectivity)
+        #expect(config.requestCachePolicy == .reloadIgnoringLocalCacheData)
+        let suite = "test.analytics." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let key = "Cadence.analyticsDistinctID"
+        defaults.set("cadence-macos-" + UUID().uuidString, forKey: key)
+        let sink = PostHogAnalyticsSink(isEnabled: false, defaults: defaults)
+        #expect(defaults.object(forKey: key) == nil)
+        sink.setEnabled(true)
+        #expect(defaults.object(forKey: key) == nil)
+        defaults.set("cadence-macos-" + UUID().uuidString, forKey: key)
+        sink.setEnabled(false)
+        #expect(defaults.object(forKey: key) == nil)
+    }
+
+    @Test
     func permissionsSnapshotRequiresMicrophoneAccessibilityAndInputMonitoring() {
         let missingInputMonitoring = PermissionsSnapshot(
             microphoneGranted: true,

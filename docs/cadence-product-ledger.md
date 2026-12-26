@@ -893,3 +893,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **127, 165.** The successful review, editor and timing checks lived in separate reports. Readers could not replay the correction or tell which screens came from a live destination.
 
 [The private walkthrough](cadence-verification.md#item-127) now shows the saved fact, original words, edited version, Undo, two-file recovery and measured tradeoffs. Both offline packages passed six widths, keyboard, muted audio, screenshot and privacy checks. The silent tour and restart passed. No publication occurred.
+
+## Review 137
+
+**134.** An identifier with trailing data could still reach the UUID parser. The analytics client also relied on implicit cache and cookie behavior.
+
+Require the full identifier length before reuse and set the transport exclusions explicitly. [The offline run](cadence-verification.md#analytics-and-local-retention) traced three allowlisted requests and one Compose round trip, cancelled the pending send on opt-out and found no protected values in the six retained files. OS crash reports remain open.

@@ -168,12 +168,20 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
     private var isEnabled: Bool
     private var outstanding: [UUID: URLSessionDataTask] = [:]
 
-    init(isEnabled: Bool, session: URLSession? = nil, defaults: UserDefaults = .standard) {
+    static func ephemeralConfiguration() -> URLSessionConfiguration {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
         configuration.httpCookieStorage = nil
+        configuration.httpShouldSetCookies = false
         configuration.urlCredentialStorage = nil
-        self.session = session ?? URLSession(configuration: configuration, delegate: AnalyticsRedirectPolicy(), delegateQueue: nil)
+        configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
+        configuration.waitsForConnectivity = false
+        return configuration
+    }
+
+    init(isEnabled: Bool, session: URLSession? = nil, defaults: UserDefaults = .standard) {
+        self.session = session ?? URLSession(configuration: Self.ephemeralConfiguration(),
+                                             delegate: AnalyticsRedirectPolicy(), delegateQueue: nil)
         self.isEnabled = isEnabled
         self.defaults = defaults
         // A prior quit can land between saving the opt-out and retiring
@@ -237,13 +245,14 @@ final class PostHogAnalyticsSink: AnalyticsSink, @unchecked Sendable {
     }
 
     private static func loadOrCreateDistinctID(defaults: UserDefaults) -> String {
+        let prefix = "cadence-macos-"
         if let existing = defaults.string(forKey: Configuration.distinctIDDefaultsKey),
-           existing.hasPrefix("cadence-macos-"),
-           UUID(uuidString: String(existing.dropFirst("cadence-macos-".count))) != nil {
+           existing.hasPrefix(prefix), existing.utf8.count == prefix.utf8.count + 36,
+           UUID(uuidString: String(existing.dropFirst(prefix.count))) != nil {
             return existing
         }
 
-        let distinctID = "cadence-macos-" + UUID().uuidString.lowercased()
+        let distinctID = prefix + UUID().uuidString.lowercased()
         defaults.set(distinctID, forKey: Configuration.distinctIDDefaultsKey)
         return distinctID
     }

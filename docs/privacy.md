@@ -494,7 +494,7 @@ Analytics do not include:
 - Raw error messages.
 - Saved meeting audio.
 
-Events include a timestamp and a random installation identifier stored in preferences. Cadence creates that identifier on the first eligible analytics send after opt-in and can reuse an existing identifier. Only allowlisted event names and coarse properties are sent. Session IDs and exact measurements are excluded.
+Events include a timestamp and a random installation identifier stored in preferences. Cadence creates that identifier on the first eligible analytics send after opt-in and can reuse an existing identifier. Only allowlisted event names and coarse properties are sent. Session IDs and exact measurements are excluded. The analytics client rejects redirects, ignores cached responses and disables cookies, URL caching and shared credential storage. It only reuses an identifier with the exact expected prefix and UUID length.
 
 Turning analytics off in Settings cancels tracked requests and removes the installation identifier from preferences. Starting with analytics disabled also clears an identifier left by an interrupted opt-out. Events already received cannot be recalled. A later opt-in creates a fresh identifier on the next eligible event.
 
