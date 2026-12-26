@@ -5,6 +5,42 @@ import Testing
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test(arguments: ["starting", "recording", "processing"])
+    func lostMicrophoneGrantCannotPublishAnEnding(stage: String) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Withdrawn take")
+        let recorder = fixture.coordinator.makeEndingRecorder { true }
+        fixture.engine.suspendStart = stage == "starting"
+        fixture.engine.suspendFinish = stage == "processing"
+        let deadline = ContinuousClock.now + .seconds(4)
+        recorder.start()
+        let take = try #require(recorder.takeID)
+        if stage == "starting" {
+            while fixture.engine.startContinuation == nil, ContinuousClock.now < deadline { await Task.yield() }
+            let resume = try #require(fixture.engine.startContinuation)
+            fixture.permissions.microphoneGranted = false
+            resume.resume()
+        } else {
+            while recorder.phase == .starting, ContinuousClock.now < deadline { await Task.yield() }
+            try #require(recorder.phase == .recording)
+            fixture.audio.emit(1)
+            if stage == "recording" { fixture.permissions.microphoneGranted = false }
+            recorder.stop()
+            if stage == "processing" {
+                while fixture.engine.finishContinuation == nil, ContinuousClock.now < deadline { await Task.yield() }
+                let resume = try #require(fixture.engine.finishContinuation)
+                fixture.permissions.microphoneGranted = false
+                resume.resume()
+            }
+        }
+        while fixture.arbiter.activeKind != nil, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(fixture.arbiter.activeKind == nil && recorder.takeID == nil)
+        #expect(fixture.audio.startCount == (stage == "starting" ? 0 : 1))
+        #expect(fixture.audio.stopCount == fixture.audio.startCount)
+        #expect(recorder.appendReviewedEnding(takeID: take, to: "Original") == nil)
+        #expect(fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+        if stage == "recording" { #expect(fixture.engine.finishedSamples.isEmpty) }
+    }
+
     @Test
     func voiceEndingRequiresReviewAndNeverRunsCommandsOrInserts() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Friday press enter")

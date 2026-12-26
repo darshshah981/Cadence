@@ -14,3 +14,9 @@ Keep the fixture separate from a personal account. It uses the normal applicatio
 4. With VoiceOver enabled on the fixture, focus **Refine**, **Stop and refine**, **Undo** and **Redo** in turn. Check the spoken name and press Space. A successful revision exposes Undo. Undo exposes Redo, and Redo restores the revised version.
 
 The optional `--live-builtin-input` switch requires separate permission for live microphone checks. It refuses an unapproved microphone or a different default input. This mode counts callbacks and uses levels from a real capture. It drops microphone samples at the callback and supplies silent buffers to the fixed transcript fixture. It cannot establish transcription accuracy. Stop a live take before leaving the screen. Do not use this mode for a test of consent or outbound provider traffic.
+
+## Session interruption
+
+Use a current Debug build for testing with an existing microphone grant and built-in input and output. Set `CADENCE_INTEGRATION_DERIVED_DATA` to its Derived Data directory. Run `tools/RecordingJourney/session-boundary.sh --rehearse` first. It plays silence from a disposable audio file and uses private notifications. The separate microphone helper drops room audio inside the callback. It reports counts, never speech.
+
+Only during an approved attended session, run the same script with `--observe` and wait for **Both checks are ready**. Choose Sleep immediately, wake and unlock after 20–30 seconds, then wait for both results. The script cannot initiate sleep or change permissions. The audio check stops waiting after nine seconds if sleep does not begin. The open review uses a 12-second retry delay and the held draft has its own two-minute lifetime. A screen lock, a rehearsal or a zero-test run cannot substitute for the two workspace notifications.

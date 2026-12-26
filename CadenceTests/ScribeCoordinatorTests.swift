@@ -1,7 +1,284 @@
+import AppKit
 import Foundation
 import Security
 import Testing
 @testable import Cadence
+
+/// Normal runs use private notification centers. With an explicit one-use
+/// directory, observe a real Mac session instead. This test cannot initiate
+/// sleep, request a permission, talk to a network or post editor events.
+@MainActor
+struct DesktopSessionBoundaryTests {
+    private struct Retry {
+        let fixture: ScribeCoordinatorFixture
+        let provider: DelayedProviderFixture
+        let before: ScribeSessionState
+        let observed: () -> (ready: Int, changes: Int)
+    }
+
+    private func makeRetry(delay: Int, dismiss: Bool) async throws -> Retry {
+        let failure = ScribeProviderFailure(phase: .generation, category: .rateLimited,
+                                            retryDisposition: .manualAfterWait, retryAfterSeconds: delay)
+        let provider = DelayedProviderFixture(failure: failure)
+        let fixture = ScribeCoordinatorFixture(provider: provider)
+        let control = fixture.coordinator
+        try await control.beginDirectDictation()
+        await control.finishRecording()
+        try #require(control.waitingForProviderRetry)
+        if dismiss { await control.dismissPanel() }
+        var ready = 0, changes = 0
+        control.onProviderRetryAvailable = { ready += 1 }
+        control.onStateChange = { _ in changes += 1 }
+        return Retry(fixture: fixture, provider: provider, before: control.state,
+                     observed: { (ready, changes) })
+    }
+
+    private func paused(in root: URL) async throws
+        -> (ScribeCoordinatorFixture, ComposePersistentMemoryRuntime, SavedDocumentReader, PausedDraftHandle) {
+        let reader = SavedDocumentReader()
+        let document = root.appendingPathComponent("Synthetic.txt")
+        try Data().write(to: document, options: .withoutOverwriting)
+        reader.url = document
+        let provider = RefinementSequenceProvider(outputs: ["Nila, the pilot is tentative."])
+        await provider.beforeFirstResult { reader.focused = false }
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider,
+            engine: RefinementSequenceEngine(texts: [
+                "Cadence, remember for later that the client is Nila and the pilot is tentative.",
+                "Draft a short update for the client."
+            ])
+        )
+        let coordinator = fixture.coordinator
+        var preferences = ComposePersistentMemoryPreferences(
+            isEnabled: true, textEditAllowed: true,
+            acceptedDisclosureRevision: ComposePersistentMemoryPreferences.currentDisclosureRevision
+        )
+        preferences.useFactsInLocalDrafts = true
+        let runtime = try ComposePersistentMemoryRuntime(
+            consent: .init(preferences: preferences, enabled: { true }, now: Date.init),
+            domainStore: .init(directoryURL: root.appendingPathComponent("Facts", isDirectory: true),
+                               applicationBundleIdentifier: "com.example.CadenceTests"),
+            adapter: ScribeTextEditDocumentIdentityAdapter(reader: reader), enabled: { true },
+            permissions: { .init(accessibility: reader.trusted, screenRecording: false) },
+            actionIsCurrent: { [weak coordinator] in coordinator?.activeRequestID == $0 },
+            targetIsCurrent: { _ in reader.focused }, now: { Date.now.addingTimeInterval(reader.elapsed) },
+            onInvalidated: { [weak coordinator] in coordinator?.persistentMemoryDidInvalidate() },
+            securityBackend: DomainKeyBackend()
+        )
+        try runtime.activate(authority: .confirmedByUser)
+        coordinator.installPersistentMemoryContext(runtime)
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        guard case let .persistentMemoryProposal(review) = coordinator.state else {
+            throw ScribeCoordinatorError.invalidState
+        }
+        try #require(coordinator.confirmPersistentMemoryProposal(id: review.proposalID))
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let paused = try #require(runtime.pausedDraft)
+        reader.focused = true
+        return (fixture, runtime, reader, paused)
+    }
+
+    private func startCitation(in root: URL, render: Bool) async throws -> MeetingExcerptPlayer {
+        let store = try MeetingAudioStore(directoryURL: root.appendingPathComponent("Audio", isDirectory: true))
+        let noteID = UUID(), owner = UUID()
+        let recorder = try store.makeRecorder(noteID: noteID, recordingID: UUID(), source: .systemAudio)
+        let samples = [Float](repeating: 0, count: 16_000 * 30)
+        try await recorder.append(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000), level: 0)
+        let recording = await recorder.finish(fallbackMetrics: nil)
+        var segment = TranscriptSegment(text: "Sample. Boundary.", startTime: 0, endTime: 30,
+                                        origin: .final, recordingID: recording.id)
+        segment.audioWindows = TranscriptAudioWindow.index(
+            chunks: [("Sample.", 0), ("Boundary.", 29)], cleaned: segment.text, leadingFrames: 0,
+            processedFrames: samples.count, sampleRate: 16_000
+        )
+        let note = MeetingNote(id: noteID, transcriptSegments: [segment], audioRecordings: [recording])
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: segment.id))
+        try #require(source.excerpt(at: 0, in: note)?.range == 0...29)
+        let player = MeetingExcerptPlayer(store: store, arbiter: VoiceSessionArbiter(),
+                                          start: render ? nil : { _, _, _ in {} })
+        try player.play(source, index: 0, note: note, owner: owner)
+        if render {
+            let limit = ContinuousClock.now + .seconds(3)
+            while player.position <= 0 && .now < limit { try await Task.sleep(for: .milliseconds(30)) }
+            try #require(player.position > 0)
+            print("Cadence citation rendered through an audio engine before the session boundary.")
+        }
+        try #require(player.owner == owner)
+        return player
+    }
+
+    @Test
+    func expiryAcrossSessionBoundary() async throws {
+        let ticket = ProcessInfo.processInfo.environment["CADENCE_CHECK_PHYSICAL_SLEEP"]
+        let physical = ticket != nil
+        let realOutput = physical || ProcessInfo.processInfo.environment["CADENCE_CHECK_BUILTIN_PLAYBACK"] == "1"
+        let manager = FileManager.default
+        let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try manager.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? manager.removeItem(at: root) }
+        let workspace = physical ? NSWorkspace.shared.notificationCenter : NotificationCenter()
+        let system = physical ? NotificationCenter.default : NotificationCenter()
+        let delay = physical ? 12 : 2
+        let (held, runtime, reader, original) = try await paused(in: root)
+        let otherRoot = root.appendingPathComponent("Another")
+        try manager.createDirectory(at: otherRoot, withIntermediateDirectories: false)
+        let (expired, otherRuntime, otherReader, other) = try await paused(in: otherRoot)
+        let decision = ScribeCoordinatorFixture(engine: StubScribeTranscriptionEngine(
+            text: "Cadence, remember for later that the release uses SwiftUI."))
+        let saved = PersistentMemoryLifecycleSpy(audio: decision.audio)
+        decision.coordinator.installPersistentMemoryContext(saved)
+        try await decision.coordinator.beginDirectDictation()
+        await decision.coordinator.finishRecording()
+        guard case let .persistentMemoryProposal(review) = decision.coordinator.state else {
+            throw ScribeCoordinatorError.invalidState
+        }
+
+        let endingAudio = StubAudioCaptureService()
+        let ending = DictationEndingRecorder(capture: endingAudio,
+            engine: StubScribeTranscriptionEngine(text: "Test ending."), arbiter: VoiceSessionArbiter(),
+            permissions: DictationPermissionsFake(), isCurrent: { true })
+        ending.start()
+        defer { ending.discard() }
+        let limit = ContinuousClock.now + .seconds(2)
+        while ending.phase == .starting && .now < limit { await Task.yield() }
+        try #require(ending.phase == .recording && endingAudio.isCapturing)
+        let player = try await startCitation(in: root, render: realOutput)
+        defer { player.stop() }
+
+        let retries = try await [makeRetry(delay: delay, dismiss: false), makeRetry(delay: delay, dismiss: true)]
+        let slow = SuspendedMemoryDraftProvider()
+        let pending = ScribeCoordinatorFixture(provider: slow,
+            engine: StubScribeTranscriptionEngine(text: "Ask for an update on the refund."),
+            generationTimeout: .seconds(180))
+        let memory = SessionMemoryLifecycleSpy(audio: pending.audio)
+        let id = UUID()
+        memory.draftFactsToReturn = .init(
+            recordIDs: [id], texts: ["The refund is delayed."],
+            details: [id: .init(kind: .session, expiresAt: Date.now.addingTimeInterval(Double(delay)), corrected: false)]
+        )
+        pending.coordinator.installSessionMemoryContext(memory)
+        try await pending.coordinator.beginDirectDictation()
+        let finishing = Task { await pending.coordinator.finishRecording() }
+        let prepareBy = ContinuousClock.now + .seconds(3)
+        while await !slow.hasPendingRequest, ContinuousClock.now < prepareBy { await Task.yield() }
+        try #require(await slow.hasPendingRequest)
+        defer { Task { await slow.complete() } }
+
+        let delivery = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: StubScribeTranscriptionEngine(text: "Write an update about the SwiftUI project."))
+        let facts = PersistentMemoryLifecycleSpy(audio: delivery.audio)
+        facts.permitsLocalDraftUse = true
+        facts.seedSavedFact("The SwiftUI project is delayed.", lifetime: Double(delay))
+        delivery.coordinator.installPersistentMemoryContext(facts)
+        try await delivery.coordinator.beginDirectDictation()
+        await delivery.coordinator.finishRecording()
+        let copy = try #require(delivery.coordinator.prepareReviewedCopy())
+        let gate = SuspendedDispatchAuthorization()
+        var waitingForPreflight = false
+        delivery.context.waitBeforePreflight = { waitingForPreflight = true; _ = await gate.authorize() }
+        let insertion = Task { try await delivery.coordinator.insertReviewedResult() }
+        while !waitingForPreflight, ContinuousClock.now < prepareBy { await Task.yield() }
+        try #require(waitingForPreflight)
+        await gate.waitUntilEntered()
+        defer { Task { await gate.resume() } }
+
+        let refinement = ScribeCoordinatorFixture(
+            provider: CapturingScribeProvider(resultText: "The SwiftUI project is delayed."),
+            engine: RefinementSequenceEngine(texts: ["Write an update about the SwiftUI project.", "Make it shorter."]))
+        let revised = PersistentMemoryLifecycleSpy(audio: refinement.audio)
+        revised.permitsLocalDraftUse = true
+        revised.seedSavedFact("The SwiftUI project is delayed.", lifetime: Double(delay))
+        refinement.coordinator.installPersistentMemoryContext(revised)
+        try await refinement.coordinator.beginDirectDictation()
+        await refinement.coordinator.finishRecording()
+        try await refinement.coordinator.beginRefinement()
+        try #require(refinement.coordinator.isRefining)
+        let fixtures = [decision, held, expired, pending, delivery, refinement] + retries.map(\.fixture)
+        let starts = fixtures.map { $0.audio.startCount }
+        var slept: Date?, woke: Date?, wasWaiting = false, wasPlaying = false
+        let observer = DesktopSessionEvents.observe(workspace: workspace, system: system, suspend: { name in
+            if name == NSWorkspace.willSleepNotification && slept == nil {
+                slept = .now
+                wasWaiting = retries[0].fixture.coordinator.waitingForProviderRetry
+                wasPlaying = player.owner != nil || player.interruption?.reason == .suspended
+            }
+            ending.discard()
+            player.suspend()
+            for fixture in fixtures { fixture.coordinator.hideMemoryNoticeOnSleep() }
+        }, refresh: { name in
+            runtime.refreshPausedDraftDeadline()
+            otherRuntime.refreshPausedDraftDeadline()
+            for fixture in fixtures { fixture.coordinator.refreshMemoryDeadlines() }
+            if name == NSWorkspace.didWakeNotification, slept != nil, woke == nil { woke = .now }
+        })
+        defer { observer.cancel() }
+        let target = ContinuousClock.now + .seconds(physical ? 150 : 5)
+        if let ticket {
+            let uuid = try #require(UUID(uuidString: ticket))
+            let folder = URL(fileURLWithPath: "/private/tmp/cadence-sleep-" + uuid.uuidString)
+            try #require(folder.resolvingSymlinksInPath().path == folder.path)
+            let token = try Data(contentsOf: folder.appendingPathComponent("disposable"))
+            try #require(token == Data(ticket.utf8))
+            try #require(retries[0].fixture.coordinator.waitingForProviderRetry)
+            try Data("armed".utf8).write(to: folder.appendingPathComponent("armed"), options: .withoutOverwriting)
+            while woke == nil, ContinuousClock.now < target { try await Task.sleep(for: .milliseconds(100)) }
+        } else {
+            workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+            #expect(decision.coordinator.state == .idle && !endingAudio.isCapturing)
+            try await Task.sleep(for: .milliseconds(2_200))
+            workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+        }
+        let duration = try #require(woke).timeIntervalSince(try #require(slept))
+        try #require(wasWaiting && wasPlaying && duration > 0)
+        if physical {
+            try #require(duration >= Double(delay))
+            print("Cadence observed willSleep then didWake, interval \(Int(duration)) seconds.")
+        }
+        let settle = ContinuousClock.now + .seconds(2)
+        while retries[0].observed().ready == 0, ContinuousClock.now < settle {
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        for (i, retry) in retries.enumerated() {
+            #expect(retry.observed().ready == (i == 0 ? 1 : 0))
+            #expect(retry.observed().changes == 0 && retry.fixture.coordinator.state == retry.before)
+            #expect(retry.fixture.coordinator.canRetryGeneration == (i == 0))
+            #expect(await retry.provider.count == 1)
+        }
+        #expect(ending.phase == .idle && !endingAudio.isCapturing && endingAudio.startCount == 1)
+        #expect(player.owner == nil && player.interruption?.reason == .suspended)
+        #expect(decision.coordinator.state == .idle && saved.confirmed == nil)
+        #expect(!decision.coordinator.confirmPersistentMemoryProposal(id: review.proposalID))
+        await slow.complete()
+        await finishing.value
+        await gate.resume()
+        await #expect(throws: ScribeContextError.captureCleared) { try await insertion.value }
+        #expect(!delivery.coordinator.stillOwnsCopy(copy))
+        for fixture in [pending, delivery, refinement] {
+            #expect(fixture.coordinator.failure == .memoryUnavailable)
+            #expect(fixture.coordinator.reviewedResult == nil && fixture.coordinator.draftRevisionSession == nil)
+            #expect(fixture.coordinator.takeReviewedDraftForCopy() == nil)
+            #expect(!fixture.coordinator.isRefining && !fixture.audio.isCapturing)
+        }
+        #expect(starts == fixtures.map { $0.audio.startCount })
+        #expect(fixtures.allSatisfy { $0.context.insertedTexts.isEmpty })
+        try #require(runtime.pausedDraft == original && reader.focused)
+        #expect(held.coordinator.state == .idle)
+        await held.coordinator.reviewPausedDraft(requestID: original.id, fromMenu: true)
+        #expect(held.coordinator.reviewedResult?.text == "Nila, the pilot is tentative.")
+        #expect(runtime.pausedDraft == nil && held.audio.startCount == 2)
+        otherReader.elapsed = 121
+        // Only a private clock advances. Never post clock events to the actual system.
+        if physical { otherRuntime.refreshPausedDraftDeadline() }
+        else { system.post(name: .NSSystemClockDidChange, object: nil) }
+        #expect(otherRuntime.pausedDraft == nil)
+        await expired.coordinator.reviewPausedDraft(requestID: other.id, fromMenu: true)
+        #expect(expired.coordinator.reviewedResult == nil && expired.audio.startCount == 2)
+        for fixture in fixtures { await fixture.coordinator.cancel() }
+    }
+}
 
 @MainActor
 struct ScribeCoordinatorTests {
@@ -7268,6 +7545,7 @@ private final class StubScribeContextService: ScribeContextServing {
     var afterPosting: (() -> Void)?
     private(set) var observedProgress: [Int] = []
     var beforeSelectedTextPreflight: (() -> Void)?
+    var waitBeforePreflight: (@MainActor () async -> Void)?
     var suspendInsertion = false
     private var insertionStartContinuation: CheckedContinuation<Void, Never>?
     private var insertionGate: CheckedContinuation<Void, Never>?
@@ -7376,6 +7654,7 @@ private final class StubScribeContextService: ScribeContextServing {
                 selectedTextPreflight: @escaping @MainActor () async -> Bool,
                 checkingProgress: (@MainActor (Int) async -> Bool)?) async throws -> Bool {
         guard try verifyTarget(for: capture) else { return false }
+        await waitBeforePreflight?()
         beforeSelectedTextPreflight?()
         guard await selectedTextPreflight() else { throw ScribeContextError.selectionChanged }
         for posted in simulatedProgress {

@@ -1679,6 +1679,10 @@ final class DictationEndingRecorder: ObservableObject {
 
     func stop() {
         guard phase == .recording, let stream else { return }
+        guard isCurrent(), permissions.snapshot().microphoneGranted else {
+            discard()
+            return
+        }
         phase = .processing
         self.stream = nil
         let metrics = capture.stopCapture()
@@ -1687,8 +1691,18 @@ final class DictationEndingRecorder: ObservableObject {
         Task {
             do {
                 guard await drain.value, phase == .processing, isCurrent() else { throw CancellationError() }
+                guard permissions.snapshot().microphoneGranted else {
+                    await engine.cancelSession()
+                    finish(.failed("Microphone access changed. Your copy is unchanged."))
+                    return
+                }
                 let words = try await engine.finishSession(metrics: metrics).cleanedText
                     .trimmingCharacters(in: .whitespacesAndNewlines)
+                // A completed decoder may return after access was withdrawn.
+                guard permissions.snapshot().microphoneGranted else {
+                    finish(.failed("Microphone access changed. Your copy is unchanged."))
+                    return
+                }
                 guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
                 finish(.review(words, interrupted: interrupted))
             } catch {

@@ -15,6 +15,34 @@ private let scribeStartupLogger = Logger(
     category: "ScribeStartup"
 )
 
+/// Workspace notifications arrive on the main queue. Retire sensitive state
+/// in the same delivery, before an already-queued button action can run.
+@MainActor
+enum DesktopSessionEvents {
+    static func observe(
+        workspace: NotificationCenter = NSWorkspace.shared.notificationCenter,
+        system: NotificationCenter = .default,
+        suspend: @escaping @MainActor (Notification.Name) -> Void,
+        refresh: @escaping @MainActor (Notification.Name) -> Void
+    ) -> AnyCancellable {
+        let events: [(NotificationCenter, Notification.Name, @MainActor (Notification.Name) -> Void)] = [
+            (workspace, NSWorkspace.willSleepNotification, suspend),
+            (workspace, NSWorkspace.screensDidSleepNotification, suspend),
+            (workspace, NSWorkspace.sessionDidResignActiveNotification, suspend),
+            (workspace, NSWorkspace.didWakeNotification, refresh),
+            (system, .NSSystemClockDidChange, refresh)
+        ]
+        let observers = events.map { center, name, receive in
+            (center, center.addObserver(forName: name, object: nil, queue: .main) { event in
+                MainActor.assumeIsolated { receive(event.name) }
+            })
+        }
+        return AnyCancellable {
+            for (center, observer) in observers { center.removeObserver(observer) }
+        }
+    }
+}
+
 enum MenuScreen: Equatable {
     case home
     case settings
@@ -124,6 +152,10 @@ final class AppModel: ObservableObject {
     @Published private(set) var permissionSetup = PermissionSetupProgress()
     @Published private(set) var permissions: PermissionsSnapshot {
         didSet {
+            if oldValue.microphoneGranted && !permissions.microphoneGranted {
+                activeEndingCapture?.discard()
+                onboardingMicrophoneMonitor.stop()
+            }
             if oldValue.accessibilityGranted && !permissions.accessibilityGranted {
                 scribeCoordinator.documentAccessibilityRevoked()
             }
@@ -3637,27 +3669,15 @@ final class AppModel: ObservableObject {
     }
 
     private func bindPermissionRefresh() {
-        let workspace = NSWorkspace.shared.notificationCenter
-        workspace.publisher(for: NSWorkspace.willSleepNotification)
-            .merge(with: workspace.publisher(for: NSWorkspace.screensDidSleepNotification),
-                   workspace.publisher(for: NSWorkspace.sessionDidResignActiveNotification))
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.activeEndingCapture?.discard()
-                self?.meetingExcerptPlayer.suspend()
-                self?.scribeScreenDraftReviewController.cancel()
-                self?.scribeCoordinator.hideMemoryNoticeOnSleep()
-            }
-            .store(in: &cancellables)
-
-        NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didWakeNotification)
-            .merge(with: NotificationCenter.default.publisher(for: .NSSystemClockDidChange))
-            .receive(on: RunLoop.main)
-            .sink { [weak self] _ in
-                self?.scribePersistentMemoryRuntime?.refreshPausedDraftDeadline()
-                self?.scribeCoordinator.refreshMemoryDeadlines()
-            }
-            .store(in: &cancellables)
+        DesktopSessionEvents.observe(suspend: { [weak self] _ in
+            self?.activeEndingCapture?.discard()
+            self?.meetingExcerptPlayer.suspend()
+            self?.scribeScreenDraftReviewController.cancel()
+            self?.scribeCoordinator.hideMemoryNoticeOnSleep()
+        }, refresh: { [weak self] _ in
+            self?.scribePersistentMemoryRuntime?.refreshPausedDraftDeadline()
+            self?.scribeCoordinator.refreshMemoryDeadlines()
+        }).store(in: &cancellables)
 
         NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)
             .receive(on: RunLoop.main)

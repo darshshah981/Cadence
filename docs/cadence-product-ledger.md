@@ -731,3 +731,9 @@ Watch the exact recording, retire its output immediately on change and distingui
 **009, 080.** The exercise needed both a real signed status menu with distinct, controllable startup waits and a way to use the actual refinement buttons without sending a draft.
 
 Added an isolated Debug journey using the production coordinator, native commands and disposable speech, provider and editor dependencies. [The signed walkthrough](cadence-verification.md#item-080) covered all four cancellations, one stale replay, the model setup screens and keyboard refinement with VoiceOver. [Repeat the journey](../tools/RecordingJourney/README.md) only in a controlled session.
+
+## Review 110
+
+**014, 018, 023, 033, 059, 087.** An ending could still enter review after loss of microphone permission. The session subscriber also deferred cleanup until a later turn of the main loop.
+
+Recheck the grant during stop and decoding, clear sensitive state synchronously and add an attended session check. [The rehearsal and native results](cadence-verification.md#session-cleanup-and-withdrawal-of-microphone-access) keep synthetic notifications distinct from a physical sleep and wake.
