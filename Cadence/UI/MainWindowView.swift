@@ -61,16 +61,7 @@ final class MainWindowController: NSWindowController {
         showWindow(nil)
         window?.makeKeyAndOrderFront(nil)
         window?.orderFrontRegardless()
-        mainWindowLogger.info("Main window visible=\(self.window?.isVisible ?? false, privacy: .public) key=\(self.window?.isKeyWindow ?? false, privacy: .public) appWindows=\(NSApp.windows.count, privacy: .public) token=\(Self.verificationToken, privacy: .public)")
-    }
-
-    private static var verificationToken: String {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "--cadence-verify-token"),
-              arguments.indices.contains(arguments.index(after: index)) else {
-            return "none"
-        }
-        return arguments[arguments.index(after: index)]
+        mainWindowLogger.info("Main window visible=\(self.window?.isVisible ?? false, privacy: .public) key=\(self.window?.isKeyWindow ?? false, privacy: .public) appWindows=\(NSApp.windows.count, privacy: .public)")
     }
 }
 

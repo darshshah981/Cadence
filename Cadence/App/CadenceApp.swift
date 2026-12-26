@@ -10,12 +10,110 @@ enum CadenceApplicationEntry {
             CadenceServiceTestHost.main()
             return
         }
+        switch SystemAudioSmoke.request(arguments: ProcessInfo.processInfo.arguments) {
+        case .none: break
+        case .run:
+            SystemAudioSmokeHost.main()
+            return
+        case .invalid:
+            SystemAudioSmoke.report("error=invalid-arguments")
+            return
+        }
         #endif
         CadenceApp.main()
     }
 }
 
 #if DEBUG
+/// The command runs in its own Debug process. Never construct AppModel, start
+/// a model warm-up, register shortcuts or open a user document for this check.
+@MainActor
+enum SystemAudioSmoke {
+    enum Request { case none, invalid, run }
+
+    static func request(arguments: [String]) -> Request {
+        let option = "--cadence-system-audio-smoke"
+        let options = arguments.dropFirst()
+        guard options.contains(option) else { return .none }
+        return options.elementsEqual([option]) ? .run : .invalid
+    }
+
+    static func measure(_ capture: any SystemAudioCaptureServing,
+                        play: @MainActor () async throws -> Void) async -> String {
+        do {
+            try Task.checkCancellation()
+            try await capture.startCapture { _, _ in }
+        } catch {
+            // A rejected start does not own an existing stream.
+            return "error=capture-unavailable"
+        }
+
+        do {
+            try Task.checkCancellation()
+            try await play()
+        } catch {
+            _ = await capture.stopCapture()
+            return "error=playback-incomplete"
+        }
+        let metrics = await capture.stopCapture()
+        guard !Task.isCancelled else { return "error=cancelled" }
+        guard metrics.frameCount > 0 else { return "error=no-frames" }
+        return "frames=\(metrics.frameCount) speechDetected=\(metrics.speechDetected)"
+    }
+
+    static func playReference() async throws {
+        // ScreenCaptureKit excludes Cadence's own process. Use the system
+        // player directly and never start a login shell to generate the cue.
+        for _ in 0..<4 {
+            try Task.checkCancellation()
+            let player = Process()
+            player.executableURL = URL(fileURLWithPath: "/usr/bin/afplay")
+            player.arguments = ["/System/Library/Sounds/Glass.aiff"]
+            player.standardOutput = FileHandle.nullDevice
+            player.standardError = FileHandle.nullDevice
+            try player.run()
+            defer { if player.isRunning { player.terminate() } }
+            let clock = ContinuousClock()
+            let deadline = clock.now.advanced(by: .seconds(3))
+            while player.isRunning {
+                guard clock.now < deadline else { throw CancellationError() }
+                try await Task.sleep(for: .milliseconds(50))
+            }
+            guard player.terminationReason == .exit, player.terminationStatus == 0 else {
+                throw CancellationError()
+            }
+        }
+        try await Task.sleep(for: .milliseconds(700))
+    }
+
+    static func report(_ outcome: String) {
+        FileHandle.standardOutput.write(Data((outcome + "\n").utf8))
+    }
+}
+
+private struct SystemAudioSmokeHost: App {
+    @NSApplicationDelegateAdaptor(Delegate.self) private var delegate
+    var body: some Scene { Settings { EmptyView() } }
+
+    @MainActor
+    private final class Delegate: NSObject, NSApplicationDelegate {
+        func applicationDidFinishLaunching(_ notification: Notification) {
+            NSApp.setActivationPolicy(.accessory)
+            Task { @MainActor in
+                let outcome = await SystemAudioSmoke.measure(SystemAudioCaptureService(),
+                                                             play: SystemAudioSmoke.playReference)
+                SystemAudioSmoke.report(outcome)
+                NSApp.terminate(nil)
+            }
+            // Even an unresponsive capture framework must release the process.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 25) {
+                SystemAudioSmoke.report("error=timeout")
+                NSApp.terminate(nil)
+            }
+        }
+    }
+}
+
 /// Swift Testing still needs a real AppKit run loop. Service tests create
 /// their own windows and audio pipelines only when a case explicitly needs
 /// them. Starting AppModel here also starts global listeners and model loading.

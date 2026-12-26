@@ -101,11 +101,7 @@ install_app() {
 }
 
 open_app() {
-  if [[ -n "${CADENCE_VERIFY_TOKEN:-}" ]]; then
-    /usr/bin/open -n "$INSTALL_APP_BUNDLE" --args --cadence-verify-token "$CADENCE_VERIFY_TOKEN"
-  else
-    /usr/bin/open -n "$INSTALL_APP_BUNDLE"
-  fi
+  /usr/bin/open -n "$INSTALL_APP_BUNDLE"
 }
 
 verify_process() {
@@ -121,7 +117,6 @@ verify_process() {
 }
 
 verify_main_window() {
-  local token="$1"
   local verifier
   verifier="$(mktemp "${TMPDIR:-/tmp}/cadence-window-check.XXXXXX.swift")"
   cat > "$verifier" <<'SWIFT'
@@ -170,10 +165,9 @@ case "$MODE" in
     stop_app
     build_app
     install_app
-    export CADENCE_VERIFY_TOKEN="verify-$(date +%s)-$$"
     open_app
     verify_process
-    verify_main_window "$CADENCE_VERIFY_TOKEN"
+    verify_main_window
     echo "Cadence launched and exposed its main window."
     ;;
   --test|test)
@@ -183,23 +177,30 @@ case "$MODE" in
     google_config
     ;;
   --audio-smoke|audio-smoke)
-    stop_app
+    if [[ "$CONFIGURATION" != Debug ]]; then
+      echo "System audio diagnostics require a Debug build." >&2
+      exit 1
+    fi
     build_app
-    install_app
-    SMOKE_RESULT="/tmp/cadence-system-audio-smoke-$$.txt"
-    rm -f "$SMOKE_RESULT"
-    /usr/bin/open -n "$INSTALL_APP_BUNDLE" --args --cadence-system-audio-smoke "$SMOKE_RESULT"
+    # A separate Debug process has no window, shortcuts or normal data store.
+    # Leave the current installation and every running instance untouched.
+    umask 077
+    SMOKE_DIR="$(mktemp -d "${TMPDIR:-/tmp}/cadence-smoke.XXXXXXXX")"
+    SMOKE_RESULT="$SMOKE_DIR/report"
+    trap 'rm -f -- "$SMOKE_RESULT"; rmdir -- "$SMOKE_DIR"' EXIT
+    : > "$SMOKE_RESULT"
+    /usr/bin/open -n -g --stdout "$SMOKE_RESULT" "$APP_BUNDLE" --args --cadence-system-audio-smoke
     attempts=0
-    until [[ -s "$SMOKE_RESULT" ]]; do
+    until grep -Eq '^(frames=|error=)' "$SMOKE_RESULT"; do
       attempts=$((attempts + 1))
-      if [[ "$attempts" -gt 40 ]]; then
-        echo "System audio smoke did not produce a result file." >&2
+      if [[ "$attempts" -gt 60 ]]; then
+        echo "System audio diagnostic timed out." >&2
         exit 1
       fi
       sleep 0.5
     done
-    cat "$SMOKE_RESULT"
-    if grep -q '^error=' "$SMOKE_RESULT"; then
+    if ! grep -E '^frames=[1-9][0-9]* speechDetected=(true|false)$' "$SMOKE_RESULT"; then
+      echo "System audio diagnostic did not confirm captured frames." >&2
       exit 1
     fi
     ;;

@@ -1265,14 +1265,6 @@ final class AppModel: ObservableObject {
             guard self?.mainWindowController.hasVisibleWindow != true else { return }
             self?.showMainWindow()
         }
-        if let resultPath = Self.systemAudioSmokeResultPath() {
-            Task { @MainActor [weak self] in
-                try? await Task.sleep(for: .seconds(2))
-                self?.showMainWindow()
-                try? await Task.sleep(for: .milliseconds(500))
-                await self?.runSystemAudioSmoke(resultPath: resultPath)
-            }
-        }
         if featureFlags.granolaEnabled {
             startCalendarDetectionLoop()
         }
@@ -7262,31 +7254,6 @@ final class AppModel: ObservableObject {
         )
     }
 
-    private func runSystemAudioSmoke(resultPath: String) async {
-        do {
-            try await systemAudioCaptureService.startCapture { _, _ in }
-
-            let player = Process()
-            player.executableURL = URL(fileURLWithPath: "/bin/zsh")
-            player.arguments = [
-                "-lc",
-                "for _ in 1 2 3 4; do /usr/bin/afplay /System/Library/Sounds/Glass.aiff; done"
-            ]
-            try player.run()
-            player.waitUntilExit()
-            try await Task.sleep(for: .milliseconds(700))
-
-            let metrics = await systemAudioCaptureService.stopCapture()
-            try "frames=\(metrics.frameCount) speechDetected=\(metrics.speechDetected)\n"
-                .write(toFile: resultPath, atomically: true, encoding: .utf8)
-        } catch {
-            try? "error=\(error.localizedDescription)\n"
-                .write(toFile: resultPath, atomically: true, encoding: .utf8)
-        }
-
-        NSApp.terminate(nil)
-    }
-
     private func clearTransientCaptureErrorIfNeeded() {
         guard let lastError, Self.isTransientCaptureError(lastError) else { return }
         self.lastError = nil
@@ -7543,18 +7510,6 @@ final class AppModel: ObservableObject {
         meetingConfiguration.trimSilence = true
         meetingConfiguration.normalizeAudio = true
         return meetingConfiguration
-    }
-
-    private static func systemAudioSmokeResultPath() -> String? {
-        let arguments = ProcessInfo.processInfo.arguments
-        guard let index = arguments.firstIndex(of: "--cadence-system-audio-smoke") else {
-            return nil
-        }
-        let resultIndex = arguments.index(after: index)
-        guard arguments.indices.contains(resultIndex) else {
-            return nil
-        }
-        return arguments[resultIndex]
     }
 
     // Preserve unknown values written by a newer version and avoid rewriting

@@ -531,6 +531,8 @@ Useful flags:
 ./script/build_and_run.sh --debug
 ```
 
+The audio check is a separate Debug-only process. It leaves the installed app and active sessions alone, requires existing Screen Recording permission and plays four system cues. It discards captured samples. The shell accepts a positive frame count from the child’s standard output in a private temporary directory. A pass confirms that the service delivered frames. It cannot establish which sounds those frames contain. Release packaging rejects the diagnostic argument.
+
 Install debug app:
 
 ```zsh

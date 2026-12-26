@@ -33,11 +33,11 @@ require_string CFBundleExecutable Cadence
 require_string CFBundlePackageType APPL
 require_string CadenceSourceCommit "$expected"
 
-# The test launch switch must be compiled out of every Release slice.
-# A universal executable contains both byte sequences. Inspect it read-only
-# before signing, accepting an export or using a mounted copy as evidence.
-if LC_ALL=C /usr/bin/grep -aFq -- '--scribe-fixture' "$binary"; then
-  echo "Release executable contains the Debug fixture switch. Rebuild without fixture hooks." >&2
+# Reject known diagnostic entry points in any slice, including old builds.
+# This complements the source guards and never executes the candidate.
+if LC_ALL=C /usr/bin/grep -aFq -e '--scribe-fixture' -e '--cadence-system-audio-smoke' \
+    -e '--cadence-verify-token' -e '--synthetic-meeting-load' -e '--recording-journey' "$binary"; then
+  echo "Release executable contains a diagnostic launch switch. Rebuild without fixture hooks." >&2
   exit 1
 elif [[ $? != 1 ]]; then
   echo "Unable to inspect the Release executable for Debug fixture hooks." >&2

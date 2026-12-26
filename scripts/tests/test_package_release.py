@@ -56,7 +56,8 @@ elif tool == "xcodebuild":
         print("GOOGLE_OAUTH_CLIENT_SECRET = synthetic-private-field")
         executable = path / "Contents/MacOS/Cadence"
         executable.parent.mkdir(parents=True)
-        executable.write_bytes(b"fixture")
+        marker = fault.removeprefix("debug-switch:") if fault.startswith("debug-switch:") else ""
+        executable.write_bytes(b"fixture\0" + marker.encode() + b"\0end")
         executable.chmod(0o700)
         commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
         info = dict(CFBundleDisplayName="Cadence", CFBundleIdentifier="com.darshshah.Cadence",
@@ -236,6 +237,15 @@ class IsolatedReleaseTests(unittest.TestCase):
                 events, images = self.rehearse(fault)
                 self.assertEqual(events[-1], "submit")
                 self.assertEqual([p.read_bytes() for p in images], [b"signed"])
+
+    def test_diagnostic_launch_arguments_stop_before_export(self):
+        for switch in ("--scribe-fixture", "--cadence-system-audio-smoke", "--cadence-verify-token",
+                       "--synthetic-meeting-load", "--recording-journey"):
+            with self.subTest(switch=switch):
+                events, images = self.rehearse("debug-switch:" + switch)
+                self.assertEqual(events[-1], "archive")
+                self.assertNotIn("export", events)
+                self.assertEqual(images, [])
 
     def test_drift_or_wrong_archive_halts_pipeline(self):
         for fault, last in (("dirty", "history"), ("identity", "archive"),

@@ -7,6 +7,83 @@ import Foundation
 import Testing
 @testable import Cadence
 
+#if DEBUG
+@MainActor
+struct SystemAudioSmokeTests {
+    @Test
+    func diagnosticLaunchAcceptsOnlyOneStandaloneFlag() {
+        let flag = "--cadence-system-audio-smoke"
+        #expect(SystemAudioSmoke.request(arguments: ["app"]) == .none)
+        #expect(SystemAudioSmoke.request(arguments: ["app", "--enable-scribe"]) == .none)
+        #expect(SystemAudioSmoke.request(arguments: ["app", flag]) == .run)
+        for extra in ["result.txt", flag, "--scribe-fixture", "--recording-journey"] {
+            #expect(SystemAudioSmoke.request(arguments: ["app", flag, extra]) == .invalid)
+            #expect(SystemAudioSmoke.request(arguments: ["app", extra, flag]) == .invalid)
+        }
+    }
+
+    @Test
+    func diagnosticCannotStopAnUnownedStreamOrReportDriverErrors() async {
+        let capture = DiagnosticCapture()
+        capture.denyStart = true
+        let result = await SystemAudioSmoke.measure(capture) { Issue.record("Played without a stream") }
+        #expect(result == "error=capture-unavailable")
+        #expect(capture.starts == 1)
+        #expect(capture.stops == 0)
+    }
+
+    @Test
+    func diagnosticStopsOnPlaybackFailureAndRequiresPositiveFrames() async {
+        let capture = DiagnosticCapture()
+        let failure = await SystemAudioSmoke.measure(capture) { throw DiagnosticCapture.Failure.privateDetail }
+        #expect(failure == "error=playback-incomplete")
+        #expect(capture.stops == 1)
+        let missing = await SystemAudioSmoke.measure(capture) {}
+        #expect(missing == "error=no-frames")
+        #expect(capture.stops == 2)
+        capture.frames = 320
+        let success = await SystemAudioSmoke.measure(capture) {}
+        #expect(success == "frames=320 speechDetected=true")
+        #expect(capture.starts == 3)
+        #expect(capture.stops == 3)
+    }
+
+    @Test
+    func diagnosticCancellationDrainsExactlyOnceAndSuppressesSuccess() async {
+        let capture = DiagnosticCapture()
+        capture.frames = 320
+        let task = Task { @MainActor in
+            await SystemAudioSmoke.measure(capture) {
+                withUnsafeCurrentTask { $0?.cancel() }
+            }
+        }
+        let result = await task.value
+        #expect(result == "error=cancelled")
+        #expect(capture.starts == 1)
+        #expect(capture.stops == 1)
+    }
+
+    private final class DiagnosticCapture: SystemAudioCaptureServing {
+        enum Failure: Error { case privateDetail }
+        var denyStart = false
+        var starts = 0
+        var stops = 0
+        var frames = 0
+
+        func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) async throws {
+            starts += 1
+            if denyStart { throw Failure.privateDetail }
+        }
+
+        func stopCapture() async -> AudioCaptureSessionMetrics {
+            stops += 1
+            return .init(duration: 0, frameCount: frames, sampleRate: 16_000,
+                         speechDetected: true, speechFrameCount: frames, peakLevel: 0)
+        }
+    }
+}
+#endif
+
 struct CadenceTests {
     @Test
     @MainActor
