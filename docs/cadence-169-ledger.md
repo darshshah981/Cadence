@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 80 | 16 | 19 | 0 | 35 | 115 |
+| Product | 81 | 15 | 19 | 0 | 34 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 92 | 18 | 38 | 21 | 77 | 169 |
+| **All items** | 93 | 17 | 38 | 21 | 76 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (25 of 33 verified)
+- [001–033  Follow-up review](#section-001) (26 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -59,7 +59,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Verified](cadence-verification.md#item-026) | Exact continuations and clipboard races passed. Command-1 and Command-2 selected distinct endings spoken by VoiceOver. | — |
 | [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Partially implemented](cadence-source-audit.md#item-027) | A controlled rerun passed all 18 cases. TextEdit reproduced a bounded stop and refused blind replay. | Repeat the historical intervention and focus cases under the same signer. Isolate extra field-read time from typing. |
 | [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | [Counterfactual writing repair](cadence-source-audit.md#item-028) | Product | [Verified](cadence-verification.md#item-028) | First request, forced rewrite and Retry preserved the tentative plan. Literal, question, label and compound-edit checks passed. | — |
-| [029](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-029) | [Fact warning accuracy](cadence-source-audit.md#item-029) | Product | [Implemented but unverified](cadence-source-audit.md#item-029) | The inspector can flag missing, strengthened and mismatched claims. | Score different events, repeated dates and changed limits. Time review and check warnings in both keyboard and VoiceOver paths. |
+| [029](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-029) | [Fact warning accuracy](cadence-source-audit.md#item-029) | Product | [Verified](cadence-verification.md#item-029) | 22 comparisons produced no missed warnings and one extra caution. Return, spoken reasons and Escape passed in both views. | — |
 | [030](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-030) | [Mixed-source exclusion](cadence-source-audit.md#item-030) | Product | [Verified](cadence-verification.md#item-030) | Mixed exclusions survived retry, failed insertion, Undo, Redo, a new branch and expiry. Cancelling the signed review made no request. | — |
 | [031](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-031) | [History search and unsaved work](cadence-source-audit.md#item-031) | Product | [Verified](cadence-verification.md#item-031) | Stale background results stayed hidden. Original-only and unsaved matches exported exact IDs. Reopening kept the confirmed survivor. | — |
 | [032](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-032) | [Markdown export safety](cadence-source-audit.md#item-032) | Product | [Verified](cadence-verification.md#item-032) | Two offline readers kept markup literal. Copies matched. Median format and write time for 209 KB was 6.03 ms for notes and 6.33 ms for History. | — |

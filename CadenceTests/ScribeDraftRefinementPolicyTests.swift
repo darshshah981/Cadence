@@ -4,6 +4,70 @@ import Testing
 
 struct ScribeDraftRefinementPolicyTests {
     @Test
+    func reviewWarningsKeepUncertaintyAndExplicitLimitsOnTheRightSubject() {
+        typealias Reason = ScribeSpokenCorrections.FactReviewReason
+        let scenarios: [(String, String, String, Reason?)] = [
+            ("same.event.soft", "The pilot might start Friday.",
+             "The pilot may begin Friday.", nil),
+            ("same.event.firm", "The pilot might start Friday.",
+             "The pilot begins Friday.", .firmerWording),
+            ("different.events", "The pilot might start Friday.",
+             "The workshop starts Friday.", .unclearSubject),
+            ("same.day.two.events", "The pilot might start Friday.",
+             "The pilot is tentative for Friday. The workshop starts Friday.", nil),
+            ("second.event.soft", "The pilot might start Friday.",
+             "The workshop might start Friday. The pilot is confirmed for Friday.", .firmerWording),
+            ("both.soft.different", "The pilot might start Friday.",
+             "The workshop might start Friday. The pilot may start Monday.", .unclearSubject),
+            ("similar.event.label", "The product review might start Friday.",
+             "The budget review might start Friday.", .unclearSubject),
+            ("same.event.different.names", "The planning workshop might start Friday.",
+             "The planning session could begin Friday.", nil),
+            ("missing.claim", "The review might start Friday.",
+             "The invitation is attached.", .noClearMatch),
+            ("different.date", "The review might start Friday.",
+             "The review may begin Thursday.", .noClearMatch),
+            ("changed.limit", "The pilot might cost at most $400.",
+             "The pilot might cost at least $400.", .noClearMatch),
+            ("changed.amount", "The pilot might cost at most $400.",
+             "The pilot might cost at most $450.", .noClearMatch),
+            ("same.cap", "The pilot might cost at most $400.",
+             "The pilot could cost at most $400.", nil),
+            ("removed.hedge", "The pilot is tentative.",
+             "The pilot is no longer tentative.", .firmerWording),
+            ("number.and.day", "The pilot might start Friday at 4 PM.",
+             "The pilot may start Friday. The workshop may start at 4 PM.", .noClearMatch),
+            ("firm.and.tentative.duplicate", "The pilot might start Friday.",
+             "The pilot might start Friday. The pilot will start Friday.", .firmerWording),
+            ("two.part.omission", "The pilot might start Friday. The review might cost $300.",
+             "The pilot may start Friday.", .noClearMatch),
+            ("related.generic", "The winter launch might start Friday.",
+             "The summer launch is on Friday.", .unclearSubject),
+            ("deferred.status", "The workshop is not yet confirmed for Friday.",
+             "The workshop remains tentative for Friday.", nil),
+            ("unqualified.exact", "The design review starts Friday.",
+             "The design review starts Friday.", nil),
+            ("firm.limit.changed", "The workshop budget is at most $400.",
+             "The workshop budget is at least $400.", .unmatchedLimit),
+            ("firm.limit.equivalent", "The review budget is at most $400.",
+             "The review budget is up to $400.", nil),
+            ("firm.limit.omitted", "The review budget is at least $200.",
+             "The review budget is $200.", .unmatchedLimit),
+            ("firm.limit.other", "The trial costs at most $200.",
+             "The pilot costs at most $200.", .unclearSubject)
+        ]
+        for (id, fact, draft, expected) in scenarios {
+            let actual = ScribeSpokenCorrections.factReviewReasons([fact], draft: draft)
+            #expect(actual[0] == expected, "Review cue for \(id)")
+        }
+        // Reordering the source should move the warning with the fact.
+        let facts = ["The product review might start Friday.", "The budget review might start Friday."]
+        let draft = "The budget review may start Friday."
+        #expect(ScribeSpokenCorrections.factReviewReasons(facts, draft: draft) == [0: .unclearSubject])
+        #expect(ScribeSpokenCorrections.factReviewReasons(Array(facts.reversed()), draft: draft) == [1: .unclearSubject])
+    }
+
+    @Test
     func sharedWritingPrinciplesReachLocalAndAPIRequests() throws {
         let request = ScribeRequest.directDictation(processedDictation: "Tell Mina the pilot might begin Monday.")
         let inputs = try [

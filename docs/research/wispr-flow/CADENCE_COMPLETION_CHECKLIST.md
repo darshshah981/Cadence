@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**177 of 254 checked. 77 remain open.** Of the original 169, 92 now have direct evidence for the stated criterion.
+**178 of 254 checked. 76 remain open.** Of the original 169, 93 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 16 | 19 | 0 | **35** |
+| Product behavior | 15 | 19 | 0 | **34** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 18 | 38 | 21 | **77** |
+| **Total** | 17 | 38 | 21 | **76** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -270,6 +270,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **119** — [Disposable-account checks](../../cadence-verification.md#item-119) covered the real callback, reconnect, updates, stale actions, link routing and sign-out with all external traffic intercepted.
 
+- **029** — [Scored review](../../cadence-verification.md#item-029) covers omissions, limits, dates, paraphrases, timing and keyboard and spoken warning order. One extra caution remains documented.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -425,7 +427,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Update the shared writing principles and remove the duplicate local corrected-day instruction. Keep the saved-fact system prompt separate. No provider or default changed (`47e09f95`).
 - [x] Release the coordinator’s baseline for a fully excluded store and clean up failed transfers. Ask before discarding multiple versions and check the full version list at regeneration (`5e69803c`, `1f55d1eb`).
 - [x] <a name="task-028"></a>**[028 · Verified](../../cadence-verification.md#item-028)** · product — After authorization, compare the same tentative pilot with the first request, forced retry and actual user repair. Check prompt labels, recipient questions, quoted and negated directions, prefix collisions, case, Unicode and compound edits. Keep the historical refusal open.
-- [ ] <a name="task-029"></a>**[029 · Implemented but unverified](../../cadence-source-audit.md#item-029)** · product — Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
+- [x] <a name="task-029"></a>**[029 · Verified](../../cadence-verification.md#item-029)** · product — Compare facts about two different events, repeated dates, changed limits, paraphrases and omitted claims. Record misleading or missing warnings as well as review time. Check both review surfaces with keyboard and VoiceOver.
 - [x] <a name="task-030"></a>**[030 · Verified](../../cadence-verification.md#item-030)** · product — Exercise mixed-store exclusions through repeated regeneration, retry, failed transfer, Undo, Redo and a changed revision branch. Check payloads, retained versions, expiry and unchanged stored records. Confirm cancelling the inline choice causes no request.
 
 ### History recovery, exports and recording controls

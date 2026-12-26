@@ -146,7 +146,7 @@ struct ScribeSessionFactsControl: View {
     private var needsReview: Bool { !source.factReviewReasons.isEmpty }
     private var hint: String {
         needsReview
-            ? source.status + ". Check whether the draft preserves tentative details."
+            ? source.status + ". Check the draft for changed wording, subjects or limits."
             : "Inspect the facts supplied for this draft"
     }
 
@@ -245,18 +245,31 @@ struct ScribeSessionFactsInspector: View {
                 VStack(alignment: .leading, spacing: 8) {
                     let warnings = source.factReviewReasons.keys.filter { source.facts.indices.contains($0) }.sorted()
                     if let first = warnings.first {
-                        let next = warnings.first(where: { $0 > (lastWarning ?? -1) }) ?? first
+                        let upcoming = warnings.first(where: { $0 > (lastWarning ?? -1) }) ?? first
                         Button {
+                            // The registered key equivalent can outlive this rendering.
+                            // Read the current position when the shortcut actually fires.
+                            let next = warnings.first(where: { $0 > (lastWarning ?? -1) }) ?? first
                             proxy.scrollTo(next, anchor: .top)
                             lastWarning = next
-                            focusedWarning = next
+                            // Move the accessibility cursor after SwiftUI lays
+                            // out the newly scrolled row, including an offscreen one.
+                            focusedWarning = nil
+                            DispatchQueue.main.async {
+                                guard lastWarning == next else { return }
+                                focusedWarning = next
+                            }
                         } label: {
                             Label(warnings.count == 1 ? "Show detail to check" : "Next detail to check (\(warnings.count) total)",
                                   systemImage: "exclamationmark.triangle")
                         }
                         .fixedSize(horizontal: false, vertical: true)
-                        .accessibilityHint("Go to fact \(next + 1) of \(source.facts.count)")
+                        .accessibilityValue(lastWarning.map { "Showing fact \($0 + 1) of \(source.facts.count)" } ?? "")
+                        .accessibilityHint("Go to fact \(upcoming + 1) of \(source.facts.count)")
                         .accessibilityIdentifier(identifier + "-next-warning")
+                        .keyboardShortcut(.defaultAction)
+                        .disabled(pendingExclusion != nil)
+                        .help("Press Return to review the next flagged fact.")
                     }
                     ScrollView {
                         VStack(alignment: .leading, spacing: 10) {
@@ -277,10 +290,14 @@ struct ScribeSessionFactsInspector: View {
                                         case .firmerWording: "The draft may sound more certain. Check the wording."
                                         case .unclearSubject: "A value matches, but it may refer to a different subject. Check what it describes."
                                         case .noClearMatch: "Couldn’t match this tentative detail. It may be omitted or rephrased."
+                                        case .unmatchedLimit: "Couldn’t find the same limit in the draft. Check the amount and whether it’s a minimum or maximum."
                                         }
                                         Label(cue, systemImage: "exclamationmark.triangle")
                                             .font(.caption.weight(.medium))
                                             .fixedSize(horizontal: false, vertical: true)
+                                            .padding(4)
+                                            .background(lastWarning == index ? Color.accentColor.opacity(0.12) : .clear,
+                                                        in: RoundedRectangle(cornerRadius: 5))
                                             .accessibilityIdentifier(identifier + "-certainty-\(index)")
                                             .accessibilityLabel("Fact \(index + 1) of \(source.facts.count). \(cue)")
                                             .accessibilityFocused($focusedWarning, equals: index)

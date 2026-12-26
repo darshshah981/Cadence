@@ -2026,21 +2026,38 @@ struct ScribeSpokenCorrections {
     // Review only. A missing match can mean an intentional omission or a
     // paraphrase. Never use this heuristic to authorize or reject a draft.
     enum FactReviewReason: Equatable, Sendable {
-        case firmerWording, unclearSubject, noClearMatch
+        case firmerWording, unclearSubject, noClearMatch, unmatchedLimit
     }
 
     private struct ReviewClause {
         let tentative: Bool
         let figures: Set<String>
+        let limits: Set<String>
         let words: Set<String>
+        let qualifiers: Set<String>
+
+        func couldDescribeSameSubject(as other: Self) -> Bool {
+            guard !words.isEmpty else { return true }
+            guard !words.isDisjoint(with: other.words) else { return false }
+            // Shared nouns like “review” cannot establish which review is
+            // meant when each side also supplies a different qualifier.
+            return qualifiers.isEmpty || other.qualifiers.isEmpty ||
+                !qualifiers.isDisjoint(with: other.qualifiers)
+        }
     }
+
+    private static let eventWords: Set<String> = [
+        "review", "meeting", "workshop", "event", "session", "appointment", "conference",
+        "launch", "deadline", "call", "schedule", "date", "time", "begin", "begins",
+        "confirmed", "finalized", "approved", "guaranteed", "proposed", "cost", "costs", "price"
+    ]
 
     private static let reviewFillers: Set<String> = [
         "that", "this", "with", "from", "they", "them", "have", "will", "would", "should",
         "could", "might", "possibly", "perhaps", "tentative", "tentatively", "possible",
         "estimated", "estimate", "provisional", "provisionally", "potentially", "unconfirmed",
         "about", "still", "their", "your", "ours", "there", "been", "were", "only", "also",
-        "planned", "planning", "scheduled", "start", "starts", "starting", "happen", "happens",
+        "planned", "scheduled", "start", "starts", "starting", "happen", "happens",
         "likely", "maybe", "approximately", "around", "currently", "remain", "remains"
     ]
 
@@ -2060,6 +2077,7 @@ struct ScribeSpokenCorrections {
             start = NSMaxRange(boundary)
             guard span.length > 0 else { continue }
             var keys = Set<String>()
+            var limits = Set<String>()
             var words = Set<String>()
             var cursor = span.location
             func collectWords(before end: Int) {
@@ -2071,17 +2089,20 @@ struct ScribeSpokenCorrections {
             }
             while index < figures.count, NSMaxRange(figures[index].range) <= start {
                 let value = figures[index]
-                keys.insert(value.family + "|" + value.comparisonKey)
+                let key = value.family + "|" + value.comparisonKey
+                keys.insert(key)
+                if value.limit != nil { limits.insert(key) }
                 // The day or price unit cannot also be the subject match.
                 collectWords(before: value.range.location)
                 cursor = NSMaxRange(value.range)
                 index += 1
             }
             collectWords(before: NSMaxRange(span))
+            words.subtract(reviewFillers)
             clauses.append(ReviewClause(
                 tentative: tentative.firstMatch(in: text, range: span) != nil
                     && revokedTentative.firstMatch(in: text, range: span) == nil,
-                figures: keys, words: words.subtracting(reviewFillers)
+                figures: keys, limits: limits, words: words, qualifiers: words.subtracting(eventWords)
             ))
         }
         return clauses
@@ -2090,8 +2111,9 @@ struct ScribeSpokenCorrections {
     static func factReviewReasons(_ facts: [String], draft: String) -> [Int: FactReviewReason] {
         let pending = facts.map { fact -> [ReviewClause] in
             let range = NSRange(fact.startIndex..., in: fact)
-            guard tentative.firstMatch(in: fact, range: range) != nil else { return [] }
-            return reviewClauses(fact).filter(\.tentative)
+            guard tentative.firstMatch(in: fact, range: range) != nil ||
+                    fact.utf8.contains(where: { (48...57).contains($0) }) else { return [] }
+            return reviewClauses(fact).filter { $0.tentative || !$0.limits.isEmpty }
         }
         guard pending.contains(where: { !$0.isEmpty }) else { return [:] }
         let clauses = reviewClauses(draft)
@@ -2110,16 +2132,19 @@ struct ScribeSpokenCorrections {
             for claim in claims {
                 var qualified = false
                 var unclearSubject = false
-                if let key = claim.figures.first {
+                // A firm cap or floor needs the same bound, even if the
+                // speaker did not mark the fact as tentative.
+                let required = claim.tentative ? claim.figures : claim.limits
+                if let key = required.first {
                     // A match needs all recognized terms in the same clause.
                     for offset in byFigure[key] ?? [] {
                         let clause = clauses[offset]
-                        guard claim.figures.isSubset(of: clause.figures) else { continue }
-                        if !claim.words.isEmpty && claim.words.isDisjoint(with: clause.words) {
+                        guard required.isSubset(of: clause.figures) else { continue }
+                        if !claim.couldDescribeSameSubject(as: clause) {
                             unclearSubject = true
                             continue
                         }
-                        if !clause.tentative {
+                        if claim.tentative && !clause.tentative {
                             reasons[index] = .firmerWording
                             break
                         }
@@ -2133,7 +2158,9 @@ struct ScribeSpokenCorrections {
                 if reasons[index] == .firmerWording { break }
                 if !qualified {
                     if unclearSubject { reasons[index] = .unclearSubject }
-                    else if reasons[index] == nil { reasons[index] = .noClearMatch }
+                    else if reasons[index] == nil {
+                        reasons[index] = claim.tentative ? .noClearMatch : .unmatchedLimit
+                    }
                 }
             }
         }

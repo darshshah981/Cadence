@@ -707,3 +707,9 @@ Both presentations give each action its own deadline. The notch follows explicit
 **119.** A reconnected account could show an identical invitation. A visible stale control and replies from an account replaced in another process could outlive their owner.
 
 Each presentation has a connection identity. The app rechecks it before acting, and the service rechecks stored credentials across network waits. [Real callbacks with intercepted account traffic](cadence-verification.md#item-119) covered reconnect, four replacement points, updates, signed-out state, cache isolation and independent link and capture actions.
+
+## Review 106
+
+**029.** A generic event name could hide a different subject, a firm spending cap could reverse without warning and repeated keyboard navigation could keep selecting the first flagged fact.
+
+Keep meaningful qualifiers, track firm upper and lower limits, and resolve the next warning at activation time. [Scored and signed checks](cadence-verification.md#item-029) include the residual paraphrase caution, review times and VoiceOver in both surfaces.
