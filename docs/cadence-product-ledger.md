@@ -689,3 +689,9 @@ Retired the pending decision synchronously and rechecked document authority on w
 **026.** Keyboard navigation returned to the input before reaching the second repeated match. Users had no reliable way to compare the numbered continuations with the current keyboard settings.
 
 Added direct keyboard shortcuts and moved VoiceOver to the selected match. Both real continuations and private clipboard ownership checks passed. Added disposable History and local review presentations for the signed checks. [Evidence](cadence-verification.md#item-026).
+
+## Review 103
+
+**078.** Shortcut recognition and first-word handling had been checked separately. A live input test needed to cover releases, locking, cancellation and a rapid restart together.
+
+Ran the real input device twice with synthetic samples substituted from the first callback and offline speech recognition. All ten captures stopped, each completed phrase kept its first word and cancelled takes produced no output. [Scope and results](cadence-verification.md#item-078).

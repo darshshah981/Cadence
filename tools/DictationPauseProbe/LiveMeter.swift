@@ -1,4 +1,5 @@
-// Opt in only. No audio is written, transcribed or sent. No editor is targeted.
+// Opt in only. No microphone data is written, transcribed or sent.
+// The gesture mode recognizes generated samples only. No editor is targeted.
 import AppKit
 import AVFoundation
 import Foundation
@@ -115,10 +116,85 @@ private final class ObservedFeedback: FeedbackServing {
     }
 }
 
+// The live device supplies the callback timing, lengths and teardown.
+// Replace its samples at the boundary. Only the generated file can reach
+// WhisperKit and the test writer, including during the first callback.
+private final class GeneratedSpeechCapture: AudioCaptureServing, CaptureInterruptionObserving, @unchecked Sendable {
+    let device = MeterCapture()
+    private let samples: [Float]
+    private let lock = NSLock()
+    private var frames = 0
+    private var wrongFormat = false
+
+    init(url: URL) throws {
+        let data = try Data(contentsOf: url)
+        guard !data.isEmpty, data.count.isMultiple(of: 2), data.count < 16_000 * 2 * 15 else {
+            throw Failure.arguments
+        }
+        samples = data.withUnsafeBytes { bytes in
+            bytes.bindMemory(to: Int16.self).map { Float($0) / 32768 }
+        }
+    }
+
+    var complete: Bool { lock.withLock { !wrongFormat && frames >= samples.count + 3200 } }
+    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        lock.withLock { frames = 0 }
+        try device.startCapture { [weak self] chunk, _ in
+            guard let self else { return }
+            let count = chunk.frameCount
+            let offset = self.lock.withLock {
+                if chunk.sampleRate != 16_000 { self.wrongFormat = true }
+                defer { if !chunk.isPreroll { self.frames += count } }
+                return self.frames
+            }
+            var generated = [Float](repeating: 0, count: count)
+            if !chunk.isPreroll && offset < self.samples.count {
+                let end = min(offset + count, self.samples.count)
+                generated.replaceSubrange(0..<(end - offset), with: self.samples[offset..<end])
+            }
+            let level = generated.reduce(Float(0)) { max($0, abs($1)) }
+            chunkHandler(.init(isPreroll: chunk.isPreroll, samples: generated,
+                               frameCount: count, sampleRate: chunk.sampleRate), Double(level))
+        }
+    }
+    func stopCapture() -> AudioCaptureSessionMetrics { device.stopCapture() }
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
+        device.observeCaptureInterruption(handler)
+    }
+}
+
+private actor GestureRecognizer: TranscriptionEngine {
+    private let engine = WhisperKitTranscriptionEngine()
+    private(set) var finishes = 0
+    private(set) var recognized = 0
+    func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
+        try await engine.updateConfiguration(configuration)
+    }
+    func isPrepared() async -> Bool { await engine.isPrepared() }
+    func prepare() async throws { try await engine.prepare() }
+    func startSession() async throws { try await engine.startSession() }
+    func appendAudio(_ chunk: AudioChunk) async { await engine.appendAudio(chunk) }
+    func previewTranscript() async -> PreviewTranscript? { nil }
+    func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        finishes += 1
+        let result = try await engine.finishSession(metrics: metrics)
+        let words = result.rawText.lowercased().split(whereSeparator: { !$0.isLetter })
+        guard words.first == "please", words.contains("schedule"), words.contains("thursday") else {
+            throw Failure.delivery
+        }
+        recognized += 1
+        return result
+    }
+    func cancelSession() async { await engine.cancelSession() }
+    func statusSummary() async -> String { await engine.statusSummary() }
+}
+
 @main @MainActor
 private struct LiveMeter {
     static func main() {
-        guard CommandLine.arguments.dropFirst().elementsEqual(["--run"]) else { exit(2) }
+        let args = CommandLine.arguments
+        let replay = args.count == 3 && args[1] == "--gestures"
+        guard replay || args.dropFirst().elementsEqual(["--run"]) else { exit(2) }
         guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
             print("existing_microphone_permission=false")
             exit(2)
@@ -127,8 +203,9 @@ private struct LiveMeter {
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
             do {
-                try await run()
-                print("live_meter=passed")
+                if replay { try await gestures(URL(fileURLWithPath: args[2])) }
+                else { try await run() }
+                print(replay ? "gesture_replay=passed" : "live_meter=passed")
                 exit(0)
             } catch {
                 print("live_meter=failed reason=\((error as? Failure).map { String(describing: $0) } ?? "system")")
@@ -136,6 +213,122 @@ private struct LiveMeter {
             }
         }
         app.run()
+    }
+
+    static func gestures(_ audio: URL) async throws {
+        let suite = "com.example.Cadence.Gestures." + UUID().uuidString
+        guard let defaults = UserDefaults(suiteName: suite) else { throw Failure.arguments }
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let mic = try GeneratedSpeechCapture(url: audio)
+        let device = mic.device
+        defer { if device.active { _ = mic.stopCapture() } }
+        let engine = GestureRecognizer()
+        let editor = NoEditor()
+        let arbiter = VoiceSessionArbiter()
+        let hotkeys = HotkeyService(replaying: [.defaultHoldToTalk, .defaultTapToStartStop, .defaultScribe])
+        let feedback = ObservedFeedback()
+        feedback.isActivationEnabled = false
+        feedback.isCompletionEnabled = false
+        let coordinator = DictationCoordinator(
+            hotkeyService: hotkeys, permissionsService: DictationPermissionsFake(),
+            audioCaptureService: mic, transcriptionEngine: engine,
+            textInsertionService: editor, hudController: DictationHUDFake(),
+            analytics: AnalyticsService(isEnabled: false), feedbackService: feedback,
+            sessionArbiter: arbiter, targetAuthority: NoTarget(),
+            personalizationStore: PersonalizationStore(defaults: defaults),
+            pasteboardWriter: SystemTextPasteboardWriter(pasteboard: board), hintDefaults: defaults
+        )
+        var state = DictationSessionState.idle
+        var stateErrors = 0
+        coordinator.onStateChange = { next in
+            state = next
+            if next == .listening && !device.active { stateErrors += 1 }
+        }
+        _ = try await coordinator.updateTranscriptionConfiguration(.init(model: .baseEnglish))
+        try await engine.prepare()
+        func emit(_ type: NSEvent.EventType, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws {
+            guard let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: flags,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: 0, context: nil,
+                characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: code)
+            else { throw Failure.arguments }
+            hotkeys.replay(e)
+        }
+        func fn(_ down: Bool) throws { try emit(.flagsChanged, 63, down ? .function : []) }
+        func toggle() throws {
+            try emit(.flagsChanged, 59, .control)
+            try emit(.keyDown, 49, .control)
+            try emit(.keyUp, 49, .control)
+            try emit(.flagsChanged, 59, [])
+        }
+        func waitFor(_ step: String, seconds: Int = 6, _ ready: () -> Bool) async throws {
+            let until = ContinuousClock.now + .seconds(seconds)
+            while !ready() && ContinuousClock.now < until { try await Task.sleep(for: .milliseconds(15)) }
+            guard ready() else {
+                print("timeout=\(step) active=\(device.active) starts=\(device.starts) stops=\(device.stops) callbacks=\(device.updates) recognized=\(await engine.recognized) finishes=\(await engine.finishes)")
+                throw Failure.capture
+            }
+        }
+        func start(_ label: String) async throws {
+            try await waitFor(label) { state == .listening && device.active && arbiter.activeKind != nil }
+        }
+        func finish(_ label: String, expected: Int, _ release: () throws -> Void) async throws {
+            try await waitFor("generated-speech", seconds: 12) { mic.complete }
+            let before = board.changeCount
+            try release()
+            try await waitFor("recognition", seconds: 35) { state == .idle && arbiter.activeKind == nil && !device.active }
+            let delivered = board.string(forType: .string)?.lowercased() ?? ""
+            let finishes = await engine.finishes
+            let recognized = await engine.recognized
+            let firstWord = delivered.hasPrefix("please ")
+            print("gesture=\(label) first_word=\(firstWord) live_callbacks=\(device.updates) finishes=\(finishes) recognized=\(recognized) active=\(device.active)")
+            guard device.valid, !device.active, device.starts == device.stops, stateErrors == 0,
+                  finishes == expected, recognized == expected, board.changeCount != before, firstWord,
+                  editor.attempts == 0, coordinator.cancellableSessionID == nil else { throw Failure.delivery }
+        }
+
+        // A single short Fn tap is not a recording. The following take begins
+        // only after the double-press window has elapsed.
+        try fn(true)
+        try await Task.sleep(for: .milliseconds(25))
+        try fn(false)
+        try await Task.sleep(for: .milliseconds(580))
+        guard device.starts == 0, state == .idle, arbiter.activeKind == nil else { throw Failure.idle }
+        print("immediate_release=true starts=0")
+
+        try fn(true)
+        try await start("hold")
+        try await finish("hold", expected: 1) { try fn(false) }
+
+        try toggle()
+        try await start("tap")
+        try await finish("tap", expected: 2) { try toggle() }
+
+        try fn(true)
+        try await Task.sleep(for: .milliseconds(30))
+        try fn(false)
+        try await Task.sleep(for: .milliseconds(60))
+        try fn(true)
+        try fn(false)
+        try await start("double-press")
+        try await finish("hands-free", expected: 3) { try fn(true); try fn(false) }
+
+        try toggle()
+        try await start("cancel")
+        try await waitFor("live-before-cancel") { device.updates >= 2 }
+        guard let old = coordinator.cancellableSessionID else { throw Failure.cancellation }
+        let before = board.changeCount
+        await coordinator.cancelDictation(sessionID: old)?.value
+        guard state == .idle, !device.active, arbiter.activeKind == nil,
+              await engine.finishes == 3, board.changeCount == before else { throw Failure.cancellation }
+        try toggle()
+        try await start("restart")
+        guard coordinator.cancellableSessionID != old, coordinator.cancelDictation(sessionID: old) == nil,
+              state == .listening, device.active else { throw Failure.cancellation }
+        try await finish("rapid-restart", expected: 4) { try toggle() }
+        guard device.starts == 5, device.stops == 5 else { throw Failure.capture }
+        print("cancelled=1 stale_cancel_ignored=true starts=5 stops=5 finishes=4 editor_events=0")
     }
 
     static func run() async throws {

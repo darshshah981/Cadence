@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 77 | 19 | 19 | 0 | 38 | 115 |
+| Product | 78 | 18 | 19 | 0 | 37 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 89 | 21 | 38 | 21 | 80 | 169 |
+| **All items** | 90 | 20 | 38 | 21 | 79 | 169 |
 
 ## Sections
 
@@ -16,7 +16,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
-- [077–088  Capture and offline use](#section-077) (6 of 12 verified)
+- [077–088  Capture and offline use](#section-077) (7 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (2 of 8 verified)
@@ -132,7 +132,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
 | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) | [Key press to visible result](cadence-source-audit.md#item-077) | Product | [Partially implemented](cadence-source-audit.md#item-077) | Local timing records separate shortcut receipt, recording, recognition, formatting and posting. | Pair physical key events and displayed frames with the internal stages and independently read the destination. |
-| [078](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-078) | [Shortcut state transitions](cadence-source-audit.md#item-078) | Product | [Implemented but unverified](cadence-source-audit.md#item-078) | Native shortcut cases cover hold, toggle, locked recording and rapid transitions. | Run the gestures with a real input device. Check the first word, microphone release and exactly one finish. |
+| [078](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-078) | [Shortcut state transitions](cadence-source-audit.md#item-078) | Product | [Verified](cadence-verification.md#item-078) | Two runs matched all ten starts and stops. Eight generated first words survived. Cancelling never finished or stopped a new take. | — |
 | [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Implemented but unverified](cadence-source-audit.md#item-079) | The menu, floating bar and notch project recording state for multiple capture modes. | Compare all three during dictation, Compose, refinement, meetings and a second ending take. |
 | [080](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-080) | [Cancel before recording starts](cadence-source-audit.md#item-080) | Product | [Implemented but unverified](cadence-source-audit.md#item-080) | Controlled startup cancellation and lease release passed in a signed runner and native tests. | Use the signed app menu during permission, target, provider and speech waits. Replay an obsolete cancel. |
 | [081](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-081) | [Audio before and after activation](cadence-source-audit.md#item-081) | Product | [Verified](cadence-verification.md#item-081) | Eight live takes had no early capture. First signal to meter was 0.222–1.277 ms and to first drawing 3.419–16.375 ms. | — |

@@ -219,6 +219,24 @@ final class HotkeyService: HotkeyServing {
         register()
     }
 
+    #if DEBUG
+    /// Replay process-local events through the production recognition path.
+    /// No monitor or Carbon registration is installed on the user's desktop.
+    init(replaying bindings: [HotkeyBinding]) {
+        self.bindings = bindings
+    }
+
+    func replay(_ event: NSEvent) {
+        precondition(eventHandler == nil && localKeyMonitor == nil && globalKeyMonitor == nil)
+        switch event.type {
+        case .flagsChanged: handleModifierFlagsChanged(event)
+        case .keyDown: handleAnyKeyPress(event)
+        case .keyUp: handleKeyRelease(event)
+        default: break
+        }
+    }
+    #endif
+
     deinit {
         unregisterHotKeys()
         removeMonitors()
