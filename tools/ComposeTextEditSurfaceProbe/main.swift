@@ -648,18 +648,28 @@ struct ComposeTextEditSurfaceProbe {
         app: NSRunningApplication, document: URL
     ) async throws -> AXUIElement {
         let application = AXUIElementCreateApplication(app.processIdentifier)
-        // Opening two windows creates transient focus changes. Wait for a
-        // stable editor before starting an action, never retry a failed check.
+        // Opening the owned instance already requested activation. Wait for
+        // that handoff once. Never fight another application for focus.
         var stableEditor: AXUIElement?
+        var didOwnFocus = false
+        var raisedTarget = false
         for _ in 0..<100 {
-            if !app.isActive { _ = app.activate() }
+            guard !app.isTerminated else { throw Failure.wrongApplication }
+            guard app.isActive, NSWorkspace.shared.frontmostApplication == app else {
+                if didOwnFocus { throw Failure.documentSwitch }
+                try await Task.sleep(for: .milliseconds(25))
+                continue
+            }
+            didOwnFocus = true
             var windows: CFTypeRef?
-            if stableEditor == nil, AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &windows) == .success,
+            if !raisedTarget, AXUIElementCopyAttributeValue(application, kAXWindowsAttribute as CFString, &windows) == .success,
                let owned = windows as? [AXUIElement],
                let target = owned.first(where: { window in
                    text(kAXDocumentAttribute as CFString, from: window).flatMap(URL.init(string:))?
                        .standardizedFileURL.resolvingSymlinksInPath() == document
                }) {
+                guard app.isActive, NSWorkspace.shared.frontmostApplication == app else { throw Failure.documentSwitch }
+                raisedTarget = true
                 _ = AXUIElementPerformAction(target, kAXRaiseAction as CFString)
                 _ = AXUIElementSetAttributeValue(target, kAXMainAttribute as CFString, kCFBooleanTrue)
             }

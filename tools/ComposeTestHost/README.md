@@ -11,7 +11,7 @@ From the repository root:
 ```sh
 bash tools/ComposeTestHost/build.sh
 Build/ComposeTestHost/ComposeTestHost.app/Contents/MacOS/ComposeTestHost --self-test
-python3 -B -m unittest discover -s tools/ComposeTestHost -p 'test_hostctl.py' -v
+python3 -B -m unittest discover -s tools/ComposeTestHost -p 'test_*.py' -v
 ```
 
 The build uses `xcrun swiftc`, targets macOS 14+, and ad-hoc signs `Build/ComposeTestHost/ComposeTestHost.app`. An optional first build-script argument changes the output directory. This is a local test artifact, not a distributable Cadence build.
@@ -78,7 +78,7 @@ This synthetic readback is **not** authorization for production Cadence to read 
 
 The cross-app case uses a second ad-hoc signed copy of the fixture called ComposeAlternateHost. Each bundle has its own process, instance ID and private control directory. Both bundles must be present before the first window opens. The runner asks the production service to refuse insertion after the peer takes focus. It checks both hosts for stray text and Return events, then checks that the peer still has focus. This exercises the cross-app boundary without opening TextEdit or creating a document. It still changes the foreground app and requires a dedicated desktop session.
 
-Both wrappers use the same report reader. A pass requires all 18 distinct expected case IDs and evidence for both hosts. Historical version 1 reports describe a different desktop setup. The separate TextEdit certification and partial-write investigation remain open.
+Both wrappers require a version 3 report with all 18 distinct cases, independent host identities, measured reader and writer calls, ordered foreground samples, the actual peer activation and three guard failures exercised separately from production refusals. The reader accepts version 2 only for explicit offline archival inspection. Version 1 used an external editor. See the [signed replay and TextEdit interruption record](../../docs/cadence-editor-replay.md).
 
 `CadenceTests/ComposeInsertionIntegrationTests.swift` exercises real `ScribeContextService`, `SystemScribeAccessibilityReader`, `RuntimeApplicationProcessAuthority`, capability assessment, and `TextInsertionService`. It is disabled in ordinary test runs unless `CADENCE_COMPOSE_INSERTION_INTEGRATION=1` reaches the actual test process.
 

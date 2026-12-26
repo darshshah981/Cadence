@@ -18,9 +18,98 @@ EXPECTED_CASES = {
 }
 
 
-def complete(report):
-    if (type(report.get("schemaVersion")) is not int or report["schemaVersion"] != 2
-            or report.get("crossBundleTarget") != "synthetic-peer"
+DELIVERIES = {
+    "native-field-one-copy", "native-editor-multiline", "native-editor-unicode",
+    "web-textarea-one-copy", "web-textarea-unicode", "web-contenteditable-one-copy",
+    "cursor-button-unknown-insertion",
+}
+PEER_CASE = "different-bundle-refused"
+DELIVERY_PHASES = ("ready", "prepare", "verify", "insert", "readback", "settled")
+PEER_PHASES = ("ready", "launch-peer", "focus-peer", "probe-stale-host",
+               "refuse", "refused", "peer-verified", "close-peer")
+NEGATIVE_CONTROLS = {
+    "staleForeground": "unexpectedForegroundApplication",
+    "changedBeforePost": "foregroundChangedBeforePost",
+    "oldGeneration": "replacedHostWindow",
+}
+REQUIRED_READS = {"pin", "pinned", "focus", "capability"}
+ALLOWED_READS = REQUIRED_READS | {"frame", "cursorSetup", "cursor", "inspection"}
+INSERT_TIMES = {"harness", "checkpoint", "writerExcludingCheckpoints"}
+
+
+def observed_focus(events, *, peer=False, archived=False):
+    """Require ordered samples and reject a transient excursion between them."""
+    phases = PEER_PHASES if peer else DELIVERY_PHASES
+    if archived:
+        phases = tuple(p for p in phases if p != "probe-stale-host")
+    if not isinstance(events, list):
+        return False
+    position = 0
+    phase = None
+    activations = []
+    for sample in events:
+        if not isinstance(sample, dict) or set(sample) != {"phase", "event", "role"}:
+            return False
+        role = sample["role"]
+        if sample["event"] == "snapshot":
+            if position >= len(phases) or sample["phase"] != phases[position]:
+                return False
+            phase = phases[position]
+            position += 1
+            expected = "peer" if peer and phase not in ("ready", "launch-peer") else "host"
+            if phase == "focus-peer" and role == "host" and not activations:
+                continue
+            if role != expected:
+                return False
+        elif sample["event"] == "activation" and phase and sample["phase"] == phase:
+            if not peer:
+                if role != "host":
+                    return False
+            elif role == "peer" and phase in ("launch-peer", "focus-peer") and not activations:
+                activations.append(role)
+            elif role == "host" and phase == "close-peer" and activations == ["peer"]:
+                activations.append(role)
+            else:
+                return False
+        else:
+            return False
+    return position == len(phases) and (not peer or activations[:1] == ["peer"])
+
+
+def trace_complete(report, *, archived=False):
+    reads, times, focus = (report.get(key) for key in ("editorAccess", "editorNanoseconds", "foreground"))
+    if not all(isinstance(d, dict) for d in (reads, times, focus)):
+        return False
+    if set(reads) != DELIVERIES or set(times) != DELIVERIES or set(focus) != DELIVERIES | {PEER_CASE}:
+        return False
+    for case in DELIVERIES:
+        counts = reads[case]
+        elapsed = times[case]
+        if (not isinstance(counts, dict) or not isinstance(elapsed, dict)
+                or not REQUIRED_READS <= set(counts) <= ALLOWED_READS
+                or set(elapsed) != set(counts) | INSERT_TIMES
+                or not all(type(n) is int and 0 < n <= 2**64 - 1
+                           for n in (*counts.values(), *elapsed.values()))
+                or not observed_focus(focus[case])):
+            return False
+    return (observed_focus(focus[PEER_CASE], peer=True, archived=archived)
+            and (archived or report.get("negativeControls") == NEGATIVE_CONTROLS))
+
+
+def complete(report, *, archived=False):
+    if not isinstance(report, dict):
+        return False
+    version = report.get("schemaVersion")
+    if type(version) is not int or (version != 3 and not (archived and version == 2)):
+        return False
+    # V2 predates the focus observer. Archived results are never accepted
+    # by the live CLI or by the v3 safety study.
+    if version == 3 and not trace_complete(report):
+        return False
+    if version == 2 and ("foreground" in report or "editorNanoseconds" in report):
+        if not trace_complete(report, archived=True):
+            return False
+    if (report.get("crossBundleTarget") != "synthetic-peer"
             or report.get("syntheticOnly") is not True or report.get("status") != "passed"
             or report.get("accessibilityTrustedInActualTestProcess") is not True):
         return False

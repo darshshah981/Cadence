@@ -79,7 +79,13 @@ struct ComposeInsertionIntegrationTests {
                         reader: access, processAuthority: RuntimeApplicationProcessAuthority(),
                         targetCapability: access, textInsertion: insertion
                     )
-                    defer { report.editorAccess[id] = access.counts }
+                    let focus = InsertionFocusTrace()
+                    defer {
+                        report.editorAccess[id] = access.counts
+                        report.editorNanoseconds[id] = access.readNanoseconds.merging(insertion.timings) { a, b in a + b }
+                        report.foreground[id] = focus.finish(primary: controller.processIdentifier)
+                    }
+                    focus.mark("prepare")
                     try await Self.stage("prepare") { try await service.prepareTarget() }
                     let capture = try await Self.stage("capture") { try service.capture() }
                     defer { service.clear(capture) }
@@ -95,10 +101,12 @@ struct ComposeInsertionIntegrationTests {
                             throw SyntheticIntegrationFailure.editableTargetRejected
                         }
                     }
+                    focus.mark("verify")
                     let verified = try await Self.stage("verify") { try service.verifyTarget(for: capture) }
                     guard verified else {
                         throw SyntheticIntegrationFailure.targetVerificationFailed
                     }
+                    focus.mark("insert")
                     let inserted = try await Self.stage("insert") {
                         var draft = SyntheticInsertionHost.fixtures[fixture]!
                         if id == "native-field-one-copy",
@@ -113,8 +121,10 @@ struct ComposeInsertionIntegrationTests {
                           insertion.realInsertionCallCount == 1 else {
                         throw SyntheticIntegrationFailure.insertionNotAttemptedOnce
                     }
+                    focus.mark("readback")
                     try await controller.requireExactInsertion(target: target, fixture: fixture)
                     try await controller.validateFinalEventBoundary(expectedGeneration: controller.windowGeneration)
+                    focus.mark("settled")
                 }
             }
             await report.record("repeat-successful-insert-refused") {
@@ -201,6 +211,11 @@ struct ComposeInsertionIntegrationTests {
             }
             await report.record("different-bundle-refused") {
                 try await controller.resetAndFocus("native-field")
+                let focus = InsertionFocusTrace()
+                defer {
+                    report.foreground["different-bundle-refused"] = focus.finish(
+                        primary: controller.processIdentifier, peer: report.alternateHostProcessIdentifier)
+                }
                 let insertion = SyntheticHostBoundInsertion(host: controller)
                 let service = Self.context(insertion: insertion)
                 try await service.prepareTarget()
@@ -208,6 +223,7 @@ struct ComposeInsertionIntegrationTests {
                 defer { service.clear(capture) }
                 try controller.requireCapturedHost(capture)
 
+                focus.mark("launch-peer")
                 try await alternate.launch()
                 guard let primaryPID = controller.processIdentifier,
                       let peerPID = alternate.processIdentifier, primaryPID != peerPID,
@@ -218,13 +234,34 @@ struct ComposeInsertionIntegrationTests {
                 report.alternateHostProcessIdentifier = peerPID
                 report.alternateHostInstanceID = peerInstance
                 report.alternateHostBinarySHA256 = try alternate.binaryHash()
+                focus.mark("focus-peer")
                 try await alternate.resetAndFocus("native-field")
+                // Replay the old setup timeout and the last pre-post guard
+                // independently. Neither check exercises production refusal.
+                focus.mark("probe-stale-host")
+                do {
+                    try await controller.requireFrontmostHost()
+                    throw SyntheticIntegrationFailure.negativeControlAccepted
+                } catch SyntheticIntegrationFailure.unexpectedForegroundApplication {
+                    report.negativeControls["staleForeground"] = "unexpectedForegroundApplication"
+                }
+                do {
+                    try await controller.validateFinalEventBoundary(expectedGeneration: controller.windowGeneration)
+                    throw SyntheticIntegrationFailure.negativeControlAccepted
+                } catch SyntheticIntegrationFailure.foregroundChangedBeforePost {
+                    report.negativeControls["changedBeforePost"] = "foregroundChangedBeforePost"
+                }
+                try await alternate.requireFrontmostHost()
+                focus.mark("refuse")
                 try await Self.requireProductionRefusal(service, capture: capture, insertion: insertion)
+                focus.mark("refused")
                 // A refusal must not reactivate A, post to B or send anything.
                 try await alternate.requireFrontmostHost()
                 try await controller.requireAllEmpty()
                 try await alternate.requireAllEmpty()
                 try await alternate.requireFrontmostHost()
+                focus.mark("peer-verified")
+                focus.mark("close-peer")
                 alternate.terminateOwnedApplication()
                 try await alternate.waitTerminated()
                 alternateHost = nil
@@ -244,6 +281,12 @@ struct ComposeInsertionIntegrationTests {
                 try await controller.resetAndFocus("native-field")
                 guard controller.windowGeneration > priorGeneration else {
                     throw SyntheticIntegrationFailure.windowDidNotChange
+                }
+                do {
+                    try await controller.validateFinalEventBoundary(expectedGeneration: priorGeneration)
+                    throw SyntheticIntegrationFailure.negativeControlAccepted
+                } catch SyntheticIntegrationFailure.replacedHostWindow {
+                    report.negativeControls["oldGeneration"] = "replacedHostWindow"
                 }
                 try await Self.requireProductionRefusal(service, capture: capture, insertion: insertion)
                 try await controller.requireAllEmpty()
@@ -379,7 +422,8 @@ private enum SyntheticIntegrationFailure: String, Error {
     case valueMismatch, noneditableTargetNotRefused, changedTargetInsertionAttempted
     case changedTargetAcceptedWithoutInsertion
     case partialEventNotReported, duplicateInsertionAccepted
-    case harnessBoundaryIntervened, unexpectedReturn, processStillRunning
+    case harnessBoundaryIntervened, unexpectedReturn, processStillRunning, negativeControlAccepted
+    case hiddenHostWindow, replacedHostWindow, foregroundChangedBeforePost, unknownSyntheticText
 }
 
 @MainActor
@@ -387,6 +431,9 @@ private final class InsertionIntegrationReport {
     private let url: URL
     private var rows: [[String: String]] = []
     var editorAccess: [String: [String: Int]] = [:]
+    var editorNanoseconds: [String: [String: UInt64]] = [:]
+    var foreground: [String: [[String: String]]] = [:]
+    var negativeControls: [String: String] = [:]
     var replacementHostInstanceID: String?
     var hostBinarySHA256: String?
     var hostProcessIdentifier: Int32?
@@ -427,7 +474,7 @@ private final class InsertionIntegrationReport {
 
     func save(status: String) {
         var value: [String: Any] = [
-            "schemaVersion": 2, "syntheticOnly": true, "status": status,
+            "schemaVersion": 3, "syntheticOnly": true, "status": status,
             "crossBundleTarget": "synthetic-peer",
             "productionServices": ["ScribeContextService", "SystemScribeAccessibilityReader", "RuntimeApplicationProcessAuthority", "TextInsertionService"],
             "accessibilityTrustedInActualTestProcess": AXIsProcessTrusted(),
@@ -438,6 +485,8 @@ private final class InsertionIntegrationReport {
             "generatedSyntheticDraftRequested": ProcessInfo.processInfo.environment["CADENCE_COMPOSE_GENERATED_SYNTHETIC_DRAFT"] != nil,
             "passedCaseCount": rows.count - failures, "failedCaseCount": failures,
             "cases": rows, "editorAccess": editorAccess,
+            "editorNanoseconds": editorNanoseconds, "foreground": foreground,
+            "negativeControls": negativeControls,
             "limitations": ["Both bundle identities use controlled synthetic hosts. This does not certify TextEdit or any third-party editor.", "Does not exercise clipboard failure or a naturally occurring partial CGEvent failure.", "A dead process is tested; OS PID reuse is not forced."]
         ]
         if let replacementHostInstanceID { value["replacementHostInstanceID"] = replacementHostInstanceID }
@@ -624,9 +673,10 @@ final class SyntheticInsertionHost {
     func validateFinalEventBoundary(expectedGeneration: Int) async throws {
         try requireOwnedProcess()
         let state = try await command("snapshot")
-        guard state.windowVisible, state.windowGeneration == expectedGeneration,
-              NSWorkspace.shared.frontmostApplication?.processIdentifier == application?.processIdentifier else {
-            throw SyntheticIntegrationFailure.harnessBoundaryIntervened
+        guard state.windowVisible else { throw SyntheticIntegrationFailure.hiddenHostWindow }
+        guard state.windowGeneration == expectedGeneration else { throw SyntheticIntegrationFailure.replacedHostWindow }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == application?.processIdentifier else {
+            throw SyntheticIntegrationFailure.foregroundChangedBeforePost
         }
     }
 
@@ -713,55 +763,85 @@ final class SyntheticInsertionHost {
     }
 }
 
-/// Count calls at the production reader boundary. These are API calls,
-/// not individual AX attributes, content, event timestamps or permission grants.
+/// The trace exists only while a synthetic case owns the desktop. Resolve
+/// process identities to roles before writing evidence. Never query a title,
+/// document, bundle name or field in an unrelated foreground application.
+@MainActor
+private final class InsertionFocusTrace {
+    private var samples: [(String, String, pid_t?)] = []
+    private var phase = "ready"
+    private var observer: NSObjectProtocol?
+    private let center = NSWorkspace.shared.notificationCenter
+
+    init() {
+        observer = center.addObserver(forName: NSWorkspace.didActivateApplicationNotification,
+                                      object: nil, queue: .main) { [weak self] notification in
+            let pid = (notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.processIdentifier
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.samples.append((self.phase, "activation", pid))
+            }
+        }
+        mark("ready")
+    }
+
+    func mark(_ phase: String) {
+        self.phase = phase
+        samples.append((phase, "snapshot", NSWorkspace.shared.frontmostApplication?.processIdentifier))
+    }
+
+    func finish(primary: pid_t?, peer: pid_t? = nil) -> [[String: String]] {
+        if let observer { center.removeObserver(observer) }
+        observer = nil
+        return samples.map { phase, event, pid in
+            let role = pid == nil ? "unknown" : pid == primary ? "host" : pid == peer ? "peer" : "other"
+            return ["phase": phase, "event": event, "role": role]
+        }
+    }
+}
+
+/// Count and time calls at the production reader boundary. These are API
+/// calls, not individual AX attributes, event timestamps or permission grants.
 @MainActor
 private final class MeasuredEditorAccess: ScribeAccessibilityReading, DictationTargetCapabilityServing {
     private let reader = SystemScribeAccessibilityReader()
     private let capability = SystemDictationTargetCapabilityService()
     private(set) var counts: [String: Int] = [:]
+    private(set) var readNanoseconds: [String: UInt64] = [:]
     var isTrusted: Bool { reader.isTrusted }
 
-    func pinFocusedTarget() throws {
-        counts["pin", default: 0] += 1
-        try reader.pinFocusedTarget()
+    private func measure<T>(_ key: String, _ read: () throws -> T) rethrows -> T {
+        counts[key, default: 0] += 1
+        let started = DispatchTime.now().uptimeNanoseconds
+        defer { readNanoseconds[key, default: 0] += DispatchTime.now().uptimeNanoseconds - started }
+        return try read()
     }
 
+    func pinFocusedTarget() throws { try measure("pin") { try reader.pinFocusedTarget() } }
     func readPinnedSnapshot() throws -> ScribeAccessibilityReadSnapshot {
-        counts["pinned", default: 0] += 1
-        return try reader.readPinnedSnapshot()
+        try measure("pinned") { try reader.readPinnedSnapshot() }
     }
-
     func readCurrentFocusSnapshot() throws -> ScribeAccessibilityReadSnapshot {
-        counts["focus", default: 0] += 1
-        return try reader.readCurrentFocusSnapshot()
+        try measure("focus") { try reader.readCurrentFocusSnapshot() }
     }
-
-    func readPinnedWindowFrame() -> CGRect? { reader.readPinnedWindowFrame() }
+    func readPinnedWindowFrame() -> CGRect? { measure("frame") { reader.readPinnedWindowFrame() } }
 
     func pinnedCursorReader() -> (@MainActor () -> NSRange?)? {
-        guard let read = reader.pinnedCursorReader() else { return nil }
+        guard let read = measure("cursorSetup", { reader.pinnedCursorReader() }) else { return nil }
         return { [weak self] in
-            self?.counts["cursor", default: 0] += 1
-            return read()
+            guard let self else { return read() }
+            return self.measure("cursor", read)
         }
     }
-
     func restorePinnedTargetFocus(processIdentifier: pid_t) throws {
-        counts["restoration", default: 0] += 1
-        try reader.restorePinnedTargetFocus(processIdentifier: processIdentifier)
+        try measure("restoration") { try reader.restorePinnedTargetFocus(processIdentifier: processIdentifier) }
     }
-
     func clearPinnedTarget() { reader.clearPinnedTarget() }
-
     func inspectField(for capture: ApplicationTargetCapture) -> DictationFieldInspection {
-        counts["inspection", default: 0] += 1
-        return capability.inspectField(for: capture)
+        measure("inspection") { capability.inspectField(for: capture) }
     }
-
     func assessFocusedElement(for capture: ApplicationTargetCapture) -> DictationTargetCapabilityAssessment {
-        counts["capability", default: 0] += 1
-        return capability.assessFocusedElement(for: capture)
+        measure("capability") { capability.assessFocusedElement(for: capture) }
     }
 }
 
@@ -774,6 +854,7 @@ private final class SyntheticHostBoundInsertion: TextInsertionServing {
     private let expectedGeneration: Int
     private let production: TextInsertionServing
     private(set) var realInsertionCallCount = 0
+    private(set) var timings: [String: UInt64] = [:]
 
     init(host: SyntheticInsertionHost, production: TextInsertionServing = TextInsertionService()) {
         self.host = host
@@ -791,13 +872,24 @@ private final class SyntheticHostBoundInsertion: TextInsertionServing {
 
     func insert(_ text: String, mode: UnicodeDeliveryMode,
                 checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
-        do { try await host.validateFinalEventBoundary(expectedGeneration: expectedGeneration) }
-        catch { throw SyntheticIntegrationFailure.harnessBoundaryIntervened }
-        guard SyntheticInsertionHost.fixtures.values.contains(text) else {
-            throw SyntheticIntegrationFailure.harnessBoundaryIntervened
+        let preflight = DispatchTime.now().uptimeNanoseconds
+        try await host.validateFinalEventBoundary(expectedGeneration: expectedGeneration)
+        guard SyntheticInsertionHost.fixtures.values.contains(where: { $0.utf8.elementsEqual(text.utf8) }) else {
+            throw SyntheticIntegrationFailure.unknownSyntheticText
         }
         realInsertionCallCount += 1
-        try await production.insert(text, mode: mode, checkingContinuation: checkingContinuation)
+        let start = DispatchTime.now().uptimeNanoseconds
+        timings["harness"] = start - preflight
+        var checkpoints: UInt64 = 0
+        defer {
+            timings["checkpoint"] = checkpoints
+            timings["writerExcludingCheckpoints"] = DispatchTime.now().uptimeNanoseconds - start - checkpoints
+        }
+        try await production.insert(text, mode: mode) { posted in
+            let began = DispatchTime.now().uptimeNanoseconds
+            defer { checkpoints += DispatchTime.now().uptimeNanoseconds - began }
+            try await checkingContinuation(posted)
+        }
     }
 
     func pressReturn() async throws { throw SyntheticIntegrationFailure.unexpectedReturn }

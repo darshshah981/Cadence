@@ -6,16 +6,16 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 95 | 7 | 13 | 0 | 20 | 115 |
-| Evidence and release | 21 | 2 | 17 | 14 | 33 | 54 |
-| **All items** | 116 | 9 | 30 | 14 | 53 | 169 |
+| Product | 97 | 7 | 11 | 0 | 18 | 115 |
+| Evidence and release | 22 | 2 | 16 | 14 | 32 | 54 |
+| **All items** | 119 | 9 | 27 | 14 | 50 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (30 of 33 verified)
+- [001–033  Follow-up review](#section-001) (31 of 33 verified)
 - [034–043  Integration](#section-034) (6 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
-- [063–076  Editor delivery](#section-063) (11 of 14 verified)
+- [063–076  Editor delivery](#section-063) (13 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (8 of 12 verified)
 - [101–111  Personalization](#section-101) (9 of 11 verified)
@@ -57,7 +57,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [024](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-024) | [Accessible confirmation deadlines](cadence-source-audit.md#item-024) | Product | [Verified](cadence-verification.md#item-024) | Both windows showed the time. VoiceOver read eight choices with deadlines. Escape worked. Late dismissal left the second take running. | — |
 | [025](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-025) | [Cancelled model startup](cadence-source-audit.md#item-025) | Product | [Verified](cadence-verification.md#item-025) | Actual editor changes, stall and relaunch plus controlled permission loss stopped startup. Capture and lease checks passed. | — |
 | [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Verified](cadence-verification.md#item-026) | Exact continuations and clipboard races passed. Command-1 and Command-2 selected distinct endings spoken by VoiceOver. | — |
-| [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Partially implemented](cadence-source-audit.md#item-027) | A controlled rerun passed all 18 cases. TextEdit reproduced a bounded stop and refused blind replay. | Repeat the historical intervention and focus cases under the same signer. Isolate extra field-read time from typing. |
+| [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Verified](cadence-verification.md#item-027) | The signed replay passed 18/18. The same signer verified partial TextEdit delivery. Seven destinations have separate reader and writer timings. | — |
 | [028](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-028) | [Counterfactual writing repair](cadence-source-audit.md#item-028) | Product | [Verified](cadence-verification.md#item-028) | First request, forced rewrite and Retry preserved the tentative plan. Literal, question, label and compound-edit checks passed. | — |
 | [029](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-029) | [Fact warning accuracy](cadence-source-audit.md#item-029) | Product | [Verified](cadence-verification.md#item-029) | 22 comparisons produced no missed warnings and one extra caution. Return, spoken reasons and Escape passed in both views. | — |
 | [030](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-030) | [Mixed-source exclusion](cadence-source-audit.md#item-030) | Product | [Verified](cadence-verification.md#item-030) | Mixed exclusions survived retry, failed insertion, Undo, Redo, a new branch and expiry. Cancelling the signed review made no request. | — |
@@ -111,9 +111,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [063](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-063) | [Unattended intervention cases](cadence-source-audit.md#item-063) | Evidence | [Partially implemented](cadence-source-audit.md#item-063) | The controlled matrix completed unattended. Exact historical host data for the two interventions is incomplete. | Reconstruct the two original setups, identify where intervention was needed and record unattended outcomes separately. |
+| [063](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-063) | [Unattended intervention cases](cadence-source-audit.md#item-063) | Evidence | [Verified](cadence-verification.md#item-063) | The original native and WebKit Unicode cases ran unattended. Each had exact independent readback. The earlier guard did not establish human intervention. | — |
 | [064](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-064) | [Wrong value in an editor](cadence-source-audit.md#item-064) | Product | [Verified](cadence-verification.md#item-064) | Independent readback covered spaces, punctuation and Unicode after a bounded delivery change. The old incident’s exact setup is unknown. | — |
-| [065](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-065) | [Unexpected foreground change](cadence-source-audit.md#item-065) | Product | [Partially implemented](cadence-source-audit.md#item-065) | Controlled focus switches are detected. The original unexpected activation is still unattributed. | Record the activating process and action during a matched reproduction. Confirm a normal handoff never takes focus unexpectedly. |
+| [065](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-065) | [Unexpected foreground change](cadence-source-audit.md#item-065) | Product | [Verified](cadence-verification.md#item-065) | The old handoff lost focus to screen continuity and Codex. In the replay, peer launch took focus and production refusal left it there. TextEdit polling no longer reactivates the app. | — |
 | [066](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-066) | [Replacement host identity](cadence-source-audit.md#item-066) | Product | [Verified](cadence-verification.md#item-066) | A replacement process was refused even with the same executable. It received no speech from the former target. | — |
 | [067](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-067) | [Partial TextEdit insertion](cadence-source-audit.md#item-067) | Product | [Verified](cadence-verification.md#item-067) | A controlled stop identified the exact 16-unit prefix and missing suffix. Reusing the capture did not post again. | — |
 | [068](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-068) | [Keyboard focus regression](cadence-source-audit.md#item-068) | Evidence | [Verified](cadence-verification.md#item-068) | All seven keyboard cases passed after the temporary test host established a visible, active ordinary window before focus transfer. | — |

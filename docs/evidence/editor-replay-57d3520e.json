@@ -1,0 +1,470 @@
+{
+  "applicationLibrarySHA256": "4b51a391ad564f15aae188de381eccd0b5dd78b46d346425f05f12563b7b5f0b",
+  "applicationSource": "57d3520e04e6e2b6311394af0bed8d3a499b3a33",
+  "earlierFullTextEdit": {
+    "exactInsertionAndReplacement": true,
+    "identityAndRecovery": true,
+    "reportSHA256": "b7ea4e417829aba05495057780ed6634e00d367319231e414922e476a20504ae",
+    "source": "237a8c155bb574e535189d8cf12a1a6e3a564323"
+  },
+  "original": {
+    "confirmedEditorProcessRecorded": false,
+    "failed": {
+      "cursor-button-unknown-insertion": "valueMismatch",
+      "different-bundle-refused": "unexpectedForegroundApplication",
+      "native-editor-unicode": "harnessBoundaryIntervened",
+      "recreated-window-refused": "hostIdentityChanged",
+      "web-textarea-unicode": "harnessBoundaryIntervened"
+    },
+    "firstObservedExternalFixture": true,
+    "foregroundDuringExternalWait": [
+      "continuity",
+      "client"
+    ],
+    "hostSHA256": "a7251b6d26a21ef2d8a140c0ff97ae34c7acdc18917cd4e8c828a9870bd1389d",
+    "originalPerCaseAttributionAvailable": false,
+    "otherForegroundTransitionsInvolvingContinuity": 8,
+    "passed": 13,
+    "reportSHA256": "b4cc7809945458f3a6a2571508401af5eedac137ede013eb19228297e79b6589",
+    "textEditActivationRequestDenials": 2
+  },
+  "probeSourceSHA256": {
+    "CadenceTests/ComposeInsertionIntegrationTests.swift": "9335591addec69cf65aaf06fc83e1d87749b1c47ba03c8a73637af111c6c8b11",
+    "tools/ComposeTestHost/integration-cli-main.swift": "46b3ed6e438f9a6f67f3e8e039fd254f919839044213a87baf14afd7e0d7cb69",
+    "tools/ComposeTestHost/verify_integration_report.py": "3d23fe8e4919c6a9d7edc64a20cc919ec513f0073d251b6af581274200869871",
+    "tools/ComposeTextEditSurfaceProbe/WindowPressure.swift": "7cede7e58fccc67942318220bfadf5f496a0cb85afed316397af143a5313e018",
+    "tools/ComposeTextEditSurfaceProbe/main.swift": "03088156202099a48a09b405653a09bdb54da5dbc01e74aa43da480bacfd5878"
+  },
+  "replay": {
+    "alternateHostBinarySHA256": "cdb7d20692bc9983ab42863cdc9a68ca36abf244bd658a7bf0b081884df9979d",
+    "editorAccess": {
+      "cursor-button-unknown-insertion": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      },
+      "native-editor-multiline": {
+        "capability": 6,
+        "focus": 8,
+        "pin": 1,
+        "pinned": 1
+      },
+      "native-editor-unicode": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      },
+      "native-field-one-copy": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      },
+      "web-contenteditable-one-copy": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      },
+      "web-textarea-one-copy": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      },
+      "web-textarea-unicode": {
+        "capability": 4,
+        "focus": 6,
+        "pin": 1,
+        "pinned": 1
+      }
+    },
+    "editorNanoseconds": {
+      "cursor-button-unknown-insertion": {
+        "capability": 3162459,
+        "checkpoint": 4040375,
+        "focus": 24681334,
+        "harness": 29259292,
+        "pin": 742333,
+        "pinned": 1214500,
+        "writerExcludingCheckpoints": 1120791
+      },
+      "native-editor-multiline": {
+        "capability": 6426585,
+        "checkpoint": 11681541,
+        "focus": 17544334,
+        "harness": 29891208,
+        "pin": 1244042,
+        "pinned": 885750,
+        "writerExcludingCheckpoints": 603251
+      },
+      "native-editor-unicode": {
+        "capability": 3204667,
+        "checkpoint": 6373750,
+        "focus": 22281499,
+        "harness": 64311375,
+        "pin": 1501667,
+        "pinned": 1589500,
+        "writerExcludingCheckpoints": 675208
+      },
+      "native-field-one-copy": {
+        "capability": 1054458,
+        "checkpoint": 11823458,
+        "focus": 27429585,
+        "harness": 29107541,
+        "pin": 28367125,
+        "pinned": 2595416,
+        "writerExcludingCheckpoints": 53910001
+      },
+      "web-contenteditable-one-copy": {
+        "capability": 3645583,
+        "checkpoint": 3440250,
+        "focus": 12935208,
+        "harness": 27561791,
+        "pin": 735958,
+        "pinned": 1341750,
+        "writerExcludingCheckpoints": 163459
+      },
+      "web-textarea-one-copy": {
+        "capability": 1348874,
+        "checkpoint": 5977625,
+        "focus": 16002833,
+        "harness": 61571167,
+        "pin": 19842000,
+        "pinned": 1278959,
+        "writerExcludingCheckpoints": 325916
+      },
+      "web-textarea-unicode": {
+        "capability": 7483333,
+        "checkpoint": 6629708,
+        "focus": 18330791,
+        "harness": 28832625,
+        "pin": 1281708,
+        "pinned": 1433000,
+        "writerExcludingCheckpoints": 144042
+      }
+    },
+    "foreground": {
+      "cursor-button-unknown-insertion": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "different-bundle-refused": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "launch-peer",
+          "role": "host"
+        },
+        {
+          "event": "activation",
+          "phase": "launch-peer",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "focus-peer",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "probe-stale-host",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "refuse",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "refused",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "peer-verified",
+          "role": "peer"
+        },
+        {
+          "event": "snapshot",
+          "phase": "close-peer",
+          "role": "peer"
+        },
+        {
+          "event": "activation",
+          "phase": "close-peer",
+          "role": "host"
+        }
+      ],
+      "native-editor-multiline": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "native-editor-unicode": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "native-field-one-copy": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "web-contenteditable-one-copy": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "web-textarea-one-copy": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ],
+      "web-textarea-unicode": [
+        {
+          "event": "snapshot",
+          "phase": "ready",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "prepare",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "verify",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "insert",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "readback",
+          "role": "host"
+        },
+        {
+          "event": "snapshot",
+          "phase": "settled",
+          "role": "host"
+        }
+      ]
+    },
+    "hostBinarySHA256": "7e1dbf8b9f6b2e8e7208b3bb65b486068507d44de1c3b80f0a60f3cf435b47c4",
+    "negativeControls": {
+      "changedBeforePost": "foregroundChangedBeforePost",
+      "oldGeneration": "replacedHostWindow",
+      "staleForeground": "unexpectedForegroundApplication"
+    },
+    "observedCases": {
+      "changed-field-refused": "passed",
+      "cleared-capture-refused": "passed",
+      "cursor-button-unknown-insertion": "passed",
+      "different-bundle-refused": "passed",
+      "native-editor-multiline": "passed",
+      "native-editor-unicode": "passed",
+      "native-field-one-copy": "passed",
+      "other-process-refused": "passed",
+      "partial-event-reported-unconfirmed": "passed",
+      "recreated-window-refused": "passed",
+      "refuse-native-button": "passed",
+      "refuse-native-secure": "passed",
+      "refuse-web-button": "passed",
+      "repeat-successful-insert-refused": "passed",
+      "terminated-process-refused": "passed",
+      "web-contenteditable-one-copy": "passed",
+      "web-textarea-one-copy": "passed",
+      "web-textarea-unicode": "passed"
+    },
+    "reportSHA256": "edac0a4933a71225bf7dab45d2faab9705a626756643fb385d22c093bcb62548"
+  },
+  "sameDevelopmentCertificateVerified": 5,
+  "schemaVersion": 1,
+  "signedTextEdit": {
+    "caretExact": true,
+    "foregroundDuringExercise": "editor",
+    "insertStopUTF16": 16,
+    "postCloseForeground": "client",
+    "probeSHA256": "b59c12a8d426064554ebc6397690bbc6677bcc7a23953d97f1797cc36946e5d3",
+    "repeatRefused": true,
+    "replacementStopUTF16": 16,
+    "siblingUnchanged": true,
+    "unicodeExact": true,
+    "unsentExact": true
+  },
+  "syntheticOnly": true
+}

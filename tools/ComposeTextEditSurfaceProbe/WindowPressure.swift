@@ -217,7 +217,13 @@ extension ComposeTextEditSurfaceProbe {
         stage = "controlAfterSwitch"
         try await focusControl()
         guard !adapter.isSelectedInHost(first), adapter.isSelectedInHost(bindings[1]) else { throw Failure.wrongDocument }
+        // This explicit return from our own key panel is the only place a
+        // running TextEdit process needs an activation request.
+        guard local.isActive, panel.isKeyWindow,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+        else { throw Failure.documentSwitch }
         panel.orderOut(nil)
+        if !app.isActive { _ = app.activate() }
         _ = try await select(0)
         guard adapter.isSelectedInHost(first) else { throw Failure.noFocusedEditor }
         print("review_control=true switched_document_refused=true original_restored=true")

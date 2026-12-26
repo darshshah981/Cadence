@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**201 of 254 checked. 53 remain open.** Of the original 169, 116 now have direct evidence for the stated criterion.
+**204 of 254 checked. 50 remain open.** Of the original 169, 119 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 13 | 0 | **20** |
-| Evidence, review and release | 2 | 17 | 14 | **33** |
-| **Total** | 9 | 30 | 14 | **53** |
+| Product behavior | 7 | 11 | 0 | **18** |
+| Evidence, review and release | 2 | 16 | 14 | **32** |
+| **Total** | 9 | 27 | 14 | **50** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -324,6 +324,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **089–091, 093** — [Matched writing requests](../../cadence-writing-study.md) and [the attempt receipt](../../evidence/compose-writing-fddc5c1a.json) close the shared-instruction, route-trace and exposed regression checks at `fddc5c1a`. Full native results were 1,746 passed, two gated skips and no failures. Broader meaning preservation still needs independent material.
 
+- **027, 063, 065** — [Signed replay and original focus timeline](../../cadence-editor-replay.md). Exact readback covered the two Unicode fixtures, changed host, cursor button, cross-app refusal and both TextEdit interruptions.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -469,7 +471,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Separate failed field checks from unsupported attributes. Recheck Compose and refinement destinations before microphone start and resample available cursor evidence before further typing and final acknowledgement (`bd66b973`, `ad47867e`).
 - [x] <a name="task-025"></a>**[025 · Verified](../../cadence-verification.md#item-025)** · product — After authorization, interrupt model loading with cancellation, permission loss, a secure field, another window, a relaunched host and a timed-out Accessibility reply. Include app-only captures, Cadence review focus and editors with missing ranges. Check microphone and lease cleanup.
 - [x] <a name="task-026"></a>**[026 · Verified](../../cadence-verification.md#item-026)** · product — Compare exact recovered text for overlapping words, combining marks, emoji, more than eight matches, expired records and history off. Check keyboard and VoiceOver selection. Change the clipboard during staging and after clearing, including a failed write.
-- [ ] <a name="task-027"></a>**[027 · Partially implemented](../../cadence-source-audit.md#item-027)** · product — Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
+- [x] <a name="task-027"></a>**[027 · Verified](../../cadence-verification.md#item-027)** · product — Repeat the five unresolved desktop cases and partial TextEdit write on a signed Mac. Compare actual text and measure the extra field reads. Keep section 3 open until independent evidence is available.
 
 ### Writing accuracy and draft ownership
 
@@ -576,11 +578,11 @@ Use a disposable Mac account, a signed build, two folders containing different s
 
 ## 3 · Fix real editor delivery — known failures
 
-The last recorded desktop run passed **13 of 18** cases. Later simulated successes have not closed those failures. A separate TextEdit attempt inserted only a prefix. Do not infer correct delivery from the caret alone.
+The original desktop run passed **13 of 18**. The [signed replay](../../cadence-editor-replay.md) passed **18 of 18** with independent readback. A separate TextEdit run checked bounded partial writes and recovery. The larger stability study has its own denominator.
 
-- [ ] <a name="task-063"></a>**[063 · Partially implemented](../../cadence-source-audit.md#item-063)** · evidence — Reconstruct both cases that needed operator intervention. Separate test setup problems from product failures and demonstrate unattended completion.
+- [x] <a name="task-063"></a>**[063 · Verified](../../cadence-verification.md#item-063)** · evidence — Reconstruct both cases that needed operator intervention. Separate test setup problems from product failures and demonstrate unattended completion.
 - [x] <a name="task-064"></a>**[064 · Verified](../../cadence-verification.md#item-064)** · product — Reproduce the wrong-value case and compare intended text with actual editor contents, including whitespace, punctuation and Unicode.
-- [ ] <a name="task-065"></a>**[065 · Partially implemented](../../cadence-source-audit.md#item-065)** · product — Reproduce the unexpected foreground-app change. Identify which action took focus and prevent unintended activation.
+- [x] <a name="task-065"></a>**[065 · Verified](../../cadence-verification.md#item-065)** · product — Reproduce the unexpected foreground-app change. Identify which action took focus and prevent unintended activation.
 - [x] <a name="task-066"></a>**[066 · Verified](../../cadence-verification.md#item-066)** · product — Reproduce the changed host identity. Invalidate the old target and prove no speech reaches the replacement.
 - [x] <a name="task-067"></a>**[067 · Verified](../../cadence-verification.md#item-067)** · product — Reproduce the separate partial TextEdit write. Establish the first missing character and prove an uncertain write never triggers a blind second paste.
 - [x] <a name="task-068"></a>**[068 · Verified](../../cadence-verification.md#item-068)** · evidence — Run the previously failing keyboard-focus suite explicitly. Record activation failures, exclusions and affected app versions.

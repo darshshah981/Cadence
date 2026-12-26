@@ -911,3 +911,9 @@ Use the shared writing rules without a duplicate user reminder. Carry explicit l
 **089, 090, 091, 093.** The fixed corpus gives no credit for a template as model inference, a rewritten review as a raw answer or an unrun gated check.
 
 [The writing record](cadence-writing-study.md) links the predeclared examples and digest-checked routes at `fddc5c1a`. Twelve prepared and four generated primary drafts met their criteria after review. The source-free case never dispatched. The full run passed 1,746 cases and skipped two unrelated opt-ins. Broader meaning preservation still needs independent material.
+
+## Review 140
+
+**027, 063, 065.** Two historic guard failures had been interpreted as operator interventions. The foreground incident occurred during the old TextEdit setup. A launch retry could compete for focus on every poll.
+
+The [original trace and matched signed replay](cadence-editor-replay.md) separate changed foreground, generation, ownership and acknowledgements from production refusal. All 18 cases passed. The same signer checked both interrupted TextEdit operations and unchanged sibling. The new reader rejected seven damaged copies. Fourteen offline host checks passed.
