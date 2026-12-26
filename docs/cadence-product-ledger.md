@@ -989,3 +989,15 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 155
 
 **152, 161.** The [translated Debug run](cadence-local-followup.md#translated-architecture-check) exercised the x86_64 host and its loaded libraries on the M1 Pro. It does not replace the physical OS and architecture matrix. The [aggregate-only workday form](adaptive-scribe-release-evidence.md#five-workday-dogfood) now captures all numeric thresholds, rejects contradictions and leaves the release decision unchanged. The real-use study has not started.
+
+## Review 156
+
+**091, 123, 147, 152.** [Background results](cadence-local-followup.md#offscreen-verification-and-keyboard-isolation) cover shortcut isolation, the valid shorter notice and single-actor edits, signed save and reopen, and the eight optional on-device cases. The native and translated runs at `8d05dca2` have the same denominator. Real keyboard behavior, independent grading and the physical OS matrix remain open.
+
+## Review 157
+
+**077, 139, 140, 142.** [Shortcut timing](cadence-local-followup.md#timing-a-shortcut-on-the-right-recording) pairs elapsed times with the accepted start and stop. An unrelated event cannot fill a missing observation. The original presentation and TextEdit end points remain unchanged.
+
+## Review 158
+
+**110, 143, 144.** The [two private schedules](cadence-local-followup.md#paired-human-comparisons) have no human observations. The scorer matched failures by case after a counterbalancing regression. The three study requirements remain unstarted.

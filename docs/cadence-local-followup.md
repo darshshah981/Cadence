@@ -183,3 +183,33 @@ This is translated execution on Apple silicon under macOS 26.6.2. It does not ce
 ## Real-use evidence requirements
 
 The old five-day evidence format lacked the per-app, action and editing denominators. The [workday procedure](adaptive-scribe-release-evidence.md#five-workday-dogfood) now accepts a bounded aggregate form, checks the disjoint app counts, retains all five incident types and reports threshold misses with exact integer arithmetic. Ten offline snapshot and collector tests passed. An empty form returned six misses and no release decision. These are checks of the evaluator. The real five-workday study has zero observed tasks.
+
+## Offscreen verification and keyboard isolation
+
+A full background run previously opened two real application windows to exercise a keyboard handler. At `db2ea77`, the ordinary Debug test host leaves Compose windows unordered, does not install global shortcuts and does not attach desktop observers for those windows. The foreground keyboard test is opt-in. Its pure routing checks still run in the default suite. See the [foreground procedure](testing-workflow.md) and the [per-run results](evidence/background-8d05dca2.json).
+
+| Source | Host on the M1 Pro | Passed | Skipped | Failed | Window samples |
+| --- | --- | ---: | ---: | ---: | ---: |
+| `b46c8ba5` | Native Debug | 1,784 | 11 | 0 | 350 |
+| `8d05dca2` | Native Debug | 1,787 | 11 | 0 | 343 |
+| `8d05dca2` | Apple Development x86_64 Debug under Rosetta | 1,787 | 11 | 0 | 511 |
+
+The numbers come from the individual Xcode result bundles. The two architectures exercise the same tests. No sampled host was active, foreground or visible. Sampling can miss short transitions between observations. The translated executable, library and unit bundle were each x86_64 only. The matching source revision and deep strict signature were checked. The running process loaded all three and the Rosetta runtime.
+
+Separate opt-in runs at `b46c8ba5` passed all eight Apple on-device checks, including hostile screen text, a delayed refund, draft shortening, retries and undo. The saved-memory test passed in two distinct signed processes, one writing the reviewed correction and one reopening it. The 105 Apple observations and 23 relaunch observations showed no focused or visible host. The two remaining opt-ins require a key window or a foreground synthetic editor. No permission choice was made for the user. The device and OS matrix remains open.
+
+### Preserving who promised what
+
+The first full run caught a rejected valid shortening. “We will share the test results after testing” can become “Results will follow testing” when the requested edit allows this phrasing. A separate set of eight single-actor and single-recipient changes showed that a wrong name, a new approver or a swapped commitment could escape the earlier multi-event checks. At `b46c8ba5` the guard rejects the changed relationships and accepts the valid controls. Seven focused suites recorded 403 passes and three opt-in skips before the full run. The examples are exposed regressions. They cannot supply a fresh blind grade.
+
+### Timing a shortcut on the right recording
+
+At `8d05dca2`, the hotkey service supplies elapsed recognition time only during a matching dictation callback. Cadence pairs it with the handoff to the coordinator, then separately measures acceptance to the first recording bar request. A hold promoted to a toggle keeps its original start and ignores the later hold release. Cursor totals require confirmation for the actual stop. The buffer stores durations only. Menu starts, Compose shortcuts, stale or missing event times and clipboard fallback cannot supply missing endpoints. The report labels a drawing request separately from pixels on the display, and cursor progress separately from a byte-for-byte editor readback.
+
+A process-local event replay and the coordinator checks passed as part of 276 checks in three suites. The replay does not post a key to the desktop. A physical input, microphone, visible frame and independent editor readback still need to be observed together.
+
+## Paired human comparisons
+
+The [human comparison procedure](../tools/ReferenceComparison/README.md#human-comparisons) now produces two reproducible schedules. The first private schedules bind 24 dictation pairs to reference `1a60cbe4` and candidate `b46c8ba5`, plus eight manual-versus-versions editing pairs on that candidate. The two forms have 64 unfilled attempts in total. Their inputs are exposed synthetic tasks. Keep them separate from unseen speech and blind quality grading. Generate a fresh schedule for any other build.
+
+The scorer rejects incomplete forms. Failed and abandoned tasks retain correction counts and rank after usable outcomes. Matching by task ID matters because first-arm order varies. A regression case caught a false “lost” task when the same case failed in both arms. After the correction at `f3dbfe90`, all five scoring tests passed, including different lost tasks with equal aggregate failure counts. The complete Python discovery run passed 76 tests. **No participant time, trust score or correction rate has been collected.**

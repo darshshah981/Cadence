@@ -10,6 +10,8 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 
+**Six of those 41 rows now meet their full criteria.** The [background runs](../../cadence-local-followup.md#offscreen-verification-and-keyboard-isolation) cover both native and translated Debug hosts. Nine additional opt-in methods passed separately on the earlier revision shown there. The two foreground methods and the [human comparisons](../../cadence-local-followup.md#paired-human-comparisons) stay open. Neither test counts nor prepared evaluation forms change a checklist grade by themselves.
+
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
