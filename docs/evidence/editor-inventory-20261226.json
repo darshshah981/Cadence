@@ -1,0 +1,71 @@
+{
+  "contentReads": 0,
+  "launches": 0,
+  "method": "Installed Info.plist and strict codesign check against the expected identifier and a generic Apple trust anchor. Does not certify a particular publisher, runtime target or focused field.",
+  "observations": [
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "Slack",
+      "bundle": "com.tinyspeck.slackmacgap",
+      "version": "4.53.304"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "OpenAI desktop",
+      "bundle": "com.openai.codex",
+      "version": "26.1218.51550"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "Cursor",
+      "bundle": "com.todesktop.230313mzl4w4u92",
+      "version": "3.22.7"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": false,
+      "application": "Claude Code URL handler",
+      "bundle": "com.anthropic.claude-code-url-handler",
+      "strictCheck": "The outer bundle failed the resource check. The executable identifies itself as com.anthropic.claude-code. This handler is not the Claude Desktop client.",
+      "version": "unavailable"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "Terminal",
+      "bundle": "com.apple.Terminal",
+      "version": "2.15"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "Safari",
+      "bundle": "com.apple.Safari",
+      "version": "26.6.2"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": true,
+      "application": "Chrome",
+      "bundle": "com.google.Chrome",
+      "version": "159.0.8154.113"
+    },
+    {
+      "appleAnchoredIdentifierAndSignature": false,
+      "application": "Chrome Beta",
+      "bundle": "com.google.Chrome.beta",
+      "strictCheck": "The local bundle reported resource fork, Finder information or similar metadata. Not certified for a signed release.",
+      "version": "161.0.8219.4"
+    }
+  ],
+  "observedOn": "2026-12-26",
+  "releaseDecision": "NOT_RUN",
+  "scope": "Registration queried by exact bundle identifier. Absence is local to this Launch Services registration at the time of inspection. An installed bundle alone does not establish live control support.",
+  "unregisteredInLaunchServices": [
+    "com.anthropic.Claude",
+    "com.googlecode.iterm2",
+    "dev.warp.Warp-Stable",
+    "com.microsoft.VSCode",
+    "com.jetbrains.intellij",
+    "com.jetbrains.pycharm",
+    "com.jetbrains.WebStorm",
+    "org.mozilla.firefox"
+  ],
+  "windowReads": 0
+}

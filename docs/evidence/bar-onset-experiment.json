@@ -1,0 +1,214 @@
+{
+  "abstentions": 0,
+  "analysisSHA256": "304abe7e53d9d1ab1ae0b8238b1b219068f0e68a617ac06f5c56ae92643ed1e7",
+  "backingScale": 1,
+  "builtIn": false,
+  "dataSHA256": "f5a92ca0fb01fb2946b77330852476eb18c24a1e12be819797afd3a94fc66acf",
+  "deliveryAttempts": 0,
+  "initial": [
+    {
+      "acknowledgementMs": 19.714707974344492,
+      "drawToDisplayMs": 17.542541958391666,
+      "interveningRefreshes": 1,
+      "levelToDisplayMs": 19.352874718606472,
+      "levelToDisplayPeriods": 1.1606443969741798,
+      "levelToDrawMs": 1.8103327602148056,
+      "levelToStateMs": 0.32004155218601227,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "stateToDrawMs": 1.4902912080287933,
+      "trial": 0
+    },
+    {
+      "acknowledgementMs": 19.236874766647816,
+      "drawToDisplayMs": 24.609125219285488,
+      "interveningRefreshes": 2,
+      "levelToDisplayMs": 27.362583205103874,
+      "levelToDisplayPeriods": 1.6410083434896743,
+      "levelToDrawMs": 2.753457985818386,
+      "levelToStateMs": 0.38904184475541115,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "stateToDrawMs": 2.364416141062975,
+      "trial": 1
+    },
+    {
+      "acknowledgementMs": 27.43487525731325,
+      "drawToDisplayMs": 26.984875090420246,
+      "interveningRefreshes": 2,
+      "levelToDisplayMs": 32.738708425313234,
+      "levelToDisplayPeriods": 1.9634291571927909,
+      "levelToDrawMs": 5.753833334892988,
+      "levelToStateMs": 0.6634164601564407,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "stateToDrawMs": 5.0904168747365475,
+      "trial": 2
+    }
+  ],
+  "inputs": {
+    "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+    "Cadence Debug.debug.dylib": "aa00042d916d4b6b643b359f6b6c6f735dc485273933cb56cb167e052ff2ee52",
+    "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+    "Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+    "architecture": "arm64",
+    "macOS": "26.6.2"
+  },
+  "lateOrMissingAcknowledgements": 0,
+  "lateOrMissingWaveforms": 1,
+  "maxHz": 60,
+  "recognizerBacklog": true,
+  "warm": {
+    "acknowledgementMs": {
+      "maximum": 37.881,
+      "median": 27.282,
+      "median95": [
+        26.206,
+        28.446
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 35.619,
+      "p95_95": [
+        33.894,
+        36.14
+      ]
+    },
+    "drawToDisplayMs": {
+      "maximum": 29.809,
+      "median": 17.453,
+      "median95": [
+        15.434,
+        18.777
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 25.194,
+      "p95_95": [
+        23.388,
+        26.068
+      ]
+    },
+    "interveningRefreshes": {
+      "maximum": 2,
+      "median": 1.0,
+      "median95": [
+        1.0,
+        1.0
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 2,
+      "p95_95": [
+        2,
+        2
+      ]
+    },
+    "levelToDisplayMs": {
+      "maximum": 35.545,
+      "median": 21.024,
+      "median95": [
+        19.802,
+        21.947
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 29.878,
+      "p95_95": [
+        28.539,
+        30.214
+      ]
+    },
+    "levelToDisplayPeriods": {
+      "maximum": 2.132,
+      "median": 1.261,
+      "median95": [
+        1.188,
+        1.316
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 1.792,
+      "p95_95": [
+        1.712,
+        1.812
+      ]
+    },
+    "levelToDrawMs": {
+      "maximum": 7.33,
+      "median": 3.806,
+      "median95": [
+        3.081,
+        4.379
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 6.246,
+      "p95_95": [
+        5.92,
+        6.733
+      ]
+    },
+    "levelToStateMs": {
+      "maximum": 4.621,
+      "median": 0.448,
+      "median95": [
+        0.34,
+        0.506
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 1.026,
+      "p95_95": [
+        0.875,
+        1.692
+      ]
+    },
+    "maxRefreshGapMs": {
+      "maximum": 16.805,
+      "median": 16.674,
+      "median95": [
+        16.674,
+        16.674
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 16.674,
+      "p95_95": [
+        16.674,
+        16.674
+      ]
+    },
+    "periodMs": {
+      "maximum": 16.674,
+      "median": 16.674,
+      "median95": [
+        16.674,
+        16.674
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 16.674,
+      "p95_95": [
+        16.674,
+        16.674
+      ]
+    },
+    "stateToDrawMs": {
+      "maximum": 6.769,
+      "median": 3.236,
+      "median95": [
+        2.727,
+        3.763
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 5.709,
+      "p95_95": [
+        5.224,
+        5.751
+      ]
+    }
+  },
+  "warmPairs": 100
+}

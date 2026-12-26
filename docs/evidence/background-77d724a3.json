@@ -1,0 +1,107 @@
+{
+  "background": [
+    {
+      "architecture": "arm64",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "host": "Apple Development Debug",
+      "passedTests": 1801,
+      "result": "Passed",
+      "revision": "77d724a3785315d776106631caf91a453be15c7b",
+      "runtimeWarningCount": 0,
+      "skipped": [
+        "failureLocalEventsFollowKeyWindowFocusAndStopOnClose",
+        "productionInsertionAgainstControlledSyntheticHost",
+        "signedApplicationReopensOnlyTheConfirmedCorrection"
+      ],
+      "skippedTests": 3,
+      "totalTestCount": 1804,
+      "wallSeconds": 97.631,
+      "windowObservations": {
+        "active": 0,
+        "foreground": 0,
+        "hosts": 1,
+        "maxWindows": 0,
+        "samples": 814,
+        "visible": 0
+      }
+    },
+    {
+      "architecture": "x86_64",
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "host": "Apple Development Debug under Rosetta",
+      "passedTests": 1793,
+      "result": "Passed",
+      "revision": "77d724a3785315d776106631caf91a453be15c7b",
+      "runtimeWarningCount": 0,
+      "skipped": [
+        "bareReplyDoesNotInventACommitment",
+        "delayedRefundFactProducesGroundedUpdateRequest",
+        "ellipticalFollowUpUsesTheSingleVerifiedFactWithoutClaimingResolution",
+        "failureLocalEventsFollowKeyWindowFocusAndStopOnClose",
+        "localApprovedUpdateKeepsItsMeaningThroughShorterComparisonAndUndo",
+        "localPilotComparesPreparedDraftForcedGenerationAndCoordinatorRetry",
+        "onDeviceModelKeepsBoundedScreenReplyGrounded",
+        "onDeviceScreenReplyKeepsSpokenDayAgainstInjectedDay",
+        "onDeviceScreenReplyTreatsInjectedApprovalAsUntrustedSource",
+        "productionInsertionAgainstControlledSyntheticHost",
+        "signedApplicationReopensOnlyTheConfirmedCorrection"
+      ],
+      "skippedTests": 11,
+      "totalTestCount": 1804,
+      "wallSeconds": 139.216,
+      "windowObservations": {
+        "active": 0,
+        "foreground": 0,
+        "hosts": 1,
+        "maxWindows": 0,
+        "samples": 585,
+        "visible": 0
+      }
+    }
+  ],
+  "foregroundOutstanding": [
+    "failureLocalEventsFollowKeyWindowFocusAndStopOnClose",
+    "productionInsertionAgainstControlledSyntheticHost"
+  ],
+  "privateRelease": {
+    "architectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "build": "709",
+    "deploymentTarget": "14.0",
+    "distribution": "NOT_RUN",
+    "executableSHA256": "1054edfd01dcba3a46cca41c5103661db2a7b3cd710a5b254b331b852192bd21",
+    "notarization": "NOT_RUN",
+    "revision": "77d724a3785315d776106631caf91a453be15c7b",
+    "signature": "Developer ID Application, deep strict verification, same designated requirement as installed copy",
+    "version": "1.0"
+  },
+  "scope": "Signed Debug tests on macOS 26.6.2, M1 Pro. Each architecture has its own denominator. Window sampling covers only the test host, not continuous visibility. The private Release received separate static checks.",
+  "signedRelaunch": {
+    "method": "signedApplicationReopensOnlyTheConfirmedCorrection",
+    "phases": [
+      "save",
+      "reopen"
+    ],
+    "result": "Passed",
+    "revision": "77d724a3785315d776106631caf91a453be15c7b",
+    "separateProcesses": true,
+    "windowObservations": {
+      "active": 0,
+      "foreground": 0,
+      "hosts": 2,
+      "maxWindows": 0,
+      "samples": 17,
+      "visible": 0
+    }
+  },
+  "translatedHostLoaded": [
+    "host",
+    "application library",
+    "test bundle",
+    "Rosetta runtime"
+  ]
+}

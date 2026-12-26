@@ -976,7 +976,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 
 ## Review 152
 
-**077, 139–142.** The [recording bar measurements](cadence-local-followup.md#recording-feedback-on-the-built-in-display) isolate the first visible response and displayed level. The opening exceeded 50 ms in 75/100 warm starts before the change and 0/100 after. The loaded meter missed two refresh periods once. The settled-window fast path has native coverage and awaits a new display run. Physical key input and a complete post-change editor run remain outstanding. The foreground runner now refuses to displace a permission sheet. Three attempts that never reached delivery supply no samples for the editor target.
+**077, 139–142.** The [recording bar measurements](cadence-local-followup.md#recording-feedback-at-60-hz) isolate the first visible response and displayed level. The opening exceeded 50 ms in 75/100 warm starts before the change and 0/100 after. The loaded meter missed two refresh periods once. The settled-window fast path has native coverage and awaits a new display run. Physical key input and a complete post-change editor run remain outstanding. The foreground runner now refuses to displace a permission sheet. Three attempts that never reached delivery supply no samples for the editor target.
 
 ## Review 153
 
@@ -1009,3 +1009,23 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 160
 
 **110, 143, 144, 154.** [Corpus revision 3](cadence-local-followup.md#release-prompt-corrections) removes an impossible date-preservation request and states the required coding action. The candidate and input hashes changed. The earlier blank schedules remain separate. No DeepSeek request was sent.
+
+## Review 161
+
+**153–155.** The [provider review](cadence-local-followup.md#provider-review-and-offline-checks) reproduced a saved-model mismatch and identified retention exceptions missing from consent. Current routing, key access, replacement, removal and independent consent restoration have offline evidence. Live approvals, a selected route and human quality judgments are still required. Failed or late service requests stay in the denominator.
+
+## Review 162
+
+**123–125, 165.** The [minimum-size provider sheets](cadence-local-followup.md#minimum-size-provider-sheets) exposed error text below the contrast target. The shared error color restored the target. The [walkthrough](cadence-local-followup.md#private-demonstration) shows the recording bar before and after the repair. Desktop accessibility and release publication remain separate steps.
+
+## Review 163
+
+**156–159, 161.** [Local editor inventory](cadence-local-followup.md#editor-inventory-without-taking-focus) records six matching signatures, two strict resource failures and eight unregistered target identifiers. The installed Claude URL handler cannot certify a Code prompt. Real drafting checks and the five-workday study remain open. No private conversation or editor content was inspected.
+
+## Review 164
+
+**077, 139–141.** The [loaded display measurements](cadence-local-followup.md#meter-response-under-load) now distinguish the first live waveform draw from presentation. All 200 accepted starts with the current product met 50 ms on the measured screen. One pulse in the first hundred exceeded two refresh periods. A private synchronous drawing experiment failed its predeclared presentation criteria and was removed. Physical shortcut timing remains separate.
+
+## Review 165
+
+**110, 123, 143, 144, 152–155, 164, 165.** [The two signed revisions](cadence-local-followup.md#signed-background-checks-and-private-build) have separate native, translated and relaunch records. The newer version covers 1,802 distinct native methods including the separately run relaunch method. Two foreground methods remain open. Build 709 passed local Release identity, architecture and signature checks. The current paired schedules and live-provider forms are bound to its source revision. The installation remains 671. No participant, live-provider, notarization or publication result was inferred.

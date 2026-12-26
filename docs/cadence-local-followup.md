@@ -2,6 +2,28 @@
 
 The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts with the 41 rows open at `0aa722f3`. A separate user report concerns the position of the recording badge. Its repair does not add an item to the denominator. Measurements below are for this M1 Pro on macOS 26.6.2. Each section identifies the product and evidence it covers.
 
+## Where the 41 items stand
+
+**Six verified and 35 open.** Of the 35, seven have implementation awaiting complete verification, 21 are partial and seven have no qualifying run. The 15 open product rows all have code. Twenty other rows cover evaluation and release. Each original ID appears once below. The [numbered ledger](cadence-169-ledger.md) records the observation and remaining action for each one.
+
+| Status | Checklist IDs | Result or remaining condition |
+| --- | --- | --- |
+| Verified | [043](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-043) [088](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-088) [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) [121](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-121) [122](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-122) [148](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-148) | Candidate repairs, sustained recording, one-time source permissions, interface inventory, exceptional layouts and resource accounting met their stated criteria. |
+| Implemented, verification open | [014](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-014) [087](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-087) [113](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-113) [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | Playback and recovery checks need real changes between physical audio devices. The built-in device was available. |
+| Implemented, verification open | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) [136](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-136) | Short sleep before a deadline, user switching, permission changes, reboot and OS changes require a controlled Mac session. |
+| Implemented, verification open | [159](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-159) | Check the remaining neutral applications and fields on installed, supported versions. |
+| Partial product | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) [123](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-123) [124](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-124) [125](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-125) | Trace one physical shortcut through delivery. Inspect focus, spoken feedback, system preferences and multiple displays in an available desktop session. |
+| Partial product | [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) [115](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-115) | Independent reviewers must judge unfamiliar writing and time the original speaker citations in natural conversation. |
+| Partial product | [157](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-157) [158](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-158) | Use an isolated Slack draft and identify a signed Claude Desktop Code prompt. Automatic Code specialization remains disabled. |
+| Partial evidence | [096](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-096) [098](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-098) [100](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-100) [147](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-147) [149](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-149) | Obtain matching permitted routes, independently held samples, blind grades and equivalent alternatives. |
+| Partial evidence | [139](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-139) [140](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-140) [141](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-141) [142](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-142) | Measure physical input, resolve occasional late meter frames and meet 300 ms p95 through verified editor readback. The previous short samples exceeded the limit. |
+| Partial evidence | [152](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-152) [155](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-155) [156](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-156) [165](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-165) | Complete the OS and hardware matrix, approved live provider and editor checks and authorized demonstration. |
+| No qualifying run | [110](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-110) [143](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-143) [144](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-144) | The 32 paired human tasks still require participants, including correction and recovery time. |
+| No qualifying run | [153](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-153) [154](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-154) | Obtain approval for live OpenAI, OpenRouter and DeepSeek requests. Local responses cannot establish the remote results. |
+| No qualifying run | [161](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-161) [164](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-164) | Collect five actual workdays after field certification. Release approval, distribution and download checks are outstanding. |
+
+**Installed and staged versions differ.** [Build 671](#installed-build) is the running app. It contains the recording badge, startup and meeting fixes. [Build 709](#signed-background-checks-and-private-build) includes the later changes. It is a private local candidate. The recording report is illustrated below.
+
 ## Recording badge and hidden animation
 
 The signed Debug process at `bbbb498c` showed a 209 × 44 point floating bar and a 356 × 220 point notch window during the synthetic meeting. The original harness suppressed the main window only. The input was a fixed PCM file. No room audio was captured. The installed Release process did not own those overlays.
@@ -146,7 +168,9 @@ The [first attempt](evidence/release-interruption-7101c357.ndjson) stopped durin
 
 The next delivery revision, `233c001f`, reads related Accessibility metadata in one request for each element. It still rechecks the foreground process, window, field and cursor between text chunks. Unsupported attributes use the existing compatibility path. Transport errors and invalid elements stop delivery. All 137 selected checks passed. Three subsequent foreground starts stopped during target identification, launch readiness or activation, before a single editor sample. A macOS permission sheet held focus. `a469b548` now declines launch when a system accessory owns focus. Its background preflight decoded all three clips. The previous timing result remains the last measured endpoint until a new run can finish safely.
 
-## Recording feedback on the built-in display
+## Recording feedback at 60 Hz
+
+The original records identify the refresh rate but omit the display type. Both an internal screen and an external monitor were connected at follow-up. The original measurements cannot distinguish them.
 
 The [display procedure](../tools/DictationPauseProbe/README.md#first-visible-recording-frame-and-meter-response) used the real Dictation coordinator and a single Cadence window in an isolated arm64 Debug process. An accepted hold callback opened the bar. A known synthetic level then reached the live audio callback after the bar had settled. Only the owned window entered ScreenCaptureKit. The recorder retained numeric observations and hashes, with no images, audio, clipboard or editor events. Each row below has three excluded starts and 100 warm pairs. The cohorts ran in sequence. They were not interleaved.
 
@@ -158,7 +182,7 @@ The [display procedure](../tools/DictationPauseProbe/README.md#first-visible-rec
 
 [Earlier](evidence/bar-before-20c8f994.ndjson), [updated](evidence/bar-after-20c8f994.ndjson) and [loaded](evidence/bar-backlog-20c8f994.ndjson) event records include all priming samples. Each cohort had zero abstentions. WindowServer presentation timestamps determine the stop time. A separate display link observed a 16.674 ms median period. This measures the rendered response to the recognized callback. A physical switch, microphone access, screen scanout and human perception remain separate.
 
-At `20c8f994`, a confirmed recording opens by eight points immediately and starts the meter response sooner. The selected native suite passed 108/108. In the loaded cohort the recognizer was held with 1.024 seconds queued. The worst pulse took 35.404 ms, or 2.123 refresh periods. A compile overlapped part of that cohort. The slow sample remains a miss. At `8398a70` a stable recording can now publish meter levels without reordering or resizing its window. The fast path requires matching placement, dimensions, visibility and capture state. Changed text, badges and transitions take the full path. All 109 selected checks passed. A new loaded display run is still required.
+At `20c8f994`, a confirmed recording opens by eight points immediately and starts the meter response sooner. The selected native suite passed 108/108. In the loaded cohort the recognizer was held with 1.024 seconds queued. The worst pulse took 35.404 ms, or 2.123 refresh periods. A compile overlapped part of that cohort. The slow sample remains a miss. At `8398a70` a stable recording can now publish meter levels without reordering or resizing its window. The fast path requires matching placement, dimensions, visibility and capture state. Changed text, badges and transitions take the full path. All 109 selected checks passed. The [loaded follow-up](#meter-response-under-load) includes that change.
 
 Early diagnostics failed before sampling when a temporary stream background color was copied. Removing the override fixed the startup fault. A later exploratory run measured some pulses while the opening transition was still changing the bar's geometry. Forty of 100 never met the fixed-geometry threshold. Those exploratory data do not supply the baseline. The scored runs above use the same settling procedure and check the baseline before every pulse.
 
@@ -238,3 +262,73 @@ The gallery at `890a3761` used a frozen Debug library. An earlier attempt was re
 The dictation-only corpus previously required two dates that the speaker did not provide. A new source check reproduced both missing dates in `messaging-04` and an exact-word mismatch in `coding-07`. The latter asked for “inspection” and required “inspect”. At `61c03b73`, the prompts supply the required words. Code literals pass through the production spoken grammar before comparison. The time phrase “four PM” has its explicitly stated numeric equivalent. All 22 checks across four suites passed. The release collector and its two manual verifiers passed their offline self-checks. No provider or real app received these prompts.
 
 Corpus revision 3 retains 24 cases, eight per environment. The SHA-256 of the revised corpus is `0e0e4a34e7e93f7fcc13d32256ed05c517875c0b1c4aa425a10c71a74dccd993`. Earlier schedules are superseded. The new private schedules at `61c03b73` bind 339 reference words per dictation arm and 98 words per editing arm. Both correctly refused scoring with no human observations. The dictation plan hash is `e828366d6c291eb9fd7e8f118e9cfd70ceb8af2e736ef589e34b139812b56282`. The editing plan hash is `d6170f1c6427374d21f61664305faaf787a6db45a06fcd3940f2ae9aee0d0467`.
+
+## Provider review and offline checks
+
+The [recipient and retention review](privacy.md#deepseek) on 26 December 2026 identified two material issues. The old DeepSeek identifier can resolve to a replacement and the saved configuration could claim a different model from the client actually constructed. The OpenRouter consent wording omitted Safety Retention, account logging and other exceptions. These were source and public documentation checks. No live account was inspected.
+
+At `f6e8acff` the bundled profile uses `deepseek-flash` with thinking disabled. A saved profile must match the catalog identifier, model and request URL. Before the change a retired saved profile could reach key access. Three mismatches now stop before a key read, remain visible and allow disabling or removal. The current profile can still start immediately after launch. The client rejects a response carrying the retired name. All 160 focused cases passed.
+
+At `5b5eea50` DeepSeek and OpenRouter require disclosure revision 3. Existing OpenAI Direct, Advanced and on-device choices keep revision 2. Stale receipts remain readable but cannot authorize model discovery or a new request. The replacement tests check all four remote providers across a fresh consent authority. The broader run had 489 passes, three opt-in skips and no failures. Its signed native repeat included the Apple evaluations and recorded 1,801 passes, three skips and no failures.
+
+The [offline rerun](evidence/provider-deadlines-77d724a3.json) used the new Flash request and consent settings. A delayed reply reached the wait state at 8.005 seconds and timed out at 30.011 seconds. The reply at 30.602 seconds was ignored. The literal remained available and there was no insertion. Four of ten local setup attempts connected to the protocol stub. Six failed without retaining a credential. The longest took 14.752 seconds. These observations cannot establish service availability or displayed wait timing.
+
+The [release evidence reviewer](adaptive-scribe-release-evidence.md#live-deepseek-quality) binds the candidate, corpus, prompts, repetitions and sequence. In six synthetic checks it rejected a weak individual environment even when the overall average passed, retained failures in the timing population and excluded results at the deadline. A blank form supplies no evidence. Live model quality, provider routing and service timings remain open.
+
+## Minimum-size provider sheets
+
+The 520 × 480 point sheet was checked for each remote provider. The preliminary render exposed a small system-red error caption with 3.377 to 1 contrast on the light surface. Provider setup and the microphone check now share Cadence’s error color. The same rendered provider error measured 5.941 to 1 in light and increased-contrast Aqua, and 6.390 to 1 in dark Aqua. The calculation used predominant solid text and surface pixels converted to sRGB, linearized per channel, with the standard relative luminance ratio. The microphone error uses the same tested color in source. No microphone error was induced or measured on a live recording.
+
+At `77d724a3`, 68 focused checks passed. The [gallery receipt](evidence/interface-review-77d724a3.json) covers 473 images. The [main manifest](evidence/interface-review-77d724a3-full.json) records 219 starting frames, 127 intermediate positions and 118 bottoms. [Nine additional states](evidence/interface-review-77d724a3-disabled.json) cover disabled features. The host opened no visible window. Review examples include [both DeepSeek links](evidence/provider-light-setup-deepseek-disclosure-520-bottom.png), [OpenRouter exceptions](evidence/provider-dark-setup-router-disclosure-520-bottom.png) and [a failed validation](evidence/provider-large-setup-router-key-520-top.png). The gallery uses an empty key, reserved example host and inert operations.
+
+## Private demonstration
+
+Open [the local walkthrough](cadence-walkthrough.html), choose **App screens**, then **Recording bar**. It compares the same synthetic microphone state at the same position. The evidence panel separates the images from the earlier timing study. With networking disabled, headless Chromium exercised the three screen choices, image loading, keyboard selection, Escape, focus return, all four slides and replay at 320, 390, 768 and 1,440 pixels. All four widths passed without horizontal overflow or external requests. This is a private review artifact. Publication still needs approval.
+
+## Editor inventory without taking focus
+
+On 26 December, the [local bundle inventory](evidence/editor-inventory-20261226.json) queried the registered applications for the exact identifiers used by the editor checks. For each installed target it read the bundle identifier and short version and ran strict code signature verification with the expected identifier and an Apple trust anchor. This checks the installed bundle. It does not establish the identity or behavior of a running field. There were no app launches, window reads, document reads or messages during this inventory.
+
+- Slack 4.53.304, OpenAI Desktop 26.1218.51550 (`com.openai.codex`), Cursor 3.22.7, Terminal 2.15, Safari 26.6.2 and Chrome 159.0.8154.113 passed the bundle check.
+- Chrome Beta 161.0.8219.4 failed the strict resource check with a Finder metadata or resource fork diagnostic. The historical field results remain valid for the tests that actually ran. They cannot certify this installation for release.
+- The local Claude Code URL handler uses `com.anthropic.claude-code-url-handler`. Its outer resource check failed and it is a different target from `com.anthropic.Claude`. Launch Services returned no registered Claude Desktop, iTerm2, Warp Stable, VS Code, IntelliJ IDEA, PyCharm, WebStorm or Firefox at the queried identifiers. No installed bundle was changed. Claude Code specialization stays disabled.
+- A macOS permission dialog held foreground ownership. Focus-dependent TextEdit, keyboard and VoiceOver checks remain outstanding. The separate meter probe checked that its corner did not intersect this dialog, accepted no clicks and was set to stop on a foreground change. The permission choice was left to the user.
+
+## Meter response under load
+
+The two runs at `77d724a3` used the same arm64 Debug library. Each started with three unscored trials followed by 100 warm pairs, with recognition suspended and 1.024 seconds queued. The probe confirmed the same external 3,440 × 1,440 display at 60 Hz and scale 1 throughout each run. The first run retained the earlier measurement points. The second added a timestamp from the first live waveform draw. Each report includes 95% confidence intervals, all three initial samples and the digest of its raw observations.
+
+| Run | Visible acknowledgement p95 / max, ms | Pulse to visible meter p95 / max, ms | State to first draw p95, ms | Pulses within two periods |
+| --- | ---: | ---: | ---: | ---: |
+| [Release source](evidence/bar-backlog-77d724a3.json) · [events](evidence/bar-backlog-77d724a3.ndjson) | 34.759 / 38.574 | 29.935 / 33.483 | Unmeasured | 99 / 100 |
+| [Same source with draw timing](evidence/bar-trace-77d724a3.json) · [events](evidence/bar-trace-77d724a3.ndjson) | 34.519 / 40.368 | 29.658 / 32.755 | 7.478 | 100 / 100 |
+| [Private experiment](evidence/bar-onset-experiment.json) · [events](evidence/bar-onset-experiment.ndjson) | 35.619 / 37.881 | 29.878 / 35.545 | 5.709 | 99 / 100 |
+
+All three runs had zero late or missing acknowledgements, abstentions or editor deliveries. The first run had one pulse at 2.008 periods. The repeated run with the same product code does not erase that miss. During the repeated run the median delay from state update to drawing was 4.015 ms. The median from first draw to observed presentation was 15.498 ms. The latter interval includes scheduling and presentation. It does not isolate which component caused the delay.
+
+The experiment requested layout and display on the first positive level after a settled, silent waveform. It skipped sustained sound and ordinary updates. Before the run, the decision rule required all 100 acknowledgements within 50 ms, all 100 pulses within two local periods, at least 1 ms improvement in the 95th percentile of drawing delay and a faster 95th percentile of presented response than the instrumented run. All 117 focused checks passed. Drawing improved by 1.769 ms, while presented p95 rose by 0.220 ms and one pulse took 2.132 periods. The change was discarded. Build 709 contains the existing in-place update and no synchronous display request. No repeat was used to select a better score.
+
+## Signed background checks and private build
+
+Both runs used clean source copies, signed Debug hosts and the same M1 Pro on macOS 26.6.2. Each row has its own denominator. The translated process loaded the x86_64 host, app library, test bundle and Rosetta runtime. Neither translated execution nor a minimum deployment target proves physical Intel or macOS 14 behavior.
+
+| Source and receipt | Native passed / skipped / failed | Translated passed / skipped / failed | Signed save and reopen |
+| --- | ---: | ---: | --- |
+| [61c03b73](evidence/background-61c03b73.json) | 1,799 / 3 / 0 | 1,791 / 11 / 0 | Passed in two processes |
+| [77d724a3](evidence/background-77d724a3.json) | 1,801 / 3 / 0 | 1,793 / 11 / 0 | Passed in two processes |
+
+At `77d724a3` the native run included eight opt-in on-device writing evaluations. The translated run skipped those eight. Both omitted a signed relaunch test that requires its own save and reopen processes. It passed separately. That leaves two of 1,804 distinct native methods outstanding, one requiring keyboard focus and the other an isolated editor. Repeated process checks do not count as extra methods. The monitor sampled only the test host, 814 times natively, 585 under translation and 17 across the two relaunch hosts. None of these samples showed a visible window or application activation.
+
+All 82 Python checks passed. The scan for twelve synthetic privacy markers found none in the signed logs, test results, inventory and display evidence. The scanner inspected 4,292 compressed members. This bounded check cannot exclude an arbitrary disclosure.
+
+The private Release copies are in `Build/PrivateCandidates/703-61c03b73` and `Build/PrivateCandidates/709-77d724a3`. The second supersedes the first for private review. Build 709 carries source `77d724a3785315d776106631caf91a453be15c7b` with an arm64 and x86_64 executable. The release identity and distribution signature checks passed. The staged app passed deep strict signature verification, matched the installed app’s designated requirement and retained the exact executable bytes. SHA-256 is `1054edfd01dcba3a46cca41c5103661db2a7b3cd710a5b254b331b852192bd21`. No installation, notarization or distribution of 709 took place. The separate installed process and executable still matched build 671 with Base English selected.
+
+### Candidate-specific studies
+
+The local forms below supersede the earlier schedules **for build 709**. Each plan was bound to the full source revision and checked against its SHA-256. The blank forms were rejected in all five sections. The three provider sections contain 72 scheduled drafts, 100 requests and ten setup observations. The two human studies contain 24 dictation pairs with 339 reference words per arm and eight editing pairs with 98 words per arm. None of these counts represent completed observations. All forms and private app bundles stay outside source control.
+
+| Plan under `Build/CadenceEvidence` | SHA-256 |
+| --- | --- |
+| `human-study-03/dictation/plan.json` | `14acfa507d9633d089899fb16e527923d8d2afe33abc4f3507c9c7810949755f` |
+| `human-study-03/editing/plan.json` | `0b5998a54ab3131a1cbd3b115b42119bacbe9047e96ee389280c562c486018d0` |
+| `deepseek-709/plan.json` | `bd8488bf2e44232aeda8c39ca1b08b006745477202f8812099bccf1d168f9503` |

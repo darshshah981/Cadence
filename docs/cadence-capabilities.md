@@ -2,6 +2,12 @@
 
 This inventory began at `bef56fcd`. The editor results below include the follow-up review for the [private candidate](cadence-verification.md#private-signed-candidate-at-1847a498). It describes available entry points and the conditions for using them. The [verification record](cadence-verification.md) identifies what ran, on which revision, and with which limitations. The [earlier 13-of-18 desktop result](../tools/ComposeHeadless/README.md) and the later [18-of-18 controlled run](cadence-verification.md#item-075) remain separate. Neither certifies a third-party editor. The installed Developer ID release has its own source revision.
 
+## Local follow-up
+
+[Build 671](cadence-local-followup.md#installed-build) includes the centered recording bar, cached-model startup changes and meeting recovery repair. The [later source work](cadence-local-followup.md) adds a one-use local TextEdit preview, more precise meeting citations, larger Compose reading sizes and provider consent updates. The preview requires explicit enablement and a supported document. A saved DeepSeek or OpenRouter configuration can require review before sending new material. These later changes belong to the private candidate. No public release is implied.
+
+The [local walkthrough](cadence-walkthrough.html) includes a side-by-side recording bar example. The [169-item ledger](cadence-169-ledger.md) separates complete checks, partial evidence and outstanding external dependencies.
+
 ## Availability at a glance
 
 | Status | Capability | What changes availability |

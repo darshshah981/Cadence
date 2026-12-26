@@ -103,6 +103,12 @@ dialog::backdrop{background:#0c211bbf}
 .dialogBody img{display:block;width:100%;height:auto;max-height:none;border-radius:14px;margin:18px auto 0}
 .dialogBody img[width="1040"]{max-width:520px}
 .dialogBody .switch{margin-bottom:18px;color:white}
+.barPair{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;margin-block:20px}
+.barPair figure{background:#e6e9df;border:1px solid var(--fine);padding:20px 12px;border-radius:18px}
+.barPair img{max-width:209px;margin:0 auto 16px;border-radius:0}
+.barPair figcaption{font-size:14px;line-height:1.5;text-align:center;color:var(--muted)}
+.barPair strong{color:var(--ink);display:block;margin-bottom:4px}
+#barComparison .micro{color:var(--green)}
 code{font:13px var(--mono);background:#e7ebdf;padding:2px 4px}
 .visuallyHidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media(max-width:940px){
@@ -247,16 +253,34 @@ code{font:13px var(--mono);background:#e7ebdf;padding:2px 4px}
  <div class="row dialogHead"><h2 id="dialogTitle">App screens</h2><button id="close" autofocus>Close</button></div>
  <div class="dialogBody">
   <div id="screens">
-   <div class="switch" role="group" aria-label="Select signed screen"><button data-panel="review" aria-pressed="true">Review</button><button data-panel="recovery" aria-pressed="false">Recovery</button></div>
-   <p>Two separate signed Cadence interface checks used synthetic drafts. Slack and Claude are simulated destinations here. Neither service was contacted.</p>
+   <div class="switch" role="group" aria-label="Choose an interface example"><button data-panel="review" aria-pressed="true">Review</button><button data-panel="recovery" aria-pressed="false">Recovery</button><button data-panel="bar" aria-pressed="false">Recording bar</button></div>
+   <p id="signedExamples">Two separate signed Cadence interface checks used synthetic drafts. Slack and Claude are simulated destinations here. Neither service was contacted.</p>
    <img width="1040" height="1400" id="reviewImage" src="evidence/compose-review.png" alt="The signed Compose review displays a synthetic Slack draft, the exact identifier parseID and the choice to copy, insert or discard the draft.">
    <img width="1440" height="1360" id="recoveryImage" src="evidence/compose-recovery.png" hidden alt="Dark Compose recovery in a simulated Claude context. The draft is still available. Cadence asks the writer to check the original insertion point.">
+   <section id="barComparison" aria-labelledby="barHeading" hidden>
+    <div class="micro">Recording feedback · 209 × 44 points</div>
+    <h3 id="barHeading">The recording status stays inside the bar</h3>
+    <p>Both captures use the same microphone state and bottom-right position. The corrected layout also passed placement checks in the other four positions.</p>
+    <div class="barPair">
+     <figure>
+      <img width="418" height="88" src="evidence/recording-bar-bbbb498c.png" alt="The red recording dot and label run into the bottom-right edge of the outline.">
+      <figcaption><strong>Before</strong>The label touches the edge.</figcaption>
+     </figure>
+     <figure>
+      <img width="418" height="88" src="evidence/recording-bar-54a16048.png" alt="The red recording dot and the complete Recording · Mic label are centered together inside the outline.">
+      <figcaption><strong>After</strong>The whole label is centered.</figcaption>
+     </figure>
+    </div>
+    <p>These images show only Cadence’s own view with a synthetic recording state. No microphone or surrounding desktop content was captured.</p>
+   </section>
   </div>
   <div id="method" hidden>
    <h3>Speech and review</h3>
    <p>The sample uses the same scripted words and macOS speech settings as the signed workflow. It was synthesized again for this page. The first draft uses Cadence’s local sentence template. The edit was entered by the workflow fixture. This example is familiar to the development team and cannot establish general writing quality.</p>
    <h3>Two documents in TextEdit</h3>
    <p>Two signed runs at <code>1e90db50</code> used separate files with the same name. An independent accessibility read checked the entire contents of both documents and the insertion point after one approved write. Neither run pressed Return. The screenshots at <code>1cd237d7</code> show separate interface checks.</p>
+   <h3>Recording feedback</h3>
+   <p>The bar comparison uses <code>bbbb498c</code> and <code>54a16048</code>. A separate check measured the delay from an accepted recording action to a presented frame on a 60 Hz Mac display. The 95th percentile fell from 70.2 to 35.8 ms across two sets of 100 warm starts. It excludes the physical key press. With recognition held back, one meter update exceeded two refresh periods.</p>
    <h3>Timing in a private editor</h3>
    <p>On an M1 Pro Mac, Debug builds <code>1a60cbe4</code> and <code>b58474b6</code> processed three identical synthetic recordings in balanced, randomized order. Each had 100 warm attempts per clip. The timer ran from buffered finalization until exact UTF-8 readback in a private AppKit text view. No attempt failed or abstained.</p>
    <p>The chart measures that controlled path only. Model preparation used fresh local caches and was measured separately. Broader app reliability, physical input and independent quality checks remain open. The developer builds stayed separate from the installed release.</p>
@@ -371,11 +395,13 @@ byId("listen").onclick=async()=>{
 };
 function showPanel(panel){
  const method=panel==="method";
- byId("dialogTitle").textContent=method ? "What was measured" : "Signed app screens";
+ byId("dialogTitle").textContent=method ? "What was measured" : "App screens";
  byId("method").hidden=!method;
  byId("screens").hidden=method;
  if (!method) {
   setPressed(select("#screens .switch"),select('[data-panel="'+panel+'"]'));
+  byId("barComparison").hidden=panel!=="bar";
+  byId("signedExamples").hidden=panel==="bar";
   byId("reviewImage").hidden=panel!=="review";
   byId("recoveryImage").hidden=panel!=="recovery";
  }

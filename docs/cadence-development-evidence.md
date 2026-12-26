@@ -1,5 +1,9 @@
 # Cadence development evidence
 
+## Follow-up on the last 41 rows
+
+The [local follow-up](cadence-local-followup.md) starts at `0aa722f3` and distinguishes installed behavior from later changes, paired measurements and withheld releases. The [numbered ledger](cadence-169-ledger.md) is the current source of completion counts. The earlier implementation history below retains its original verification boundaries.
+
 ## Source changes after the main handoff
 
 Development resumed on main at `1a60cbe4`. The table below records the source review after `7275897f` and the initial [unsigned build](#single-headless-build). For the subsequent live pass, see the [verification record](cadence-verification.md) and [repair ledger](cadence-product-ledger.md#review-42). Earlier entries describe only their own revision and permissions.

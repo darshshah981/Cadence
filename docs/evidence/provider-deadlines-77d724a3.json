@@ -1,0 +1,81 @@
+{
+  "generation" : {
+    "cancellationObserved" : true,
+    "insertions" : 0,
+    "lateReplyMS" : 30601.916,
+    "lateReplyRejected" : true,
+    "literalPreserved" : true,
+    "slowIndicationMS" : 8005.095,
+    "timedOutMS" : 30010.544
+  },
+  "liveRequests" : 0,
+  "scope" : "offline-local-protocol-and-synthetic-provider",
+  "setup" : [
+    {
+      "connected" : true,
+      "elapsedMS" : 7.023,
+      "scenario" : "success",
+      "storedReferences" : 1
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 0.975,
+      "failure" : "credentialRejected",
+      "scenario" : "unauthorized",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 0.432,
+      "failure" : "invalidResponse",
+      "scenario" : "malformed",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : true,
+      "elapsedMS" : 2.025,
+      "scenario" : "success",
+      "storedReferences" : 1
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 0.47,
+      "failure" : "rateLimited",
+      "scenario" : "limited",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 0.414,
+      "failure" : "providerUnavailable",
+      "scenario" : "unavailable",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : true,
+      "elapsedMS" : 1.977,
+      "scenario" : "success",
+      "storedReferences" : 1
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 14751.791,
+      "failure" : "timedOut",
+      "scenario" : "timeout",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : false,
+      "elapsedMS" : 1.396,
+      "failure" : "invalidResponse",
+      "scenario" : "malformed",
+      "storedReferences" : 0
+    },
+    {
+      "connected" : true,
+      "elapsedMS" : 4.071,
+      "scenario" : "success",
+      "storedReferences" : 1
+    }
+  ]
+}
