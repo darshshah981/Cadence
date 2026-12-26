@@ -4,7 +4,7 @@ This inventory began at `bef56fcd`. The editor results below include the follow-
 
 ## Local follow-up
 
-[Build 671](cadence-local-followup.md#installed-build) includes the centered recording bar, cached-model startup changes and meeting recovery repair. The [later source work](cadence-local-followup.md) adds a one-use local TextEdit preview, more precise meeting citations, larger Compose reading sizes and provider consent updates. The preview requires explicit enablement and a supported document. A saved DeepSeek or OpenRouter configuration can require review before sending new material. These later changes belong to the private candidate. No public release is implied.
+[Build 671](cadence-local-followup.md#installed-build) includes the centered recording bar, cached-model startup changes and meeting recovery repair. The [later source work](cadence-local-followup.md) adds a one-use local TextEdit preview, more precise meeting citations, larger Compose reading sizes and provider consent updates. It also [removes redundant status icons from accessibility navigation and improves inactive meeting-list contrast](cadence-local-followup.md#accessibility-labels-and-scroll-positions). The preview requires explicit enablement and a supported document. A saved DeepSeek or OpenRouter configuration can require review before sending new material. These later changes belong to the private candidate. No public release is implied.
 
 The [local walkthrough](cadence-walkthrough.html) includes a side-by-side recording bar example. The [169-item ledger](cadence-169-ledger.md) separates complete checks, partial evidence and outstanding external dependencies.
 

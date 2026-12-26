@@ -1029,3 +1029,11 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 165
 
 **110, 123, 143, 144, 152–155, 164, 165.** [The two signed revisions](cadence-local-followup.md#signed-background-checks-and-private-build) have separate native, translated and relaunch records. The newer version covers 1,802 distinct native methods including the separately run relaunch method. Two foreground methods remain open. Build 709 passed local Release identity, architecture and signature checks. The current paired schedules and live-provider forms are bound to its source revision. The installation remains 671. No participant, live-provider, notarization or publication result was inferred.
+
+## Review 166
+
+**121–125.** The [local accessibility audit](cadence-local-followup.md#accessibility-labels-and-scroll-positions) found redundant symbols and a History visibility setting that exposed a hidden icon. The first checks against the original sidebar and the initial History repair both failed. Grouping the list keeps the search field exposed only on the list. All 96 local checks now pass. Earlier evidence counted estimated offsets as bottoms. The revised gallery loads lazy rows before scoring and verifies the actual end, including meeting 13 instead of meeting 9. Inactive meeting titles and timestamps now have [measured contrast above 4.5](cadence-local-followup.md#reading-the-inactive-meeting-list). Real keyboard, speech, display changes and active selection checks remain open.
+
+## Review 167
+
+**110, 123–125, 143, 144, 152–155, 164, 165.** [Build 713](cadence-local-followup.md#signed-background-checks-and-private-build) contains the accessibility fixes and revised row colors. The signed Debug hosts for the matching source passed 1,801 native and 1,793 translated tests, with zero failures on either architecture. The separate signed relaunch passed in both processes. Two foreground methods are outstanding. The private Release passed static identity, signature and architecture checks. All five blank study sections were rejected. No installed update, live traffic, participant outcome or publication is claimed for this revision.

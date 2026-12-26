@@ -22,7 +22,7 @@ The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts w
 | No qualifying run | [153](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-153) [154](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-154) | Obtain approval for live OpenAI, OpenRouter and DeepSeek requests. Local responses cannot establish the remote results. |
 | No qualifying run | [161](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-161) [164](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-164) | Collect five actual workdays after field certification. Release approval, distribution and download checks are outstanding. |
 
-**Installed and staged versions differ.** [Build 671](#installed-build) is the running app. It contains the recording badge, startup and meeting fixes. [Build 709](#signed-background-checks-and-private-build) includes the later changes. It is a private local candidate. The recording report is illustrated below.
+**Installed and staged versions differ.** [Build 671](#installed-build) is the running app. It contains the recording badge, startup and meeting fixes. [Build 713](#signed-background-checks-and-private-build) is the latest private local candidate. It also includes the accessibility and meeting-list changes. The recording report is illustrated below.
 
 ## Recording badge and hidden animation
 
@@ -137,7 +137,7 @@ The original eight-sentence synthetic check also passed with eight windows, up f
 
 ## Interface inventory and exceptional states
 
-The [offscreen review](../tools/InterfaceReview/README.md) at `b2ed544b` used the real view code and icon catalog in a separate home. The final gallery contains 339 images from 156 starting views. They include 93 intermediate positions and 90 checked scroll bottoms. The [receipt](evidence/interface-review-9595b70c.json) binds the app library, compiled assets, review code, [full manifest](evidence/interface-review-9595b70c-full.json) and [disabled manifest](evidence/interface-review-9595b70c-disabled.json). The runner's trailing blank line was removed after capture. The private gallery is in `Build/CadenceEvidence/interface-review-05/index.html`. Earlier passes using only an app icon missed the size of the Google asset.
+The [offscreen review](../tools/InterfaceReview/README.md) at `b2ed544b` used the real view code and icon catalog in a separate home. That gallery contains 339 images from 156 starting views, with 93 intermediate positions and 90 positions labeled as bottoms. Those positions used the initial estimates. The [later check with settled rows](#accessibility-labels-and-scroll-positions) supersedes the end-of-list claims. The [receipt](evidence/interface-review-9595b70c.json) binds the app library, compiled assets, review code, [full manifest](evidence/interface-review-9595b70c-full.json) and [disabled manifest](evidence/interface-review-9595b70c-disabled.json). The runner's trailing blank line was removed after capture. The private gallery is in `Build/CadenceEvidence/interface-review-05/index.html`. Earlier passes using only an app icon missed the size of the Google asset.
 
 | Area | Observed states and outcome |
 | --- | --- |
@@ -146,7 +146,7 @@ The [offscreen review](../tools/InterfaceReview/README.md) at `b2ed544b` used th
 | Home, History and notes | Empty and populated views, offline notice, long items, frontmost History detail and scrolled records. The first probe incorrectly scrolled the list behind the detail and was corrected before the final run. |
 | Settings, providers, dictionary and shortcuts | All enabled settings categories, provider chooser, unavailable local generation, long vocabulary, repeated scoped and disabled shortcuts, profiles and expanded advanced controls. Reviewed both requested widths, including the 520-point category picker. |
 | Onboarding | All eight steps, with the model action now at the top of Dictation and [Review your setup](evidence/interface-light-onboard-ready-820-top.png). Instructions are derived from enabled bindings, including custom and disabled keys. The Compose step disappears when disabled. |
-| Meetings and calendar | Empty, connected, long note titles, next event, refresh, unavailable storage and recovery. At 220 points, the [last line of a long error](evidence/interface-large-meeting-sidebar-message-220-bottom.png) and the last meeting row are reachable independently. Ordinary [connection guidance](evidence/interface-dark-meeting-sidebar-260-top.png) wraps without an empty fixed-height space. Long event titles have two lines and a full-text help value. |
+| Meetings and calendar | Empty, connected, long note titles, next event, refresh, unavailable storage and recovery. The [settled 220-point check](#accessibility-labels-and-scroll-positions) reaches the last line of the calendar error and the last meeting row independently. Ordinary [connection guidance](evidence/interface-dark-meeting-sidebar-260-top.png) wraps without an empty fixed-height space. Long event titles have two lines and a full-text help value. |
 
 At `84f7ae3f`, editing a shortcut or writing profile preserves its app restriction. Disabled shortcuts stay disabled. A failed read or a newer saved generation blocks the overwrite and keeps the pending edit. A second read before publication and a readback protect common conflicts. UserDefaults does not provide a cross-process transaction. At `bb5c41af`, isolated fixtures stopped before Carbon registration or event monitoring, including on rebind. The cause of the stray symbols in the report is unknown.
 
@@ -279,7 +279,7 @@ The [release evidence reviewer](adaptive-scribe-release-evidence.md#live-deepsee
 
 The 520 × 480 point sheet was checked for each remote provider. The preliminary render exposed a small system-red error caption with 3.377 to 1 contrast on the light surface. Provider setup and the microphone check now share Cadence’s error color. The same rendered provider error measured 5.941 to 1 in light and increased-contrast Aqua, and 6.390 to 1 in dark Aqua. The calculation used predominant solid text and surface pixels converted to sRGB, linearized per channel, with the standard relative luminance ratio. The microphone error uses the same tested color in source. No microphone error was induced or measured on a live recording.
 
-At `77d724a3`, 68 focused checks passed. The [gallery receipt](evidence/interface-review-77d724a3.json) covers 473 images. The [main manifest](evidence/interface-review-77d724a3-full.json) records 219 starting frames, 127 intermediate positions and 118 bottoms. [Nine additional states](evidence/interface-review-77d724a3-disabled.json) cover disabled features. The host opened no visible window. Review examples include [both DeepSeek links](evidence/provider-light-setup-deepseek-disclosure-520-bottom.png), [OpenRouter exceptions](evidence/provider-dark-setup-router-disclosure-520-bottom.png) and [a failed validation](evidence/provider-large-setup-router-key-520-top.png). The gallery uses an empty key, reserved example host and inert operations.
+At `77d724a3`, 68 focused checks passed. The [gallery receipt](evidence/interface-review-77d724a3.json) covers 473 images. The [main manifest](evidence/interface-review-77d724a3-full.json) records 219 starting frames, 127 intermediate positions and 118 attempted bottoms. Lazy row heights changed in History and the sidebar, so use the [later measurements](#accessibility-labels-and-scroll-positions) for those surfaces. [Nine additional states](evidence/interface-review-77d724a3-disabled.json) cover disabled features. The host opened no visible window. Review examples include [both DeepSeek links](evidence/provider-light-setup-deepseek-disclosure-520-bottom.png), [OpenRouter exceptions](evidence/provider-dark-setup-router-disclosure-520-bottom.png) and [a failed validation](evidence/provider-large-setup-router-key-520-top.png). The gallery uses an empty key, reserved example host and inert operations.
 
 ## Private demonstration
 
@@ -310,25 +310,48 @@ The experiment requested layout and display on the first positive level after a 
 
 ## Signed background checks and private build
 
-Both runs used clean source copies, signed Debug hosts and the same M1 Pro on macOS 26.6.2. Each row has its own denominator. The translated process loaded the x86_64 host, app library, test bundle and Rosetta runtime. Neither translated execution nor a minimum deployment target proves physical Intel or macOS 14 behavior.
+All three revisions used clean source copies, signed Debug hosts and the same M1 Pro on macOS 26.6.2. Each row has its own denominator. The translated process loaded the x86_64 host, app library, test bundle and Rosetta runtime. Neither translated execution nor a minimum deployment target proves physical Intel or macOS 14 behavior.
 
 | Source and receipt | Native passed / skipped / failed | Translated passed / skipped / failed | Signed save and reopen |
 | --- | ---: | ---: | --- |
 | [61c03b73](evidence/background-61c03b73.json) | 1,799 / 3 / 0 | 1,791 / 11 / 0 | Passed in two processes |
 | [77d724a3](evidence/background-77d724a3.json) | 1,801 / 3 / 0 | 1,793 / 11 / 0 | Passed in two processes |
+| [bf63ff9e](evidence/background-bf63ff9e.json) | 1,801 / 3 / 0 | 1,793 / 11 / 0 | Passed in two processes |
 
-At `77d724a3` the native run included eight opt-in on-device writing evaluations. The translated run skipped those eight. Both omitted a signed relaunch test that requires its own save and reopen processes. It passed separately. That leaves two of 1,804 distinct native methods outstanding, one requiring keyboard focus and the other an isolated editor. Repeated process checks do not count as extra methods. The monitor sampled only the test host, 814 times natively, 585 under translation and 17 across the two relaunch hosts. None of these samples showed a visible window or application activation.
+At `bf63ff9e` the native run included eight opt-in on-device writing evaluations. The translated run skipped those eight. Both omitted a signed relaunch test that requires its own save and reopen processes. It passed separately. That leaves two of 1,804 distinct native methods outstanding, one requiring keyboard focus and the other an isolated editor. Repeated process checks do not count as extra methods. The monitor sampled only the test host, 965 times natively, 649 under translation and 20 across the two relaunch hosts. None of these samples showed a visible window or application activation.
 
-All 82 Python checks passed. The scan for twelve synthetic privacy markers found none in the signed logs, test results, inventory and display evidence. The scanner inspected 4,292 compressed members. This bounded check cannot exclude an arbitrary disclosure.
+All 88 Python checks passed. The scan for twelve synthetic privacy markers found none in the signed logs, test results and latest interface evidence. The final scan covered 18 paths and 4,292 compressed members. A separate scan of the gallery, its samples and the focused results covered 15 paths and 133 compressed members. This bounded check cannot exclude an arbitrary disclosure.
 
-The private Release copies are in `Build/PrivateCandidates/703-61c03b73` and `Build/PrivateCandidates/709-77d724a3`. The second supersedes the first for private review. Build 709 carries source `77d724a3785315d776106631caf91a453be15c7b` with an arm64 and x86_64 executable. The release identity and distribution signature checks passed. The staged app passed deep strict signature verification, matched the installed app’s designated requirement and retained the exact executable bytes. SHA-256 is `1054edfd01dcba3a46cca41c5103661db2a7b3cd710a5b254b331b852192bd21`. No installation, notarization or distribution of 709 took place. The separate installed process and executable still matched build 671 with Base English selected.
+**Build 713 is the latest private Release.** The staged copy at `Build/PrivateCandidates/713-bf63ff9e/Cadence.app` carries source `bf63ff9ee287aab5635c7cf770d3cf21f36b62f0`. It includes arm64 and x86_64. The release identity and Developer ID signature checks passed. The staged app passed deep strict signature verification, matched the installed app’s designated requirement and retained the exact executable bytes. Executable SHA-256 is `96e15c35a07cd2c6d774fe235dcbd41b17fe702fd7e786b3d170d64ffa2ce3a3`. The [703](evidence/background-61c03b73.json) and [709](evidence/background-77d724a3.json) receipts describe earlier private builds. No installation, notarization or distribution of 713 took place. The installed process and executable still matched build 671 with Base English selected.
 
 ### Candidate-specific studies
 
-The local forms below supersede the earlier schedules **for build 709**. Each plan was bound to the full source revision and checked against its SHA-256. The blank forms were rejected in all five sections. The three provider sections contain 72 scheduled drafts, 100 requests and ten setup observations. The two human studies contain 24 dictation pairs with 339 reference words per arm and eight editing pairs with 98 words per arm. None of these counts represent completed observations. All forms and private app bundles stay outside source control.
+The local forms below supersede earlier schedules for the **build 713** study. Each plan was bound to the full source revision and checked against its SHA-256. The blank forms were rejected in all five sections. The three provider sections contain 72 scheduled drafts, 100 requests and ten setup observations. The two human studies contain 24 dictation pairs with 339 reference words per arm and eight editing pairs with 98 words per arm. None of these counts represent completed observations. All forms and private app bundles stay outside source control.
 
 | Plan under `Build/CadenceEvidence` | SHA-256 |
 | --- | --- |
-| `human-study-03/dictation/plan.json` | `14acfa507d9633d089899fb16e527923d8d2afe33abc4f3507c9c7810949755f` |
-| `human-study-03/editing/plan.json` | `0b5998a54ab3131a1cbd3b115b42119bacbe9047e96ee389280c562c486018d0` |
-| `deepseek-709/plan.json` | `bd8488bf2e44232aeda8c39ca1b08b006745477202f8812099bccf1d168f9503` |
+| `human-study-04/dictation/plan.json` | `128bedc441c2b274631cb69e801d3c4b2cb48888511f8f1f9c47526155cdbacf` |
+| `human-study-04/editing/plan.json` | `188baf4f9fbeb867647c5ec17b48edd2873bdfc878e29086d0be81bd1dedb6d1` |
+| `deepseek-713/plan.json` | `bc015eaec9fbdaeff0b00b8f7d75a3ad6e3f9fa720779405ef48184ee6067b6e` |
+
+## Accessibility labels and scroll positions
+
+An offscreen audit with SwiftUI accessibility enabled in the fixture found 22 separate decorative image entries in the original light views. The Compose checkmark was labeled “Selected”. The question and warning icons exposed symbol names. The empty meeting view exposed the label “Search Document” even though its action creates a note. The exposed recording label already distinguished microphone plus system audio. These findings concern local accessibility metadata. No speech was recorded.
+
+At `bf63ff9e` Compose retains the displayed status and actions while excluding the adjacent icon. The calendar, meeting and History views also exclude decorative icons. A reduced example showed that applying a visible state to the entire History list exposed the hidden search icon again. Grouping the list first allowed the search field to remain available and kept it out of the tree when the detail was open. The [correction](evidence/correction-bf63ff9e.png) and [whole-document removal](evidence/forget-all-bf63ff9e.png) are distinct prompts.
+
+The initial checker passed the old scroll offset even when a lazy list gained rows. Its [491-point capture](evidence/meeting-sidebar-estimated-end-77d724a3.png) stopped at note 9 of notes numbered 0 through 13. After the last rows loaded, the 220-point sidebar reached 755 points. The [last note](evidence/meeting-sidebar-after-light-bottom.png) and [last line of the calendar message](evidence/calendar-last-line-bf63ff9e.png) are reachable in the two independent scroll areas. The 260-point list grew from 481 to 580 points. History’s measured height fell from an initial 1,168 to 1,155 points. The gallery now traverses the lazy rows before measurement and rejects changing ranges or missing and misplaced frames. The earlier galleries retain their original images and measurements.
+
+The [new receipt](evidence/interface-review-bf63ff9e.json) covers 516 frames. The [full manifest](evidence/interface-review-bf63ff9e-full.json) has 237 starts, 144 intermediate positions and 126 ends. The [disabled manifest](evidence/interface-review-bf63ff9e-disabled.json) adds nine starts. Every final offset matched the settled scroll range. All 96 local accessibility checks passed, 32 each in light, dark and increased-contrast Aqua. The run verified the controls alongside the status, including both choices for removing one fact or all facts. See [the procedure](../tools/InterfaceReview/README.md#accessibility-of-local-views) for limits. During development an exploratory navigation-order query failed on a table column. The final review tool follows ordinary local child elements and makes no traversal-order claim.
+
+### Reading the inactive meeting list
+
+The final note title in [light mode](evidence/meeting-sidebar-before-light-bottom.png) originally had less contrast than its timestamp. The new colors retain native styling for an active selection. The figures use [measured solid text and background pixels](evidence/meeting-row-contrast-bf63ff9e.json) from identical inactive sidebar fixtures. The signed foreground appearance, real keyboard navigation and VoiceOver speech still require separate observation.
+
+| Sample | Light before → after | Dark before → after |
+| --- | ---: | ---: |
+| Selected first title | 1.77 → 12.13 | [2.50](evidence/meeting-sidebar-before-dark-top.png) → [6.13](evidence/meeting-sidebar-after-dark-top.png) |
+| Last title | 1.68 → 14.03 | 2.94 → 10.57 |
+| Last timestamp | 3.37 → 4.97 | 5.85 → 6.43 |
+
+The focus-safe native run had 85 passes across nine suites and zero failures or skips. All 73 observations of that test host found no activation or visible window. The six gallery evidence checks include a genuine end, a false end, a changed range, an incorrect middle position, a two-point scroll and empty accessibility evidence.

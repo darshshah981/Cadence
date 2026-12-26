@@ -2,7 +2,7 @@
 
 ## Follow-up on the last 41 rows
 
-The [local follow-up](cadence-local-followup.md) starts at `0aa722f3` and distinguishes installed behavior from later changes, paired measurements and withheld releases. The [numbered ledger](cadence-169-ledger.md) is the current source of completion counts. The earlier implementation history below retains its original verification boundaries.
+The [local follow-up](cadence-local-followup.md) starts at `0aa722f3` and distinguishes installed behavior from later changes, paired measurements and withheld releases. The [numbered ledger](cadence-169-ledger.md) is the current source of completion counts. The [corrected gallery](cadence-local-followup.md#accessibility-labels-and-scroll-positions) supersedes the earlier scroll counts where rows changed height during measurement. The earlier implementation history below retains its original verification boundaries.
 
 ## Source changes after the main handoff
 

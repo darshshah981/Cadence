@@ -2,7 +2,7 @@
 
 **Local main · Integrated verification in progress · Release withheld**
 
-The [latest local review](../../cadence-local-followup.md#signed-background-checks-and-private-build) identifies installed build 671 and private build 709. The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
+The [latest local review](../../cadence-local-followup.md#signed-background-checks-and-private-build) identifies installed build 671 and private build 713. The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
@@ -10,7 +10,7 @@ The [latest local review](../../cadence-local-followup.md#signed-background-chec
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 
-**Six of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 15 open product rows from 20 evaluation and release rows. At `77d724a3`, 1,802 of 1,804 native methods passed across the signed suite and the separate relaunch check. Two foreground methods remain open. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
+**Six of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 15 open product rows from 20 evaluation and release rows. At `bf63ff9e`, 1,802 of 1,804 native methods passed across the signed suite and the separate relaunch check. Two foreground methods remain open. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
 
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 

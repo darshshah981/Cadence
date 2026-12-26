@@ -1,0 +1,208 @@
+{
+  "afterSource": "bf63ff9ee287aab5635c7cf770d3cf21f36b62f0",
+  "beforeSource": "Private working copy before the row color change. Same grouped History and decorative icon changes.",
+  "comparisons": [
+    {
+      "appearance": "light",
+      "background": "e3e3e3",
+      "contrast": 1.769,
+      "imageSHA256": "a808b63adbb7fc4574dd569aa771b0336af5316767d1d63b93b7d174b649db16",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "first",
+      "text": "acacac"
+    },
+    {
+      "appearance": "light",
+      "background": "f3f3f3",
+      "contrast": 1.675,
+      "imageSHA256": "148298cd2e515a54fbb0d1f5ad3f81253a5e155f8b68c8bca1f64e9775390643",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "title",
+      "text": "bebebe"
+    },
+    {
+      "appearance": "light",
+      "background": "f3f3f3",
+      "contrast": 3.371,
+      "imageSHA256": "148298cd2e515a54fbb0d1f5ad3f81253a5e155f8b68c8bca1f64e9775390643",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "detail",
+      "text": "848484"
+    },
+    {
+      "appearance": "dark",
+      "background": "585858",
+      "contrast": 2.497,
+      "imageSHA256": "4dedacdc14163972dbb0d209e5867511b99ca2d4967115addbff4429c163052a",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "first",
+      "text": "999999"
+    },
+    {
+      "appearance": "dark",
+      "background": "353535",
+      "contrast": 2.939,
+      "imageSHA256": "227381b583d6c728af7c41f6e5b1ed88848450c6bb817ebef64fe5a803e239c0",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "title",
+      "text": "7c7c7c"
+    },
+    {
+      "appearance": "dark",
+      "background": "353535",
+      "contrast": 5.85,
+      "imageSHA256": "227381b583d6c728af7c41f6e5b1ed88848450c6bb817ebef64fe5a803e239c0",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "detail",
+      "text": "b3b3b3"
+    },
+    {
+      "appearance": "large",
+      "background": "e3e3e3",
+      "contrast": 1.769,
+      "imageSHA256": "e441904e898988167b57b75c28b69808ca0fb5b4ac5f1206c82fd0a2c9817a7a",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "first",
+      "text": "acacac"
+    },
+    {
+      "appearance": "large",
+      "background": "f3f3f3",
+      "contrast": 1.675,
+      "imageSHA256": "5f8f6d6bdc8832014722d147995fa7916dcc86a38707340f7a0bb2a1eb8fde22",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "title",
+      "text": "bebebe"
+    },
+    {
+      "appearance": "large",
+      "background": "f3f3f3",
+      "contrast": 3.371,
+      "imageSHA256": "5f8f6d6bdc8832014722d147995fa7916dcc86a38707340f7a0bb2a1eb8fde22",
+      "librarySHA256": "a564b773969dfce21b556485d2537652bb66ee2318226c7ce068bf961d170212",
+      "phase": "before",
+      "sample": "detail",
+      "text": "848484"
+    },
+    {
+      "appearance": "light",
+      "background": "e3e3e3",
+      "contrast": 12.127,
+      "imageSHA256": "2ca9ac280f0a6ea487bf1a32c9136e2de758b98e5bff7dad89941285f5da3755",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "first",
+      "text": "242421"
+    },
+    {
+      "appearance": "light",
+      "background": "f3f3f3",
+      "contrast": 14.026,
+      "imageSHA256": "6c4b0c759b10f316af4dabf863ccd090fd7165607a891cecd69e689dcdb5b639",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "title",
+      "text": "242421"
+    },
+    {
+      "appearance": "light",
+      "background": "f3f3f3",
+      "contrast": 4.973,
+      "imageSHA256": "6c4b0c759b10f316af4dabf863ccd090fd7165607a891cecd69e689dcdb5b639",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "detail",
+      "text": "696964"
+    },
+    {
+      "appearance": "dark",
+      "background": "585858",
+      "contrast": 6.128,
+      "imageSHA256": "b3e02a1647ba8c86021c40b3ae33482b1781ba8772b98c6d468af70c1a90b167",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "first",
+      "text": "f0eee7"
+    },
+    {
+      "appearance": "dark",
+      "background": "353535",
+      "contrast": 10.566,
+      "imageSHA256": "26c0fbb18cb126ae8544ec2382ae0c9fab6cbe30c16e1c1eca4f784ec437b0d3",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "title",
+      "text": "f0eee7"
+    },
+    {
+      "appearance": "dark",
+      "background": "353535",
+      "contrast": 6.431,
+      "imageSHA256": "26c0fbb18cb126ae8544ec2382ae0c9fab6cbe30c16e1c1eca4f784ec437b0d3",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "detail",
+      "text": "bebcb0"
+    },
+    {
+      "appearance": "large",
+      "background": "e3e3e3",
+      "contrast": 12.127,
+      "imageSHA256": "962e5d513cbcb339d68326edcc88d23ca6c83b26d197d1083150820928154ffb",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "first",
+      "text": "242421"
+    },
+    {
+      "appearance": "large",
+      "background": "f3f3f3",
+      "contrast": 14.026,
+      "imageSHA256": "9c0ccafed4b9753e6a2bf16d354c9d7f6c81d7ad1c9cab5a8fceda00c07a1785",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "title",
+      "text": "242421"
+    },
+    {
+      "appearance": "large",
+      "background": "f3f3f3",
+      "contrast": 4.973,
+      "imageSHA256": "9c0ccafed4b9753e6a2bf16d354c9d7f6c81d7ad1c9cab5a8fceda00c07a1785",
+      "librarySHA256": "45d6a4d27df3f51a99862bd8bb7bfdf295eaf769e410334e3c73797635de34ca",
+      "phase": "after",
+      "sample": "detail",
+      "text": "696964"
+    }
+  ],
+  "method": "AppKit NSBitmapImageRep resolved to sRGB. Each point sample uses the two most frequent RGB triples in its text rectangle. Channel values are rounded to 8 bits and linearized before computing relative luminance and contrast. The ratio uses (Lbright + 0.05) divided by (Ldark + 0.05). Inactive offscreen lists only.",
+  "rectanglesOrigin": "top left in 440 by 1000 pixel captures. First is the selected first row at the top. Title and detail identify the last row at the bottom.",
+  "rectanglesXYWH": {
+    "detail": [
+      82,
+      829,
+      250,
+      29
+    ],
+    "first": [
+      82,
+      570,
+      304,
+      72
+    ],
+    "title": [
+      82,
+      760,
+      304,
+      57
+    ]
+  }
+}
