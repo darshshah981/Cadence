@@ -164,6 +164,7 @@ private enum Display {
     struct Observation: Codable {
         let index: Int
         let start, level, received: Double
+        let firstDraw: Double?
         let idle, settled: Frame
         let acknowledgement, waveform: Frame?
         let refresh: [Double]
@@ -246,6 +247,7 @@ private enum Display {
             try await Task.sleep(for: .milliseconds(300))
             let startFrames = try output.take()
             guard let idle = startFrames.last, idle.ink > 0, abs(Clock.seconds() - CACurrentMediaTime()) < 0.002,
+                  abs(Clock.seconds() - Double(DispatchTime.now().uptimeNanoseconds) * 1e-9) < 0.002,
                   !refresh.times.isEmpty else { throw Failure.clock }
             if pilot { try write(startFrames) }
             let pulse = AudioChunk(samples: (0..<1024).map {
@@ -299,6 +301,8 @@ private enum Display {
                 emit(pulse, 0.9)
                 try await Task.sleep(for: .milliseconds(289))
                 let response = try output.take()
+                // Read the session-owned draw after capture, without observing the render loop.
+                let firstDraw = hud.viewModel.state.waveformDrawing?.elapsed(since: 0).map { Double($0) * 1e-9 }
                 let blockedThrough = backlog ? Clock.seconds() : nil
                 guard await stall.blockedSince == blockedSince else { throw Failure.startup }
                 guard let cancelled = coordinator.cancelDictation(sessionID: session) else { throw Failure.cancellation }
@@ -332,7 +336,7 @@ private enum Display {
                           zip(response, response.dropFirst()).allSatisfy({ $0.at <= $1.at })
                     else { throw Failure.clock }
                     try write(Observation(index: index, start: start, level: level, received: levelReceived,
-                        idle: before, settled: base, acknowledgement: ack, waveform: wave,
+                        firstDraw: firstDraw, idle: before, settled: base, acknowledgement: ack, waveform: wave,
                         refresh: counts.filter { $0 >= start - 0.030 && $0 <= level + 0.250 },
                         maxHz: screen.maximumFramesPerSecond, builtIn: builtIn,
                         backingScale: Double(screen.backingScaleFactor), blockedSince: blockedSince,

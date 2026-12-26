@@ -94,11 +94,19 @@ def score(records):
             check(start <= ack["at"] <= level and ack["width"] >= idle["width"] + 4 and
                   ack["ink"] >= idle["ink"] + 100, "False confirmation")
             obs["acknowledgementMs"] = (ack["at"] - start) * 1000
+        if "firstDraw" in row:
+            draw = row["firstDraw"]
+            check(row["received"] <= draw <= level + .3, "Unattributed canvas draw")
+            obs["stateToDrawMs"] = (draw - row["received"]) * 1000
+            obs["levelToDrawMs"] = (draw - level) * 1000
         if "waveform" in row:
             wave = row["waveform"]
             check(row["received"] <= wave["at"] <= level + .3 and wave["width"] == base["width"] and
                   abs(wave["ink"] - base["ink"]) <= 4 and wave["contrast"] >= base["contrast"] + 12,
                   "Unattributed meter")
+            if "firstDraw" in row:
+                check(wave["at"] >= row["firstDraw"], "Presentation before first draw")
+                obs["drawToDisplayMs"] = (wave["at"] - row["firstDraw"]) * 1000
             delta = wave["at"] - level
             obs["levelToDisplayMs"] = delta * 1000
             obs["levelToDisplayPeriods"] = delta / duration
@@ -108,6 +116,9 @@ def score(records):
     metrics = {k: estimate([r[k] for r in warm if k in r]) for k in (
         "acknowledgementMs", "levelToStateMs", "levelToDisplayMs", "levelToDisplayPeriods",
         "periodMs", "maxRefreshGapMs", "interveningRefreshes")}
+    if any("firstDraw" in r for r in records):
+        for k in ("levelToDrawMs", "stateToDrawMs", "drawToDisplayMs"):
+            metrics[k] = estimate([r[k] for r in warm if k in r])
     return {**display, "initial": observations[:3], "warm": metrics, "warmPairs": len(warm), "maxHz": hz,
             "lateOrMissingAcknowledgements": sum(r.get("acknowledgementMs", math.inf) > 50 for r in warm),
             "lateOrMissingWaveforms": sum(r.get("levelToDisplayPeriods", math.inf) > 2 for r in warm),
