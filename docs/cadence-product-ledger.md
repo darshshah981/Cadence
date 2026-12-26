@@ -785,3 +785,9 @@ Use the configured team’s Developer ID for both signatures. Verify both identi
 **163.** The collector could replace a prior snapshot and published before its privacy scan completed. A source stamp and a valid app signature alone did not bind the image or evidence to an approved candidate.
 
 Verify the image, mounted app and ticket. Scan in a private staging directory, reject changed inputs and use a write-once snapshot with a separate verification command. [Nine offline tests and 14 native checks](cadence-verification.md#evidence-snapshot-integrity) passed. The release item still requires a real candidate.
+
+## Review 119
+
+**023, 136, 160, 163.** Only a full system wake refreshed the pending draft and saved fact deadlines. A display wake or a session return could leave a stale review on screen.
+
+Refresh both return paths while preserving the original lifetime. [The regression tests](cadence-verification.md#display-wake-and-user-session-return) failed in both new cases before the fix and passed after it. Fresh launch checks and the [signed rehearsal](cadence-verification.md#first-signed-disk-image-rehearsal) remain separate from OS withdrawal and notarization evidence.

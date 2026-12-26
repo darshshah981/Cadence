@@ -29,7 +29,12 @@ enum DesktopSessionEvents {
             (workspace, NSWorkspace.willSleepNotification, suspend),
             (workspace, NSWorkspace.screensDidSleepNotification, suspend),
             (workspace, NSWorkspace.sessionDidResignActiveNotification, suspend),
+            // A display wake and a return from fast user switching can
+            // happen while the Mac itself stays awake. Recheck the original
+            // budgets and facts on each return without restarting capture.
             (workspace, NSWorkspace.didWakeNotification, refresh),
+            (workspace, NSWorkspace.screensDidWakeNotification, refresh),
+            (workspace, NSWorkspace.sessionDidBecomeActiveNotification, refresh),
             (system, .NSSystemClockDidChange, refresh)
         ]
         let observers = events.map { center, name, receive in

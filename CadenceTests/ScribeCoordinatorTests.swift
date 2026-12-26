@@ -112,8 +112,30 @@ struct DesktopSessionBoundaryTests {
     @Test
     func expiryAcrossSessionBoundary() async throws {
         let ticket = ProcessInfo.processInfo.environment["CADENCE_CHECK_PHYSICAL_SLEEP"]
+        try await exerciseBoundary(
+            leaving: NSWorkspace.willSleepNotification, returning: NSWorkspace.didWakeNotification,
+            physicalTicket: ticket,
+            renderAudio: ticket != nil || ProcessInfo.processInfo.environment["CADENCE_CHECK_BUILTIN_PLAYBACK"] == "1"
+        )
+    }
+
+    @Test
+    func userSessionReturnRevalidatesPendingActionsAndOriginalDraftLifetime() async throws {
+        try await exerciseBoundary(leaving: NSWorkspace.sessionDidResignActiveNotification,
+                                   returning: NSWorkspace.sessionDidBecomeActiveNotification)
+    }
+
+    @Test
+    func screenWakeRevalidatesPendingActionsWithoutAFullMachineWake() async throws {
+        try await exerciseBoundary(leaving: NSWorkspace.screensDidSleepNotification,
+                                   returning: NSWorkspace.screensDidWakeNotification)
+    }
+
+    private func exerciseBoundary(
+        leaving: Notification.Name, returning: Notification.Name,
+        physicalTicket ticket: String? = nil, renderAudio realOutput: Bool = false
+    ) async throws {
         let physical = ticket != nil
-        let realOutput = physical || ProcessInfo.processInfo.environment["CADENCE_CHECK_BUILTIN_PLAYBACK"] == "1"
         let manager = FileManager.default
         let root = manager.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try manager.createDirectory(at: root, withIntermediateDirectories: false)
@@ -200,7 +222,7 @@ struct DesktopSessionBoundaryTests {
         let starts = fixtures.map { $0.audio.startCount }
         var slept: Date?, woke: Date?, wasWaiting = false, wasPlaying = false
         let observer = DesktopSessionEvents.observe(workspace: workspace, system: system, suspend: { name in
-            if name == NSWorkspace.willSleepNotification && slept == nil {
+            if name == leaving && slept == nil {
                 slept = .now
                 wasWaiting = retries[0].fixture.coordinator.waitingForProviderRetry
                 wasPlaying = player.owner != nil || player.interruption?.reason == .suspended
@@ -212,7 +234,7 @@ struct DesktopSessionBoundaryTests {
             runtime.refreshPausedDraftDeadline()
             otherRuntime.refreshPausedDraftDeadline()
             for fixture in fixtures { fixture.coordinator.refreshMemoryDeadlines() }
-            if name == NSWorkspace.didWakeNotification, slept != nil, woke == nil { woke = .now }
+            if name == returning, slept != nil, woke == nil { woke = .now }
         })
         defer { observer.cancel() }
         let target = ContinuousClock.now + .seconds(physical ? 150 : 5)
@@ -227,10 +249,10 @@ struct DesktopSessionBoundaryTests {
             try Data("armed".utf8).write(to: folder.appendingPathComponent("armed"), options: .withoutOverwriting)
             while woke == nil, ContinuousClock.now < target { try await Task.sleep(for: .milliseconds(100)) }
         } else {
-            workspace.post(name: NSWorkspace.willSleepNotification, object: nil)
+            workspace.post(name: leaving, object: nil)
             #expect(decision.coordinator.state == .idle && !endingAudio.isCapturing)
             try await Task.sleep(for: .milliseconds(2_200))
-            workspace.post(name: NSWorkspace.didWakeNotification, object: nil)
+            workspace.post(name: returning, object: nil)
         }
         let duration = try #require(woke).timeIntervalSince(try #require(slept))
         try #require(wasWaiting && wasPlaying && duration > 0)

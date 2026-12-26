@@ -290,6 +290,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **136, 156, 159** — [Chrome and Beta](../../cadence-verification.md#offline-chrome-field-verification) passed ten exact readbacks, duplicate prevention and protected-field checks. Other host and OS cases remain open.
 
+- **023, 136, 160, 163** — [Session return and fresh permissions](../../cadence-verification.md#display-wake-and-user-session-return) passed in isolation. The [first signed image](../../cadence-verification.md#first-signed-disk-image-rehearsal) lacked notarization and was withheld.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
