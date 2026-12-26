@@ -294,6 +294,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **137, 150, 156, 159, 160, 163** — [Isolated rollback](../../cadence-verification.md#item-137) restored both version-matched snapshots. A direct downgrade loses data. The [private signed image](../../cadence-verification.md#private-signed-candidate-at-1cd237d7) and [editor results](../../cadence-verification.md#terminal-and-cursor-on-a-clean-desktop-fixture) retain their separate limits.
 
+- **104** — [Independent source grants](../../cadence-verification.md#independent-context-grants) passed the policy matrix and supported reader checks. Live opt-ins stay open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -713,3 +713,11 @@ This verifies the isolated rehearsal and its documented stop condition. It does 
 ## Focused contract rerun
 
 The [focused wrapper](../scripts/test_adaptive_scribe_contracts.sh) passed on clean `74d78fe7` in `verify62_contractWrapper2`. Its ten privacy-scanner tests and 558 native tests across 33 suites ran. The recursive scan included 1,440 compressed members. These counts overlap the full native run.
+
+## Independent context grants
+
+**104 · Policy and supported readers checked.** `verify62_independentGrants1` ran 109 tests in seven suites with no skips or failures. The new matrix used the production policy with one single-source grant at a time. The 64 combinations covered app metadata, selection, surrounding text, document identity, filenames, code identifiers, screenshots and extracted text. Text recognition by itself was refused because reading pixels also requires image permission on the same receipt.
+
+For each route, the test then supplied its minimum valid grant, revoked the grant, excluded the category, removed the relevant system permission while keeping the other, and changed the invocation. Only the authorized request passed. Screen and selection reader checks also verified that missing or unbound consent stopped the operation before invoking the picker or reading content. These tests used injected permissions. They did not change macOS settings.
+
+A local rule for reading a filename, code identifier or nearby text does not establish a consented live adapter. Those general readers remain unavailable. The supported TextEdit identity check does not authorize using the filename as writing context. Keep 104 open until the live boundaries can be checked without collecting unrelated material.

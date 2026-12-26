@@ -26,6 +26,69 @@ struct ScribeContextPolicyTests {
         }
     }
 
+    private var contextSources: [ScribeContextCaptureCategory] {
+        [.applicationMetadata, .selectedText, .surroundingText, .documentIdentity,
+         .fileNames, .codeIdentifiers, .screenshot, .screenText]
+    }
+
+    @Test
+    func individualSourceGrantsCannotBroadenWhatAnInvocationCanRead() throws {
+        let invocation = action()
+        let scope = ScribeContextAccessScope.surface(bundleIdentifier: appID, opaqueSurfaceID: "thread-a")
+        for source in contextSources {
+            let grant = ScribeContextCaptureGrant(
+                id: UUID(), scope: scope, categories: [source], window: window(), invocation: invocation
+            )
+            let policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [grant])
+            for requested in contextSources {
+                if source == requested && source != .screenText {
+                    let authorization = try authorize(.capture(requested), policy: policy, action: invocation)
+                    #expect(authorization.grantIDs == [grant.id])
+                } else {
+                    // OCR requires the matching image permission on the same receipt.
+                    #expect(throws: ScribeContextPolicyRejection.missingCaptureGrant) {
+                        try authorize(.capture(requested), policy: policy, action: invocation)
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    func everySourceRechecksExclusionsRevocationAndItsOwnPlatformAccess() throws {
+        let invocation = action()
+        let scope = ScribeContextAccessScope.surface(bundleIdentifier: appID, opaqueSurfaceID: "thread-a")
+        for source in contextSources {
+            let image = source == .screenshot || source == .screenText
+            let grant = ScribeContextCaptureGrant(
+                id: UUID(), scope: scope, categories: image ? [.screenshot, .screenText] : [source],
+                window: window(), invocation: invocation
+            )
+            let policy = ScribeContextPolicySnapshot(isEnabled: true, captureGrants: [grant])
+            let access = ScribeContextPlatformPermissions(accessibility: !image, screenRecording: image)
+            let request = ScribeContextPolicyRequest(action: invocation, operation: .capture(source))
+            let proof = try ScribeContextPolicy.authorize(request, using: policy, permissions: access, at: now)
+            func check(_ current: ScribeContextPolicySnapshot, _ permissions: ScribeContextPlatformPermissions) throws {
+                try ScribeContextPolicy.revalidate(
+                    proof, for: request, using: current, permissions: permissions, at: now + 1
+                )
+            }
+            try check(policy, access)
+            #expect(throws: ScribeContextPolicyRejection.missingPlatformPermission) {
+                try check(policy, .init(accessibility: image, screenRecording: !image))
+            }
+            var excluded = policy
+            excluded.excludedCaptureCategories = [source]
+            #expect(throws: ScribeContextPolicyRejection.excludedCategory) { try check(excluded, access) }
+            var revoked = policy
+            revoked.revokedGrantIDs = [grant.id]
+            #expect(throws: ScribeContextPolicyRejection.missingCaptureGrant) { try check(revoked, access) }
+            #expect(throws: ScribeContextPolicyRejection.missingCaptureGrant) {
+                try authorize(.capture(source), policy: policy, permissions: access, action: action())
+            }
+        }
+    }
+
     @Test
     func selectedTextDoesNotEnableNearbyTextOrScreenshot() throws {
         let policy = capturePolicy([.selectedText])

@@ -803,3 +803,9 @@ The native contract now follows the call into the snapshot helper. The integrati
 **043, 133, 137, 150, 151, 156, 159, 160, 163.** The older reader rewrote every schema-1 meeting on load. In a disposable downgrade it dropped the audio-gap warning and citation timing. Re-encoding History also dropped the delivery warning and unsent boundary. A version number and a successful decode can conceal these changes.
 
 The [two-build rehearsal](cadence-verification.md#item-137) now distinguishes direct data loss from exact version-matched restores. The driver exits 2 on the unsafe path. Candidate and release notes require isolation. [Local signing](cadence-verification.md#private-signed-candidate-at-1cd237d7), [signed UI checks](cadence-verification.md#signed-interface-result-for-the-private-candidate), the native rerun, the contract wrapper and [host results](cadence-verification.md#terminal-and-cursor-on-a-clean-desktop-fixture) are recorded with failures and limits. The release stays withheld.
+
+## Review 122
+
+**104.** Separate receipt types did not establish which of the eight sources each individual permission could admit. An operating system permission alone must never authorize a content read.
+
+The [source matrix](cadence-verification.md#independent-context-grants) exercises all 64 single-source pairs and then rechecks exclusions, withdrawal, loss of the relevant platform grant and a new invocation. All 109 focused tests passed without skips. General filename, surrounding-text and code readers stay off and remain outside this proof.
