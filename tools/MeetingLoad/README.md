@@ -14,3 +14,15 @@ The windowless app uses its normal recording ownership, audio writer, live trans
 6. Read the signed process's cumulative CPU, physical footprint, peak footprint, energy and disk counters externally. Report gross measurements, per-success costs, scoped IP observations and logical storage. Compare the final 30 seconds of each idle window. Investigate unexplained activity, continuing disk writes or sustained growth. Never extend process counters to system services or infer a zero electrical cost from local inference.
 
 A synthetic microphone tests the app's ownership and contention behavior. Use the separate signed built-in microphone runs for device behavior. This study does not measure a conference call, external hardware, a live service bill, transcript accuracy or a distribution build.
+
+## Reproduction
+
+Use the existing Xcode scheme with Apple Development signing and set `CADENCE_SOURCE_COMMIT` to the full revision of the clean checkout. Supply the private DerivedData directory, a cache containing the two `models` subtrees described by [the paired speech protocol](../ReferenceComparison/README.md), and a new report path. The harness enables Meetings only in the disposable child environment.
+
+```sh
+python3 -B tools/MeetingLoad/test_measure.py
+python3 -B tools/MeetingLoad/measure.py --derived "$derived" --cache "$cache" --output "$work/pilot.json" --pilot
+python3 -B tools/MeetingLoad/measure.py --derived "$derived" --cache "$cache" --output "$work/study.json"
+```
+
+The timestamp begins before spawning the sandbox. Subsequent boundaries use receipt of the app's flushed phase markers. The observer samples about four times per second between boundaries. The kernel peak includes earlier phases and the maximum observed within an interval can miss shorter spikes. The driver checks the persisted note as well as every audio sample. It emits counts and relative timing only. Keep raw samples and process diagnostics in the private working directory. Outbound IP is denied for the app, and process-scoped network snapshots are sampled separately. A header-only sample means no visible flow. The report does not infer system-wide network or energy measurements from those observations.
