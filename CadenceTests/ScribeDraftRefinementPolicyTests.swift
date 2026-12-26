@@ -562,6 +562,62 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func oneRecipientOrOneCommitmentStillBelongsToTheOriginalPerson() throws {
+        for (before, changed) in [
+            ("Maya, the invoice total is $320.", "Lena, the invoice total is $320."),
+            ("Noah, the summary is ready.", "The summary is ready."),
+            ("Maya will send the draft Friday.", "Lena will send the draft Friday."),
+            ("Maya approved $320.", "Lena approved $320."),
+            ("Hana declined the request.", "Ari rejected the request."),
+            ("The review is Friday.", "Hi Ella, the review is Friday."),
+            ("Maya will send the draft Friday.", "The draft will go out Friday."),
+            ("Hi Maya, we will send the draft Friday.", "Hi Maya, you will send the draft Friday."),
+            ("We will send the report after review.", "The report will follow approval."),
+            ("We will share the report after approval.", "We will share the report before approval.")
+        ] {
+            let request = makeRequest(instruction: "Shorter.", draft: before)
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                try ScribeDraftRefinementPolicy.validateOutput(changed, for: request)
+            }
+        }
+        for (before, edited) in [
+            ("Thanks, the review is on Friday.", "Thank you! The review is on Friday."),
+            ("Noah, the summary is ready.", "Hi Noah, the summary is ready."),
+            ("We will share the report after review.", "The report will follow review."),
+            ("Maya will send the draft on Friday.", "Maya will send the draft Friday."),
+            ("Hana declined the request.", "Hana rejected the request.")
+        ] {
+            let request = makeRequest(instruction: "Make it clearer.", draft: before)
+            #expect(try ScribeDraftRefinementPolicy.validateOutput(edited, for: request) == edited)
+        }
+    }
+
+    @Test
+    func aShortDeliveryNoticeCanPromoteTheDeliverableWithoutChangingTheTerms() throws {
+        let base = "Dana, the audit starts Friday. We will share the report after review."
+        let request = makeRequest(instruction: "Make it shorter.", draft: base)
+        let short = "Dana, the audit starts Friday. The report will follow review."
+        #expect(try ScribeDraftRefinementPolicy.validateOutput(short, for: request) == short)
+        for changed in [
+            "Dana, the audit starts Friday. The report will follow approval.",
+            "Dana, the audit starts Friday. Findings will follow review.",
+            "Dana, the audit starts Friday. Sam will share the report after review.",
+            "Dana, the audit starts Friday. The report might follow review.",
+            "Dana, the audit starts Friday. The report will precede review."
+        ] {
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                try ScribeDraftRefinementPolicy.validateOutput(changed, for: request)
+            }
+        }
+        let named = makeRequest(
+            instruction: "Make it shorter.", draft: "Dana, the audit starts Friday. Kim will share the report after review."
+        )
+        #expect(throws: ScribeDraftRefinementError.factsChanged) {
+            try ScribeDraftRefinementPolicy.validateOutput(short, for: named)
+        }
+    }
+
+    @Test
     func unchangedShorteningCanContractUnprotectedNegationsWithoutInventingFacts() throws {
         let base = "Lin, North approved $320 per seat. South is considering $490 per month and has not approved it."
         let request = makeRequest(instruction: "Make it shorter.", draft: base)

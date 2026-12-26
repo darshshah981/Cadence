@@ -74,7 +74,15 @@ struct ScribeRefinementEvaluationTests {
                                     origin.target.bundleIdentifier!, "synthetic-local-model-binding"] {
                 #expect(!compiledText.contains(privateMetadata))
             }
-            #expect(try ScribeDraftRefinementPolicy.validateOutput(fixture.exampleDraft, for: request) == fixture.exampleDraft)
+            let result: String
+            do {
+                result = try ScribeDraftRefinementPolicy.validateOutput(fixture.exampleDraft, for: request)
+            } catch {
+                // A failed synthetic control must never produce a partial export.
+                Issue.record("Rejected synthetic control \(fixture.id) with \(error)")
+                return
+            }
+            try #require(result == fixture.exampleDraft, "Unexpected transformation for \(fixture.id)")
             #expect(try store.session(id: session.id, origin: origin).currentVersion.text == fixture.baseDraft)
             exports.append(.init(
                 id: fixture.id, system: input.systemMessage, user: input.userMessage,
