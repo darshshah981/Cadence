@@ -957,3 +957,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 147
 
 **096, 098, 100, 147, 149.** An available generator can be credited incorrectly when a prepared draft bypasses the model. The [paired comparison](cadence-local-followup.md#writing-and-speech-evidence) excluded twelve such drafts, preserved both complete response sets and checked every request against the compiler and original index. It did not authorize another provider or change the default. A separate 36-clip reserve was frozen before further work. Independent human grading and product-wide comparisons remain open.
+
+## Review 148
+
+**104, 121–125.** The policy could distinguish adjacent text, file names and code identifiers, but the review had no way to make a bounded request. At `7101c357`, the TextEdit inspector offers [single-use local checks](cadence-local-followup.md#one-time-textedit-source-checks), including a separate live app metadata check. The final native run had 412 passes and three unrelated opt-ins skipped. Two short live read-only probes preserved the fixture and refused changed and revoked sources. No implicit reading, new storage or provider route was added. Full visual, keyboard and assistive technology coverage has separate requirements.

@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 99 | 7 | 9 | 0 | 16 | 115 |
+| Product | 100 | 7 | 8 | 0 | 15 | 115 |
 | Evidence and release | 32 | 0 | 15 | 7 | 22 | 54 |
-| **All items** | 131 | 7 | 24 | 7 | 38 | 169 |
+| **All items** | 132 | 7 | 23 | 7 | 37 | 169 |
 
 ## Sections
 
@@ -18,7 +18,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [063–076  Editor delivery](#section-063) (14 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (10 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (8 of 12 verified)
-- [101–111  Personalization](#section-101) (9 of 11 verified)
+- [101–111  Personalization](#section-101) (10 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (3 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (9 of 10 verified)
@@ -170,7 +170,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [101](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-101) | [Vocabulary hint comparison](cadence-source-audit.md#item-101) | Product | [Verified](cadence-verification.md#item-101) | Six decoder calls compared no hints, dictionary alone and field-specific hints. The result did not support enabling field hints. | — |
 | [102](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-102) | [Scoped vocabulary learning](cadence-source-audit.md#item-102) | Product | [Verified](cadence-verification.md#item-102) | Real TextEdit dictionary capture, app scoping, History corrections and Undo passed. No scoped expansion crossed applications. | — |
 | [103](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-103) | [Disable spoken shortcuts](cadence-source-audit.md#item-103) | Product | [Verified](cadence-verification.md#item-103) | Dictation and Compose honored changes during recording. Full and excerpt captions kept shortcut templates private. | — |
-| [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) | [Context permissions](cadence-source-audit.md#item-104) | Product | [Partially implemented](cadence-source-audit.md#item-104) | All 64 single-source permission pairs and eight revocation routes passed within 109 reader and policy tests. | Verify each live opt-in. Nearby text, filename and code readers remain unavailable. |
+| [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) | [Context permissions](cadence-source-audit.md#item-104) | Product | [Verified](cadence-verification.md#item-104) | [Separate source checks](cadence-local-followup.md#one-time-textedit-source-checks) passed the 64 permission combinations and eight revocation paths. Live TextEdit previews matched the requested ranges, filename, identifiers and app, then refused changed and revoked sources. Document identity, image and OCR have separate proofs. | — |
 | [105](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-105) | [Separate data boundaries](cadence-source-audit.md#item-105) | Product | [Verified](cadence-verification.md#item-105) | One pinned 960 × 272 window and local OCR passed. Storage, grants and four outbound request bodies were checked separately. | — |
 | [106](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-106) | [Session and saved memory controls](cadence-source-audit.md#item-106) | Product | [Verified](cadence-verification.md#item-106) | Session and durable scope, inspection, corrections, expiry, deletion, withdrawal and dispatch and delivery checks passed. | — |
 | [107](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-107) | [Writing preference precedence](cadence-source-audit.md#item-107) | Product | [Verified](cadence-verification.md#item-107) | Eight requests checked profile, app, global, spoken and project precedence, notice, removal and Undo. | — |

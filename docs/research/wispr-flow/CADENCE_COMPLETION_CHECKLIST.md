@@ -14,13 +14,13 @@ The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open a
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**216 of 254 checked. 38 remain open.** Of the original 169, 131 now have direct evidence for the stated criterion.
+**217 of 254 checked. 37 remain open.** Of the original 169, 132 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 9 | 0 | **16** |
+| Product behavior | 7 | 8 | 0 | **15** |
 | Evidence, review and release | 0 | 15 | 7 | **22** |
-| **Total** | 7 | 24 | 7 | **38** |
+| **Total** | 7 | 23 | 7 | **37** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -641,7 +641,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-101"></a>**[101 · Verified](../../cadence-verification.md#item-101)** · product — Compare no hints, dictionary alone and permitted field-specific hints. Measure exact spellings, unrelated suggestions, bytes captured and latency.
 - [x] <a name="task-102"></a>**[102 · Verified](../../cadence-verification.md#item-102)** · product — Validate global and app-specific vocabulary, corrections from History, explicit selection capture and undo. No unwanted learning across apps.
 - [x] <a name="task-103"></a>**[103 · Verified](../../cadence-verification.md#item-103)** · product — Verify turning off spoken shortcuts affects both Dictation and Compose. Keep shortcut templates out of previews until intentionally expanded.
-- [ ] <a name="task-104"></a>**[104 · Partially implemented](../../cadence-source-audit.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
+- [x] <a name="task-104"></a>**[104 · Verified](../../cadence-verification.md#item-104)** · product — Check permissions independently for app metadata, selection, neighboring text, document identity, filenames, code identifiers, screenshots and text extracted from images. Collect only what the user enabled.
 - [x] <a name="task-105"></a>**[105 · Verified](../../cadence-verification.md#item-105)** · product — Verify capture, extraction, storage and network transfer independently. An empty screenshot field is not evidence of transmission.
 - [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.
 - [x] <a name="task-106"></a>**[106 · Verified](../../cadence-verification.md#item-106)** · product — Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
