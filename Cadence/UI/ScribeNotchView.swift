@@ -1219,42 +1219,44 @@ struct ScribeNotchView: View {
             ScribeScribingStatusView(isSlow: model.statusText == "Still composing")
         } else {
             HStack(spacing: 7) {
-                if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                } else if case let .memoryNotice(notice) = model.presentation.content {
-                    Image(systemName: notice.isPausedDraft ? "pause.circle" : "checkmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                } else if case .persistentMemoryProposal = model.presentation.content {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                } else if case .persistentMemoryForgetProposal = model.presentation.content {
-                    Image(systemName: "questionmark.circle")
-                        .font(.system(size: 10, weight: .semibold))
-                        .foregroundStyle(FlowTheme.textPrimary)
-                } else if model.reviewNotice != nil {
-                    Image(systemName: "exclamationmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                } else if case .failure = model.presentation.content {
-                    Image(systemName: "exclamationmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                } else if case .insertionRecovery = model.presentation.content {
-                    Image(systemName: "exclamationmark")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                } else {
-                    HUDSpinnerView()
-                }
+                phaseIcon.accessibilityHidden(true)
                 Text(model.statusText)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
             }
         }
+    }
+
+    // The adjacent text already describes the phase. An exposed checkmark
+    // otherwise sounds like a selection, and some symbols speak their names.
+    @ViewBuilder
+    private var phaseIcon: some View {
+        if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
+            Image(systemName: "checkmark")
+                .font(.system(size: 10, weight: .bold))
+                .foregroundStyle(FlowTheme.textPrimary)
+        } else {
+            switch model.presentation.content {
+            case let .memoryNotice(notice):
+                Image(systemName: notice.isPausedDraft ? "pause.circle" : "checkmark")
+                    .font(.system(size: 10, weight: .bold))
+                    .foregroundStyle(FlowTheme.textPrimary)
+            case .persistentMemoryProposal, .persistentMemoryForgetProposal:
+                Image(systemName: "questionmark.circle")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(FlowTheme.textPrimary)
+            case .failure, .insertionRecovery:
+                phaseWarning
+            default:
+                if model.reviewNotice != nil { phaseWarning } else { HUDSpinnerView() }
+            }
+        }
+    }
+
+    private var phaseWarning: some View {
+        Image(systemName: "exclamationmark")
+            .font(.system(size: 10, weight: .bold))
+            .foregroundStyle(FlowTheme.textSecondary)
     }
 
     private var textViewport: some View {

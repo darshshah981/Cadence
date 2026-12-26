@@ -1408,6 +1408,9 @@ private struct StenoSpeechHistoryContent: View {
             .opacity(selected == nil ? 1 : 0)
             .disabled(selected != nil)
             .allowsHitTesting(selected == nil)
+            // Apply visibility to the list as a whole. Propagating “visible”
+            // to each child also exposes the decorative search symbol.
+            .accessibilityElement(children: .contain)
             .accessibilityHidden(selected != nil)
             .overlay {
                 if let selected {
@@ -1605,7 +1608,9 @@ private struct StenoSpeechHistoryContent: View {
     private var searchControls: some View {
         HStack(spacing: 12) {
             HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(FlowTheme.textSecondary)
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .accessibilityHidden(true)
                 TextField("Search transcripts and drafts", text: $query)
                     .textFieldStyle(.plain)
                     .accessibilityLabel("Search dictation history")

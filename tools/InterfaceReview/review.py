@@ -41,9 +41,6 @@ def checked_frames(directory):
         require(re.fullmatch(r"(light|dark|large)-[a-z0-9-]+\.png", name), "Invalid file name")
         file = directory / name
         require(not file.is_symlink() and digest(file) == r["sha256"], "Changed pixels")
-        if name.endswith("-bottom.png"):
-            require(r["scrollExtent"] > 0 and min(abs(r["scrollOffset"] - bound)
-                    for bound in (0, r["scrollExtent"])) <= 2, "Incomplete scroll")
     # Different reading sizes can require a different number of pages. Bind
     # each column to its own top frame and require every intermediate offset.
     tops = {row["name"][:-8]: row for row in data if row["name"].endswith("-top.png")}
@@ -51,13 +48,36 @@ def checked_frames(directory):
     for key, row in tops.items():
         steps = row["scrollSteps"]
         require(type(steps) is int and 0 <= steps <= 64, "Invalid scroll count")
-        required[key + "-top.png"] = steps
-        if steps:
-            required[key + "-bottom.png"] = steps
-            for step in range(1, steps):
-                required[f"{key}-middle-{step}.png"] = steps
-    require({r["name"]: r["scrollSteps"] for r in data} == required, "Missing or extra scroll frame")
+        extent = row["scrollExtent"]
+        require(type(extent) is int and extent >= 0 and (extent > 1) == (steps > 0), "Invalid scroll extent")
+        for step in range(steps + 1):
+            suffix = "top" if step == 0 else ("bottom" if step == steps else f"middle-{step}")
+            required[f"{key}-{suffix}.png"] = (steps, extent, step * extent / max(1, steps))
+    require({r["name"] for r in data} == set(required), "Missing or extra scroll frame")
+    for row in data:
+        steps, extent, target = required[row["name"]]
+        offset = row["scrollOffset"]
+        require(type(offset) is int and type(row["scrollSteps"]) is int and type(row["scrollExtent"]) is int
+                and (row["scrollSteps"], row["scrollExtent"]) == (steps, extent)
+                and (target == 0 or offset > 0) and abs(offset - target) <= 2, "Incomplete scroll")
     return data
+
+
+def check_accessibility(data):
+    overlays = {prefix + state + "-356" for prefix in ("notch", "notch-floating") for state in
+                ("", "-versions", "-size", "-edit", "-copy-only", "-partial", "-save", "-replace",
+                 "-forget", "-forget-all", "-paused", "-retry")}
+    views = overlays | {"bar-209", "meeting-empty-759", "meeting-sidebar-empty-220", "meeting-sidebar-260",
+                        "meeting-sidebar-recovery-220", "meeting-sidebar-message-220", "history-980", "history-detail-980"}
+    expected = {f"{appearance}-{view}-top.png" for appearance in ("light", "dark", "large") for view in views}
+    checked = set()
+    for row in data:
+        if "accessibilityElementsChecked" in row:
+            count = row["accessibilityElementsChecked"]
+            require(type(count) is int and 1 < count < 2000, "Invalid local hierarchy")
+            checked.add(row["name"])
+    require(checked == expected, "Incomplete local accessibility coverage")
+    return len(checked)
 
 
 def gallery(data, output):
@@ -155,7 +175,7 @@ def run(derived, output):
                 require(checked_frames(output / phase) == data[phase], "Copy changed")
     require(before == {p.name: digest(p) for p in sources}, "Inputs changed")
     gallery(data, output)
-    result = {"inputs": before, "groups": {key: {
+    result = {"inputs": before, "accessibilityChecks": check_accessibility(data["full"]), "groups": {key: {
         "count": len(rows), "manifest": digest(output / key / "manifest.json"),
         "bottoms": sum(r["name"].endswith("-bottom.png") for r in rows),
         "views": sum(r["name"].endswith("-top.png") for r in rows)}

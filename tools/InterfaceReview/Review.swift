@@ -8,7 +8,7 @@ import SwiftUI
 /// or posts input. Scroll only the private NSScrollView instances below.
 @main @MainActor
 private enum InterfaceReview {
-    enum Failure: Error { case isolation, bitmap, navigation, missingScroll }
+    enum Failure: Error { case isolation, bitmap, navigation, missingScroll, accessibility }
     struct Frame: Encodable {
         let name: String
         let width: Int
@@ -17,6 +17,7 @@ private enum InterfaceReview {
         let scrollOffset: Int
         let scrollSteps: Int
         let sha256: String
+        let accessibilityElementsChecked: Int?
     }
 
     static var frames: [Frame] = []
@@ -219,6 +220,15 @@ private enum InterfaceReview {
                 ("-partial", .init(content: .insertionRecovery(
                     message: "Check the editor before continuing. Some words may already be there.", result: result
                 ), pill: .failed)),
+                ("-save", .init(content: .persistentMemoryProposal(.init(
+                    requestID: request, proposalID: UUID(), fact: paragraph
+                )), pill: .scribed)),
+                ("-replace", .init(content: .persistentMemoryProposal(.init(
+                    requestID: request, proposalID: UUID(), fact: paragraph, replacingFact: "Original project schedule."
+                )), pill: .scribed)),
+                ("-forget-all", .init(content: .persistentMemoryForgetProposal(.init(
+                    requestID: request, proposalID: UUID(), factCount: 2
+                )), pill: .scribed)),
                 ("-forget", .init(content: .persistentMemoryForgetProposal(.init(
                     requestID: request, proposalID: UUID(), factCount: 2, selectedFact: paragraph
                 )), pill: .scribed)),
@@ -261,7 +271,8 @@ private enum InterfaceReview {
                     let size = ScribeNotchMotion.canvasSize
                     let name = (hardware ? "notch" : "notch-floating") + suffix
                     try await capture(name, Int(size.width), Int(size.height),
-                                      ScribeNotchView(model: model).environment(\.colorScheme, .dark))
+                                      ScribeNotchView(model: model).environment(\.colorScheme, .dark),
+                                      heading: suffix == "-edit" ? "Local edit" : model.statusText)
                 }
             }
             let hud = HUDViewModel()
@@ -305,9 +316,74 @@ private enum InterfaceReview {
             }
         }
 
-        @MainActor func capture<V: View>(_ name: String, _ width: Int, _ height: Int, _ content: V) async throws {
+        // Query only the local, generated view. SwiftUI children implement
+        // AppKit's public selectors without always declaring the full protocol.
+        // Never request the value of an editable field or follow another window.
+        @MainActor func checkAccessibility(_ host: NSView, name: String, heading: String?) throws -> Int? {
+            let calendar = name.hasPrefix("meeting-sidebar")
+            guard heading != nil || calendar || ["meeting-empty", "bar", "history", "history-detail"].contains(name) else { return nil }
+            var seen = Set<ObjectIdentifier>()
+            var elements = [AnyObject]()
+            func visit(_ node: AnyObject) throws {
+                guard seen.insert(ObjectIdentifier(node)).inserted else { return }
+                guard seen.count < 2_000 else { throw Failure.accessibility }
+                elements.append(node)
+                for child in node.accessibilityChildren?() ?? [] { try visit(child as AnyObject) }
+            }
+            try visit(host)
+            func require(_ condition: Bool, line: Int = #line) throws {
+                guard condition else {
+                    print("Accessibility mismatch", label, name, "line", line)
+                    throw Failure.accessibility
+                }
+            }
+            func named(_ identifier: String, _ spoken: String? = nil) -> Bool {
+                let matches = elements.filter { $0.accessibilityIdentifier?() == identifier }
+                guard matches.count == 1, let node = matches.first,
+                      let text = node.accessibilityLabel?() ?? node.accessibilityTitle?(), !text.isEmpty else { return false }
+                return spoken == nil || spoken == text
+            }
+            // All standalone images on these fixtures are decorative. Checks
+            // on actual controls prevent an empty hierarchy from passing.
+            try require(!elements.contains { $0.accessibilityRole?() == .image })
+            if let heading {
+                let matches = elements.filter { node in
+                    guard node.accessibilityRole?() == .staticText else { return false }
+                    let value: (() -> Any?)? = node.accessibilityValue
+                    return value?() as? String == heading || node.accessibilityLabel?() == heading
+                }
+                try require(matches.count == 1)
+                if name.contains("-forget") {
+                    try require(named("scribe-notch-memory-forget-cancel", "Keep facts"))
+                    try require(named("scribe-notch-memory-forget-confirm", name.hasSuffix("-all") ? "Forget facts" : "Forget fact"))
+                } else if name.hasSuffix("-save") || name.hasSuffix("-replace") {
+                    try require(named("scribe-notch-memory-discard", "Discard") && named("scribe-notch-memory-save"))
+                } else if name.hasSuffix("-partial") {
+                    try require(named("scribe-copy-unsent", "Copy unsent"))
+                } else if name.hasSuffix("-retry") {
+                    try require(named("scribe-notch-retry", "Try again"))
+                }
+            } else if calendar {
+                try require(named("meeting-notes-calendar-card"))
+                try require(named(name.hasSuffix("-empty") ? "calendar-sign-in-button" : "calendar-refresh-button"))
+            } else if name == "meeting-empty" {
+                try require(named("empty-meeting-new-note-button", "New meeting note"))
+            } else if name == "history" {
+                try require(elements.contains { $0.accessibilityRole?() == .textField })
+            } else if name == "history-detail" {
+                try require(named("dictation-history-back", "Back to dictation history"))
+                try require(!elements.contains { $0.accessibilityRole?() == .textField })
+            } else {
+                try require(named("cadence-floating-bar", "Recording meeting · Microphone and system audio"))
+            }
+            return elements.count
+        }
+
+        @MainActor func capture<V: View>(_ name: String, _ width: Int, _ height: Int,
+                                         _ content: V, heading: String? = nil) async throws {
             let key = "\(label)-\(name)-\(width)"
             let view = content
+                .environment(\.accessibilityEnabled, true)
                 .environment(\.colorScheme, dark ? .dark : .light)
                 .environment(\.dynamicTypeSize, large ? .accessibility2 : .large)
                 .environment(\.cadenceAccessibility, .init(reduceMotion: large, reduceTransparency: large,
@@ -334,6 +410,7 @@ private enum InterfaceReview {
                 else { throw Failure.isolation }
             }
             try await settle()
+            let exposed = try checkAccessibility(host, name: name, heading: heading)
             func scrolls(_ view: NSView) -> [NSScrollView] {
                 if let scroll = view as? NSScrollView { return [scroll] }
                 return view.subviews.flatMap(scrolls)
@@ -352,20 +429,50 @@ private enum InterfaceReview {
             } else {
                 scroll = candidates.max { extent($0) < extent($1) }
             }
+            // Lazy stacks and NSOutlineView can revise estimated row heights
+            // in either direction. Visit the rows before measuring. Never
+            // accept a stale offset as proof of reaching the real bottom.
+            if ["history", "meeting-sidebar", "meeting-sidebar-recovery"].contains(name) {
+                guard let scroll, let document = scroll.documentView else { throw Failure.missingScroll }
+                let stride = max(1, scroll.contentView.bounds.height * 0.82)
+                var settledRange = false
+                for _ in 0..<4 {
+                    let prior = extent(scroll)
+                    let count = max(1, Int(ceil(prior / stride)))
+                    guard count <= 64 else { throw Failure.missingScroll }
+                    var changed = false
+                    for index in Array(1...count) + [0] {
+                        let distance = extent(scroll)
+                        let offset = distance * CGFloat(index) / CGFloat(count)
+                        let y = document.isFlipped ? offset : distance - offset
+                        scroll.contentView.scroll(to: .init(x: 0, y: y))
+                        scroll.reflectScrolledClipView(scroll.contentView)
+                        try await settle()
+                        if abs(extent(scroll) - prior) > 1.5 { changed = true }
+                    }
+                    if !changed { settledRange = true; break }
+                }
+                guard settledRange else { throw Failure.missingScroll }
+            }
             let distance = scroll.map(extent) ?? 0
             let stride = max(1, (scroll?.contentView.bounds.height ?? 0) * 0.82)
             let steps = distance > 1 ? Int(ceil(distance / stride)) : 0
             guard steps <= 64 else { throw Failure.missingScroll }
             func save(_ suffix: String) throws {
+                let y = scroll?.contentView.bounds.minY ?? 0
+                let fromTop = scroll?.documentView?.isFlipped == false ? distance - y : y
+                guard abs((scroll.map(extent) ?? 0) - distance) <= 1.5,
+                      suffix != "top" || abs(fromTop) <= 1.5 else { throw Failure.missingScroll }
                 guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw Failure.bitmap }
                 host.cacheDisplay(in: host.bounds, to: bitmap)
                 guard let png = bitmap.representation(using: .png, properties: [:]) else { throw Failure.bitmap }
                 let filename = key + "-" + suffix + ".png"
                 try png.write(to: root.appendingPathComponent("frames/" + filename), options: .withoutOverwriting)
                 frames.append(Frame(name: filename, width: width, height: height, scrollExtent: Int(distance.rounded()),
-                                     scrollOffset: Int((scroll?.contentView.bounds.minY ?? 0).rounded()),
+                                     scrollOffset: Int(fromTop.rounded()),
                                      scrollSteps: steps,
-                                     sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()))
+                                     sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined(),
+                                     accessibilityElementsChecked: suffix == "top" ? exposed : nil))
             }
             try save("top")
             print(key, "scroll", Int(distance))

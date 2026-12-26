@@ -18,3 +18,13 @@ The Compose views include the floating and attached overlays with undo and redo,
 A column with larger text may have more pages. Every top, intermediate and bottom frame declares the total number of steps for its own view. The gallery rejects missing or extra steps, a missing appearance, changed images and changed inputs. Shorter columns mark where they end. The renderer requires overlapping positions and stops above 64 scroll steps. Preserve a frozen build while the gallery is rendering.
 
 The full gallery also exercises all four remote provider setup choices at the 520 × 480 point minimum. Each appearance includes the first and last reachable disclosure text and a failed validation with an empty key. Model selection, connection and practice closures are inert. The Advanced example uses a reserved domain. No request is sent and the fixture never owns a credential.
+
+## Accessibility of local views
+
+The renderer requests SwiftUI accessibility inside the synthetic views. It uses the public AppKit child, role, identifier and label methods on its own hosting view. It compares only static text values to the visible phase heading. It never requests an editable value, changes a system preference, starts VoiceOver or inspects another process.
+
+The full run requires 32 hierarchies per appearance. These cover 12 states each for attached and floating Compose, the recording indicator, dictation history list and detail, the empty meeting view and four calendar sidebars. The checks reject decorative images exposed as separate items and require the corresponding status, action or field. They include the Keep and Forget controls for a single fact and for the whole document. A missing hierarchy fails the run. A top frame records the number of local elements visited. The receipt gives the number of checked hierarchies.
+
+These observations cannot establish traversal order, focus, speech, live announcements or the complete assistive-technology tree of a visible application. In particular, an offscreen scroll view can expose only some of its descendants. Use the separate signed keyboard and VoiceOver checks for those requirements.
+
+History and the meeting lists can initially report an estimated height. Before scoring these lists the runner traverses the rows, returns to the top and requires a stable pass. The capture checks the live extent throughout. The manifest records distance from the top and validates the expected position of every frame. A scroll offset of zero cannot certify a nonempty bottom. Earlier galleries retained the initial estimate and can stop short of the last row.

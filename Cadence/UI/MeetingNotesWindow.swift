@@ -112,7 +112,8 @@ struct MeetingNotesView: View {
             .accessibilityIdentifier("meeting-notes-calendar-card")
 
             List(displayedNotes, selection: meetingSelectionBinding) { note in
-                MeetingNoteRow(note: note, captureSession: appModel.meetingCaptureSession)
+                MeetingNoteRow(note: note, captureSession: appModel.meetingCaptureSession,
+                               isSelected: note.id == appModel.selectedMeetingNoteID)
                     .tag(note.id)
             }
             .listStyle(.sidebar)
@@ -272,6 +273,7 @@ private struct EmptyMeetingSelectionView: View {
             Image(systemName: "doc.text.magnifyingglass")
                 .font(.system(size: 28, weight: .regular))
                 .foregroundStyle(FlowTheme.textTertiary)
+                .accessibilityHidden(true)
 
             VStack(spacing: 6) {
                 Text("No meeting selected")
@@ -456,6 +458,7 @@ private struct GoogleCalendarConnectionCard: View {
             HStack(alignment: .top, spacing: 8) {
                 Image(systemName: state.isConnected ? "calendar.badge.checkmark" : "calendar.badge.exclamationmark")
                     .foregroundStyle(state.isConnected ? FlowTheme.success : FlowTheme.textTertiary)
+                    .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
                     Text(stateTitle)
@@ -568,8 +571,20 @@ private struct GoogleCalendarConnectionCard: View {
 }
 
 private struct MeetingNoteRow: View {
+    @Environment(\.controlActiveState) private var controlState
     let note: MeetingNote
     let captureSession: MeetingCaptureSessionSummary?
+    let isSelected: Bool
+
+    // In an inactive sidebar the default title can be fainter than the
+    // timestamp. Preserve the system's foreground on a live selection.
+    private var nativeSelection: Bool { isSelected && controlState != .inactive }
+
+    private var detailColor: Color {
+        if isCaptureTarget { return rowTint }
+        if nativeSelection { return .secondary }
+        return isSelected ? FlowTheme.textPrimary : FlowTheme.textSecondary
+    }
 
     private var isCaptureTarget: Bool {
         captureSession?.isTargeting(noteID: note.id) == true
@@ -583,14 +598,19 @@ private struct MeetingNoteRow: View {
                 .frame(width: 16)
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(note.displayTitle)
+                let title = Text(note.displayTitle)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(2)
                     .help(note.displayTitle)
+                if nativeSelection {
+                    title
+                } else {
+                    title.foregroundStyle(FlowTheme.textPrimary)
+                }
 
                 Text(rowDetail)
                     .font(.system(size: 11))
-                    .foregroundStyle(isCaptureTarget ? rowTint : .secondary)
+                    .foregroundStyle(detailColor)
                     .lineLimit(1)
             }
         }
