@@ -1,0 +1,425 @@
+{
+  "flush": {
+    "count": 20,
+    "laterThan16_667ms": 5,
+    "maximumToDisplayMs": 24.769,
+    "medianAssignmentMicroseconds": 86.729,
+    "medianToDisplayMs": 13.283
+  },
+  "inputs": {
+    "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+    "Cadence Debug.debug.dylib": "295db74bb364ee64e91c11fd37cf00558ad6482b125ebd522f36c13633f0927b",
+    "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+    "Display.swift": "e600f23af6e02d59dffe83191795705dd5e9f87b98a2223df6b38735caf05894",
+    "architecture": "arm64",
+    "macOS": "26.6.2"
+  },
+  "observations": [
+    {
+      "assigned": 2621947.4015065003,
+      "delta": 128,
+      "index": 0,
+      "observed": 2621947.423950125,
+      "refresh": 20,
+      "start": 2621947.40140075,
+      "submitted": 2621947.4015065418
+    },
+    {
+      "assigned": 2621947.866136875,
+      "delta": 128,
+      "index": 1,
+      "observed": 2621947.8887032084,
+      "refresh": 21,
+      "start": 2621947.8660588334,
+      "submitted": 2621947.8663258753
+    },
+    {
+      "assigned": 2621948.337494375,
+      "delta": 128,
+      "index": 2,
+      "observed": 2621948.3543442916,
+      "refresh": 22,
+      "start": 2621948.3374016667,
+      "submitted": 2621948.337494375
+    },
+    {
+      "assigned": 2621948.8196655,
+      "delta": 128,
+      "index": 3,
+      "observed": 2621948.827137,
+      "refresh": 22,
+      "start": 2621948.81962,
+      "submitted": 2621948.8197718337
+    },
+    {
+      "assigned": 2621949.3244137918,
+      "delta": 128,
+      "index": 4,
+      "observed": 2621949.34772025,
+      "refresh": 23,
+      "start": 2621949.32436975,
+      "submitted": 2621949.3244138337
+    },
+    {
+      "assigned": 2621949.8281477084,
+      "delta": 128,
+      "index": 5,
+      "observed": 2621949.8383538336,
+      "refresh": 21,
+      "start": 2621949.828071,
+      "submitted": 2621949.8283
+    },
+    {
+      "assigned": 2621950.325012792,
+      "delta": 128,
+      "index": 6,
+      "observed": 2621950.352242042,
+      "refresh": 20,
+      "start": 2621950.324934375,
+      "submitted": 2621950.3250128333
+    },
+    {
+      "assigned": 2621950.803934542,
+      "delta": 128,
+      "index": 7,
+      "observed": 2621950.816060375,
+      "refresh": 22,
+      "start": 2621950.8039202504,
+      "submitted": 2621950.8039687085
+    },
+    {
+      "assigned": 2621951.299297625,
+      "delta": 128,
+      "index": 8,
+      "observed": 2621951.3158328333,
+      "refresh": 23,
+      "start": 2621951.2991991667,
+      "submitted": 2621951.299297625
+    },
+    {
+      "assigned": 2621951.8013145,
+      "delta": 128,
+      "index": 9,
+      "observed": 2621951.8165788334,
+      "refresh": 19,
+      "start": 2621951.8013013336,
+      "submitted": 2621951.8013382503
+    },
+    {
+      "assigned": 2621952.2733075833,
+      "delta": 128,
+      "index": 10,
+      "observed": 2621952.294154917,
+      "refresh": 21,
+      "start": 2621952.2732425835,
+      "submitted": 2621952.2733075833
+    },
+    {
+      "assigned": 2621952.755278,
+      "delta": 128,
+      "index": 11,
+      "observed": 2621952.767315167,
+      "refresh": 22,
+      "start": 2621952.755185917,
+      "submitted": 2621952.75542825
+    },
+    {
+      "assigned": 2621953.23359875,
+      "delta": 128,
+      "index": 12,
+      "observed": 2621953.2564057917,
+      "refresh": 22,
+      "start": 2621953.2334405,
+      "submitted": 2621953.233598792
+    },
+    {
+      "assigned": 2621953.7350894585,
+      "delta": 128,
+      "index": 13,
+      "observed": 2621953.748833417,
+      "refresh": 23,
+      "start": 2621953.7349950834,
+      "submitted": 2621953.7354233754
+    },
+    {
+      "assigned": 2621954.2301534167,
+      "delta": 128,
+      "index": 14,
+      "observed": 2621954.248464292,
+      "refresh": 21,
+      "start": 2621954.230086417,
+      "submitted": 2621954.2301534167
+    },
+    {
+      "assigned": 2621954.7164402087,
+      "delta": 128,
+      "index": 15,
+      "observed": 2621954.7411322086,
+      "refresh": 22,
+      "start": 2621954.716363167,
+      "submitted": 2621954.7168598752
+    },
+    {
+      "assigned": 2621955.203923042,
+      "delta": 128,
+      "index": 16,
+      "observed": 2621955.2205059584,
+      "refresh": 22,
+      "start": 2621955.2038608333,
+      "submitted": 2621955.203923042
+    },
+    {
+      "assigned": 2621955.715786417,
+      "delta": 128,
+      "index": 17,
+      "observed": 2621955.7326294584,
+      "refresh": 23,
+      "start": 2621955.7156865,
+      "submitted": 2621955.716736917
+    },
+    {
+      "assigned": 2621956.1918751253,
+      "delta": 128,
+      "index": 18,
+      "observed": 2621956.206815625,
+      "refresh": 20,
+      "start": 2621956.1918028337,
+      "submitted": 2621956.1918751253
+    },
+    {
+      "assigned": 2621956.6782311667,
+      "delta": 128,
+      "index": 19,
+      "observed": 2621956.690132625,
+      "refresh": 21,
+      "start": 2621956.678150417,
+      "submitted": 2621956.6783555835
+    },
+    {
+      "assigned": 2621957.1659471253,
+      "delta": 128,
+      "index": 20,
+      "observed": 2621957.1819704585,
+      "refresh": 22,
+      "start": 2621957.1658639167,
+      "submitted": 2621957.1659471253
+    },
+    {
+      "assigned": 2621957.679531,
+      "delta": 128,
+      "index": 21,
+      "observed": 2621957.688698125,
+      "refresh": 23,
+      "start": 2621957.679445375,
+      "submitted": 2621957.679777417
+    },
+    {
+      "assigned": 2621958.177904875,
+      "delta": 128,
+      "index": 22,
+      "observed": 2621958.1966686253,
+      "refresh": 24,
+      "start": 2621958.177858875,
+      "submitted": 2621958.177904875
+    },
+    {
+      "assigned": 2621958.6749949586,
+      "delta": 128,
+      "index": 23,
+      "observed": 2621958.6908698333,
+      "refresh": 22,
+      "start": 2621958.67490275,
+      "submitted": 2621958.67514975
+    },
+    {
+      "assigned": 2621959.1509178337,
+      "delta": 128,
+      "index": 24,
+      "observed": 2621959.172909875,
+      "refresh": 21,
+      "start": 2621959.1508744587,
+      "submitted": 2621959.150917875
+    },
+    {
+      "assigned": 2621959.626897167,
+      "delta": 128,
+      "index": 25,
+      "observed": 2621959.64169875,
+      "refresh": 22,
+      "start": 2621959.6268005837,
+      "submitted": 2621959.6270668753
+    },
+    {
+      "assigned": 2621960.1328582503,
+      "delta": 128,
+      "index": 26,
+      "observed": 2621960.156042125,
+      "refresh": 23,
+      "start": 2621960.1327754585,
+      "submitted": 2621960.1328582503
+    },
+    {
+      "assigned": 2621960.6260160417,
+      "delta": 128,
+      "index": 27,
+      "observed": 2621960.64186675,
+      "refresh": 19,
+      "start": 2621960.625943292,
+      "submitted": 2621960.626162542
+    },
+    {
+      "assigned": 2621961.1129738754,
+      "delta": 128,
+      "index": 28,
+      "observed": 2621961.1332413335,
+      "refresh": 21,
+      "start": 2621961.1128826253,
+      "submitted": 2621961.1129738754
+    },
+    {
+      "assigned": 2621961.6010153336,
+      "delta": 128,
+      "index": 29,
+      "observed": 2621961.612642875,
+      "refresh": 22,
+      "start": 2621961.60067825,
+      "submitted": 2621961.6011742502
+    },
+    {
+      "assigned": 2621962.1149980417,
+      "delta": 128,
+      "index": 30,
+      "observed": 2621962.1317416667,
+      "refresh": 24,
+      "start": 2621962.1149147083,
+      "submitted": 2621962.1149980417
+    },
+    {
+      "assigned": 2621962.6223199167,
+      "delta": 128,
+      "index": 31,
+      "observed": 2621962.6274993336,
+      "refresh": 20,
+      "start": 2621962.6222426253,
+      "submitted": 2621962.6224702084
+    },
+    {
+      "assigned": 2621963.087378042,
+      "delta": 128,
+      "index": 32,
+      "observed": 2621963.105421417,
+      "refresh": 21,
+      "start": 2621963.0872809584,
+      "submitted": 2621963.087378042
+    },
+    {
+      "assigned": 2621963.5749233337,
+      "delta": 128,
+      "index": 33,
+      "observed": 2621963.587560917,
+      "refresh": 22,
+      "start": 2621963.5748324166,
+      "submitted": 2621963.5751878335
+    },
+    {
+      "assigned": 2621964.0510721668,
+      "delta": 128,
+      "index": 34,
+      "observed": 2621964.0737480833,
+      "refresh": 22,
+      "start": 2621964.0509831253,
+      "submitted": 2621964.0510722087
+    },
+    {
+      "assigned": 2621964.5574287083,
+      "delta": 128,
+      "index": 35,
+      "observed": 2621964.576026667,
+      "refresh": 24,
+      "start": 2621964.5573632917,
+      "submitted": 2621964.5576327085
+    },
+    {
+      "assigned": 2621965.0531803337,
+      "delta": 128,
+      "index": 36,
+      "observed": 2621965.0737951254,
+      "refresh": 20,
+      "start": 2621965.053090875,
+      "submitted": 2621965.0531803337
+    },
+    {
+      "assigned": 2621965.541259667,
+      "delta": 128,
+      "index": 37,
+      "observed": 2621965.558358417,
+      "refresh": 22,
+      "start": 2621965.5411718334,
+      "submitted": 2621965.5414210833
+    },
+    {
+      "assigned": 2621966.0242861668,
+      "delta": 128,
+      "index": 38,
+      "observed": 2621966.039673167,
+      "refresh": 22,
+      "start": 2621966.0241874587,
+      "submitted": 2621966.0242862087
+    },
+    {
+      "assigned": 2621966.53697875,
+      "delta": 128,
+      "index": 39,
+      "observed": 2621966.5493735834,
+      "refresh": 23,
+      "start": 2621966.5368767916,
+      "submitted": 2621966.5371560836
+    },
+    {
+      "assigned": 2621967.041281542,
+      "delta": 128,
+      "index": 40,
+      "observed": 2621967.0561267086,
+      "refresh": 21,
+      "start": 2621967.0411925833,
+      "submitted": 2621967.041281542
+    },
+    {
+      "assigned": 2621967.5340847084,
+      "delta": 128,
+      "index": 41,
+      "observed": 2621967.5457290835,
+      "refresh": 20,
+      "start": 2621967.5340353753,
+      "submitted": 2621967.53420775
+    },
+    {
+      "assigned": 2621968.0210873336,
+      "delta": 128,
+      "index": 42,
+      "observed": 2621968.036886375,
+      "refresh": 22,
+      "start": 2621968.021019625,
+      "submitted": 2621968.0210873336
+    },
+    {
+      "assigned": 2621968.4998152503,
+      "delta": 128,
+      "index": 43,
+      "observed": 2621968.5180085837,
+      "refresh": 23,
+      "start": 2621968.4997105836,
+      "submitted": 2621968.4999837084
+    }
+  ],
+  "ordinary": {
+    "count": 20,
+    "laterThan16_667ms": 13,
+    "maximumToDisplayMs": 27.308,
+    "medianAssignmentMicroseconds": 83.0,
+    "medianToDisplayMs": 18.594
+  },
+  "procedure": "Wait for the owned recording pill to settle. Overlay a static white 8 by 4 point layer near the center. Show by changing opacity from zero to one with no implicit action. Alternate ordinary dispatch (even indices) with explicit transaction flush (odd). Require at least 12 extra bright pixels, stable width and opaque area within four pixels in the same window-only capture. Timings are monotonic seconds. Use a nominal two-period threshold of 1000/60 ms. Exclude four priming observations from summaries.",
+  "revision": "a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4",
+  "scope": "Exploratory presentation control on the same 120 Hz panel. Does not measure the production meter, speech or real microphone latency. No audio, user files, input or other windows were captured."
+}

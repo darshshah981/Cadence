@@ -1,0 +1,111 @@
+{
+  "development": {
+    "isolatedView": {
+      "dataSHA256": "673b722f6f42c3b04aeba78b1586ee7214573eacd73229bcdbb95024809a9b1c",
+      "inputs": {
+        "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+        "Cadence Debug.debug.dylib": "f2f3055b70ad66597a93a02ce5002f6ba08d4e4886294560c52ba4ab7e84a7f4",
+        "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+        "Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+        "architecture": "arm64",
+        "macOS": "26.6.2"
+      },
+      "lateOrMissingAcknowledgements": 0,
+      "lateOrMissingWaveforms": 2,
+      "recognizerBacklog": true,
+      "warmPairs": 100
+    },
+    "meterOnlyUpdates": {
+      "dataSHA256": "b1aa34012b3a2191e24d7ce3f04bac65ba41348ac76c49d5c9e974f64badbc5b",
+      "inputs": {
+        "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+        "Cadence Debug.debug.dylib": "7f28a2cec5400c90e556306c402a00597212b473a641eaedb8d3ddc4b49b0a14",
+        "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+        "Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+        "architecture": "arm64",
+        "macOS": "26.6.2"
+      },
+      "lateOrMissingAcknowledgements": 0,
+      "lateOrMissingWaveforms": 2,
+      "recognizerBacklog": true,
+      "warmPairs": 100
+    }
+  },
+  "meetingContrast": {
+    "file": "Cadence/UI/MeetingNotesWindow.swift",
+    "fileSHA256": "500b6fe3368f9a1fc320d6ac3f1c14c4fc5dd4646d0fc281a986df8c2f177240",
+    "reviewedRevision": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+    "unchangedSinceReview": true
+  },
+  "meterVisuals": {
+    "comparedWith": "bf63ff9e",
+    "distinctBars": 16,
+    "failures": 0,
+    "maximumChangeInOpaquePixelCount": 0,
+    "maximumRelativePixelGain": 1.0087,
+    "minimumRelativePixelGain": 0.9973,
+    "profiles": {
+      "appearance": [
+        "dark",
+        "light"
+      ],
+      "mode": [
+        "hold",
+        "tap",
+        "compose"
+      ],
+      "motion": [
+        "reduced",
+        "standard"
+      ],
+      "positions": 5
+    },
+    "quietAndVoicedPairs": 60,
+    "scope": "Offscreen paired comparison. Foreground gain from quiet to voiced must retain at least 92 percent of the earlier gain. Screen timing uses the original independent display probe."
+  },
+  "observedOn": "2026-12-26",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "probes": {
+    "tools/DictationPauseProbe/Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+    "tools/DictationPauseProbe/display.py": "304abe7e53d9d1ab1ae0b8238b1b219068f0e68a617ac06f5c56ae92643ed1e7",
+    "tools/ReferenceComparison/Release.swift": "92dad0feb7e1b521e9efd1f11b9de33e6c95c4cae93276ed08db0bf21ce7160b",
+    "tools/ReferenceComparison/release.py": "8db02690a5fba7877143860fdb808740f408c8234c8e6f23772a0ea2508185f7"
+  },
+  "release": {
+    "build": 723,
+    "deepStrictSignature": true,
+    "distribution": "NOT_RUN",
+    "executableSHA256": "3d5a854fb0fc671f9fb166812df7a049d329ef60b9a9ae2f843f4af9ebfe9ac8",
+    "identityMatchesPriorRelease": true,
+    "notarization": "NOT_RUN",
+    "packagedArchitectures": [
+      "arm64",
+      "x86_64"
+    ]
+  },
+  "revision": "a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4",
+  "signedDebug": {
+    "architecture": "arm64",
+    "background": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 1799,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 11,
+      "totalTestCount": 1810
+    },
+    "dylibSHA256": "295db74bb364ee64e91c11fd37cf00558ad6482b125ebd522f36c13633f0927b",
+    "focused": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 246,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 0,
+      "totalTestCount": 246
+    },
+    "scope": "The focused run overlaps the background suite. Skipped methods were eight optional model checks, one save and reopen check and two foreground integration checks. These are separate from the two timing protocols.",
+    "unitBundleSHA256": "99202693deb1a192e5b6291b13bb6b16ed6ac7102ac11deaad8c63a9dc43523d"
+  }
+}

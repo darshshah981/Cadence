@@ -10,19 +10,19 @@ The [installation and foreground results](../../cadence-local-followup.md#build-
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 
-**Eight of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 14 open product rows from 19 evaluation and release rows. All 1,804 distinct native methods at `bf63ff9e` passed across separate signed runs. The combined foreground attempt missed activation before the keyboard check. Both isolated checks then passed. The [two-display review](../../cadence-local-followup.md#two-display-review) found low contrast on selected meeting rows. The fix is on main at `1e789bfb`. Installed Release 713 predates that change. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
+**Ten of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 14 open product rows from 17 evaluation and release rows. The [timing targets](../../cadence-local-followup.md#measured-recording-and-insertion-latency) passed on the reference 60 Hz display and in TextEdit at `a2485535` with the [meeting contrast fix](../../cadence-local-followup.md#two-display-review) included. The separate [120 Hz run](../../cadence-local-followup.md#built-in-display-at-120-hz) missed the two-period target. Physical input, [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) and the other open requirements retain their own acceptance criteria.
 
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**221 of 254 checked. 33 remain open.** Of the original 169, 136 now have direct evidence for the stated criterion.
+**223 of 254 checked. 31 remain open.** Of the original 169, 138 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 7 | 0 | **14** |
-| Evidence, review and release | 0 | 12 | 7 | **19** |
-| **Total** | 7 | 19 | 7 | **33** |
+| Evidence, review and release | 0 | 10 | 7 | **17** |
+| **Total** | 7 | 17 | 7 | **31** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -696,8 +696,8 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [x] <a name="task-138"></a>**[138 · Verified](../../cadence-verification.md#item-138)** · evidence — Freeze baseline and candidate on the same reference Mac, OS, language, model, build configuration and audio route. Record versions and model sizes.
 - [ ] <a name="task-139"></a>**[139 · Partially implemented](../../cadence-source-audit.md#item-139)** · evidence — Use at least 100 paired warm trials per primary timing path. Report cold starts separately, median, p95, sample count, failures, abstentions and confidence limits.
 - [ ] <a name="task-140"></a>**[140 · Partially implemented](../../cadence-source-audit.md#item-140)** · evidence — Demonstrate accepted trigger to visible acknowledgement at or below 50 ms p95. Report physical key-down delay separately.
-- [ ] <a name="task-141"></a>**[141 · Partially implemented](../../cadence-source-audit.md#item-141)** · evidence — Demonstrate available audio level to displayed response within two frames.
-- [ ] <a name="task-142"></a>**[142 · Partially implemented](../../cadence-source-audit.md#item-142)** · evidence — Demonstrate warm release to independently verified insertion at or below 300 ms p95 for 3–10 seconds of speech. Report longer speech separately.
+- [x] <a name="task-141"></a>**[141 · Verified](../../cadence-verification.md#item-141)** · evidence — Demonstrate available audio level to displayed response within two frames.
+- [x] <a name="task-142"></a>**[142 · Verified](../../cadence-verification.md#item-142)** · evidence — Demonstrate warm release to independently verified insertion at or below 300 ms p95 for 3–10 seconds of speech. Report longer speech separately.
 - [ ] <a name="task-143"></a>**[143 · Not started](../../cadence-source-audit.md#item-143)** · evidence — Halve median time to usable text against current Cadence, including review, correction and recovery.
 - [ ] <a name="task-144"></a>**[144 · Not started](../../cadence-source-audit.md#item-144)** · evidence — Reduce manual corrections per 1,000 words by at least 80% on matched tasks. Include failed and abandoned tasks.
 - [x] <a name="task-145"></a>**[145 · Verified](../../cadence-verification.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.

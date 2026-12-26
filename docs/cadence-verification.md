@@ -4,6 +4,12 @@
 
 [Build 713 is installed](cadence-local-followup.md#build-713-on-the-mac) from `bf63ff9e`. The [running executable and signed test results](evidence/installed-bf63ff9e.json) supersede earlier installation snapshots. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The scope below describes the starting checkpoint.
 
+<a name="item-141"></a>
+**141 · Verified on the reference display.** At `a2485535`, [all 100 normal and 100 backlogged warm pulses](cadence-local-followup.md#measured-recording-and-insertion-latency) reached the external 60 Hz display within two measured refresh periods. The maxima were 1.996 and 1.880 periods. The earlier misses remain visible. The [additional 120 Hz run](cadence-local-followup.md#built-in-display-at-120-hz) met that limit on 54 of 100 loaded pulses. Performance at 120 Hz remains open. The stop point is the first qualifying presented frame, independently of when drawing finished.
+
+<a name="item-142"></a>
+**142 · Verified on the reference editor.** At `a2485535`, [TextEdit readback](cadence-local-followup.md#measured-recording-and-insertion-latency) matched all 303 deliveries. Ordinary and correction p95 were 256.447 and 256.355 ms across 100 warm trials each. The longer clip was separate at 508.759 ms p95. The two short clips lasted 4.108 and 4.484 seconds. The 14.668-second clip was outside the 300 ms requirement.
+
 <a name="item-165"></a>
 **165 · Published on GitHub.** At [`7ebeabf7`](https://github.com/darshshah981/Cadence/tree/7ebeabf7198766795145e002ca95a2ab5b04c4a9), all 16 checked files were retrieved over HTTPS without signing in. Each returned HTTP 200 and matched the bytes in its Git tree. The [receipt](evidence/published-7ebeabf.json) lists every path, size and SHA-256. Open the [four-step walkthrough](cadence-walkthrough.html) from a checkout for synthetic speech, editing, recovery and the recording bar comparison. The [visual check](cadence-local-followup.md#private-demonstration) exercised each screen at four widths. Readers can inspect the [paired measurements](cadence-speech-comparison.md), [reproduction instructions](../tools/ReferenceComparison/README.md), [change summary](cadence-development-evidence.md), [feature matrix](cadence-capabilities.md), [limitations](cadence-candidate-notes.md) and [remaining work](cadence-169-ledger.md). This verifies public documentation. The application distribution decision in item 164 remains separate.
 

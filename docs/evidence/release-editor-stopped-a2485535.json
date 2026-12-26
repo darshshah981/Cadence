@@ -1,0 +1,77 @@
+{
+  "revision": "a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4",
+  "scope": "The desktop guard stopped before measurement at launch. No insertion attempts. None of these startup times or observations entered the completed run. No focus guard was bypassed.",
+  "stops": [
+    {
+      "ndjsonSHA256": "effda6627c638589d4b538ed5f989317d602d31edd4966c3e020cc26cfc61ff3",
+      "plan": {
+        "appSHA256": "295db74bb364ee64e91c11fd37cf00558ad6482b125ebd522f36c13633f0927b",
+        "arm64": true,
+        "clips": {
+          "correction": {
+            "frames": 71738,
+            "sha256": "b31353e6556ad8060f90f8007271fe801dcec15a37ad973152db9b0949475a18"
+          },
+          "long": {
+            "frames": 234683,
+            "sha256": "bdb5dc4eed2942dc8734fd5dc99b936001be018f20c5df491b0e9239742b19ad"
+          },
+          "ordinary": {
+            "frames": 65728,
+            "sha256": "c4085d8396bd8d1dc77d02aea221f0eddb458513fdcc85bb8570fb5f307f4244"
+          }
+        },
+        "measure": true,
+        "orderSHA256": "4692d7d25d11f395b5a4f3084fe57ff5e745551875d0fa42d08eb612ef5d088a",
+        "os": "26.6.2",
+        "seed": 20261226,
+        "sources": {
+          "Release.swift": "92dad0feb7e1b521e9efd1f11b9de33e6c95c4cae93276ed08db0bf21ce7160b",
+          "WindowPressure.swift": "7cede7e58fccc67942318220bfadf5f496a0cb85afed316397af143a5313e018",
+          "Workflow.swift": "8f4e3f9a856aefc79f25f18892743a855fa4c374997e77b27b98dd256574973a",
+          "main.swift": "440742f33259d0f4bed119ec15b62d62014ace39e939c4446bd773a2c5544bfd",
+          "release.py": "8db02690a5fba7877143860fdb808740f408c8234c8e6f23772a0ea2508185f7"
+        },
+        "toolSHA256": "a22e3e9a0495a22aa9398d191eb63ab989e12717fdb52e5e4fae3e1558f70c27"
+      },
+      "records": [
+        {
+          "duration": 1341175500,
+          "kind": "prepare"
+        },
+        {
+          "clip": "ordinary",
+          "duration": 274791250,
+          "exactWords": true,
+          "first": true,
+          "kind": "unscored"
+        },
+        {
+          "clip": "correction",
+          "duration": 220017625,
+          "exactWords": true,
+          "first": false,
+          "kind": "unscored"
+        },
+        {
+          "clip": "long",
+          "duration": 474624250,
+          "exactWords": true,
+          "first": false,
+          "kind": "unscored"
+        },
+        {
+          "duration": 35336382417,
+          "kind": "prime",
+          "observedHandoff": true
+        },
+        {
+          "at": 0,
+          "code": "interaction",
+          "kind": "stopped",
+          "stage": "launchReady"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,120 @@
+{
+  "backingScale": 2,
+  "builtIn": true,
+  "complete": false,
+  "inputs": {
+    "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+    "Cadence Debug.debug.dylib": "909c3f6432d6acbae177b121d47d97856643c564ef4c3251a5ec2bf283eeaf04",
+    "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+    "Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+    "architecture": "arm64",
+    "macOS": "26.6.2"
+  },
+  "maxHz": 120,
+  "observations": [
+    {
+      "acknowledgementMs": 58.475,
+      "levelToDisplayMs": 11.051,
+      "levelToFirstDrawMs": 1.111,
+      "levelToStateMs": 0.328,
+      "periodMs": 8.3333,
+      "trial": 0,
+      "warm": false,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 30.76,
+      "levelToDisplayMs": 17.816,
+      "levelToFirstDrawMs": 5.925,
+      "levelToStateMs": 5.043,
+      "periodMs": 8.3333,
+      "trial": 1,
+      "warm": false,
+      "withinTwoPeriods": false
+    },
+    {
+      "acknowledgementMs": 32.448,
+      "levelToDisplayMs": 8.497,
+      "levelToFirstDrawMs": 0.662,
+      "levelToStateMs": 0.24,
+      "periodMs": 8.3333,
+      "trial": 2,
+      "warm": false,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 30.714,
+      "levelToDisplayMs": 13.545,
+      "levelToFirstDrawMs": 2.911,
+      "levelToStateMs": 0.457,
+      "periodMs": 8.3333,
+      "trial": 3,
+      "warm": true,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 27.574,
+      "levelToDisplayMs": 16.016,
+      "levelToFirstDrawMs": 1.809,
+      "levelToStateMs": 0.495,
+      "periodMs": 8.3333,
+      "trial": 4,
+      "warm": true,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 30.975,
+      "levelToDisplayMs": 7.973,
+      "levelToFirstDrawMs": 0.743,
+      "levelToStateMs": 0.283,
+      "periodMs": 8.3333,
+      "trial": 5,
+      "warm": true,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 32.199,
+      "levelToDisplayMs": 9.384,
+      "levelToFirstDrawMs": 0.865,
+      "levelToStateMs": 0.261,
+      "periodMs": 8.3333,
+      "trial": 6,
+      "warm": true,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 36.504,
+      "levelToDisplayMs": 18.455,
+      "levelToFirstDrawMs": 1.111,
+      "levelToStateMs": 0.369,
+      "periodMs": 8.3333,
+      "trial": 7,
+      "warm": true,
+      "withinTwoPeriods": false
+    },
+    {
+      "acknowledgementMs": 17.13,
+      "levelToDisplayMs": 9.461,
+      "levelToFirstDrawMs": 0.685,
+      "levelToStateMs": 0.225,
+      "periodMs": 8.3333,
+      "trial": 8,
+      "warm": true,
+      "withinTwoPeriods": true
+    },
+    {
+      "acknowledgementMs": 26.439,
+      "levelToDisplayMs": 17.043,
+      "levelToFirstDrawMs": 0.607,
+      "levelToStateMs": 0.215,
+      "periodMs": 8.3333,
+      "trial": 9,
+      "warm": true,
+      "withinTwoPeriods": false
+    }
+  ],
+  "outcome": "STOP isolation",
+  "recognizerBacklog": true,
+  "revision": "daf625ac86930642e5f28a45d0fd09c55877bb1e",
+  "scope": "Partial observation only. The isolation guard stopped this session before the requested count. No pooling with a full run."
+}
