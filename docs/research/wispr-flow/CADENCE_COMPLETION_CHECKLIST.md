@@ -6,7 +6,7 @@
 
 ## Current open work
 
-[Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement.
+[Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 

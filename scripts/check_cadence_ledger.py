@@ -2,7 +2,7 @@
 """Reconcile the numbered Cadence ledger with the checklist and its evidence.
 
 The checklist owns state. Edit the finding and next action in the ledger,
-then run this script with --refresh to update the links and totals. The
+then run this script with --refresh to update both ledger views. The
 default check is read-only. --json emits the reconciled rows for a workbook.
 """
 import argparse
@@ -14,6 +14,7 @@ import re
 DOCS = Path(__file__).resolve().parents[1] / "docs"
 CHECKLIST = "research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md"
 LEDGER = DOCS / "cadence-169-ledger.md"
+VERIFICATION_REPORT = DOCS / "cadence-62-verification.md"
 AUDIT = "cadence-source-audit.md"
 PROOF = "cadence-verification.md"
 STATES = ["Verified", "Implemented but unverified", "Partially implemented", "Not started"]
@@ -144,6 +145,51 @@ def render(rows):
     return "\n".join(result) + "\n"
 
 
+# The request concerns a fixed population. A newly opened item must never
+# silently enter this comparison or displace one of the original 62.
+VERIFICATION_SET = """\
+001 002 003 005 006 007 008 009 011 012 013 014 015 016 018 019
+021 022 023 024 025 026 029 030 031 032 033 059 069 074 078 079
+080 081 084 087 094 097 102 103 105 106 107 109 111 112 113 116
+118 119 120 126 128 129 130 131 132 135 136 159 160 163
+""".split()
+
+
+def render_verification_set(rows):
+    selected = [r for r in rows if r["id"] in VERIFICATION_SET]
+    require(len(selected) == 62 and [r["id"] for r in selected] == VERIFICATION_SET,
+            "Expected the 62 unique numbered items from the 50b2726f checklist")
+    remaining = [r for r in selected if r["status"] != "Verified"]
+    passed = [r for r in selected if r["status"] == "Verified"]
+    result = [
+        "# Cadence verification of the original 62 items", "",
+        f"**{len(passed)} verified · {len(remaining)} open**", "",
+        "These are exactly the items marked implemented but unverified at `50b2726f`. "
+        "The [169-item ledger](cadence-169-ledger.md) includes every other status. "
+        "Open an ID for the full requirement or a verified result for its evidence. "
+        "A signed Debug check covers the stated scenario on the verification build. "
+        "It does not certify an installed app or a release.", "",
+        "The [verification record](cadence-verification.md) describes the build, test inputs, "
+        "failures and reruns. The [product ledger](cadence-product-ledger.md) records the fixes. "
+        "A passing component check can narrow an open item without satisfying its full requirement.",
+    ]
+    for heading, group in [("Remaining checks", remaining), ("Verified requirements", passed)]:
+        result.extend(["", f"## {heading}", ""])
+        if not group:
+            result.append("None.")
+            continue
+        result.extend(["| ID | Item | Result | Evidence or latest observation | Remaining work |",
+                       "| --- | --- | --- | --- | --- |"])
+        for row in group:
+            number = row["id"]
+            link = f"[{number}]({CHECKLIST}#task-{number})"
+            status = row["status"]
+            if status == "Verified":
+                status = f"[Verified]({PROOF}#item-{number})"
+            result.append("| " + " | ".join([link, row["title"], status, row["observation"], row["next"] or "—"]) + " |")
+    return "\n".join(result) + "\n"
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     group = parser.add_mutually_exclusive_group()
@@ -153,10 +199,14 @@ def main():
     text = LEDGER.read_text()
     rows = combine(original_rows(), read_notes(text))
     wanted = render(rows)
+    verification = render_verification_set(rows)
     if args.refresh:
         LEDGER.write_text(wanted)
+        VERIFICATION_REPORT.write_text(verification)
     else:
         require(wanted == text, "Ledger links, order or totals differ. Review changes before --refresh.")
+        require(VERIFICATION_REPORT.is_file() and VERIFICATION_REPORT.read_text() == verification,
+                "The fixed 62-item report is out of date. Review changes before --refresh.")
     if args.json:
         print(json.dumps(rows, ensure_ascii=False))
     else:
