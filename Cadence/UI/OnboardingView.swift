@@ -160,18 +160,12 @@ struct OnboardingView: View {
             }
         case .dictation:
             SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
-            shortcutCard(
-                title: "Press to dictate",
-                shortcut: appModel.holdToTalkBinding.shortcut.symbolDisplayName,
-                detail: "Hold Fn, speak, then release to insert. Double-press Fn to lock recording on; press it again to finish."
-            )
+            ForEach(Array(dictationShortcuts.enumerated()), id: \.offset) { _, shortcut in
+                shortcutCard(shortcut)
+            }
         case .scribe:
             VStack(alignment: .leading, spacing: 12) {
-                shortcutCard(
-                    title: "Open Compose",
-                    shortcut: appModel.scribeBinding.shortcut.symbolDisplayName,
-                    detail: "Dictate what you want to write, then review the polished result before you insert it."
-                )
+                shortcutCard(.compose(appModel.scribeBinding))
                 Text(appModel.scribeProviderStatus)
                     .font(.system(size: 11, weight: .medium))
                     .foregroundStyle(FlowTheme.textTertiary)
@@ -184,8 +178,9 @@ struct OnboardingView: View {
         case .personalization:
             featureRows(personalizationFeatures)
         case .ready:
-            featureRows(readyFeatures)
             SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
+                .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+            featureRows(readyFeatures)
         }
     }
 
@@ -245,6 +240,10 @@ struct OnboardingView: View {
         return features
     }
 
+    private var dictationShortcuts: [OnboardingShortcut] {
+        OnboardingShortcut.dictation(hold: appModel.holdToTalkBinding, toggle: appModel.tapToStartStopBinding)
+    }
+
     private var readyFeatures: [(CadenceFeatureIcon, String, String)] {
         var features = [
             (
@@ -260,15 +259,15 @@ struct OnboardingView: View {
             ),
             (
                 .system(CadenceIconography.dictation),
-                "Dictation shortcut",
-                appModel.holdToTalkBinding.shortcut.symbolDisplayName
+                "Dictation shortcuts",
+                dictationShortcuts.map { $0.title + " · " + $0.spokenKeys }.joined(separator: "\n")
             )
         ]
         if appModel.featureFlags.scribeEnabled {
             features.append((
                 .compose,
                 "Compose shortcut",
-                appModel.scribeBinding.shortcut.symbolDisplayName
+                OnboardingShortcut.compose(appModel.scribeBinding).spokenKeys
             ))
         }
         return features
@@ -334,18 +333,20 @@ struct OnboardingView: View {
         }
     }
 
-    private func shortcutCard(title: String, shortcut: String, detail: String) -> some View {
+    private func shortcutCard(_ shortcut: OnboardingShortcut) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(shortcut.title).font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text(shortcut)
+                Text(shortcut.keys)
+                    .accessibilityLabel(shortcut.spokenKeys)
                     .font(.system(size: 13, weight: .medium, design: .rounded))
                     .padding(.horizontal, 10)
                     .padding(.vertical, 6)
                     .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
             }
-            Text(detail).font(.system(size: 11)).foregroundStyle(FlowTheme.textSecondary)
+            Text(shortcut.directions).font(.system(size: 12)).foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
         .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))

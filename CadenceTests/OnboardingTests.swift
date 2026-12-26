@@ -73,3 +73,28 @@ private final class ThrowingAudioCaptureService: AudioCaptureServing {
         )
     }
 }
+
+extension OnboardingTests {
+    func testGuideRespectsDisabledAndReboundShortcutsAndUsesSpokenNames() {
+        var hold = HotkeyBinding.defaultHoldToTalk
+        var toggle = HotkeyBinding.defaultTapToStartStop
+        let both = OnboardingShortcut.dictation(hold: hold, toggle: toggle)
+        XCTAssertEqual(both.map(\.keys), [hold.shortcut.symbolDisplayName, toggle.shortcut.symbolDisplayName])
+        XCTAssertEqual(both.map(\.spokenKeys), [hold.shortcut.displayName, toggle.shortcut.displayName])
+        XCTAssertTrue(both[0].directions.contains("twice"))
+        hold.shortcut = toggle.shortcut
+        toggle.isEnabled = false
+        let custom = OnboardingShortcut.dictation(hold: hold, toggle: toggle)
+        XCTAssertEqual(custom.map(\.keys), [hold.shortcut.symbolDisplayName])
+        XCTAssertFalse(custom[0].directions.contains("twice"))
+        XCTAssertFalse(custom[0].directions.contains("Fn"))
+        hold.isEnabled = false
+        XCTAssertEqual(OnboardingShortcut.dictation(hold: hold, toggle: toggle).map(\.keys), ["Off"])
+        toggle.isEnabled = true
+        XCTAssertEqual(OnboardingShortcut.dictation(hold: hold, toggle: toggle).map(\.title), ["Toggle recording"])
+        var compose = HotkeyBinding.defaultScribe
+        XCTAssertEqual(OnboardingShortcut.compose(compose).spokenKeys, compose.shortcut.displayName)
+        compose.isEnabled = false
+        XCTAssertEqual(OnboardingShortcut.compose(compose).keys, "Off")
+    }
+}

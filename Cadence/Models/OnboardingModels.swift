@@ -43,3 +43,48 @@ struct OnboardingProgress: Codable, Equatable, Sendable {
         return OnboardingStep.allCases[boundedIndex]
     }
 }
+
+/// Guide the user through the bindings they actually have, including a
+/// toggled-only configuration or a previously disabled Compose shortcut.
+struct OnboardingShortcut: Equatable {
+    let title: String
+    let keys: String
+    let spokenKeys: String
+    let directions: String
+
+    private static func enabled(_ binding: HotkeyBinding) -> Bool {
+        binding.isEnabled && !binding.shortcut.isEmpty
+    }
+
+    static func dictation(hold: HotkeyBinding, toggle: HotkeyBinding) -> [Self] {
+        var rows = [Self]()
+        if enabled(hold) {
+            var instructions = "Hold the shortcut while you speak, then release to insert."
+            if hold.shortcut.isModifierOnly {
+                instructions += " Press it twice to keep recording hands-free, then once to finish."
+            }
+            rows.append(.init(title: "Hold to dictate", keys: hold.shortcut.symbolDisplayName,
+                              spokenKeys: hold.shortcut.displayName, directions: instructions))
+        }
+        if enabled(toggle) {
+            rows.append(.init(title: "Toggle recording", keys: toggle.shortcut.symbolDisplayName,
+                              spokenKeys: toggle.shortcut.displayName,
+                              directions: "Press once to record and again to finish."))
+        }
+        if rows.isEmpty {
+            rows.append(.init(title: "Dictation shortcuts", keys: "Off", spokenKeys: "Off",
+                              directions: "Turn on a shortcut in Settings → Dictation → Start & Stop."))
+        }
+        return rows
+    }
+
+    static func compose(_ binding: HotkeyBinding) -> Self {
+        guard enabled(binding) else {
+            return .init(title: "Compose shortcut", keys: "Off", spokenKeys: "Off",
+                         directions: "You can turn this shortcut on in Settings → Compose.")
+        }
+        return .init(title: "Open Compose", keys: binding.shortcut.symbolDisplayName,
+                     spokenKeys: binding.shortcut.displayName,
+                     directions: "Dictate what you want to write, then review the draft before inserting it.")
+    }
+}
