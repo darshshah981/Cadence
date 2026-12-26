@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import Cadence
 
@@ -9,6 +10,75 @@ private final class RecordingTextEventPoster: UnicodeTextEventPosting {
 }
 
 struct TextInsertionCapabilityTests {
+    @Test
+    func processBoundTextRequiresAQualifiedEditorAndExactLaunch() {
+        let bundle = "com.apple.TextEdit"
+        let path = URL(fileURLWithPath: "/Applications/TestEditor.app")
+        let launch = Date(timeIntervalSince1970: 123_456)
+        let target = ApplicationProcessIdentity(processIdentifier: 51, bundleIdentifier: bundle, bundleURL: path,
+                                                incarnation: UUID(), launchDate: launch)
+        let guardrail = VerifiedTextDestination(process: target)
+        func observed(pid: Int32 = 51, app: String = "com.apple.TextEdit", url: URL? = nil,
+                      time: Date? = nil) -> RuntimeApplicationProcessSnapshot {
+            RuntimeApplicationProcessSnapshot(processIdentifier: pid, bundleIdentifier: app, bundleURL: url ?? path,
+                                              displayName: nil, launchDate: time ?? launch)
+        }
+        for id in [bundle, "com.google.Chrome", "com.google.Chrome.beta"] {
+            #expect(VerifiedTextDestination.supports(id, mode: .boundedText))
+            #expect(!VerifiedTextDestination.supports(id, mode: .individualScalars))
+        }
+        #expect(!VerifiedTextDestination.supports("com.google.Chrome.helper", mode: .boundedText))
+        #expect(guardrail.matches(observed(), frontmost: 51))
+        #expect(!guardrail.matches(observed(), frontmost: 52))
+        #expect(!guardrail.matches(observed(), frontmost: nil))
+        #expect(!guardrail.matches(nil, frontmost: 51))
+        #expect(!guardrail.matches(observed(pid: 52), frontmost: 51))
+        #expect(!guardrail.matches(observed(app: "com.apple.TextEdit.helper"), frontmost: 51))
+        #expect(!guardrail.matches(observed(url: path.appendingPathComponent("copy")), frontmost: 51))
+        #expect(!guardrail.matches(observed(time: launch.addingTimeInterval(1)), frontmost: 51))
+        let undated = ApplicationProcessIdentity(processIdentifier: 51, bundleIdentifier: bundle,
+                                                 bundleURL: path, incarnation: UUID())
+        #expect(!VerifiedTextDestination(process: undated).matches(observed(), frontmost: 51))
+    }
+
+    @MainActor @Test
+    func boundDeliveryNeverIgnoresAnInjectedTransportOrRetriesItGlobally() async throws {
+        let target = ApplicationProcessIdentity(processIdentifier: 99, bundleIdentifier: "com.apple.TextEdit",
+                                                bundleURL: URL(fileURLWithPath: "/Applications/TestEditor.app"),
+                                                incarnation: UUID(), launchDate: Date())
+        let capture = ApplicationTargetCapture(process: target, identityRevision: 1, captureRevision: 1,
+                                               source: .scribeAccessibility)
+        let recorder = RecordingTextEventPoster()
+        let delivery: any TextInsertionServing = TextInsertionService(
+            isAccessibilityTrusted: { true }, postEvent: { _ in Issue.record("Unexpected global event") },
+            unicodePosterFactory: { recorder }
+        )
+        try await delivery.insert("Synthetic café 🌿", into: capture, mode: .boundedText) { _ in }
+        #expect(recorder.fragments.joined() == "Synthetic café 🌿")
+        var calls = 0
+        let stopped = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { _ in
+            calls += 1
+            throw ApplicationTargetAuthorityError.targetChanged
+        })
+        await #expect(throws: ApplicationTargetAuthorityError.targetChanged) {
+            try await stopped.insert("One batch", into: capture, mode: .boundedText) { _ in }
+        }
+        #expect(calls == 1)
+    }
+
+    @MainActor @Test
+    func deniedKeyUpInFirstFragmentIsAnUncertainWrite() async throws {
+        var events: [CGEventType] = []
+        let interrupted = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in
+            events.append(event.type)
+            if event.type == .keyUp { throw ApplicationTargetAuthorityError.targetChanged }
+        })
+        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+            try await interrupted.insert("First fragment", mode: .boundedText) { _ in }
+        }
+        #expect(events == [.keyDown, .keyUp])
+    }
+
     @Test
     func onlyConfirmedTextInputGetsMultiCharacterEvents() {
         let conventional: [DictationTargetCapabilityAssessment] = [

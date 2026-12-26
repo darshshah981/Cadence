@@ -647,7 +647,7 @@ final class ScribeContextService: ScribeContextServing {
                     && (try? self.verifyTarget(for: capture)) == true
             }
         }
-        try await textInsertion.insert(text, mode: capability.unicodeDeliveryMode) { [self] posted in
+        try await textInsertion.insert(text, into: capture.applicationTarget, mode: capability.unicodeDeliveryMode) { [self] posted in
             if cursor != nil {
                 guard await cursorReached(posted) else { throw ScribeContextError.insertionUnconfirmed }
                 acknowledged = posted

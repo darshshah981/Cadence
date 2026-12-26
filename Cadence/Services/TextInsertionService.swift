@@ -12,10 +12,18 @@ protocol TextInsertionServing: AnyObject {
     @MainActor func insert(_ text: String, checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func insert(_ text: String, mode: UnicodeDeliveryMode,
                            checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
+    @MainActor func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
+                           checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func pressReturn() async throws
 }
 
 extension TextInsertionServing {
+    @MainActor
+    func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
+                checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        try await insert(text, mode: mode, checkingContinuation: checkingContinuation)
+    }
+
     @MainActor
     func insert(_ text: String, mode: UnicodeDeliveryMode,
                 checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
@@ -516,8 +524,52 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
 
     func postText(_ text: String) throws {
         try autoreleasepool {
-            for event in try events(forText: text) {
-                try postEvent(event)
+            let pair = try events(forText: text)
+            try postEvent(pair[0])
+            // Key-down alone can commit the text. A denied key-up on the
+            // very first fragment must never look like a preflight refusal.
+            do { try postEvent(pair[1]) }
+            catch { throw GuardedTextInsertionError.uncertainPartialInsertion }
+        }
+    }
+}
+
+/// The active editor has already been verified by the coordinator. Address
+/// events to that same process, so a focus handoff during posting cannot
+/// redirect an in-flight fragment to an unrelated app. Limit this transport
+/// to standard inputs whose real receivers we exercise in the delivery study.
+struct VerifiedTextDestination {
+    let process: ApplicationProcessIdentity
+
+    static func supports(_ bundle: String, mode: UnicodeDeliveryMode) -> Bool {
+        guard mode == .boundedText else { return false }
+        switch bundle {
+        case "com.apple.TextEdit", "com.google.Chrome", "com.google.Chrome.beta": return true
+        default: return false
+        }
+    }
+
+    func matches(_ current: RuntimeApplicationProcessSnapshot?, frontmost: pid_t?) -> Bool {
+        guard let current, let launch = process.launchDate, process.processIdentifier > 0,
+              frontmost == process.processIdentifier,
+              current.processIdentifier == process.processIdentifier,
+              current.bundleIdentifier == process.bundleIdentifier,
+              current.launchDate == launch, let url = current.bundleURL else { return false }
+        return url.standardizedFileURL.resolvingSymlinksInPath() == process.bundleURL
+    }
+
+    @MainActor
+    func makePoster() throws -> SystemUnicodeScalarEventPoster {
+        let source = WorkspaceRuntimeApplicationProcessSource()
+        let pid = process.processIdentifier
+        return try SystemUnicodeScalarEventPoster { event in
+            try MainActor.assumeIsolated {
+                try Task.checkCancellation()
+                guard AXIsProcessTrusted(),
+                      matches(source.process(processIdentifier: pid),
+                              frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+                else { throw ApplicationTargetAuthorityError.targetChanged }
+                event.postToPid(pid)
             }
         }
     }
@@ -525,17 +577,23 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
 
 final class TextInsertionService: TextInsertionServing {
     private let isAccessibilityTrusted: () -> Bool
-    private let unicodePosterFactory: () throws -> any UnicodeScalarEventPosting
+    private let unicodePosterFactory: @MainActor (VerifiedTextDestination?) throws -> any UnicodeScalarEventPosting
     private let postEvent: (CGEvent) throws -> Void
 
     init(
         isAccessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
-        postEvent: @escaping (CGEvent) throws -> Void = { $0.post(tap: .cghidEventTap) },
+        postEvent: ((CGEvent) throws -> Void)? = nil,
         unicodePosterFactory: (() throws -> any UnicodeScalarEventPosting)? = nil
     ) {
         self.isAccessibilityTrusted = isAccessibilityTrusted
-        self.postEvent = postEvent
-        self.unicodePosterFactory = unicodePosterFactory ?? { try SystemUnicodeScalarEventPoster(postEvent: postEvent) }
+        self.postEvent = postEvent ?? { $0.post(tap: .cghidEventTap) }
+        self.unicodePosterFactory = { destination in
+            // Injected transports own every event, including their failures.
+            if let unicodePosterFactory { return try unicodePosterFactory() }
+            if let postEvent { return try SystemUnicodeScalarEventPoster(postEvent: postEvent) }
+            if let destination { return try destination.makePoster() }
+            return try SystemUnicodeScalarEventPoster()
+        }
     }
 
     func insert(_ text: String) async throws {
@@ -550,9 +608,24 @@ final class TextInsertionService: TextInsertionServing {
     @MainActor
     func insert(_ text: String, mode: UnicodeDeliveryMode,
                 checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        try await deliver(text, mode: mode, destination: nil, checkingContinuation: checkingContinuation)
+    }
+
+    @MainActor
+    func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
+                checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        let process = capture.process
+        let destination = VerifiedTextDestination.supports(process.bundleIdentifier, mode: mode)
+            ? VerifiedTextDestination(process: process) : nil
+        try await deliver(text, mode: mode, destination: destination, checkingContinuation: checkingContinuation)
+    }
+
+    @MainActor
+    private func deliver(_ text: String, mode: UnicodeDeliveryMode, destination: VerifiedTextDestination?,
+                         checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
-        let poster = try unicodePosterFactory()
+        let poster = try unicodePosterFactory(destination)
         let textPoster = mode == .boundedText ? poster as? any UnicodeTextEventPosting : nil
         var postedUTF16Count = 0
         var checkpoint: Int?
