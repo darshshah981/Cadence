@@ -58,10 +58,33 @@ enum ScribeDraftRefinementPolicy {
             return .ambiguous
         default:
             let parts = command.split(separator: " ")
-            guard parts.count == 4, parts[0] == "compare", parts[1] == "with",
-                  parts[2] == "draft" || parts[2] == "version" else { return nil }
-            guard let number = draftNumber(String(parts[3])) else { return .ambiguous }
-            return .numbered(number)
+            // A direct request about draft history is navigation. An incomplete
+            // or compound reference must never become a new writing request.
+            guard parts.first == "compare", parts.count >= 2 else { return nil }
+            if parts[1] == "drafts" || parts[1] == "versions" {
+                guard parts.count > 2, draftNumber(String(parts[2])) != nil else { return nil }
+                return .ambiguous
+            }
+            guard parts[1] == "with", parts.count >= 3 else { return nil }
+            let hasArticle = parts[2] == "the" || parts[2] == "an"
+            let reference = parts.dropFirst(hasArticle ? 3 : 2)
+            guard let noun = reference.first else { return nil }
+            if ["other", "earlier", "previous", "first", "original"].contains(noun),
+               let subject = reference.dropFirst().first, subject == "draft" || subject == "version" {
+                return .ambiguous
+            }
+            guard noun == "draft" || noun == "version" else { return nil }
+            guard let token = reference.dropFirst().first else { return .ambiguous }
+            if let number = draftNumber(String(token)) {
+                return reference.count == 2 ? .numbered(number) : .ambiguous
+            }
+            // "The draft proposal" can be a writing direction. Never reinterpret
+            // a malformed numeric reference or an out-of-range spoken number.
+            guard hasArticle, noun == "draft", token.allSatisfy(\.isLetter) else { return .ambiguous }
+            let spokenNumber = NumberFormatter()
+            spokenNumber.locale = Locale(identifier: "en_US")
+            spokenNumber.numberStyle = .spellOut
+            return spokenNumber.number(from: String(token)) == nil ? nil : .ambiguous
         }
     }
 
@@ -72,7 +95,7 @@ enum ScribeDraftRefinementPolicy {
         return number
     }
 
-    enum RevisionCommand { case undo, redo }
+    enum RevisionCommand { case undo, redo, ambiguous }
 
     static func revisionCommand(_ instruction: String) -> RevisionCommand? {
         let words = instruction.lowercased().split(whereSeparator: { $0.isWhitespace })
@@ -80,7 +103,11 @@ enum ScribeDraftRefinementPolicy {
         switch words {
         case "undo", "undo that", "undo that change", "undo the last change", "undo last change": return .undo
         case "redo", "redo that", "redo that change", "redo the last change", "redo last change": return .redo
-        default: return nil
+        default:
+            // Preserve quoted and recipient-directed prose. A direct sequence
+            // of incompatible controls needs one explicit choice before editing.
+            let combined = #"^(?:undo|redo)(?: that(?: change)?| (?:the )?last change)?[,;]?\s+(?:and|or|then|but|except|undo|redo)\b"#
+            return words.range(of: combined, options: .regularExpression) == nil ? nil : .ambiguous
         }
     }
 

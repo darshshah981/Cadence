@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**195 of 254 checked. 59 remain open.** Of the original 169, 110 now have direct evidence for the stated criterion.
+**196 of 254 checked. 58 remain open.** Of the original 169, 111 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 16 | 0 | **23** |
+| Product behavior | 7 | 15 | 0 | **22** |
 | Evidence, review and release | 2 | 15 | 19 | **36** |
-| **Total** | 9 | 31 | 19 | **59** |
+| **Total** | 9 | 30 | 19 | **58** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -307,6 +307,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **133** — The [storage review](../../cadence-storage-recovery.md) records disk pressure, recovery and downgrade limits. Restoring an old encrypted copy with its key can reintroduce a forgotten record. Opening a newer meeting with the previous app remains unsafe.
 
 - **117** — [The corrected meeting workflow](../../cadence-verification.md#item-117) now rechecks the recording and ordered selection at copy time. A known gap prevents a precise playback claim. Real speaker and timing accuracy remain open under 115.
+
+- **108** — [Compose version history and spoken navigation](../../cadence-verification.md#item-108) passed after a compound voice command reached generation in the first run.
 
 ## Astra handoff
 
@@ -618,7 +620,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] Provide explicit project choice where automatic scope cannot be proved. Do not use window titles, app names or URL fragments as proof of conversation identity. The choice is style-only. Project-wide fact sharing remains unavailable.
 - [x] <a name="task-106"></a>**[106 · Verified](../../cadence-verification.md#item-106)** · product — Verify inspection, scope change, selective exclusion, correction, expiry, deletion and withdrawal across session and durable facts. Recheck before dispatch and commit.
 - [x] <a name="task-107"></a>**[107 · Verified](../../cadence-verification.md#item-107)** · product — Confirm profile, application and global style precedence in the running app. Check spoken overrides, source notices, removal and Undo.
-- [ ] <a name="task-108"></a>**[108 · Partially implemented](../../cadence-source-audit.md#item-108)** · product — Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
+- [x] <a name="task-108"></a>**[108 · Verified](../../cadence-verification.md#item-108)** · product — Verify raw, formatted, edited and restored versions. Retry only the failed stage. Reject stale version references, partial writes and ambiguous spoken edits.
 - [x] <a name="task-109"></a>**[109 · Verified](../../cadence-verification.md#item-109)** · product — Demonstrate an original multi-version workflow such as keeping prior figures while shortening the opening. Show the exact changes and handle ambiguous references without guessing.
 - [ ] <a name="task-110"></a>**[110 · Not started](../../cadence-source-audit.md#item-110)** · evidence — Compare the multi-version workflow with manual editing on time, corrections and user trust. Retain it only if it improves the task.
 - [x] <a name="task-111"></a>**[111 · Verified](../../cadence-verification.md#item-111)** · product — Check history disabled, temporary expiry, search, copy, export, deletion and restart. Verify that sensitive source text and hidden versions stay out of disallowed storage.

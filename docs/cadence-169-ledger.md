@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 92 | 7 | 16 | 0 | 23 | 115 |
+| Product | 93 | 7 | 15 | 0 | 22 | 115 |
 | Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
-| **All items** | 110 | 9 | 31 | 19 | 59 | 169 |
+| **All items** | 111 | 9 | 30 | 19 | 58 | 169 |
 
 ## Sections
 
@@ -18,7 +18,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [063–076  Editor delivery](#section-063) (11 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
-- [101–111  Personalization](#section-101) (8 of 11 verified)
+- [101–111  Personalization](#section-101) (9 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
@@ -174,7 +174,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [105](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-105) | [Separate data boundaries](cadence-source-audit.md#item-105) | Product | [Verified](cadence-verification.md#item-105) | One pinned 960 × 272 window and local OCR passed. Storage, grants and four outbound request bodies were checked separately. | — |
 | [106](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-106) | [Session and saved memory controls](cadence-source-audit.md#item-106) | Product | [Verified](cadence-verification.md#item-106) | Session and durable scope, inspection, corrections, expiry, deletion, withdrawal and dispatch and delivery checks passed. | — |
 | [107](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-107) | [Writing preference precedence](cadence-source-audit.md#item-107) | Product | [Verified](cadence-verification.md#item-107) | Eight requests checked profile, app, global, spoken and project precedence, notice, removal and Undo. | — |
-| [108](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-108) | [Draft versions and retry](cadence-source-audit.md#item-108) | Product | [Partially implemented](cadence-source-audit.md#item-108) | The real shorter revision and Undo passed. The controlled editor refused replay after a partial write. | Trace original, formatted, restored and manually edited versions through failed stages, stale references and ambiguous voice edits. |
+| [108](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-108) | [Draft versions and retry](cadence-source-audit.md#item-108) | Product | [Verified](cadence-verification.md#item-108) | A timed-out edit retried only generation. Version restores preserved exact bytes and rejected stale actions. Ambiguous voice commands preserved the current draft. Partial delivery blocked replay. | — |
 | [109](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-109) | [Restore earlier figures](cadence-source-audit.md#item-109) | Product | [Verified](cadence-verification.md#item-109) | Compare showed the $1,250.50 cap and 12 seats restored with the shorter greeting. Undo worked. Ambiguous versions made no edit. | — |
 | [110](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-110) | [Compare with manual editing](cadence-source-audit.md#item-110) | Evidence | [Not started](cadence-source-audit.md#item-110) | No matched study measures the time or trust cost of multi-version editing. | Run the same task manually and with version controls. Record time, corrections and trust before retaining the interaction. |
 | [111](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-111) | [History retention and export](cadence-source-audit.md#item-111) | Product | [Verified](cadence-verification.md#item-111) | History-off expiry, exact private copy, search, deletion and restart passed. Removed, hidden and temporary words stayed out. | — |

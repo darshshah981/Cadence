@@ -2137,7 +2137,12 @@ final class ScribeCoordinator {
             }
             if let command = ScribeDraftRefinementPolicy.revisionCommand(instruction) {
                 let navigation = action.session.navigation
-                let destination = command == .undo ? navigation.previous : navigation.next
+                let destination: UUID?
+                switch command {
+                case .undo: destination = navigation.previous
+                case .redo: destination = navigation.next
+                case .ambiguous: destination = nil
+                }
                 finishRefinement(failure: destination == nil ? .revisionUnavailable : nil)
                 if let destination { restoreRevision(from: navigation.current, to: destination) }
                 return

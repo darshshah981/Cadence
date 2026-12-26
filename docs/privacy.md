@@ -161,6 +161,14 @@ The session retains up to eight drafts. Editing after Undo discards the
 later drafts and skips their numbers. If the requested draft has been
 discarded or the sentences no longer match, your current text stays intact.
 
+Say “Compare with draft two” to review one earlier version, or say “Undo”
+or “Redo” for a single step. If you name two drafts in one comparison or
+combine Undo and Redo, Cadence keeps the current wording and asks for one
+choice. Retrying a failed local rewrite reuses the same draft and instruction.
+It does not record again. After a partial insertion, check the destination
+before using **Copy unsent text**. Repeating the full insertion could duplicate
+words that already reached the editor.
+
 When History is enabled and readable, the first save precedes typing and warns that an insertion may be incomplete. This also applies when Cadence knows the starting cursor. The final observation can replace the warning or add a boundary for unsent text. A clipboard-only attempt starts as **Not inserted** until the copy succeeds. Earlier entries without a delivery status offer no confirmation. A preferences write cannot guarantee that the update has reached disk before a crash.
 
 ## Exporting dictation history

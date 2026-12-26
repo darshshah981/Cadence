@@ -5640,7 +5640,7 @@ final class AppModel: ObservableObject {
         case .figuresUnavailable:
             return "I couldn’t match the numbers to that draft. Your draft is unchanged. Choose an earlier draft or name the value to change."
         case .revisionUnavailable:
-            return "There’s no version in that direction. Your draft is unchanged."
+            return "Choose one available step, Undo or Redo. Your draft is unchanged."
         case .comparisonUnavailable:
             return "Choose a specific earlier draft that’s still available. Your draft is unchanged."
         case .refinementFactsChanged:

@@ -5185,6 +5185,78 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func draftLifecycleRejectsAmbiguousNavigationAndFreezesTheAttemptedRevision() async throws {
+        let speech = "Tell Maya the preview is ready."
+        let formatted = "Maya, the preview is ready."
+        let edited = "  Maya, the café preview is ready.\n"
+        let warmer = "Hi Maya, the café preview is ready."
+        let provider = RefinementSequenceProvider(outputs: [formatted, warmer], timeoutOnAttempt: 2)
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: RefinementSequenceEngine(texts: [
+            speech, "Make that warmer.", "Compare with draft one or two.", "Undo that change and redo it."
+        ]))
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let first = try #require(coordinator.editableDraft)
+        let initialCopy = try #require(coordinator.prepareReviewedCopy())
+        #expect(first.text == formatted && coordinator.literalTranscript == speech)
+        try coordinator.editReviewedDraft(edited, baseVersionID: first.id)
+        let manual = try #require(coordinator.editableDraft)
+        #expect(manual.text.utf8.elementsEqual(edited.utf8))
+        #expect(!coordinator.stillOwnsCopy(initialCopy))
+        #expect(throws: ScribeDraftRevisionError.staleCompletion) {
+            try coordinator.editReviewedDraft("Stale edit", baseVersionID: first.id)
+        }
+
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        try #require(coordinator.failure == .provider(.timedOut))
+        let retry = try #require(coordinator.refinementRetryID)
+        #expect(!coordinator.canRetryGeneration && coordinator.editableDraft?.id == manual.id)
+        await coordinator.retryRefinement(id: retry)
+        let revised = try #require(coordinator.editableDraft)
+        try #require(revised.text == warmer)
+        let attempts = await provider.requests
+        try #require(attempts.count == 3)
+        #expect(attempts[1].input == attempts[2].input && attempts[1].id != attempts[2].id)
+        #expect(fixture.audio.startCount == 2 && fixture.context.captureCount == 1)
+        coordinator.restoreRevision(from: revised.id, to: manual.id)
+        #expect(coordinator.editableDraft?.text.utf8.elementsEqual(edited.utf8) == true)
+        coordinator.restoreRevision(from: manual.id, to: first.id)
+        #expect(coordinator.editableDraft?.text == formatted)
+        #expect(!coordinator.stillOwnsCopy(initialCopy))
+        coordinator.restoreRevision(from: first.id, to: manual.id)
+        coordinator.restoreRevision(from: manual.id, to: revised.id)
+        let snapshot = try #require(coordinator.draftRevisionSession)
+        for expected: ScribeSessionFailure in [.comparisonUnavailable, .revisionUnavailable] {
+            try await coordinator.beginRefinement()
+            await coordinator.finishRecording()
+            #expect(coordinator.failure == expected)
+            #expect(coordinator.draftRevisionSession == snapshot && coordinator.refinementRetryID == nil)
+        }
+        await coordinator.retryRefinement(id: retry)
+        #expect(await provider.requests.count == 3)
+        #expect(fixture.audio.startCount == 4 && fixture.context.captureCount == 1)
+        #expect(coordinator.reviewedHistoryDraft()?.originalText == speech)
+        #expect(coordinator.reviewedHistoryDraft()?.finalText == warmer)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        fixture.context.insertionError = GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 9)
+        await #expect(throws: ScribeContextError.insertionUnconfirmed) { try await coordinator.insertReviewedResult() }
+        let recovery = try #require(coordinator.unsentRecovery)
+        #expect(coordinator.unsentTextForCopy(id: recovery.id) == String(warmer.dropFirst(9)))
+        #expect(coordinator.revisionNavigation == nil && coordinator.editableDraft == nil)
+        coordinator.restoreRevision(from: revised.id, to: manual.id)
+        #expect(coordinator.draftRevisionSession == snapshot)
+        await #expect(throws: ScribeCoordinatorError.insertionAlreadyCompleted) {
+            try await coordinator.insertUnpolishedResult()
+        }
+        #expect(coordinator.takeReviewedDraftForCopy() == warmer)
+        #expect(fixture.arbiter.activeKind == nil)
+        await coordinator.cancel()
+        #expect(coordinator.unsentTextForCopy(id: recovery.id) == nil)
+    }
+
+    @Test
     func inlineCorrectionIsLocalVersionedAndNeverInsertsDuringEditing() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
         let engine = RefinementSequenceEngine(texts: ["Tell Maya the preview is ready."])

@@ -807,6 +807,27 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func ambiguousNavigationStaysLocalWithoutClaimingOrdinaryWritingDirections() {
+        for line in ["Compare with draft one or two.", "Compare versions one and three.",
+                     "Compare with version.", "Compare with draft 2 and shorten it.",
+                     "Compare with the other draft.", "Compare with an earlier draft.",
+                     "Compare with the draft nine.", "Compare with the draft 01.",
+                     "Compare with the previous version and then rewrite it."] {
+            #expect(ScribeDraftRefinementPolicy.comparisonCommand(line) == .ambiguous)
+        }
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Compare with the draft 3.") == .numbered(3))
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Compare with Maya’s estimate.") == nil)
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Compare versions of the proposal.") == nil)
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Compare with the draft proposal.") == nil)
+        #expect(ScribeDraftRefinementPolicy.comparisonCommand("Ask Maya to compare versions one and two.") == nil)
+        for line in ["Undo or redo.", "Undo that change, then make it warmer.", "Redo and undo."] {
+            #expect(ScribeDraftRefinementPolicy.revisionCommand(line) == .ambiguous)
+        }
+        #expect(ScribeDraftRefinementPolicy.revisionCommand("Tell Maya to undo and retry.") == nil)
+        #expect(ScribeDraftRefinementPolicy.revisionCommand("Write the words redo and undo.") == nil)
+    }
+
+    @Test
     func undoRecognitionIsBoundedAndDoesNotConsumeRecipientInstructions() {
         #expect(ScribeDraftRefinementPolicy.isUndoInstruction("Undo that change."))
         #expect(ScribeDraftRefinementPolicy.isUndoInstruction("Undo the last change!"))

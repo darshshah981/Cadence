@@ -863,3 +863,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **117.** Five changes to a recording could preserve the same ordinal and identifier. A previous quote could stay eligible despite changed evidence. The first stricter comparison also blocked restoring the same live draft after a final pass.
 
 [The integrated check](cadence-verification.md#item-117) now binds the reviewed meeting, ordered selection, recording metadata and exact bytes through pasteboard publication. It preserves a valid transcript revert, rejects changed evidence and qualifies incomplete audio. All 201 focused cases passed, including private clipboard readback.
+
+## Review 132
+
+**108.** A request naming multiple drafts and a combined Undo and Redo could start another rewrite. The first full-session example failed five assertions.
+
+[The replay](cadence-verification.md#item-108) now asks for one choice, preserves the active draft and keeps ordinary writing instructions available. Exact history, isolated retry, stale action refusal and partial delivery recovery passed. Xcode recorded 296 passes, one separate opt-in skip and no failures.
