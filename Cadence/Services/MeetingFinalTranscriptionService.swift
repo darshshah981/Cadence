@@ -38,7 +38,11 @@ final class MeetingFinalTranscriptionService {
         do {
             metrics = try await appendRecordingAudio(fileURL: fileURL, recording: recording, engine: engine)
             try Task.checkCancellation()
-            transcript = try await engine.finishSession(metrics: metrics)
+            if let recognizer = engine as? WhisperKitTranscriptionEngine {
+                transcript = try await recognizer.finishSession(metrics: metrics, savedMeeting: true)
+            } else {
+                transcript = try await engine.finishSession(metrics: metrics)
+            }
             try Task.checkCancellation()
         } catch {
             await engine.cancelSession()

@@ -717,3 +717,58 @@ private final class TimedMeetingEngine: TranscriptionEngine {
         return .init(rawText: text, cleanedText: text, duration: metrics.duration, audioWindows: windows)
     }
 }
+
+extension MeetingFollowUpTests {
+    @Test
+    func savedAlignmentRetainsRepeatedUnicodeWordsAndOriginalLeadingTrim() throws {
+        let original = " Café. Café. 最後。"
+        let audio = [Float](repeating: 0, count: 16_000 * 14)
+        let pieces = TranscriptAudioWindow.separatedByPauses(
+            text: original, start: 2, end: 14, words: [
+                .init(text: " Café.", start: 2.25, end: 4, probability: 0.91),
+                .init(text: " Café.", start: 6, end: 7, probability: 0.90),
+                .init(text: " 最後。", start: 11, end: 13, probability: 0.90)
+            ], audio: audio)
+        #expect(pieces.map(\.text).joined().utf8.elementsEqual(original.utf8))
+        let windows = try #require(TranscriptAudioWindow.index(
+            chunks: pieces, cleaned: "Café. Café. 最後。", leadingFrames: 8_000,
+            processedFrames: audio.count, sampleRate: 16_000))
+        #expect(windows.map(\.startTime) == [2.5, 5.5, 9.5])
+        #expect(windows.map(\.endTime) == [5.5, 9.5, 14.5])
+        #expect(windows.map(\.startUTF8) == [0, 7, 14])
+        #expect(windows.map(\.endUTF8) == [6, 13, 23])
+    }
+
+    @Test
+    func savedAlignmentRefusesUncertainCutsAndKeepsOriginalVADBoundary() {
+        typealias Word = TranscriptAudioWindow.AlignedWord
+        let first = Word(text: " First.", start: 2, end: 3, probability: 0.9)
+        let last = Word(text: " Last.", start: 6, end: 7, probability: 0.9)
+        let quiet = [Float](repeating: 0, count: 16_000 * 9)
+        func check(_ words: [Word], audio: [Float], original: String? = nil) {
+            let text = original ?? words.map(\.text).joined()
+            let chunks = TranscriptAudioWindow.separatedByPauses(
+                text: text, start: 1, end: 8, words: words, audio: audio)
+            #expect(chunks.count == 1)
+            #expect(chunks.first?.seek == 1)
+            #expect(chunks.first?.text == text)
+        }
+        check([first, last], audio: quiet, original: "First. Revised.")
+        check([first, last], audio: Array(quiet.prefix(16_000)))
+        check([first, last], audio: [Float](repeating: 0.005, count: quiet.count))
+        for peak: Float in [0.03, -0.4, .nan, .infinity] {
+            var corrupt = quiet
+            corrupt[72_000] = peak
+            check([first, last], audio: corrupt)
+        }
+        for end in [0.0, 2, 4.01, 6.2, .infinity, .nan] {
+            check([Word(text: " First.", start: 2, end: end, probability: 0.9), last], audio: quiet)
+        }
+        for confidence: Float in [0.1, .nan, .infinity, 1.1] {
+            check([first, Word(text: last.text, start: 6, end: 7, probability: confidence)], audio: quiet)
+        }
+        check([Word(text: " First,", start: 2, end: 3, probability: 0.9), last], audio: quiet)
+        check([first, Word(text: "Last.", start: 6, end: 7, probability: 0.9)], audio: quiet)
+        check([first, last, Word(text: " More.", start: 7.1, end: 10, probability: 0.9)], audio: quiet)
+    }
+}

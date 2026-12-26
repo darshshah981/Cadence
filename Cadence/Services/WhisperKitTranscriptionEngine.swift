@@ -497,7 +497,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return candidate
     }
 
-    private func decode(_ audio: [Float], settings: TranscriptionConfiguration) async throws -> DecodeResult {
+    private func decode(
+        _ audio: [Float], settings: TranscriptionConfiguration, savedMeeting: Bool = false
+    ) async throws -> DecodeResult {
         // Actors can accept a new session while the previous model call is
         // suspended. Only one pass may touch the mutable decoder at a time.
         let owner = sessionID
@@ -520,14 +522,48 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard let pipeline, loadedModelName == Self.modelName(for: settings.model) else {
             throw WhisperEngineError.contextInitializationFailed
         }
-        let options = Self.decodeOptions(for: settings, sampleCount: audio.count)
-        let results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+        var options = Self.decodeOptions(for: settings, sampleCount: audio.count)
+        // Keep the original token sequence. Alignment is optional metadata
+        // for the saved CAF only. Live rolling windows never pay this cost.
+        options.wordTimestamps = savedMeeting && includeAudioWindows && audio.count >= 8 * WhisperKit.sampleRate
+        let results: [TranscriptionResult]
+        do {
+            results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+        } catch WhisperError.segmentingFailed where options.wordTimestamps {
+            try Task.checkCancellation()
+            guard owner == sessionID, settings == configuration else { throw CancellationError() }
+            options.wordTimestamps = false
+            results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+        }
+        try Task.checkCancellation()
+        guard owner == sessionID, settings == configuration else { throw CancellationError() }
         let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
-        guard includeAudioWindows, results.count > 1 else { return DecodeResult(text: text) }
-        return DecodeResult(text: text, chunks: results.map { ($0.text, $0.seekTime.map(Double.init)) })
+        guard includeAudioWindows, results.count > 1 || options.wordTimestamps else { return DecodeResult(text: text) }
+        var chunks = [(text: String, seek: Double?)]()
+        for (index, result) in results.enumerated() {
+            try Task.checkCancellation()
+            let seek = result.seekTime.map(Double.init) ?? (results.count == 1 ? 0 : nil)
+            let next = index + 1
+            let limit = next < results.count ? results[next].seekTime.map(Double.init)
+                : Double(audio.count) / Double(WhisperKit.sampleRate)
+            guard options.wordTimestamps, let seek, let limit else {
+                chunks.append((result.text, seek))
+                continue
+            }
+            chunks += TranscriptAudioWindow.separatedByPauses(
+                text: result.text, start: seek, end: limit,
+                words: result.allWords.map {
+                    .init(text: $0.word, start: Double($0.start), end: Double($0.end), probability: $0.probability)
+                }, audio: audio)
+        }
+        return DecodeResult(text: text, chunks: chunks)
     }
 
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
+        try await finishSession(metrics: metrics, savedMeeting: false)
+    }
+
+    func finishSession(metrics: AudioCaptureSessionMetrics, savedMeeting: Bool) async throws -> FinalTranscript {
         guard acceptingAudio else { throw WhisperEngineError.emptyAudio }
         acceptingAudio = false
         let owner = sessionID
@@ -596,7 +632,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             candidate?.task.cancel()
             _ = await candidate?.task.result
             guard sessionID == owner else { throw CancellationError() }
-            decoded = try await decode(processedSamples, settings: settings)
+            decoded = try await decode(processedSamples, settings: settings, savedMeeting: savedMeeting)
             reused = false
         }
         try Task.checkCancellation()

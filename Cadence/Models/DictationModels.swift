@@ -638,7 +638,8 @@ struct AudioCaptureSessionMetrics: Sendable {
 }
 
 /// Offsets refer to cleaned transcript text. No parallel copy of the transcript
-/// or audio is retained. Times bound decoder input, not individual words.
+/// or audio is retained. Times bound decoder input or a region separated
+/// by a confirmed pause. They are never individual word timestamps.
 struct TranscriptAudioWindow: Codable, Equatable, Sendable {
     enum CodingKeys: String, CodingKey {
         case startUTF8, endUTF8, startTime, endTime
@@ -648,6 +649,57 @@ struct TranscriptAudioWindow: Codable, Equatable, Sendable {
     let endUTF8: Int
     let startTime: TimeInterval
     let endTime: TimeInterval
+
+    struct AlignedWord {
+        let text: String
+        let start: Double
+        let end: Double
+        let probability: Float
+    }
+
+    // WhisperKit alignment is an estimate. Refine a saved recording only
+    // inside a known decoder window, between sentences where both words
+    // are reliable and the centre of the gap is measurably quiet. Keep
+    // the original window if text or ordering cannot be proved.
+    static func separatedByPauses(
+        text: String, start: Double, end: Double, words: [AlignedWord], audio: [Float]
+    ) -> [(text: String, seek: Double?)] {
+        let original: [(text: String, seek: Double?)] = [(text, start)]
+        let rate = 16_000.0
+        guard words.count > 1, start >= 0, end <= Double(audio.count) / rate, end > start,
+              words.map(\.text).joined().trimmingCharacters(in: .whitespacesAndNewlines).utf8
+                .elementsEqual(text.trimmingCharacters(in: .whitespacesAndNewlines).utf8)
+        else { return original }
+
+        var pieces = [(text: String, seek: Double?)]()
+        var seek = start
+        var part = ""
+        var previous: AlignedWord?
+        for word in words {
+            guard word.start >= (previous?.end ?? start), word.end > word.start, word.end <= end,
+                  !word.text.isEmpty else { return original }
+            if let before = previous, word.start - before.end >= 2,
+               (0.5...1).contains(before.probability), (0.5...1).contains(word.probability),
+               let last = before.text.last, ".!?。！？".contains(last), word.text.first?.isWhitespace == true {
+                let middle = (before.end + word.start) / 2
+                let frame = Int((middle * rate).rounded())
+                let centre = audio[(frame - 5_600)..<(frame + 5_600)]
+                // Hold at least one second of context on either side. A
+                // short burst must not disappear into a low average level.
+                if centre.allSatisfy({ abs($0) < 0.015 }),
+                   centre.reduce(0.0, { $0 + Double($1) * Double($1) }) < 0.003 * 0.003 * Double(centre.count) {
+                    pieces.append((part, seek))
+                    seek = middle
+                    part = ""
+                }
+            }
+            part.append(word.text)
+            previous = word
+        }
+        guard !pieces.isEmpty else { return original }
+        pieces.append((part, seek))
+        return pieces
+    }
 
     static func index(
         chunks: [(text: String, seek: Double?)], cleaned: String,

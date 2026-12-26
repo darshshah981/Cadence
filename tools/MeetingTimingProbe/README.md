@@ -67,3 +67,36 @@ Each reader discovers the unreferenced file, compares every acknowledged sample,
 With the same Debug build setting, run `bash tools/MeetingTimingProbe/playback.sh --play-synthetic-tones` only when brief low-level speaker output is appropriate. The script requires the built-in output. It leaves volume and routing alone. It creates a four-second disposable recording and selects each of the two middle passages. Only the player's own mixer is inspected. There is no microphone or system-mix capture.
 
 The probe checks tone identity in 20 ms render windows, bounds, replacement, manual stop, removal and loss of read access. It posts one configuration-change notification to the observed engine and then replays it after replacement. This covers callback handling. A hardware route change and a physical sleep cycle require separate observations.
+
+## Two recorded voices, overlap and noise
+
+Build Cadence Debug, cache Base English and its tokenizer in Cadence, and install
+`ffmpeg`. Supply the Xcode derived data directory, the pinned
+`argmax-oss-swift` checkout, and a new report path.
+
+```sh
+python3 -B tools/MeetingTimingProbe/mixed.py "$CADENCE_INTEGRATION_DERIVED_DATA" \
+    "$PACKAGES/checkouts/argmax-oss-swift" /private/tmp/cadence-timing-report.json
+```
+
+This reads only the two hash-pinned WhisperKit test recordings and local
+model files. It generates seven fixed excerpts in three sequences with
+identical cuts. One leaves pauses, one overlaps four changes of voice by
+1.25 seconds each and the last adds deterministic noise at 12 dB relative
+to full-track RMS. The child uses a temporary model clone and a private
+audio store, with outbound IP and access to real Cadence support data denied.
+There is no microphone, playback, clipboard, app activation or model download.
+
+The recorded reference spans the first through last sample of each whole
+excerpt above the fixed threshold after scaling. A single matching passage
+must contain that entire span in the player's exact range and its outward
+rounded citation. Missing or repeated matches are unresolved. They remain
+in the report even when other checks succeed. A zero exit means a coherent
+measurement was collected. Inspect the individual coverage flags before
+drawing conclusions. No transcript, clip or speaker identity is published.
+
+The token choices are exposed development material. These spliced voices
+exercise saved audio and passage lookup without measuring natural turn taking,
+speaker identification or the time it takes a listener to find a phrase.
+See the [paired results](../../docs/cadence-local-followup.md#narrower-meeting-citations)
+for the three mixes and the repeat of the eight synthetic sentences.
