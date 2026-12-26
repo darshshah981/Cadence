@@ -29,3 +29,13 @@ Use a new UUID and `--scribe-fixture history --recording-journey <UUID> --ending
 - Scroll a long copy while recording. Stop and Cancel should remain pinned. Leaving the window or withdrawing the fixture grant should retire the take without appending words. Restoring access must not resume capture.
 - From the history list choose **Probe temporary ending**, then Review and Finish a copy. The temporary result uses the normal two-minute deadline. Start near expiry. The temporary editor, audio and indicators must retire together. Its old buttons must have no effect on the archive.
 - With VoiceOver enabled for an attended disposable session, compare spoken transitions with the menu, floating bar, notch and input counts. Restore the prior accessibility state afterward.
+
+## Meeting inputs, interruption and recovery
+
+Launch a separate development-signed Debug build with `--scribe-fixture settings --enable-granola --recording-journey <fresh UUID> --meeting-review`. Use the same UUID only when checking a relaunch. The fixture uses a disposable defaults suite, temporary meeting storage, a local Calendar connection without links or notification delivery, and a fixed speech engine. Its HTTP transport rejects every request.
+
+Use the probe menu to choose an input, vary each simulated grant and seed an upcoming invitation. Detection alone must leave both devices closed. Select Record on the invitation, use the detection prompt, or start manually. Compare the exact active source on the menu, floating bar and notch. Pause closes a segment. Resume starts another segment on the same note. Stop or a required permission loss must retire both inputs. Grant restoration is never a start command.
+
+By default both inputs are synthetic. The independent `--live-builtin-input` and `--live-system-input` options require existing macOS grants. The live adapters retain only counts and levels. The recorded files contain silence. Do not use them to judge recognition or audio fidelity.
+
+For a recovery review, use one disposable silent CAF in the fixture’s empty `CadenceRecordingChecks/<UUID>/MeetingAudio` folder under its temporary directory. Give the file the format `<note UUID>-<recording UUID>.caf`. Reach recovery from Home without creating a note. Keep the file and relaunch with the original fixture UUID. In All Notes, bring back kept recordings. Cancel the move and compare the original bytes before confirming the move on the same sample. Check only the test file in Trash and leave unrelated contents alone.

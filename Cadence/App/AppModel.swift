@@ -159,6 +159,13 @@ final class AppModel: ObservableObject {
             if oldValue.accessibilityGranted && !permissions.accessibilityGranted {
                 scribeCoordinator.documentAccessibilityRevoked()
             }
+            if systemAudioCaptureState == .starting || systemAudioCaptureState == .capturing,
+               let loss = meetingCaptureSource.missingPermission(in: permissions) {
+                // Stop owns teardown and drains all audio already acknowledged by
+                // this segment. A restored grant never restarts capture.
+                stopMeetingCapture()
+                lastError = loss.localizedDescription
+            }
         }
     }
     @Published private(set) var startingDictationID: String?
@@ -448,6 +455,8 @@ final class AppModel: ObservableObject {
     init() {
         #if DEBUG
         let defaults = ScribeLaunchFixtures.runtimeDefaults()
+        let recordingJourney = RecordingJourney.requested()
+        self.recordingJourney = recordingJourney
         #else
         let defaults = UserDefaults.standard
         #endif
@@ -502,8 +511,15 @@ final class AppModel: ObservableObject {
             clientSecret: googleOAuthClientSecret,
             redirectScheme: googleOAuthRedirectScheme
         )
+        #if DEBUG
+        let googleCalendarService = recordingJourney.map { JourneyCalendar(id: $0.id).service() } ?? GoogleCalendarService()
+        let calendarEventCacheStore = CalendarEventCacheStore(
+            directoryURL: recordingJourney?.meetingDirectory.appendingPathComponent("Calendar", isDirectory: true)
+        )
+        #else
         let googleCalendarService = GoogleCalendarService()
         let calendarEventCacheStore = CalendarEventCacheStore()
+        #endif
         self.googleOAuthClientID = googleOAuthClientID
         self.googleOAuthClientSecret = googleOAuthClientSecret
         self.googleOAuthRedirectScheme = googleOAuthRedirectScheme
@@ -534,7 +550,11 @@ final class AppModel: ObservableObject {
         // Resolve the durable location without creating it for a disabled feature.
         let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent("Library/Application Support")
+        #if DEBUG
+        let root = recordingJourney?.meetingDirectory ?? support.appendingPathComponent("Cadence", isDirectory: true)
+        #else
         let root = support.appendingPathComponent("Cadence", isDirectory: true)
+        #endif
         let meetingStore = MeetingStore(deferredDirectory: root.appendingPathComponent("MeetingNotes", isDirectory: true))
         let meetingAudioStore = MeetingAudioStore(deferredDirectory: root.appendingPathComponent("MeetingAudio", isDirectory: true))
         self.meetingStore = meetingStore
@@ -600,10 +620,22 @@ final class AppModel: ObservableObject {
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
         self.reviewedRecoveryFiles = reviewFiles
         self.keptOrphanedRecordings = keptOrphans
+        #if DEBUG
+        self.systemAudioCaptureService = recordingJourney?.systemAudio ?? (SystemAudioCaptureService() as any SystemAudioCaptureServing)
+        self.meetingMicrophoneCaptureService = recordingJourney?.audio ?? (AudioCaptureService() as any AudioCaptureServing)
+        if recordingJourney != nil {
+            self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(
+                audioStore: meetingAudioStore, makeEngine: { JourneySpeech() }
+            )
+        } else {
+            self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(audioStore: meetingAudioStore)
+        }
+        #else
         self.systemAudioCaptureService = SystemAudioCaptureService()
         self.meetingMicrophoneCaptureService = AudioCaptureService()
-        self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
         self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(audioStore: meetingAudioStore)
+        #endif
+        self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
         self.meetingSummaryService = MeetingSummaryService()
 
         let permissionsService = PermissionsService()
@@ -805,8 +837,6 @@ final class AppModel: ObservableObject {
         self.meetingExcerptPlayer = MeetingExcerptPlayer(store: meetingAudioStore, arbiter: voiceSessionArbiter)
         self.onboardingMicrophoneMonitor = OnboardingMicrophoneMonitor(sessionArbiter: voiceSessionArbiter)
         #if DEBUG
-        let recordingJourney = RecordingJourney.requested()
-        self.recordingJourney = recordingJourney
         self.scribeTranscriptionEngine = recordingJourney?.engine ?? (scribeTranscriptionEngine as any TranscriptionEngine)
         #else
         self.scribeTranscriptionEngine = scribeTranscriptionEngine
@@ -1631,6 +1661,13 @@ final class AppModel: ObservableObject {
     }
 
     func refreshPermissions(includeScreenRecording: Bool = true) async {
+        #if DEBUG
+        if let journey = recordingJourney, journey.meetingReview {
+            let current = journey.snapshot()
+            if current != permissions { permissions = current }
+            return
+        }
+        #endif
         if featureFlags.scribeEnabled, configuredScribeProviderKind == .legacyLocal {
             await scribeProviderV2Controller.reloadReadiness()
             if scribeProviderReadiness != scribeProviderV2Controller.readiness {
@@ -1866,6 +1903,11 @@ final class AppModel: ObservableObject {
     private func saveKeptRecordingKeys() {
         let keys = keptOrphanedRecordings.compactMap { reviewedRecoveryFiles[$0.fileName]?.keepKey }
         defaults.set(keys, forKey: PreferenceKey.keptMeetingRecordingFiles)
+    }
+
+    var needsMeetingRecovery: Bool {
+        !recoverableOrphanedRecordings.isEmpty || !pendingMeetingSaves.isEmpty ||
+            !unsavedMeetingNoteIDs.isEmpty || meetingStorageNotice != nil
     }
 
     func reviewKeptRecordings() {
@@ -2157,6 +2199,9 @@ final class AppModel: ObservableObject {
     }
 
     func refreshTodayTomorrowCalendarEvents() async {
+        #if DEBUG
+        if recordingJourney != nil { return }
+        #endif
         guard featureFlags.granolaEnabled, !isConnectingGoogleCalendar, !isRefreshingCalendar else { return }
         let connection = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
         if !connection.isConnected || connection.cacheScope != googleCalendarConnectionState.cacheScope {
@@ -2240,17 +2285,27 @@ final class AppModel: ObservableObject {
                             generation: calendarGeneration)
     }
 
+    var canStartCalendarRecording: Bool {
+        featureFlags.granolaEnabled && pausedMeeting == nil && activeMeetingRecordingID == nil &&
+            !systemAudioCaptureState.isCaptureBusy && !isFinishingMeetingSegment &&
+            meetingCaptureStartTask == nil && meetingCaptureStopTask == nil && voiceSessionArbiter.activeKind == nil
+    }
+
     func startDetectedCalendarMeetingCapture(_ event: GoogleCalendarEvent) {
-        guard event == detectedCalendarMeeting, startCalendarEventCapture(event) != nil else { return }
-        detectedCalendarMeeting = nil
+        guard event == detectedCalendarMeeting else { return }
+        startCalendarEventCapture(event)
     }
 
     @discardableResult
     func startCalendarEventCapture(_ event: GoogleCalendarEvent, join: Bool = false) -> MeetingNote? {
-        guard pausedMeeting == nil, activeMeetingRecordingID == nil,
-              meetingCaptureStartTask == nil, meetingCaptureStopTask == nil else { return nil }
+        guard canStartCalendarRecording else { return nil }
         let result = performCalendarAction(join ? .joinAndRecord : .record, for: event)
-        if case let .recording(note) = result { return note }
+        if case let .recording(note) = result {
+            if detectedCalendarMeeting == event, activeMeetingCaptureNoteID == note.id {
+                detectedCalendarMeeting = nil
+            }
+            return note
+        }
         if result == .linkFailed {
             lastError = "The meeting link could not open. No recording was started."
         }
@@ -2407,6 +2462,20 @@ final class AppModel: ObservableObject {
         beginMeetingSegment(resuming: nil)
     }
 
+    private func meetingPermissions(for source: MeetingCaptureSource) -> PermissionsSnapshot {
+        #if DEBUG
+        if let journey = recordingJourney, journey.meetingReview { return journey.snapshot() }
+        #endif
+        return source.requiresScreenRecording
+            ? permissionsService.snapshot()
+            : permissionsService.coreSnapshot(screenRecordingGranted: permissions.screenRecordingGranted)
+    }
+
+    private func requireMeetingPermissions(for source: MeetingCaptureSource) throws {
+        let fresh = meetingPermissions(for: source)
+        if let missing = source.missingPermission(in: fresh) { throw missing }
+    }
+
     private func beginMeetingSegment(resuming pause: PausedMeeting?) {
         guard featureFlags.granolaEnabled, pausedMeeting == pause else { return }
         guard meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
@@ -2417,19 +2486,19 @@ final class AppModel: ObservableObject {
         guard let targetNoteID = selectedMeetingNoteID,
               let target = meetingNotes.first(where: { $0.id == targetNoteID }) else { return }
 
-        if meetingCaptureSource.requiresMicrophone, !permissions.microphoneGranted {
-            systemAudioCaptureState = .failed("Microphone permission is required for \(meetingCaptureSource.displayName).")
+        let current = meetingPermissions(for: meetingCaptureSource)
+        if current != permissions { permissions = current }
+        if let missing = meetingCaptureSource.missingPermission(in: current) {
+            systemAudioCaptureState = .failed(missing.localizedDescription)
             activeMeetingCaptureNoteID = nil
             activeMeetingCaptureStartedAt = nil
-            requestMicrophoneAccess()
-            return
-        }
-
-        if meetingCaptureSource.requiresScreenRecording, !permissions.screenRecordingGranted {
-            systemAudioCaptureState = .failed(SystemAudioCaptureError.screenRecordingPermissionRequired.localizedDescription)
-            activeMeetingCaptureNoteID = nil
-            activeMeetingCaptureStartedAt = nil
-            requestScreenRecordingAccess()
+            #if DEBUG
+            if recordingJourney != nil { return }
+            #endif
+            switch missing {
+            case .microphone: requestMicrophoneAccess()
+            case .systemAudio: requestScreenRecordingAccess()
+            }
             return
         }
 
@@ -2539,6 +2608,7 @@ final class AppModel: ObservableObject {
                     configuration: Self.meetingCaptureTranscriptionConfiguration(from: self.transcriptionConfiguration)
                 )
                 try Task.checkCancellation()
+                try self.requireMeetingPermissions(for: captureSource)
                 if captureSource.requiresMicrophone {
                     try self.meetingMicrophoneCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingMicrophoneCaptureActive = true
@@ -2547,6 +2617,7 @@ final class AppModel: ObservableObject {
                     }
                 }
                 if captureSource.requiresScreenRecording {
+                    try self.requireMeetingPermissions(for: captureSource)
                     try await self.systemAudioCaptureService.startCapture(chunkHandler: chunkHandler)
                     self.meetingSystemAudioCaptureActive = true
                     if let system = self.systemAudioCaptureService as? CaptureInterruptionObserving {
@@ -2554,6 +2625,7 @@ final class AppModel: ObservableObject {
                     }
                 }
                 try Task.checkCancellation()
+                try self.requireMeetingPermissions(for: captureSource)
                 self.pausedMeeting = nil
                 self.systemAudioCaptureState = .capturing
                 self.lastError = nil
@@ -3804,6 +3876,9 @@ final class AppModel: ObservableObject {
     }
 
     private func deliverMeetingDetectionNotification(for event: GoogleCalendarEvent) {
+        #if DEBUG
+        if recordingJourney != nil { return }
+        #endif
         guard detectedCalendarMeeting == event, isCurrentCalendarEvent(event) else { return }
         retireCalendarReminder()
         let generation = calendarGeneration
@@ -4962,6 +5037,27 @@ final class AppModel: ObservableObject {
         Task { [weak self] in await self?.coordinator.startDictation() }
     }
 
+    func prepareJourneyMeeting() {
+        guard let journey = recordingJourney, journey.meetingReview,
+              !systemAudioCaptureState.isCaptureBusy, pausedMeeting == nil else { return }
+        googleCalendarConfiguration = GoogleCalendarOAuthConfiguration(clientID: "fixture.invalid")
+        googleCalendarConnectionState = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+        let now = Date()
+        let event = GoogleCalendarEvent(
+            id: UUID().uuidString, title: "Local meeting rehearsal",
+            startDate: now.addingTimeInterval(150), endDate: now.addingTimeInterval(1_800),
+            meetingURL: nil, calendarURL: nil, attendeeEmails: ["first@example.invalid", "second@example.invalid"]
+        )
+        upcomingCalendarMeetings = [event.presented(in: journey.id)]
+        evaluateCalendarMeetingDetection(now: now)
+    }
+
+    func setJourneySystemAudio(_ granted: Bool) {
+        guard let journey = recordingJourney, journey.meetingReview else { return }
+        journey.systemAccess = granted
+        permissions = journey.snapshot()
+    }
+
     func beginTemporaryEndingJourney() {
         guard recordingJourney != nil, ScribeLaunchFixtures.current == .history,
               let item = ScribeLaunchFixtures.transcriptHistory.first, item.deliveryNotice == .interrupted,
@@ -4973,6 +5069,7 @@ final class AppModel: ObservableObject {
         guard let journey = recordingJourney else { return }
         journey.setAccess(granted)
         let current = journey.snapshot()
+        if journey.meetingReview { permissions = current; return }
         permissions = .init(microphoneGranted: current.microphoneGranted,
                             accessibilityGranted: permissions.accessibilityGranted,
                             inputMonitoringGranted: permissions.inputMonitoringGranted,
@@ -7381,7 +7478,14 @@ final class AppModel: ObservableObject {
     }
 
     private static func makeMeetingTranscriptionService() -> MeetingRollingTranscriptionService {
-        MeetingRollingTranscriptionService(
+        #if DEBUG
+        if ScribeLaunchFixtures.recordingJourneyID != nil {
+            return MeetingRollingTranscriptionService(
+                engine: JourneySpeech(), windowDuration: MeetingTranscriptionTuning.rollingWindowDuration
+            )
+        }
+        #endif
+        return MeetingRollingTranscriptionService(
             engine: WhisperKitTranscriptionEngine(),
             windowDuration: MeetingTranscriptionTuning.rollingWindowDuration
         )

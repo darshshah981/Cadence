@@ -122,52 +122,7 @@ struct MeetingNotesView: View {
     @ViewBuilder
     private var detailView: some View {
         VStack(spacing: 0) {
-            if !appModel.unsavedMeetingNoteIDs.isEmpty {
-                VStack(alignment: .leading, spacing: 6) {
-                    Label("Unsaved meeting changes (\(appModel.unsavedMeetingNoteIDs.count))", systemImage: "exclamationmark.triangle")
-                        .font(.headline)
-                    Text("Keep Cadence open. Check disk space and folder access. If saving still fails, copy your edits before quitting.")
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Retry saving changes") { appModel.retryUnsavedMeetingNotes() }
-                        .accessibilityIdentifier("meeting-retry-save")
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(12)
-            }
-            if let warning = appModel.meetingStorageNotice {
-                Label(warning, systemImage: "exclamationmark.triangle")
-                    .font(.callout)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .accessibilityIdentifier("meeting-storage-notice")
-            }
-            ForEach(appModel.pendingMeetingSaves) { save in
-                Button("Restore unfinished note “\(save.title)”") {
-                    appModel.restorePendingMeetingSave(save)
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHint("Restores the staged note without replacing a saved note. Reopen Cadence to load it.")
-                .padding(.horizontal, 12)
-            }
-            if !appModel.keptOrphanedRecordings.isEmpty {
-                Button("Review kept recordings (\(appModel.keptOrphanedRecordings.count))") {
-                    appModel.reviewKeptRecordings()
-                }
-                .help("Restore reminders for all kept recordings. Audio files stay in place.")
-                .accessibilityIdentifier("meeting-recovery-review-kept")
-                .padding(.vertical, 6)
-            }
-            if !appModel.recoverableOrphanedRecordings.isEmpty {
-                MeetingRecoverySection(
-                    recordings: appModel.recoverableOrphanedRecordings,
-                    reviewedFile: appModel.reviewedRecording,
-                    hasConflict: appModel.recordingHasConflict,
-                    notice: appModel.recordingRecoveryNotice,
-                    onKeep: appModel.keepOrphanedRecording,
-                    onDiscard: appModel.discardOrphanedRecording
-                )
-            }
+            MeetingRecoveryControls(appModel: appModel)
 
             if appModel.isFinishingMeetingSegment {
                 ProgressView("Finishing recording and transcript…").controlSize(.small).padding(10)
@@ -326,6 +281,62 @@ private struct EmptyMeetingSelectionView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FlowTheme.background)
+    }
+}
+
+/// Recovery has to work even on a fresh library with no selectable note.
+struct MeetingRecoveryControls: View {
+    @ObservedObject var appModel: AppModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !appModel.unsavedMeetingNoteIDs.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Label("Unsaved meeting changes (\(appModel.unsavedMeetingNoteIDs.count))", systemImage: "exclamationmark.triangle")
+                        .font(.headline)
+                    Text("Keep Cadence open. Check disk space and folder access. If saving still fails, copy your edits before quitting.")
+                        .fixedSize(horizontal: false, vertical: true)
+                    Button("Retry saving changes") { appModel.retryUnsavedMeetingNotes() }
+                        .accessibilityIdentifier("meeting-retry-save")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+            }
+            if let warning = appModel.meetingStorageNotice {
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .accessibilityIdentifier("meeting-storage-notice")
+            }
+            ForEach(appModel.pendingMeetingSaves) { save in
+                Button("Restore unfinished note “\(save.title)”") {
+                    appModel.restorePendingMeetingSave(save)
+                }
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityHint("Restores the staged note without replacing a saved note. Reopen Cadence to load it.")
+                .padding(.horizontal, 12)
+            }
+            if !appModel.keptOrphanedRecordings.isEmpty {
+                Button("Review kept recordings (\(appModel.keptOrphanedRecordings.count))") {
+                    appModel.reviewKeptRecordings()
+                }
+                .help("Restore reminders for all kept recordings. Audio files stay in place.")
+                .accessibilityIdentifier("meeting-recovery-review-kept")
+                .padding(.vertical, 6)
+            }
+            if !appModel.recoverableOrphanedRecordings.isEmpty {
+                MeetingRecoverySection(
+                    recordings: appModel.recoverableOrphanedRecordings,
+                    reviewedFile: appModel.reviewedRecording,
+                    hasConflict: appModel.recordingHasConflict,
+                    notice: appModel.recordingRecoveryNotice,
+                    onKeep: appModel.keepOrphanedRecording,
+                    onDiscard: appModel.discardOrphanedRecording
+                )
+            }
+        }
     }
 }
 

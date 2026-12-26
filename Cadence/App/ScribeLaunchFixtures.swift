@@ -68,14 +68,21 @@ enum ScribeLaunchFixtures {
         return UUID(uuidString: args[flag + 1])
     }
 
+    static var meetingJourneyID: UUID? {
+        guard current == .settings, ProcessInfo.processInfo.arguments.contains("--meeting-review") else { return nil }
+        return recordingJourneyID
+    }
+
     static func runtimeDefaults() -> UserDefaults {
         guard usesIsolatedRuntimeStorage else { return .standard }
-        let suffix = onboardingJourneyID.map { "journey." + $0.uuidString } ?? current?.rawValue ?? "unit-test-host"
+        let suffix = onboardingJourneyID.map { "journey." + $0.uuidString }
+            ?? recordingJourneyID.map { "recording." + $0.uuidString }
+            ?? current?.rawValue ?? "unit-test-host"
         let suiteName = "com.darshshah.Cadence.debug.\(suffix)"
         guard let defaults = UserDefaults(suiteName: suiteName) else {
             preconditionFailure("Cadence could not create isolated debug defaults")
         }
-        if onboardingJourneyID == nil { defaults.removePersistentDomain(forName: suiteName) }
+        if onboardingJourneyID == nil, meetingJourneyID == nil { defaults.removePersistentDomain(forName: suiteName) }
         return defaults
     }
 

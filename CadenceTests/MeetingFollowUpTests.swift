@@ -3,6 +3,19 @@ import Testing
 @testable import Cadence
 
 struct MeetingFollowUpTests {
+    @Test(arguments: MeetingCaptureSource.allCases)
+    func meetingPermissionsFollowSelectedInputsAcrossRevocation(_ source: MeetingCaptureSource) {
+        func snapshot(_ mic: Bool, _ system: Bool) -> PermissionsSnapshot {
+            .init(microphoneGranted: mic, accessibilityGranted: false,
+                  inputMonitoringGranted: false, screenRecordingGranted: system)
+        }
+        #expect(source.missingPermission(in: snapshot(true, true)) == nil)
+        #expect(source.missingPermission(in: snapshot(false, false)) == (source == .systemAudio ? .systemAudio : .microphone))
+        #expect(source.missingPermission(in: snapshot(true, false)) == (source == .microphone ? nil : .systemAudio))
+        #expect(source.missingPermission(in: snapshot(false, true)) == (source == .systemAudio ? nil : .microphone))
+        #expect(source.missingPermission(in: snapshot(true, true)) == nil)
+    }
+
     @Test
     func searchUsesCollapsedTimesOriginalLinesAndUnambiguousSources() throws {
         let first = TranscriptSegment(text: "Decision: Pilot on Friday.\nOnly if approved. Question: Who approves?",

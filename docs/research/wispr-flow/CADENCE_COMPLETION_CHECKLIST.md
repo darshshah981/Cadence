@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**184 of 254 checked. 70 remain open.** Of the original 169, 99 now have direct evidence for the stated criterion.
+**186 of 254 checked. 68 remain open.** Of the original 169, 101 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 9 | 19 | 0 | **28** |
+| Product behavior | 7 | 19 | 0 | **26** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 11 | 38 | 21 | **70** |
+| **Total** | 9 | 38 | 21 | **68** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -283,6 +283,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **018, 059** — [One attended sleep](../../cadence-verification.md#one-attended-sleep-and-wake) crossed the retry and fact deadlines. The later paused-draft assertion failed because wake took 137 seconds. Keep 023 open.
 
 - **033** — [Signed ending checks](../../cadence-verification.md#item-033) passed after fixing VoiceOver focus and startup cancellation. The delivery and release checks remain separate.
+
+- **079, 112, 113** — [Signed meeting and recovery checks](../../cadence-verification.md#item-079) passed for input selection, detection, pause and resume, mixed recording indicators and orphan review. A physical route change remains open for 113.
 
 ## Astra handoff
 
@@ -558,7 +560,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 - [ ] <a name="task-077"></a>**[077 · Partially implemented](../../cadence-source-audit.md#item-077)** · product — Trace physical key-down, shortcut recognition, acknowledgement, microphone readiness, first audio, visible waveform, release, recognition, formatting and verified insertion separately.
 - [x] <a name="task-078"></a>**[078 · Verified](../../cadence-verification.md#item-078)** · product — Verify hold, tap, double-press, hands-free, cancel, immediate release and rapid restart. No stuck microphone, lost first word or duplicate finish.
-- [ ] <a name="task-079"></a>**[079 · Implemented but unverified](../../cadence-source-audit.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
+- [x] <a name="task-079"></a>**[079 · Verified](../../cadence-verification.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
 - [x] <a name="task-080"></a>**[080 · Verified](../../cadence-verification.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
 - [x] <a name="task-081"></a>**[081 · Verified](../../cadence-verification.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
 - [x] <a name="task-082"></a>**[082 · Verified](../../cadence-verification.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
@@ -601,7 +603,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 7 · Meetings and platform behavior
 
-- [ ] <a name="task-112"></a>**[112 · Implemented but unverified](../../cadence-source-audit.md#item-112)** · product — Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
+- [x] <a name="task-112"></a>**[112 · Verified](../../cadence-verification.md#item-112)** · product — Verify separate microphone and system-audio permissions and clear recording indicators. Check meeting detection, calendar entry, manual start, pause, stop and recovery.
 - [ ] <a name="task-113"></a>**[113 · Implemented but unverified](../../cadence-source-audit.md#item-113)** · product — Preserve durable raw audio through interruption, crash, restart, disk exhaustion and device changes. Exercise orphan recovery, keep and discard.
 - [x] <a name="task-114"></a>**[114 · Verified](../../cadence-verification.md#item-114)** · product — Confirm empty or invalid final transcription preserves live drafts. Replace only the matching recording and preserve simultaneous notes from other meetings.
 - [ ] <a name="task-115"></a>**[115 · Partially implemented](../../cadence-source-audit.md#item-115)** · product — Verify timestamps against real multi-speaker audio, overlap, noise and silence. Measure how long it takes a person to locate the cited words.

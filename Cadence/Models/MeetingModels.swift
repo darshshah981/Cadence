@@ -36,6 +36,25 @@ enum MeetingCaptureSource: String, CaseIterable, Identifiable, Codable, Sendable
     var requiresScreenRecording: Bool {
         self == .systemAudio || self == .microphoneAndSystemAudio
     }
+
+    /// Only the inputs selected for this segment may block or revoke it.
+    /// Check them again after every suspended preparation step.
+    func missingPermission(in snapshot: PermissionsSnapshot) -> MeetingInputPermissionError? {
+        if requiresMicrophone && !snapshot.microphoneGranted { return .microphone }
+        if requiresScreenRecording && !snapshot.screenRecordingGranted { return .systemAudio }
+        return nil
+    }
+}
+
+enum MeetingInputPermissionError: LocalizedError, Equatable {
+    case microphone, systemAudio
+
+    var errorDescription: String? {
+        switch self {
+        case .microphone: "Microphone access is required for this meeting. Check Microphone in Privacy & Security."
+        case .systemAudio: SystemAudioCaptureError.screenRecordingPermissionRequired.localizedDescription
+        }
+    }
 }
 
 enum MeetingCapturePhase: String, Equatable, Sendable {

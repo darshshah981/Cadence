@@ -168,6 +168,8 @@ struct HUDView: View {
         .modifier(HUDRootAccessibilityModifier(
             presentation: model.presentation,
             application: model.applicationPresentation,
+            indicator: model.state.recordingIndicator,
+            captureEnded: model.captureEnded,
             model: model
         ))
         .onAppear {
@@ -1021,6 +1023,10 @@ private struct HUDMarqueeText: View {
 private struct HUDRootAccessibilityModifier: ViewModifier {
     let presentation: HUDPresentation
     let application: HUDApplicationPresentation
+    // A second input can join an already visible meeting. Pass the values
+    // through the modifier boundary even when the pill geometry is unchanged.
+    let indicator: RecordingIndicator?
+    let captureEnded: Bool
     let model: HUDViewModel
 
     @ViewBuilder
@@ -1030,11 +1036,11 @@ private struct HUDRootAccessibilityModifier: ViewModifier {
         } else {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(model.captureEnded ? "Recording stopped" : model.state.recordingIndicator?.title ?? HUDAccessibilityLabelResolver.label(
+                .accessibilityLabel(captureEnded ? "Recording stopped" : indicator?.title ?? HUDAccessibilityLabelResolver.label(
                     visualState: presentation.visualState,
                     application: application
                 ))
-                .accessibilityHint(model.captureEnded ? "" : model.state.recordingIndicator?.controlHint ?? presentation.visualState.accessibilityHint ?? "")
+                .accessibilityHint(captureEnded ? "" : indicator?.controlHint ?? presentation.visualState.accessibilityHint ?? "")
                 .accessibilityIdentifier("cadence-floating-bar")
                 .accessibilityAction(named: "Move to top left") { model.requestMove(to: .topLeft) }
                 .accessibilityAction(named: "Move to top right") { model.requestMove(to: .topRight) }

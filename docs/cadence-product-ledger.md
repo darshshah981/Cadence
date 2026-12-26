@@ -749,3 +749,9 @@ Recheck the grant during stop and decoding, clear sensitive state synchronously 
 **033, 079.** Preparing an ending could hold the microphone lease after cancellation. A passive panel could take focus from the editor under VoiceOver. The menu and both floating surfaces did not consistently identify secondary capture.
 
 Cancel the preparation task, keep the passive notch out of keyboard focus and share the active source across all three surfaces. [Signed checks](cadence-verification.md#item-033) include the real expiry, pinned controls, a window switch, retired actions and two actual VoiceOver passes. Meeting coverage for 079 remains separate.
+
+## Review 113
+
+**079, 112, 113.** A new system-audio input left the bar announcing only the microphone. A user with no saved note could not reach orphan review. Meeting preparation also relied on grants read before a suspension.
+
+Bind the bar to the actual inputs, recheck the selected grants and stop both sources on required access loss. Show the source before recording from Home and surface recovery in All Notes. [The signed runs](cadence-verification.md#item-079) covered detection, separate inputs, a mixed recording, paused segments and the empty-library recovery path. Physical route changes remain open.

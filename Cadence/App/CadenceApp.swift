@@ -194,13 +194,13 @@ private struct CadenceMenuBarMenu: View {
                                         Button("Join and record") {
                                             _ = appModel.startCalendarEventCapture(event, join: true)
                                         }
-                                        .disabled(appModel.systemAudioCaptureState.isCaptureBusy)
+                                        .disabled(!appModel.canStartCalendarRecording)
                                     }
                                     if event.calendarURL != nil {
                                         Button("Open calendar event") { appModel.openCalendarEvent(event) }
                                     }
                                     Button("Start recording") { _ = appModel.startCalendarEventCapture(event) }
-                                        .disabled(appModel.systemAudioCaptureState.isCaptureBusy)
+                                        .disabled(!appModel.canStartCalendarRecording)
                                 }
                             }
                         }

@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 87 | 9 | 19 | 0 | 28 | 115 |
+| Product | 89 | 7 | 19 | 0 | 26 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 99 | 11 | 38 | 21 | 70 | 169 |
+| **All items** | 101 | 9 | 38 | 21 | 68 | 169 |
 
 ## Sections
 
@@ -16,10 +16,10 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
-- [077–088  Capture and offline use](#section-077) (8 of 12 verified)
+- [077–088  Capture and offline use](#section-077) (9 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
-- [112–119  Meetings and Calendar](#section-112) (3 of 8 verified)
+- [112–119  Meetings and Calendar](#section-112) (4 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (6 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
@@ -133,7 +133,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | --- | --- | --- | --- | --- | --- |
 | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) | [Key press to visible result](cadence-source-audit.md#item-077) | Product | [Partially implemented](cadence-source-audit.md#item-077) | Local timing records separate shortcut receipt, recording, recognition, formatting and posting. | Pair physical key events and displayed frames with the internal stages and independently read the destination. |
 | [078](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-078) | [Shortcut state transitions](cadence-source-audit.md#item-078) | Product | [Verified](cadence-verification.md#item-078) | Two runs matched all ten starts and stops. Eight generated first words survived. Cancelling never finished or stopped a new take. | — |
-| [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Implemented but unverified](cadence-source-audit.md#item-079) | Dictation, Compose, revision and ending agreed on the status item, menu, bar and notch during live takes and cleared on stop. | Compare the same surfaces across meeting sources, pause, resume and stop. |
+| [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Verified](cadence-verification.md#item-079) | Fixed a stale mixed-input bar label. Live dictation, Compose, revision, meetings and endings agreed across all surfaces. | — |
 | [080](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-080) | [Cancel before recording starts](cadence-source-audit.md#item-080) | Product | [Verified](cadence-verification.md#item-080) | Native Cancel worked during all four start waits with no premature audio. An old cancel left the new recording active. | — |
 | [081](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-081) | [Audio before and after activation](cadence-source-audit.md#item-081) | Product | [Verified](cadence-verification.md#item-081) | Eight live takes had no early capture. First signal to meter was 0.222–1.277 ms and to first drawing 3.419–16.375 ms. | — |
 | [082](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-082) | [Cold and cached speech startup](cadence-source-audit.md#item-082) | Product | [Verified](cadence-verification.md#item-082) | First preparation took 35.66 s with Core ML compilation, then 1.13 s in a fresh process. Reuse took 0.034 ms. Missing files stopped recording. | — |
@@ -184,8 +184,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [112](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-112) | [Meeting permissions and controls](cadence-source-audit.md#item-112) | Product | [Implemented but unverified](cadence-source-audit.md#item-112) | Separate audio permissions and meeting controls are implemented. The signed system-audio smoke produced frames. | Observe indicators and permission denial through detection, Calendar, manual start, pause, stop and recovery. |
-| [113](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-113) | [Recording survival and orphan recovery](cadence-source-audit.md#item-113) | Product | [Implemented but unverified](cadence-source-audit.md#item-113) | Recovered exact audio after abrupt exit and interruption. Two full-disk runs preserved all acknowledged frames after a fix. | Verify recovery across a physical device route change, including a live Keep and Discard review. |
+| [112](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-112) | [Meeting permissions and controls](cadence-source-audit.md#item-112) | Product | [Verified](cadence-verification.md#item-112) | Signed detection, manual and Calendar starts, separate input grants, pause, resume, Stop and recovery passed. Denials were simulated. | — |
+| [113](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-113) | [Recording survival and orphan recovery](cadence-source-audit.md#item-113) | Product | [Implemented but unverified](cadence-source-audit.md#item-113) | Crash, full disk, interruption and signed Keep, relaunch, Cancel and Trash passed with disposable audio. | Change physical devices during capture and confirm audio and recovery across the handoff. |
 | [114](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-114) | [Invalid meeting transcription](cadence-source-audit.md#item-114) | Product | [Verified](cadence-verification.md#item-114) | Synthetic meeting cases preserved live drafts after invalid final results. Replacements stayed confined to the matching recording. | — |
 | [115](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-115) | [Speaker timing accuracy](cadence-source-audit.md#item-115) | Product | [Partially implemented](cadence-source-audit.md#item-115) | Citations preserve ranges and uncertainty. Real overlapping speakers have not been timed. | Use consented, time-labeled multi-speaker audio with silence and noise. Measure how long listeners take to find each quote. |
 | [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | [Playback during device changes](cadence-source-audit.md#item-116) | Product | [Implemented but unverified](cadence-source-audit.md#item-116) | Playback, seek, stop, deletion and read withdrawal passed on real files. A simulated output change retired only its own clip. | Switch the actual output device during active playback. Only built-in audio is in scope on this Mac. |

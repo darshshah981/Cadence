@@ -1705,7 +1705,9 @@ enum RecordingIndicator: Equatable, Sendable {
         switch self {
         case .ending: return "Recording ending"
         case .microphoneCheck: return "Checking mic"
-        case .meeting: return "Recording meeting"
+        case .meeting(.microphone): return "Recording · Mic"
+        case .meeting(.systemAudio): return "Recording · System"
+        case .meeting(.microphoneAndSystemAudio): return "Recording · Mic + System"
         default: return nil
         }
     }

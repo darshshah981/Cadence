@@ -17,14 +17,29 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
     @Published private(set) var stage = Stage.ready
     var retired: LocalRecordingMenuAction?
     let audio: JourneyAudio
+    let systemAudio: JourneySystemAudio
+    let id: UUID
+    let meetingReview: Bool
+    var systemAccess = true
+    var meetingDirectory: URL {
+        FileManager.default.temporaryDirectory
+            .appendingPathComponent("CadenceRecordingChecks", isDirectory: true)
+            .appendingPathComponent(id.uuidString, isDirectory: true)
+    }
     lazy var engine = JourneySpeech(journey: self)
 
     static func requested() -> RecordingJourney? {
-        guard ScribeLaunchFixtures.recordingJourneyID != nil else { return nil }
-        return RecordingJourney(live: ProcessInfo.processInfo.arguments.contains("--live-builtin-input"))
+        guard let id = ScribeLaunchFixtures.recordingJourneyID else { return nil }
+        return RecordingJourney(id: id)
     }
 
-    private init(live: Bool) { audio = JourneyAudio(live: live) }
+    private init(id: UUID) {
+        let arguments = ProcessInfo.processInfo.arguments
+        self.id = id
+        meetingReview = ScribeLaunchFixtures.meetingJourneyID != nil
+        audio = JourneyAudio(live: arguments.contains("--live-builtin-input"))
+        systemAudio = JourneySystemAudio(live: meetingReview && arguments.contains("--live-system-input"))
+    }
 
     func makeCoordinator(arbiter: VoiceSessionArbiter, personalization: PersonalizationStore,
                          performance: ScribePerformanceRecorder, configuration: TranscriptionConfiguration) -> ScribeCoordinator {
@@ -93,7 +108,8 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
 
     func snapshot() -> PermissionsSnapshot {
         .init(microphoneGranted: !withdrawn && stage != .permission && audio.canBegin,
-              accessibilityGranted: true, inputMonitoringGranted: true, screenRecordingGranted: false)
+              accessibilityGranted: true, inputMonitoringGranted: true,
+              screenRecordingGranted: meetingReview && systemAccess && systemAudio.canBegin)
     }
     func requestMicrophoneAccess() async -> Bool {
         try? await hold(.permission)
@@ -125,7 +141,7 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
 actor JourneySpeech: TranscriptionEngine {
     private weak var journey: RecordingJourney?
     private var utterances = 0
-    init(journey: RecordingJourney) { self.journey = journey }
+    init(journey: RecordingJourney? = nil) { self.journey = journey }
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
     func isPrepared() async -> Bool { true }
     func prepare() async throws {}
@@ -208,12 +224,109 @@ final class JourneyAudio: AudioCaptureServing, CaptureInterruptionObserving, @un
     }
 }
 
+/// Route timing and buffer sizes through the real recording pipeline.
+/// A live loopback requires a separate opt-in and an existing OS grant.
+/// No captured sample reaches a note, provider or temporary file.
+final class JourneySystemAudio: SystemAudioCaptureServing, CaptureInterruptionObserving, @unchecked Sendable {
+    private let device: SystemAudioCaptureService?
+    private let lock = NSLock()
+    private var starts = 0, stops = 0, frames = 0
+    init(live: Bool) { device = live ? SystemAudioCaptureService() : nil }
+    var canBegin: Bool { device == nil || CGPreflightScreenCaptureAccess() }
+    var status: String {
+        lock.withLock { "\(device == nil ? "fixture" : "system") \(starts)/\(stops) frames \(frames)" }
+    }
+
+    func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
+        device?.observeCaptureInterruption(handler)
+    }
+
+    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) async throws {
+        if let device {
+            guard canBegin else { throw MeetingInputPermissionError.systemAudio }
+            try await device.startCapture { [weak self] chunk, _ in
+                guard let self else { return }
+                self.lock.withLock { self.frames += chunk.frameCount }
+                chunkHandler(.init(samples: Array(repeating: 0, count: chunk.frameCount),
+                                   frameCount: chunk.frameCount, sampleRate: chunk.sampleRate), 0)
+            }
+        } else {
+            let samples = [Float](repeating: 0, count: 16_000)
+            chunkHandler(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000), 0)
+        }
+        lock.withLock { starts += 1 }
+    }
+
+    func stopCapture() async -> AudioCaptureSessionMetrics {
+        let actual = await device?.stopCapture()
+        lock.withLock { stops += 1 }
+        return actual ?? .init(duration: 1, frameCount: 16_000, sampleRate: 16_000,
+                               speechDetected: false, speechFrameCount: 0, peakLevel: 0)
+    }
+}
+
+/// Cannot read, write or erase the user's Calendar credentials. The test
+/// calendar has no meeting URLs and every network request is rejected.
+struct JourneyCalendar: GoogleCalendarTokenStoring {
+    let id: UUID
+    func loadTokenSet() throws -> GoogleCalendarTokenSet? {
+        .init(accessToken: "fixture", refreshToken: nil, expiresAt: .now.addingTimeInterval(3600),
+              idToken: nil, accountEmail: "fixture@example.invalid", cacheScope: id)
+    }
+    func saveTokenSet(_ tokenSet: GoogleCalendarTokenSet) throws { throw CancellationError() }
+    func deleteTokenSet() throws { throw CancellationError() }
+
+    private final class Offline: URLProtocol {
+        override class func canInit(with request: URLRequest) -> Bool { true }
+        override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
+        override func startLoading() { client?.urlProtocol(self, didFailWithError: URLError(.notConnectedToInternet)) }
+        override func stopLoading() {}
+    }
+    func service() -> GoogleCalendarService {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.protocolClasses = [Offline.self]
+        return GoogleCalendarService(tokenStore: self, urlSession: URLSession(configuration: configuration),
+                                     authorizationOpener: { _ in false })
+    }
+}
+
+
 struct RecordingJourneyMenu: View {
     @ObservedObject var journey: RecordingJourney
     @ObservedObject var model: AppModel
 
+    @ViewBuilder private var meetingChecks: some View {
+        let inputs = journey.snapshot()
+        let state = switch model.systemAudioCaptureState {
+        case .idle: model.pausedMeeting == nil ? "idle" : "paused"
+        case .capturing: "capturing"
+        case .starting: "starting"
+        case .stopping: "stopping"
+        case .failed: "failed"
+        }
+        let saved = model.meetingNotes.flatMap(\.effectiveAudioRecordings)
+        Text(verbatim: "Probe meeting \(state) \(model.meetingCaptureSource.rawValue) detected \(model.detectedCalendarMeeting == nil ? 0 : 1)")
+        Text(verbatim: "Probe access mic \(inputs.microphoneGranted ? 1 : 0) system \(inputs.screenRecordingGranted ? 1 : 0)")
+        Text(verbatim: "Probe source \(journey.systemAudio.status)")
+        Text(verbatim: "Probe notes \(model.meetingNotes.count) recordings \(saved.count) orphans \(model.recoverableOrphanedRecordings.count) kept \(model.keptOrphanedRecordings.count)")
+        Button("Probe seed meeting") { model.prepareJourneyMeeting() }
+        Button("Probe detected meeting") {
+            if let event = model.detectedCalendarMeeting { model.startDetectedCalendarMeetingCapture(event) }
+        }
+        Button("Probe calendar recording") {
+            if let event = model.upcomingCalendarMeetings.first { _ = model.startCalendarEventCapture(event) }
+        }
+        Button("Probe manual meeting") { model.startMeetingCaptureForSelectedMeeting() }
+        Button("Probe choose mic") { model.setMeetingCaptureSource(.microphone) }
+        Button("Probe choose system") { model.setMeetingCaptureSource(.systemAudio) }
+        Button("Probe choose both") { model.setMeetingCaptureSource(.microphoneAndSystemAudio) }
+        Button("Probe deny system") { model.setJourneySystemAudio(false) }
+        Button("Probe grant system") { model.setJourneySystemAudio(true) }
+    }
+
     var body: some View {
         Divider()
+        if journey.meetingReview { meetingChecks }
         Text("Probe \(journey.waiting?.rawValue ?? "idle") cancelled \(journey.cancelled) replays \(journey.replays)")
         Text("Probe \(journey.audio.status) allowed \(journey.audio.canBegin ? "yes" : "no")")
         Text("Probe microphone \(journey.audio.permission)")

@@ -512,6 +512,15 @@ private struct StenoHomeContent: View {
                     upcomingContent
                         .padding(.bottom, 46)
 
+                    if appModel.needsMeetingRecovery {
+                        Button(action: onOpenAllNotes) {
+                            Label("Review meeting recovery", systemImage: "waveform.badge.exclamationmark")
+                        }
+                        .accessibilityHint("Review pending notes and recordings in All notes.")
+                        .accessibilityIdentifier("home-meeting-recovery")
+                        .padding(.bottom, 12)
+                    }
+
                     StenoSectionHeader(title: "Recent notes", count: appModel.meetingNotes.count)
                         .padding(.bottom, 8)
 
@@ -602,10 +611,7 @@ private struct StenoHomeContent: View {
             } else {
                 VStack(alignment: .leading, spacing: 8) {
                     if let nextEvent = todayEvents.first {
-                        StenoUpcomingCard(
-                            event: nextEvent,
-                            onJoinCalendarEvent: onJoinCalendarEvent
-                        )
+                        upcomingCard(nextEvent)
                     }
 
                     if todayEvents.count > 1 {
@@ -636,10 +642,7 @@ private struct StenoHomeContent: View {
                         if showsOtherTodayEvents {
                             VStack(alignment: .leading, spacing: 8) {
                                 ForEach(Array(todayEvents.dropFirst())) { event in
-                                    StenoUpcomingCard(
-                                        event: event,
-                                        onJoinCalendarEvent: onJoinCalendarEvent
-                                    )
+                                    upcomingCard(event)
                                 }
                             }
                             .transition(.opacity)
@@ -648,6 +651,22 @@ private struct StenoHomeContent: View {
                     }
                 }
             }
+        }
+    }
+
+    private func upcomingCard(_ event: GoogleCalendarEvent) -> some View {
+        let input = appModel.meetingCaptureSource
+        let detected = appModel.detectedCalendarMeeting == event
+        return StenoUpcomingCard(
+            event: event, source: input, detected: detected,
+            canRecord: appModel.canStartCalendarRecording,
+            onJoinCalendarEvent: onJoinCalendarEvent
+        ) {
+            // A stale card must never record with a different set of inputs.
+            guard input == appModel.meetingCaptureSource,
+                  !detected || appModel.detectedCalendarMeeting == event,
+                  let note = appModel.startCalendarEventCapture(event) else { return }
+            onOpenNote(note)
         }
     }
 
@@ -704,6 +723,10 @@ private struct StenoAllNotesContent: View {
                     .foregroundStyle(FlowTheme.textSecondary)
                     .padding(.bottom, 28)
 
+                if appModel.needsMeetingRecovery || !appModel.keptOrphanedRecordings.isEmpty {
+                    MeetingRecoveryControls(appModel: appModel)
+                        .padding(.bottom, 18)
+                }
                 if appModel.meetingNotes.isEmpty {
                     StenoEmptyLine(text: "No notes yet")
                 } else {
@@ -1703,7 +1726,11 @@ private struct StenoCalendarSignInCard: View {
 
 private struct StenoUpcomingCard: View {
     let event: GoogleCalendarEvent
+    let source: MeetingCaptureSource
+    let detected: Bool
+    let canRecord: Bool
     let onJoinCalendarEvent: (GoogleCalendarEvent) -> Void
+    let onRecord: () -> Void
 
     var body: some View {
         HStack(spacing: 18) {
@@ -1735,7 +1762,27 @@ private struct StenoUpcomingCard: View {
                     .lineLimit(1)
             }
 
-            Spacer()
+            Spacer(minLength: 0)
+
+            Button(action: onRecord) {
+                VStack(spacing: 2) {
+                    Label("Record", systemImage: "record.circle")
+                        .font(.system(size: 12.5, weight: .semibold))
+                    Text(source.displayName)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                }
+                .frame(minHeight: 36)
+                .fixedSize(horizontal: true, vertical: false)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canRecord)
+            .help("Record with \(source.displayName) without opening a meeting link.")
+            .accessibilityLabel("Record \(event.title) with \(source.displayName)")
+            .accessibilityHint("Starts a recording in a meeting note without joining the call.")
+            .accessibilityIdentifier(detected ? "calendar-detected-start-capture"
+                                      : "calendar-event-record-\(accessibilityIdentifierSuffix(event.id))")
 
             if let provider = event.meetingProvider {
                 Button {
@@ -1755,14 +1802,13 @@ private struct StenoUpcomingCard: View {
                 .accessibilityLabel("Join \(provider.displayName) meeting \(event.title)")
                 .accessibilityIdentifier("calendar-event-join-\(accessibilityIdentifierSuffix(event.id))")
             } else {
-                HStack(spacing: 5) {
-                    Image(systemName: "link")
-                        .font(.system(size: 10, weight: .medium))
-                    Text("No meeting link included")
-                        .font(.system(size: 11.5, weight: .medium))
-                }
-                .foregroundStyle(FlowTheme.textTertiary)
-                .accessibilityIdentifier("calendar-event-no-meeting-link-\(accessibilityIdentifierSuffix(event.id))")
+                Text("No link")
+                    .font(.system(size: 11.5, weight: .medium))
+                    .fixedSize()
+                    .foregroundStyle(FlowTheme.textTertiary)
+                    .help("No meeting link included")
+                    .accessibilityLabel("No meeting link included")
+                    .accessibilityIdentifier("calendar-event-no-meeting-link-\(accessibilityIdentifierSuffix(event.id))")
             }
         }
         .padding(.horizontal, 16)
@@ -1792,6 +1838,7 @@ private struct StenoUpcomingCard: View {
     }
 
     private var detailText: String {
+        if detected { return "Meeting detected" }
         if !event.attendeeEmails.isEmpty {
             return "\(event.attendeeEmails.count) attendees"
         }
