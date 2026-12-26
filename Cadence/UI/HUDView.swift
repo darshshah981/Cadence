@@ -201,13 +201,20 @@ struct HUDView: View {
                         .accessibilityHidden(true)
                 }
 
-                content(
-                    for: model.presentation,
-                    isIncoming: model.previousPresentation != nil,
-                    renderedWidth: morphWidth,
-                    hidesApplicationMark: false
-                )
-                    .opacity(incomingOpacity)
+                // At the very start of a recording the expanding shell and
+                // the outgoing microphone are the entire visible first frame.
+                // Mounting the masked cue and native meter while their opacity
+                // is still zero can delay that acknowledgement by a refresh.
+                let opacity = incomingOpacity
+                if !model.shouldMorphApplicationMark || opacity > 0 {
+                    content(
+                        for: model.presentation,
+                        isIncoming: model.previousPresentation != nil,
+                        renderedWidth: morphWidth,
+                        hidesApplicationMark: false
+                    )
+                        .opacity(opacity)
+                }
             }
 
             if let previous = model.previousPresentation,
