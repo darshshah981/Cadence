@@ -381,12 +381,10 @@ struct ScribePanelView: View {
                         .memoryConfirmationDeadline(proposal.confirmationDeadline)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
-                    Button(proposal.confirmLabel) {
-                        model.onConfirmPersistentMemoryForget?(proposal.proposalID)
-                    }
-                    .accessibilityIdentifier("scribe-memory-forget-confirm")
+                    CadenceActionButton(
+                        forgetting: proposal, accessibilityIdentifier: "scribe-memory-forget-confirm"
+                    ) { model.onConfirmPersistentMemoryForget?($0) }
                     .memoryConfirmationDeadline(proposal.confirmationDeadline)
-                    .keyboardShortcut(.defaultAction)
                 }
             }
         case let .memoryNotice(notice):

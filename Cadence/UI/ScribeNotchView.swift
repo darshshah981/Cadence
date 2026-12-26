@@ -1355,19 +1355,15 @@ struct ScribeNotchView: View {
                 .accessibilityFocused($spokenMemoryAction, equals: .keep)
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
-                Button(proposal.confirmLabel) {
-                    model.onConfirmPersistentMemoryForget?(proposal.proposalID)
+                CadenceActionButton(
+                    forgetting: proposal, accessibilityIdentifier: "scribe-notch-memory-forget-confirm"
+                ) { id in
+                    guard revision == model.reviewRevision else { return }
+                    model.onConfirmPersistentMemoryForget?(id)
                 }
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(FlowTheme.accent)
-                .buttonStyle(.plain)
-                .frame(height: 28)
-                .padding(.horizontal, 8)
-                .accessibilityIdentifier("scribe-notch-memory-forget-confirm")
                 .memoryConfirmationDeadline(proposal.confirmationDeadline)
                 .focused($memoryAction, equals: .forget)
                 .accessibilityFocused($spokenMemoryAction, equals: .forget)
-                .keyboardShortcut(.defaultAction)
             } else if case let .memoryNotice(notice) = model.presentation.content {
                 if notice.isPausedDraft {
                     Button("Discard draft") { model.onDiscardPausedDraft?(notice.requestID) }

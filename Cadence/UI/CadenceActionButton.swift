@@ -234,6 +234,19 @@ struct CadenceActionButton: View {
         self.action = action
     }
 
+    /// Removing a saved fact always needs explicit activation. The shared
+    /// destructive role suppresses implicit Return and Escape shortcuts.
+    init(
+        forgetting proposal: ComposePersistentMemoryForgetReview,
+        accessibilityIdentifier: String,
+        onConfirm: @escaping (UUID) -> Void
+    ) {
+        self.init(title: proposal.confirmLabel, role: .destructive,
+                  accessibilityIdentifier: accessibilityIdentifier) {
+            onConfirm(proposal.proposalID)
+        }
+    }
+
     init(
         descriptor: CadenceActionDescriptor,
         accessibilityIdentifier: String? = nil,

@@ -31,6 +31,26 @@ struct ScribeActionPolicyTests {
         }
     }
 
+    @MainActor
+    @Test
+    func forgettingSavedFactsRequiresAChoiceBoundToTheReviewedProposal() {
+        for selected: String? in [nil, "The draft is tentative."] {
+            let proposal = ComposePersistentMemoryForgetReview(
+                requestID: UUID(), proposalID: UUID(), factCount: 2, selectedFact: selected
+            )
+            var approvals: [UUID] = []
+            let button = CadenceActionButton(forgetting: proposal, accessibilityIdentifier: "forget") {
+                approvals.append($0)
+            }
+            #expect(button.title == (selected == nil ? "Forget facts" : "Forget fact"))
+            #expect(button.role == .destructive)
+            #expect(button.keyboardShortcut == .none)
+            #expect(approvals.isEmpty)
+            button.action()
+            #expect(approvals == [proposal.proposalID])
+        }
+    }
+
     @Test
     func insertionRecoveryNeverRegeneratesAndKeepsDraftActions() {
         let result = ScribeResult(requestID: UUID(), text: "Draft")
