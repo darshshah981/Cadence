@@ -7,8 +7,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Product | 93 | 7 | 15 | 0 | 22 | 115 |
-| Evidence and release | 19 | 2 | 18 | 15 | 35 | 54 |
-| **All items** | 112 | 9 | 33 | 15 | 57 | 169 |
+| Evidence and release | 20 | 2 | 18 | 14 | 34 | 54 |
+| **All items** | 113 | 9 | 33 | 14 | 56 | 169 |
 
 ## Sections
 
@@ -20,7 +20,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (9 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
-- [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
+- [120–127  Interface and accessibility](#section-120) (3 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
 - [138–149  Performance and quality](#section-138) (1 of 12 verified)
 - [150–164  Release gates](#section-150) (3 of 15 verified)
@@ -205,7 +205,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [124](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-124) | [VoiceOver behavior](cadence-source-audit.md#item-124) | Product | [Partially implemented](cadence-source-audit.md#item-124) | The inspector exposes accessible source labels. An Accessibility assertion does not establish spoken output. | Listen to VoiceOver through recording, disclosures, source review, protected text, errors and state transitions. |
 | [125](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-125) | [Size, contrast and motion](cadence-source-audit.md#item-125) | Product | [Partially implemented](cadence-source-audit.md#item-125) | Signed appearance checks distinguished light and dark output. Seventy-two palette combinations and several widths were checked. | Check larger type, transparency and motion preferences on a second display. Inspect clipping and contrast at both target widths. |
 | [126](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-126) | [Optional cues and interruptions](cadence-source-audit.md#item-126) | Product | [Verified](cadence-verification.md#item-126) | All four sound choices matched twice. The live bar drew without taking focus or opening an alert. | — |
-| [127](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-127) | [Short workflow demonstration](cadence-source-audit.md#item-127) | Evidence | [Not started](cadence-source-audit.md#item-127) | Separate synthetic workflow observations exist. A complete shareable demonstration has not been assembled. | Capture the approved example, recovery and measured improvements with synthetic content only. Scan the result for sensitive data. |
+| [127](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-127) | [Short workflow demonstration](cadence-source-audit.md#item-127) | Evidence | [Verified](cadence-verification.md#item-127) | The four-step offline demonstration includes synthetic speech, exact draft changes, two-document recovery, two verified interface captures and 300 paired measurements. Replay, keyboard navigation, responsive layouts and privacy checks passed. | — |
 
 <a name="section-128"></a>
 ## Privacy and recovery
@@ -267,7 +267,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [165](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-165) | [Public demonstration and handoff](cadence-source-audit.md#item-165) | Evidence | [Partially implemented](cadence-source-audit.md#item-165) | The feature inventory and engineering record exist. Public demonstration and publication remain open. | Prepare a concise before-and-after example with reproduction instructions and limits. Publish only with authorization. |
+| [165](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-165) | [Public demonstration and handoff](cadence-source-audit.md#item-165) | Evidence | [Partially implemented](cadence-source-audit.md#item-165) | The private walkthrough, supported-feature matrix, experiment instructions, measurements, revision-specific review and limits are ready. | Keep the demonstration private until release review and explicit publication approval. |
 | [166](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-166) | [Requirement traceability](cadence-source-audit.md#item-166) | Evidence | [Verified](cadence-verification.md#item-166) | All 169 original IDs link to the requirement and source mapping. Current findings, remaining actions, totals and proof links were reconciled. | — |
 | [167](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-167) | [Installed versus tested status](cadence-source-audit.md#item-167) | Evidence | [Verified](cadence-verification.md#item-167) | Debug and unsigned Release built at 67c3450b. The signed Debug process was verified. The installed Developer ID build remains aed7e29a. This candidate was not notarized or distributed. | — |
 | [168](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-168) | [Experiments and missed targets](cadence-source-audit.md#item-168) | Evidence | [Verified](cadence-verification.md#item-168) | Default guards, both compiler modes and both Release slices were checked. Each missed target has a follow-up experiment. | — |

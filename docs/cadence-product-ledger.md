@@ -887,3 +887,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **038, 134.** A delayed startup read put cleared events back in memory and on disk. New activity could replace the older file, a stale export could survive Clear, and recursive deletion was unsafe when a directory occupied the expected file path.
 
 [The repaired lifecycle](cadence-verification.md#diagnostic-retention-and-clear) serializes writes and removal, retires stale reads, caps and rounds the exported history, protects new files and preserves incompatible files. Three failing cases reproduced six assertions. All 33 cases passed after the repair. Keep the wider privacy and ownership gates open.
+
+## Review 136
+
+**127, 165.** The successful review, editor and timing checks lived in separate reports. Readers could not replay the correction or tell which screens came from a live destination.
+
+[The private walkthrough](cadence-verification.md#item-127) now shows the saved fact, original words, edited version, Undo, two-file recovery and measured tradeoffs. Both offline packages passed six widths, keyboard, muted audio, screenshot and privacy checks. The silent tour and restart passed. No publication occurred.

@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**197 of 254 checked. 57 remain open.** Of the original 169, 112 now have direct evidence for the stated criterion.
+**198 of 254 checked. 56 remain open.** Of the original 169, 113 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 15 | 0 | **22** |
-| Evidence, review and release | 2 | 18 | 15 | **35** |
-| **Total** | 9 | 33 | 15 | **57** |
+| Evidence, review and release | 2 | 18 | 14 | **34** |
+| **Total** | 9 | 33 | 14 | **56** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -315,6 +315,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **088, 139, 142, 148** — [300 paired trials](../../cadence-speech-comparison.md) cover a private AppKit editor. Keep the physical timing, meeting and whole-app resource requirements open.
 
 - **038, 134** — [Diagnostic retention and Clear](../../cadence-verification.md#diagnostic-retention-and-clear) now preserve new activity and reject a stale load. The wider ownership and privacy investigations remain open.
+
+- **127, 165** — [Open the offline walkthrough](../../cadence-walkthrough.html) from a checkout. The [local demonstration passed](../../cadence-verification.md#item-127). Publication is separate and remains on hold.
 
 ## Astra handoff
 
@@ -652,7 +654,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-124"></a>**[124 · Partially implemented](../../cadence-source-audit.md#item-124)** · product — Check VoiceOver labels, state changes, disclosures, source descriptions, literal summaries, errors and recording status.
 - [ ] <a name="task-125"></a>**[125 · Partially implemented](../../cadence-source-audit.md#item-125)** · product — Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.
 - [x] <a name="task-126"></a>**[126 · Verified](../../cadence-verification.md#item-126)** · product — Confirm optional sound cues and visible alternatives. No stealing focus, false listening state, animation delay or obstructive pop-up during ordinary work.
-- [ ] <a name="task-127"></a>**[127 · Not started](../../cadence-source-audit.md#item-127)** · evidence — Capture privacy-safe before-and-after examples and a short demonstration of the core workflow, recovery and measurable improvements.
+- [x] <a name="task-127"></a>**[127 · Verified](../../cadence-verification.md#item-127)** · evidence — Capture privacy-safe before-and-after examples and a short demonstration of the core workflow, recovery and measurable improvements.
 
 ## 9 · Privacy, durability and recovery
 

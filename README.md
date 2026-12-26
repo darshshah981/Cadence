@@ -6,7 +6,9 @@ Cadence is a small menu bar app for push-to-talk dictation. Hold a shortcut, spe
 
 ## Development status
 
-Continue from the shared main branch and the [completion checklist](docs/research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md). The [platform and editor matrix](docs/cadence-capabilities.md) distinguishes available features from previews. See [candidate notes](docs/cadence-candidate-notes.md), [development evidence](docs/cadence-development-evidence.md) and [the codebase guide](docs/codebase-guide.md). The latest source has no new signed-build or desktop verification. Context, memory and conversation adapters default off.
+Start with the [completion checklist](docs/research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [169-item ledger](docs/cadence-169-ledger.md). The [platform and editor matrix](docs/cadence-capabilities.md) distinguishes available features from previews. The [verification record](docs/cadence-verification.md) identifies the builds used for native, signed desktop and recovery checks. The [private release candidate](docs/cadence-candidate-review.md) remains withheld. Context, memory and conversation adapters default off.
+
+Open [the four-step walkthrough](docs/cadence-walkthrough.html) locally from the checkout to hear a synthetic request, compare an edit, replay a two-document recovery and inspect [paired timing measurements](docs/cadence-speech-comparison.md). It works offline. The simulated Slack and Claude screens illustrate review controls. The [candidate notes](docs/cadence-candidate-notes.md), [development history](docs/cadence-development-evidence.md) and [codebase guide](docs/codebase-guide.md) cover implementation and remaining limitations.
 
 ## Design
 

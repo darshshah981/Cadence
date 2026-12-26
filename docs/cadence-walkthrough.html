@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data:; media-src 'self' data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Cadence · A correction in context</title>
+<style>
+:root {
+  color-scheme: light; --ink:#172d25; --muted:#52645d; --paper:#f5f3ea; --fine:#cccfc3;
+  --green:#176442; --lime:#d1ea91; --light:#f0f4e8; --gold:#ffda8b; --dark:#143b30;
+  --sans:"Avenir Next","Helvetica Neue",sans-serif; --serif:"Iowan Old Style",Baskerville,"Palatino Linotype",Georgia,serif;
+  --mono:"SFMono-Regular",Menlo,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+button{appearance:none;font:inherit;color:inherit;background:none;cursor:pointer;border:0;padding:0}
+button:focus-visible,summary:focus-visible{outline:3px solid #2174c9;outline-offset:4px}
+button:hover{text-decoration:underline;text-underline-offset:4px}
+[hidden]{display:none!important}
+h1,h2,h3,p,figure,blockquote{margin:0}
+h1,h2{font:normal clamp(44px,5.3vw,78px)/1.02 var(--serif);letter-spacing:-.047em;text-wrap:balance}
+em{font-family:var(--serif);font-weight:normal;color:var(--green)}
+.wrap{max-width:1350px;padding:0 clamp(24px,5vw,76px);margin:0 auto;min-height:100svh;display:flex;flex-direction:column}
+header,footer,.brand,.top,.nav,.arrows,.row,.audioRow,.file,.metrics,.switch{display:flex;align-items:center}
+header,footer,.row,.nav,.file,.metrics{justify-content:space-between}
+header{padding:25px 0 23px;border-bottom:1px solid var(--fine);gap:20px}
+.brand{font:600 30px/1 var(--serif);letter-spacing:-.06em;gap:11px}
+.mark{display:flex;align-items:center;height:31px;gap:3px}
+.mark b{height:11px;width:4px;background:var(--green);border-radius:4px}
+.mark b:nth-child(2){height:23px}.mark b:nth-child(3){height:31px}.mark b:nth-child(4){height:18px}
+.top{gap:24px;font-size:14px;font-weight:600}.top button{padding:7px 0}
+main{flex:1;display:flex;flex-direction:column;justify-content:center}
+.slide{display:grid;grid-template-columns:minmax(0,.89fr) minmax(0,1.11fr);gap:clamp(28px,6vw,98px);align-items:center;padding:clamp(36px,6.8vh,84px) 0;animation:appear .28s ease-out}
+@keyframes appear{from{opacity:.25;transform:translateY(6px)}}
+.overline,.micro{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.095em}
+.overline{color:var(--green);margin-bottom:26px;display:flex;gap:12px;align-items:center}
+.overline:after{content:"";width:42px;background:var(--green);height:1px}
+.intro>p{color:var(--muted);font-size:clamp(17px,1.55vw,20px);line-height:1.56;margin-top:23px;max-width:40ch;text-wrap:pretty}
+.intro .quiet{font-size:14px;margin-top:22px}
+.panel{position:relative;min-height:390px;min-width:0;display:flex;flex-direction:column;justify-content:space-between;padding:clamp(24px,3.3vw,47px);border-radius:24px;background:var(--dark);color:var(--light);gap:29px;box-shadow:0 14px 32px #0b2a1b0a}
+.panel .micro{color:var(--lime)}
+.panel .row{gap:9px;flex-wrap:wrap;font-variant-numeric:tabular-nums}
+small,.small{font-size:14px;line-height:1.5;color:#cad9cf}
+blockquote,.draft{font:normal clamp(26px,2.6vw,38px)/1.25 var(--serif);letter-spacing:-.018em}
+del{color:#bbc9bf;text-decoration-thickness:1.4px}
+ins{color:var(--lime);text-decoration:none;font-style:italic}
+.audioRow{gap:17px}
+.play{flex:none;width:52px;height:52px;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center}
+.play:hover,.next:hover,.switch button:hover{filter:brightness(1.07);text-decoration:none}
+.play svg{width:21px;height:21px;fill:currentColor}
+#wave{height:72px;display:flex;flex:1;align-items:center;gap:3px;overflow:hidden}
+#wave i{border-radius:4px;flex:1;background:#7ea493;min-width:1px}
+#wave .played{background:var(--lime)}
+#time{font:12px/1 var(--mono);color:#e0eadd;white-space:nowrap}
+.caption{padding-top:18px;border-top:1px solid #ffffff35;color:#c7d8ce;font-size:14px}
+.switch{align-self:flex-start;border-radius:12px;background:#0c2c24;gap:2px;padding:4px;font-size:14px;font-weight:600;max-width:100%;flex-wrap:wrap}
+.switch button{padding:9px 14px;border-radius:9px}
+.switch button[aria-pressed=true]{background:var(--lime);color:var(--ink)}
+.draft{min-height:2.7em}.tag{background:var(--gold);color:#392c12;border-radius:50px;padding:5px 10px;font-weight:600;font-size:12px}
+.inline{font-weight:600;font-size:15px;color:var(--green);margin-top:24px;border-bottom:1px solid var(--green)}
+.inline:hover{text-decoration:none;color:var(--ink)}
+.file{padding:16px 0;gap:15px;border-bottom:1px solid #ffffff30}
+.file:first-child{border-top:1px solid #ffffff30}
+.file strong{font-size:18px;font-weight:500}
+.file span{font-size:14px;text-align:right;color:var(--lime)}
+.file .folder{margin-right:.55em;color:#c5d4cd;font:15px var(--mono)}
+#replayNote{min-height:4.1em;color:#e2eadf;font-size:16px}
+.panel.speed{gap:20px;min-height:425px}.speed .switch{font-size:13px}
+.speed .switch button{padding:8px 12px}
+.chartLine{display:flex;align-items:center;gap:10px;margin-bottom:12px;font-size:14px}
+.chartLine b{min-width:62px;font-weight:500}.chartLine span{min-width:77px;font-variant-numeric:tabular-nums;text-align:right}
+.track{height:16px;background:#ffffff13;flex:1;border-radius:4px;overflow:hidden}
+.track i{display:block;height:100%;background:#9ebcad;transition:width .32s ease-out}
+#newBar{background:var(--lime)}
+.axis{display:flex;justify-content:space-between;margin:0 87px 0 72px;font:12px/1.4 var(--mono);color:#c5d4cd}
+.metrics{gap:22px;border-top:1px solid #ffffff35;padding-top:19px}
+.metrics strong{display:block;color:var(--light);font:normal clamp(21px,2.3vw,30px)/1.2 var(--serif);letter-spacing:-.02em}
+.metrics small{display:block;font-size:13px;margin-top:4px}
+.nav{border-top:1px solid var(--fine);padding:23px 0 17px;gap:25px}
+.steps{display:flex;gap:23px;align-items:center;flex-wrap:wrap}
+.steps button{font-size:14px;font-weight:500;color:var(--muted);padding:10px 0;display:flex;gap:7px;align-items:center}
+.steps button[aria-current=step]{font-weight:600;color:var(--green)}
+.steps i{font:normal 11px var(--mono);display:grid;place-items:center;width:24px;height:24px;border-radius:50%;border:1px solid #93a398}
+.steps [aria-current] i{background:var(--green);color:white;border-color:var(--green)}
+.arrows{gap:11px}
+.next,.back{height:48px;display:inline-flex;align-items:center;justify-content:center;font-size:15px;font-weight:600;gap:14px}
+.next{border-radius:25px;background:var(--ink);color:white;padding:0 24px;min-width:130px}
+.back{border-radius:50%;width:48px;border:1px solid #adbaae}
+.back:disabled{opacity:.35;cursor:default;text-decoration:none}
+.arrows span{font:22px/1 var(--sans)}
+footer{gap:15px;padding:2px 0 25px;color:var(--muted);font-size:13px;flex-wrap:wrap}
+footer button{text-decoration:underline;text-underline-offset:3px;font-weight:500}
+dialog{position:fixed;margin:auto;border:0;padding:0;border-radius:22px;width:min(845px,94vw);max-height:90svh;color:var(--ink);background:var(--paper);box-shadow:0 30px 100px #06161150}
+dialog::backdrop{background:#0c211bbf}
+.dialogHead{padding:19px 26px;position:sticky;top:0;z-index:3;background:var(--paper);border-bottom:1px solid var(--fine)}
+.dialogHead h2{font-size:32px;letter-spacing:-.025em}
+.dialogHead button{font-weight:600;font-size:14px;border:1px solid #a4b3a8;padding:7px 14px;border-radius:24px}
+.dialogBody{padding:24px 28px 30px;font-size:16px}
+.dialogBody p+p,.dialogBody h3{margin-top:18px}
+.dialogBody h3{font-size:17px;margin-bottom:4px}
+.dialogBody h3:first-child{margin-top:0}
+.dialogBody img{display:block;width:100%;height:auto;max-height:none;border-radius:14px;margin:18px auto 0}
+.dialogBody img[width="1040"]{max-width:520px}
+.dialogBody .switch{margin-bottom:18px;color:white}
+code{font:13px var(--mono);background:#e7ebdf;padding:2px 4px}
+.visuallyHidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
+@media(max-width:940px){
+ .wrap{padding-inline:28px}.slide{gap:28px;grid-template-columns:minmax(0,.92fr) minmax(0,1.08fr)}
+ .panel{padding:25px;gap:24px}.steps{gap:14px}.steps button{font-size:13px}
+ .next{min-width:110px}.switch button,.speed .switch button{padding:8px 10px}
+}
+@media(max-width:760px){
+ .wrap{padding-inline:20px}header{padding:18px 0}.brand{font-size:26px}.mark{gap:2px}.mark b{width:3px}
+ .slide{grid-template-columns:minmax(0,1fr);padding:28px 0 26px;gap:24px}
+ .intro>p{margin-top:14px;max-width:52ch;font-size:16px}.overline{margin-bottom:16px}
+ .intro .quiet,.inline{margin-top:14px}.panel,.panel.speed{min-height:0;padding:24px;gap:22px}
+ h1,h2{font-size:clamp(40px,9vw,58px)}blockquote,.draft{font-size:clamp(26px,6vw,34px)}
+ .steps{gap:8px}.steps button{padding:4px 0}.steps button span{display:none}
+ .steps i{width:30px;height:30px}.nav{gap:12px;padding:17px 0}
+ .next,.back{height:43px}.back{width:43px}.next{padding:0 17px;min-width:100px;gap:10px}
+ .top{gap:16px;font-size:13px}.arrows{gap:8px}
+ #wave{gap:2px}.audioRow{gap:12px}.play{width:46px;height:46px}#wave i{min-width:0}
+ .file strong{font-size:16px}.file .folder{font-size:13px}.file span{font-size:13px}
+ .dialogHead,.dialogBody{padding:18px}.dialogHead h2{font-size:28px}
+ .metrics small{font-size:12px}.caption{font-size:13px}.chartLine b{min-width:51px}
+ .axis{margin-left:61px}footer{font-size:12px}
+}
+@media(max-width:390px){
+ .wrap{padding-inline:15px}.panel,.panel.speed{padding:18px}.nav{flex-wrap:wrap}
+ .steps{gap:6px}.steps i{width:28px;height:28px}.top{gap:10px}.top button{font-size:12px}
+ .switch button,.speed .switch button{padding:8px;font-size:12px}.next{min-width:90px}
+ .file{gap:5px}.file .folder{margin-right:4px}.brand{font-size:24px;gap:7px}
+ .chartLine{gap:5px}.axis{margin-left:55px;margin-right:82px}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important;scroll-behavior:auto!important}}
+@media(forced-colors:active){button{border:1px solid ButtonText!important}.switch button[aria-pressed=true],.steps [aria-current] i{outline:2px solid Highlight}.track i{background:Highlight!important}}
+@media print{body,.panel,.panel *{background:white!important;color:black!important;box-shadow:none!important}
+ .slide[hidden],.slide{display:grid!important;min-height:0;break-inside:avoid;border-bottom:1px solid #bbb}
+ .wrap,main{display:block}button,.nav,.audioRow,footer,dialog{display:none!important}.panel{border:1px solid #999}.panel.speed{min-height:0}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+ <div class="brand"><span class="mark" aria-hidden="true"><b></b><b></b><b></b><b></b><b></b></span>Cadence</div>
+ <div class="top"><button data-show="review">App screens</button><button data-show="method">Evidence</button></div>
+</header>
+<main id="story">
+ <section class="slide" aria-labelledby="sayTitle">
+  <div class="intro">
+   <div class="overline">01 &nbsp; The spoken request</div>
+   <h1 id="sayTitle" tabindex="-1">Thursday,<br>actually <em>Friday.</em></h1>
+   <p>Mid-sentence, the date changes. The client needs a short update. The writer wants to avoid promising a launch.</p>
+   <p class="quiet">Listen to the synthetic example or read along. This walkthrough never turns on your microphone.</p>
+  </div>
+  <div class="panel">
+   <div class="row"><span class="micro">Original words</span><small>5.47 seconds</small></div>
+   <blockquote>“Draft a short update for the client. <del>Thursday,</del> actually <ins>Friday.</ins> Don’t promise a launch.”</blockquote>
+   <div>
+    <div class="audioRow">
+     <button class="play" id="listen" aria-label="Play the synthetic request">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path id="symbol" d="M6 3 L21 12 L6 21 Z"/></svg>
+     </button>
+     <div id="wave" aria-hidden="true"></div><span id="time">0:00</span>
+    </div>
+    <audio id="sample" src="evidence/compose-example.wav" preload="metadata"></audio>
+    <p id="audioStatus" class="visuallyHidden" aria-live="polite"></p>
+   </div>
+  </div>
+ </section>
+ <section class="slide" aria-labelledby="draftTitle" hidden>
+  <div class="intro">
+   <div class="overline">02 &nbsp; The draft</div>
+   <h2 id="draftTitle" tabindex="-1">Keep the <em>uncertainty.</em></h2>
+   <p>The writer approved one fact for this document. The client is Nila, and the pilot is tentative. Cadence combines it with the corrected date.</p>
+   <p class="quiet">Compare the prepared draft with the manual edit. Undo restored the exact first version without a second writing request.</p>
+   <button class="inline" data-show="review">See a signed review screen ↗</button>
+  </div>
+  <div class="panel">
+   <div class="row"><span class="micro">Document A</span><span class="tag">Private review</span></div>
+   <div class="draft" aria-live="polite" id="draft">Nila, the pilot is tentative for Friday.</div>
+   <div class="switch" id="versions" role="group" aria-label="Compare draft versions">
+    <button aria-pressed="true" data-version="0">Prepared</button><button aria-pressed="false" data-version="1">Manual edit</button><button aria-pressed="false" data-version="2">Undo</button>
+   </div>
+   <p class="caption" id="draftNote">Prepared locally with the approved fact. No automatic insertion.</p>
+  </div>
+ </section>
+ <section class="slide" aria-labelledby="returnTitle" hidden>
+  <div class="intro">
+   <div class="overline">03 &nbsp; Recovery</div>
+   <h2 id="returnTitle" tabindex="-1">Same name.<br><em>Different file.</em></h2>
+   <p>The writer switched to a second TextEdit document while Cadence was drafting. Both files were called Synthetic.txt. The draft stayed with the first file.</p>
+   <p class="quiet">Replay the observed states. These controls never touch your files or clipboard.</p>
+   <button class="inline" data-show="recovery">See a signed recovery screen ↗</button>
+  </div>
+  <div class="panel">
+   <div class="row"><span class="micro">Two open documents</span><small>Signed TextEdit run</small></div>
+   <div id="fileState" aria-live="polite">
+    <div class="file"><strong><span class="folder">A /</span>Synthetic.txt</strong><span id="fileA">Draft held</span></div>
+    <div class="file"><strong><span class="folder">B /</span>Synthetic.txt</strong><span id="fileB">Unchanged</span></div>
+   </div>
+   <p id="replayNote" aria-live="polite">File B had focus. Cadence refused to recover A’s draft there. Neither document changed.</p>
+   <div class="switch" id="replay" role="group" aria-label="Replay recovery">
+    <button aria-pressed="true" data-scene="0">Switch to B</button><button aria-pressed="false" data-scene="1">Return to A</button><button aria-pressed="false" data-scene="2">After approval</button>
+   </div>
+  </div>
+ </section>
+ <section class="slide" aria-labelledby="speedTitle" hidden>
+  <div class="intro">
+   <div class="overline">04 &nbsp; Matched timing</div>
+   <h2 id="speedTitle" tabindex="-1">Fewer events.<br><em>The same text.</em></h2>
+   <p>A separate comparison replayed three clips 100 times per build. All 300 pairs produced identical text. Most of the time saved came from how Cadence delivered the words.</p>
+   <p class="quiet">These timings end at readback in a private editor. Real microphone, focus and other-app delays are outside the clock.</p>
+   <button class="inline" data-show="method">Read the method and limits ↗</button>
+  </div>
+  <div class="panel speed">
+   <div class="row"><span class="micro">95th percentile</span><small id="duration">4.11 s of speech</small></div>
+   <div class="switch" id="clips" role="group" aria-label="Compare timing by clip">
+    <button aria-pressed="true" data-clip="ordinary">Ordinary</button><button aria-pressed="false" data-clip="correction">Correction</button><button aria-pressed="false" data-clip="long">Longer</button>
+   </div>
+   <div aria-live="polite" id="plot">
+    <div class="chartLine"><b>Original</b><div class="track"><i id="oldBar"></i></div><span id="oldTime"></span></div>
+    <div class="chartLine"><b>New</b><div class="track"><i id="newBar"></i></div><span id="newTime"></span></div>
+    <div class="axis" aria-hidden="true"><span>0</span><span>225</span><span>450 ms</span></div>
+   </div>
+   <div class="metrics">
+    <div><strong id="events"></strong><small>Median event pairs</small></div>
+    <div><strong id="delivery"></strong><small>Median delivery time</small></div>
+   </div>
+   <p class="caption">95 in 100 warm attempts finished within the time shown. Each new model setup took about 35 seconds.</p>
+  </div>
+ </section>
+</main>
+<nav class="nav" aria-label="Walkthrough">
+ <div class="steps">
+  <button aria-label="Step 1, speech" aria-current="step"><i>1</i><span>Speech</span></button>
+  <button aria-label="Step 2, draft"><i>2</i><span>Draft</span></button>
+  <button aria-label="Step 3, recovery"><i>3</i><span>Recovery</span></button>
+  <button aria-label="Step 4, timing"><i>4</i><span>Timing</span></button>
+ </div>
+ <div class="arrows"><button class="back" aria-label="Previous step" disabled><span aria-hidden="true">←</span></button><button class="next"><b>Next</b><span aria-hidden="true">→</span></button></div>
+</nav>
+<footer><span>Local walkthrough · Synthetic examples</span><button id="auto">Play four steps silently</button></footer>
+</div>
+<dialog id="detail" aria-labelledby="dialogTitle">
+ <div class="row dialogHead"><h2 id="dialogTitle">App screens</h2><button id="close" autofocus>Close</button></div>
+ <div class="dialogBody">
+  <div id="screens">
+   <div class="switch" role="group" aria-label="Select signed screen"><button data-panel="review" aria-pressed="true">Review</button><button data-panel="recovery" aria-pressed="false">Recovery</button></div>
+   <p>Two separate signed Cadence interface checks used synthetic drafts. Slack and Claude are simulated destinations here. Neither service was contacted.</p>
+   <img width="1040" height="1400" id="reviewImage" src="evidence/compose-review.png" alt="The signed Compose review displays a synthetic Slack draft, the exact identifier parseID and the choice to copy, insert or discard the draft.">
+   <img width="1440" height="1360" id="recoveryImage" src="evidence/compose-recovery.png" hidden alt="Dark Compose recovery in a simulated Claude context. The draft is still available. Cadence asks the writer to check the original insertion point.">
+  </div>
+  <div id="method" hidden>
+   <h3>Speech and review</h3>
+   <p>The sample uses the same scripted words and macOS speech settings as the signed workflow. It was synthesized again for this page. The first draft uses Cadence’s local sentence template. The edit was entered by the workflow fixture. This example is familiar to the development team and cannot establish general writing quality.</p>
+   <h3>Two documents in TextEdit</h3>
+   <p>Two signed runs at <code>1e90db50</code> used separate files with the same name. An independent accessibility read checked the entire contents of both documents and the insertion point after one approved write. Neither run pressed Return. The screenshots at <code>1cd237d7</code> show separate interface checks.</p>
+   <h3>Timing in a private editor</h3>
+   <p>On an M1 Pro Mac, Debug builds <code>1a60cbe4</code> and <code>b58474b6</code> processed three identical synthetic recordings in balanced, randomized order. Each had 100 warm attempts per clip. The timer ran from buffered finalization until exact UTF-8 readback in a private AppKit text view. No attempt failed or abstained.</p>
+   <p>The chart measures that controlled path only. Model preparation used fresh local caches and was measured separately. Broader app reliability, physical input and independent quality checks remain open. The developer builds stayed separate from the installed release.</p>
+  </div>
+ </div>
+</dialog>
+<noscript>Open this local walkthrough with JavaScript enabled to compare drafts, recovery and timing.</noscript>
+<script>
+"use strict";
+const select = q => document.querySelector(q);
+const byId = id => document.getElementById(id);
+const steps = [...document.querySelectorAll(".steps button")];
+const slides = [...document.querySelectorAll(".slide")];
+const dialog = byId("detail"), sample = byId("sample");
+const stats = {"correction":{"duration":4.483625,"before":159.156,"after":153.361,"oldEvents":81,"newEvents":6,"oldDelivery":8.486,"newDelivery":1.179},"long":{"duration":14.6676875,"before":413.203,"after":389.406,"oldEvents":278,"newEvents":18,"oldDelivery":28.062,"newDelivery":3.124},"ordinary":{"duration":4.108,"before":157.23,"after":152.821,"oldEvents":79,"newEvents":5,"oldDelivery":8.181,"newDelivery":0.999}};
+const levels = [47,56,56,49,7,54,43,37,59,61,54,56,63,17,35,60,60,15,43,54,55,55,13,53,68,66,56,49,32,8,3,3,3,4,17,53,56,33,13,54,53,50,31,6,3,3,50,58,52,27,36,47,54,51,53,45,19,64,64,56,59,57,52,33,9,3,3,3,57,57,49,15,25,66,59,54,54,50,38,53,56,59,59,49,32,16,20,9];
+let page = 0, timer = null;
+function stopTour(){
+  clearInterval(timer);
+  timer = null;
+  byId("auto").textContent = "Play four steps silently";
+}
+function go(index, manual = true){
+  if (index < 0 || index >= slides.length) return;
+  sample.pause();
+  if (manual) stopTour();
+  page = index;
+  slides.forEach((el,i) => el.hidden = i !== page);
+  steps.forEach((el,i) => {
+    if (i === page) el.setAttribute("aria-current","step");
+    else el.removeAttribute("aria-current");
+  });
+  select(".back").disabled = page === 0;
+  select(".next b").textContent = page === slides.length - 1 ? "Replay" : "Next";
+  if (manual) slides[page].querySelector("h1,h2").focus({preventScroll:true});
+  window.scrollTo(0,0);
+}
+steps.forEach((button,index) => button.onclick = () => go(index));
+select(".back").onclick = () => go(page - 1);
+select(".next").onclick = () => {
+  if (page === slides.length - 1) resetDemo();
+  go((page + 1) % slides.length);
+};
+document.addEventListener("keydown",e=>{
+  if (dialog.open || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || e.repeat) return;
+  if (e.key === "ArrowLeft" || e.key === "ArrowRight"){
+    e.preventDefault();
+    go(page + (e.key === "ArrowLeft" ? -1 : 1));
+  }
+});
+function setPressed(group, chosen){
+  group.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed",String(chosen === b)));
+}
+function bind(id,change){
+  const group=byId(id);
+  group.querySelectorAll("button").forEach(b => b.onclick = () => {
+    stopTour(); setPressed(group,b); change(b);
+  });
+}
+const draftOptions = [
+ ["Nila, the pilot is tentative for Friday.","Prepared locally with the approved fact. No automatic insertion."],
+ ["Nila, the Friday pilot is still tentative.","Manual edit saved as a new version. The original remains available."],
+ ["Nila, the pilot is tentative for Friday.","Undo restored the exact first version. No new generation was needed."]
+];
+function showDraft(i){
+  [byId("draft").textContent,byId("draftNote").textContent]=draftOptions[i];
+}
+bind("versions",b=>showDraft(+b.dataset.version));
+const scenes=[
+ ["Draft held","Unchanged","File B had focus. Cadence refused to recover A’s draft there. Neither document changed."],
+ ["Ready for review","Unchanged","The writer returned to file A. The recovered wording matched the original draft byte for byte."],
+ ["One insertion","Unchanged","A separate read confirmed one approved insertion into A. The caret followed the draft. Cadence never pressed Return."]
+];
+function showScene(i){
+  [byId("fileA").textContent,byId("fileB").textContent,byId("replayNote").textContent]=scenes[i];
+}
+bind("replay",b=>showScene(+b.dataset.scene));
+function compare(clip){
+ const d=stats[clip];
+ byId("duration").textContent=d.duration.toFixed(2)+" s of speech";
+ byId("oldTime").textContent=d.before.toFixed(2)+" ms";
+ byId("newTime").textContent=d.after.toFixed(2)+" ms";
+ byId("oldBar").style.width=(d.before / 4.5)+"%";
+ byId("newBar").style.width=(d.after / 4.5)+"%";
+ byId("events").textContent=d.oldEvents+" → "+d.newEvents;
+ byId("delivery").textContent=d.oldDelivery.toFixed(2)+" → "+d.newDelivery.toFixed(2)+" ms";
+}
+bind("clips",b=>compare(b.dataset.clip));
+compare("ordinary");
+const wave=levels.map(height=>{
+ const bar=document.createElement("i");
+ bar.style.height=height+"px";
+ byId("wave").append(bar);
+ return bar;
+});
+function updateAudio(){
+ const playing=!sample.paused && !sample.ended;
+ byId("symbol").setAttribute("d",playing ? "M5 3H10V21H5ZM14 3H19V21H14Z" : "M6 3 L21 12 L6 21 Z");
+ byId("listen").setAttribute("aria-label",playing ? "Pause the synthetic request" : "Play the synthetic request");
+ byId("time").textContent="0:0"+Math.floor(sample.currentTime);
+ wave.forEach((bar,i)=>bar.classList.toggle("played",i < wave.length * sample.currentTime / sample.duration));
+}
+["play","timeupdate","pause","ended"].forEach(event=>sample.addEventListener(event,updateAudio));
+byId("listen").onclick=async()=>{
+ stopTour();
+ if (!sample.paused) { sample.pause(); return; }
+ try{ await sample.play(); }
+ catch{
+  byId("audioStatus").className="small";
+  byId("audioStatus").textContent="Audio is unavailable. The complete request appears above.";
+ }
+};
+function showPanel(panel){
+ const method=panel==="method";
+ byId("dialogTitle").textContent=method ? "What was measured" : "Signed app screens";
+ byId("method").hidden=!method;
+ byId("screens").hidden=method;
+ if (!method) {
+  setPressed(select("#screens .switch"),select('[data-panel="'+panel+'"]'));
+  byId("reviewImage").hidden=panel!=="review";
+  byId("recoveryImage").hidden=panel!=="recovery";
+ }
+ dialog.scrollTop=0;
+}
+document.querySelectorAll("[data-show]").forEach(b=>b.onclick=()=>{
+ stopTour(); sample.pause(); showPanel(b.dataset.show); dialog.showModal(); dialog.scrollTop=0;
+});
+document.querySelectorAll("[data-panel]").forEach(b=>b.onclick=()=>showPanel(b.dataset.panel));
+byId("close").onclick=()=>dialog.close();
+function resetDemo(){
+ sample.pause();
+ sample.currentTime=0;
+ showDraft(0);showScene(0);compare("ordinary");
+ ["versions","replay","clips"].forEach(id=>setPressed(byId(id),byId(id).querySelector("button")));
+}
+byId("auto").onclick=()=>{
+ if (timer) { stopTour(); return; }
+ resetDemo();
+ go(0,false);
+ byId("auto").textContent="Stop walkthrough";
+ let tick=0;
+ timer=setInterval(()=>{
+  tick++;
+  if (tick%3===0) {
+    if (page===3) {stopTour();return;}
+    go(page+1,false);
+  } else if (page>0){
+    const group=["","versions","replay","clips"][page];
+    const choice=byId(group).querySelectorAll("button")[tick%3];
+    setPressed(byId(group),choice);
+    if(page===1)showDraft(+choice.dataset.version);
+    if(page===2)showScene(+choice.dataset.scene);
+    if(page===3)compare(choice.dataset.clip);
+  }
+ },3000);
+};
+document.addEventListener("visibilitychange",()=>{if(document.hidden){stopTour();sample.pause();}});
+</script>
+</body>
+</html>
