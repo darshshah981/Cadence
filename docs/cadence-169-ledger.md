@@ -7,13 +7,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Product | 89 | 7 | 19 | 0 | 26 | 115 |
-| Evidence and release | 17 | 2 | 16 | 19 | 37 | 54 |
-| **All items** | 106 | 9 | 35 | 19 | 63 | 169 |
+| Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
+| **All items** | 107 | 9 | 34 | 19 | 62 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (30 of 33 verified)
-- [034–043  Integration](#section-034) (5 of 10 verified)
+- [034–043  Integration](#section-034) (6 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
@@ -73,7 +73,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [034](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-034) | [Recover the working branch](cadence-source-audit.md#item-034) | Evidence | [Verified](cadence-verification.md#item-034) | A separate full local clone passed object integrity checks and matched the source tree. The original checkout was preserved. | — |
 | [035](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-035) | [Cross-feature source review](cadence-source-audit.md#item-035) | Evidence | [Partially implemented](cadence-source-audit.md#item-035) | The repair log covers startup, privacy, storage, packaging and cancellation across multiple reviews. | Review the full integrated diff by feature and reconcile remaining migration and default changes. |
 | [036](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-036) | [Feature availability map](cadence-source-audit.md#item-036) | Evidence | [Verified](cadence-verification.md#item-036) | The capability inventory separates default, opt-in, experimental, fixture-only and unavailable routes. | — |
-| [037](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-037) | [Session architecture decision](cadence-source-audit.md#item-037) | Evidence | [Partially implemented](cadence-source-audit.md#item-037) | The ownership record identifies operation-specific checks, failure behavior and rollback points. | Benchmark equivalent incremental and cancellable owners on matched inputs. Record cancellation, latency, retained state and write outcomes. |
+| [037](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-037) | [Session architecture decision](cadence-source-audit.md#item-037) | Evidence | [Verified](cadence-verification.md#item-037) | Matched 128 warm pairs in each of five schedules. Both designs rejected every invalid attempt. Keep incremental guards and migrate individual owners only for a demonstrated need. | — |
 | [038](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-038) | [Single owner for each write](cadence-source-audit.md#item-038) | Product | [Partially implemented](cadence-source-audit.md#item-038) | Audio leases, request bindings and write reservations have separate checks. | Trace each side effect through cancellation and a new session. Reject every duplicate, late write and stale completion. |
 | [039](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-039) | [Generated target membership](cadence-source-audit.md#item-039) | Evidence | [Verified](cadence-verification.md#item-039) | Regeneration preserved the project. All 187 app files, 94 native-test files and one UI-test source belonged to the intended targets. | — |
 | [040](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-040) | [Universal Debug and Release](cadence-source-audit.md#item-040) | Evidence | [Verified](cadence-verification.md#item-040) | Clean Debug and optimized Release builds contained Intel and Apple silicon slices. The development signature and source identity were checked. | — |

@@ -759,3 +759,8 @@ The separate local evidence record was generated from vetted counts, exact build
 **168 · Experiment limits and follow-up.** The [review](cadence-candidate-review.md#what-stays-disabled) ties the launch controls to the measured builds and maps every quantitative target to its next experiment. The corrected optimized resolver preserved a saved opt-out. No automatic context, memory, field hints, split recognition, unverified Claude prompt or Meetings rollout was enabled.
 
 **169 · Technical decisions recorded for this candidate.** Continue development. Withhold the release. See the [separate decisions and reasons](cadence-candidate-review.md). Both decisions apply to this frozen evidence set. No product-level completion, user acceptance, release-owner approval or publication is implied. Every unmet delivery, reliability, performance, provider and distribution criterion keeps its own open row.
+
+## Ownership comparison
+
+<a name="item-037"></a>
+**037. Keep the existing coordinators.** [Five paired schedules](cadence-session-ownership.md#paired-ownership-benchmark) compared generation and attempt checks with one cancellable owner under the same product voice arbiter. Each design saw 40,960 warm sessions. All expected actions were accounted for. Each rejected 613,760 invalid attempts. The alternative held fewer callback bytes at a small latency cost. The record includes failure behavior, migration and rollback. [Raw pairs](evidence/session-ownership.csv) contain counts and timing only. Five intentionally defective variants were caught. The wider product ownership audit remains open under 038.

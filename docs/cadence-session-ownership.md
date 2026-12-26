@@ -2,7 +2,7 @@
 
 ## Decision for this candidate
 
-Keep the existing coordinators and move irreversible operations behind narrow ownership checks. The current source has separate recording, generation, review and insertion lifetimes. Replacing them with a single cancellable task would simplify cancellation propagation, but cancellation alone cannot recall queued editor events or distinguish a completed recording from a pending history write. A rewrite during the verification pause would also remove the comparison baseline.
+Keep the existing coordinators and move irreversible operations behind narrow ownership checks. The current source has separate recording, generation, review and insertion lifetimes. Replacing them with a single cancellable task would simplify cancellation propagation, but cancellation alone cannot recall queued editor events or distinguish a completed recording from a pending history write. The [paired comparison](#paired-ownership-benchmark) found no authorization failure that would justify changing the shared lifecycle.
 
 | Operation | Owner and retirement rule | Residual risk to investigate |
 | --- | --- | --- |
@@ -52,6 +52,37 @@ Meeting recording metadata adds the optional `hasAudioWriteGap` field. Older fil
 
 A future session implementation should first own only the provider attempt, then one audio lease, then the insertion reservation. Keep each existing interface as the rollback point. Only one implementation may perform side effects. Compare authorization decisions using synthetic inputs without sending or posting twice. If ownership is unclear, refuse the write and leave the permitted recovery action available.
 
-## Measurement decision still open
+## Paired ownership benchmark
 
-No architecture benchmark has run. Once authorized, compare the same machine, OS, speech model, provider and audio route against `1a60cbe4`. Use the paired trials and acceptance criteria in [section 10](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#10--quantitative-acceptance). Report cold starts separately. Count cancellations, duplicate or misdirected writes, lost audio, stale completions, retained bytes, median and p95. Measure key-down, actual screen presentation and exact editor readback independently. Reject any design that gains time by skipping authority checks, dropping failures or claiming a cursor movement proves content.
+Keep the incremental design. In these schedules the single cancellable object saved 6–8 KiB across the entire backlog of delayed callbacks. It cost an additional 44–61 microseconds per **64 sessions** at the paired median. That is less than one microsecond per session and gives no reason to risk changing write ownership across the app. Prefer a scoped owner when it removes a demonstrated failure, even if that small cost remains.
+
+The [optimized Swift probe](../tools/SessionOwnershipProbe/Probe.swift) compiles the actual `VoiceSessionArbiter`, identical in `1a60cbe4` and `1847a498`. Two prototypes model the coordinator guards. The incremental owner binds generation, request, capture and attempt to each operation. The alternative gives each request one explicitly cancellable object and invalidates all its capabilities on retirement. Both require a current target and consume an attempt at most once. Callback orders are deterministic on the main actor. The five destinations are counters. The only product service exercised here is the voice arbiter.
+
+All figures below are microseconds per batch of 64 sessions. Each row has 128 warm pairs, with first position balanced within the row. The first observation of each design per schedule was excluded from warm estimates. Only the very first observation includes process initialization work. Column pairs give the median and p95. Positive differences favor the incremental owner. The 95% intervals use 5,000 paired bootstrap samples of the median difference on this Mac.
+
+| Schedule | First observations, incremental / cancellable | Incremental p50 / p95 | Cancellable p50 / p95 | Paired median difference (95% interval) |
+| --- | ---: | ---: | ---: | ---: |
+| Stable targets | 1,293.6 / 421.1 | 320.0 / 363.4 | 365.8 / 411.4 | +44.4 (44.0–44.9) |
+| Replaced attempt | 589.3 / 649.3 | 455.4 / 508.0 | 514.8 / 580.1 | +61.0 (60.0–61.5) |
+| Explicit cancellation | 394.8 / 491.2 | 376.4 / 415.7 | 431.7 / 478.3 | +54.7 (54.3–55.4) |
+| New session | 387.1 / 515.1 | 373.3 / 413.8 | 430.5 / 506.5 | +57.4 (56.9–57.7) |
+| Changed target | 495.4 / 536.5 | 488.0 / 532.7 | 533.2 / 580.1 | +44.5 (43.8–45.1) |
+
+Each design accepted 40,960 operations **per destination** and rejected 613,760 challenges. That included duplicate, superseded and wrong-target requests. There were 16,384 cancellations or replacements and 40,960 busy lease refusals. No expected operation was missing, no retired, duplicate or misdirected action was accepted and no stale release disturbed the next lease. Five deliberately broken variants independently exhibited a stale acceptance, duplicate commit, wrong-target write, missing History save or invalid lease release. The probe rejected all five. The [analyzer](../tools/SessionOwnershipProbe/summarize.py) also rejected truncated, duplicate, mislabeled-order and nonzero-error samples.
+
+The 384 retained tickets per ordinary batch occupied 24,576 bytes in the incremental design and 16,384 with the owner object. Cancellation and replacement held 448 tickets, using 28,672 and 22,528 bytes respectively. The measure counts ticket strides and each distinct retired object’s allocation once after releasing the target and attempt table. It excludes container capacity, the common test schedule, transient allocations, audio, drafts and process memory.
+
+### Reproduction and limits
+
+The [paired observations](evidence/session-ownership.csv) were recorded on arm64 macOS 26.6.2 with Apple Swift 6.4.4. Their SHA-256 is `fb79688a2582120928cde2fee0c825c6986a2c2d3df119889bdf1fcaf463de8a`. From the repository root, run the following to inspect that sample or collect a new one.
+
+```sh
+python3 -B tools/SessionOwnershipProbe/summarize.py docs/evidence/session-ownership.csv
+out="$(mktemp -d)"
+xcrun swiftc -O -whole-module-optimization -parse-as-library -warnings-as-errors \
+  Cadence/Services/VoiceSessionArbiter.swift tools/SessionOwnershipProbe/Probe.swift -o "$out/probe"
+"$out/probe" > "$out/observations.csv" &&
+  python3 -B tools/SessionOwnershipProbe/summarize.py "$out/observations.csv"
+```
+
+The comparison answers the architecture question in item 037. Item 038 still requires tracing every real side effect through the running product. The experiment measured no OS input, speech, screen frames, network, clipboard, disk writes, lost audio or editor readback. No inference about application startup or end-to-end speed follows. The [product targets](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#10--quantitative-acceptance) require a separate paired run of the baseline and candidate.

@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**191 of 254 checked. 63 remain open.** Of the original 169, 106 now have direct evidence for the stated criterion.
+**192 of 254 checked. 62 remain open.** Of the original 169, 107 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 19 | 0 | **26** |
-| Evidence, review and release | 2 | 16 | 19 | **37** |
-| **Total** | 9 | 35 | 19 | **63** |
+| Evidence, review and release | 2 | 15 | 19 | **36** |
+| **Total** | 9 | 34 | 19 | **62** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -298,6 +298,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **104** — [Independent source grants](../../cadence-verification.md#independent-context-grants) passed the policy matrix and supported reader checks. Live opt-ins stay open.
 
+- **037** — [Ownership comparison](../../cadence-session-ownership.md#paired-ownership-benchmark) supports retaining the existing coordinators. It measured authorization under a real lease arbiter with synthetic destinations. Production write safety remains open under 038.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -516,7 +518,7 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 - [ ] <a name="task-035"></a>**[035 · Partially implemented](../../cadence-source-audit.md#item-035)** · evidence — Review the full change set by feature, especially storage migrations, new defaults, permission boundaries, cancellation, app startup and package scripts.
 - [x] <a name="task-036"></a>**[036 · Verified](../../cadence-verification.md#item-036)** · evidence — Map every user-facing capability to its actual status in the app, including default-on, opt-in, experimental, fixture-only and unavailable.
 - [x] Reconcile older roadmap claims with current source and observed behavior. The [U1–U18 review](../../compose-current-status.md) identifies missing entry points, superseded observations and unverified claims. Live certification remains open.
-- [ ] <a name="task-037"></a>**[037 · Partially implemented](../../cadence-source-audit.md#item-037)** · evidence — Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
+- [x] <a name="task-037"></a>**[037 · Verified](../../cadence-verification.md#item-037)** · evidence — Compare an incremental coordinator design with a cancellable session design that assigns one owner to each write. Record the benchmark, decision, migration, failure behavior and rollback.
 - [ ] <a name="task-038"></a>**[038 · Partially implemented](../../cadence-source-audit.md#item-038)** · product — Confirm every audio lease, provider request, editor write, clipboard write and history save has a single owner. Reject late completions after cancellation or a new session.
 - [x] <a name="task-039"></a>**[039 · Verified](../../cadence-verification.md#item-039)** · evidence — Verify XcodeGen regeneration from `project.yml` leaves no unexpected changes. Confirm new source and tests belong to the right targets.
 - [x] <a name="task-040"></a>**[040 · Verified](../../cadence-verification.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
