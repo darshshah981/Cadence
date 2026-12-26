@@ -7,8 +7,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Product | 93 | 7 | 15 | 0 | 22 | 115 |
-| Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
-| **All items** | 111 | 9 | 30 | 19 | 58 | 169 |
+| Evidence and release | 19 | 2 | 15 | 18 | 35 | 54 |
+| **All items** | 112 | 9 | 30 | 18 | 57 | 169 |
 
 ## Sections
 
@@ -22,7 +22,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
-- [138–149  Performance and quality](#section-138) (0 of 12 verified)
+- [138–149  Performance and quality](#section-138) (1 of 12 verified)
 - [150–164  Release gates](#section-150) (3 of 15 verified)
 - [165–169  Final decisions](#section-165) (4 of 5 verified)
 
@@ -228,7 +228,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [138](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-138) | [Freeze the reference environment](cadence-source-audit.md#item-138) | Evidence | [Not started](cadence-source-audit.md#item-138) | Development results identify the Mac and source versions. No fully paired baseline was frozen. | Pin baseline and candidate, hardware, OS, language, model hashes, audio route and build options before comparisons. |
+| [138](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-138) | [Freeze the reference environment](cadence-source-audit.md#item-138) | Evidence | [Verified](cadence-verification.md#item-138) | Clean arm64 Debug builds at 1a60cbe4 and b58474b6, both embedded revisions, settings, package revisions, English speech assets and built-in routes reproduced the same environment record. A changed route and a wrong commit failed verification. | — |
 | [139](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-139) | [Warm timing trials](cadence-source-audit.md#item-139) | Evidence | [Not started](cadence-source-audit.md#item-139) | Individual stage samples exist. No qualifying set of 100 matched warm pairs per path has been recorded. | Run at least 100 pairs per primary path. Separate cold starts, failures and abstentions. Report median, p95 and confidence limits. |
 | [140](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-140) | [Visible acknowledgement latency](cadence-source-audit.md#item-140) | Evidence | [Partially implemented](cadence-source-audit.md#item-140) | Internal timing starts from a recognized action. Physical key and displayed-frame timing are separate. | Measure accepted trigger to first visible acknowledgement. Test the 50 ms p95 target and report physical key latency separately. |
 | [141](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-141) | [Audio meter response](cadence-source-audit.md#item-141) | Evidence | [Partially implemented](cadence-source-audit.md#item-141) | Meter delivery and waveform scheduling have instrumentation. | Align incoming audio levels with captured display frames. Confirm response within two frames under load. |

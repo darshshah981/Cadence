@@ -1,0 +1,121 @@
+{
+  "baseline": {
+    "app": "1.0",
+    "build": "1",
+    "commit": "1a60cbe43180fe105c84e932e1d430a5fb27d4d3",
+    "debug_library_sha256": "05a0c2cbe1ac446a7f02bdeb75b5731f6704993a754391813d6b442848294256",
+    "executable_sha256": "f7cf382272605a107c22bf2d57b0a8f9166f4f5198b4fdb87908712f1e1141d6"
+  },
+  "candidate": {
+    "app": "1.0",
+    "build": "1",
+    "commit": "b58474b6e742e9d41a048123640eaf1740fe694b",
+    "debug_library_sha256": "5772325a399fb7e286b856e367dad2b2fce917d0ba60f054f9198ddc58861e08",
+    "executable_sha256": "eef6fb9fe717aa967dad56904acd0c8b5d47b41658caf501e4a928e0a7c705ce"
+  },
+  "environment": {
+    "chip": "Apple M1 Pro",
+    "default_audio": {
+      "input": {
+        "channels": 1,
+        "rate_hz": 44100,
+        "transport": "built-in"
+      },
+      "output": {
+        "channels": 2,
+        "rate_hz": 44100,
+        "transport": "built-in"
+      }
+    },
+    "macOS": "26.6.2",
+    "machine": "MacBookPro18,3",
+    "memory_bytes": 17179869184,
+    "os_build": "25G83",
+    "physical_cores": 8,
+    "swift": [
+      "Apple Swift version 6.4.4 (swiftlang-6.4.4.3.6 clang-2100.5.3.3)",
+      "Target: arm64-apple-macosx26.0"
+    ],
+    "xcode": [
+      "Xcode 27.3",
+      "Build version 27C47"
+    ]
+  },
+  "purpose": "Local Debug comparison only",
+  "schema": 1,
+  "shared_build": {
+    "lock_sha256": "d6e2767bb056d127f33c853b94e7f5f02ac93fe13963388cee308e15bcf3bab6",
+    "options": {
+      "ARCHS": "arm64",
+      "BUILD_VARIANTS": "normal",
+      "CLANG_ENABLE_MODULES": "YES",
+      "CODE_SIGNING_ALLOWED": "NO",
+      "CONFIGURATION": "Debug",
+      "ENABLE_DEBUG_DYLIB": "YES",
+      "ENABLE_TESTABILITY": "YES",
+      "GCC_OPTIMIZATION_LEVEL": "0",
+      "MACOSX_DEPLOYMENT_TARGET": "14.0",
+      "NATIVE_ARCH_ACTUAL": "arm64",
+      "ONLY_ACTIVE_ARCH": "YES",
+      "SDK_NAME": "macosx27.3",
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS": "DEBUG",
+      "SWIFT_OPTIMIZATION_LEVEL": "-Onone",
+      "SWIFT_VERSION": "5.1",
+      "XCODE_VERSION_ACTUAL": "2730"
+    },
+    "packages": {
+      "argmax-oss-swift": {
+        "revision": "e2adabbe7d98dc4d0ab9a5b75424ecc42a9cdbef",
+        "version": "0.18.0"
+      },
+      "permissionflow": {
+        "revision": "0a41fa791470f6923c907e3c887d93609da63875",
+        "version": "2.7.0"
+      },
+      "swift-argument-parser": {
+        "revision": "626b5b7b2f45e1b0b1c6f4a309296d1d21d7311b",
+        "version": "1.7.1"
+      },
+      "swift-asn1": {
+        "revision": "eb50cbd14606a9161cbc5d452f18797c90ef0bab",
+        "version": "1.7.0"
+      },
+      "swift-collections": {
+        "revision": "6675bc0ff86e61436e615df6fc5174e043e57924",
+        "version": "1.4.1"
+      },
+      "swift-crypto": {
+        "revision": "476538ccb827f2dd18efc5de754cc87d77127a47",
+        "version": "4.4.0"
+      },
+      "swift-jinja": {
+        "revision": "0aeefadec459ce8e11a333769950fb86183aca43",
+        "version": "2.3.5"
+      },
+      "swift-transformers": {
+        "revision": "150169bfba0889c229a2ce7494cf8949f18e6906",
+        "version": "1.1.9"
+      },
+      "yyjson": {
+        "revision": "8b4a38dc994a110abaec8a400615567bd996105f",
+        "version": "0.12.0"
+      }
+    }
+  },
+  "speech": {
+    "assets": {
+      "openai/whisper-base.en": {
+        "bytes": 2408421,
+        "files": 3,
+        "inventory_sha256": "44056a632bf46e0c0b345727eb73909d7fee360f5cccd5c42a182729b3a27af7"
+      },
+      "openai_whisper-base.en": {
+        "bytes": 146707731,
+        "files": 19,
+        "inventory_sha256": "ddc0c0b4cc3e18d67281d22080e994f1fada04a6fae79237551dbd2520449f17"
+      }
+    },
+    "decoding": "greedy",
+    "language": "en"
+  }
+}

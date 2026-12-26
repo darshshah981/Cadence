@@ -869,3 +869,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **108.** A request naming multiple drafts and a combined Undo and Redo could start another rewrite. The first full-session example failed five assertions.
 
 [The replay](cadence-verification.md#item-108) now asks for one choice, preserves the active draft and keeps ordinary writing instructions available. Exact history, isolated retry, stale action refusal and partial delivery recovery passed. Xcode recorded 296 passes, one separate opt-in skip and no failures.
+
+## Review 133
+
+**138.** Without two identified builds, a timing difference could reflect a changed model, SDK or route. The first collector looked for the release executable name inside a Debug bundle and stopped before writing evidence.
+
+[Both reference builds](cadence-verification.md#item-138) now have embedded source checks and a repeatable record covering machine, binaries, locked dependencies, flags, model, tokenizer and audio routes. A modified route and wrong source pin failed closed. This is a Debug study separate from signing.

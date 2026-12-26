@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**196 of 254 checked. 58 remain open.** Of the original 169, 111 now have direct evidence for the stated criterion.
+**197 of 254 checked. 57 remain open.** Of the original 169, 112 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 15 | 0 | **22** |
-| Evidence, review and release | 2 | 15 | 19 | **36** |
-| **Total** | 9 | 30 | 19 | **58** |
+| Evidence, review and release | 2 | 15 | 18 | **35** |
+| **Total** | 9 | 30 | 18 | **57** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -309,6 +309,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **117** — [The corrected meeting workflow](../../cadence-verification.md#item-117) now rechecks the recording and ordered selection at copy time. A known gap prevents a precise playback claim. Real speaker and timing accuracy remain open under 115.
 
 - **108** — [Compose version history and spoken navigation](../../cadence-verification.md#item-108) passed after a compound voice command reached generation in the first run.
+
+- **138** — [Frozen comparison](../../cadence-verification.md#item-138) binds the original and current Debug builds. Timings and release identity have separate gates.
 
 ## Astra handoff
 
@@ -665,7 +667,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 These are the mandate’s stretch targets. Record actual measurements and explain misses. The 95th percentile, or p95, is the time within which 95% of trials finish.
 
-- [ ] <a name="task-138"></a>**[138 · Not started](../../cadence-source-audit.md#item-138)** · evidence — Freeze baseline and candidate on the same reference Mac, OS, language, model, build configuration and audio route. Record versions and model sizes.
+- [x] <a name="task-138"></a>**[138 · Verified](../../cadence-verification.md#item-138)** · evidence — Freeze baseline and candidate on the same reference Mac, OS, language, model, build configuration and audio route. Record versions and model sizes.
 - [ ] <a name="task-139"></a>**[139 · Not started](../../cadence-source-audit.md#item-139)** · evidence — Use at least 100 paired warm trials per primary timing path. Report cold starts separately, median, p95, sample count, failures, abstentions and confidence limits.
 - [ ] <a name="task-140"></a>**[140 · Partially implemented](../../cadence-source-audit.md#item-140)** · evidence — Demonstrate accepted trigger to visible acknowledgement at or below 50 ms p95. Report physical key-down delay separately.
 - [ ] <a name="task-141"></a>**[141 · Partially implemented](../../cadence-source-audit.md#item-141)** · evidence — Demonstrate available audio level to displayed response within two frames.
