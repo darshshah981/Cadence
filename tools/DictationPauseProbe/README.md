@@ -444,3 +444,17 @@ Add `--backlog` for the loaded path. The normal audio consumer suspends inside i
 The display run records whether the panel's display is built in and its backing scale. A shared display ID or serial number is unnecessary. A changed display or foreground application stops the run. The panel ignores clicks during measurement. Keep the pointer away from the top-right corner and use a quiet desktop. The scorer accepts older receipts with no display metadata and rejects a mixture of display types, scales or metadata coverage.
 
 For each pulse the instrumented runner samples the session's first real waveform draw after the observation period. It checks that the process clock and recorded draw use the same time base. The report breaks out time to the HUD callback, callback to drawing, and drawing to the first independently qualified presented frame. Drawing itself cannot satisfy a displayed-frame target. Legacy samples without draw data retain their previous score.
+
+### Replay the waveform acceptance check
+
+Use a known quiet bar from the same display class, followed by the normal and backlogged observations from the candidate. This check has no desktop effects.
+
+```sh
+python3 -B tools/DictationPauseProbe/check_display.py \
+  docs/evidence/bar-internal-a2485535.ndjson \
+  "$NORMAL/frames.ndjson" "$BACKLOG/frames.ndjson"
+```
+
+For the external 60 Hz panel, use `docs/evidence/bar-quiet-a2485535.ndjson` as the first argument. The previous build supplies only the reference appearance and display class. It need not have passed the timing check. For built-in placement without moving the pointer, apply the [placement patch](../../docs/evidence/bar-internal-a2485535.patch) with `git apply --unidiff-zero` in a disposable checkout, then run both commands from that checkout's root.
+
+The original scorer checks each input independently. The replay also compares the settled silhouette and foreground counts in the left, middle and right thirds before each pulse. This catches a frozen entrance frame hidden under a working meter. It requires a live draw in every trial and a p95 local period within 5% of the advertised interval or faster. It exits nonzero for a missing or late warm pulse or recording acknowledgement. All 100 warm pulses must appear within two locally measured refresh periods and all 100 warm starts within 50 ms in each run. No outlier is removed.
