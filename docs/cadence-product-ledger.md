@@ -857,3 +857,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **133, 072.** The storage review lacked a real out-of-space failure, a process exit during first save and an older encrypted backup restore. The first ten-suite run also caught a stale accessibility assertion.
 
 [The driver and results](cadence-storage-recovery.md) cover failure, retry, deletion, corruption, recovery, migration and unsafe downgrade limits. A backup restored an intentionally forgotten synthetic fact when the matching key was available. Test 072 now asserts the three distinct spoken results. The rerun passed 363 with zero skips. No personal data or installed app was used.
+
+## Review 131
+
+**117.** Five changes to a recording could preserve the same ordinal and identifier. A previous quote could stay eligible despite changed evidence. The first stricter comparison also blocked restoring the same live draft after a final pass.
+
+[The integrated check](cadence-verification.md#item-117) now binds the reviewed meeting, ordered selection, recording metadata and exact bytes through pasteboard publication. It preserves a valid transcript revert, rejects changed evidence and qualifies incomplete audio. All 201 focused cases passed, including private clipboard readback.

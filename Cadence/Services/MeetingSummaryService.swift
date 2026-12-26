@@ -667,6 +667,7 @@ struct MeetingFollowUpSource: Sendable {
     var attribution: String { speakerName.map { "labeled " + $0 } ?? "speaker unconfirmed" }
     var citation: String { blockReference + " · " + attribution }
     private var segment: TranscriptSegment
+    private let recording: MeetingAudioRecordingMetadata?
     private let passageRanges: [Range<Int>]
 
     init?(note: MeetingNote, segmentID: UUID) {
@@ -692,6 +693,7 @@ struct MeetingFollowUpSource: Sendable {
         self.segment = segment
         self.passages = passages
         self.blockReference = reference
+        self.recording = segment.recordingID.flatMap { id in note.effectiveAudioRecordings.first { $0.id == id } }
         self.speakerName = Self.speakerName(for: segment, in: note)
     }
 
@@ -717,6 +719,8 @@ struct MeetingFollowUpSource: Sendable {
             guard let index = recordings.firstIndex(where: { $0.id == id }),
                   recordings.lastIndex(where: { $0.id == id }) == index else { return nil }
             parts.append("Recording \(index + 1)")
+            if recordings[index].hasAudioWriteGap == true { parts.append("audio incomplete") }
+            if recordings[index].sourceIsUnknown == true { parts.append("input unknown") }
             if note.retainedLiveDraftByRecording?[id.uuidString] != nil {
                 parts.append("transcript versions differ")
             }
@@ -748,6 +752,16 @@ struct MeetingFollowUpSource: Sendable {
         guard note.id == noteID, let current = Self.uniqueSegment(in: note, id: segmentID),
               current.text.utf8.elementsEqual(segment.text.utf8),
               Self.reference(for: current, in: note) == blockReference else { return nil }
+        if let recording {
+            // Reverting a final pass can legitimately restore the same live
+            // passage with a new processing state. Check the recording itself.
+            guard let live = note.effectiveAudioRecordings.first(where: { $0.id == recording.id }),
+                  live.fileName.utf8.elementsEqual(recording.fileName.utf8),
+                  live.createdAt == recording.createdAt, live.source == recording.source,
+                  live.duration == recording.duration, live.frameCount == recording.frameCount,
+                  live.sampleRate == recording.sampleRate, live.hasAudioWriteGap == recording.hasAudioWriteGap,
+                  live.sourceIsUnknown == recording.sourceIsUnknown else { return nil }
+        }
         var expected = segment
         expected.speakerID = current.speakerID
         return current == expected ? current : nil
@@ -780,7 +794,7 @@ struct MeetingFollowUpSource: Sendable {
     // Validate persisted offsets again. Missing, invalid or partial maps
     // fall back to the source block. Equal sentences are located by range.
     private func audioWindow(for passage: Range<Int>) -> ClosedRange<TimeInterval>? {
-        guard segment.origin == .final, segment.recordingID != nil,
+        guard segment.origin == .final, let recording, recording.hasAudioWriteGap != true,
               let windows = segment.audioWindows, windows.count > 1 else { return nil }
         let bytes = segment.text.utf8
         var offset = 0
@@ -884,6 +898,35 @@ struct MeetingFollowUpDraft {
     mutating func remove(_ id: UUID) {
         items.removeAll { $0.id == id }
         if items.isEmpty { customOpening = nil }
+    }
+
+    /// Identical quotes can appear in multiple meetings and even at the same
+    /// time. Bind the visible order and source selection as well as the words.
+    struct ReviewedCopy: Equatable {
+        fileprivate let noteID: UUID
+        fileprivate let itemIDs: [UUID]
+        let text: String
+
+        static func == (lhs: Self, rhs: Self) -> Bool {
+            lhs.noteID == rhs.noteID && lhs.itemIDs == rhs.itemIDs && lhs.text.utf8.elementsEqual(rhs.text.utf8)
+        }
+
+        @MainActor
+        func copy(using board: any DictationPasteboardWriting, currentDraft: () -> MeetingFollowUpDraft,
+                  currentNote: () -> MeetingNote?) -> PasteboardWriteOutcome {
+            let generation = board.changeCount
+            func stillReviewed() -> Bool {
+                guard let note = currentNote(), note.id == noteID else { return false }
+                return currentDraft().reviewedCopy(in: note) == self
+            }
+            guard !Task.isCancelled, stillReviewed() else { return .ownershipChanged }
+            return board.replaceContents(with: text, ifUnchangedSince: generation, authorized: stillReviewed)
+        }
+    }
+
+    func reviewedCopy(in note: MeetingNote) -> ReviewedCopy? {
+        guard let text = text(in: note) else { return nil }
+        return ReviewedCopy(noteID: note.id, itemIDs: items.map(\.id), text: text)
     }
 
     func text(in note: MeetingNote) -> String? {

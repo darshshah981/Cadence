@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 91 | 7 | 17 | 0 | 24 | 115 |
+| Product | 92 | 7 | 16 | 0 | 23 | 115 |
 | Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
-| **All items** | 109 | 9 | 32 | 19 | 60 | 169 |
+| **All items** | 110 | 9 | 31 | 19 | 59 | 169 |
 
 ## Sections
 
@@ -19,7 +19,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
-- [112–119  Meetings and Calendar](#section-112) (4 of 8 verified)
+- [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
@@ -189,7 +189,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [114](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-114) | [Invalid meeting transcription](cadence-source-audit.md#item-114) | Product | [Verified](cadence-verification.md#item-114) | Synthetic meeting cases preserved live drafts after invalid final results. Replacements stayed confined to the matching recording. | — |
 | [115](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-115) | [Speaker timing accuracy](cadence-source-audit.md#item-115) | Product | [Partially implemented](cadence-source-audit.md#item-115) | Citations preserve ranges and uncertainty. Real overlapping speakers have not been timed. | Use consented, time-labeled multi-speaker audio with silence and noise. Measure how long listeners take to find each quote. |
 | [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | [Playback during device changes](cadence-source-audit.md#item-116) | Product | [Implemented but unverified](cadence-source-audit.md#item-116) | Playback, seek, stop, deletion and read withdrawal passed on real files. A simulated output change retired only its own clip. | Switch the actual output device during active playback. Only built-in audio is in scope on this Mac. |
-| [117](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-117) | [Speaker edits and cited reports](cadence-source-audit.md#item-117) | Product | [Partially implemented](cadence-source-audit.md#item-117) | Local recaps link to source lines. Synthetic conditional and ambiguous-speaker checks passed. | Exercise correction, multi-passage reordering, custom introductions and copying. Trace each attributed claim to meeting and time. |
+| [117](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-117) | [Speaker edits and cited reports](cadence-source-audit.md#item-117) | Product | [Verified](cadence-verification.md#item-117) | A corrected speaker, conditional decision, open question, reordering and a custom opening survived exact private clipboard readback. Stale recording metadata, same-text reselection and a meeting switch blocked copying. | — |
 | [118](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-118) | [Audio-session isolation](cadence-source-audit.md#item-118) | Product | [Verified](cadence-verification.md#item-118) | All 16 owner and contender pairs held. With meeting stores inaccessible, one dictation finished once and released its lease. | — |
 | [119](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-119) | [Calendar lifecycle](cadence-source-audit.md#item-119) | Product | [Verified](cadence-verification.md#item-119) | Loopback sign-in, reconnect, updates, sign-out, four account replacements and intercepted Calendar and Meet links passed. | — |
 

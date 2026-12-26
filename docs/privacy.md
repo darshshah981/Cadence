@@ -887,6 +887,12 @@ citation and choose **Use updated speaker** for each affected quote. This
 keeps your opening and quote order. Copy stays unavailable until every
 source is current. A changed transcript, timing or recording, or an
 unresolved speaker change, requires removing and reselecting the quote.
+Cadence compares the meeting, ordered quote selections and exact preview
+again before claiming the clipboard. A different recording file, source,
+duration or known loss of audio invalidates the old selection even if
+the recording ID stayed the same. A new selection from a recording with
+a known gap identifies the incomplete audio and uses the transcript
+block range. It cannot offer precise playback for that quote.
 Cadence never silently omits a changed qualification. **Copy this only** copies just
 the individual draft above that button. Neither action sends the message.
 

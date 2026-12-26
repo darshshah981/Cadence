@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 import Testing
 @testable import Cadence
@@ -292,6 +293,139 @@ struct MeetingFollowUpTests {
         note.speakers = []
         #expect(corrected.draft(at: 0, in: note) == nil)
         #expect(MeetingFollowUpSource(note: note, segmentID: id)?.citation.contains("speaker unconfirmed") == true)
+    }
+
+    @MainActor @Test
+    func correctedMeetingCitationsSurviveReorderingAndCommitOnlyTheReviewedBytes() throws {
+        let mic = UUID(), system = UUID()
+        let ari = MeetingSpeakerIdentity(displayName: "Ari")
+        let sam = MeetingSpeakerIdentity(displayName: "Sam")
+        let a = TranscriptSegment(text: "Decision: Pilot only if the team approves.", startTime: 5, endTime: 7,
+                                  origin: .final, recordingID: mic, speakerID: ari.id)
+        let b = TranscriptSegment(text: "Question: Is Wednesday confirmed?", startTime: 65, endTime: 69,
+                                  origin: .final, recordingID: system, speakerID: sam.id)
+        var note = MeetingNote(title: "Private meeting title", transcriptSegments: [a, b],
+                               audioRecordings: [.init(id: mic, fileName: "mic.caf", source: .microphone),
+                                                 .init(id: system, fileName: "remote.caf", source: .systemAudio)],
+                               speakers: [ari, sam])
+        let sourceA = try #require(MeetingFollowUpSource(note: note, segmentID: a.id))
+        let sourceB = try #require(MeetingFollowUpSource(note: note, segmentID: b.id))
+        var draft = MeetingFollowUpDraft()
+        let addedA = draft.add(sourceA, index: 0, in: note)
+        let addedB = draft.add(sourceB, index: 0, in: note)
+        try #require(addedA && addedB)
+        let opening = "Could you check these two points, please?"
+        draft.customOpening = opening
+        let initial = try #require(draft.reviewedCopy(in: note))
+        let itemA = try #require(draft.items.first)
+        let itemB = try #require(draft.items.last)
+        draft.move(itemB.id, earlier: true)
+        note.renameSpeaker(id: ari.id, to: "Ari K.")
+        #expect(draft.reviewedCopy(in: note) == nil)
+        let reviewed = try #require(sourceA.updatingSpeaker(in: note))
+        let accepted = draft.acceptSpeaker(for: itemA.id, reviewed: reviewed, in: note)
+        try #require(accepted)
+        let corrected = try #require(draft.reviewedCopy(in: note))
+        let expected = """
+        \(opening)
+
+        “Question: Is Wednesday confirmed?”
+
+        Recording 2 · block 01:05–01:09 · labeled Sam
+
+        “Decision: Pilot only if the team approves.”
+
+        Recording 1 · block 00:05–00:07 · labeled Ari K.
+        """
+        #expect(corrected.text.utf8.elementsEqual(expected.utf8))
+        let summary = LocalHeuristicSummaryProvider().generateSummary(for: note)
+        #expect(summary.decisions == ["Pilot only if the team approves."])
+        #expect(summary.openQuestions == ["Is Wednesday confirmed?"])
+        let citations = try #require(MeetingRecapSources(summary: summary, note: note))
+        let decision = try #require(citations.byKind[.decision]?.first)
+        let question = try #require(citations.byKind[.question]?.first)
+        #expect(decision.original.map(String.init) == a.text)
+        #expect(question.original.map(String.init) == b.text)
+        #expect(decision.label.contains("00:05–00:07") && decision.label.contains("Ari K."))
+        #expect(question.label.contains("01:05–01:09") && question.label.contains("Sam"))
+
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let peer = NSPasteboard(name: board.name)
+        let writer = SystemTextPasteboardWriter(pasteboard: board)
+        try #require(writer.replaceContents(with: "Prior contents"))
+        let generation = peer.changeCount
+        func copy(_ preview: MeetingFollowUpDraft.ReviewedCopy, _ value: MeetingFollowUpDraft,
+                  noteAtCommit: MeetingNote) -> PasteboardWriteOutcome {
+            var reads = 0
+            return preview.copy(using: writer, currentDraft: { value }) {
+                reads += 1
+                return reads == 1 ? note : noteAtCommit
+            }
+        }
+        #expect(copy(initial, draft, noteAtCommit: note) == .ownershipChanged)
+        var other = note
+        other.id = UUID()
+        #expect(copy(corrected, draft, noteAtCommit: other) == .ownershipChanged)
+        other = note
+        other.audioRecordings?[0].hasAudioWriteGap = true
+        #expect(copy(corrected, draft, noteAtCommit: other) == .ownershipChanged)
+        var replaced = draft
+        replaced.remove(try #require(draft.items.last?.id))
+        let reselected = replaced.add(reviewed, index: 0, in: note)
+        try #require(reselected)
+        #expect(replaced.text(in: note) == expected)
+        #expect(copy(corrected, replaced, noteAtCommit: note) == .ownershipChanged)
+        #expect(peer.changeCount == generation && peer.string(forType: .string) == "Prior contents")
+        #expect(copy(corrected, draft, noteAtCommit: note) == .copied)
+        let received = try #require(peer.string(forType: .string))
+        #expect(received.utf8.elementsEqual(expected.utf8))
+        #expect(!received.contains(note.title) && !received.contains(".caf"))
+    }
+
+    @Test
+    func incompleteAudioLeavesOnlyAnExplicitlyQualifiedBlockReference() throws {
+        var note = fixture()
+        let words = "First. Second."
+        note.transcriptSegments[0].text = words
+        note.transcriptSegments[0].endTime = 2
+        note.transcriptSegments[0].audioWindows = TranscriptAudioWindow.index(
+            chunks: [("First.", 0), ("Second.", 1)], cleaned: words,
+            leadingFrames: 0, processedFrames: 32_000, sampleRate: 16_000
+        )
+        let segmentID = note.transcriptSegments[0].id
+        let before = try #require(MeetingFollowUpSource(note: note, segmentID: segmentID))
+        try #require(before.excerpt(at: 1, in: note) != nil)
+        note.audioRecordings?[0].hasAudioWriteGap = true
+        note.audioRecordings?[0].sourceIsUnknown = true
+        #expect(before.excerpt(at: 1, in: note) == nil)
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: segmentID))
+        let quote = try #require(source.quote(at: 1, in: note))
+        #expect(quote.contains("audio incomplete") && quote.contains("input unknown"))
+        #expect(quote.contains("block 00:00–00:02") && !quote.contains("audio window"))
+        #expect(source.excerpt(at: 1, in: note) == nil)
+    }
+
+    @Test
+    func sameRecordingIDCannotHideAChangedFileOrLostAudio() throws {
+        let note = fixture()
+        let source = try #require(MeetingFollowUpSource(note: note, segmentID: note.transcriptSegments[0].id))
+        var draft = MeetingFollowUpDraft()
+        let added = draft.add(source, index: 1, in: note)
+        try #require(added && draft.text(in: note) != nil)
+        for change in ["filename", "source", "gap", "origin", "duration"] {
+            var changed = note
+            switch change {
+            case "filename": changed.audioRecordings?[0].fileName = "replacement.caf"
+            case "source": changed.audioRecordings?[0].source = .microphone
+            case "gap": changed.audioRecordings?[0].hasAudioWriteGap = true
+            case "origin": changed.audioRecordings?[0].sourceIsUnknown = true
+            default: changed.audioRecordings?[0].duration = 77
+            }
+            #expect(!source.isCurrent(in: changed), "Stale recording accepted after \(change)")
+            #expect(draft.text(in: changed) == nil, "Stale copy offered after \(change)")
+        }
+        #expect(source.isCurrent(in: note))
     }
 
     @Test

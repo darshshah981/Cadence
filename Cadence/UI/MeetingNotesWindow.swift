@@ -3252,18 +3252,11 @@ private struct MeetingFollowUpReview: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 .frame(height: 175)
-                let preview = draft.text(in: note)
+                let preview = draft.reviewedCopy(in: note)
                 Button("Copy follow-up") {
-                    guard let preview, let latest = currentNote(), let verified = draft.text(in: latest),
-                          preview.utf8.elementsEqual(verified.utf8) else {
-                        feedback = "Source changed. Nothing copied."
-                        return
-                    }
-                    let board = SystemTextPasteboardWriter()
-                    let result = board.replaceContents(with: verified, ifUnchangedSince: board.changeCount) {
-                        guard let live = currentNote(), let text = draft.text(in: live) else { return false }
-                        return text.utf8.elementsEqual(verified.utf8)
-                    }
+                    guard let preview else { return }
+                    let result = preview.copy(using: SystemTextPasteboardWriter(),
+                                              currentDraft: { draft }, currentNote: currentNote)
                     feedback = result == .copied ? "Follow-up copied." : "Copy stopped. Check the sources and clipboard."
                 }
                 .disabled(preview == nil)
