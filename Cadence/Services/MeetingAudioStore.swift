@@ -49,6 +49,24 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
 
     enum LiveDelivery { case offered, overflow, stopped, unwritten }
 
+    /// The writer never waits for the main thread to redraw a level meter.
+    /// Keep only the cumulative frame count, the peak since the last read
+    /// and a one-shot warning if the optional live decoder fell behind.
+    struct Progress: Equatable, Sendable {
+        var writtenFrames: Int
+        var peak: Double
+        var overflow: Bool
+    }
+    private var writtenFrames = 0
+    private var pendingProgress: Progress?
+
+    func takeProgress() -> Progress? {
+        lock.withLock {
+            defer { pendingProgress = nil }
+            return pendingProgress
+        }
+    }
+
     /// Called from the ordered writer. Only samples present in the recording
     /// can receive a live citation. A live backlog must not stop file writes.
     func writeAndOffer(
@@ -60,16 +78,26 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
             live.continuation.finish()
             throw error
         }
+        let delivery: LiveDelivery
         switch live.continuation.yield(.init(audio: audio, level: level)) {
-        case .enqueued: return .offered
+        case .enqueued: delivery = .offered
         case .dropped:
             live.continuation.finish()
-            return .overflow
-        case .terminated: return .stopped
+            delivery = .overflow
+        case .terminated: delivery = .stopped
         @unknown default:
             live.continuation.finish()
-            return .stopped
+            delivery = .stopped
         }
+        lock.withLock {
+            writtenFrames += audio.frameCount
+            pendingProgress = Progress(
+                writtenFrames: writtenFrames,
+                peak: max(pendingProgress?.peak ?? 0, level.isFinite ? min(1, level) : 0),
+                overflow: delivery == .overflow || pendingProgress?.overflow == true
+            )
+        }
+        return delivery
     }
 
     enum Admission { case accepted, overflow, closed }

@@ -755,3 +755,9 @@ Cancel the preparation task, keep the passive notch out of keyboard focus and sh
 **079, 112, 113.** A new system-audio input left the bar announcing only the microphone. A user with no saved note could not reach orphan review. Meeting preparation also relied on grants read before a suspension.
 
 Bind the bar to the actual inputs, recheck the selected grants and stop both sources on required access loss. Show the source before recording from Home and surface recovery in All Notes. [The signed runs](cadence-verification.md#item-079) covered detection, separate inputs, a mixed recording, paused segments and the empty-library recovery path. Physical route changes remain open.
+
+## Review 114
+
+**113.** The ordered recorder waited for the main thread to draw its meter after every audio buffer. A busy window could hold up durable writes.
+
+Move meter updates off the write path, retain peaks and report a stalled decoder once. [Native and signed capture checks](cadence-verification.md#meeting-writer-and-meter-isolation) accounted for the full recording. A real input route change is still outstanding.

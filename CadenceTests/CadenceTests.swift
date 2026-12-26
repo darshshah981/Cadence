@@ -1337,6 +1337,26 @@ struct CadenceTests {
     }
 
     @Test
+    func meetingMeterCoalescesPeaksWithoutBlockingTheOrderedWriter() async throws {
+        let directory = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .microphoneAndSystemAudio)
+        let queue = MeetingCaptureChunkQueue()
+        let chunk = AudioChunk(samples: [0.25, 0.5], frameCount: 2, sampleRate: 16_000)
+        for level in [0.1, 0.8, 0.2] {
+            _ = try await queue.writeAndOffer(chunk, level: level, recorder: recorder)
+        }
+        #expect(queue.takeProgress() == .init(writtenFrames: 6, peak: 0.8, overflow: false))
+        #expect(queue.takeProgress() == nil)
+        _ = try await queue.writeAndOffer(chunk, level: 0.25, recorder: recorder)
+        await queue.drain()
+        #expect(queue.takeProgress() == .init(writtenFrames: 8, peak: 0.25, overflow: false))
+        let file = await recorder.finish(fallbackMetrics: nil)
+        #expect(file.frameCount == 8 && file.hasAudioWriteGap != true)
+    }
+
+    @Test
     func stalledMeetingDecoderKeepsOnlyTheLivePrefixAndAllSavedAudio() async throws {
         let directory = temporaryMeetingAudioStoreURL()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1359,6 +1379,8 @@ struct CadenceTests {
         await queue.drain()
         let metadata = await recorder.finish(fallbackMetrics: nil)
         #expect(offered == 256 && overflowed == 1 && stopped == 343)
+        #expect(queue.takeProgress() == .init(writtenFrames: 192_000, peak: 0.2, overflow: true))
+        #expect(queue.takeProgress() == nil)
         var live = [Int]()
         for await frame in queue.liveChunks {
             live.append(Int(frame.audio.samples[0] * 1024))
@@ -1401,6 +1423,7 @@ struct CadenceTests {
         for await frame in queue.liveChunks { heard += frame.audio.samples }
         let result = await recorder.finish(fallbackMetrics: nil)
         #expect(heard == good.samples)
+        #expect(queue.takeProgress() == .init(writtenFrames: 2, peak: 0.2, overflow: false))
         #expect(result.state == .finalizationFailed && result.hasAudioWriteGap == true && result.frameCount == 2)
         let saved = try AVAudioFile(forReading: store.fileURL(for: result))
         #expect(saved.length == 2)

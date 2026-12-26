@@ -438,6 +438,7 @@ final class AppModel: ObservableObject {
     private var activeMeetingCaptureChunkQueue: MeetingCaptureChunkQueue?
     @Published private var activeMeetingCaptureStartedAt: Date?
     private var meetingLiveWorker: Task<Void, Never>?
+    private var meetingMeterTask: Task<Void, Never>?
     private var meetingCaptureStartTask: Task<Void, Never>?
     private var meetingCaptureStopTask: Task<Void, Never>?
     private var meetingVoiceSessionLease: VoiceSessionLease?
@@ -2583,6 +2584,7 @@ final class AppModel: ObservableObject {
             }
         }
         meetingLiveWorker = liveWorker
+        startMeetingMeter(queue: chunkQueue, noteID: targetNoteID, recordingID: recordingID)
         let chunkHandler = makeMeetingCaptureChunkHandler(
             noteID: targetNoteID,
             recorder: audioRecorder,
@@ -2634,6 +2636,7 @@ final class AppModel: ObservableObject {
                 guard !Task.isCancelled else { return }
                 _ = await self.stopActiveMeetingCaptureServices()
                 await chunkQueue.drain()
+                self.finishMeetingMeter(queue: chunkQueue)
                 liveWorker.cancel()
                 self.meetingLiveWorker = nil
                 self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
@@ -2734,7 +2737,8 @@ final class AppModel: ObservableObject {
             let metrics = await self.stopActiveMeetingCaptureServicesWithTimeout()
             self.releaseMeetingVoiceSessionLease()
             await chunkQueue?.drain()
-            self.systemAudioCapturedFrameCount = metrics.frameCount
+            if let chunkQueue { self.finishMeetingMeter(queue: chunkQueue) }
+            self.systemAudioCapturedFrameCount = max(self.systemAudioCapturedFrameCount, metrics.frameCount)
             var recording = await recorder?.finish(fallbackMetrics: metrics)
             if recording?.state != .finalizationFailed { recording?.state = .recorded }
             if starting != nil, let recorder, let noteID, let recordingID,
@@ -6956,12 +6960,7 @@ final class AppModel: ObservableObject {
             }) { [weak self, recorder, weak queue] in
                 guard let queue else { return }
                 do {
-                    let delivery = try await queue.writeAndOffer(chunk, level: level, recorder: recorder)
-                    guard delivery != .unwritten else { return }
-                    await self?.recordMeetingCaptureProgress(
-                        chunk, level: level, noteID: noteID, recordingID: recordingID,
-                        overflow: delivery == .overflow
-                    )
+                    _ = try await queue.writeAndOffer(chunk, level: level, recorder: recorder)
                 } catch {
                     await self?.handleMeetingAudioRecordingError(error, noteID: noteID, recordingID: recordingID)
                 }
@@ -6978,16 +6977,39 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func recordMeetingCaptureProgress(
-        _ chunk: AudioChunk, level: Double, noteID: UUID, recordingID: UUID, overflow: Bool
-    ) {
-        guard activeMeetingCaptureNoteID == noteID, activeMeetingRecordingID == recordingID else { return }
-        if overflow {
+    // Audio arrives much more often than the meter needs to redraw. A
+    // blocked main actor must not delay the next durable file write.
+    private func startMeetingMeter(queue: MeetingCaptureChunkQueue, noteID: UUID, recordingID: UUID) {
+        meetingMeterTask?.cancel()
+        meetingMeterTask = Task { @MainActor [weak self, weak queue] in
+            while !Task.isCancelled {
+                do { try await Task.sleep(for: .milliseconds(67)) } catch { return }
+                guard let self, let queue, self.activeMeetingCaptureChunkQueue === queue,
+                      self.activeMeetingCaptureNoteID == noteID, self.activeMeetingRecordingID == recordingID else { return }
+                self.publishMeetingProgress(queue: queue, noteID: noteID)
+            }
+        }
+    }
+
+    private func publishMeetingProgress(queue: MeetingCaptureChunkQueue, noteID: UUID) {
+        guard let progress = queue.takeProgress() else { return }
+        if progress.overflow {
             updateMeetingTranscriptState(noteID: noteID, state: .liveDraft,
                 message: "Live transcription fell behind. Recording continues. The final pass will use the saved audio.")
         }
-        systemAudioCaptureLevel = max(systemAudioCaptureLevel * 0.72, level)
-        systemAudioCapturedFrameCount += chunk.frameCount
+        if systemAudioCaptureState == .capturing {
+            let level = max(systemAudioCaptureLevel * 0.72, progress.peak)
+            if systemAudioCaptureLevel != level { systemAudioCaptureLevel = level }
+        }
+        systemAudioCapturedFrameCount = progress.writtenFrames
+    }
+
+    private func finishMeetingMeter(queue: MeetingCaptureChunkQueue) {
+        guard activeMeetingCaptureChunkQueue === queue else { return }
+        meetingMeterTask?.cancel()
+        meetingMeterTask = nil
+        if let noteID = activeMeetingCaptureNoteID { publishMeetingProgress(queue: queue, noteID: noteID) }
+        if systemAudioCaptureLevel != 0 { systemAudioCaptureLevel = 0 }
     }
 
     private func appendMeetingTranscriptSegments(
