@@ -947,17 +947,18 @@ final class DictationCoordinator {
                               let pinnedFieldIsCurrent else { throw CadenceError.returnSkipped }
                         do { try await targetAuthority.verify(capture) }
                         catch { throw CadenceError.returnSkipped }
-                        guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
-                              !Task.isCancelled, transcriptionConfiguration.pressEnterCommandEnabled,
-                              returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
-                              targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
-                              selectionPin.matchesInsertion(of: insertionText),
-                              pinnedFieldIsCurrent(), targetAuthority.matchesCurrent(capture.process),
-                              activeSessionID == sessionID, !Task.isCancelled else {
-                            throw CadenceError.returnSkipped
+                        func returnStillAuthorized() -> Bool {
+                            guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
+                                  !Task.isCancelled, transcriptionConfiguration.pressEnterCommandEnabled,
+                                  returnPhraseAtStart == transcriptionConfiguration.pressEnterCommandPhrase,
+                                  targetCapability.assessFocusedElement(for: capture).supportsCommandReturn,
+                                  selectionPin.matchesInsertion(of: insertionText), pinnedFieldIsCurrent(),
+                                  targetAuthority.matchesCurrent(capture.process) else { return false }
+                            return activeSessionID == sessionID && activeTargetCapture?.id == capture.id && !Task.isCancelled
                         }
+                        guard returnStillAuthorized() else { throw CadenceError.returnSkipped }
                         failureNotice = .checkEditor
-                        try await textInsertionService.pressReturn()
+                        try await textInsertionService.pressReturn(into: capture, whileCurrent: returnStillAuthorized)
                     }
                 }
                 guard activeSessionID == sessionID else { return }

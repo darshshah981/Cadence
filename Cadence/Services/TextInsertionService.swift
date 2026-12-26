@@ -14,7 +14,7 @@ protocol TextInsertionServing: AnyObject {
                            checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
     @MainActor func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
                            checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws
-    @MainActor func pressReturn() async throws
+    @MainActor func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws
 }
 
 extension TextInsertionServing {
@@ -559,18 +559,24 @@ struct VerifiedTextDestination {
     }
 
     @MainActor
-    func makePoster() throws -> SystemUnicodeScalarEventPoster {
+    func makeEventPoster() -> @MainActor (CGEvent) throws -> Void {
         let source = WorkspaceRuntimeApplicationProcessSource()
         let pid = process.processIdentifier
+        return { event in
+            try Task.checkCancellation()
+            guard AXIsProcessTrusted(),
+                  matches(source.process(processIdentifier: pid),
+                          frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+            else { throw ApplicationTargetAuthorityError.targetChanged }
+            event.postToPid(pid)
+        }
+    }
+
+    @MainActor
+    func makePoster() throws -> SystemUnicodeScalarEventPoster {
+        let post = makeEventPoster()
         return try SystemUnicodeScalarEventPoster { event in
-            try MainActor.assumeIsolated {
-                try Task.checkCancellation()
-                guard AXIsProcessTrusted(),
-                      matches(source.process(processIdentifier: pid),
-                              frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
-                else { throw ApplicationTargetAuthorityError.targetChanged }
-                event.postToPid(pid)
-            }
+            try MainActor.assumeIsolated { try post(event) }
         }
     }
 }
@@ -578,7 +584,7 @@ struct VerifiedTextDestination {
 final class TextInsertionService: TextInsertionServing {
     private let isAccessibilityTrusted: () -> Bool
     private let unicodePosterFactory: @MainActor (VerifiedTextDestination?) throws -> any UnicodeScalarEventPosting
-    private let postEvent: (CGEvent) throws -> Void
+    private let injectedPostEvent: ((CGEvent) throws -> Void)?
 
     init(
         isAccessibilityTrusted: @escaping () -> Bool = { AXIsProcessTrusted() },
@@ -586,7 +592,7 @@ final class TextInsertionService: TextInsertionServing {
         unicodePosterFactory: (() throws -> any UnicodeScalarEventPosting)? = nil
     ) {
         self.isAccessibilityTrusted = isAccessibilityTrusted
-        self.postEvent = postEvent ?? { $0.post(tap: .cghidEventTap) }
+        self.injectedPostEvent = postEvent
         self.unicodePosterFactory = { destination in
             // Injected transports own every event, including their failures.
             if let unicodePosterFactory { return try unicodePosterFactory() }
@@ -700,7 +706,7 @@ final class TextInsertionService: TextInsertionServing {
     }
 
     @MainActor
-    func pressReturn() async throws {
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else {
             throw CadenceError.accessibilityPermissionMissing
@@ -714,7 +720,15 @@ final class TextInsertionService: TextInsertionServing {
 
         keyDown.flags = []
         keyUp.flags = []
-        try postEvent(keyDown)
-        try postEvent(keyUp)
+        // A spoken command may submit a draft. Never send it to whichever
+        // process happens to be frontmost when the event queue drains.
+        let destination = VerifiedTextDestination(process: capture.process)
+        let post: @MainActor (CGEvent) throws -> Void
+        if let injectedPostEvent { post = injectedPostEvent } else { post = destination.makeEventPoster() }
+        guard whileCurrent(), !Task.isCancelled else { throw CadenceError.returnSkipped }
+        do { try post(keyDown) } catch { throw CadenceError.returnSkipped }
+        // Return itself can move the caret. Recheck the process, but never
+        // replay a key-down when the release is refused.
+        do { try post(keyUp) } catch { throw GuardedTextInsertionError.uncertainPartialInsertion }
     }
 }

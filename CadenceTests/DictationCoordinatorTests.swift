@@ -2676,7 +2676,10 @@ private final class DictationInsertionFake: TextInsertionServing {
         events.append(.insert(text))
         await afterInsert?()
     }
-    func pressReturn() async throws { events.append(.pressReturn) }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {
+        guard whileCurrent() else { throw CadenceError.returnSkipped }
+        events.append(.pressReturn)
+    }
     func deleteLastInsertion() async throws {}
 }
 

@@ -67,6 +67,58 @@ struct TextInsertionCapabilityTests {
     }
 
     @MainActor @Test
+    func returnRevalidatesBeforeTheFirstEventAndNeverReplaysAnUncertainCommand() async throws {
+        let target = ApplicationProcessIdentity(
+            processIdentifier: 51, bundleIdentifier: "example.invalid.editor",
+            bundleURL: URL(fileURLWithPath: "/Applications/TestEditor.app"),
+            incarnation: UUID(), launchDate: Date()
+        )
+        let capture = ApplicationTargetCapture(process: target, identityRevision: 1, captureRevision: 1,
+                                               source: .scribeAccessibility)
+        var events = [CGEventType]()
+        var current = true
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in
+            #expect(event.getIntegerValueField(.keyboardEventKeycode) == 36)
+            #expect(event.flags.isEmpty)
+            events.append(event.type)
+            if event.type == .keyDown { current = false }
+        })
+        do {
+            try await service.pressReturn(into: capture, whileCurrent: { false })
+            Issue.record("A stale command must not be posted")
+        } catch let error as CadenceError {
+            #expect(error == .returnSkipped)
+        }
+        #expect(events.isEmpty)
+        try await service.pressReturn(into: capture, whileCurrent: { current })
+        #expect(events == [.keyDown, .keyUp])
+        #expect(!current)
+
+        events = []
+        let interrupted = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in
+            events.append(event.type)
+            if event.type == .keyUp { throw ApplicationTargetAuthorityError.targetChanged }
+        })
+        await #expect(throws: GuardedTextInsertionError.uncertainPartialInsertion) {
+            try await interrupted.pressReturn(into: capture, whileCurrent: { true })
+        }
+        #expect(events == [.keyDown, .keyUp])
+
+        events = []
+        let refused = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in
+            events.append(event.type)
+            throw ApplicationTargetAuthorityError.targetChanged
+        })
+        do {
+            try await refused.pressReturn(into: capture, whileCurrent: { true })
+            Issue.record("A first-event refusal must be reported")
+        } catch let error as CadenceError {
+            #expect(error == .returnSkipped)
+        }
+        #expect(events == [.keyDown])
+    }
+
+    @MainActor @Test
     func deniedKeyUpInFirstFragmentIsAnUncertainWrite() async throws {
         var events: [CGEventType] = []
         let interrupted = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in

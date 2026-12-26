@@ -727,7 +727,7 @@ private final class WorkflowDelivery: TextInsertionServing {
         try await underlying.insert(text, mode: mode, checkingContinuation: checkingContinuation)
     }
 
-    func pressReturn() async throws {
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {
         returnCount += 1
         throw ComposeTextEditSurfaceProbe.Failure.insertionRejected
     }

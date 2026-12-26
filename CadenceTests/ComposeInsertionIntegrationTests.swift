@@ -892,7 +892,7 @@ private final class SyntheticHostBoundInsertion: TextInsertionServing {
         }
     }
 
-    func pressReturn() async throws { throw SyntheticIntegrationFailure.unexpectedReturn }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws { throw SyntheticIntegrationFailure.unexpectedReturn }
     func deleteLastInsertion() async throws { throw SyntheticIntegrationFailure.harnessBoundaryIntervened }
 }
 

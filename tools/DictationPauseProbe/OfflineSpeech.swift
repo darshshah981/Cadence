@@ -101,7 +101,7 @@ private final class LocalSurface: DictationPermissionsServing, DictationHUDPrese
 private final class RejectEditorEvents: TextInsertionServing {
     private(set) var calls = 0
     func insert(_ text: String) async throws { calls += 1; throw Failure.unexpectedWrite }
-    func pressReturn() async throws { calls += 1; throw Failure.unexpectedWrite }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws { calls += 1; throw Failure.unexpectedWrite }
     func deleteLastInsertion() async throws { calls += 1; throw Failure.unexpectedWrite }
 }
 

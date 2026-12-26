@@ -1161,7 +1161,7 @@ private final class StubScribeTextInsertionService: TextInsertionServing {
         insertedTexts.append(text)
     }
 
-    func pressReturn() async throws {}
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {}
     func deleteLastInsertion() async throws {}
 }
 
@@ -1189,7 +1189,7 @@ private actor PausingScribeTextInsertionService: TextInsertionServing {
         releaseWaiter = nil
     }
 
-    func pressReturn() async throws {}
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {}
     func deleteLastInsertion() async throws {}
 }
 

@@ -26,7 +26,7 @@ private final class StudyWriter: TextInsertionServing {
     }
 
     func insert(_ text: String) async throws { throw StudyFailure.unsafeRoute }
-    func pressReturn() async throws { throw StudyFailure.unexpectedKey }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws { throw StudyFailure.unexpectedKey }
 
     func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
                 checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {

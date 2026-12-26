@@ -89,7 +89,7 @@ private final class NoTarget: ApplicationTargetAuthorizing {
 private final class NoEditor: TextInsertionServing {
     private(set) var attempts = 0
     func insert(_ text: String) async throws { attempts += 1; throw Failure.unexpectedWrite }
-    func pressReturn() async throws { attempts += 1; throw Failure.unexpectedWrite }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws { attempts += 1; throw Failure.unexpectedWrite }
     func deleteLastInsertion() async throws { attempts += 1; throw Failure.unexpectedWrite }
 }
 

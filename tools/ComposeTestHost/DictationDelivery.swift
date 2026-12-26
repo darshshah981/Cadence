@@ -62,7 +62,22 @@ private final class ObservedDelivery: TextInsertionServing {
         }
     }
 
-    func pressReturn() async throws { try await production.pressReturn() }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws {
+        // Exercise the real process-addressed Return transport. The host
+        // separately counts commands it received, including any duplicates.
+        try host.requireOwnedProcess()
+        guard let pid = host.processIdentifier, pid == capture.process.processIdentifier,
+              capture.process.bundleIdentifier == SyntheticInsertionHost.Role.primary.rawValue,
+              NSWorkspace.shared.frontmostApplication?.processIdentifier == pid else {
+            throw DeliveryFailure("unowned-return")
+        }
+        try await TextInsertionService().pressReturn(into: capture) { [host] in
+            guard (try? host.requireOwnedProcess()) != nil, host.processIdentifier == pid else { return false }
+            return whileCurrent()
+        }
+        returns += 1
+        posted += 1
+    }
 }
 
 @MainActor

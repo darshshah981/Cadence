@@ -72,7 +72,7 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
     func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool { false }
 
     func insert(_ text: String) async throws { throw ScribeContextError.targetChanged }
-    func pressReturn() async throws { throw ScribeContextError.targetChanged }
+    func pressReturn(into capture: ApplicationTargetCapture, whileCurrent: @MainActor () -> Bool) async throws { throw ScribeContextError.targetChanged }
     func deleteLastInsertion() async throws { throw ScribeContextError.targetChanged }
 
     func makeDictation(arbiter: VoiceSessionArbiter, defaults: UserDefaults, hud: HUDWindowController,
