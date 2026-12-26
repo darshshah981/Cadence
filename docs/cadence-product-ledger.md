@@ -965,3 +965,11 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 149
 
 **014, 115, 116.** A quoted sentence could open a 45-second span even when the recording had distinct pauses. The [saved-audio comparison](cadence-local-followup.md#narrower-meeting-citations) found nine shorter citations and no loss of exact-frame coverage among 16 unique matches. Five unresolved references remain visible in the receipts. The change leaves live capture alone. A consented natural conversation, independent listener timing and a physical output change remain separate checks.
+
+## Review 150
+
+**121–125.** Isolated fixtures previously reached shortcut registration before returning. The early exit at `bb5c41af` also covers later binding changes. The [interface audit](cadence-local-followup.md#interface-inventory-and-exceptional-states) found that editing existing shortcuts or profiles could silently widen an app restriction. The editor now preserves scope, exposes disabled state and refuses damaged or superseded settings. Setup reflects the saved bindings and puts the selected model first. Narrow calendar errors can scroll independently. The inventory and exceptional-state inspections passed. Keyboard, speech and multi-display criteria remain separate.
+
+## Review 151
+
+**077, 139, 142.** The [editor endpoint study](cadence-local-followup.md#release-to-independent-textedit-readback) moves the stop time to a complete independent read of TextEdit. Both short paths exceeded the 300 ms p95 budget. Keep the initial interruption and later settle refusal visible. The new single-window checks passed preflight only.

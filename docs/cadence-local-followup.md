@@ -112,3 +112,34 @@ The [original run](evidence/meeting-mixed-85b7e975.json) and [repeat](evidence/m
 Of 21 anchors, three occurred in multiple passages and two were absent under overlap. All 16 unique matches contained the full source excerpt in both runs. Nine got shorter, seven were unchanged, and none got longer. Single-run finalization for the three clips went from 2.324, 1.531 and 1.483 seconds to 2.770, 1.658 and 1.546 seconds. This is a tradeoff on saved recordings, with no controlled estimate of the added cost.
 
 The original eight-sentence synthetic check also passed with eight windows, up from three, and all eight phrases covered. The median displayed width was 10 seconds. The two native follow-up and player suites passed 27 of 27, including low confidence, nonfinite alignment, altered text, abrupt noise, repeated Unicode, leading trim, and a late invalid word after an otherwise valid cut. This is development evidence on controlled sound. Natural conversational overlap and listener search time remain open for item 115.
+
+## Interface inventory and exceptional states
+
+The [offscreen review](../tools/InterfaceReview/README.md) at `b2ed544b` used the real view code and icon catalog in a separate home. The final gallery contains 339 images from 156 starting views. They include 93 intermediate positions and 90 checked scroll bottoms. The [receipt](evidence/interface-review-9595b70c.json) binds the app library, compiled assets, review code, [full manifest](evidence/interface-review-9595b70c-full.json) and [disabled manifest](evidence/interface-review-9595b70c-disabled.json). The runner's trailing blank line was removed after capture. The private gallery is in `Build/CadenceEvidence/interface-review-05/index.html`. Earlier passes using only an app icon missed the size of the Google asset.
+
+| Area | Observed states and outcome |
+| --- | --- |
+| Menu bar and movable bar | Inspected disconnected, refreshing and disabled menu content. Bounded the sign-in icon to 16 points so it no longer squeezes the title out of the row. Checked the [mixed-source recording bar](evidence/interface-dark-bar-209-top.png) alongside the five-position geometry checks. |
+| Compose notch, floating review and panel | Scrollable long draft in both notch positions, waiting, offline, review and failed insertion at 520 and 720 points. Checked actions at the bottoms. The auxiliary stack of actions needs scrolling. The production notch retains a fixed action row. |
+| Home, History and notes | Empty and populated views, offline notice, long items, frontmost History detail and scrolled records. The first probe incorrectly scrolled the list behind the detail and was corrected before the final run. |
+| Settings, providers, dictionary and shortcuts | All enabled settings categories, provider chooser, unavailable local generation, long vocabulary, repeated scoped and disabled shortcuts, profiles and expanded advanced controls. Reviewed both requested widths, including the 520-point category picker. |
+| Onboarding | All eight steps, with the model action now at the top of Dictation and [Review your setup](evidence/interface-light-onboard-ready-820-top.png). Instructions are derived from enabled bindings, including custom and disabled keys. The Compose step disappears when disabled. |
+| Meetings and calendar | Empty, connected, long note titles, next event, refresh, unavailable storage and recovery. At 220 points, the [last line of a long error](evidence/interface-large-meeting-sidebar-message-220-bottom.png) and the last meeting row are reachable independently. Ordinary [connection guidance](evidence/interface-dark-meeting-sidebar-260-top.png) wraps without an empty fixed-height space. Long event titles have two lines and a full-text help value. |
+
+At `84f7ae3f`, editing a shortcut or writing profile preserves its app restriction. Disabled shortcuts stay disabled. A failed read or a newer saved generation blocks the overwrite and keeps the pending edit. A second read before publication and a readback protect common conflicts. UserDefaults does not provide a cross-process transaction. At `bb5c41af`, isolated fixtures stopped before Carbon registration or event monitoring, including on rebind. The cause of the stray symbols in the report is unknown.
+
+The scope, persistence, geometry and setup runs passed 39/39 and 44/44 selected tests. The final calendar, setup and geometry selection passed 51/51. The gallery uses light, dark and high-contrast Aqua with a larger text request and local accessibility preferences. Some fixed-size text stays the same size. The system menu chrome, live sign-in, actual VoiceOver output, keyboard traversal and a second physical display require separate evidence.
+
+## Release to independent TextEdit readback
+
+The [measurement protocol](../tools/ReferenceComparison/README.md#release-through-independent-editor-readback) used the `7101c357` arm64 Debug library, cached Base English and TextEdit 1.20. The input is synthetic buffered audio, with no real-time preview. Timing starts at the release callback, covers final recognition, formatting, delivery and cursor confirmation, then ends after a separate read of the complete document. It excludes the physical key and audio capture. All 303 readbacks in the longer run matched UTF-8 exactly, including the three priming calls. All spoken word sequences matched. No scored request abstained or failed delivery.
+
+| Clip | Seconds | Warm count | Median ms | p95 ms | 95% interval for p95 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 4.108 | 100 | 254.995 | 317.101 | 308.806–325.914 |
+| Correction | 4.484 | 100 | 263.608 | 327.287 | 316.177–335.642 |
+| Longer speech | 14.668 | 100 | 684.402 | 845.275 | 820.295–852.045 |
+
+Both short clips missed the 300 ms p95 target. The [stage breakdown](evidence/release-editor-7101c357.json) retains startup, priming, intervals, per-quarter medians and hashes for the [310 raw events](evidence/release-editor-7101c357.ndjson). One synthetic line grew to 44,605 bytes. Between the first and last quarter, median posting grew from 53.6 to 108.8 ms for ordinary speech, 62.4 to 124.4 ms for the correction, and 187.0 to 401.7 ms for the long clip. This is a growing-document stress result. No result from a shorter field replaces it.
+
+The [first attempt](evidence/release-interruption-7101c357.ndjson) stopped during delivery eight. Activity was observed during the session, but the cause was not established. The full session reached all 303 readbacks and stopped at the final settle check. Its summary explicitly keeps `closedByRunner: false`. Only the two documents identified by their synthetic URLs and complete expected content were closed afterward. The runner now also requires no existing TextEdit process, one verified window, no recent input and no recent-items entry. The updated preflight passed. The foreground numbers precede those additional ownership checks.

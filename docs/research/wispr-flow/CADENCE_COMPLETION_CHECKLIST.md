@@ -14,13 +14,13 @@ The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open a
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**217 of 254 checked. 37 remain open.** Of the original 169, 132 now have direct evidence for the stated criterion.
+**219 of 254 checked. 35 remain open.** Of the original 169, 134 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 8 | 0 | **15** |
-| Evidence, review and release | 0 | 15 | 7 | **22** |
-| **Total** | 7 | 23 | 7 | **37** |
+| Evidence, review and release | 0 | 13 | 7 | **20** |
+| **Total** | 7 | 21 | 7 | **35** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -666,8 +666,8 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 ## 8 · User experience and accessibility
 
 - [x] <a name="task-120"></a>**[120 · Verified](../../cadence-verification.md#item-120)** · product — Walk from first launch and permission onboarding through the hundredth dictation. Include skipped setup, denial, recovery and returning users.
-- [ ] <a name="task-121"></a>**[121 · Partially implemented](../../cadence-source-audit.md#item-121)** · evidence — Audit menu bar, movable floating bar, notch, review, history, settings, provider setup, dictionary, shortcuts, onboarding, meetings and calendar views.
-- [ ] <a name="task-122"></a>**[122 · Partially implemented](../../cadence-source-audit.md#item-122)** · evidence — Inspect repeated controls, long content, narrow windows, scroll bottoms, empty states, errors, loading, offline, disabled features and recovery.
+- [x] <a name="task-121"></a>**[121 · Verified](../../cadence-verification.md#item-121)** · evidence — Audit menu bar, movable floating bar, notch, review, history, settings, provider setup, dictionary, shortcuts, onboarding, meetings and calendar views.
+- [x] <a name="task-122"></a>**[122 · Verified](../../cadence-verification.md#item-122)** · evidence — Inspect repeated controls, long content, narrow windows, scroll bottoms, empty states, errors, loading, offline, disabled features and recovery.
 - [ ] <a name="task-123"></a>**[123 · Partially implemented](../../cadence-source-audit.md#item-123)** · product — Verify every primary action using only the keyboard. Confirm sensible focus order, Escape, safe defaults, reversible edits and no destructive default.
 - [ ] <a name="task-124"></a>**[124 · Partially implemented](../../cadence-source-audit.md#item-124)** · product — Check VoiceOver labels, state changes, disclosures, source descriptions, literal summaries, errors and recording status.
 - [ ] <a name="task-125"></a>**[125 · Partially implemented](../../cadence-source-audit.md#item-125)** · product — Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.

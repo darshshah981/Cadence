@@ -905,3 +905,11 @@ The [test record](evidence/integrated-bbbb498c.json) includes 40 named regressio
 
 <a name="item-104"></a>
 **104 · Passed for independent source access.** The [original permission matrix](#independent-context-grants) and the [new live checks](cadence-local-followup.md#one-time-textedit-source-checks) cover the eight categories. The TextEdit preview was originally absent. At `7101c357`, app metadata, selection, neighboring ranges, filename and selected identifiers were checked on the real editor with an owned document and separate requests. Range drift and in-app revocation denied every additional read. The separate [document binding checks](#item-062) and [window image and OCR checks](#screen-capture-retention-and-cloud-requests) establish the remaining supported paths. Extraction requires both image and text grants. Optional preview actions grant no memory, history or provider capability. Real OS upgrades and device changes have separate gates.
+
+## Interface inventory
+
+<a name="item-121"></a>
+**121 · Passed for the interface audit.** The [inventory and findings](cadence-local-followup.md#interface-inventory-and-exceptional-states) cover all twelve requested surfaces with app-rendered fixtures. Views previously omitted from the inspection include the calendar sidebar and the bottom of the active History detail. The menu content is hosted separately from system chrome.
+
+<a name="item-122"></a>
+**122 · Passed for the layout and state inspection.** The [gallery receipt](evidence/interface-review-9595b70c.json) covers 339 synthetic views, including repeated rows, long content, narrow widths, error, loading, offline, disabled and recovery views. The [manifest](evidence/interface-review-9595b70c-full.json) records 90 checked end positions. Confirmed recovery text and both independent scroll areas at 220 points after repairing clipping. This does not certify interaction or accessibility checks in 123–125.
