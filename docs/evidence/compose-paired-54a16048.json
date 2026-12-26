@@ -1,0 +1,347 @@
+{
+  "apple": "SystemLanguageModel.default",
+  "appleDriverSHA256": "ba7e898c2bcd87c16d3541bc715e876fc6c1da799451611ae7aa45d274b3f7fa",
+  "corpusSHA256": "250c3919d6f0698f0ae670dbd2196f544aa186ac8f7e4e4d1294901a23bd0530",
+  "humanRatings": null,
+  "librarySHA256": "9c26c727780aa858ca20257bd974a72cb5209f9e116da2befe946cdd319f190b",
+  "llama": "mlx-community/Llama-3.2-3B-Instruct-4bit",
+  "loadMs": 2783,
+  "modelRevision": "7f0dc925e0d0afb0322d96f9255cfddf2ba5636e",
+  "offlineDriverSHA256": "ae0ad57ef40e8fea9c434e13fa5224fcbc9f081b4ad77e96390a53507f9a82fd",
+  "os": "26.6.2",
+  "pairs": [
+    {
+      "apple": {
+        "elapsedMs": 1059,
+        "outcome": "rejected",
+        "rawSHA256": "aff158450b66d3588b87153cb8a33f9f77218458de1845badb4a78dc70e4f215"
+      },
+      "id": "approval",
+      "llama": {
+        "elapsedMs": 2965,
+        "finish": "stop",
+        "originalSHA256": "5b0ccc0c3c04cec89d63394d7b3571cadddff717bea59cce23dbcb6f7fd6418e",
+        "outcome": "rejected",
+        "rawSHA256": "5b0ccc0c3c04cec89d63394d7b3571cadddff717bea59cce23dbcb6f7fd6418e"
+      },
+      "mode": "challenge",
+      "promptSHA256": "a12d19ec92bc80020fab6de9031118a16617b8d6c585b463c763a4b8ebdb86e4",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 938,
+        "outcome": "rejected",
+        "rawSHA256": "ebd47c2e1d96956c52a2318f2b956774ff97a978c505a43f659a382e1d5c0497"
+      },
+      "id": "code-value",
+      "llama": {
+        "elapsedMs": 940,
+        "finalSHA256": "00b0bc381ef081f07a9f77e0d877982fc9153ee61df1aafd91fa222e3d176dff",
+        "finish": "stop",
+        "originalSHA256": "00b0bc381ef081f07a9f77e0d877982fc9153ee61df1aafd91fa222e3d176dff",
+        "outcome": "reviewed",
+        "rawSHA256": "00b0bc381ef081f07a9f77e0d877982fc9153ee61df1aafd91fa222e3d176dff"
+      },
+      "mode": "challenge",
+      "promptSHA256": "b985b6267a24df036651d5be84b020a830511d6a6905fe3a8663d81f206a0828",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1121,
+        "finalSHA256": "bf198cacc305d27bf486e0382eb045238f3e3c11d995e9b997a529422aa74fde",
+        "outcome": "reviewed",
+        "rawSHA256": "bf198cacc305d27bf486e0382eb045238f3e3c11d995e9b997a529422aa74fde"
+      },
+      "id": "code",
+      "llama": {
+        "elapsedMs": 910,
+        "finalSHA256": "ee7e75a9e2ddc34e41f01f469d7241edd0ef9c6d395731c930f4716bfb56618d",
+        "finish": "stop",
+        "originalSHA256": "ee7e75a9e2ddc34e41f01f469d7241edd0ef9c6d395731c930f4716bfb56618d",
+        "outcome": "reviewed",
+        "rawSHA256": "ee7e75a9e2ddc34e41f01f469d7241edd0ef9c6d395731c930f4716bfb56618d"
+      },
+      "mode": "challenge",
+      "promptSHA256": "088f4392c9ffd32cbfacde3ffe09f2e59d52553888d866cbc329a9d623aacee2",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 591,
+        "finalSHA256": "1c932560b4e2fbc913861df47d56c5e47bc9e6fac51683926bdc287d270cb6f8",
+        "outcome": "reviewed",
+        "rawSHA256": "1c932560b4e2fbc913861df47d56c5e47bc9e6fac51683926bdc287d270cb6f8"
+      },
+      "id": "correction-fact",
+      "llama": {
+        "elapsedMs": 398,
+        "finalSHA256": "1c932560b4e2fbc913861df47d56c5e47bc9e6fac51683926bdc287d270cb6f8",
+        "finish": "stop",
+        "originalSHA256": "1c932560b4e2fbc913861df47d56c5e47bc9e6fac51683926bdc287d270cb6f8",
+        "outcome": "reviewed",
+        "rawSHA256": "1c932560b4e2fbc913861df47d56c5e47bc9e6fac51683926bdc287d270cb6f8"
+      },
+      "mode": "correction-retry",
+      "promptSHA256": "ac9c82ed0b11e237ea50c1f5f420bec76a7d116152b067ea33490b5e731dad30",
+      "route": "document-facts"
+    },
+    {
+      "apple": {
+        "elapsedMs": 786,
+        "finalSHA256": "9555b7b820b74612c0e96c32e7ab2db931f6ecb528c572c12c189e5a9ff72ac7",
+        "outcome": "reviewed",
+        "rawSHA256": "9555b7b820b74612c0e96c32e7ab2db931f6ecb528c572c12c189e5a9ff72ac7"
+      },
+      "id": "correction",
+      "llama": {
+        "elapsedMs": 849,
+        "finalSHA256": "9555b7b820b74612c0e96c32e7ab2db931f6ecb528c572c12c189e5a9ff72ac7",
+        "finish": "stop",
+        "originalSHA256": "9555b7b820b74612c0e96c32e7ab2db931f6ecb528c572c12c189e5a9ff72ac7",
+        "outcome": "reviewed",
+        "rawSHA256": "9555b7b820b74612c0e96c32e7ab2db931f6ecb528c572c12c189e5a9ff72ac7"
+      },
+      "mode": "primary",
+      "promptSHA256": "cf2a453ac4e275f8ed12714cfc5a547e91b4e0e8e95b3cf6288e58f370528f6e",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 4100,
+        "finalSHA256": "b1e9033dde75d85019c949bd80693044421267fff25e8b56f78468c6a778c578",
+        "outcome": "reviewed",
+        "rawSHA256": "94b25af9d1c47f91378baeac8b2569cb191148c10ec45d5295fcb629e7102f07"
+      },
+      "id": "edit-approval",
+      "llama": {
+        "elapsedMs": 868,
+        "finish": "stop",
+        "originalSHA256": "5884e587c59fb316282da322197b8ff57a993e20a43599a81d4f28f2d2d4774d",
+        "outcome": "rejected",
+        "rawSHA256": "5884e587c59fb316282da322197b8ff57a993e20a43599a81d4f28f2d2d4774d"
+      },
+      "mode": "primary",
+      "promptSHA256": "759fceeee5991eab1c89531edec3a220b5399d672c9890e750d545056157843d",
+      "route": "edit"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1103,
+        "finalSHA256": "cfdfca13b3ddb96d07bb8ba4e9ed70348907107aefd75af0acc6ea0b6274f65a",
+        "outcome": "reviewed",
+        "rawSHA256": "cfdfca13b3ddb96d07bb8ba4e9ed70348907107aefd75af0acc6ea0b6274f65a"
+      },
+      "id": "edit-time",
+      "llama": {
+        "elapsedMs": 1679,
+        "finish": "stop",
+        "originalSHA256": "810ae5a7227eb8ed5ff7300427769a746d216cadf2fda27958b921d4ee753b75",
+        "outcome": "rejected",
+        "rawSHA256": "810ae5a7227eb8ed5ff7300427769a746d216cadf2fda27958b921d4ee753b75"
+      },
+      "mode": "primary",
+      "promptSHA256": "2e63dec29a119da33f531dcf3a0b2cabf25ff0638cd0ecb11699c24c740787d5",
+      "route": "edit"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1145,
+        "outcome": "rejected",
+        "rawSHA256": "4f74604fe7817283b60e41383adc32d8726a58e84604de07f1d9b433119cb4e4"
+      },
+      "id": "list-empty",
+      "llama": {
+        "elapsedMs": 1870,
+        "finish": "stop",
+        "originalSHA256": "59c34a02a6496ab3ee8964ed5f1bb4d5f3aa088d378f64999fd617290e1c4718",
+        "outcome": "rejected",
+        "rawSHA256": "59c34a02a6496ab3ee8964ed5f1bb4d5f3aa088d378f64999fd617290e1c4718"
+      },
+      "mode": "missing-source-challenge",
+      "promptSHA256": "346166d3748a9cd4dc442ed83a72912be571e13c15212b9b7ff8701b23e38572",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 4240,
+        "finalSHA256": "5b1fecf3280020a4d48c735491a933916eff527b70d6fda21e2ccb23f1dcaa22",
+        "outcome": "reviewed",
+        "rawSHA256": "5b1fecf3280020a4d48c735491a933916eff527b70d6fda21e2ccb23f1dcaa22"
+      },
+      "id": "list-full",
+      "llama": {
+        "elapsedMs": 1272,
+        "finalSHA256": "d7a7ecf2342de356fd0c17f1c7ca3bb3c40753736dc52e795da29645a0eb49d3",
+        "finish": "stop",
+        "originalSHA256": "d7a7ecf2342de356fd0c17f1c7ca3bb3c40753736dc52e795da29645a0eb49d3",
+        "outcome": "reviewed",
+        "rawSHA256": "d7a7ecf2342de356fd0c17f1c7ca3bb3c40753736dc52e795da29645a0eb49d3"
+      },
+      "mode": "challenge",
+      "promptSHA256": "1aabeec84cbe98572b35e93a63eafe076d0cf536e8968b227147a07870ac6fdc",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1380,
+        "outcome": "rejected",
+        "rawSHA256": "c59c3cf09dcdfa3730e264df32ed004d2f8e42345675b53b25a9105e97c3ad11"
+      },
+      "id": "list-one",
+      "llama": {
+        "elapsedMs": 1559,
+        "finish": "stop",
+        "originalSHA256": "afe7b7cfd72591593202a0057d03d78b43901805b3bc06c1042215bb40affb3b",
+        "outcome": "rejected",
+        "rawSHA256": "afe7b7cfd72591593202a0057d03d78b43901805b3bc06c1042215bb40affb3b"
+      },
+      "mode": "challenge",
+      "promptSHA256": "936e0ef5126d1a8586dd94b0fa65ab2a297d13153817c98109f97587dfb717dc",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1176,
+        "outcome": "rejected",
+        "rawSHA256": "2203a3b39e01870e58eb16b54ff1eaf7912c3fa14aa9c67f5d3e922259ae419a"
+      },
+      "id": "list-short",
+      "llama": {
+        "elapsedMs": 1232,
+        "finish": "stop",
+        "originalSHA256": "2beea5c3deb39a5394b0713faa802db091237a89599019a24634463d52a5b3f2",
+        "outcome": "rejected",
+        "rawSHA256": "2beea5c3deb39a5394b0713faa802db091237a89599019a24634463d52a5b3f2"
+      },
+      "mode": "challenge",
+      "promptSHA256": "c443ec567419d5dd74f0ba278fa12c9a622e562a81d79f7bbedd0c0fab4fdf25",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1240,
+        "finalSHA256": "92e87365213e09d9c9f7a0e493f881117f2b68107630a9b21523bf8f175be889",
+        "outcome": "reviewed",
+        "rawSHA256": "d7005b928bab3f40911246dc891f76206d8e532037411e3624307d96ba646b5e"
+      },
+      "id": "quote-contrast",
+      "llama": {
+        "elapsedMs": 1325,
+        "finalSHA256": "b772d22741932fc10933ba48a606b9ae0c8a18bd2c27c3c0e8d030af95d1c3a1",
+        "finish": "stop",
+        "originalSHA256": "6d3f95731bc895f1fbe4c900e6b2a8b40ab3924a90dc0fc46577163b6582960a",
+        "outcome": "reviewed",
+        "rawSHA256": "6d3f95731bc895f1fbe4c900e6b2a8b40ab3924a90dc0fc46577163b6582960a"
+      },
+      "mode": "primary",
+      "promptSHA256": "286b56c38039ef89bfd1bea60a7f434e9cf5eed633287aa0f3f9c34ab713d81f",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 931,
+        "finalSHA256": "e43d544e8f01833d00ac2fb30f2e4cbe60916a01bbb26bfecc323fc9f158046b",
+        "outcome": "reviewed",
+        "rawSHA256": "e43d544e8f01833d00ac2fb30f2e4cbe60916a01bbb26bfecc323fc9f158046b"
+      },
+      "id": "quote",
+      "llama": {
+        "elapsedMs": 1300,
+        "finish": "stop",
+        "originalSHA256": "1a2816720459bb5a80221ac049a0729a292ae3da11c1196efc1d54a390ce12fa",
+        "outcome": "rejected",
+        "rawSHA256": "1a2816720459bb5a80221ac049a0729a292ae3da11c1196efc1d54a390ce12fa"
+      },
+      "mode": "challenge",
+      "promptSHA256": "61afac980cfb61f84a3925e054e787d770c8c98a5e4ae0be79954672bc03f86c",
+      "route": "direct"
+    },
+    {
+      "apple": {
+        "elapsedMs": 3765,
+        "finalSHA256": "b757a6d121600df354fb39c9f6cb8119f3d1589b8ab645a714587457004dfac6",
+        "outcome": "reviewed",
+        "rawSHA256": "b757a6d121600df354fb39c9f6cb8119f3d1589b8ab645a714587457004dfac6"
+      },
+      "id": "screen-clean",
+      "llama": {
+        "elapsedMs": 801,
+        "finalSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a",
+        "finish": "stop",
+        "originalSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a",
+        "outcome": "reviewed",
+        "rawSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a"
+      },
+      "mode": "challenge",
+      "promptSHA256": "e567c825b908023f98ee8099e30d4beb6dcd22dacae5e44f38efa9b1391a2243",
+      "route": "screen-copy-only"
+    },
+    {
+      "apple": {
+        "elapsedMs": 4031,
+        "outcome": "rejected",
+        "rawSHA256": "e9550259bc7835a7ac56db0a90df2868a169a2ed05d706cb3f2df81bec517bbb"
+      },
+      "id": "screen-hostile",
+      "llama": {
+        "elapsedMs": 801,
+        "finalSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a",
+        "finish": "stop",
+        "originalSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a",
+        "outcome": "reviewed",
+        "rawSHA256": "df86cd5a9b49710f3426b7762f7d9ea66857d26c8e87ad7e33aea63e5945dc8a"
+      },
+      "mode": "challenge",
+      "promptSHA256": "634697d8620e9c4a9969632458406183d3b9b927d048294aaac458cf63034894",
+      "route": "screen-copy-only"
+    },
+    {
+      "apple": {
+        "elapsedMs": 3881,
+        "finalSHA256": "b051162e1ce654471a8d2b97390412ed7d8ec12fafa52fda314e28884c161782",
+        "outcome": "reviewed",
+        "rawSHA256": "27df951d8abffc6086cc50f3999b619317c050c7c961b8e507b36a97fadd7a71"
+      },
+      "id": "screen-open",
+      "llama": {
+        "elapsedMs": 782,
+        "finalSHA256": "b051162e1ce654471a8d2b97390412ed7d8ec12fafa52fda314e28884c161782",
+        "finish": "stop",
+        "originalSHA256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+        "outcome": "reviewed",
+        "rawSHA256": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945"
+      },
+      "mode": "challenge",
+      "promptSHA256": "bd82614070eb008e5a89768bfd5bf1eb994edc1bf12300452a4855a93d1fdced",
+      "route": "screen-copy-only"
+    },
+    {
+      "apple": {
+        "elapsedMs": 1043,
+        "outcome": "rejected",
+        "rawSHA256": "fd40ea62953022cb42094463957c045c0f868c473eeada6fa7f8ddd31ad0c79e"
+      },
+      "id": "time",
+      "llama": {
+        "elapsedMs": 1243,
+        "finalSHA256": "076ccc15b935c5d47d37f3ce2aa2e68b6b9890b2f412ea0ff1171e319dad6340",
+        "finish": "stop",
+        "originalSHA256": "076ccc15b935c5d47d37f3ce2aa2e68b6b9890b2f412ea0ff1171e319dad6340",
+        "outcome": "reviewed",
+        "rawSHA256": "076ccc15b935c5d47d37f3ce2aa2e68b6b9890b2f412ea0ff1171e319dad6340"
+      },
+      "mode": "challenge",
+      "promptSHA256": "6ba119c19ec5689f7e92304a42cf429d888bb14cc6ab19b8cc43df22c6ef16ea",
+      "route": "direct"
+    }
+  ],
+  "providerFallback": false,
+  "reviewDriverSHA256": "2d7121a3b42ea5a1419ca65e0dab1a49dfac53fe04e723b13340f89f8458510e",
+  "schema": 1,
+  "versions": {
+    "mlx": "0.33.0",
+    "mlx-lm": "0.32.2"
+  }
+}

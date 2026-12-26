@@ -157,6 +157,44 @@ private struct Study {
         fflush(stdout)
     }
 
+    /// Experimental model outputs never enter the app's provider routing.
+    /// Recompile each original task and reject any prompt or mode mismatch
+    /// before applying the same output normalization and review as the app.
+    func reviewOffline(_ cases: [Example], directory: URL) throws {
+        struct Response: Decodable {
+            let id, mode, text, promptSHA256, finish: String
+        }
+        let data = try Data(contentsOf: directory.appendingPathComponent("responses.json"))
+        guard data.count < 2_000_000 else { throw ProbeError.input }
+        let responses = try JSONDecoder().decode([Response].self, from: data)
+        guard responses.count == cases.count else { throw ProbeError.input }
+        var reviewed = [[String: String]]()
+        for item in cases {
+            let retry = item.retry == true
+            let plan = try compile(item, id: UUID(), retry: retry)
+            let mode = item.id == "list-empty" ? "missing-source-challenge" :
+                retry ? "correction-retry" : plan.input.preparedDraft != nil ? "challenge" : "primary"
+            let bytes = Data(plan.input.systemMessage.utf8) + Data([0]) + Data(plan.input.userMessage.utf8)
+            guard let row = responses.first(where: { $0.id == item.id && $0.mode == mode }),
+                  row.promptSHA256 == digest(bytes) else { throw ProbeError.binding }
+            var result = ["id": item.id, "mode": mode, "promptSHA256": row.promptSHA256]
+            do {
+                guard row.finish == "stop" else { throw ProbeError.output }
+                let normalized = try ScribeOutputPolicy.normalizedOutput(row.text)
+                result["raw"] = normalized
+                result["final"] = try plan.review(normalized)
+                result["outcome"] = "reviewed"
+            } catch ProbeError.unchanged {
+                result["outcome"] = "unchanged"
+            } catch {
+                result["outcome"] = row.finish == "stop" ? "rejected" : "incomplete"
+            }
+            reviewed.append(result)
+        }
+        try JSONSerialization.data(withJSONObject: reviewed, options: [.prettyPrinted, .sortedKeys])
+            .write(to: directory.appendingPathComponent("reviewed.json"), options: .withoutOverwriting)
+    }
+
     func run(_ cases: [Example], directory: URL) async throws {
         guard local.capabilities.contains(.semanticGeneration) else { throw ProbeError.unavailable }
         for item in cases {
@@ -189,7 +227,8 @@ private enum Probe {
     @MainActor
     static func main() async {
         do {
-            guard #available(macOS 26.0, *), CommandLine.arguments.count == 2 else { throw ProbeError.input }
+            let replay = Array(CommandLine.arguments.dropFirst(2)) == ["--review-offline"]
+            guard #available(macOS 26.0, *), CommandLine.arguments.count == 2 || replay else { throw ProbeError.input }
             let loaded = (0..<_dyld_image_count()).compactMap { i -> String? in
                 guard let c = _dyld_get_image_name(i) else { return nil }
                 let url = URL(fileURLWithPath: String(cString: c)).resolvingSymlinksInPath()
@@ -205,7 +244,11 @@ private enum Probe {
             let root = URL(fileURLWithPath: "/private/tmp", isDirectory: true).resolvingSymlinksInPath()
             guard dir.path.hasPrefix(root.path + "/"), dir.lastPathComponent.hasPrefix("compose-study."),
                   Set(cases.map(\.id)).count == 17, cases.count == 17 else { throw ProbeError.output }
-            try await Study().run(cases, directory: dir)
+            if replay {
+                try Study().reviewOffline(cases, directory: dir)
+            } else {
+                try await Study().run(cases, directory: dir)
+            }
         } catch {
             print("Study stopped", (error as? ProbeError).map(String.init(describing:)) ?? String(reflecting: type(of: error)))
             exit(1)

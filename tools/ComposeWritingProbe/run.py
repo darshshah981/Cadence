@@ -70,16 +70,9 @@ def summarize(folder, cases):
             for row in rows.values()]
 
 
-def run(derived, parent):
-    os.umask(0o077)
-    require(parent.is_dir() and Path("/private/tmp") in parent.parents, "Use a private temporary parent")
-    corpus = (HERE / "cases.json").read_bytes()
-    require(digest(corpus) == CORPUS, "Unrecognized synthetic corpus")
-    folder = Path(tempfile.mkdtemp(dir=parent, prefix="compose-study."))
-    print("Private run", folder.name, flush=True)
+def build_probe(derived, folder):
     product = derived / "Build/Products/Debug"
     lib = product / "Cadence Debug.app/Contents/MacOS/Cadence Debug.debug.dylib"
-    before = digest(lib.read_bytes())
     tool = folder / "trace"
     subprocess.run(["xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", "-I", product,
                     "-F", product / "PackageFrameworks", "-Xcc",
@@ -88,6 +81,18 @@ def run(derived, parent):
                     product / "PackageFrameworks", HERE / "Probe.swift", lib, "-o", tool], check=True)
     env = {"HOME": str(folder), "CFFIXED_USER_HOME": str(folder), "TMPDIR": str(folder) + "/",
            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    return tool, lib, env
+
+
+def run(derived, parent):
+    os.umask(0o077)
+    require(parent.is_dir() and Path("/private/tmp") in parent.parents, "Use a private temporary parent")
+    corpus = (HERE / "cases.json").read_bytes()
+    require(digest(corpus) == CORPUS, "Unrecognized synthetic corpus")
+    folder = Path(tempfile.mkdtemp(dir=parent, prefix="compose-study."))
+    print("Private run", folder.name, flush=True)
+    tool, lib, env = build_probe(derived, folder)
+    before = digest(lib.read_bytes())
     subprocess.run([tool, lib], cwd=folder, env=env, input=corpus, check=True, timeout=1200)
     require(before == digest(lib.read_bytes()), "The app changed mid-study")
     rows = summarize(folder, json.loads(corpus))
