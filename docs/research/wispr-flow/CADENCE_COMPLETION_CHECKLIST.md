@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**211 of 254 checked. 43 remain open.** Of the original 169, 126 now have direct evidence for the stated criterion.
+**213 of 254 checked. 41 remain open.** Of the original 169, 128 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 9 | 0 | **16** |
-| Evidence, review and release | 2 | 14 | 11 | **27** |
-| **Total** | 9 | 23 | 11 | **43** |
+| Evidence, review and release | 0 | 14 | 11 | **25** |
+| **Total** | 7 | 23 | 11 | **41** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -730,10 +730,10 @@ The repository requires these before declaring the corresponding public release 
 - [ ] <a name="task-157"></a>**[157 · Partially implemented](../../cadence-source-audit.md#item-157)** · product — Verify Slack Compose, Respond and Edit in Formal, Neutral and Casual styles, including formatting, fresh focus, copy, retry and discard.
 - [ ] <a name="task-158"></a>**[158 · Partially implemented](../../cadence-source-audit.md#item-158)** · product — Certify the signed Claude Desktop Code prompt using a stable non-content accessibility signature. Check the Precise profile only there. Without a reliable signature, default to Other apps and record the gate as failed.
 - [ ] <a name="task-159"></a>**[159 · Implemented but unverified](../../cadence-source-audit.md#item-159)** · product — Verify Claude Chat, Cowork, terminal, editor, diff, search, Settings and generic fields stay neutral. Check Terminal, iTerm, Warp, VS Code, JetBrains, Safari, Chrome and other browsers for false matches.
-- [ ] <a name="task-160"></a>**[160 · Implemented but unverified](../../cadence-source-audit.md#item-160)** · evidence — Verify the archived, exported and mounted app identities without modifying the bundle. Check the Developer ID signature, notarization, stapled ticket and Gatekeeper acceptance.
+- [x] <a name="task-160"></a>**[160 · Verified](../../cadence-verification.md#item-160)** · evidence — Verify the archived, exported and mounted app identities without modifying the bundle. Check the Developer ID signature, notarization, stapled ticket and Gatekeeper acceptance.
 - [ ] <a name="task-161"></a>**[161 · Not started](../../cadence-source-audit.md#item-161)** · evidence — Complete five workdays of real use with at least 40 tasks, including 20 Slack, 20 certified Claude Code and six Respond/Edit actions. Require at least 90% with at most a light edit and zero wrong writes, silent profile switches, lost actionable drafts or privacy incidents.
 - [x] <a name="task-162"></a>**[162 · Verified](../../cadence-verification.md#item-162)** · evidence — Retain only aggregate real-use outcomes. Run the recursive privacy scan before attaching evidence. Record PASS, FAIL or NOT RUN for every gate.
-- [ ] <a name="task-163"></a>**[163 · Implemented but unverified](../../cadence-source-audit.md#item-163)** · evidence — Generate the immutable evidence manifest with `scripts/collect_adaptive_scribe_evidence.sh`. Confirm source, app, image and evidence match. A tooling check alone cannot pass a release gate.
+- [x] <a name="task-163"></a>**[163 · Verified](../../cadence-verification.md#item-163)** · evidence — Generate the immutable evidence manifest with `scripts/collect_adaptive_scribe_evidence.sh`. Confirm source, app, image and evidence match. A tooling check alone cannot pass a release gate.
 - [x] Prepare [draft release notes](../../cadence-candidate-notes.md), minimum OS and permissions, install instructions, feature gates, known issues, rollback and support guidance. Candidate identity, checksum and actual release approval remain open.
 - [ ] <a name="task-164"></a>**[164 · Not started](../../cadence-source-audit.md#item-164)** · evidence — Obtain release-owner approval. If distribution is authorized, publish only the verified Release disk image and verify the downloaded artifact.
 

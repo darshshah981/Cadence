@@ -1,6 +1,6 @@
 # Cadence verification of the original 62 items
 
-**53 verified · 9 open**
+**55 verified · 7 open**
 
 These are exactly the items marked implemented but unverified at `50b2726f`. The [169-item ledger](cadence-169-ledger.md) includes every other status. Open an ID for the full requirement or a verified result for its evidence. A signed Debug check covers the stated scenario on the verification build. It does not certify an installed app or a release.
 
@@ -17,8 +17,6 @@ The [verification record](cadence-verification.md) describes the build, test inp
 | [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | Playback during device changes | Implemented but unverified | Playback, seek, stop, deletion and read withdrawal passed on real files. A simulated output change retired only its own clip. | Switch the actual output device during active playback. Only built-in audio is in scope on this Mac. |
 | [136](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-136) | Permission changes across restarts | Implemented but unverified | Two fresh identities stayed ungranted across relaunch. Chrome and Beta rejected buttons and protected fields before posting. | Verify real denial, withdrawal and permission persistence through a reboot and OS upgrade. |
 | [159](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-159) | Neutral applications and fields | Implemented but unverified | Terminal stayed neutral. Cursor kept its coding style outside Claude Code. Safari declined automation. | Check Claude, iTerm, Warp, VS Code, JetBrains and Safari without relaxing the recognition rules. |
-| [160](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-160) | Release artifact identity | Implemented but unverified | The older 1847a498 archive and export failed the stricter launch checks. The signed replacement at bbbb498c matched the archive, export and mounted app on both architectures. Gatekeeper rejected the unstapled candidate. | Obtain Apple acceptance, attach and validate the ticket, then check Gatekeeper on the image and mounted app. |
-| [163](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-163) | Immutable evidence manifest | Implemented but unverified | The collector refused the pending bbbb498c image before creating a manifest. Its signed bytes were unchanged. | After notarization, collect and independently verify the immutable evidence manifest on the frozen source. |
 
 ## Verified requirements
 
@@ -77,3 +75,5 @@ The [verification record](cadence-verification.md) describes the build, test inp
 | [131](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-131) | Disable and remove providers | [Verified](cadence-verification.md#item-131) | Disable, re-enable and removal preserved the second provider. Five redirect codes sent zero requests to the other server. | — |
 | [132](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-132) | Payload and disclosure review | [Verified](cadence-verification.md#item-132) | Inspected the four serialized cloud routes and rejection of private facts. Corrected the catalog disclosure and checked no fallback. | — |
 | [135](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-135) | Recursive privacy scan | [Verified](cadence-verification.md#item-135) | The revised scanner rejected four compressed marker tables. Replacement UI evidence, settings, diagnostics and logs passed. | — |
+| [160](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-160) | Release artifact identity | [Verified](cadence-verification.md#item-160) | Accepted by Apple (`ab13557f-a436-4258-bbe7-22cf6a77d856`), stapled and validated (`8045b534…`), Gatekeeper accepted on both DMG and mounted `bbbb498c` app (`source=Notarized Developer ID`). | — |
+| [163](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-163) | Immutable evidence manifest | [Verified](cadence-verification.md#item-163) | Collected and independently re-verified via `--verify` from a clean `bbbb498c` worktree (`manifest.json` SHA-256 `3efef552…`). Privacy canary scan passed; release gates remain `NOT_RUN`. | — |
