@@ -173,6 +173,35 @@ struct TextInsertionCapabilityTests {
     }
 
     @MainActor @Test
+    func largerEventsRequireTheirDestinationAndStopAtTheFirstRejectedCheckpoint() async throws {
+        let poster = RecordingTextEventPoster()
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })
+        let app = ApplicationProcessIdentity(processIdentifier: 42, bundleIdentifier: "com.apple.TextEdit",
+            bundleURL: URL(fileURLWithPath: "/System/Applications/TextEdit.app"), incarnation: UUID(), launchDate: Date())
+        func capture(_ source: ApplicationTargetCapture.Source) -> ApplicationTargetCapture {
+            .init(process: app, identityRevision: 1, captureRevision: 2, source: source)
+        }
+        let prefix = String(repeating: "x", count: 60) + "🌿  "
+        let suffix = "e\u{301} and a second line\r\n東京"
+        let text = prefix + suffix
+        await #expect(throws: ApplicationTargetAuthorityError.targetChanged) {
+            try await service.insert(text, mode: .pinnedTextEdit) { _ in }
+        }
+        await #expect(throws: ApplicationTargetAuthorityError.targetChanged) {
+            try await service.insert(text, into: capture(.scribeAccessibility), mode: .pinnedTextEdit) { _ in }
+        }
+        #expect(poster.fragments.isEmpty)
+        await #expect(throws: GuardedTextInsertionError.stoppedBetweenBatches(postedUTF16: 64)) {
+            try await service.insert(text, into: capture(.dictation), mode: .pinnedTextEdit) { count in
+                #expect(count == 64)
+                throw CadenceError.selectionMoved
+            }
+        }
+        #expect(poster.fragments == [prefix])
+        #expect(DictationUnsentText(text: text, postedUTF16: 64)?.remainder.utf8.elementsEqual(suffix.utf8) == true)
+    }
+
+    @MainActor @Test
     func boundedTextEventsRetainWhitespaceAndGraphemesWithExactProgress() async throws {
         let poster = RecordingTextEventPoster()
         let service = TextInsertionService(isAccessibilityTrusted: { true }, unicodePosterFactory: { poster })

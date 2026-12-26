@@ -113,7 +113,9 @@ A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary 
 
 ## Checking dictation delivery
 
-Cadence checks the original field and cursor when an editor shares its selection range. After a line break or up to 16 Unicode scalars, it waits briefly for the cursor to reach the expected position. If progress stalls or the cursor moves outside that batch, Cadence stops typing. It cannot recall keystrokes already sent. This check reads the selection’s location and length. It does not read the editor’s words.
+Cadence checks the original field and cursor when an editor shares its selection range. In the Mac’s built-in TextEdit document area, ordinary dictation at an empty, confirmed cursor can send up to 64 UTF-16 units in a single keyboard event. Some characters, including emoji, take multiple units. The larger event is addressed to the verified instance of TextEdit. Selected text, commands that press Return and Compose keep their previous limits.
+
+After each event of grouped text, or up to 16 individual Unicode scalars in a custom editor, Cadence checks the cursor when available. A line break also ends a group. If progress stalls or the cursor moves outside that group, Cadence stops typing. It cannot recall keystrokes already sent. This check reads the selection’s location and length. It does not read the editor’s words.
 
 | What you see | What Cadence observed | What to do |
 | --- | --- | --- |

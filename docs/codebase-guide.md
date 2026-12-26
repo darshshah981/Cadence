@@ -303,6 +303,14 @@ treats the role as unknown rather than definitely non-editable. It does not read
 the field's text, bypass target verification, or grant confirmed editability.
 Ordinary buttons without that hint remain copy-only. Secure fields are rejected before automatic clipboard fallback. A superseded foreground sample cannot authorize another app. Without a cursor, the final ownership check still leaves delivery unverified.
 
+For ordinary dictation into the system TextEdit text area, the coordinator
+can select a 64-unit UTF-16 event after verifying an unchanged empty caret.
+Each half of a larger event is checked against the input before dispatch.
+Each event goes to the captured process and every continuation still needs
+cursor, field, role and process checks. A changed field or an unanswered
+check stops the write. The larger limit excludes selection replacement,
+spoken Return commands, Compose, search controls and unpinned destinations.
+
 Compose insertion rechecks the exact captured field after restoring focus.
 Each capture permits at most one posting attempt. An overlapping or repeated
 Insert is refused, including after a partial event failure; a failed check

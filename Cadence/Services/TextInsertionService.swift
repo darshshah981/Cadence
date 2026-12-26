@@ -5,6 +5,7 @@ import Foundation
 enum UnicodeDeliveryMode: Equatable, Sendable {
     case individualScalars
     case boundedText
+    case pinnedTextEdit
 }
 
 protocol TextInsertionServing: AnyObject {
@@ -171,6 +172,7 @@ enum DictationTargetCapabilityReason: String, Equatable, Sendable {
     case fieldVerificationFailed
     case roleUnavailable
     case selectedTextSettable
+    case nativeTextArea
     case standardTextRole
     case editableAncestor
     case webTextCursorHint
@@ -199,6 +201,7 @@ enum DictationTargetCapabilityAssessment: Equatable, Sendable {
     // An unknown custom editor can retain its guarded backup route. Loss
     // of a previously known editing capability cannot silently enter it.
     func permitsContinuation(from initial: Self) -> Bool {
+        if initial == .editable(.nativeTextArea) { return self == initial }
         guard reason != .accessibilityUnavailable, reason != .fieldVerificationFailed, !isDefinitelyNotEditable else { return false }
         if case .unknown = self { return self == initial }
         return initial.unicodeDeliveryMode != .boundedText || unicodeDeliveryMode == .boundedText
@@ -208,9 +211,15 @@ enum DictationTargetCapabilityAssessment: Equatable, Sendable {
     // A cursor hint or editable ancestor does not establish text input support.
     var unicodeDeliveryMode: UnicodeDeliveryMode {
         switch self {
-        case .editable(.standardTextRole), .editable(.selectedTextSettable): return .boundedText
+        case .editable(.standardTextRole), .editable(.selectedTextSettable), .editable(.nativeTextArea): return .boundedText
         default: return .individualScalars
         }
+    }
+
+    func dictationMode(for capture: ApplicationTargetCapture, selection: NSRange?) -> UnicodeDeliveryMode {
+        guard self == .editable(.nativeTextArea), selection?.length == 0,
+              VerifiedTextDestination.isSystemTextEditDictation(capture) else { return unicodeDeliveryMode }
+        return .pinnedTextEdit
     }
 
     var needsClipboardBackup: Bool {
@@ -453,6 +462,11 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
         guard !observed.secure else { return .notEditable(.secureTextRole) }
         let focusedElement = observed.field
         let role = observed.role
+        // A find box, title field or custom control in the same process is
+        // not the document editor. Never promote it based on the bundle alone.
+        if role == kAXTextAreaRole as String, VerifiedTextDestination.isSystemTextEditDictation(capture) {
+            return .editable(.nativeTextArea)
+        }
         return DictationTargetCapabilityPolicy.assess(
             FocusedTextElementCapability(
                 role: role,
@@ -554,6 +568,17 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
             keyDown.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress!)
             keyUp.keyboardSetUnicodeString(stringLength: buffer.count, unicodeString: buffer.baseAddress!)
         }
+        // Check the encoding before either half of a larger pair escapes.
+        // An editor's final caret alone cannot establish byte fidelity.
+        if units.count > 16 {
+            var retrieved = [UniChar](repeating: 0, count: units.count)
+            for event in [keyDown, keyUp] {
+                var length = 0
+                event.keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &length,
+                                               unicodeString: &retrieved)
+                guard length == units.count, retrieved == units else { throw CadenceError.eventSourceUnavailable }
+            }
+        }
         return [keyDown, keyUp]
     }
 
@@ -580,7 +605,15 @@ struct SystemUnicodeScalarEventPoster: UnicodeTextEventPosting {
 struct VerifiedTextDestination {
     let process: ApplicationProcessIdentity
 
+    static func isSystemTextEditDictation(_ capture: ApplicationTargetCapture) -> Bool {
+        let process = capture.process
+        return capture.source == .dictation && process.launchDate != nil && process.processIdentifier > 0
+            && process.bundleIdentifier == ComposeTextEditApplicationIdentity.bundleIdentifier
+            && process.bundleURL == ComposeTextEditApplicationIdentity.bundleURL
+    }
+
     static func supports(_ bundle: String, mode: UnicodeDeliveryMode) -> Bool {
+        if mode == .pinnedTextEdit { return bundle == ComposeTextEditApplicationIdentity.bundleIdentifier }
         guard mode == .boundedText else { return false }
         switch bundle {
         case "com.apple.TextEdit", "com.google.Chrome", "com.google.Chrome.beta": return true
@@ -659,6 +692,8 @@ final class TextInsertionService: TextInsertionServing {
     @MainActor
     func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
                 checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        guard mode != .pinnedTextEdit || VerifiedTextDestination.isSystemTextEditDictation(capture)
+        else { throw ApplicationTargetAuthorityError.targetChanged }
         let process = capture.process
         let destination = VerifiedTextDestination.supports(process.bundleIdentifier, mode: mode)
             ? VerifiedTextDestination(process: process) : nil
@@ -670,13 +705,17 @@ final class TextInsertionService: TextInsertionServing {
                          checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
         try Task.checkCancellation()
         guard isAccessibilityTrusted() else { throw CadenceError.accessibilityPermissionMissing }
+        guard mode != .pinnedTextEdit || destination != nil else { throw ApplicationTargetAuthorityError.targetChanged }
         let poster = try unicodePosterFactory(destination)
-        let textPoster = mode == .boundedText ? poster as? any UnicodeTextEventPosting : nil
+        let textPoster = mode == .individualScalars ? nil : poster as? any UnicodeTextEventPosting
         var postedUTF16Count = 0
         var checkpoint: Int?
         var pending = ""
         var batchCount = 0
-        let batchLimit = 16
+        // On a growing TextEdit line the editor wait accumulates per event.
+        // Only an empty, pinned dictation caret in the system app qualifies for
+        // larger events. Check the cursor and owner after every fragment.
+        let batchLimit = mode == .pinnedTextEdit && textPoster != nil ? 64 : 16
         var previousWasLineBreak = false
 
         func flushText() throws {

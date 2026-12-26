@@ -430,6 +430,61 @@ struct DictationCoordinatorTests {
         #expect(observations.count == 1)
     }
 
+    @Test(arguments: ["pinned", "moved", "noRange", "selection", "otherPath", "otherApp", "noLaunch", "compose", "searchBox"])
+    func onlyAPinnedTextEditCaretCanReceiveLargerDictationEvents(_ scenario: String) async throws {
+        let trusted = ComposeTextEditApplicationIdentity.self
+        let target = ApplicationTargetCapture(process: .init(
+            processIdentifier: 88,
+            bundleIdentifier: scenario == "otherApp" ? "com.google.Chrome" : trusted.bundleIdentifier,
+            bundleURL: scenario == "otherPath" ? URL(fileURLWithPath: "/Applications/Other.app") : trusted.bundleURL,
+            incarnation: UUID(), launchDate: scenario == "noLaunch" ? nil : Date()
+        ), identityRevision: 1, captureRevision: 1, source: scenario == "compose" ? .scribeAccessibility : .dictation)
+        // The joined emoji would straddle a fixed-width split. Count both
+        // the down/up pair and actual UTF-16 progress through the coordinator.
+        let prefix = String(repeating: "a", count: 62)
+        let words = prefix + "👩🏽‍💻 cafe\u{301}  東京 and one more word"
+        var field: DictationTargetCapabilityFake?
+        var downs: [String] = []
+        var ups: [String] = []
+        let service = TextInsertionService(isAccessibilityTrusted: { true }, postEvent: { event in
+            MainActor.assumeIsolated {
+                var count = 0
+                var units = [UniChar](repeating: 0, count: 128)
+                event.keyboardGetUnicodeString(maxStringLength: units.count, actualStringLength: &count, unicodeString: &units)
+                let value = String(decoding: units.prefix(count), as: UTF16.self)
+                if event.type == .keyDown { downs.append(value) } else { ups.append(value) }
+                if scenario != "noRange" {
+                    field?.selection = NSRange(location: 3 + downs.joined().utf16.count, length: 0)
+                }
+                if scenario == "moved" { field?.fieldID = UUID() }
+            }
+        })
+        let fixture = DictationCoordinatorFixture(
+            target: target, transcript: words,
+            targetAssessment: .editable(scenario == "searchBox" ? .selectedTextSettable : .nativeTextArea),
+            insertionOverride: service
+        )
+        field = fixture.targetCapability
+        if scenario != "noRange" { field?.selection = NSRange(location: 3, length: scenario == "selection" ? 1 : 0) }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(!downs.isEmpty && downs == ups)
+        if scenario == "pinned" || scenario == "moved" {
+            #expect(downs.first?.utf16.count == prefix.utf16.count)
+            #expect(downs.allSatisfy { $0.utf16.count <= 64 })
+        } else {
+            #expect(downs.allSatisfy { $0.utf16.count <= 16 })
+        }
+        if scenario == "moved" {
+            #expect(downs.count == 1)
+            #expect(fixture.feedback.completionCount == 0)
+        } else {
+            #expect(downs.joined().contains("👩🏽‍💻"))
+            #expect(fixture.feedback.completionCount == 1)
+        }
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
     @Test
     func staleCursorReplyCannotReleaseTheNextBatch() async {
         let prefix = String(repeating: "a", count: 16)

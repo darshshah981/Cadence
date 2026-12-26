@@ -927,7 +927,10 @@ final class DictationCoordinator {
                         // From this point even a thrown error may follow a partial write.
                         failureNotice = .checkEditor
                         try await textInsertionService.insert(
-                            insertionText, into: capture, mode: targetAssessment.unicodeDeliveryMode
+                            insertionText, into: capture,
+                            mode: targetAssessment.dictationMode(
+                                for: capture, selection: commandInterpretation.shouldPressReturn ? nil : selectionPin?.original
+                            )
                         ) { [self] posted in
                             // Keep the offset only when this check itself throws.
                             // A later poster failure has an unknown boundary.
