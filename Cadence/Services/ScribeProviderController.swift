@@ -290,11 +290,11 @@ final class ScribeProviderController {
         case .openAIDirect, .openRouter:
             return false
         case .deepSeek:
-            guard let entry = ScribeProviderCatalog.releaseOne.deepSeekEntries.first else { return false }
-            return configuration.catalogID == entry.catalogID
-                && configuration.modelID == entry.modelID
-                && configuration.requestURL == entry.endpoint
-                && configuration.normalizedOrigin == "https://api.deepseek.com"
+            return configuration.normalizedOrigin == "https://api.deepseek.com"
+                && ScribeProviderCatalog.matchesBundledDeepSeek(
+                    modelID: configuration.modelID, catalogID: configuration.catalogID,
+                    requestURL: configuration.requestURL
+                )
         case .advanced:
             guard let endpoint = try? AdvancedScribeEndpoint(configuration.baseURL.absoluteString),
                   let model = try? ScribeModelIdentifier(configuration.modelID) else {
@@ -320,6 +320,7 @@ struct ScribeSavedProvider: Identifiable, Equatable {
     let recipient: String
     let isActive: Bool
     let isEnabled: Bool
+    let requiresProviderReview: Bool
 }
 
 @MainActor
@@ -354,7 +355,8 @@ final class ScribeProviderV2Controller {
         return library.configurations.map {
             ScribeSavedProvider(id: $0.id, revision: library.revision, kind: $0.kind,
                                 model: $0.selectedModelID, recipient: $0.normalizedOrigin,
-                                isActive: $0.id == library.activeConfigurationID, isEnabled: $0.isEnabled)
+                                isActive: $0.id == library.activeConfigurationID, isEnabled: $0.isEnabled,
+                                requiresProviderReview: $0.requiresProviderReview)
         }.sorted { $0.kind.displayName < $1.kind.displayName }
     }
 
@@ -397,9 +399,8 @@ final class ScribeProviderV2Controller {
                 return .temporarilyUnavailable(.legacyLocal)
             }
             if configuration.kind != .legacyLocal {
-                guard let receipt = configuration.consentReceipt,
-                      receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
-                      receipt.materiallyMatches(configuration),
+                guard !configuration.requiresProviderReview,
+                      let receipt = configuration.consentReceipt,
                       await consentAuthority.verify(receipt) else {
                     return .needsAttention(configuration.kind)
                 }
@@ -478,9 +479,8 @@ final class ScribeProviderV2Controller {
         // immediately-invoked shortcut cannot race startup and misclassify a
         // valid saved provider as needing repair.
         await consentAuthority.bootstrap(from: library)
-        guard let receipt = configuration.consentReceipt,
-              receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
-              receipt.materiallyMatches(configuration),
+        guard !configuration.requiresProviderReview,
+              let receipt = configuration.consentReceipt,
               await consentAuthority.verify(receipt) else {
             throw failure(.configurationInvalid, .reconnect)
         }
@@ -561,9 +561,9 @@ final class ScribeProviderV2Controller {
             return identity.consentReceiptID == nil
                 && legacyLocalProvider?.capabilities.contains(.semanticGeneration) == true
         }
-        guard let receipt = configuration.consentReceipt,
+        guard !configuration.requiresProviderReview,
+              let receipt = configuration.consentReceipt,
               receipt.id == identity.consentReceiptID,
-              receipt.materiallyMatches(configuration),
               await consentAuthority.verify(receipt) else { return false }
         guard (try? await vault.load(configuration.storedCredentialReference)) != nil else { return false }
         return !Task.isCancelled && libraryStore.load() == .valid(library)

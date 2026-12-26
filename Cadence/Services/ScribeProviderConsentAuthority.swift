@@ -49,9 +49,8 @@ actor ScribeProviderConsentAuthority {
         committed.removeAll(keepingCapacity: false)
         for configuration in library.configurations where
             ScribeProviderLibraryConfigurationValidator.isValid(configuration) {
-            guard let receipt = configuration.consentReceipt,
-                  receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
-                  receipt.materiallyMatches(configuration) else { continue }
+            guard !configuration.requiresProviderReview,
+                  let receipt = configuration.consentReceipt else { continue }
             committed[receipt.id] = receipt
         }
     }

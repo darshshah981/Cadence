@@ -43,10 +43,10 @@ struct ScribeProviderConfigurationTests {
     func providerCatalogPinsOneDeepSeekProfile() throws {
         let entry = try #require(ScribeProviderCatalog.releaseOne.deepSeekEntries.only)
 
-        #expect(entry.catalogID == "deepseek.v4-flash.non-thinking.v1")
-        #expect(entry.modelID == "deepseek-v4-flash")
+        #expect(entry.catalogID == "deepseek.flash.non-thinking.v2")
+        #expect(entry.modelID == "deepseek-flash")
         #expect(entry.endpoint.absoluteString == "https://api.deepseek.com/chat/completions")
-        #expect(entry.acceptedResponseModelIDs == ["deepseek-v4-flash"])
+        #expect(entry.acceptedResponseModelIDs == ["deepseek-flash"])
         #expect(entry.thinkingDisabled)
     }
 
@@ -376,7 +376,7 @@ struct ScribeProviderControllerTests {
 
     private static func deepSeekResponse(_ content: String) -> ScribeHTTPResponse {
         response(status: 200, body: try! JSONSerialization.data(withJSONObject: [
-            "model": "deepseek-v4-flash",
+            "model": "deepseek-flash",
             "choices": [[
                 "index": 0,
                 "finish_reason": "stop",

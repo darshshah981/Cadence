@@ -404,16 +404,23 @@ struct DeepSeekScribeCatalogEntry: Equatable, Sendable {
 struct ScribeProviderCatalog: Equatable, Sendable {
     let deepSeekEntries: [DeepSeekScribeCatalogEntry]
 
+    // The DeepSeek client always instantiates the single bundled profile. Match that
+    // exact entry before using a saved key, even if a retired alias still resolves.
+    static func matchesBundledDeepSeek(modelID: String, catalogID: String?, requestURL: URL) -> Bool {
+        guard let entry = releaseOne.deepSeekEntries.first else { return false }
+        return modelID == entry.modelID && catalogID == entry.catalogID && requestURL == entry.endpoint
+    }
+
     static let releaseOne = ScribeProviderCatalog(deepSeekEntries: [
         DeepSeekScribeCatalogEntry(
-            displayName: "DeepSeek V4 Flash",
-            catalogID: "deepseek.v4-flash.non-thinking.v1",
-            modelID: "deepseek-v4-flash",
+            displayName: "DeepSeek Flash",
+            catalogID: "deepseek.flash.non-thinking.v2",
+            modelID: "deepseek-flash",
             endpoint: URL(string: "https://api.deepseek.com/chat/completions")!,
-            acceptedResponseModelIDs: ["deepseek-v4-flash"],
+            acceptedResponseModelIDs: ["deepseek-flash"],
             thinkingDisabled: true,
             introducedCadenceVersion: "1",
-            documentationReviewedOn: "2026-07-10"
+            documentationReviewedOn: "2026-12-26"
         )
     ])
 }
@@ -661,6 +668,19 @@ extension ScribeProviderLibraryConfiguration {
             acceptedAt: date, lastValidatedAt: date,
             credentialReference: .init(rawValue: "on-device-no-credential"),
             isEnabled: true
+        )
+    }
+}
+
+extension ScribeProviderLibraryConfiguration {
+    /// Old configurations remain decodable so users can inspect, replace or remove them.
+    var requiresProviderReview: Bool {
+        guard kind != .legacyLocal else { return false }
+        guard let consentReceipt,
+              consentReceipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
+              consentReceipt.materiallyMatches(self) else { return true }
+        return kind == .deepSeek && !ScribeProviderCatalog.matchesBundledDeepSeek(
+            modelID: selectedModelID, catalogID: catalogID, requestURL: requestURL
         )
     }
 }

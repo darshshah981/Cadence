@@ -39,7 +39,7 @@ struct ScribeProviderTests {
             )
         )
         let cases: [(ScribeEgressDestination, String, String, Set<String>, ScribeHTTPResponse, String)] = [
-            (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-v4-flash",
+            (.deepSeek, "https://api.deepseek.com/chat/completions", "deepseek-flash",
              ["model", "messages", "max_tokens", "temperature", "thinking", "stream"],
              Self.deepSeekResponse(content: "Draft"), ScribeProviderDisclosure.deepSeek),
             (advanced, "https://provider.example/openai/v1/chat/completions", "custom-model",
@@ -155,7 +155,7 @@ struct ScribeProviderTests {
         #expect(sent.count == 2)
 
         let production = try Self.json(sent[0].httpBody)
-        #expect(production["model"] as? String == "deepseek-v4-flash")
+        #expect(production["model"] as? String == "deepseek-flash")
         #expect(production["stream"] as? Bool == false)
         #expect(production["max_tokens"] as? Int == 1_024)
         #expect(production["temperature"] as? Double == 0.3)
@@ -334,8 +334,9 @@ struct ScribeProviderTests {
             Self.deepSeekResponse(content: "Draft", finishReason: "length").data,
             Self.deepSeekResponse(content: "Draft", reasoning: "hidden").data,
             Self.deepSeekResponse(content: "Draft", model: "unexpected-model").data,
+            Self.deepSeekResponse(content: "Draft", model: "deepseek-v4-flash").data,
             Self.response(status: 200, json: [
-                "model": "deepseek-v4-flash",
+                "model": "deepseek-flash",
                 "choices": [
                     Self.choice(content: "One"),
                     Self.choice(content: "Two")
@@ -424,7 +425,7 @@ struct ScribeProviderTests {
         content: String,
         finishReason: String = "stop",
         reasoning: String? = nil,
-        model: String = "deepseek-v4-flash"
+        model: String = "deepseek-flash"
     ) -> ScribeHTTPResponse {
         var message: [String: Any] = [
             "role": "assistant",

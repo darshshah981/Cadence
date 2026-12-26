@@ -58,7 +58,7 @@ private final class LocalProtocol: URLProtocol, @unchecked Sendable {
         let response = HTTPURLResponse(url: url, statusCode: status, httpVersion: "HTTP/1.1",
                                        headerFields: ["Content-Type": "application/json"])!
         let body = scenario == .success
-            ? #"{"model":"deepseek-v4-flash","choices":[{"index":0,"finish_reason":"stop","message":{"content":"OK"}}]}"#
+            ? #"{"model":"deepseek-flash","choices":[{"index":0,"finish_reason":"stop","message":{"content":"OK"}}]}"#
             : "{}"
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         client?.urlProtocol(self, didLoad: Data(body.utf8))
@@ -84,7 +84,7 @@ private actor LocalWire: ScribeHTTPTransporting {
         guard sends == 0, request.httpMethod == "POST",
               request.url == ScribeProviderCatalog.releaseOne.deepSeekEntries.first?.endpoint,
               let data = request.httpBody, let body = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              body["model"] as? String == "deepseek-v4-flash", body["stream"] as? Bool == false,
+              body["model"] as? String == "deepseek-flash", body["stream"] as? Bool == false,
               body["max_tokens"] as? Int == 8,
               body["messages"] as? [[String: String]] == [
                 ["role": "system", "content": "Return only OK."],

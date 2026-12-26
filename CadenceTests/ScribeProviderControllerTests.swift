@@ -219,6 +219,69 @@ struct ScribeProviderControllerV2Tests {
     }
 
     @Test
+    func retiredOrMismatchedDeepSeekProfilesRemainRemovableWithoutReadingTheKey() async throws {
+        for (model, catalog) in [
+            ("deepseek-v4-flash", "deepseek.v4-flash.non-thinking.v1"),
+            ("deepseek-chat", "deepseek.flash.non-thinking.v2"),
+            ("deepseek-flash", "deepseek.v4-flash.non-thinking.v1")
+        ] {
+            let library = U5LibraryStore()
+            let vault = U5Vault()
+            let authority = ScribeProviderConsentAuthority()
+            let reference = ScribeStoredCredentialReference(
+                domain: .candidate, opaqueReference: .init(rawValue: "retained")
+            )
+            let receipt = Self.receipt(for: .deepSeek)
+            let configuration = try U5Fixtures.configuration(
+                kind: .deepSeek, model: model, receipt: receipt, reference: reference, catalogID: catalog
+            )
+            // Stored values must still decode, including when another provider is active.
+            #expect(ScribeProviderLibraryConfigurationValidator.isValid(configuration))
+            let original = ScribeProviderLibrary(
+                revision: 9, configurations: [configuration], activeConfigurationID: configuration.id
+            )
+            library.result = .valid(original)
+            await vault.insert(reference)
+            await authority.bootstrap(from: original)
+            let controller = ScribeProviderV2Controller(
+                libraryStore: library, vault: vault, consentAuthority: authority,
+                reconciler: ScribeCredentialReconciler(
+                    libraryStore: library, legacyStore: U5LegacyStore(),
+                    ledgerStore: U5LedgerStore(), vault: vault
+                )
+            )
+            await controller.reloadReadiness()
+            #expect(controller.readiness == .needsAttention(.deepSeek))
+            await #expect(throws: ScribeProviderFailure.self) { try await controller.actionForNewRequest() }
+            let identity = ScribeProviderActionIdentity(
+                configurationID: configuration.id, libraryRevision: original.revision,
+                consentReceiptID: receipt.id, selectedModelID: model, credentialReference: reference
+            )
+            #expect(!(await controller.authorizeDispatch(identity)))
+            await #expect(throws: ScribeProviderFailure.self) {
+                try await controller.setEnabled(
+                    configurationID: configuration.id, enabled: true, activeAction: nil,
+                    confirmed: true, cancelActiveAction: {}
+                )
+            }
+            #expect(await vault.loadCount == 0)
+            #expect(library.load() == .valid(original))
+            #expect(controller.savedProviders.first?.model == model)
+            #expect(controller.savedProviders.first?.requiresProviderReview == true)
+            _ = try await controller.setEnabled(
+                configurationID: configuration.id, enabled: false, activeAction: nil,
+                confirmed: true, cancelActiveAction: {}
+            )
+            #expect(controller.savedProviders.first?.isEnabled == false)
+            _ = try await controller.remove(
+                configurationID: configuration.id, activeAction: nil,
+                confirmed: true, cancelActiveAction: {}
+            )
+            #expect(controller.savedProviders.isEmpty)
+        }
+    }
+
+    @Test
     func savedValidProviderIsUsableBeforeStartupReconciliationFinishes() async throws {
         let library = U5LibraryStore()
         let vault = U5Vault()
@@ -230,7 +293,7 @@ struct ScribeProviderControllerV2Tests {
         let receipt = Self.receipt(for: .deepSeek)
         let configuration = try U5Fixtures.configuration(
             kind: .deepSeek,
-            model: "deepseek-chat",
+            model: "deepseek-flash",
             receipt: receipt,
             reference: reference
         )
@@ -255,6 +318,8 @@ struct ScribeProviderControllerV2Tests {
         let action = try await controller.actionForNewRequest()
 
         #expect(action.destination == .deepSeek)
+        #expect(action.selectedModelID == "deepseek-flash")
+        #expect(controller.savedProviders.first?.requiresProviderReview == false)
         #expect(action.configurationID == configuration.id)
     }
 
@@ -529,7 +594,7 @@ struct ScribeProviderControllerV2Tests {
             let reference = ScribeStoredCredentialReference(
                 domain: .candidate, opaqueReference: .init(rawValue: "\(kind.rawValue)-key")
             )
-            let model = kind == .deepSeek ? "deepseek-v4-flash" : "model"
+            let model = kind == .deepSeek ? "deepseek-flash" : "model"
             let configuration = try U5Fixtures.configuration(
                 kind: kind, model: model, receipt: receipt, reference: reference
             )

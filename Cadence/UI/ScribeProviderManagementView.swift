@@ -34,8 +34,13 @@ struct ScribeProviderManagementView: View {
                         .fixedSize(horizontal: false, vertical: true)
                     HStack {
                         if allowsSetup {
-                            Button("Use provider") { pendingActivation = choice }
-                                .accessibilityLabel("Use \(choice.kind.displayName) for new drafts")
+                            if choice.requiresProviderReview {
+                                Button("Review and reconnect") { appModel.presentScribeProviderSetup() }
+                                    .accessibilityLabel("Review and reconnect \(choice.kind.displayName)")
+                            } else {
+                                Button("Use provider") { pendingActivation = choice }
+                                    .accessibilityLabel("Use \(choice.kind.displayName) for new drafts")
+                            }
                         }
                         Spacer()
                         Button("Remove", role: .destructive) { pendingRemoval = choice }
@@ -112,7 +117,9 @@ struct ScribeProviderManagementView: View {
 
         SettingsToggleRow(
             title: "Use \(kind.displayName)",
-            description: "Use this provider for new Compose drafts.",
+            description: active.requiresProviderReview
+                ? "Review and reconnect this provider before sending a new draft. Your saved settings are still here."
+                : "Use this provider for new Compose drafts.",
             isOn: Binding(
                 get: { active.isEnabled },
                 set: { appModel.updateSavedProvider(active, enabled: $0) }

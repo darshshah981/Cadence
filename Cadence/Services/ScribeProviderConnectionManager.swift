@@ -118,6 +118,9 @@ struct ScribeProviderConnectionCandidate: Equatable, Sendable {
                 && consentReceipt.retentionPolicy == .zeroDataRetentionRequired
                 && consentReceipt.dataPolicy == .collectionDenied
         case .deepSeek, .advanced:
+            if kind == .deepSeek, !ScribeProviderCatalog.matchesBundledDeepSeek(
+                modelID: selectedModelID, catalogID: catalogID, requestURL: requestURL
+            ) { return false }
             return consentReceipt.routingPolicy == .providerControlledSingleModel
                 && consentReceipt.retentionPolicy == .providerControlled
                 && consentReceipt.dataPolicy == .providerControlled
