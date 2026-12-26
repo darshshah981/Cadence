@@ -597,6 +597,64 @@ struct ShortcutFeedbackTests {
         }
     }
 
+    @Test(arguments: [HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), .scribeRecording])
+    func aMeterTickDoesNotInvalidateTheWholeRecordingBar(_ state: HUDVisualState) {
+        let model = makeModel(state)
+        model.apply(recording(state, level: 0.8))
+        let initial = model.displayBars
+        var invalidations = 0
+        var motionReads = 0
+        model.reduceMotionProvider = { motionReads += 1; return false }
+        let observation = model.objectWillChange.sink { invalidations += 1 }
+        defer { observation.cancel() }
+        model.apply(recording(state, level: 0.9))
+        #expect(motionReads == 1)
+        #expect(model.state.level == 0.9)
+        #expect(model.advanceWaveform(deltaTime: 1.0 / 60))
+        #expect(model.displayBars != initial)
+        #expect(invalidations == 0)
+        model.apply(.logoIdle)
+        #expect(invalidations > 0)
+    }
+
+    @Test
+    func meterDrawsOnlyTheBoundRecordingAndStopsObservingAfterRemoval() throws {
+        let visual = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
+        let first = makeModel(visual)
+        let second = makeModel(visual)
+        let view = HUDWaveformSurface(frame: NSRect(x: 0, y: 0, width: 112, height: 28))
+        let pixels = try #require(NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 112, pixelsHigh: 28,
+            bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+            bytesPerRow: 0, bitsPerPixel: 0))
+        let context = try #require(NSGraphicsContext(bitmapImageRep: pixels))
+        func paint() -> Int {
+            NSGraphicsContext.saveGraphicsState()
+            defer { NSGraphicsContext.restoreGraphicsState() }
+            NSGraphicsContext.current = context
+            context.cgContext.clear(view.bounds)
+            view.draw(view.bounds)
+            return (0..<28).filter { (pixels.colorAt(x: 10, y: $0)?.alphaComponent ?? 0) > 0.5 }.count
+        }
+        view.bind(first, revealed: true)
+        let silent = paint()
+        #expect(silent > 0)
+        var pulse = recording(visual, level: 0.8)
+        let marker = LiveWaveformDrawing()
+        pulse.waveformDrawing = marker
+        view.bind(second, revealed: false)
+        first.apply(pulse)
+        #expect(paint() == silent)
+        second.apply(pulse)
+        #expect(paint() > silent)
+        #expect(marker.elapsed(since: 0) == nil)
+        view.bind(second, revealed: true)
+        #expect(paint() > silent)
+        #expect(marker.elapsed(since: 0) != nil)
+        view.unbind()
+        _ = second.advanceWaveform(deltaTime: 1.0 / 60)
+        #expect(paint() == 0)
+    }
+
     @Test
     func onlyAnUnchangedLiveRecordingSurfaceCanUpdateItsMeterInPlace() {
         let hold = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)

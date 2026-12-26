@@ -1706,7 +1706,7 @@ enum HUDPosition: String, CaseIterable, Equatable {
     }
 }
 
-/// One recording's first live Canvas draw. It has no callback into the UI,
+/// One recording's first live waveform draw. It has no callback into the UI,
 /// no audio and no identity that could be reused by another recording.
 final class LiveWaveformDrawing: Equatable, @unchecked Sendable {
     private let lock = NSLock()

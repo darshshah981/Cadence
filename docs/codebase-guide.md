@@ -285,6 +285,7 @@ Key files:
 - `Cadence/Services/HotkeyService.swift`: global Carbon hotkeys and key monitors.
 - `Cadence/Services/DictationCoordinator.swift`: session state machine for press, hold, release, cancel, finish, preview, and insert.
 - `Cadence/Services/AudioCaptureService.swift`: microphone capture using `AVAudioEngine`.
+- `Cadence/Services/HUDWindowController.swift` and `Cadence/UI/HUDView.swift`: the host publishes capture transitions, indicators, captions and geometry. Meter-only samples and display ticks notify the small AppKit waveform view after its 16 bars change. The first attack on a visible, silent meter draws immediately. Subsequent motion follows the display link. A recording's first attributed draw and the first frame seen by WindowServer are separate measurements.
 - `Cadence/Services/WhisperKitTranscriptionEngine.swift`: local WhisperKit model loading and final transcription.
 - `Cadence/Services/TextInsertionService.swift`: posts text into the previously focused app using accessibility and CGEvents.
 - `Cadence/Models/DictationModels.swift`: configuration, hotkeys, history, permissions, HUD state, vocabulary, and app-aware polishing.

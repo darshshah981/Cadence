@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import SwiftUI
 
 struct HUDAdaptiveShape: Shape {
@@ -543,7 +544,7 @@ struct HUDView: View {
         }
 
         let opacity = revealsContent ? waveformReveal : 1
-        WaveformCanvasView(levels: model.displayBars, drawing: opacity > 0 ? model.liveWaveformDrawing : nil)
+        HUDWaveformView(model: model, revealed: opacity > 0)
             .frame(width: HUDMetrics.waveformWidth, height: HUDMetrics.waveformHeight)
             .opacity(opacity)
     }
@@ -1199,38 +1200,108 @@ enum HUDSpinnerMotion {
     }
 }
 
-private struct WaveformCanvasView: View {
-    let levels: [Double]
-    let drawing: LiveWaveformDrawing?
+/// SwiftUI owns the position, mask, reveal and accessibility of the pill.
+/// The meter has its own small backing store so a pulse need not recompose it.
+private struct HUDWaveformView: NSViewRepresentable {
+    let model: HUDViewModel
+    let revealed: Bool
 
-    var body: some View {
-        Canvas { context, size in
-            let barCount = levels.count
-            guard barCount > 0 else { return }
+    func makeNSView(context: Context) -> HUDWaveformSurface {
+        let surface = HUDWaveformSurface()
+        surface.wantsLayer = true
+        surface.setAccessibilityElement(false)
+        return surface
+    }
 
-            let barWidth = HUDMetrics.waveformBarWidth
-            let barGap = HUDMetrics.waveformBarGap
-            let maxHeight = max(22, size.height - 2)
-            // The resting stroke and the pulse's first frame share this visual
-            // baseline, avoiding a hairline that suddenly thickens on start.
-            let minHeight: CGFloat = 6
-            let totalWidth = CGFloat(barCount) * barWidth + CGFloat(barCount - 1) * barGap
-            let startX = max(0, (size.width - totalWidth) / 2)
+    func updateNSView(_ view: HUDWaveformSurface, context: Context) {
+        view.bind(model, revealed: revealed)
+    }
 
-            for (index, level) in levels.enumerated() {
-                let clamped = max(0, min(1, level))
-            // Preserve more contrast between neighboring envelope samples than
-            // a square-root curve, which made quiet speech look nearly flat.
-            let boosted = pow(clamped, 0.72)
-                let barHeight = minHeight + CGFloat(boosted) * (maxHeight - minHeight)
-                let x = startX + CGFloat(index) * (barWidth + barGap)
-                let y = (size.height - barHeight) / 2
-                let rect = CGRect(x: x, y: y, width: barWidth, height: barHeight)
-                let path = Path(roundedRect: rect, cornerRadius: 2)
-                context.fill(path, with: .color(FlowTheme.accent.opacity(0.96)))
-            }
-            if size.width > 0, size.height > 0 { drawing?.record() }
+    static func dismantleNSView(_ view: HUDWaveformSurface, coordinator: ()) {
+        view.unbind()
+    }
+}
+
+final class HUDWaveformSurface: NSView {
+    private weak var model: HUDViewModel?
+    private var observation: AnyCancellable?
+    private var revealed = false
+    private var silent = true
+    private var strokeColor: CGColor?
+
+    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+    func bind(_ model: HUDViewModel, revealed: Bool) {
+        guard self.model !== model || self.revealed != revealed else { return }
+        self.revealed = revealed
+        if self.model !== model {
+            self.model = model
+            observation = model.waveformFrames.sink { [weak self] in self?.refresh() }
         }
+        needsDisplay = true
+    }
+
+    func unbind() {
+        observation = nil
+        model = nil
+        silent = true
+    }
+
+    private func refresh() {
+        guard let model, revealed, silent, model.displayBars.contains(where: { $0 > 0 }),
+              window?.isVisible == true, !visibleRect.isEmpty, let layer else {
+            needsDisplay = true
+            return
+        }
+        // Submit the first attack as one transaction on the small layer.
+        // Avoid walking the hosting view or flushing unrelated window changes.
+        // Sustained voice and decay use AppKit's ordinary coalesced redraw.
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        layer.setNeedsDisplay()
+        layer.displayIfNeeded()
+        CATransaction.commit()
+        // A layer being reattached may not have had a drawable backing yet.
+        if silent { needsDisplay = true }
+    }
+
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        strokeColor = nil
+        needsDisplay = true
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        guard let model, !bounds.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
+        let levels = model.displayBars
+        let barWidth = HUDMetrics.waveformBarWidth
+        let barGap = HUDMetrics.waveformBarGap
+        let maxHeight = max(22, bounds.height - 2)
+        let minHeight: CGFloat = 6
+        let totalWidth = CGFloat(levels.count) * (barWidth + barGap) - barGap
+        let startX = max(0, (bounds.width - totalWidth) / 2)
+        // AppKit clears a transparent view's backing store. A snapshot may
+        // share the pill's graphics context, so never erase the background.
+        let color = strokeColor ?? NSColor(FlowTheme.accent).withAlphaComponent(0.96).cgColor
+        strokeColor = color
+        context.saveGState()
+        defer { context.restoreGState() }
+        context.setStrokeColor(color)
+        context.setLineCap(.round)
+        context.setLineWidth(barWidth)
+        // One path, with caps included in each bar's measured height.
+        context.beginPath()
+        for (index, level) in levels.enumerated() {
+            let boosted = pow(max(0, min(1, level)), 0.72)
+            let height = minHeight + CGFloat(boosted) * (maxHeight - minHeight)
+            let x = startX + CGFloat(index) * (barWidth + barGap) + barWidth / 2
+            let extent = (height - barWidth) / 2
+            context.move(to: CGPoint(x: x, y: bounds.midY - extent))
+            context.addLine(to: CGPoint(x: x, y: bounds.midY + extent))
+        }
+        context.strokePath()
+        silent = !levels.contains(where: { $0 > 0 })
+        if revealed, !silent { model.liveWaveformDrawing?.record() }
     }
 }
 

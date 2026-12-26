@@ -1,4 +1,5 @@
 import AppKit
+import Combine
 import OSLog
 import QuartzCore
 import SwiftUI
@@ -1592,7 +1593,13 @@ struct HUDPresentation: Equatable {
 
 @MainActor
 final class HUDViewModel: ObservableObject {
-    @Published private(set) var state = HUDState.idle
+    // The host needs a new layout for a different presentation or caption.
+    // Levels alone go straight to the meter, including the first live sample.
+    private(set) var state = HUDState.idle {
+        willSet {
+            if !state.canUpdateMeterInPlace(with: newValue) { objectWillChange.send() }
+        }
+    }
     @Published private(set) var captureEnded = false
 
     func retireCaptureIfNeeded(before next: HUDState) {
@@ -1600,7 +1607,12 @@ final class HUDViewModel: ObservableObject {
         captureEnded = true
         liveSource = nil
     }
-    @Published private(set) var displayBars = Array(repeating: 0.0, count: 16)
+    // A display tick changes only the bars. Deliver after mutation so the
+    // renderer sees the samples and the owning recording in the same turn.
+    let waveformFrames = PassthroughSubject<Void, Never>()
+    private(set) var displayBars = Array(repeating: 0.0, count: 16) {
+        didSet { waveformFrames.send() }
+    }
     @Published var position: HUDPosition = .bottomCenter
     @Published var isExpanded = false
     enum RecoveryCopy { case unsent, full }
@@ -1847,14 +1859,19 @@ final class HUDViewModel: ObservableObject {
     }
 
     var hasPendingWaveformAnimation: Bool {
-        !isReducedMotionEnabled && (
-            activationSweepElapsed != nil ||
-            !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars)
-        )
+        !isReducedMotionEnabled && needsWaveformFrame
+    }
+
+    private var needsWaveformFrame: Bool {
+        activationSweepElapsed != nil || !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars)
     }
 
     func advanceWaveform(deltaTime: TimeInterval) -> Bool {
         guard !isReducedMotionEnabled, state.isVisible else { return false }
+        return animateWaveform(deltaTime: deltaTime)
+    }
+
+    private func animateWaveform(deltaTime: TimeInterval) -> Bool {
         // The entrance flourish is only a fallback while waiting for audio.
         // Once samples arrive, respond on this frame using the normal smoother;
         // never hide live input behind the pill reveal and decorative sweep.
@@ -1935,7 +1952,7 @@ final class HUDViewModel: ObservableObject {
             activationSweepElapsed = nil
         }
 
-        if wasIdle, !hasPulsedThisSession, isRecordingState, !isReducedMotionEnabled {
+        if wasIdle, !hasPulsedThisSession, isRecordingState {
             displayBars = Array(repeating: 0.0, count: targetBars.count)
             activationSweepElapsed = 0
             hasPulsedThisSession = true
@@ -1950,9 +1967,10 @@ final class HUDViewModel: ObservableObject {
                 activationSweepElapsed = nil
                 displayBars = Array(repeating: 0, count: targetBars.count)
             }
-            _ = advanceWaveform(deltaTime: 1.0 / 120)
+            // This update has already checked visibility and Reduce Motion.
+            _ = animateWaveform(deltaTime: 1.0 / 120)
         }
-        if hasPendingWaveformAnimation {
+        if needsWaveformFrame {
             onAnimationRequested?()
         }
     }
