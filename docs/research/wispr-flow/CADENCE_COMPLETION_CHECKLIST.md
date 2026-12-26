@@ -17,8 +17,8 @@ The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 15 | 0 | **22** |
-| Evidence, review and release | 2 | 15 | 18 | **35** |
-| **Total** | 9 | 30 | 18 | **57** |
+| Evidence, review and release | 2 | 18 | 15 | **35** |
+| **Total** | 9 | 33 | 15 | **57** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -312,6 +312,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **138** — [Frozen comparison](../../cadence-verification.md#item-138) binds the original and current Debug builds. Timings and release identity have separate gates.
 
+- **088, 139, 142, 148** — [300 paired trials](../../cadence-speech-comparison.md) cover a private AppKit editor. Keep the physical timing, meeting and whole-app resource requirements open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -595,7 +597,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-085"></a>**[085 · Verified](../../cadence-verification.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
 - [x] <a name="task-086"></a>**[086 · Verified](../../cadence-verification.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
 - [ ] <a name="task-087"></a>**[087 · Implemented but unverified](../../cadence-source-audit.md#item-087)** · product — Check built-in, headset and noisy Bluetooth input, route changes, unplugging, sleep, wake, silence and permission withdrawal.
-- [ ] <a name="task-088"></a>**[088 · Not started](../../cadence-source-audit.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
+- [ ] <a name="task-088"></a>**[088 · Partially implemented](../../cadence-source-audit.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
 
 ## 5 · Writing intelligence and choice of model
 
@@ -668,7 +670,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 These are the mandate’s stretch targets. Record actual measurements and explain misses. The 95th percentile, or p95, is the time within which 95% of trials finish.
 
 - [x] <a name="task-138"></a>**[138 · Verified](../../cadence-verification.md#item-138)** · evidence — Freeze baseline and candidate on the same reference Mac, OS, language, model, build configuration and audio route. Record versions and model sizes.
-- [ ] <a name="task-139"></a>**[139 · Not started](../../cadence-source-audit.md#item-139)** · evidence — Use at least 100 paired warm trials per primary timing path. Report cold starts separately, median, p95, sample count, failures, abstentions and confidence limits.
+- [ ] <a name="task-139"></a>**[139 · Partially implemented](../../cadence-source-audit.md#item-139)** · evidence — Use at least 100 paired warm trials per primary timing path. Report cold starts separately, median, p95, sample count, failures, abstentions and confidence limits.
 - [ ] <a name="task-140"></a>**[140 · Partially implemented](../../cadence-source-audit.md#item-140)** · evidence — Demonstrate accepted trigger to visible acknowledgement at or below 50 ms p95. Report physical key-down delay separately.
 - [ ] <a name="task-141"></a>**[141 · Partially implemented](../../cadence-source-audit.md#item-141)** · evidence — Demonstrate available audio level to displayed response within two frames.
 - [ ] <a name="task-142"></a>**[142 · Partially implemented](../../cadence-source-audit.md#item-142)** · evidence — Demonstrate warm release to independently verified insertion at or below 300 ms p95 for 3–10 seconds of speech. Report longer speech separately.
@@ -677,7 +679,7 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [ ] <a name="task-145"></a>**[145 · Not started](../../cadence-source-audit.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
 - [ ] <a name="task-146"></a>**[146 · Not started](../../cadence-source-audit.md#item-146)** · evidence — Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
 - [ ] <a name="task-147"></a>**[147 · Not started](../../cadence-source-audit.md#item-147)** · evidence — Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
-- [ ] <a name="task-148"></a>**[148 · Not started](../../cadence-source-audit.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
+- [ ] <a name="task-148"></a>**[148 · Partially implemented](../../cadence-source-audit.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
 - [ ] <a name="task-149"></a>**[149 · Not started](../../cadence-source-audit.md#item-149)** · evidence — Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.
 
 ### Next experiments after authorization

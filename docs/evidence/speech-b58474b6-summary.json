@@ -1,0 +1,366 @@
+{
+  "clips": {
+    "correction": {
+      "pcm_sha256": "b31353e6556ad8060f90f8007271fe801dcec15a37ad973152db9b0949475a18",
+      "reference_sha256": "4c230451832965184a00086b93fd35785e7d334538f7dbf45737e975b12482cd",
+      "seconds": 4.483625
+    },
+    "long": {
+      "pcm_sha256": "bdb5dc4eed2942dc8734fd5dc99b936001be018f20c5df491b0e9239742b19ad",
+      "reference_sha256": "37de7b159e2e98a433e1435d18ad2c92129ec54568bd1f32cdb9c0ef4644def5",
+      "seconds": 14.6676875
+    },
+    "ordinary": {
+      "pcm_sha256": "c4085d8396bd8d1dc77d02aea221f0eddb458513fdcc85bb8570fb5f307f4244",
+      "reference_sha256": "b13650265061e5cc6b57d61b73637b4b9f91fd67697c3de557992df2f72bc5aa",
+      "seconds": 4.108
+    }
+  },
+  "cold": {
+    "baseline": {
+      "first_ordinary_ms": 217.959,
+      "prepare_ms": 34990.004,
+      "start_to_prepared": {
+        "bytes_read": 729088.0,
+        "bytes_written": 199376896.0,
+        "cpu_ns": 2195980250.0,
+        "energy_nj": 7215891908.0
+      },
+      "words_match": true
+    },
+    "candidate": {
+      "first_ordinary_ms": 226.057,
+      "prepare_ms": 35623.161,
+      "start_to_prepared": {
+        "bytes_read": 45555712.0,
+        "bytes_written": 199376896.0,
+        "cpu_ns": 2185733500.0,
+        "energy_nj": 7227795188.0
+      },
+      "words_match": true
+    }
+  },
+  "reference": {
+    "baseline": "1a60cbe43180fe105c84e932e1d430a5fb27d4d3",
+    "candidate": "b58474b6e742e9d41a048123640eaf1740fe694b"
+  },
+  "resources": {
+    "baseline": {
+      "after": {
+        "end_footprint_bytes": 85590880,
+        "seconds": 15.007,
+        "total": {
+          "bytes_read": 0.0,
+          "bytes_written": 0.0,
+          "cpu_ns": 2057333.0,
+          "energy_nj": 803678.0
+        }
+      },
+      "before": {
+        "end_footprint_bytes": 77890400,
+        "seconds": 15.008,
+        "total": {
+          "bytes_read": 0.0,
+          "bytes_written": 0.0,
+          "cpu_ns": 405667.0,
+          "energy_nj": 254176.0
+        }
+      },
+      "peak_footprint_bytes": 99828576,
+      "per_success": {
+        "bytes_read": 0.0,
+        "bytes_written": 0.0,
+        "cpu_ns": 123824065.6,
+        "energy_nj": 250730527.2
+      },
+      "successful": 300
+    },
+    "candidate": {
+      "after": {
+        "end_footprint_bytes": 81429296,
+        "seconds": 15.007,
+        "total": {
+          "bytes_read": 0.0,
+          "bytes_written": 0.0,
+          "cpu_ns": 2226625.0,
+          "energy_nj": 609300.0
+        }
+      },
+      "before": {
+        "end_footprint_bytes": 86721328,
+        "seconds": 15.008,
+        "total": {
+          "bytes_read": 0.0,
+          "bytes_written": 0.0,
+          "cpu_ns": 1930125.0,
+          "energy_nj": 536211.0
+        }
+      },
+      "peak_footprint_bytes": 99877680,
+      "per_success": {
+        "bytes_read": 0.0,
+        "bytes_written": 0.0,
+        "cpu_ns": 110518685.7,
+        "energy_nj": 209189805.2
+      },
+      "successful": 300
+    }
+  },
+  "runners": {
+    "baseline": "b9dc1471990f72d74f74961c33cec92d552e9c775cc207b836436433b58742cd",
+    "candidate": "70bd47a71b5092efd3566e5c44b51798141378543df8c58d14a67fec28afd5a0"
+  },
+  "schema": 1,
+  "scope": "Buffered speech finalization through private AppKit readback",
+  "source": {
+    "plan.json": "066a5041bfe69adcc32510b519644b672f1148196d0ed97dbc653bcbeae7d314",
+    "rows.jsonl": "73c58ee8402f18776eff3551562e5a7bb516dd9e69ba599f88f22e5367b329f2"
+  },
+  "timings_sha256": "cdf43ad92ecd8f765ffeb711a1f93bce85ad8a55893edc2c367e6391c4aa6d20",
+  "tools": {
+    "Runner.swift": "ac2b3ce80398e537508e493a1355ec932fd10dc2a1b34a234e5a4ec30661a30e",
+    "Usage.h": "85984d270580ba8acbe2a4d648eceb083b694a7239a9fd94680d0bce526f18a4",
+    "build.sh": "8ee3f56948b5215e8dc5588092c14030c4c10262ebda67fb2a8553001b204808",
+    "freeze.py": "5abe85b6205cc2c8ba6e1d8e39b0fe8c90345f6b2be9d484f16ace04a14ea9a4",
+    "measure.py": "8bae451b5554b5bf0081ed213bce3431437e9221c04d9c95a3dcfcdf6d88a557"
+  },
+  "warm": {
+    "correction": {
+      "attempted_pairs": 100,
+      "baseline": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 139.827,
+        "median_delivery_ms": 8.486,
+        "median_event_pairs": 81.0,
+        "words_mismatched": 0
+      },
+      "candidate": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 140.126,
+        "median_delivery_ms": 1.179,
+        "median_event_pairs": 6.0,
+        "words_mismatched": 0
+      },
+      "complete_pairs": 100,
+      "different_output_bytes": 0,
+      "timing": {
+        "baseline": {
+          "median": {
+            "interval_ms": [
+              147.886,
+              148.905
+            ],
+            "ms": 148.234
+          },
+          "p95": {
+            "interval_ms": [
+              153.411,
+              165.42
+            ],
+            "ms": 159.156
+          }
+        },
+        "candidate": {
+          "median": {
+            "interval_ms": [
+              140.752,
+              142.457
+            ],
+            "ms": 141.334
+          },
+          "p95": {
+            "interval_ms": [
+              145.692,
+              155.802
+            ],
+            "ms": 153.361
+          }
+        },
+        "paired_change": {
+          "median": {
+            "interval_ms": [
+              -7.761,
+              -6.46
+            ],
+            "ms": -7.22
+          },
+          "p95": {
+            "interval_ms": [
+              -1.828,
+              2.42
+            ],
+            "ms": 0.763
+          }
+        }
+      }
+    },
+    "long": {
+      "attempted_pairs": 100,
+      "baseline": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 369.725,
+        "median_delivery_ms": 28.062,
+        "median_event_pairs": 278.0,
+        "words_mismatched": 0
+      },
+      "candidate": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 370.618,
+        "median_delivery_ms": 3.124,
+        "median_event_pairs": 18.0,
+        "words_mismatched": 0
+      },
+      "complete_pairs": 100,
+      "different_output_bytes": 0,
+      "timing": {
+        "baseline": {
+          "median": {
+            "interval_ms": [
+              397.529,
+              399.055
+            ],
+            "ms": 398.389
+          },
+          "p95": {
+            "interval_ms": [
+              407.811,
+              471.073
+            ],
+            "ms": 413.203
+          }
+        },
+        "candidate": {
+          "median": {
+            "interval_ms": [
+              373.006,
+              374.487
+            ],
+            "ms": 373.796
+          },
+          "p95": {
+            "interval_ms": [
+              381.942,
+              409.549
+            ],
+            "ms": 389.406
+          }
+        },
+        "paired_change": {
+          "median": {
+            "interval_ms": [
+              -25.321,
+              -23.745
+            ],
+            "ms": -24.693
+          },
+          "p95": {
+            "interval_ms": [
+              -18.979,
+              0.43
+            ],
+            "ms": -13.251
+          }
+        }
+      }
+    },
+    "ordinary": {
+      "attempted_pairs": 100,
+      "baseline": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 140.222,
+        "median_delivery_ms": 8.181,
+        "median_event_pairs": 79.0,
+        "words_mismatched": 0
+      },
+      "candidate": {
+        "counts": {
+          "abstained": 0,
+          "failed": 0,
+          "mismatch": 0,
+          "verified": 100
+        },
+        "median_decode_ms": 140.306,
+        "median_delivery_ms": 0.999,
+        "median_event_pairs": 5.0,
+        "words_mismatched": 0
+      },
+      "complete_pairs": 100,
+      "different_output_bytes": 0,
+      "timing": {
+        "baseline": {
+          "median": {
+            "interval_ms": [
+              147.933,
+              148.797
+            ],
+            "ms": 148.339
+          },
+          "p95": {
+            "interval_ms": [
+              152.2,
+              166.736
+            ],
+            "ms": 157.23
+          }
+        },
+        "candidate": {
+          "median": {
+            "interval_ms": [
+              140.93,
+              142.444
+            ],
+            "ms": 141.406
+          },
+          "p95": {
+            "interval_ms": [
+              148.415,
+              154.346
+            ],
+            "ms": 152.821
+          }
+        },
+        "paired_change": {
+          "median": {
+            "interval_ms": [
+              -7.119,
+              -5.511
+            ],
+            "ms": -6.384
+          },
+          "p95": {
+            "interval_ms": [
+              -0.593,
+              2.789
+            ],
+            "ms": 1.102
+          }
+        }
+      }
+    }
+  }
+}

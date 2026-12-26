@@ -875,3 +875,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **138.** Without two identified builds, a timing difference could reflect a changed model, SDK or route. The first collector looked for the release executable name inside a Debug bundle and stopped before writing evidence.
 
 [Both reference builds](cadence-verification.md#item-138) now have embedded source checks and a repeatable record covering machine, binaries, locked dependencies, flags, model, tokenizer and audio routes. A modified route and wrong source pin failed closed. This is a Debug study separate from signing.
+
+## Review 134
+
+**088, 139, 142, 148.** Earlier timings did not pair builds through the same destination. The first pilot stopped before recognition on two spellings of the Mac temporary directory. Both sides now resolve the same directory before loading any model.
+
+[Three hundred pairs](cadence-speech-comparison.md) returned identical words and exact readback. Short-clip p95 was about 153 ms and the long clip reached 389 ms on the newer build. The isolated destination omits actual focus and hardware. The native run at b58474b6 had 1,730 passes, two opt-in skips and no failures. All four broader study items remain open.

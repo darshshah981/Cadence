@@ -40,3 +40,25 @@ The first call creates a new record exclusively. The second reconstructs it and 
 The record binds the clean checkout and embedded commit, both binaries, selected build options, all installed package revisions and the lockfile. It records the OS, hardware class, Swift toolchain and default built-in audio routes without device identifiers. The asset digest covers the sorted triples of relative filename, byte length and SHA-256 encoded as compact ASCII JSON. The tokenizer inventory includes only the three JSON inputs. Download metadata is excluded.
 
 The [original record](../../docs/evidence/reference-b58474b6.json) describes the reference condition. A default route check does not exercise a microphone or speaker. Run the verification again after measurements and discard a comparison if the environment changed.
+
+## Trial protocol
+
+The primary endpoint here is a component measurement. It starts immediately before the speech engine finalizes an already-buffered clip. It ends when a private AppKit text view has consumed the resulting Unicode events and its exact UTF-8 bytes have been checked against the cleaned transcript. The previous build emits one scalar at a time. The candidate takes the bounded delivery path for a conventional editable text role. The receiver sees only key events, checks matching key-down and key-up payloads and checks each continuation boundary. It never posts to a real keyboard stream. A normalized comparison against the scripted words is a separate outcome.
+
+Use one fresh worker per build. Deny outgoing IP connections, deny access to the original model store, stage only the frozen assets in separate homes, and verify the loaded library path and PCM hashes. Record model preparation and the first ordinary completion separately. Prime the other two clips once. Measure the two resident workers sequentially. Each of 50 shuffled blocks contains the three clips in both orders. That gives 100 pairs per clip and 50 first turns for each build on each clip. Keep every failure, refusal and mismatch. Report successful durations by clip as median and nearest-rank p95. Estimate 95% percentile intervals for both and for paired changes by resampling whole blocks 5,000 times with a fixed seed. Interpret them as variation on these three recordings only.
+
+Capture process CPU, peak physical footprint, attributed energy and disk counters. Keep a 15-second idle interval on either side of the warm series. No network meter or system-wide power meter is involved. No live microphone, key press, screen frame, field discovery, clipboard, History write, real frontmost target or human correction is included. This does not certify an end-to-end latency or reliability target. A setup pilot uses only two pairs per clip and one-second idle windows. It must stay out of measured results.
+
+```zsh
+bash "$tool/build.sh" "$root" "$root/workers"
+python3 -B "$tool/measure.py" "$root" "$root/environment.json" "$root/workers" "$root/pilot" --pilot
+python3 -B "$tool/measure.py" "$root" "$root/environment.json" "$root/workers" "$root/study"
+```
+
+The runner requires an isolated root under `/private/tmp` on APFS. The clip generator uses the installed Samantha voice at 155 words per minute and writes mono 16 kHz signed 16-bit PCM to scratch. No playback is requested.
+
+## Reading results
+
+Run `python3 -B "$tool/summarize.py" "$root/study" "$root/report"` after the workers exit. A pilot, missing seal, changed input, missing row, reordered pair, skipped control or shortened idle interval stops the report. The two files in the new directory contain no speech or transcript. Keep the raw study private. Recomputing the summaries from that study is deterministic.
+
+See [timing and resource observations](../../docs/cadence-speech-comparison.md), [all warm timings](../../docs/evidence/speech-b58474b6-timings.csv) and the [aggregate results](../../docs/evidence/speech-b58474b6-summary.json).
