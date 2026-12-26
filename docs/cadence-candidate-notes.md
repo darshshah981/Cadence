@@ -1,6 +1,6 @@
 # Cadence candidate notes
 
-**Unreleased source through c35718c8.** An [unsigned Debug build](cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Calendar, Compose inspector and verification-tool changes followed that build. Those changes remain uncompiled. No runtime checks ran. No installer, signed build, performance result or release approval accompanies this revision. A disk image already in this repository may contain older code.
+**Private candidate 1.0 (1), built from `1cd237d7`. Release withheld.** The [signed archive and disk image](cadence-verification.md#private-signed-candidate-at-1cd237d7) include Apple silicon and Intel code. Inspection on an Apple silicon Mac confirmed that the mounted app matched the export. The initial disk image had no ticket and failed both Gatekeeper checks. The installed copy is unchanged. Consult the [verification record](cadence-verification.md) for subsequent checks and their exact revisions.
 
 ## Changes since the source audit
 
@@ -119,12 +119,14 @@ Ordinary Compose and Dictation are available in the default feature set. Context
 
 Only use an approved signed, notarized release whose version and checksum match its published record. Save active work, finish recordings, quit Cadence and keep a private copy of the currently working app. Open the approved disk image, move Cadence to Applications, eject the image and open the installed app. Keep one active copy. Confirm the version and recheck permission status before using a shortcut. If macOS rejects the app, stop and report the version and warning. Do not bypass Gatekeeper.
 
-For rollback, finish or discard pending reviews explicitly, quit the candidate and restore the prior approved app to the same location. Leave preferences, credentials, encrypted records, meeting files and History intact. Earlier versions may ignore project styles. If a prior version cannot open a store, preserve it and return to the compatible app pending support. See [storage and ownership](cadence-session-ownership.md). Downgrade behavior still needs rehearsal.
+**Do not open this candidate's upgraded data with the previous app.** Even opening Meetings in `aed7e29a` can erase audio-gap warnings and citation timing. Saving History can also erase partial-delivery guidance. The schema number did not change. First disable the feature in the compatible build. A previous app needs its own verified pre-upgrade snapshot in isolation. Preserve later work separately. If no matching snapshot exists, stop and keep the compatible build. See the [rollback rehearsal](cadence-verification.md#item-137) and [data limits](cadence-session-ownership.md#migration-and-rollback).
 
 ## Known issues and support
 
-The latest recorded desktop trial passed 13 of 18 cases. Two needed intervention, one produced different text, one changed the foreground app unexpectedly and one lost host identity. A separate TextEdit attempt produced only a prefix. These observations predate this candidate. A matching cursor offset cannot prove exact text. Never repeat a full paste until you have inspected what appeared.
+An early desktop trial passed 13 of 18 cases. Two needed intervention, one produced different text, one changed the foreground app unexpectedly and one lost host identity. A subsequent [controlled run](cadence-verification.md#item-075) passed all 18. Two historical interventions and the cause of the unexpected activation remain unresolved. Cadence also stopped partway through a separate TextEdit write. A matching cursor offset cannot prove exact text. Inspect the destination before repeating a paste.
+
+A [Cursor editor](cadence-verification.md#terminal-and-cursor-on-a-clean-desktop-fixture) and [ten editable browser controls](cadence-verification.md#offline-chrome-field-verification) reproduced the expected synthetic text exactly. Cursor uses its built-in coding style even in Find and Settings. This does not grant access to project files or indicate that Claude Code is active.
 
 For a delivery issue, keep the original draft available, compare the destination and copy only missing words. If the boundary is unclear, compare manually. For support, record the Cadence and macOS versions, editor version, action, whether focus changed, and the category of the outcome. Recreate the problem with invented text before sharing anything. Omit actual speech, editor contents, names, paths, credentials and unreviewed diagnostics. Report packaging problems to the release owner before distribution.
 
-**Release decision remains open.** Complete the [signed-device and release gates](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [packaging requirements](release-checklist.md) before publishing. No comparison here establishes a speed or quality multiplier.
+**Withhold this release.** Complete the [signed-device and release gates](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) and [packaging requirements](release-checklist.md) before publishing. No comparison here establishes a speed or quality multiplier.

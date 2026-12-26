@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**186 of 254 checked. 68 remain open.** Of the original 169, 101 now have direct evidence for the stated criterion.
+**187 of 254 checked. 67 remain open.** Of the original 169, 102 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 19 | 0 | **26** |
-| Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 9 | 38 | 21 | **68** |
+| Evidence, review and release | 2 | 19 | 20 | **41** |
+| **Total** | 9 | 38 | 20 | **67** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -291,6 +291,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **136, 156, 159** — [Chrome and Beta](../../cadence-verification.md#offline-chrome-field-verification) passed ten exact readbacks, duplicate prevention and protected-field checks. Other host and OS cases remain open.
 
 - **023, 136, 160, 163** — [Session return and fresh permissions](../../cadence-verification.md#display-wake-and-user-session-return) passed in isolation. The [first signed image](../../cadence-verification.md#first-signed-disk-image-rehearsal) lacked notarization and was withheld.
+
+- **137, 150, 156, 159, 160, 163** — [Isolated rollback](../../cadence-verification.md#item-137) restored both version-matched snapshots. A direct downgrade loses data. The [private signed image](../../cadence-verification.md#private-signed-candidate-at-1cd237d7) and [editor results](../../cadence-verification.md#terminal-and-cursor-on-a-clean-desktop-fixture) retain their separate limits.
 
 ## Astra handoff
 
@@ -641,7 +643,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
 - [x] <a name="task-135"></a>**[135 · Verified](../../cadence-verification.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
 - [ ] <a name="task-136"></a>**[136 · Implemented but unverified](../../cadence-source-audit.md#item-136)** · product — Verify permissions after reboot, denial, revocation and OS changes. Reject secure fields and unsupported targets without exposing speech.
-- [ ] <a name="task-137"></a>**[137 · Partially implemented](../../cadence-source-audit.md#item-137)** · evidence — Rehearse feature rollback, restoring the prior build and preserving user data. Document any incompatible storage version before enabling it.
+- [x] <a name="task-137"></a>**[137 · Verified](../../cadence-verification.md#item-137)** · evidence — Rehearse feature rollback, restoring the prior build and preserving user data. Document any incompatible storage version before enabling it.
 
 ## 10 · Quantitative acceptance
 
@@ -678,7 +680,7 @@ These are plans for the open targets above. No current measurements are availabl
 
 The repository requires these before declaring the corresponding public release ready. They involve a dedicated test environment, live providers or explicit distribution authority. They are not instructions to run those actions now.
 
-- [ ] <a name="task-150"></a>**[150 · Not started](../../cadence-source-audit.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
+- [ ] <a name="task-150"></a>**[150 · Partially implemented](../../cadence-source-audit.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
 - [x] <a name="task-151"></a>**[151 · Verified](../../cadence-verification.md#item-151)** · evidence — Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
 - [ ] <a name="task-152"></a>**[152 · Not started](../../cadence-source-audit.md#item-152)** · evidence — Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
 - [ ] <a name="task-153"></a>**[153 · Not started](../../cadence-source-audit.md#item-153)** · evidence — Validate approved live OpenAI Direct and OpenRouter routes using synthetic material. Record recipient/model policy dates and verify the selected data-retention route.

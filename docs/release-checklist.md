@@ -5,6 +5,10 @@ Packaging requires the same clean Git revision at entry, after archive, after ex
 
 Cadence is distributed through GitHub Releases as a production macOS app.
 
+## Rollback prerequisite
+
+Before changing versions, follow the [rehearsed rollback procedure](cadence-session-ownership.md#migration-and-rollback). Older builds can silently rewrite schema-1 meeting files and History. Preserve version-matched snapshots and prove that the previous build can open its own copy without losing data. Block a direct downgrade onto upgraded stores.
+
 ## Artifact
 
 Upload only:

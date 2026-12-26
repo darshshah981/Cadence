@@ -797,3 +797,9 @@ Refresh both return paths while preserving the original lifetime. [The regressio
 **043, 151, 163.** The clean run on `1cd237d7` reported one issue in 1,717 Swift tests. A contract still looked for `evidenceArtifacts` inside the shell script after manifest construction moved to its Python helper.
 
 The native contract now follows the call into the snapshot helper. The integration fixture checks the artifact digest and all nine initial gate values on the actual emitted manifest. All nine offline snapshot tests passed in `verify62_sealContract2`. The original failing run stays on record pending a clean native rerun. Only test sources changed, leaving the signed app and packaging inputs at `1cd237d7` intact.
+
+## Review 121
+
+**043, 133, 137, 150, 151, 156, 159, 160, 163.** The older reader rewrote every schema-1 meeting on load. In a disposable downgrade it dropped the audio-gap warning and citation timing. Re-encoding History also dropped the delivery warning and unsent boundary. A version number and a successful decode can conceal these changes.
+
+The [two-build rehearsal](cadence-verification.md#item-137) now distinguishes direct data loss from exact version-matched restores. The driver exits 2 on the unsafe path. Candidate and release notes require isolation. [Local signing](cadence-verification.md#private-signed-candidate-at-1cd237d7), [signed UI checks](cadence-verification.md#signed-interface-result-for-the-private-candidate), the native rerun, the contract wrapper and [host results](cadence-verification.md#terminal-and-cursor-on-a-clean-desktop-fixture) are recorded with failures and limits. The release stays withheld.
