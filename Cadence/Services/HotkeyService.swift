@@ -214,8 +214,28 @@ final class HotkeyService: HotkeyServing {
     private var modifierOnlyGestureEngine = ModifierOnlyGestureEngine()
     private var isPaused = false
 
+    #if DEBUG
+    private var isolated = false
+
+    var isIsolatedFromDesktop: Bool {
+        isolated && hotKeyRefs.isEmpty && eventHandler == nil
+            && globalKeyMonitor == nil && localKeyMonitor == nil
+            && globalKeyUpMonitor == nil && localKeyUpMonitor == nil
+            && globalFlagsMonitor == nil && localFlagsMonitor == nil
+    }
+    #endif
+
     init(bindings: [HotkeyBinding]) {
         self.bindings = bindings
+        #if DEBUG
+        // Installation previously happened before AppModel could opt a
+        // synthetic journey out of desktop work. Isolate from birth, even
+        // when a settings fixture later edits or restores a binding.
+        if ScribeLaunchFixtures.usesIsolatedRuntimeStorage {
+            isolated = true
+            return
+        }
+        #endif
         register()
     }
 
@@ -224,10 +244,11 @@ final class HotkeyService: HotkeyServing {
     /// No monitor or Carbon registration is installed on the user's desktop.
     init(replaying bindings: [HotkeyBinding]) {
         self.bindings = bindings
+        isolated = true
     }
 
     func replay(_ event: NSEvent) {
-        precondition(eventHandler == nil && localKeyMonitor == nil && globalKeyMonitor == nil)
+        precondition(isIsolatedFromDesktop)
         switch event.type {
         case .flagsChanged: handleModifierFlagsChanged(event)
         case .keyDown: handleAnyKeyPress(event)
@@ -252,6 +273,9 @@ final class HotkeyService: HotkeyServing {
         unregisterHotKeys()
         cancelPendingModifierOnlyActions()
         modifierOnlyGestureEngine.reset()
+        #if DEBUG
+        guard !isolated else { return }
+        #endif
         registerHotKeys()
     }
 

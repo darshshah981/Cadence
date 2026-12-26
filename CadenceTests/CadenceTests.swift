@@ -85,6 +85,23 @@ struct SystemAudioSmokeTests {
 #endif
 
 struct CadenceTests {
+    #if DEBUG
+    @Test @MainActor
+    func isolatedFixturesNeverRegisterOrReacquireDesktopShortcuts() throws {
+        try #require(ScribeLaunchFixtures.usesIsolatedRuntimeStorage)
+        let chord = HotkeyBinding(action: .holdToTalk, isEnabled: true, shortcut: HotkeyConfiguration(
+            keyCode: 9, carbonModifiers: UInt32(cmdKey) | UInt32(optionKey), keyDisplay: "V"))
+        for service in [HotkeyService(bindings: [.defaultHoldToTalk]), HotkeyService(replaying: [])] {
+            #expect(service.isIsolatedFromDesktop)
+            service.updateBindings([chord])
+            service.setPaused(true)
+            service.updateBindings([.defaultScribe])
+            service.setPaused(false)
+            #expect(service.isIsolatedFromDesktop)
+        }
+    }
+    #endif
+
     @Test
     @MainActor
     func analyticsServiceRequiresOptInAndSanitizesProperties() {
