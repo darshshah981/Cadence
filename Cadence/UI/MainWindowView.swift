@@ -1118,6 +1118,8 @@ private struct DictationRemainderReview: View {
             .padding(.vertical, 6)
         }
         .privacySensitive()
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("dictation-remainder-review")
         .onChange(of: Version(text: text)) { _, _ in
             spokenMatch = nil
             ending = ""
@@ -1899,6 +1901,14 @@ private struct MeetingProviderIcon: View {
     }
 }
 
+private extension TranscriptHistoryItem {
+    func spokenSummary(match: TranscriptHistorySearch.Match? = nil) -> String {
+        let source = match?.inOriginal == true ? "Match in original dictation" : nil
+        return [deliveryNotice?.title, source, match?.excerpt ?? text]
+            .compactMap { $0 }.joined(separator: ". ")
+    }
+}
+
 private struct StenoTranscriptHistoryRow: View {
     let item: TranscriptHistoryItem
     var showsTopSeparator = true
@@ -1911,9 +1921,7 @@ private struct StenoTranscriptHistoryRow: View {
         HStack(spacing: 12) {
             Button(action: onOpen) { rowContent }
                 .accessibilityLabel(item.isComposeResult ? "Open Compose entry from \(timeLabel)" : "Open dictation from \(timeLabel)")
-                .accessibilityValue(match?.inOriginal == true
-                    ? "Match in original dictation. " + (match?.excerpt ?? item.text)
-                    : [item.deliveryNotice?.title, match?.excerpt ?? item.text].compactMap { $0 }.joined(separator: ". "))
+                .accessibilityValue(item.spokenSummary(match: match))
                 .accessibilityIdentifier("speech-history-open-\(item.id.uuidString)")
 
             Button(action: onCopy) { copyLabel }
@@ -2021,7 +2029,7 @@ private struct StenoLatestTranscriptCard: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel(item.isComposeResult ? "Open Compose entry" : "Open latest saved dictation")
-            .accessibilityValue(item.text)
+            .accessibilityValue(item.spokenSummary())
             .accessibilityIdentifier("speech-latest-open-button")
         }
         .padding(14)

@@ -647,7 +647,8 @@ final class AdaptiveScribeUITests: XCTestCase {
         ]
         for (index, entry) in cases.enumerated() {
             let (code, label, canCompare) = entry
-            let open = app.buttons["speech-history-open-7D260ACB-8416-4E74-AD9A-8474A279066\(index)"]
+            let open = index == 0 ? app.buttons["speech-latest-open-button"]
+                : app.buttons["speech-history-open-7D260ACB-8416-4E74-AD9A-8474A279066\(index)"]
             XCTAssertTrue(open.waitForExistence(timeout: 4), code)
             XCTAssertTrue((open.value as? String)?.hasPrefix(label) == true, code)
             open.click()
@@ -659,7 +660,7 @@ final class AdaptiveScribeUITests: XCTestCase {
             XCTAssertGreaterThan(status.frame.width, 0)
             XCTAssertGreaterThan(status.frame.height, 0)
             XCTAssertTrue(app.buttons["dictation-history-copy-button"].exists)
-            let comparison = detail.descendants(matching: .any)["Find where typing stopped"].firstMatch
+            let comparison = detail.descendants(matching: .any)["dictation-remainder-review"].firstMatch
             XCTAssertEqual(comparison.exists, canCompare, code)
             XCTAssertFalse(app.buttons["dictation-copy-unsent"].exists)
             XCTAssertFalse(app.buttons["dictation-copy-after-match"].exists)
