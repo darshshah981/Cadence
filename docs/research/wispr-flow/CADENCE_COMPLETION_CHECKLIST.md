@@ -320,6 +320,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **134** — [Analytics and local retention](../../cadence-verification.md#analytics-and-local-retention) passed for synthetic requests, meeting files, diagnostics, logs and exports. OS crash reports remain unverified.
 
+- **089–091, 093** — The [matched writing probe](../../../tools/ComposeWritingProbe/README.md) now distinguishes prepared text, Apple generation, an explicit correction retry, review changes and a missing-source negative control. The targeted rerun passed 236 checks. Four opt-in checks were excluded from that run. Keep the exposed examples separate from fresh independent grading.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

@@ -9,7 +9,7 @@ enum ScribeRequestPolicy {
         options: .caseInsensitive
     )
     private static let writtenCommandFlag = try! NSRegularExpression(
-        pattern: #"(?<![\p{L}\p{M}\p{N}_-])--[A-Za-z0-9][A-Za-z0-9_-]*(?![A-Za-z0-9_=-])"#
+        pattern: ScribeLiteralNormalizer.writtenFlagPattern
     )
 
     /// A coding prompt cannot identify its task if the model changes a written
@@ -231,12 +231,9 @@ enum ScribeRequestPolicy {
             )
         }
         if destination.providerKind == .legacyLocal {
-            // The smaller on-device model can copy quoted examples from the
-            // reminder into unrelated drafts. State the rule without examples.
-            sections.append("""
-            Return only the resulting draft. Preserve restrictions actually spoken by the user, but never add a new restriction.
-            If the request asks to transform absent text, return that unresolved request unchanged.
-            """)
+            // The shared system message already covers output shape,
+            // restrictions and missing source text. Only add guidance
+            // grounded in this request to the speaker's message.
             if request.exactLiterals.isEmpty, let reminder = updateReminder(for: request.spokenTranscript) {
                 sections.append(reminder)
             }
@@ -686,7 +683,7 @@ enum ScribeRequestPolicy {
             canRemoveAssistantClosing = facts.isEmpty && request.exactLiterals.isEmpty
                 && !ScribeRequestPolicy.isCodingDelegation(request.spokenTranscript)
                 && request.spokenTranscript.range(
-                    of: #"(?i)\b(?:cadence|template|signature|placeholder|closing|sign(?:ed|ing)?(?:[\s-]?off)?|your name|literally|verbatim|exact|quote)\b"#,
+                    of: #"(?i)\b(?:cadence|template|signature|placeholder|closing|sign(?:ed|ing)?(?:[\s-]?off|\s+(?:as|with|it|this|my|your|the))|your name|literally|verbatim|exact|quote)\b"#,
                     options: .regularExpression
                 ) == nil
             binding = ScribeRequestPolicy.tentativeUpdateBinding(request.spokenTranscript, facts: facts)
@@ -721,9 +718,22 @@ enum ScribeRequestPolicy {
             let protected = literals.map(\.value)
             try ScribeSpokenCorrections(speech, protectedValues: protected)?.validate(output)
             let parsed = ScribeWritingDirectionParser.parse(speech, protectedValues: protected)
+            // The coordinator withholds source-free transforms. If a caller
+            // separately replays a direct request, the unresolved command is
+            // the only available text. Selections and screen text use their
+            // own authorized review paths.
+            if !parsed.unresolvedReferences.isEmpty,
+               case .bullets? = parsed.request.writingDirections.first,
+               !output.utf8.elementsEqual(speech.utf8) {
+                throw ScribeProviderError.invalidResult
+            }
             try ScribeRequestPolicy.validateDirectDraftDirectionSeparation(
                 output, spokenRequest: speech, protectedValues: protected, parsed: parsed
             )
+            if let source = ScribeDirectDraftPolicy.completeFactualUpdate(parsed.request),
+               !source.utf8.elementsEqual(output.utf8), !RevisionFactGuard.preservesFacts(in: source, output: output) {
+                throw ScribeProviderError.invalidResult
+            }
             try ScribeRequestPolicy.validateDirectDraftUncertainty(output, writing: parsed)
             try ScribeRequestPolicy.validateDirectDraftRecipient(output, spokenRequest: speech, protectedValues: protected, parsed: parsed)
             try ScribeRecipientRestrictionPolicy.validate(
@@ -1223,7 +1233,18 @@ enum ScribeRequestPolicy {
         }
         let zones = timeZones(in: spokenRequest)
         if !zones.isEmpty, zones != timeZones(in: output) { throw ScribeProviderError.invalidResult }
-        if parsed.unresolvedReferences.isEmpty {
+        if parsed.unresolvedReferences.isEmpty, case .bullets? = parsed.request.writingDirections.first {
+            var source = parsed.request
+            // Match the compiler's projection. Superseded values are not
+            // independent points that can justify a longer list.
+            if let corrections = ScribeSpokenCorrections(spokenRequest, protectedValues: protectedValues) {
+                source = ScribeWritingDirectionParser.parse(
+                    try corrections.resolvedSpeech(), protectedValues: protectedValues
+                ).request
+            }
+            try validateBulletShape(output, directions: parsed.request.writingDirections,
+                                    sourcePointCount: ScribeDirectDraftPolicy.formatOnlyPoints(in: source)?.count)
+        } else if parsed.unresolvedReferences.isEmpty {
             try validateBulletShape(output, directions: parsed.request.writingDirections)
         }
         if namedCodingTask(in: spokenRequest, writing: parsed) != nil,
@@ -1547,7 +1568,9 @@ enum ScribeRequestPolicy {
         return encoded
     }
 
-    static func validateBulletShape(_ output: String, directions: [ScribeWritingDirection]) throws {
+    static func validateBulletShape(
+        _ output: String, directions: [ScribeWritingDirection], sourcePointCount: Int? = nil
+    ) throws {
         for case .bullets(let count) in directions {
             let lines = output.split(whereSeparator: { $0.isNewline })
             var seen = Set<String>()
@@ -1576,7 +1599,9 @@ enum ScribeRequestPolicy {
             }
             // A smaller supported list is valid. Plain prose or code alone
             // cannot satisfy an explicit list request with a supplied source.
-            guard !seen.isEmpty else { throw ScribeProviderError.invalidResult }
+            guard !seen.isEmpty, sourcePointCount.map({ $0 == seen.count }) ?? true else {
+                throw ScribeProviderError.invalidResult
+            }
         }
     }
 

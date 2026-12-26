@@ -502,6 +502,46 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func shorteningRetainsOwnerAndEventForEveryQuantifiedStatement() throws {
+        let quote = "Lin, North approved $320 per seat. South is considering $490 per month and has not approved it."
+        let schedule = "Remy, the preview is tentative for May 8 at 9 AM PDT. The audit is confirmed for May 9 at 2 PM EDT."
+        for (base, wrong) in [
+            (quote, "Lin, South approved $320 per seat. North is considering $490 per month and has not approved it."),
+            (quote, "Lin, North approved $320 per seat. West is considering $490 per month and has not approved it."),
+            (quote, "Kai, North approved $320 per seat. South is considering $490 per month and has not approved it."),
+            (quote, "North approved $320 per seat. South is considering $490 per month and has not approved it."),
+            (schedule, "Remy, the audit is tentative for May 8 at 9 AM PDT. The preview is confirmed for May 9 at 2 PM EDT."),
+            (schedule, "Remy, the preview is tentative for May 8 at 9 AM PDT. The preview is confirmed for May 9 at 2 PM EDT.")
+        ] {
+            let request = makeRequest(instruction: "Make it shorter.", draft: base)
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                try ScribeDraftRefinementPolicy.validateOutput(wrong, for: request)
+            }
+        }
+        let formal = "Dear Remy, the preview is tentatively scheduled for May 8 at 9 AM PDT. The audit is confirmed for May 9 at 2 PM EDT."
+        let request = makeRequest(instruction: "Make it more formal.", draft: schedule)
+        #expect(try ScribeDraftRefinementPolicy.validateOutput(formal, for: request) == formal)
+        let explicit = makeRequest(instruction: "Change Lin to Kai.", draft: quote)
+        let renamed = quote.replacingOccurrences(of: "Lin,", with: "Kai,")
+        #expect(try ScribeDraftRefinementPolicy.validateOutput(renamed, for: explicit) == renamed)
+    }
+
+    @Test
+    func unchangedShorteningCanContractUnprotectedNegationsWithoutInventingFacts() throws {
+        let base = "Lin, North approved $320 per seat. South is considering $490 per month and has not approved it."
+        let request = makeRequest(instruction: "Make it shorter.", draft: base)
+        let shorter = ScribeDraftRefinementPolicy.reviseUnchangedOutput(base, for: request)
+        #expect(shorter == base.replacingOccurrences(of: "has not", with: "hasn't"))
+        #expect(try ScribeDraftRefinementPolicy.validateOutput(shorter, for: request) == shorter)
+        for item in [makeRequest(instruction: "Please keep the exact words.", draft: base),
+                     makeRequest(instruction: "Shorter.", draft: base, protected: ["has not approved"]),
+                     makeRequest(instruction: "Shorter.", draft: "They said “We have not approved it.”"),
+                     makeRequest(instruction: "Shorter.", draft: "The field is named \u{60}has not\u{60}.")] {
+            #expect(ScribeDraftRefinementPolicy.reviseUnchangedOutput(item.baseDraft, for: item) == item.baseDraft)
+        }
+    }
+
+    @Test
     func styleEditsCannotChangeQuantitiesOrReverseCommitments() throws {
         let changes = [
             ("The cap is $1,250.50 per month.", "Cap is $12,500.50 per month."),

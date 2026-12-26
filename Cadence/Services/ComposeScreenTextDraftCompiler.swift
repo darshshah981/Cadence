@@ -229,49 +229,40 @@ enum ComposeScreenTextDraftCompiler {
             output: text,
             requirements: ScribeRecipientRestrictionPolicy.extract(from: request.spokenTranscript)
         )
-        try validateSpokenSchedulingCommitment(text, spokenRequest: request.spokenTranscript)
+        if let slot = SpokenSlot(request.spokenTranscript), !slot.accepts(text) {
+            throw ScribeProviderError.invalidResult
+        }
         return text
     }
 
-    /// For a complete spoken day-and-hour acceptance, source text may explain
-    /// the conversation but cannot replace the speaker's own commitment.
-    private static func validateSpokenSchedulingCommitment(
-        _ output: String, spokenRequest: String
-    ) throws {
-        let pattern = #"^Reply that (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) at ([0-9]{1,2}) works\.?$"#
-        guard let expression = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive),
-              let match = expression.firstMatch(
-                in: spokenRequest,
-                range: NSRange(location: 0, length: (spokenRequest as NSString).length)
-              ) else { return }
-        let source = spokenRequest as NSString
-        let requiredDay = source.substring(with: match.range(at: 1)).lowercased()
-        let hour = source.substring(with: match.range(at: 2))
-        let names = ["monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday"]
-        let abbreviations = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
-        for (day, abbreviation) in zip(names, abbreviations) {
-            let mentioned = output.range(
-                of: #"\b(?:"# + day + "|" + abbreviation + #")\b"#,
-                options: [.regularExpression, .caseInsensitive]
-            ) != nil
-            if mentioned != (day == requiredDay) { throw ScribeProviderError.invalidResult }
+    /// A fully specified acceptance needs no facts from a window. Use the
+    /// speaker's slot for preparation and require any alternative to describe
+    /// that entire slot alone. Matching two tokens could admit a second time,
+    /// a condition or a separate claim of payment.
+    private struct SpokenSlot {
+        let day: String
+        let hour: String
+
+        init?(_ speech: String) {
+            guard let match = speech.firstMatch(
+                of: #/(?i)^\s*(?:please\s+)?reply that (Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday) at ([0-9]{1,2}) works\.?\s*$/#
+            ) else { return nil }
+            day = String(match.1).capitalized
+            hour = String(match.2)
         }
-        let spelledHours = [
-            "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve"
-        ]
-        let word = Int(hour).flatMap { (1...12).contains($0) ? spelledHours[$0 - 1] : nil }
-        let hourPattern = #"\b(?:"# + hour + (word.map { "|" + $0 } ?? "") + #")\b"#
-        guard output.range(of: hourPattern, options: [.regularExpression, .caseInsensitive]) != nil else {
-            throw ScribeProviderError.invalidResult
-        }
-        // Keeping the named slot is insufficient if the model reverses the
-        // speaker's acceptance or turns it back into an open question. This
-        // deliberately covers only the complete "Reply that ... works" shape.
-        let negatedCommitment = #"\b(?:does(?:n['’]t| not)|is(?:n['’]t| not)|can(?:['’]t|not| not)|could(?:n['’]t| not)|would(?:n['’]t| not)|won['’]t|unable|unavailable|not)\b"#
-        let affirmativeCommitment = #"\b(?:works|fine|good|okay|ok|available|suits|possible|yes|can\s+(?:meet|do|make)|let['’]s\s+meet)\b"#
-        guard output.range(of: negatedCommitment, options: [.regularExpression, .caseInsensitive]) == nil,
-              output.range(of: affirmativeCommitment, options: [.regularExpression, .caseInsensitive]) != nil else {
-            throw ScribeProviderError.invalidResult
+
+        var message: String { "\(day) at \(hour) works." }
+
+        func accepts(_ text: String) -> Bool {
+            guard let number = Int(hour), (0...23).contains(number) else { return false }
+            let spelled = ["one", "two", "three", "four", "five", "six",
+                           "seven", "eight", "nine", "ten", "eleven", "twelve"]
+            let time = (1...12).contains(number) ? "(?:\(hour)|\(spelled[number - 1]))" : hour
+            let slot = #"(?:\#(day)|\#(day.prefix(3))\.?)\h+at\h+\#(time)"#
+            let confirms = #"\#(slot)\h+(?:works(?:\h+for\h+me)?|suits\h+me|(?:is|sounds)\h+(?:fine|good|okay|ok)(?:\h+for\h+me)?)"#
+            let firstPerson = #"(?:I\h+can\h+(?:meet|do|make)|let['’]s\h+meet)\h+(?:on\h+)?\#(slot)"#
+            let pattern = #"(?i)\A\h*(?:(?:sure|yes|ok|okay)[,!]?\h+)?(?:\#(confirms)|\#(firstPerson))[.!]?\h*\z"#
+            return text.range(of: pattern, options: .regularExpression) != nil
         }
     }
 
@@ -289,11 +280,16 @@ enum ComposeScreenTextDraftCompiler {
     /// neither a model decision nor any claims copied from the chosen window.
     private enum SpeakerPlan {
         case acknowledge
+        case acceptedSlot(SpokenSlot)
         case update(String)
         case open
 
         init(_ request: ScribeRequest) {
             let speech = request.spokenTranscript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if request.exactLiterals.isEmpty, let slot = SpokenSlot(speech) {
+                self = .acceptedSlot(slot)
+                return
+            }
             if request.exactLiterals.isEmpty,
                speech.range(
                 of: #"^(?:please\s+)?(?:reply|respond)(?:\s+to\s+(?:(?:this|that|the)(?:\s+(?:message|email|thread))?|it|them))?[.!]?\z"#,
@@ -325,12 +321,14 @@ enum ComposeScreenTextDraftCompiler {
         var preparedDraft: String? {
             switch self {
             case .acknowledge: return "Thanks for your message."
+            case let .acceptedSlot(slot): return slot.message
             case let .update(subject): return "Could you please provide an update on \(subject)?"
             case .open: return nil
             }
         }
 
         func constrain(_ output: String) -> String {
+            if case .acceptedSlot = self { return output }
             guard let preparedDraft else { return output }
             if case let .update(subject) = self {
                 // Preserve a complete alternative only when the exact subject

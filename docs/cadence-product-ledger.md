@@ -899,3 +899,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **134.** An identifier with trailing data could still reach the UUID parser. The analytics client also relied on implicit cache and cookie behavior.
 
 Require the full identifier length before reuse and set the transport exclusions explicitly. [The offline run](cadence-verification.md#analytics-and-local-retention) traced three allowlisted requests and one Compose round trip, cancelled the pending send on opt-out and found no protected values in the six retained files. OS crash reports remain open.
+
+## Review 138
+
+**089–091, 093.** The first local run invented a filler bullet, repeated a conditional point, dropped recipients and omitted a two-file restriction. Fixing the incomplete flag parser exposed that last omission independently. Six style edits also passed with reassigned subjects or a missing or changed recipient.
+
+Use the shared writing rules without a duplicate user reminder. Carry explicit list points, covered quantified statements, attached flag values, the scope of file restrictions and a spoken acceptance through preparation and review. The [17-case study](../tools/ComposeWritingProbe/README.md) traced the exact primary and challenge requests. All 16 sourced primary drafts met the declared checks after review. A hosted missing-source test issued no request. The 236 passing targeted cases included 12 required tests, with four model checks gated in that run. The study is exposed development evidence.

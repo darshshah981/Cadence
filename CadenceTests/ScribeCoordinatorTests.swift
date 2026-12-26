@@ -5901,6 +5901,21 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func missingBulletSourceDoesNotReachTheProvider() async throws {
+        let provider = CapturingScribeProvider(resultText: "Must remain unused")
+        let speech = "Put this in three bullets."
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(fixture.coordinator.failure == .missingSource)
+        #expect(fixture.coordinator.reviewedResult == nil)
+        #expect(fixture.coordinator.literalRecoveryTranscript == speech)
+        #expect(await provider.requests.isEmpty)
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
+    @Test
     func sourceFreeSummaryDoesNotDispatchOrReviewTheCommand() async throws {
         let provider = CapturingScribeProvider(resultText: "Summarize this in one sentence.")
         let fixture = ScribeCoordinatorFixture(

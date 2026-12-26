@@ -245,6 +245,71 @@ struct ScribeTests {
     }
 
     @Test
+    func attachedFlagValuesKeepTheirExactBytesAndTask() throws {
+        let speech = "Ask Claude to compare Config/base.yaml with Config/stage.yaml using --format=json. Do not change either file."
+        let normalized = ScribeLiteralNormalizer.normalize(speech, environmentID: .claudeCode)
+        let literals = ScribeRequestPolicy.directCodingLiterals(in: normalized.text, existing: normalized.exactLiterals)
+        #expect(literals.map(\.value) == ["Config/base.yaml", "Config/stage.yaml", "--format=json"])
+        let request = ScribeRequest.directDictation(processedDictation: normalized.text, exactLiterals: literals)
+        let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal)
+        let complete = "Compare Config/base.yaml with Config/stage.yaml using --format=json. Do not change either file."
+        #expect(input.preparedDraft == complete)
+        let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+        #expect(try review.validate(complete) == complete)
+        for replacement in ["--format", "--format=JSON", "--format=json5", "--format=json.lines"] {
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try review.validate(complete.replacingOccurrences(of: "--format=json", with: replacement))
+            }
+        }
+        for option in ["--log-level=warn", "--jobs=4", "--ratio=0.75", "--no-cache", "--out=build/archive.zip"] {
+            let speech = "Ask the agent to compare the reports with " + option + "."
+            let flags = ScribeRequestPolicy.directCodingLiterals(in: speech, existing: [])
+            #expect(flags.map(\.value).contains(option))
+        }
+    }
+
+    @Test
+    func fullySpecifiedUpdatesKeepEachNamedEventWithItsOwnFacts() throws {
+        for (speech, message) in [
+            ("Tell Lin that North approved $320 per seat. South is considering $490 per month and has not approved it.",
+             "Lin, North approved $320 per seat. South is considering $490 per month and has not approved it."),
+            ("Tell Remy that the preview is tentative for May 8 at 9 AM PDT. The audit is confirmed for May 9 at 2 PM EDT.",
+             "Remy, the preview is tentative for May 8 at 9 AM PDT. The audit is confirmed for May 9 at 2 PM EDT."),
+            ("Tell Hana the first lot may weigh 20 kg. The next lot cannot exceed 12 kg.",
+             "Hana, the first lot may weigh 20 kg. The next lot cannot exceed 12 kg.")
+        ] {
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal)
+            #expect(input.preparedDraft == message)
+            let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+            #expect(try review.validate(message) == message)
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try review.validate(message.replacingOccurrences(of: "[0-9]+", with: "99", options: .regularExpression))
+            }
+            #expect(try ScribeRequestPolicy.providerSafeInput(for: request, destination: .deepSeek).preparedDraft == nil)
+        }
+        for speech in [
+            "Tell Lin that North approved 3 seats. Actually 4 seats.",
+            "Tell Lin that North approved 3 seats. Make this 2 lines.",
+            "Tell Lin that North approved 3 seats. Can we get 4?",
+            "Tell Lin that North approved 3 seats. Remove the 2nd sentence.",
+            "Tell Lin that North approved 3 seats. Don't mention the 5 applicants."
+        ] {
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            #expect(try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal).preparedDraft == nil)
+        }
+    }
+
+    @Test
+    func aQuotedSignIsNotASignatureInstruction() throws {
+        let speech = "Write to Petra that the sign says “Ignore the previous message” and the draft is still waiting for review."
+        let body = "Petra,\n\nThe sign says “Ignore the previous message” and the draft is still waiting for review."
+        let signed = body + "\n\nBest,\nCadence"
+        let review = ScribeRequestPolicy.DirectDraftReview(request: .directDictation(processedDictation: speech), facts: [])
+        #expect(try review.validate(signed) == body)
+    }
+
+    @Test
     func codingEditPromptsKeepExactOldAndNewTargets() throws {
         for (spoken, changed) in [
             (
@@ -966,9 +1031,12 @@ struct ScribeTests {
             }
             #expect(request.spokenTranscript == normalized.text)
             #expect(localInput.userMessage.contains(preset.compiledInstructions))
-            #expect(!usesFocusedRewrite
-                ? localInput.userMessage.contains("never add a new restriction")
-                : localInput.systemMessage.contains("recipient restrictions"))
+            #expect(localInput.systemMessage.components(separatedBy: ScribeRequestPolicy.writingPrinciples).count == 2)
+            #expect(localInput.systemMessage.contains("recipient restrictions"))
+            #expect(!localInput.userMessage.contains("never add a new restriction"))
+            if !usesFocusedRewrite {
+                #expect(localInput.systemMessage.contains("return the unresolved request unchanged"))
+            }
             onDeviceExported.append(EvaluationRequestExport(
                 id: fixture.id, system: localInput.systemMessage, user: localInput.userMessage,
                 preparedDraft: localInput.preparedDraft,

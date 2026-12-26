@@ -3,12 +3,64 @@ import OSLog
 
 private let scribeDirectDraftLogger = Logger(subsystem: Bundle.main.bundleIdentifier ?? "Cadence", category: "ScribeDirectDraft")
 
+/// The same local analysis powers no-loss formatting and style review.
+/// Recognize only complete, quantified declarations with distinct subjects.
+/// Neither the extracted names nor an earlier version go into a new prompt.
+struct ScribeQuantifiedUpdate {
+    struct Statement {
+        let subject: String
+        let text: String
+    }
+    let recipient: String?
+    let statements: [Statement]
+
+    private static let address = try! NSRegularExpression(
+        pattern: #"\A(?:(?:Hi|Dear|Hello)\h+)?(\p{Lu}[\p{L}\p{M}’'-]{0,47})[,!:]\s+"#)
+    private static let declaration = try! NSRegularExpression(
+        pattern: #"""
+        (?x)\A(?:
+           (?:[Tt]he|[Oo]ur|[Ee]ach|[Bb]oth|[Aa]n?)\h+([\p{L}\p{M}’'-]+(?:\h+[\p{L}\p{M}’'-]+){0,3}?)
+          |(\p{Lu}[\p{L}\p{M}’'-]*(?:\h+\p{Lu}[\p{L}\p{M}’'-]*){0,2})
+        )\h+(?:(?:is|are|was|were|has|have)(?:n['’]t)?|may|might|can|cannot|will|approved|confirmed|costs|requires|needs)\b
+        """#)
+
+    init?(_ text: String) {
+        guard text.utf8.count <= 4_096, text.contains(where: \.isNumber) else { return nil }
+        let source = text as NSString
+        let address = Self.address.firstMatch(in: text, range: NSRange(location: 0, length: source.length))
+        recipient = address.map { source.substring(with: $0.range(at: 1)) }
+        let body = source.substring(from: address.map { NSMaxRange($0.range) } ?? 0)
+        var sentences: [String] = []
+        body.enumerateSubstrings(in: body.startIndex..., options: .bySentences) { sentence, _, _, _ in
+            if let sentence { sentences.append(sentence.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        }
+        guard (2...12).contains(sentences.count) else { return nil }
+        var subjects = Set<String>()
+        var values: [Statement] = []
+        for sentence in sentences {
+            let ns = sentence as NSString
+            guard sentence.last == ".", sentence.contains(where: \.isNumber),
+                  let match = Self.declaration.firstMatch(in: sentence, range: NSRange(location: 0, length: ns.length))
+            else { return nil }
+            let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
+            let subject = ns.substring(with: range).lowercased()
+            guard subjects.insert(subject).inserted else { return nil }
+            values.append(Statement(subject: subject, text: sentence))
+        }
+        statements = values
+    }
+}
+
 /// Narrow formatting rules for already-worded coding-agent requests, simple
 /// private-reason attendance declines, and uncertainty reply placement. They cannot
 /// answer a question, invent facts, perform a task, or change its constraints.
 /// Other requests still use the selected provider's rewriting path.
 enum ScribeDirectDraftPolicy {
     static func prepare(_ request: ScribeWritingRequest) -> String? {
+        if let update = completeFactualUpdate(request) { return update }
+        if let points = formatOnlyPoints(in: request) {
+            return points.map { "- " + $0 }.joined(separator: "\n")
+        }
         if let greeting = preparesFormalGreeting(request) { return greeting }
         if let question = preservesCompleteRecipientQuestion(request) { return question }
         if let casual = preparesCasualReadyStatus(request) { return casual }
@@ -60,6 +112,58 @@ enum ScribeDirectDraftPolicy {
         // Preserve every body byte, including recipient restrictions. Only
         // the explicit spoken frame changes to an imperative for its recipient.
         return "Explain " + frame.body
+    }
+
+    /// Avoid a lossy paraphrase when the speaker has already supplied a
+    /// complete sequence of quantified statements to one named recipient.
+    /// Only the address and unambiguous leading complementizer change.
+    static func completeFactualUpdate(_ request: ScribeWritingRequest) -> String? {
+        guard request.writingDirections.isEmpty, request.unresolvedReferences.isEmpty,
+              request.originalTranscript == request.message,
+              request.protectedSpans.allSatisfy({ $0.kind != .quotedOrLiteralRequest }),
+              let frame = request.recipientFrame, frame.kind == .tell, case .named(let name) = frame.recipient,
+              request.message.hasPrefix("Tell ") || request.message.hasPrefix("tell "),
+              !request.message.lowercased().hasPrefix("tell \(name.lowercased()) to "),
+              frame.body.utf8.count <= 1_024, !frame.body.contains(where: \.isNewline),
+              frame.body.range(of: #"(?i)[?!;:]|\b(?:actually|instead|rather|I mean|correction)\b"#,
+                               options: .regularExpression) == nil,
+              ScribeSpokenCorrections(frame.body, protectedValues: []) == nil else { return nil }
+        let body = frame.body.replacingOccurrences(
+            of: #"^[Tt]hat\s+(?=(?:the|we|our|it|both|each|a|an)\b|\p{Lu})"#,
+            with: "", options: .regularExpression)
+        let addressed = name + ", " + body
+        guard let statements = ScribeQuantifiedUpdate(addressed), statements.recipient == name else { return nil }
+        return addressed
+    }
+
+    /// When formatting is the entire task, preserve independent source sentences
+    /// intact. A requested count is a ceiling, never a reason to add a fact.
+    /// Keep compound lists, edits and ambiguous segmentation on the writing path.
+    static func formatOnlyPoints(in request: ScribeWritingRequest) -> [String]? {
+        guard request.writingDirections.count == 1, case .bullets(let count) = request.writingDirections[0],
+              count > 0, request.recipientFrame == nil, request.unresolvedReferences.isEmpty,
+              request.protectedSpans.isEmpty, request.message != request.originalTranscript,
+              request.message.utf8.count <= 8_192, !request.message.contains(where: \.isNewline),
+              request.message.range(of: #"(?i)[,;:•\x60]|\b(?:and|or|but|then|also|plus|actually|instead|rather|I mean)\b"#,
+                                    options: .regularExpression) == nil,
+              ScribeSpokenCorrections(request.message, protectedValues: []) == nil else { return nil }
+        let text = request.message
+        var points: [String] = []
+        text.enumerateSubstrings(in: text.startIndex..., options: .bySentences) { part, _, _, stop in
+            guard let part else { return }
+            points.append(part.trimmingCharacters(in: .whitespaces))
+            if points.count > count { stop = true }
+        }
+        guard !points.isEmpty, points.count <= count,
+              points.allSatisfy({ point in
+                  point.split(whereSeparator: \.isWhitespace).count >= 2
+                      && point.last.map({ ".!?".contains($0) }) == true
+                      && point.range(of: #"(?i)^(?:[-*+]|[0-9]{1,3}[.)]\s|(?:if|unless|only if|provided|except|because|otherwise)\b)"#,
+                                     options: .regularExpression) == nil
+              }) else { return nil }
+        let identities = points.map { $0.lowercased().trimmingCharacters(in: .punctuationCharacters) }
+        guard Set(identities).count == points.count else { return nil }
+        return points
     }
 
     /// The speaker has already asked a complete, recipient-facing question.
@@ -813,9 +917,19 @@ enum ScribeDirectDraftPolicy {
         let source = request.message as NSString
         let action = source.substring(with: match.range(at: 1))
         let remainder = source.substring(with: match.range(at: 2))
-        guard !remainder.isEmpty, !remainder.contains("\n"),
-              !remainder.contains("?"),
-              remainder.range(of: #"[.!]\s+\p{Lu}"#, options: .regularExpression) == nil else { return nil }
+        let named = request.message.range(of: #"(?i)^Ask\s+(?:Codex|Claude)\s+to\b"#,
+                                          options: .regularExpression) != nil
+        guard !remainder.isEmpty, !remainder.contains("\n"), !remainder.contains("?"),
+              !named || !ScribeWrittenRelativeFilePolicy.values(in: remainder).isEmpty else { return nil }
+        // A separate read-only restriction is part of the task. A second
+        // action or an instruction to change the wording still needs review.
+        if remainder.range(of: #"[.!]\s+\p{Lu}"#, options: .regularExpression) != nil {
+            guard named,
+                  remainder.range(
+                    of: #"(?i)^[^\r\n]*?[.!]\s+do not (?:change|modify|edit|write|delete|touch)\s+(?:(?:any|the|either|these|both)\s+)?(?:files?|code|anything)[.!]?\z"#,
+                    options: .regularExpression
+                  ) != nil, remainder.components(separatedBy: ". ").count == 2 else { return nil }
+        }
         return action.prefix(1).uppercased() + String(action.dropFirst()) + " " + remainder
     }
 
@@ -999,7 +1113,7 @@ enum ScribeDirectDraftPolicy {
     private static let supportedQuestion = #"^why [^.!?\r\n]{1,320}[.?]?(?:\s+Do not (?:make any changes|edit files|change code)[.!?]?)*$"#
 
     private static let codingInstructionPattern = try! NSRegularExpression(
-        pattern: #"^(?:(?:Ask\s+(?:the\s+)?(?:coding\s+)?(?:agent|assistant)\s+to)|(?:Draft\s+a\s+(?:short\s+)?request\s+to))\s+(inspect|investigate|review|check|locate|find)\s+(.+)$"#,
+        pattern: #"^(?:(?:Ask\s+(?:Codex|Claude|(?:the\s+)?(?:coding\s+)?(?:agent|assistant))\s+to)|(?:Draft\s+a\s+(?:short\s+)?request\s+to))\s+(inspect|investigate|review|check|locate|find|compare)\s+(.+)$"#,
         options: .caseInsensitive
     )
     private static let quotedCodingInspectionPattern = try! NSRegularExpression(

@@ -506,8 +506,11 @@ enum ScribeLiteralNormalizer {
         pattern: "\\b([A-Za-z0-9][A-Za-z0-9_-]*)\\s+dot\\s+(\(extensionAlternation))\\b",
         options: .caseInsensitive
     )
+    // Use the same complete token for automatic literal detection and
+    // review. A bare --option cannot stand in for --option=value.
+    static let writtenFlagPattern = #"(?<![\p{L}\p{M}\p{N}_-])--[A-Za-z0-9][A-Za-z0-9_-]*(?:=[\p{L}\p{M}\p{N}_./+@:~%=-]*[\p{L}\p{M}\p{N}_/+-])?(?=\z|\s|[,;:!?)}\]"'’”\x60]|\.(?=\z|\s|[\])}"'’”\x60]))"#
     private static let alreadyExactPattern = try! NSRegularExpression(
-        pattern: "(?<![A-Za-z0-9_])(?:--[A-Za-z0-9-]+|[A-Za-z0-9][A-Za-z0-9_/-]*(?:\\.[A-Za-z0-9_/-]+)+)(?![A-Za-z0-9_])"
+        pattern: writtenFlagPattern + #"|(?<![A-Za-z0-9_])[A-Za-z0-9][A-Za-z0-9_/-]*(?:\.[A-Za-z0-9_/-]+)+(?![A-Za-z0-9_])"#
     )
 
     private static let spokenDigits: [String: String] = [

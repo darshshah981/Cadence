@@ -248,7 +248,26 @@ enum ScribeDraftRefinementPolicy {
     static func reviseUnchangedOutput(_ output: String, for request: ScribeDraftRefinementRequest) -> String {
         guard Data(output.utf8) == Data(request.baseDraft.utf8) else { return output }
         return conciseTechnicalPrompt(request) ?? conciseTimedStatus(request)
-            ?? warmerShorterProtectedDecline(request) ?? output
+            ?? warmerShorterProtectedDecline(request) ?? contractingNegations(request) ?? output
+    }
+
+    /// A no-op generation can still support a small, mechanical shortening.
+    /// Never contract a quote, an identifier, or a passage marked exact.
+    /// The normal style and fact checks run before accepting this revision.
+    private static func contractingNegations(_ request: ScribeDraftRefinementRequest) -> String? {
+        let base = request.baseDraft
+        guard request.exactLiterals.isEmpty, request.protectedText.isEmpty, request.writingDefaults.isEmpty,
+              request.recipientRestrictions.isEmpty, base.utf8.count <= 8_192,
+              ScribeQuotedText.spans(in: base).isEmpty,
+              !ScribeRequestPolicy.isCodingDelegation(base),
+              request.token.instruction.utterance.range(
+                of: #"(?i)^\s*(?:please\s+)?(?:(?:make\s+(?:it|that|this|the draft)\s+)?(?:shorter|briefer|more concise)|shorten (?:it|this|the draft))[.!]?\s*\z"#,
+                options: .regularExpression
+              ) != nil else { return nil }
+        let edited = base.replacingOccurrences(
+            of: #"\b([Hh]as|[Hh]ave|[Hh]ad|[Ii]s|[Aa]re|[Ww]as|[Ww]ere|[Dd]oes|[Dd]id|[Cc]ould|[Ww]ould|[Ss]hould) not\b"#,
+            with: "$1n't", options: .regularExpression)
+        return edited.utf8.count < base.utf8.count ? edited : nil
     }
 
     private static func conciseTechnicalPrompt(_ request: ScribeDraftRefinementRequest) -> String? {
@@ -406,7 +425,7 @@ enum ScribeDraftRefinementPolicy {
 /// Local checks for presentation edits. Compare ordered signals so a repeated
 /// figure cannot silently disappear or trade places with another. These checks
 /// do not establish semantic equivalence or interpret arbitrary edit requests.
-private enum RevisionFactGuard {
+enum RevisionFactGuard {
     private static let style = try! NSRegularExpression(
         pattern: #"^(?:(?:make (?:it|that|this|this message|the rest|the draft) )?(?:shorter|warmer|friendlier|clearer|simpler|briefer|(?:more |less )?(?:concise|formal|professional|direct|casual|polite))|(?:shorten|simplify|tighten|condense) (?:it|that|this|the draft)|keep (?:it brief|(?:the |all |all the )?(?:exact )?(?:numbers|figures|amounts|dates|timing|facts|first sentence|quoted phrase)(?: unchanged| exactly| as is)?))$"#
     )
@@ -533,6 +552,17 @@ private enum RevisionFactGuard {
     }
 
     static func preservesFacts(in base: String, output: String) -> Bool {
+        guard preservesValues(in: base, output: output) else { return false }
+        guard let source = ScribeQuantifiedUpdate(base) else { return true }
+        guard let edited = ScribeQuantifiedUpdate(output),
+              edited.recipient == source.recipient,
+              edited.statements.count == source.statements.count else { return false }
+        return zip(source.statements, edited.statements).allSatisfy { before, after in
+            before.subject == after.subject && preservesValues(in: before.text, output: after.text)
+        }
+    }
+
+    private static func preservesValues(in base: String, output: String) -> Bool {
         guard ScribeApprovalDependency.preservesRequirement(in: base, output: output),
               calendarDates(in: base) == calendarDates(in: output),
               ScribeRequestPolicy.timeZones(in: base) == ScribeRequestPolicy.timeZones(in: output),

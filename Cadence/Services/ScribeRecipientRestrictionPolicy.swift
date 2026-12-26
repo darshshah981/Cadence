@@ -114,6 +114,13 @@ enum ScribeRecipientRestrictionPolicy {
         }
     }
 
+    private static func protectsBothFiles(_ clause: String) -> Bool {
+        matches(#"^(?:please\s+)?(?:(?:do\s+not|don['’]t)\s+(?:edit|modify|change)\s+either\s+file|leave\s+both\s+files\s+(?:untouched|unchanged))$"#, in: clause)
+            || hasImperativeActionPrefix(clause) && hasCoordinatedRestrictionSuffix(
+                clause, primary: #"without\s+(?:editing|modifying|changing)\s+either\s+file"#
+            )
+    }
+
     // `noChanges` intentionally accepts only all-change equivalents. A code or
     // file-only promise is weaker and must not satisfy this broader restriction.
     private static func isSourceRestriction(_ restriction: ScribeRecipientRestriction, clause: String) -> Bool {
@@ -128,8 +135,10 @@ enum ScribeRecipientRestrictionPolicy {
                 || hasImperativeActionPrefix(clause) && hasCoordinatedRestrictionSuffix(
                     clause, primary: #"without\s+(?:changing|modifying|editing)\s+code"#
                 )
+        case .noEditsToEitherFile:
+            return protectsBothFiles(clause)
         case .noFileEdits:
-            return matches(#"^(?:please\s+)?do\s+not\s+(?:edit|modify|change)\s+files$"#, in: clause)
+            return matches(#"^(?:please\s+)?do\s+not\s+(?:edit|modify|change)\s+(?:any\s+)?files$"#, in: clause)
                 || matches(#"^(?:please\s+)?leave\s+files\s+untouched$"#, in: clause)
                 || hasImperativeActionPrefix(clause) && hasCoordinatedRestrictionSuffix(
                     clause, primary: #"(?:without\s+(?:editing|modifying|changing)\s+files|leave\s+files\s+untouched)"#
@@ -155,8 +164,10 @@ enum ScribeRecipientRestrictionPolicy {
                 || hasImperativeActionPrefix(clause) && hasCoordinatedRestrictionSuffix(
                     clause, primary: #"(?:with\s+no\s+code\s+changes|without\s+(?:changing|modifying|editing)\s+code)"#
                 )
+        case .noEditsToEitherFile:
+            return protectsBothFiles(clause)
         case .noFileEdits:
-            return matches(#"^(?:please\s+)?(?:do\s+not|don['’]t)\s+(?:edit|modify|change)\s+files$"#, in: clause)
+            return matches(#"^(?:please\s+)?(?:do\s+not|don['’]t)\s+(?:edit|modify|change)\s+(?:any\s+)?files$"#, in: clause)
                 || matches(#"^(?:please\s+)?leave\s+files\s+untouched$"#, in: clause)
                 || hasImperativeActionPrefix(clause) && hasCoordinatedRestrictionSuffix(
                     clause, primary: #"(?:with\s+no\s+file\s+edits|without\s+(?:editing|modifying|changing)\s+files|leave\s+files\s+untouched)"#
@@ -173,7 +184,7 @@ enum ScribeRecipientRestrictionPolicy {
         // A direct coding-agent address is still an imperative. Keep this
         // bounded to the same recipient vocabulary as the source recognizer;
         // reported speech and completed-action claims must not satisfy it.
-        matches(#"^(?:(?:codex|(?:the\s+)?coding\s+agent),\s+)?(?:please\s+)?(?:(?:ask\s+(?:(?:the\s+)?(?:coding\s+)?(?:agent|assistant)|codex)\s+to\s+|draft\s+(?:a\s+)?(?:short\s+)?request\s+to\s+)?(?:inspect|investigate|explain|find|review|check|look\s+into))\b"#, in: clause)
+        matches(#"^(?:(?:codex|claude|(?:the\s+)?coding\s+agent),\s+)?(?:please\s+)?(?:(?:ask\s+(?:(?:the\s+)?(?:coding\s+)?(?:agent|assistant)|codex|claude)\s+to\s+|draft\s+(?:a\s+)?(?:short\s+)?request\s+to\s+)?(?:compare|inspect|investigate|explain|find|review|check|look\s+into))\b"#, in: clause)
     }
 
     /// Supports only conjunctions of other recognized restriction fragments;

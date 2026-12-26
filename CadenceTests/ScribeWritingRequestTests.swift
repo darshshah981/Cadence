@@ -616,6 +616,62 @@ struct ScribeWritingRequestTests {
     }
 
     @Test
+    func formatOnlyListsPreserveSupportedPointsWithoutManufacturingContent() throws {
+        for (speech, expected) in [
+            ("Put this in three bullets: The sketches are ready. The review is on Tuesday. The printer needs a deposit.",
+             "- The sketches are ready.\n- The review is on Tuesday.\n- The printer needs a deposit."),
+            ("The sketches are ready. The review is on Tuesday. Turn this into three bullet points.",
+             "- The sketches are ready.\n- The review is on Tuesday."),
+            ("Put this in three bullets: The review is on Tuesday only if the sketches are ready.",
+             "- The review is on Tuesday only if the sketches are ready."),
+            ("Put this in two bullets: We start Wednesday, actually Thursday.", "- We start Thursday."),
+            ("Put this in four bullets: Sales reached $1.25 million. Returns stayed below 3%.",
+             "- Sales reached $1.25 million.\n- Returns stayed below 3%.")
+        ] {
+            let request = ScribeRequest.directDictation(processedDictation: speech)
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .legacyLocal)
+            #expect(input.preparedDraft == expected)
+            let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+            #expect(try review.validate(expected) == expected)
+            #expect(throws: ScribeProviderError.invalidResult) {
+                try review.validate(expected + "\n- No additional information is needed.")
+            }
+            if expected.contains("\n") {
+                #expect(throws: ScribeProviderError.invalidResult) {
+                    try review.validate(String(expected.prefix { !$0.isNewline }))
+                }
+            }
+        }
+    }
+
+    @Test
+    func unresolvedListCannotTurnCompilerInstructionsIntoADraft() throws {
+        let speech = "Put this in three bullets."
+        let review = ScribeRequestPolicy.DirectDraftReview(request: .directDictation(processedDictation: speech), facts: [])
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try review.validate("* Put this in three bullets.\n* Use fewer if necessary.\n* Return only the resulting draft.")
+        }
+        #expect(try review.validate(speech) == speech)
+    }
+
+    @Test
+    func ambiguousListsKeepTheSemanticRoute() throws {
+        for speech in [
+            "Put this in two bullets: The film is ready and the premiere starts tomorrow.",
+            "Put this in two bullets: Ravi, Mira, Jay.",
+            "Put this in two bullets: A train arrived. The crew got off. It left again.",
+            "Put this in two bullets: The dog is ready. The dog is ready.",
+            "Put this in two bullets: Tell Alice the venue is booked.",
+            "Put this in two bullets: The rain stopped. Make this warmer.",
+            "Put this in two bullets."
+        ] {
+            let input = try ScribeRequestPolicy.providerSafeInput(
+                for: .directDictation(processedDictation: speech), destination: .legacyLocal)
+            #expect(input.preparedDraft == nil, "\(speech)")
+        }
+    }
+
+    @Test
     func recognizesExplicitLeadingBulletCount() {
         let result = ScribeWritingDirectionParser.parse(
             "Put this in two bullets: the build is ready and testing starts Tuesday."

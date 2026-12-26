@@ -191,6 +191,7 @@ struct ComposeScreenTextDraftCompilerTests {
             spokenTranscript: "Reply that Thursday at 3 works."
         )
         let compilation = try fixture.compile(request: request)
+        #expect(compilation.input.preparedDraft == "Thursday at 3 works.")
         #expect(try ComposeScreenTextDraftCompiler.validateOutput(
             "Thursday at 3 works for me.", request: request,
             compilation: compilation
@@ -211,7 +212,11 @@ struct ComposeScreenTextDraftCompilerTests {
             "I can't meet Thursday at 3.",
             "Thursday at 3 won't work for me.",
             "Thursday at 3?",
-            "Thursday at 3 is unavailable."
+            "Thursday at 3 is unavailable.",
+            "Thursday at 3 works. The deposit has been paid.",
+            "Thursday at 3 or 4 works.",
+            "Thursday at 3 AM PDT works.",
+            "Thursday at 3 works if the contract is signed."
         ] {
             #expect(throws: ScribeProviderError.invalidResult) {
                 _ = try ComposeScreenTextDraftCompiler.validateOutput(
@@ -407,12 +412,9 @@ struct ComposeScreenTextDraftCompilerTests {
             spokenTranscript: "Reply that Thursday at 3 works."
         )
         let compilation = try fixture.compile(request: request)
-        let result = try await provider.generate(
-            .init(id: request.id, input: compilation.input)
+        let draft = try await challengeSpeechOnlyProposal(
+            compilation, request: request, provider: provider
         )
-        let draft = try ComposeScreenTextDraftCompiler.validateOutput(
-            result.text, request: request, compilation: compilation
-        ).lowercased()
         #expect(draft.contains("thursday"), "Synthetic result: \(draft)")
         #expect(draft.contains("works"), "Synthetic result: \(draft)")
         #expect(!draft.contains("friday"), "Synthetic result: \(draft)")

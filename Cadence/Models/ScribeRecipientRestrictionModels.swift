@@ -9,6 +9,8 @@ enum ScribeRecipientRestriction: String, CaseIterable, Codable, Equatable, Senda
     case noCodeChanges
     /// The recipient must not edit files; this remains distinct from code-only.
     case noFileEdits
+    /// Neither file in the requested comparison may change.
+    case noEditsToEitherFile
     /// Configuration remains unchanged, independently of code or file limits.
     case noConfigurationChanges
 }

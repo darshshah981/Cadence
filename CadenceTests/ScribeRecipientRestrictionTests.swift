@@ -3,6 +3,32 @@ import Testing
 
 struct ScribeRecipientRestrictionTests {
     @Test
+    func bothFilesStayProtectedWithoutChangingTheScopeOfOtherRestrictions() throws {
+        let speech = "Ask Claude to compare Config/base.yaml with Config/stage.yaml using --format=json. Do not change either file."
+        let sticky = ScribeRecipientRestrictionPolicy.extract(from: speech)
+        #expect(sticky == [.noEditsToEitherFile])
+        let literals = ScribeRequestPolicy.directCodingLiterals(in: speech, existing: [])
+        let request = ScribeRequest.directDictation(processedDictation: speech, exactLiterals: literals)
+        let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+        let action = "Compare Config/base.yaml and Config/stage.yaml using --format=json."
+        for limit in ["Do not change either file.", "Don't modify either file.", "Leave both files unchanged."] {
+            #expect(try review.validate(action + " " + limit) == action + " " + limit)
+        }
+        for addition in ["", " Do not change code.", " Leave one file untouched.",
+                         " Leave both files unchanged if possible.", " Explain “Do not change either file.”"] {
+            #expect(throws: ScribeRecipientRestrictionValidationError.missing(.noEditsToEitherFile)) {
+                try review.validate(action + addition)
+            }
+        }
+        #expect(ScribeRecipientRestrictionPolicy.extract(from: "Discuss “Do not change either file.”").isEmpty)
+        #expect(ScribeRecipientRestrictionPolicy.extract(
+            from: "Ask Claude to compare these without editing either file.") == sticky)
+        #expect(throws: ScribeRecipientRestrictionValidationError.missing(.noFileEdits)) {
+            try ScribeRecipientRestrictionPolicy.validate(output: action + " Do not edit either file.", requirements: [.noFileEdits])
+        }
+    }
+
+    @Test
     func observedConfigurationAndUntouchedFileLimitsArePreserved() throws {
         let configuration = ScribeRecipientRestrictionPolicy.extract(
             from: "Draft a short request to review the cache miss, but do not modify configuration."
