@@ -164,7 +164,8 @@ private enum ReleaseStudy {
     static func main() async {
         do { try await run() }
         catch {
-            try? emit(["kind": "stopped", "at": attempt, "stage": stage, "code": (error as? Stop)?.rawValue ?? "platform"])
+            let code = (error as? Stop)?.rawValue ?? (error as? Probe.Failure)?.rawValue ?? "platform"
+            try? emit(["kind": "stopped", "at": attempt, "stage": stage, "code": code])
             exit(1)
         }
     }
@@ -233,14 +234,59 @@ private enum ReleaseStudy {
         let doc = root.appendingPathComponent("Synthetic.txt")
         let sibling = second.appendingPathComponent("Synthetic.txt")
         for url in [doc, sibling] { try Data(Probe.initialText.utf8).write(to: url, options: .withoutOverwriting) }
+        // An accessory process can own a system permission sheet. Never try
+        // to displace it, even if the keyboard and pointer have been idle.
+        guard let prior = NSWorkspace.shared.frontmostApplication, !prior.isTerminated,
+              prior.activationPolicy == .regular, prior.isActive,
+              prior.bundleIdentifier != "com.apple.UserNotificationCenter" else { throw Stop.interaction }
         try await Probe.run(documentURL: doc, singleDocument: true) { app, owned, _ in
-            try await measure(app: app, document: owned, engine: engine, clips: clips, order: order)
+            try await measure(app: app, document: owned, prior: prior, engine: engine, clips: clips, order: order)
         }
         try emit(["kind": "closed", "attempts": attempt])
     }
 
-    static func measure(app: NSRunningApplication, document: URL, engine: WhisperKitTranscriptionEngine,
+    static func measure(app: NSRunningApplication, document: URL, prior: NSRunningApplication,
+                        engine: WhisperKitTranscriptionEngine,
                         clips: [String: Clip], order: [[String]]) async throws {
+        // A cold Launch Services handoff can leave the new process in
+        // the background. Request focus at most once and only for our one
+        // verified file, while the previous owner and input state are unchanged.
+        stage = "launchReady"
+        let deadline = ContinuousClock.now.advanced(by: .seconds(8))
+        let grace = ContinuousClock.now.advanced(by: .seconds(1))
+        var requested = false
+        var owned = false
+        while true {
+            guard !app.isTerminated, ContinuousClock.now < deadline else { throw Stop.timeout }
+            for event: CGEventType in [.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel] {
+                guard CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: event) > 30 else {
+                    throw Stop.interaction
+                }
+            }
+            if app.isActive, NSWorkspace.shared.frontmostApplication == app {
+                owned = true
+                if app.isFinishedLaunching { break }
+            } else {
+                guard !owned, !prior.isTerminated,
+                      NSWorkspace.shared.frontmostApplication == prior else { throw Stop.interaction }
+                if app.isFinishedLaunching, !requested, ContinuousClock.now >= grace {
+                    stage = "verifyLaunch"
+                    let instance = AXUIElementCreateApplication(app.processIdentifier)
+                    var value: CFTypeRef?
+                    guard app.launchDate != nil, app.bundleURL == Probe.applicationURL,
+                          NSRunningApplication(processIdentifier: app.processIdentifier) == app,
+                          AXUIElementCopyAttributeValue(instance, kAXWindowsAttribute as CFString, &value) == .success,
+                          let windows = value as? [AXUIElement], windows.count == 1,
+                          let path = Probe.text(kAXDocumentAttribute as CFString, from: windows[0]),
+                          URL(string: path)?.standardizedFileURL.resolvingSymlinksInPath() == document,
+                          NSWorkspace.shared.frontmostApplication == prior else { throw Stop.authority }
+                    stage = "initialActivation"
+                    requested = true
+                    guard app.activate() else { throw Stop.authority }
+                }
+            }
+            try await Task.sleep(for: .milliseconds(50))
+        }
         stage = "identify"
         let field = try await Probe.waitForOwnedEditor(app: app, document: document)
         // Saved application state can reappear even with restoration disabled.
