@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**183 of 254 checked. 71 remain open.** Of the original 169, 98 now have direct evidence for the stated criterion.
+**184 of 254 checked. 70 remain open.** Of the original 169, 99 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 10 | 19 | 0 | **29** |
+| Product behavior | 9 | 19 | 0 | **28** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 12 | 38 | 21 | **71** |
+| **Total** | 11 | 38 | 21 | **70** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -282,6 +282,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **018, 059** — [One attended sleep](../../cadence-verification.md#one-attended-sleep-and-wake) crossed the retry and fact deadlines. The later paused-draft assertion failed because wake took 137 seconds. Keep 023 open.
 
+- **033** — [Signed ending checks](../../cadence-verification.md#item-033) passed after fixing VoiceOver focus and startup cancellation. The delivery and release checks remain separate.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -449,7 +451,7 @@ These are source changes. The two-document demonstration, desktop delivery failu
 - [x] Recheck microphone permission after startup. Cancel ending capture on source loss, leaving the review, sleep and user switching. Keep take-specific controls outside scrolling content and expose recording activity in the native menu (`7abadafc`, `a27d010d`, `fa2b7724`).
 - [x] <a name="task-031"></a>**[031 · Verified](../../cadence-verification.md#item-031)** · product — After authorization, inspect original-only matches, stale searches, unsaved filters, partial archives, competing writes and delayed readback. Reopen after retry and compare stored entries. Confirm no temporary result reaches search or export.
 - [x] <a name="task-032"></a>**[032 · Verified](../../cadence-verification.md#item-032)** · product — Inspect exported Markdown in approved readers with synthetic links, image markup, HTML, multiline titles, nested fences, Unicode and mixed line endings. Check copy, plain-text readability and export latency on long notes.
-- [ ] <a name="task-033"></a>**[033 · Implemented but unverified](../../cadence-source-audit.md#item-033)** · product — Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
+- [x] <a name="task-033"></a>**[033 · Verified](../../cadence-verification.md#item-033)** · product — Exercise ending startup, permission loss, source expiry, sleep, window changes, scrolling and cancellation from the native menu. Try stale controls after a second take. Compare real audio with the bar, menu, notch and VoiceOver announcements. Keep the existing delivery and release gates open.
 
 ### Copy, session retention and screen preview
 

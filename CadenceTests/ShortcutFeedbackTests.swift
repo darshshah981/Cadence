@@ -342,6 +342,66 @@ struct ShortcutFeedbackTests {
     }
 
     @Test
+    func recordingActivityUsesOnlyLiveSources() {
+        #expect(RecordingIndicator.supplemental(ending: false, checking: false, microphone: false, systemAudio: false) == nil)
+        #expect(RecordingIndicator.supplemental(ending: true, checking: false, microphone: false, systemAudio: false) == .ending)
+        #expect(RecordingIndicator.supplemental(ending: false, checking: true, microphone: false, systemAudio: false) == .microphoneCheck)
+        let routes: [(Bool, Bool, MeetingCaptureSource, String)] = [
+            (true, false, .microphone, "Microphone"),
+            (false, true, .systemAudio, "System audio"),
+            (true, true, .microphoneAndSystemAudio, "Microphone and system audio")
+        ]
+        for (mic, system, source, description) in routes {
+            let indicator = RecordingIndicator.supplemental(ending: false, checking: false, microphone: mic, systemAudio: system)
+            #expect(indicator == .meeting(source))
+            #expect(indicator?.title == "Recording meeting · " + description)
+        }
+        let primary: [RecordingIndicator] = [.dictation, .compose, .revision, .memoryCommand, .transcriptOnly]
+        #expect(Set(primary.map(\.title)).count == primary.count)
+        #expect(primary.allSatisfy { $0.barTitle == nil })
+    }
+
+    @Test
+    func supplementalRecordingRestoresOnlyTheLatestUnderlyingState() throws {
+        var overlay = HUDRecordingOverlay()
+        #expect(overlay.submit(.logoIdle) == .logoIdle)
+        let endingState = overlay.set(.ending)
+        let ending = try #require(endingState)
+        #expect(ending.isVisible && ending.recordingIndicator == .ending)
+        #expect(ending.waveformLevels.isEmpty && ending.subtitle.isEmpty && ending.level == 0)
+        #expect(overlay.set(.ending) == nil)
+        let progress = recording(.transcribing, level: 0)
+        #expect(overlay.submit(progress) == nil)
+        #expect(overlay.submit(.idle) == nil)
+        let meetingState = overlay.set(.meeting(.microphone))
+        let meeting = try #require(meetingState)
+        #expect(meeting.recordingIndicator == .meeting(.microphone))
+        #expect(overlay.set(nil) == .idle)
+        #expect(overlay.set(nil) == nil)
+        #expect(overlay.submit(progress) == progress)
+        let checkState = overlay.set(.microphoneCheck)
+        let check = try #require(checkState)
+        #expect(check.recordingIndicator == .microphoneCheck)
+        #expect(overlay.set(nil) == progress)
+    }
+
+    @Test(arguments: [HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), .scribeRecording])
+    func recordingRetiresBeforeDelayedProgressAndCanRestart(_ state: HUDVisualState) {
+        let model = makeModel(state)
+        model.retireCaptureIfNeeded(before: recording(state, level: 0.6))
+        #expect(!model.captureEnded)
+        model.retireCaptureIfNeeded(before: recording(.transcribing, level: 0))
+        #expect(model.captureEnded)
+        #expect(model.state.visualState == state)
+        model.apply(recording(state, level: 0.2))
+        #expect(!model.captureEnded)
+        model.retireCaptureIfNeeded(before: .idle)
+        #expect(model.captureEnded)
+        model.apply(.idle)
+        #expect(!model.captureEnded)
+    }
+
+    @Test
     func fastNoSpeechResultNeverDisplaysTranscribing() async {
         let clock = HUDGateTestClock()
         var states: [HUDVisualState] = []

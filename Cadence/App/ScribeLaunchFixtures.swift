@@ -61,6 +61,13 @@ enum ScribeLaunchFixtures {
         return UUID(uuidString: args[flag + 1])
     }
 
+    static var recordingJourneyID: UUID? {
+        let args = ProcessInfo.processInfo.arguments
+        guard current == .settings || current == .history, onboardingJourneyID == nil,
+              let flag = args.firstIndex(of: "--recording-journey"), args.indices.contains(flag + 1) else { return nil }
+        return UUID(uuidString: args[flag + 1])
+    }
+
     static func runtimeDefaults() -> UserDefaults {
         guard usesIsolatedRuntimeStorage else { return .standard }
         let suffix = onboardingJourneyID.map { "journey." + $0.uuidString } ?? current?.rawValue ?? "unit-test-host"
@@ -167,6 +174,15 @@ enum ScribeLaunchFixtures {
 
     static var transcriptHistory: [TranscriptHistoryItem] {
         guard current == .history else { return [] }
+        if recordingJourneyID != nil, ProcessInfo.processInfo.arguments.contains("--ending-review") {
+            let time = Date(timeIntervalSince1970: 1_722_000_000)
+            var item = TranscriptHistoryItem(id: UUID(uuidString: "68EB8B8E-B3DC-42FA-9450-4B78CB526D95")!,
+                                             text: "We can deliver on Friday.", createdAt: time)
+            item.deliveryNotice = .interrupted
+            return [item] + (1...28).map {
+                TranscriptHistoryItem(text: "Local rehearsal \($0).", createdAt: time.addingTimeInterval(-Double($0)))
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("--remainder-review") {
             var item = TranscriptHistoryItem(
                 id: UUID(uuidString: "E6A927B0-6045-4413-972D-5C0B621F5D57")!,

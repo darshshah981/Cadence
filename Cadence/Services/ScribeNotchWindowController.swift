@@ -10,7 +10,9 @@ private let scribeNotchWindowLogger = Logger(
 
 @MainActor
 private final class ScribeNotchPanel: NSPanel {
-    override var canBecomeKey: Bool { true }
+    // A passive recording badge must never take keyboard focus from
+    // the review that is recording the ending, including under VoiceOver.
+    override var canBecomeKey: Bool { !ignoresMouseEvents }
     override var canBecomeMain: Bool { false }
     var onKeyFocusChanged: (() -> Void)?
 
@@ -335,6 +337,27 @@ final class ScribeNotchWindowController {
         }
     }
 
+    private func presentRecordingIfNeeded() -> Bool {
+        guard viewModel.recordingIndicator != nil, viewModel.presentation.content == .hidden else { return false }
+        let panel = makePanelIfNeeded()
+        position(panel)
+        panel.ignoresMouseEvents = true
+        panel.setAccessibilitySubrole(.floatingWindow)
+        panel.resignKey()
+        panel.orderFrontRegardless()
+        return true
+    }
+
+    func setRecordingIndicator(_ next: RecordingIndicator?) {
+        guard viewModel.recordingIndicator != next else { return }
+        viewModel.recordingIndicator = next
+        guard viewModel.presentation.content == .hidden, viewModel.feedbackMessage.isEmpty else { return }
+        if !presentRecordingIfNeeded() {
+            panel?.orderOut(nil)
+            pinnedDisplayID = nil
+        }
+    }
+
     func update(_ presentation: ScribeNotchPresentation) {
         dismissalTask?.cancel()
         stopOutsideClickDismissalMonitoring()
@@ -355,13 +378,14 @@ final class ScribeNotchWindowController {
             if viewModel.isRefining {
                 // Refinement uses the recording pill while listening. Keep
                 // Escape available without a visible review or a new target.
-                panel?.orderOut(nil)
+                if !presentRecordingIfNeeded() { panel?.orderOut(nil) }
                 startReviewKeyboardMonitoring()
                 return
             }
+            if presentRecordingIfNeeded() { return }
             dismissalTask = Task { @MainActor [weak self] in
                 try? await Task.sleep(for: .milliseconds(420))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, self?.presentRecordingIfNeeded() != true else { return }
                 self?.panel?.orderOut(nil)
                 self?.viewModel.resetImmediately()
                 self?.pinnedDisplayID = nil
@@ -371,6 +395,7 @@ final class ScribeNotchWindowController {
 
         let panel = makePanelIfNeeded()
         position(panel)
+        panel.setAccessibilitySubrole(.dialog)
         panel.ignoresMouseEvents = !(presentation.allowsReviewActions || viewModel.isRefining
                                      || presentation.literalReviewAttemptID != nil)
         panel.orderFrontRegardless()
@@ -390,7 +415,7 @@ final class ScribeNotchWindowController {
                     ScribeNotchPresentation(content: .hidden, pill: .hidden)
                 )
                 try? await Task.sleep(for: .milliseconds(420))
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled, !self.presentRecordingIfNeeded() else { return }
                 self.panel?.orderOut(nil)
                 self.viewModel.resetImmediately()
                 self.pinnedDisplayID = nil
@@ -422,10 +447,11 @@ final class ScribeNotchWindowController {
                 self.panel?.ignoresMouseEvents = !self.viewModel.allowsInteraction
                 return
             }
-            self.panel?.orderOut(nil)
-            self.viewModel.resetImmediately()
-            self.pinnedDisplayID = nil
             self.stopOutsideClickDismissalMonitoring()
+            self.viewModel.resetImmediately()
+            guard !self.presentRecordingIfNeeded() else { return }
+            self.panel?.orderOut(nil)
+            self.pinnedDisplayID = nil
         }
     }
 
@@ -434,6 +460,7 @@ final class ScribeNotchWindowController {
         stopOutsideClickDismissalMonitoring()
         stopReviewKeyboardMonitoring()
         viewModel.resetImmediately()
+        guard !presentRecordingIfNeeded() else { return }
         panel?.orderOut(nil)
         pinnedDisplayID = nil
     }

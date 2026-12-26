@@ -207,6 +207,10 @@ struct HUDView: View {
                     iconOpacity: model.isCollapsingToRestingMic ? 0 : 1
                 )
             }
+        case let state where state.representsCapture && (model.captureEnded || !model.state.visualState.representsCapture):
+            Image(systemName: "stop.fill")
+                .font(.system(size: 10, weight: .medium))
+                .foregroundStyle(FlowTheme.textSecondary)
         case .recording(let triggerMode, let showsHint):
             recordingPill(
                 triggerMode: triggerMode,
@@ -215,6 +219,18 @@ struct HUDView: View {
                 hidesApplicationMark: hidesApplicationMark,
                 renderedWidth: renderedWidth
             )
+        case .scribeRecording where model.state.recordingIndicator?.barTitle != nil:
+            // Show ownership, never a guessed waveform or a foreground editor.
+            HStack(spacing: 6) {
+                Image(systemName: "record.circle.fill")
+                    .foregroundStyle(Color.red)
+                Text(model.state.recordingIndicator?.barTitle ?? "")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(FlowTheme.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+            }
+            .padding(.horizontal, 8)
         case .scribeRecording:
             recordingPill(
                 triggerMode: .tapToStartStop,
@@ -1014,11 +1030,12 @@ private struct HUDRootAccessibilityModifier: ViewModifier {
         } else {
             content
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(HUDAccessibilityLabelResolver.label(
+                .accessibilityLabel(model.captureEnded ? "Recording stopped" : model.state.recordingIndicator?.title ?? HUDAccessibilityLabelResolver.label(
                     visualState: presentation.visualState,
                     application: application
                 ))
-                .accessibilityHint(presentation.visualState.accessibilityHint ?? "")
+                .accessibilityHint(model.captureEnded ? "" : model.state.recordingIndicator?.controlHint ?? presentation.visualState.accessibilityHint ?? "")
+                .accessibilityIdentifier("cadence-floating-bar")
                 .accessibilityAction(named: "Move to top left") { model.requestMove(to: .topLeft) }
                 .accessibilityAction(named: "Move to top right") { model.requestMove(to: .topRight) }
                 .accessibilityAction(named: "Move to bottom left") { model.requestMove(to: .bottomLeft) }

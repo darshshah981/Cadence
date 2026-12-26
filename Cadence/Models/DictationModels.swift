@@ -1168,6 +1168,13 @@ enum HUDVisualState: Equatable {
     case cancelled
     case error(message: String)
 
+    var representsCapture: Bool {
+        switch self {
+        case .recording, .scribeRecording: true
+        default: false
+        }
+    }
+
     var accessibilityLabel: String {
         switch self {
         case .idle:
@@ -1516,13 +1523,7 @@ enum HUDActiveContentTransition {
         // A new recording is direct user feedback and must never wait behind a
         // processing label. Processing/terminal updates may coalesce while the
         // current short replacement completes.
-        if case .recording = requested.visualState {
-            return false
-        }
-        if requested.visualState == .scribeRecording {
-            return false
-        }
-        return true
+        return !requested.visualState.representsCapture
     }
 }
 
@@ -1667,6 +1668,59 @@ final class LiveWaveformDrawing: Equatable, @unchecked Sendable {
     }
 }
 
+/// Content-free capture identity shared by the status item, bar and notch.
+/// Only a live source may produce one. A pending request is not a recording.
+enum RecordingIndicator: Equatable, Sendable {
+    case dictation, compose, revision, memoryCommand, transcriptOnly
+    case ending, microphoneCheck
+    case meeting(MeetingCaptureSource)
+
+    static func supplemental(ending: Bool, checking: Bool, microphone: Bool, systemAudio: Bool) -> Self? {
+        if ending { return .ending }
+        if checking { return .microphoneCheck }
+        switch (microphone, systemAudio) {
+        case (true, true): return .meeting(.microphoneAndSystemAudio)
+        case (true, false): return .meeting(.microphone)
+        case (false, true): return .meeting(.systemAudio)
+        case (false, false): return nil
+        }
+    }
+
+    var title: String {
+        switch self {
+        case .dictation: return "Recording dictation"
+        case .compose: return "Recording Compose"
+        case .revision: return "Recording revision"
+        case .memoryCommand: return "Recording memory command"
+        case .transcriptOnly: return "Recording words only"
+        case .ending: return "Recording ending"
+        case .microphoneCheck: return "Checking microphone"
+        case .meeting(.microphone): return "Recording meeting · Microphone"
+        case .meeting(.systemAudio): return "Recording meeting · System audio"
+        case .meeting(.microphoneAndSystemAudio): return "Recording meeting · Microphone and system audio"
+        }
+    }
+
+    var barTitle: String? {
+        switch self {
+        case .ending: return "Recording ending"
+        case .microphoneCheck: return "Checking mic"
+        case .meeting: return "Recording meeting"
+        default: return nil
+        }
+    }
+
+    var controlHint: String? {
+        switch self {
+        case .ending: return "Stop or cancel the ending in the Cadence menu."
+        case .microphoneCheck: return "Stop the microphone check in Cadence."
+        case .meeting: return "Pause or stop the meeting in the Cadence menu."
+        case .revision: return "Stop and refine, or cancel the revision."
+        default: return nil
+        }
+    }
+}
+
 struct HUDState: Equatable {
     let visualState: HUDVisualState
     let subtitle: String
@@ -1676,6 +1730,7 @@ struct HUDState: Equatable {
     let showsSubtitle: Bool
     var dictationPreview: PreviewTranscript? = nil
     var waveformDrawing: LiveWaveformDrawing? = nil
+    var recordingIndicator: RecordingIndicator? = nil
 
     var showsControls: Bool {
         return false

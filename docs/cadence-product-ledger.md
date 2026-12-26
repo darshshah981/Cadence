@@ -743,3 +743,9 @@ Recheck the grant during stop and decoding, clear sensitive state synchronously 
 **014, 018, 023, 033, 059, 087.** A physical sleep crossed the retry and privacy deadlines. A dark wake delayed user-session wake to 137 seconds, longer than the paused draft can survive.
 
 [The attended run](cadence-verification.md#one-attended-sleep-and-wake) reached all retry, audio and stale-answer assertions before a later paused-draft expectation failed. Validate the original deadline in both directions, accept the system temporary-directory alias while rejecting symbolic links, and require real test output. The physical draft recovery and hardware cases remain open.
+
+## Review 112
+
+**033, 079.** Preparing an ending could hold the microphone lease after cancellation. A passive panel could take focus from the editor under VoiceOver. The menu and both floating surfaces did not consistently identify secondary capture.
+
+Cancel the preparation task, keep the passive notch out of keyboard focus and share the active source across all three surfaces. [Signed checks](cadence-verification.md#item-033) include the real expiry, pinned controls, a window switch, retired actions and two actual VoiceOver passes. Meeting coverage for 079 remains separate.

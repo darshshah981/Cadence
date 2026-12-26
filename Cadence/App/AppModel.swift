@@ -162,8 +162,12 @@ final class AppModel: ObservableObject {
         }
     }
     @Published private(set) var startingDictationID: String?
-    @Published private(set) var state: DictationSessionState = .idle
-    @Published private(set) var scribeState: ScribeSessionState = .idle
+    @Published private(set) var state: DictationSessionState = .idle {
+        didSet { refreshRecordingIndicators() }
+    }
+    @Published private(set) var scribeState: ScribeSessionState = .idle {
+        didSet { refreshRecordingIndicators() }
+    }
     @Published private var pausedDraftHandle: PausedDraftHandle?
 
     var keptComposeDraft: PausedDraftHandle? {
@@ -203,10 +207,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var projectStyles: [ComposeProjectStyle] = []
     @Published private(set) var projectStylesUnavailable = false
     @Published private(set) var endingCaptureID: UUID?
-    @Published private var endingRecordingID: UUID?
+    @Published private var endingRecordingID: UUID? {
+        didSet { refreshRecordingIndicators() }
+    }
     var isRecordingEnding: Bool { endingRecordingID != nil }
     private var activeEndingCapture: DictationEndingRecorder?
-    @Published private var checkingMicrophone = false
+    @Published private var checkingMicrophone = false {
+        didSet { refreshRecordingIndicators() }
+    }
     @Published private(set) var scribeGlobalWritingDefaults = ComposeGlobalWritingDefaults()
     @Published private(set) var scribeGlobalWritingDefaultsUnavailable = false
     @Published private(set) var scribeTextEditWritingDefaults = ComposeTextEditWritingDefaults()
@@ -404,8 +412,12 @@ final class AppModel: ObservableObject {
     private var transcriptionConfigurationTask: Task<Void, Never>?
     private var lastTrackedCorrectionTranscriptID: UUID?
     private var lastTrackedCorrectionSessionID: String?
-    @Published private var meetingMicrophoneCaptureActive = false
-    @Published private var meetingSystemAudioCaptureActive = false
+    @Published private var meetingMicrophoneCaptureActive = false {
+        didSet { refreshRecordingIndicators() }
+    }
+    @Published private var meetingSystemAudioCaptureActive = false {
+        didSet { refreshRecordingIndicators() }
+    }
     struct PausedMeeting: Equatable {
         let noteID: UUID
         let recordingID: UUID
@@ -843,7 +855,7 @@ final class AppModel: ObservableObject {
         )
         self.feedbackService = feedbackService
 
-        self.coordinator = DictationCoordinator(
+        let standardDictation = DictationCoordinator(
             hotkeyService: hotkeyService,
             permissionsService: permissionsService,
             audioCaptureService: audioCaptureService,
@@ -857,6 +869,14 @@ final class AppModel: ObservableObject {
             personalizationStore: personalizationStore,
             waveformSensitivity: waveformSensitivity
         )
+        #if DEBUG
+        self.coordinator = recordingJourney?.makeDictation(
+            arbiter: voiceSessionArbiter, defaults: defaults, hud: hudController,
+            hotkeys: hotkeyService, personalization: personalizationStore
+        ) ?? standardDictation
+        #else
+        self.coordinator = standardDictation
+        #endif
         let scribeContextService = ScribeContextService(targetAuthority: applicationTargetAuthority)
         self.scribeContextService = scribeContextService
         let requireCursor = defaults.bool(forKey: PreferenceKey.requireComposeCursor)
@@ -1134,7 +1154,8 @@ final class AppModel: ObservableObject {
         bindScribeCoordinator()
         bindHotkeyDiagnostics()
         onboardingMicrophoneMonitor.$isListening.removeDuplicates()
-            .assign(to: &$checkingMicrophone)
+            .sink { [weak self] active in self?.checkingMicrophone = active }
+            .store(in: &cancellables)
         bindPermissionRefresh()
         AppDelegate.openMainWindow = { [weak self] in
             #if DEBUG
@@ -1217,21 +1238,37 @@ final class AppModel: ObservableObject {
         }
     }
 
-    // One content-free description for the status item and menu. Pending
-    // microphone startup alone must never light the recording indicator.
-    var recordingActivity: String? {
-        if isRecordingEnding { return "Recording ending" }
-        if checkingMicrophone { return "Checking microphone" }
-        if meetingMicrophoneCaptureActive || meetingSystemAudioCaptureActive || meetingCaptureSession?.phase == .recording {
-            return "Recording meeting"
-        }
+    // The name, spoken announcement and both floating surfaces share the
+    // same live source. Do not infer device activity from a saved note.
+    private var recordingIndicator: RecordingIndicator? {
+        if let secondary = RecordingIndicator.supplemental(
+            ending: isRecordingEnding, checking: checkingMicrophone,
+            microphone: meetingMicrophoneCaptureActive, systemAudio: meetingSystemAudioCaptureActive
+        ) { return secondary }
         if case .listening = scribeState {
-            if scribeCoordinator.isRefining { return "Recording revision" }
-            if scribeCoordinator.isRecordingMemoryCommand { return "Recording memory command" }
-            if scribeCoordinator.isTranscriptOnly { return "Recording words only" }
-            return "Recording Compose"
+            if scribeCoordinator.isRefining { return .revision }
+            if scribeCoordinator.isRecordingMemoryCommand { return .memoryCommand }
+            if scribeCoordinator.isTranscriptOnly { return .transcriptOnly }
+            return .compose
         }
-        return state == .listening ? "Recording dictation" : nil
+        return state == .listening ? .dictation : nil
+    }
+
+    var recordingActivity: String? { recordingIndicator?.title }
+    private var displayedRecording: RecordingIndicator?
+
+    private func refreshRecordingIndicators() {
+        let next = recordingIndicator
+        guard displayedRecording != next else { return }
+        let previous = displayedRecording
+        displayedRecording = next
+        hudController.setSupplementalRecording(next?.barTitle != nil ? next : nil)
+        scribeNotchWindowController.setRecordingIndicator(next)
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        let stopped = previous == .microphoneCheck ? "Microphone check stopped" : "Recording stopped"
+        NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                             userInfo: [.announcement: next?.title ?? stopped,
+                                        .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
     var isActivelyRecording: Bool { recordingActivity != nil }
@@ -4918,6 +4955,30 @@ final class AppModel: ObservableObject {
     }
 
     #if DEBUG
+    func beginJourneyDictation() {
+        guard let journey = recordingJourney, voiceSessionArbiter.activeKind == nil,
+              cancellableDictationID == nil, scribeStartup == nil, activeScribeTriggerMode == nil else { return }
+        journey.select(.ready)
+        Task { [weak self] in await self?.coordinator.startDictation() }
+    }
+
+    func beginTemporaryEndingJourney() {
+        guard recordingJourney != nil, ScribeLaunchFixtures.current == .history,
+              let item = ScribeLaunchFixtures.transcriptHistory.first, item.deliveryNotice == .interrupted,
+              activeEndingCapture == nil else { return }
+        _ = shouldArchive(item.text, permit: nil, notice: .interrupted)
+    }
+
+    func setJourneyMicrophone(_ granted: Bool) {
+        guard let journey = recordingJourney else { return }
+        journey.setAccess(granted)
+        let current = journey.snapshot()
+        permissions = .init(microphoneGranted: current.microphoneGranted,
+                            accessibilityGranted: permissions.accessibilityGranted,
+                            inputMonitoringGranted: permissions.inputMonitoringGranted,
+                            screenRecordingGranted: permissions.screenRecordingGranted)
+    }
+
     func beginRecordingJourney(_ stage: RecordingJourney.Stage) {
         guard let recordingJourney, scribeStartup == nil, activeScribeTriggerMode == nil,
               voiceSessionArbiter.activeKind == nil, localRecordingActions.contains(.recordWords) else { return }
@@ -5671,7 +5732,8 @@ final class AppModel: ObservableObject {
         }
 
         guard coordinator.claimPresentationForCompose() else { return }
-        let localLabel = scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
+        let localLabel = scribeCoordinator.isRefining && visualState == .scribeRecording ? "Recording revision"
+            : scribeCoordinator.isRecordingMemoryCommand ? "Saved memory only"
             : (scribeCoordinator.isTranscriptOnly ? "Words only · On this Mac"
                 : (scribeCoordinator.usesProjectStyle ? "Project style · One recording" : ""))
         var hud = HUDState(
@@ -5680,7 +5742,8 @@ final class AppModel: ObservableObject {
             level: scribeAudioLevel,
             waveformLevels: scribeWaveformLevels,
             isVisible: true,
-            showsSubtitle: !localLabel.isEmpty
+            showsSubtitle: !localLabel.isEmpty,
+            recordingIndicator: visualState == .scribeRecording ? recordingIndicator : nil
         )
         if case .listening(let id) = state, !scribeCoordinator.isRefining,
            scribeWaveformLevels.contains(where: { $0 > 0 }) {

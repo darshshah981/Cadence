@@ -8,7 +8,8 @@ import SwiftUI
 /// only in the isolated Settings fixture. Opening the app never starts audio.
 /// No editor, provider credentials or writing transport are attached.
 @MainActor
-final class RecordingJourney: ObservableObject, ScribeContextServing, DictationPermissionsServing {
+final class RecordingJourney: ObservableObject, ScribeContextServing, DictationPermissionsServing,
+                              ApplicationTargetAuthorizing, TextInsertionServing, DictationPasteboardWriting {
     enum Stage: String, CaseIterable { case permission, target, provider, speech, ready }
     @Published private(set) var waiting: Stage?
     @Published private(set) var cancelled = 0
@@ -19,11 +20,8 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
     lazy var engine = JourneySpeech(journey: self)
 
     static func requested() -> RecordingJourney? {
-        let args = ProcessInfo.processInfo.arguments
-        guard ScribeLaunchFixtures.current == .settings, ScribeLaunchFixtures.onboardingJourneyID == nil,
-              let index = args.firstIndex(of: "--recording-journey"), args.indices.contains(index + 1),
-              UUID(uuidString: args[index + 1]) != nil else { return nil }
-        return RecordingJourney(live: args.contains("--live-builtin-input"))
+        guard ScribeLaunchFixtures.recordingJourneyID != nil else { return nil }
+        return RecordingJourney(live: ProcessInfo.processInfo.arguments.contains("--live-builtin-input"))
     }
 
     private init(live: Bool) { audio = JourneyAudio(live: live) }
@@ -44,6 +42,38 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
         )
     }
 
+    // The production dictation coordinator receives no external target,
+    // editor or system pasteboard, even if the fixture finishes unexpectedly.
+    var changeCount: Int { 0 }
+    func replaceContents(with text: String) -> Bool { false }
+    func capture(source: ApplicationTargetCapture.Source) async throws -> ApplicationTargetCapture {
+        throw ApplicationTargetAuthorityError.noExternalTarget
+    }
+    func verify(_ capture: ApplicationTargetCapture) async throws { throw ScribeContextError.targetChanged }
+    func activate(_ capture: ApplicationTargetCapture) -> Bool { false }
+    func enrich(processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationProcessIdentity? { nil }
+    func enrichCapture(id: UUID, processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationTargetCapture? { nil }
+    func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool { false }
+
+    func insert(_ text: String) async throws { throw ScribeContextError.targetChanged }
+    func pressReturn() async throws { throw ScribeContextError.targetChanged }
+    func deleteLastInsertion() async throws { throw ScribeContextError.targetChanged }
+
+    func makeDictation(arbiter: VoiceSessionArbiter, defaults: UserDefaults, hud: HUDWindowController,
+                       hotkeys: HotkeyService, personalization: PersonalizationStore) -> DictationCoordinator {
+        DictationCoordinator(
+            hotkeyService: hotkeys, permissionsService: self, audioCaptureService: audio,
+            transcriptionEngine: engine, textInsertionService: self, hudController: hud,
+            analytics: AnalyticsService(isEnabled: false),
+            feedbackService: SoundFeedbackService(isActivationEnabled: false, isCompletionEnabled: false),
+            sessionArbiter: arbiter, targetAuthority: self, personalizationStore: personalization,
+            pasteboardWriter: self, hintDefaults: defaults
+        )
+    }
+
+    var retiredEnding: UUID?
+    private(set) var withdrawn = false
+    func setAccess(_ granted: Bool) { withdrawn = !granted }
     func select(_ value: Stage) { stage = value }
     func replay(in model: AppModel) {
         guard let retired else { return }
@@ -62,7 +92,7 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
     }
 
     func snapshot() -> PermissionsSnapshot {
-        .init(microphoneGranted: stage != .permission && audio.canBegin,
+        .init(microphoneGranted: !withdrawn && stage != .permission && audio.canBegin,
               accessibilityGranted: true, inputMonitoringGranted: true, screenRecordingGranted: false)
     }
     func requestMicrophoneAccess() async -> Bool {
@@ -116,7 +146,8 @@ actor JourneySpeech: TranscriptionEngine {
 final class JourneyAudio: AudioCaptureServing, CaptureInterruptionObserving, @unchecked Sendable {
     private let device: AudioCaptureService?
     private let lock = NSLock()
-    private var starts = 0, stops = 0, frames = 0
+    private var starts = 0, stops = 0, frames = 0, stoppedFrames = 0
+    var lastInputFrames: Int { lock.withLock { stoppedFrames } }
     var permission: String {
         guard device != nil else { return "synthetic" }
         switch AVCaptureDevice.authorizationStatus(for: .audio) {
@@ -166,7 +197,10 @@ final class JourneyAudio: AudioCaptureServing, CaptureInterruptionObserving, @un
     }
     func stopCapture() -> AudioCaptureSessionMetrics {
         let actual = device?.stopCapture()
-        lock.withLock { stops += 1 }
+        lock.withLock {
+            stops += 1
+            stoppedFrames = actual?.frameCount ?? 0
+        }
         // Deterministic speech classification lets the same scenario run in silence.
         return .init(duration: actual?.duration ?? 1, frameCount: actual?.frameCount ?? 16_000,
                      sampleRate: 16_000, speechDetected: true, speechFrameCount: actual?.frameCount ?? 16_000,
@@ -183,10 +217,23 @@ struct RecordingJourneyMenu: View {
         Text("Probe \(journey.waiting?.rawValue ?? "idle") cancelled \(journey.cancelled) replays \(journey.replays)")
         Text("Probe \(journey.audio.status) allowed \(journey.audio.canBegin ? "yes" : "no")")
         Text("Probe microphone \(journey.audio.permission)")
+        Text("Probe last frames \(journey.audio.lastInputFrames)")
         ForEach(RecordingJourney.Stage.allCases, id: \.self) { stage in
             Button("Probe start \(stage.rawValue)") { model.beginRecordingJourney(stage) }
         }
         Button("Probe replay old cancel") { journey.replay(in: model) }
+        Button("Probe dictation") { model.beginJourneyDictation() }
+        Button("Probe temporary ending") { model.beginTemporaryEndingJourney() }
+        Button("Probe hold ending startup") { journey.select(.speech) }
+        Button("Probe release ending startup") { journey.select(.ready) }
+        Button("Probe remember ending controls") { journey.retiredEnding = model.endingCaptureID }
+        Button("Probe replay ending controls") {
+            guard let id = journey.retiredEnding else { return }
+            model.stopEndingCapture(id: id)
+            model.cancelEndingCapture(id: id)
+        }
+        Button("Probe withdraw microphone") { model.setJourneyMicrophone(false) }
+        Button("Probe restore microphone") { model.setJourneyMicrophone(true) }
         Divider()
     }
 }

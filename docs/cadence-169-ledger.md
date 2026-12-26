@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 86 | 10 | 19 | 0 | 29 | 115 |
+| Product | 87 | 9 | 19 | 0 | 28 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 98 | 12 | 38 | 21 | 71 | 169 |
+| **All items** | 99 | 11 | 38 | 21 | 70 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (29 of 33 verified)
+- [001–033  Follow-up review](#section-001) (30 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -63,7 +63,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [030](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-030) | [Mixed-source exclusion](cadence-source-audit.md#item-030) | Product | [Verified](cadence-verification.md#item-030) | Mixed exclusions survived retry, failed insertion, Undo, Redo, a new branch and expiry. Cancelling the signed review made no request. | — |
 | [031](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-031) | [History search and unsaved work](cadence-source-audit.md#item-031) | Product | [Verified](cadence-verification.md#item-031) | Stale background results stayed hidden. Original-only and unsaved matches exported exact IDs. Reopening kept the confirmed survivor. | — |
 | [032](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-032) | [Markdown export safety](cadence-source-audit.md#item-032) | Product | [Verified](cadence-verification.md#item-032) | Two offline readers kept markup literal. Copies matched. Median format and write time for 209 KB was 6.03 ms for notes and 6.33 ms for History. | — |
-| [033](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-033) | [Recording a missing ending](cadence-source-audit.md#item-033) | Product | [Implemented but unverified](cadence-source-audit.md#item-033) | Fixed two grant-loss paths. Startup, stop and suspended decoding now reject a revoked take. Old Cancel spared a new live take. | Check sleep, native menu and scrolling, spoken and visual status, plus source expiry in a signed session. |
+| [033](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-033) | [Recording a missing ending](cadence-source-audit.md#item-033) | Product | [Verified](cadence-verification.md#item-033) | Signed startup, stale controls, expiry, scroll, access loss, window switch and VoiceOver passed. Sleep retired the active take. | — |
 
 <a name="section-034"></a>
 ## Integration
@@ -133,7 +133,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | --- | --- | --- | --- | --- | --- |
 | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) | [Key press to visible result](cadence-source-audit.md#item-077) | Product | [Partially implemented](cadence-source-audit.md#item-077) | Local timing records separate shortcut receipt, recording, recognition, formatting and posting. | Pair physical key events and displayed frames with the internal stages and independently read the destination. |
 | [078](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-078) | [Shortcut state transitions](cadence-source-audit.md#item-078) | Product | [Verified](cadence-verification.md#item-078) | Two runs matched all ten starts and stops. Eight generated first words survived. Cancelling never finished or stopped a new take. | — |
-| [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Implemented but unverified](cadence-source-audit.md#item-079) | The menu, floating bar and notch project recording state for multiple capture modes. | Compare all three during dictation, Compose, refinement, meetings and a second ending take. |
+| [079](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-079) | [Recording indicators](cadence-source-audit.md#item-079) | Product | [Implemented but unverified](cadence-source-audit.md#item-079) | Dictation, Compose, revision and ending agreed on the status item, menu, bar and notch during live takes and cleared on stop. | Compare the same surfaces across meeting sources, pause, resume and stop. |
 | [080](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-080) | [Cancel before recording starts](cadence-source-audit.md#item-080) | Product | [Verified](cadence-verification.md#item-080) | Native Cancel worked during all four start waits with no premature audio. An old cancel left the new recording active. | — |
 | [081](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-081) | [Audio before and after activation](cadence-source-audit.md#item-081) | Product | [Verified](cadence-verification.md#item-081) | Eight live takes had no early capture. First signal to meter was 0.222–1.277 ms and to first drawing 3.419–16.375 ms. | — |
 | [082](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-082) | [Cold and cached speech startup](cadence-source-audit.md#item-082) | Product | [Verified](cadence-verification.md#item-082) | First preparation took 35.66 s with Core ML compilation, then 1.13 s in a fresh process. Reuse took 0.034 ms. Missing files stopped recording. | — |

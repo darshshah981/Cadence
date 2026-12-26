@@ -588,6 +588,30 @@ final class HUDPositionStore {
     }
 }
 
+/// A meeting or an ending can start while an older status is fading.
+/// Keep the latest underlying state, including idle and explicit hides.
+struct HUDRecordingOverlay {
+    private(set) var underlying = HUDState.idle
+    private(set) var indicator: RecordingIndicator?
+
+    mutating func submit(_ state: HUDState) -> HUDState? {
+        underlying = state
+        return indicator == nil ? state : nil
+    }
+
+    mutating func set(_ next: RecordingIndicator?) -> HUDState? {
+        guard indicator != next else { return nil }
+        guard let next, next.barTitle != nil else {
+            indicator = nil
+            return underlying
+        }
+        indicator = next
+        return HUDState(visualState: .scribeRecording, subtitle: "", level: 0,
+                        waveformLevels: [], isVisible: true, showsSubtitle: false,
+                        recordingIndicator: next)
+    }
+}
+
 @MainActor
 final class HUDWindowController {
     private struct MorphTransition {
@@ -621,6 +645,7 @@ final class HUDWindowController {
     private var pendingActiveReplacementState: HUDState?
     private static let idleCollapseSeconds: UInt64 = 8
     private var isIdleSuppressed = false
+    private var recordingOverlay = HUDRecordingOverlay()
 
     var onStop: (() -> Void)?
     var onCancel: (() -> Void)?
@@ -690,7 +715,7 @@ final class HUDWindowController {
     func setIdleSuppressed(_ suppressed: Bool) {
         isIdleSuppressed = suppressed
         if !suppressed {
-            update(with: viewModel.state)
+            transientStateGate.submit(viewModel.state)
         } else if viewModel.state.visualState == .idle {
             pillPanel?.orderOut(nil)
             lockIndicatorPanel?.orderOut(nil)
@@ -699,7 +724,20 @@ final class HUDWindowController {
     }
 
     func update(with state: HUDState) {
-        transientStateGate.submit(state)
+        if let next = recordingOverlay.submit(state) { submitPresentation(next) }
+    }
+
+    func setSupplementalRecording(_ indicator: RecordingIndicator?) {
+        guard let next = recordingOverlay.set(indicator) else { return }
+        pendingActiveReplacementState = nil
+        submitPresentation(next)
+    }
+
+    private func submitPresentation(_ next: HUDState) {
+        // Progress may wait for the anti-flash timer. Removing a live
+        // recording label and its waveform cannot wait for that timer.
+        viewModel.retireCaptureIfNeeded(before: next)
+        transientStateGate.submit(next)
     }
 
     private lazy var transientStateGate = HUDTransientStateGate { [weak self] state in
@@ -720,14 +758,7 @@ final class HUDWindowController {
             pendingActiveReplacementState = state
             return
         }
-        let startsRecording: Bool
-        if case .recording = requestedPresentation.visualState {
-            startsRecording = true
-        } else if requestedPresentation.visualState == .scribeRecording {
-            startsRecording = true
-        } else {
-            startsRecording = false
-        }
+        let startsRecording = requestedPresentation.visualState.representsCapture
         if !HUDActiveContentTransition.isActive(requestedPresentation) || startsRecording {
             pendingActiveReplacementState = nil
         }
@@ -890,6 +921,7 @@ final class HUDWindowController {
             defer: false
         )
         panel.isFloatingPanel = true
+        panel.setAccessibilitySubrole(.floatingWindow)
         panel.level = .statusBar
         panel.collectionBehavior = [.canJoinAllSpaces, .transient, .ignoresCycle]
         panel.backgroundColor = .clear
@@ -1527,6 +1559,13 @@ struct HUDPresentation: Equatable {
 @MainActor
 final class HUDViewModel: ObservableObject {
     @Published private(set) var state = HUDState.idle
+    @Published private(set) var captureEnded = false
+
+    func retireCaptureIfNeeded(before next: HUDState) {
+        guard isRecordingState, !next.isVisible || !next.visualState.representsCapture else { return }
+        captureEnded = true
+        liveSource = nil
+    }
     @Published private(set) var displayBars = Array(repeating: 0.0, count: 16)
     @Published var position: HUDPosition = .bottomCenter
     @Published var isExpanded = false
@@ -1834,6 +1873,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     func apply(_ state: HUDState) {
+        if captureEnded { captureEnded = false }
         if state.visualState != .idle { clearCopyFeedback() }
         let wasIdle = self.state.visualState == .idle
         self.state = state
@@ -1872,10 +1912,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     private var isRecordingState: Bool {
-        if case .recording = state.visualState {
-            return true
-        }
-        return state.visualState == .scribeRecording
+        !captureEnded && state.visualState.representsCapture
     }
 
     private func normalizedBars(from levels: [Double]) -> [Double] {

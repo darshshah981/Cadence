@@ -55,6 +55,7 @@ final class ScribeNotchViewModel: ObservableObject {
         content: .hidden,
         pill: .hidden
     )
+    @Published var recordingIndicator: RecordingIndicator?
     @Published private(set) var surfaceSize = ScribeNotchMotion.collapsedHardwareSize
     @Published private(set) var contentOpacity = 0.0
     @Published private(set) var displayedSource = ""
@@ -858,8 +859,25 @@ struct ScribeNotchView: View {
                     y: model.surfaceSize.height / ScribeNotchGeometry.surfaceSize.height,
                     anchor: .top
                 )
-            feedback
-                .offset(y: model.surfaceSize.height + 7)
+            if let recording = model.recordingIndicator, model.feedbackMessage.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "record.circle.fill").foregroundStyle(.red)
+                    Text(recording.title)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                        .lineLimit(1)
+                }
+                .padding(.horizontal, 12)
+                .frame(height: 26)
+                .background(Capsule().fill(Color(nsColor: NSColor(hex: ScribeNotchPalette.surfaceHex, alpha: 1))))
+                .offset(y: (model.presentation.content == .hidden ? 34 : model.surfaceSize.height) + 7)
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(recording.title)
+                .accessibilityIdentifier("cadence-notch-recording")
+            } else {
+                feedback.offset(y: model.surfaceSize.height + 7)
+            }
         }
         .frame(
             width: ScribeNotchMotion.canvasSize.width,

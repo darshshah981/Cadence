@@ -1622,6 +1622,7 @@ final class DictationEndingRecorder: ObservableObject {
     private let isCurrent: @MainActor () -> Bool
     private var lease: VoiceSessionLease?
     private var stream: SpeechAudioStream?
+    private var preparation: Task<Void, Never>?
     // The audio lease ends before review. Keep only its ID so controls
     // from a previous review cannot consume a later, identical take.
     private(set) var takeID: UUID?
@@ -1648,7 +1649,8 @@ final class DictationEndingRecorder: ObservableObject {
         }
         takeID = lease?.id
         phase = .starting
-        Task { [self] in
+        preparation = Task { [self] in
+            defer { preparation = nil }
             do {
                 guard phase == .starting, isCurrent() else { throw CancellationError() }
                 try await engine.startSession()
@@ -1721,6 +1723,7 @@ final class DictationEndingRecorder: ObservableObject {
         takeID = nil
         guard lease != nil else { phase = .idle; return }
         phase = .cancelling
+        preparation?.cancel()
         // Starting and processing already own cleanup. Keep the lease until
         // the outstanding operation finishes so it cannot cancel a successor.
         guard let stream else { return }
