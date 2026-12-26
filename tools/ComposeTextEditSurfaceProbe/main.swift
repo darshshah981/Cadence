@@ -116,6 +116,7 @@ struct ComposeTextEditSurfaceProbe {
 
     @MainActor
     static func run(documentURL: URL,
+                    singleDocument: Bool = false,
                     operation: (@MainActor (NSRunningApplication, URL, URL) async throws -> Void)? = nil) async throws {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
         guard session["kCGSessionLoginDoneKey"] as? Bool == true,
@@ -155,7 +156,8 @@ struct ComposeTextEditSurfaceProbe {
         // A new instance must not restore another window into this fixture.
         configuration.arguments = ["-ApplePersistenceIgnoreState", "YES", "-NSQuitAlwaysKeepsWindows", "NO"]
         configuration.activates = true
-        let documents = mode == "--preview" ? [document] : [document, sibling]
+        configuration.addsToRecentItems = false
+        let documents = singleDocument || mode == "--preview" ? [document] : [document, sibling]
         let app = try await NSWorkspace.shared.open(
             documents, withApplicationAt: applicationURL, configuration: configuration
         )

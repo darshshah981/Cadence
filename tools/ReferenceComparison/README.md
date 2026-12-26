@@ -62,3 +62,18 @@ The runner requires an isolated root under `/private/tmp` on APFS. The clip gene
 Run `python3 -B "$tool/summarize.py" "$root/study" "$root/report"` after the workers exit. A pilot, missing seal, changed input, missing row, reordered pair, skipped control or shortened idle interval stops the report. The two files in the new directory contain no speech or transcript. Keep the raw study private. Recomputing the summaries from that study is deterministic.
 
 See [timing and resource observations](../../docs/cadence-speech-comparison.md), [all warm timings](../../docs/evidence/speech-b58474b6-timings.csv) and the [aggregate results](../../docs/evidence/speech-b58474b6-summary.json).
+
+## Release through independent editor readback
+
+`release.py` is a separate measurement for one testable arm64 Debug product. It requires the existing Base English model and tokenizer, the matching voice and a new output directory. The default preflight synthesizes the three pinned clips, checks their exact digests and recognizes them without opening an editor. The child has an isolated home and no outbound IP access.
+
+```sh
+python3 -B tools/ReferenceComparison/release.py "$CADENCE_INTEGRATION_DERIVED_DATA" \
+  "$PWD/Build/CadenceEvidence/readback-preflight"
+```
+
+Only in an approved foreground session with no TextEdit process open, a quiet desktop and Accessibility access, use a **new** output directory and append both `--measure --allow-desktop-focus`. This opens a disposable local document and types synthetic text. It will abandon a run if ownership or content changes. Do not run it alongside another foreground check. An interrupted document is deliberately left for inspection. Never discard a window on the basis of its title.
+
+There are three separate local recognition trials, a wait for the optimized engine, three editor priming entries and 100 seeded blocks of three clips. The driver delivers buffered PCM in a compressed schedule. The real coordinator receives a release callback and the real insertion service posts Unicode events to TextEdit. The clock stops after a separate Accessibility read of the entire exact UTF-8 document and target verification. Every insert shares the same growing document. No microphone, physical key timing, general clipboard, active model rewrite or human correction is measured. The short and long results stay separate.
+
+`plan.json` records the input hashes. `results.ndjson` is appended after each attempt. A successful `summary.json` requires all 303 editor readbacks and verified cleanup. Keep aborts and missed deadlines. For diagnosis, `score(records, allow_incomplete_cleanup=True)` accepts only a final settle or cleanup refusal after every readback, retaining the terminal record and `closedByRunner: false`. The 95% intervals resample the same block indices for each clip 5,000 times. Document growth can create time trends, so read the quarter medians too.
