@@ -1,0 +1,762 @@
+{
+  "closedByRunner": true,
+  "editorPriming": [
+    {
+      "block": 0,
+      "captureStarted": 5593333,
+      "clip": "ordinary",
+      "delivery": 99857458,
+      "drain": 217208,
+      "exactBytes": true,
+      "exactWords": true,
+      "finalCursorWait": 6618291,
+      "firstAudio": 5417375,
+      "formatting": 377167,
+      "index": 1,
+      "kind": "readback",
+      "posting": 93239167,
+      "posts": 1,
+      "preparation": 1926125,
+      "pressToFirstFrame": 5640209,
+      "pressToHUDRequest": 7330125,
+      "readyShortStopToCursor": 316534833,
+      "recognition": 214500750,
+      "recordingRequest": 7105416,
+      "releaseToReadback": 323312792,
+      "signalToMeter": 2053875,
+      "stopToCursor": 316534833,
+      "transcription": 214751250
+    },
+    {
+      "block": 0,
+      "captureStarted": 1588417,
+      "clip": "correction",
+      "delivery": 46884208,
+      "drain": 90459,
+      "exactBytes": true,
+      "exactWords": true,
+      "finalCursorWait": 4603000,
+      "firstAudio": 1493667,
+      "formatting": 85792,
+      "index": 2,
+      "kind": "readback",
+      "posting": 42281208,
+      "posts": 1,
+      "preparation": 1199667,
+      "pressToFirstFrame": 1556750,
+      "pressToHUDRequest": 1668875,
+      "readyShortStopToCursor": 195366250,
+      "recognition": 147177333,
+      "recordingRequest": 1605083,
+      "releaseToReadback": 196565833,
+      "signalToMeter": 218250,
+      "stopToCursor": 195366250,
+      "transcription": 147282375
+    },
+    {
+      "block": 0,
+      "captureStarted": 1638750,
+      "clip": "long",
+      "delivery": 585981459,
+      "drain": 200333,
+      "exactBytes": true,
+      "exactWords": true,
+      "finalCursorWait": 3966584,
+      "firstAudio": 1176667,
+      "formatting": 104083,
+      "index": 3,
+      "kind": "readback",
+      "posting": 582014875,
+      "posts": 1,
+      "preparation": 986958,
+      "pressToFirstFrame": 1204625,
+      "pressToHUDRequest": 1679708,
+      "recognition": 478530667,
+      "recordingRequest": 1651209,
+      "releaseToReadback": 1171196750,
+      "signalToMeter": 591958,
+      "stopToCursor": 1065729875,
+      "transcription": 478761458
+    }
+  ],
+  "plan": {
+    "appSHA256": "8eaf9fd4464f3853296314d3b14d4d720d3b88e4f18730ef9a2050e9fb105fc9",
+    "arm64": true,
+    "clips": {
+      "correction": {
+        "frames": 71738,
+        "sha256": "b31353e6556ad8060f90f8007271fe801dcec15a37ad973152db9b0949475a18"
+      },
+      "long": {
+        "frames": 234683,
+        "sha256": "bdb5dc4eed2942dc8734fd5dc99b936001be018f20c5df491b0e9239742b19ad"
+      },
+      "ordinary": {
+        "frames": 65728,
+        "sha256": "c4085d8396bd8d1dc77d02aea221f0eddb458513fdcc85bb8570fb5f307f4244"
+      }
+    },
+    "measure": true,
+    "orderSHA256": "4692d7d25d11f395b5a4f3084fe57ff5e745551875d0fa42d08eb612ef5d088a",
+    "os": "26.6.2",
+    "seed": 20261226,
+    "sources": {
+      "Release.swift": "92dad0feb7e1b521e9efd1f11b9de33e6c95c4cae93276ed08db0bf21ce7160b",
+      "WindowPressure.swift": "7cede7e58fccc67942318220bfadf5f496a0cb85afed316397af143a5313e018",
+      "Workflow.swift": "8f4e3f9a856aefc79f25f18892743a855fa4c374997e77b27b98dd256574973a",
+      "main.swift": "440742f33259d0f4bed119ec15b62d62014ace39e939c4446bd773a2c5544bfd",
+      "release.py": "8db02690a5fba7877143860fdb808740f408c8234c8e6f23772a0ea2508185f7"
+    },
+    "toolSHA256": "91aaf83f9a7df43d2b02626e81e52b2e9ea140e5386b3a67832cf32be7992174"
+  },
+  "resultsSHA256": "549cff6dd7197f1e8e0763a4ace583e968dcd72cf752d62c7c3d246acbab4fd1",
+  "startup": [
+    {
+      "duration": 1337784583,
+      "kind": "prepare"
+    },
+    {
+      "clip": "ordinary",
+      "duration": 284597167,
+      "exactWords": true,
+      "first": true,
+      "kind": "unscored"
+    },
+    {
+      "clip": "correction",
+      "duration": 223101833,
+      "exactWords": true,
+      "first": false,
+      "kind": "unscored"
+    },
+    {
+      "clip": "long",
+      "duration": 490410000,
+      "exactWords": true,
+      "first": false,
+      "kind": "unscored"
+    },
+    {
+      "duration": 38643546625,
+      "kind": "prime",
+      "observedHandoff": true
+    },
+    {
+      "kind": "editor",
+      "target": "TextEdit",
+      "version": "1.20"
+    }
+  ],
+  "terminal": {
+    "attempts": 303,
+    "kind": "closed"
+  },
+  "warm": {
+    "correction": {
+      "abstentions": 0,
+      "deliveryFailures": 0,
+      "observed": 100,
+      "quarterMediansMs": [
+        {
+          "finalCursorWait": 7.437,
+          "posting": 61.279,
+          "recognition": 166.415,
+          "releaseToReadback": 239.664
+        },
+        {
+          "finalCursorWait": 11.445,
+          "posting": 65.088,
+          "recognition": 163.881,
+          "releaseToReadback": 246.517
+        },
+        {
+          "finalCursorWait": 13.566,
+          "posting": 86.1,
+          "recognition": 158.483,
+          "releaseToReadback": 267.964
+        },
+        {
+          "finalCursorWait": 17.489,
+          "posting": 111.771,
+          "recognition": 167.267,
+          "releaseToReadback": 304.741
+        }
+      ],
+      "timings": {
+        "captureStarted": {
+          "median95": [
+            1.476,
+            1.565
+          ],
+          "medianMs": 1.526,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.841,
+          "p95_95": [
+            1.725,
+            1.893
+          ]
+        },
+        "drain": {
+          "median95": [
+            0.111,
+            0.152
+          ],
+          "medianMs": 0.127,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.296,
+          "p95_95": [
+            0.246,
+            0.379
+          ]
+        },
+        "finalCursorWait": {
+          "median95": [
+            12.733,
+            14.524
+          ],
+          "medianMs": 13.984,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 21.367,
+          "p95_95": [
+            19.577,
+            23.102
+          ]
+        },
+        "firstAudio": {
+          "median95": [
+            1.387,
+            1.482
+          ],
+          "medianMs": 1.441,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.756,
+          "p95_95": [
+            1.621,
+            1.81
+          ]
+        },
+        "formatting": {
+          "median95": [
+            0.099,
+            0.113
+          ],
+          "medianMs": 0.105,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.183,
+          "p95_95": [
+            0.159,
+            1.179
+          ]
+        },
+        "posting": {
+          "median95": [
+            68.225,
+            85.983
+          ],
+          "medianMs": 82.309,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 120.261,
+          "p95_95": [
+            112.219,
+            123.668
+          ]
+        },
+        "pressToFirstFrame": {
+          "median95": [
+            1.428,
+            1.521
+          ],
+          "medianMs": 1.473,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.801,
+          "p95_95": [
+            1.67,
+            1.838
+          ]
+        },
+        "pressToHUDRequest": {
+          "median95": [
+            1.526,
+            1.622
+          ],
+          "medianMs": 1.572,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.914,
+          "p95_95": [
+            1.775,
+            1.93
+          ]
+        },
+        "recognition": {
+          "median95": [
+            162.557,
+            165.771
+          ],
+          "medianMs": 164.546,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 174.129,
+          "p95_95": [
+            172.706,
+            177.497
+          ]
+        },
+        "releaseToReadback": {
+          "median95": [
+            249.344,
+            268.413
+          ],
+          "medianMs": 256.739,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 314.861,
+          "p95_95": [
+            307.555,
+            320.546
+          ]
+        },
+        "signalToMeter": {
+          "median95": [
+            0.202,
+            0.209
+          ],
+          "medianMs": 0.206,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.258,
+          "p95_95": [
+            0.237,
+            0.294
+          ]
+        },
+        "stopToCursor": {
+          "median95": [
+            245.505,
+            263.466
+          ],
+          "medianMs": 253.395,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 309.333,
+          "p95_95": [
+            301.729,
+            313.186
+          ]
+        }
+      },
+      "wordMismatches": 0
+    },
+    "long": {
+      "abstentions": 0,
+      "deliveryFailures": 0,
+      "observed": 100,
+      "quarterMediansMs": [
+        {
+          "finalCursorWait": 7.659,
+          "posting": 153.928,
+          "recognition": 376.41,
+          "releaseToReadback": 538.609
+        },
+        {
+          "finalCursorWait": 9.925,
+          "posting": 226.279,
+          "recognition": 380.606,
+          "releaseToReadback": 625.859
+        },
+        {
+          "finalCursorWait": 14.407,
+          "posting": 287.354,
+          "recognition": 369.384,
+          "releaseToReadback": 674.436
+        },
+        {
+          "finalCursorWait": 17.141,
+          "posting": 367.503,
+          "recognition": 383.207,
+          "releaseToReadback": 781.651
+        }
+      ],
+      "timings": {
+        "captureStarted": {
+          "median95": [
+            1.564,
+            1.661
+          ],
+          "medianMs": 1.617,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 2.067,
+          "p95_95": [
+            1.937,
+            2.193
+          ]
+        },
+        "drain": {
+          "median95": [
+            0.113,
+            0.145
+          ],
+          "medianMs": 0.126,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.251,
+          "p95_95": [
+            0.215,
+            0.317
+          ]
+        },
+        "finalCursorWait": {
+          "median95": [
+            11.438,
+            14.337
+          ],
+          "medianMs": 13.667,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 20.476,
+          "p95_95": [
+            18.42,
+            22.685
+          ]
+        },
+        "firstAudio": {
+          "median95": [
+            1.282,
+            1.399
+          ],
+          "medianMs": 1.359,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.716,
+          "p95_95": [
+            1.591,
+            1.931
+          ]
+        },
+        "formatting": {
+          "median95": [
+            0.076,
+            0.08
+          ],
+          "medianMs": 0.078,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.848,
+          "p95_95": [
+            0.12,
+            0.927
+          ]
+        },
+        "posting": {
+          "median95": [
+            229.793,
+            285.622
+          ],
+          "medianMs": 259.6,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 378.51,
+          "p95_95": [
+            369.526,
+            390.607
+          ]
+        },
+        "pressToFirstFrame": {
+          "median95": [
+            1.316,
+            1.438
+          ],
+          "medianMs": 1.398,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.755,
+          "p95_95": [
+            1.639,
+            1.972
+          ]
+        },
+        "pressToHUDRequest": {
+          "median95": [
+            1.62,
+            1.727
+          ],
+          "medianMs": 1.679,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 2.142,
+          "p95_95": [
+            1.992,
+            2.272
+          ]
+        },
+        "recognition": {
+          "median95": [
+            374.583,
+            380.647
+          ],
+          "medianMs": 377.785,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 400.182,
+          "p95_95": [
+            391.735,
+            408.727
+          ]
+        },
+        "releaseToReadback": {
+          "median95": [
+            631.567,
+            665.964
+          ],
+          "medianMs": 651.998,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 793.265,
+          "p95_95": [
+            784.049,
+            800.933
+          ]
+        },
+        "signalToMeter": {
+          "median95": [
+            0.391,
+            0.401
+          ],
+          "medianMs": 0.394,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.511,
+          "p95_95": [
+            0.458,
+            0.706
+          ]
+        },
+        "stopToCursor": {
+          "median95": [
+            627.115,
+            661.418
+          ],
+          "medianMs": 649.189,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 788.559,
+          "p95_95": [
+            778.198,
+            793.6
+          ]
+        }
+      },
+      "wordMismatches": 0
+    },
+    "ordinary": {
+      "abstentions": 0,
+      "deliveryFailures": 0,
+      "observed": 100,
+      "quarterMediansMs": [
+        {
+          "finalCursorWait": 6.747,
+          "posting": 53.599,
+          "recognition": 164.107,
+          "releaseToReadback": 235.138
+        },
+        {
+          "finalCursorWait": 9.891,
+          "posting": 62.746,
+          "recognition": 168.848,
+          "releaseToReadback": 244.92
+        },
+        {
+          "finalCursorWait": 13.905,
+          "posting": 75.692,
+          "recognition": 166.986,
+          "releaseToReadback": 261.21
+        },
+        {
+          "finalCursorWait": 17.107,
+          "posting": 101.726,
+          "recognition": 167.32,
+          "releaseToReadback": 292.991
+        }
+      ],
+      "timings": {
+        "captureStarted": {
+          "median95": [
+            1.423,
+            1.545
+          ],
+          "medianMs": 1.488,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.871,
+          "p95_95": [
+            1.725,
+            2.108
+          ]
+        },
+        "drain": {
+          "median95": [
+            0.147,
+            0.176
+          ],
+          "medianMs": 0.157,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.445,
+          "p95_95": [
+            0.315,
+            1.486
+          ]
+        },
+        "finalCursorWait": {
+          "median95": [
+            10.742,
+            14.569
+          ],
+          "medianMs": 12.509,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 23.108,
+          "p95_95": [
+            19.706,
+            24.943
+          ]
+        },
+        "firstAudio": {
+          "median95": [
+            1.34,
+            1.467
+          ],
+          "medianMs": 1.396,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.792,
+          "p95_95": [
+            1.646,
+            2.033
+          ]
+        },
+        "formatting": {
+          "median95": [
+            0.098,
+            0.108
+          ],
+          "medianMs": 0.101,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.841,
+          "p95_95": [
+            0.206,
+            1.414
+          ]
+        },
+        "posting": {
+          "median95": [
+            68.565,
+            78.426
+          ],
+          "medianMs": 72.68,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 111.337,
+          "p95_95": [
+            104.863,
+            116.055
+          ]
+        },
+        "pressToFirstFrame": {
+          "median95": [
+            1.382,
+            1.508
+          ],
+          "medianMs": 1.432,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.84,
+          "p95_95": [
+            1.688,
+            2.114
+          ]
+        },
+        "pressToHUDRequest": {
+          "median95": [
+            1.477,
+            1.606
+          ],
+          "medianMs": 1.536,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 1.934,
+          "p95_95": [
+            1.779,
+            2.203
+          ]
+        },
+        "recognition": {
+          "median95": [
+            164.318,
+            168.189
+          ],
+          "medianMs": 166.875,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 181.776,
+          "p95_95": [
+            176.772,
+            184.308
+          ]
+        },
+        "releaseToReadback": {
+          "median95": [
+            247.867,
+            266.607
+          ],
+          "medianMs": 257.666,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 314.039,
+          "p95_95": [
+            301.883,
+            320.256
+          ]
+        },
+        "signalToMeter": {
+          "median95": [
+            0.209,
+            0.221
+          ],
+          "medianMs": 0.215,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 0.274,
+          "p95_95": [
+            0.259,
+            0.286
+          ]
+        },
+        "stopToCursor": {
+          "median95": [
+            244.82,
+            264.304
+          ],
+          "medianMs": 253.82,
+          "missing": 0,
+          "n": 100,
+          "p95Ms": 310.192,
+          "p95_95": [
+            298.451,
+            316.837
+          ]
+        }
+      },
+      "wordMismatches": 0
+    }
+  }
+}

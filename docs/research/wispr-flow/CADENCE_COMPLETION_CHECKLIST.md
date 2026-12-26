@@ -1,8 +1,8 @@
 # Cadence Completion Checklist
 
-**Local main · Integrated verification in progress · Release withheld**
+**GitHub main · Build 713 installed locally · Release withheld**
 
-The [latest local review](../../cadence-local-followup.md#signed-background-checks-and-private-build) identifies installed build 671 and private build 713. The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
+The [installation and foreground results](../../cadence-local-followup.md#build-713-on-the-mac) identify the running app, the signed development host and the [public documentation](../../cadence-verification.md#item-165). The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
@@ -10,19 +10,19 @@ The [latest local review](../../cadence-local-followup.md#signed-background-chec
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 
-**Six of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 15 open product rows from 20 evaluation and release rows. At `bf63ff9e`, 1,802 of 1,804 native methods passed across the signed suite and the separate relaunch check. Two foreground methods remain open. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
+**Seven of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 15 open product rows from 19 evaluation and release rows. All 1,804 distinct native methods at `bf63ff9e` passed across separate signed runs. The combined foreground attempt missed activation before the keyboard check. Both isolated checks then passed. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
 
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**219 of 254 checked. 35 remain open.** Of the original 169, 134 now have direct evidence for the stated criterion.
+**220 of 254 checked. 34 remain open.** Of the original 169, 135 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 8 | 0 | **15** |
-| Evidence, review and release | 0 | 13 | 7 | **20** |
-| **Total** | 7 | 21 | 7 | **35** |
+| Evidence, review and release | 0 | 12 | 7 | **19** |
+| **Total** | 7 | 20 | 7 | **34** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -320,7 +320,7 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **038, 134** — [Diagnostic retention and Clear](../../cadence-verification.md#diagnostic-retention-and-clear) now preserve new activity and reject a stale load. The wider ownership and privacy investigations remain open.
 
-- **127, 165** — [Open the offline walkthrough](../../cadence-walkthrough.html) from a checkout. The [local demonstration passed](../../cadence-verification.md#item-127). Publication is separate and remains on hold.
+- **127, 165** — [Open the offline walkthrough](../../cadence-walkthrough.html) from a checkout. The [local demonstration passed](../../cadence-verification.md#item-127). The [public GitHub copy](../../cadence-verification.md#item-165) was verified separately.
 
 - **134** — [Analytics and local retention](../../cadence-verification.md#analytics-and-local-retention) passed for synthetic requests, meeting files, diagnostics, logs and exports. OS crash reports remain unverified.
 
@@ -340,7 +340,7 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 ## Astra handoff
 
-Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
+Continue on GitHub `main`. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The [published handoff](https://github.com/darshshah981/Cadence/commit/7ebeabf7198766795145e002ca95a2ab5b04c4a9) includes 193 commits after `7275897f`, including all 46 after `0aa722f3`. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. Developer ID build 713 is installed on the reference Mac. There is no distribution approval for this build.
 
 **The current local verification session includes desktop checks.** Use disposable fixtures, preserve unrelated clipboard and editor contents, and keep provider traffic, installation and distribution separate. The installed release remains independent of the development builds.
 
@@ -743,7 +743,7 @@ The repository requires these before declaring the corresponding public release 
 
 ## 12 · Close the goal
 
-- [ ] <a name="task-165"></a>**[165 · Partially implemented](../../cadence-source-audit.md#item-165)** · evidence — Publish a concise before-and-after demonstration, benchmark instructions, reviewable change summary, supported-feature matrix and outstanding limitations.
+- [x] <a name="task-165"></a>**[165 · Verified](../../cadence-verification.md#item-165)** · evidence — Publish a concise before-and-after demonstration, benchmark instructions, reviewable change summary, supported-feature matrix and outstanding limitations.
 - [x] <a name="task-166"></a>**[166 · Verified](../../cadence-verification.md#item-166)** · evidence — Link each original requirement to its implementation, observed result and evidence. Review every unresolved failure and every unrun item.
 - [x] <a name="task-167"></a>**[167 · Verified](../../cadence-verification.md#item-167)** · evidence — Distinguish built, installed, verified on a signed Mac, notarized and distributed. Name the tested commit and any different installed version.
 - [x] <a name="task-168"></a>**[168 · Verified](../../cadence-verification.md#item-168)** · evidence — Keep incomplete experiments disabled. Document the next experiment for every missed target. Do not claim completion on the strength of isolated source checks.

@@ -1,5 +1,12 @@
 # Cadence verification record
 
+## Latest installation and documentation
+
+[Build 713 is installed](cadence-local-followup.md#build-713-on-the-mac) from `bf63ff9e`. The [running executable and signed test results](evidence/installed-bf63ff9e.json) supersede earlier installation snapshots. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The scope below describes the starting checkpoint.
+
+<a name="item-165"></a>
+**165 · Published on GitHub.** At [`7ebeabf7`](https://github.com/darshshah981/Cadence/tree/7ebeabf7198766795145e002ca95a2ab5b04c4a9), all 16 checked files were retrieved over HTTPS without signing in. Each returned HTTP 200 and matched the bytes in its Git tree. The [receipt](evidence/published-7ebeabf.json) lists every path, size and SHA-256. Open the [four-step walkthrough](cadence-walkthrough.html) from a checkout for synthetic speech, editing, recovery and the recording bar comparison. The [visual check](cadence-local-followup.md#private-demonstration) exercised each screen at four widths. Readers can inspect the [paired measurements](cadence-speech-comparison.md), [reproduction instructions](../tools/ReferenceComparison/README.md), [change summary](cadence-development-evidence.md), [feature matrix](cadence-capabilities.md), [limitations](cadence-candidate-notes.md) and [remaining work](cadence-169-ledger.md). This verifies public documentation. The application distribution decision in item 164 remains separate.
+
 ## Scope
 
 The local pass began on 25 December 2026 with main at `bb54558e`, descended from `7275897f`. All runs used a separate clone and disposable development artifacts. The machine ran macOS 26.6.2 (25G83) on Apple silicon with Xcode 27.3 (27C47) and XcodeGen 2.45.3. Compilation for Intel is separate from running on Intel. An observation below describes the named revision or working change only. The [checklist](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md) retains the exact question for each number. The [ledger](cadence-product-ledger.md#review-42) records repairs.
@@ -169,7 +176,9 @@ The signed 520-point inspector fixture exposed two different source kinds, exact
 ## Build, installation and distribution
 
 <a name="item-167"></a>
-**167 · Build and installation status on 25 December 2026.** Local main at `67c3450bfa13bb41f555e85c36c8f51b31b7f174` generated cleanly. Each of 187 app files, 94 test files and one interface-test file appeared in its intended build phase. The Apple Development Debug build and the unsigned optimized Release contained both Intel and Apple silicon slices. The only build warning in each was skipped App Intents metadata extraction for an app without that framework. Strict verification of the development signature passed. A separate observer matched the launched executable, bundle, source identifier and visible window, then requested exit. The signed development audio fixture produced 141,760 frames.
+**167 · Installed on 26 December 2026.** Developer ID Release 713 at `bf63ff9e` passed the [installed executable checks](cadence-local-followup.md#build-713-on-the-mac). The matching Debug host supplied runtime test evidence. Build 713 has no notarization or distribution claim.
+
+**Earlier build and installation status on 25 December 2026.** Local main at `67c3450bfa13bb41f555e85c36c8f51b31b7f174` generated cleanly. Each of 187 app files, 94 test files and one interface-test file appeared in its intended build phase. The Apple Development Debug build and the unsigned optimized Release contained both Intel and Apple silicon slices. The only build warning in each was skipped App Intents metadata extraction for an app without that framework. Strict verification of the development signature passed. A separate observer matched the launched executable, bundle, source identifier and visible window, then requested exit. The signed development audio fixture produced 141,760 frames.
 
 The extended native result bundle on this revision contained 1,655 passed cases, no failures and one separately gated editor case skipped. The Swift Testing log groups parameterized cases differently and reported 1,652 tests in 119 suites in 81.811 s. All eight explicit local evaluation selectors were checked by name. The new signed inspector check passed independently before this commit. The complete interface rerun has its own result.
 

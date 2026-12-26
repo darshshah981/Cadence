@@ -1037,3 +1037,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 167
 
 **110, 123–125, 143, 144, 152–155, 164, 165.** [Build 713](cadence-local-followup.md#signed-background-checks-and-private-build) contains the accessibility fixes and revised row colors. The signed Debug hosts for the matching source passed 1,801 native and 1,793 translated tests, with zero failures on either architecture. The separate signed relaunch passed in both processes. Two foreground methods are outstanding. The private Release passed static identity, signature and architecture checks. All five blank study sections were rejected. No installed update, live traffic, participant outcome or publication is claimed for this revision.
+
+## Review 168
+
+**077, 123, 139, 142, 152, 156, 165, 167.** [Release 713 is installed](cadence-local-followup.md#build-713-on-the-mac) with the earlier app preserved. Both foreground methods passed independently after an activation failure in their combined session. The [TextEdit run](cadence-local-followup.md#build-713-source-in-textedit) completed 303 exact readbacks and a clean close. Both short p95 values still exceed 300 ms. Physical input, full keyboard navigation, third-party editor coverage and the remaining OS and hardware combinations stay open. The [16 public documentation files](cadence-verification.md#item-165) matched the pushed revision in an anonymous download. Application distribution remains withheld.

@@ -1,0 +1,87 @@
+{
+  "files": {
+    "README.md": {
+      "bytes": 5961,
+      "httpStatus": 200,
+      "sha256": "a51b91ab368a729749b519bcb6819ff9ba9b332125911a862f3fb1ebc2a39d12"
+    },
+    "docs/cadence-169-ledger.md": {
+      "bytes": 70094,
+      "httpStatus": 200,
+      "sha256": "691e0be1d9f0ac260d516014f22f83adb493c13ff33fbbe89cae78bcd555445a"
+    },
+    "docs/cadence-candidate-notes.md": {
+      "bytes": 18846,
+      "httpStatus": 200,
+      "sha256": "ca7c84e675b37306750fcef58e1488767113cb12cbf79692ccfe38c0cf059038"
+    },
+    "docs/cadence-capabilities.md": {
+      "bytes": 27061,
+      "httpStatus": 200,
+      "sha256": "c66453f90a1e87c5dfe49b5dbbbd98b5c01148b3b756a2bdbd5913e08f549d93"
+    },
+    "docs/cadence-development-evidence.md": {
+      "bytes": 39982,
+      "httpStatus": 200,
+      "sha256": "6e560907970c8670fb6535f292410b930af0ce0da578867ed1a7f0554dcde4dc"
+    },
+    "docs/cadence-local-followup.md": {
+      "bytes": 64251,
+      "httpStatus": 200,
+      "sha256": "e5fad5a9df394af754f1d3e85c85e4c32e3067de1eacbf96a5e47f88caa8cf7e"
+    },
+    "docs/cadence-product-ledger.md": {
+      "bytes": 126877,
+      "httpStatus": 200,
+      "sha256": "b69d8e47dc998d0105b5fac5714903c1e1ab185285b60480c4bc5c26777150f6"
+    },
+    "docs/cadence-speech-comparison.md": {
+      "bytes": 5230,
+      "httpStatus": 200,
+      "sha256": "4fbd14893e61027da0a2490f1a7aa0c81830e1442466424e5f9fcb04a8332321"
+    },
+    "docs/cadence-walkthrough.html": {
+      "bytes": 29159,
+      "httpStatus": 200,
+      "sha256": "cd41ff07e49151d54169e8dd4985154d29b36db61eb5801c8c82be1a2a6b2a04"
+    },
+    "docs/evidence/compose-example.wav": {
+      "bytes": 175160,
+      "httpStatus": 200,
+      "sha256": "603ea882945af4fcf0715face9bc2e5ef864ac5679ed670d8e9a29f1766ea28c"
+    },
+    "docs/evidence/compose-recovery.png": {
+      "bytes": 115219,
+      "httpStatus": 200,
+      "sha256": "537f4d56df467388a068fc98e3b053de805efe07ce6a072ccf7cde16ad6bfc04"
+    },
+    "docs/evidence/compose-review.png": {
+      "bytes": 124720,
+      "httpStatus": 200,
+      "sha256": "cfdb59c4bf3036d9c7a68381fb7db01f6218224bc09165e34309c4c99aebf829"
+    },
+    "docs/evidence/recording-bar-54a16048.png": {
+      "bytes": 15364,
+      "httpStatus": 200,
+      "sha256": "153603c4d28c9b1468f146654e3078c440f3b41153b3ddf3befcde5d170893ad"
+    },
+    "docs/evidence/recording-bar-bbbb498c.png": {
+      "bytes": 15270,
+      "httpStatus": 200,
+      "sha256": "8b56d22566e002e6e346e0700798158bcc460b37843b16cbbb50fd2355b09950"
+    },
+    "docs/research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md": {
+      "bytes": 123257,
+      "httpStatus": 200,
+      "sha256": "94f3d07d6e01aca7c2822e801ffbced4cdd006749edf8766deb0015041224d12"
+    },
+    "tools/ReferenceComparison/README.md": {
+      "bytes": 12841,
+      "httpStatus": 200,
+      "sha256": "36e0133a743155593fa795eeebdd01e5a63d7841d6acd3c53d7025f05336b332"
+    }
+  },
+  "mode": "Unauthenticated HTTPS. Compared with the exact Git tree at the pinned revision.",
+  "origin": "https://raw.githubusercontent.com/darshshah981/Cadence/",
+  "revision": "7ebeabf7198766795145e002ca95a2ab5b04c4a9"
+}

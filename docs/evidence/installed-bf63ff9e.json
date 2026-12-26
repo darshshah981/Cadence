@@ -1,0 +1,148 @@
+{
+  "installedRelease": {
+    "baseEnglishRetained": true,
+    "build": 713,
+    "deepStrictSignature": true,
+    "designatedRequirementMatchesPrevious": true,
+    "distribution": "NOT_RUN",
+    "executableMatchesStaged": true,
+    "installedExecutableSHA256": "96e15c35a07cd2c6d774fe235dcbd41b17fe702fd7e786b3d170d64ffa2ce3a3",
+    "launchCompleted": true,
+    "notarization": "NOT_RUN",
+    "packagedArchitectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "prepareObservations": 1,
+    "prepareSeconds": 1.207,
+    "previousBuildRetained": 671,
+    "runningArchitecture": "arm64",
+    "runningExecutableMatchesInstalledInode": true
+  },
+  "observedOn": "2026-12-26",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "revision": "bf63ff9ee287aab5635c7cf770d3cf21f36b62f0",
+  "signedDebug": {
+    "arm64DistinctMethods": 1804,
+    "backgroundPasses": 1801,
+    "dylibSHA256": "8eaf9fd4464f3853296314d3b14d4d720d3b88e4f18730ef9a2050e9fb105fc9",
+    "firstCombinedForegroundRun": {
+      "failure": "The test process did not acquire activation after the synthetic editor session. No recovery keyboard assertions ran.",
+      "methods": {
+        "ComposeInsertionIntegrationTests/productionInsertionAgainstControlledSyntheticHost()": "Passed",
+        "ScribeNotchKeyboardInteractionTests/failureLocalEventsFollowKeyWindowFocusAndStopOnClose()": "Failed"
+      },
+      "xcodeExitCode": 65
+    },
+    "methodUnionPassed": 1804,
+    "scope": "Union of passing native methods across distinct runs at the same revision. The combined foreground run failed. This is not a claim of one failure-free run or a complete product acceptance pass.",
+    "separateForegroundRuns": [
+      {
+        "methods": {
+          "ScribeNotchKeyboardInteractionTests/failureLocalEventsFollowKeyWindowFocusAndStopOnClose()": "Passed"
+        },
+        "xcodeExitCode": 0
+      },
+      {
+        "methods": {
+          "ComposeInsertionIntegrationTests/productionInsertionAgainstControlledSyntheticHost()": "Passed"
+        },
+        "xcodeExitCode": 0
+      }
+    ],
+    "separateSaveAndReopen": {
+      "ScribeCoordinatorTests/signedApplicationReopensOnlyTheConfirmedCorrection()": "Passed"
+    },
+    "uniquePassingMethodNamesSHA256": "3db76ee82227987bcbd63e3bb23822ff5d2f41d9bfc78d927d1aaf787e61e2ef",
+    "unitBundleSHA256": "d3843bf7bcc3a42f735ce422ef57ce5eb94439b4b5553e24c5d148270f962c7d"
+  },
+  "syntheticInsertion": {
+    "accessibilityTrustedInActualTestProcess": true,
+    "alternateHostBinarySHA256": "d28377e04c6f46acd35a894334ac5ce33549567b51cc14068789f36d7f8405c0",
+    "cases": [
+      {
+        "id": "native-field-one-copy",
+        "status": "passed"
+      },
+      {
+        "id": "native-editor-multiline",
+        "status": "passed"
+      },
+      {
+        "id": "native-editor-unicode",
+        "status": "passed"
+      },
+      {
+        "id": "web-textarea-one-copy",
+        "status": "passed"
+      },
+      {
+        "id": "web-textarea-unicode",
+        "status": "passed"
+      },
+      {
+        "id": "web-contenteditable-one-copy",
+        "status": "passed"
+      },
+      {
+        "id": "cursor-button-unknown-insertion",
+        "status": "passed"
+      },
+      {
+        "id": "repeat-successful-insert-refused",
+        "status": "passed"
+      },
+      {
+        "id": "refuse-native-button",
+        "status": "passed"
+      },
+      {
+        "id": "refuse-web-button",
+        "status": "passed"
+      },
+      {
+        "id": "refuse-native-secure",
+        "status": "passed"
+      },
+      {
+        "id": "changed-field-refused",
+        "status": "passed"
+      },
+      {
+        "id": "other-process-refused",
+        "status": "passed"
+      },
+      {
+        "id": "different-bundle-refused",
+        "status": "passed"
+      },
+      {
+        "id": "recreated-window-refused",
+        "status": "passed"
+      },
+      {
+        "id": "cleared-capture-refused",
+        "status": "passed"
+      },
+      {
+        "id": "partial-event-reported-unconfirmed",
+        "status": "passed"
+      },
+      {
+        "id": "terminated-process-refused",
+        "status": "passed"
+      }
+    ],
+    "completedCaseCount": 18,
+    "failedCaseCount": 0,
+    "hostBinarySHA256": "71593828bb90ef385d8e65231f3e6ee6735ff0c508585ae801ecac08cc89c1d5",
+    "negativeControls": {
+      "changedBeforePost": "foregroundChangedBeforePost",
+      "oldGeneration": "replacedHostWindow",
+      "staleForeground": "unexpectedForegroundApplication"
+    },
+    "passedCaseCount": 18,
+    "schemaVersion": 3,
+    "syntheticOnly": true
+  }
+}
