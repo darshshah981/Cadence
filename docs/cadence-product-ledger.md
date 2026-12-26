@@ -981,3 +981,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 153
 
 **091, 147.** The [style checks](cadence-local-followup.md#meaning-in-style-changes) found eight rewrites that could misattribute a request or an event. The updated policy rejects all eight and accepts the valid controls, including a deliberate name change. The examples were visible during development. They do not earn a blind quality score.
+
+## Review 154
+
+**155.** The [offline deadline run](cadence-local-followup.md#compose-timeouts-and-setup) reproduced excessive timer delays. The fix makes the budget independent of task startup and checks the reply under the completion lock. Two corrected runs met the local deadlines and preserved the original words. Real DeepSeek latency, availability and live setup remain unmeasured.
