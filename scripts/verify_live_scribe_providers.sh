@@ -8,7 +8,7 @@ MODE="execute"
 OUTPUT_DIR="${CADENCE_EVIDENCE_DIR:-$ROOT_DIR/Build/AdaptiveScribeEvidence}"
 GATE_ID="live-providers"
 SCHEMA_REVISION="2"
-CORPUS_REVISION="2"
+CORPUS_REVISION="3"
 POLICY_REVISION="2026-07-12"
 GATE_REVISION="1"
 
@@ -43,7 +43,7 @@ envelope = {
   "gateId": "live-providers",
   "status": "NOT_RUN",
   "schemaRevision": "2",
-  "corpusRevision": "2",
+  "corpusRevision": "3",
   "policyRevision": "2026-07-12",
   "gateRevision": "1",
   "commit": "0" * 40,

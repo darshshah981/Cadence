@@ -40,6 +40,16 @@ struct AdaptiveScribeContractTests {
         #expect(object["schemaVersion"] as? Int == 2)
         #expect(object["syntheticOnly"] as? Bool == true)
         #expect(manifest["schemaVersion"] as? Int == 2)
+        let collectorManifest = try Data(contentsOf: repositoryRoot.appendingPathComponent(
+            "CadenceTests/Fixtures/AdaptiveScribe/manifest.json"
+        ))
+        #expect(collectorManifest == manifestData)
+        #expect(object["corpusRevision"] as? String == "3")
+        #expect(manifest["corpusRevision"] as? String == object["corpusRevision"] as? String)
+        #expect(manifest["releaseScoringRunsPerCase"] as? Int == 3)
+        #expect(manifest["criticalInvariantPassRequired"] as? Bool == true)
+        #expect(manifest["readyUnchangedThreshold"] as? Double == 0.8)
+        #expect(manifest["readyOrLightEditThreshold"] as? Double == 0.95)
         #expect(manifest["syntheticOnly"] as? Bool == true)
         #expect(manifest["dictationOnly"] as? Bool == true)
         #expect(manifest["caseCount"] as? Int == 24)
@@ -50,6 +60,37 @@ struct AdaptiveScribeContractTests {
         #expect(cases.filter { $0["family"] as? String == "coding" }.count == 8)
         #expect(cases.allSatisfy { $0["selection"] == nil && $0["intent"] == nil })
         #expect(cases.allSatisfy { ($0["spoken"] as? String)?.contains("CANARY") != true })
+    }
+
+    @Test
+    func releasePromptsSupplyTheFactsTheyAskTheReviewerToProtect() throws {
+        let url = repositoryRoot.appendingPathComponent("CadenceTests/Fixtures/AdaptiveScribe/quality-corpus.json")
+        let object = try #require(try JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let cases = try #require(object["cases"] as? [[String: Any]])
+        for item in cases {
+            let id = try #require(item["id"] as? String)
+            let spoken = try #require(item["spoken"] as? String)
+            let required = try #require(item["critical"] as? [String])
+            try #require(!required.isEmpty)
+            let environment: WritingEnvironmentID
+            switch item["family"] as? String {
+            case "coding": environment = .claudeCode
+            case "messaging": environment = .slack
+            default: environment = .global
+            }
+            // These prompts carry no selection or ambient context. An omitted
+            // requirement would reward a provider for inventing a fact.
+            let transcript = ScribeLiteralNormalizer.normalize(spoken, environmentID: environment)
+            #expect(transcript.parseStatus == .clean)
+            let source = transcript.text.lowercased()
+                .replacingOccurrences(of: "four pm", with: "4 pm")
+            for value in required {
+                let literal = NSRegularExpression.escapedPattern(for: value.lowercased())
+                let pattern = #"(?<![\p{L}\p{N}_])"# + literal + #"(?![\p{L}\p{N}_])"#
+                #expect(!value.isEmpty && source.range(of: pattern, options: .regularExpression) != nil,
+                        "A required fact has no source in \(id)")
+            }
+        }
     }
 
     @Test

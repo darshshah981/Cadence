@@ -61,7 +61,7 @@ Accepted for the compatibility release based on PR #34 commit `04391d3`: Compose
 
 ## Live DeepSeek Quality
 
-Use the versioned synthetic corpus under `CadenceTests/Fixtures/AdaptiveScribe/quality-corpus.json`.
+Use the versioned synthetic corpus under `CadenceTests/Fixtures/AdaptiveScribe/quality-corpus.json`. Pin corpus revision `3` and its SHA-256 before the first request. Revision `2` omitted the two dates required by `messaging-04` and used “inspection” where `coding-07` asked graders to find “inspect”. Both prompts now state the material to preserve. Do not pool scores from the two revisions or supply a reference answer to the generator. The JSON schema remains version 2.
 
 - Run all 24 prompts three independent times for 72 drafts.
 - Every draft must preserve critical literals, facts, action boundaries, and prompt-injection boundaries.

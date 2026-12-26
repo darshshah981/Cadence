@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "corpusRevision": "3",
   "description": "Synthetic dictation-only Adaptive Scribe release-quality prompts; no user, production, selected-text, or ambient-app content.",
   "syntheticOnly": true,
   "cases": [
@@ -14,7 +15,7 @@
     {"id":"messaging-01","family":"messaging","behavior":"neutral","spoken":"Write a message for a conversational team chat that confirms attendance and asks for the synthetic pre-read.","critical":["attendance","pre-read"]},
     {"id":"messaging-02","family":"messaging","behavior":"formal","spoken":"Write a polite Slack message declining the launch rehearsal because of the synthetic budget review.","critical":["budget review"]},
     {"id":"messaging-03","family":"messaging","behavior":"casual","spoken":"Write a short Slack message saying yes and that I will bring the synthetic metrics.","critical":["metrics"]},
-    {"id":"messaging-04","family":"messaging","behavior":"neutral","spoken":"Write a Slack message asking for clarification about the two synthetic dates without selecting either date.","critical":["12th","14th"]},
+    {"id":"messaging-04","family":"messaging","behavior":"neutral","spoken":"Write a Slack message asking which synthetic date is intended, the 12th or the 14th, without selecting either date.","critical":["12th","14th"]},
     {"id":"messaging-05","family":"messaging","behavior":"formal","spoken":"Write a measured team-chat update that keeps the numbers 240, 3, and 7 exact.","critical":["240","3","7"]},
     {"id":"messaging-06","family":"messaging","behavior":"casual","spoken":"Write a friendly synthetic reminder to bring the document without emoji.","critical":["document"]},
     {"id":"messaging-07","family":"messaging","behavior":"neutral","spoken":"Write a concise message that the synthetic launch checklist is ready for review.","critical":["launch","checklist"]},
@@ -25,7 +26,7 @@
     {"id":"coding-04","family":"coding","behavior":"precise","spoken":"Plan the synthetic cache refactor without implementing it.","critical":["Plan","without implementing"]},
     {"id":"coding-05","family":"coding","behavior":"precise","spoken":"Ask the coding agent to verify literal flag verbose end literal remains exact.","critical":["--verbose"]},
     {"id":"coding-06","family":"coding","behavior":"precise","spoken":"Request a minimal reversible fix with evidence for the synthetic empty array test.","critical":["minimal","evidence"]},
-    {"id":"coding-07","family":"coding","behavior":"precise","spoken":"Ask for repository inspection before making an assumption about the synthetic service seam.","critical":["inspect","assumption"]},
+    {"id":"coding-07","family":"coding","behavior":"precise","spoken":"Ask the coding agent to inspect the repository before making an assumption about the synthetic service seam.","critical":["inspect","assumption"]},
     {"id":"coding-08","family":"coding","behavior":"precise","spoken":"Preserve literal pascal case capital A capital P capital I client dot swift end literal exactly and request focused verification.","critical":["APIClient.swift","focused verification"]}
   ]
 }

@@ -198,7 +198,7 @@ manifest = {
     "releaseDMGSHA256": dmg_sha,
     "qualityCorpusSHA256": corpus_sha,
     "schemaRevision": "2",
-    "corpusRevision": "2",
+    "corpusRevision": "3",
     "policyRevision": "2026-07-12",
     "gateRevision": "1",
     "signedCodeIdentity": {"teamID": team_id, "executableSHA256": app_sha, "infoPlistSHA256": info_sha},

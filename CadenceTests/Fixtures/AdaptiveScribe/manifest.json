@@ -1,5 +1,6 @@
 {
   "schemaVersion": 2,
+  "corpusRevision": "3",
   "corpusFile": "quality-corpus.json",
   "syntheticOnly": true,
   "caseCount": 24,
