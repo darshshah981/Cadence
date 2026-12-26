@@ -634,11 +634,15 @@ final class DictationCoordinator {
     }
 
     private func warmBackendForCurrentSession() {
+        let owner = activeSessionID
         Task { [weak self] in
             guard let self else { return }
 
             do {
                 _ = try await self.prewarmBackend()
+                guard let owner, self.activeSessionID == owner, self.state == .finalizing else { return }
+                self.publishHUD(visualState: .transcribing, subtitle: "", level: 0.35,
+                                waveformLevels: self.latestWaveformLevels, showsSubtitle: false)
             } catch {
                 dictationLogger.error(
                     "Cadence timing backgroundPrepare failed reason=\(Self.analyticsErrorReason(for: error), privacy: .public)"
@@ -705,14 +709,27 @@ final class DictationCoordinator {
             let prepared = await transcriptionEngine.isPrepared()
             guard activeSessionID == sessionID else { return }
             timing.readyShortRecording = prepared && (3...10).contains(metrics.duration)
+            var setupNotice: Task<Void, Never>?
+            defer { setupNotice?.cancel() }
             if !prepared {
+                let model = currentSpeechModel.recognitionModel.displayName
                 publishHUD(
                     visualState: .preparingModel,
-                    subtitle: "The first setup can take a moment.",
+                    subtitle: "Loading \(model) on this Mac…",
                     level: 0.35,
                     waveformLevels: latestWaveformLevels,
                     showsSubtitle: true
                 )
+                // Keep the audio available while Core ML works. Never throw
+                // away the recording just because a timer expired.
+                setupNotice = Task { [weak self] in
+                    try? await Task.sleep(for: .seconds(6))
+                    guard let self, !Task.isCancelled, !(await self.transcriptionEngine.isPrepared()),
+                          !Task.isCancelled, self.activeSessionID == sessionID, self.state == .finalizing else { return }
+                    self.publishHUD(visualState: .preparingModel,
+                                    subtitle: "Still loading \(model). Cancel dictation from the Cadence menu.",
+                                    level: 0.35, waveformLevels: self.latestWaveformLevels, showsSubtitle: true)
+                }
             } else {
                 publishHUD(
                     visualState: .transcribing,
@@ -725,6 +742,7 @@ final class DictationCoordinator {
             let engineStartedAt = Date()
             timing.engineStart = clock.nowNanoseconds()
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
+            setupNotice?.cancel()
             timing.transcript = clock.nowNanoseconds()
             guard activeSessionID == sessionID else { return }
             dictationLogger.info(

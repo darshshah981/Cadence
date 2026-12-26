@@ -755,7 +755,7 @@ final class AppModel: ObservableObject {
         self.applicationTargetAuthority = applicationTargetAuthority
         self.applicationIconResolver = applicationIconResolver
         self.applicationPresentationArbiter = applicationPresentationArbiter
-        let transcriptionEngine = WhisperKitTranscriptionEngine()
+        let transcriptionEngine = WhisperKitTranscriptionEngine(isDictationEngine: true)
         self.speechModelEngine = transcriptionEngine
         let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true)
         let audioCaptureService = AudioCaptureService()
@@ -1235,6 +1235,15 @@ final class AppModel: ObservableObject {
             presentScribeLaunchFixtureIfNeeded()
         }
         #endif
+        // Local speech startup is independent of writing providers, the
+        // installed-app catalog and calendar access. Start it immediately.
+        Task {
+            await applyTranscriptionConfiguration(prewarm: false)
+            #if DEBUG
+            guard !ScribeLaunchFixtures.usesIsolatedRuntimeStorage else { return }
+            #endif
+            await warmBackend()
+        }
         Task {
             if featureFlags.scribeEnabled {
                 await scribeDiagnosticsService.load()
@@ -1245,14 +1254,6 @@ final class AppModel: ObservableObject {
                 lifecycleSource: installedApplicationLifecycleSource
             )
             await refreshPermissions()
-            await applyTranscriptionConfiguration(prewarm: false)
-            #if DEBUG
-            // A settings or review fixture neither records nor needs a speech
-            // model. Avoid a fresh Core ML load on every synthetic app launch.
-            if !ScribeLaunchFixtures.usesIsolatedRuntimeStorage { await warmBackend() }
-            #else
-            await warmBackend()
-            #endif
             if featureFlags.granolaEnabled {
                 await refreshTodayTomorrowCalendarEvents()
             }
@@ -1608,9 +1609,9 @@ final class AppModel: ObservableObject {
 
         if lowercasedSummary.contains("ready to load") {
             return ModelReadinessSummary(
-                title: "\(presetName) is ready when you are",
-                detail: "Cadence will finish loading this model the first time you dictate.",
-                tone: .ready
+                title: "Loading \(transcriptionConfiguration.model.recognitionModel.displayName)",
+                detail: "The speech model is on this Mac. You can start dictating while it loads.",
+                tone: .working
             )
         }
 
