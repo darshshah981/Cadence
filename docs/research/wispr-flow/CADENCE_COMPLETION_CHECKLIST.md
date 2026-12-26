@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**175 of 254 checked. 79 remain open.** Of the original 169, 90 now have direct evidence for the stated criterion.
+**176 of 254 checked. 78 remain open.** Of the original 169, 91 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 18 | 19 | 0 | **37** |
+| Product behavior | 17 | 19 | 0 | **36** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 20 | 38 | 21 | **79** |
+| **Total** | 19 | 38 | 21 | **78** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -266,6 +266,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **078** — [Live input and generated speech](../../cadence-verification.md#item-078) passed twice. The separate hardware matrix in 087 remains open.
 
+- **024** — [Evidence](../../cadence-verification.md#item-024) covers the displayed and spoken deadlines, Escape in both views and a new take surviving old dismissal actions.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -398,7 +400,7 @@ The last desktop result remains 13 of 18 with a separate partial TextEdit write.
 - [x] <a name="task-021"></a>**[021 · Verified](../../cadence-verification.md#item-021)** · product — On an authorized Mac, use two saved files with the same name. Switch the selected window while a Cadence control has focus. Switch to a search field, replace the editor, then return to the original file. Verify the other document cannot reveal, correct, forget or insert the first document’s facts.
 - [x] <a name="task-022"></a>**[022 · Verified](../../cadence-verification.md#item-022)** · product — Replace a file under its original window, fill the 16-window cache and try a seventeenth document. Include minimized windows, tabs, unresponsive Accessibility calls and a TextEdit relaunch. Record lost availability and latency separately from any cross-document access.
 - [ ] <a name="task-023"></a>**[023 · Implemented but unverified](../../cadence-source-audit.md#item-023)** · product — Check a fact expiring before confirmation, clock changes, sleep, user switching, permission withdrawal, competing writers and changed facts with an equal count. Inspect the actual store after cancellation and timeouts. Confirm the original draft remains recoverable only within its own lifetime.
-- [ ] <a name="task-024"></a>**[024 · Implemented but unverified](../../cadence-source-audit.md#item-024)** · product — Check deadline legibility, VoiceOver order and Escape in both review surfaces. Dismiss an old notice during a new request and confirm the newer recording continues.
+- [x] <a name="task-024"></a>**[024 · Verified](../../cadence-verification.md#item-024)** · product — Check deadline legibility, VoiceOver order and Escape in both review surfaces. Dismiss an old notice during a new request and confirm the newer recording continues.
 
 These are source changes. The two-document demonstration, desktop delivery failures and release checks remain open.
 

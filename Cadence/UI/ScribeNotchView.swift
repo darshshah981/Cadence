@@ -838,6 +838,9 @@ private struct ScribeInlineDraftEditor: View {
 
 struct ScribeNotchView: View {
     @ObservedObject var model: ScribeNotchViewModel
+    private enum MemoryAction: Hashable { case discard, save, keep, forget }
+    @FocusState private var memoryAction: MemoryAction?
+    @AccessibilityFocusState private var spokenMemoryAction: MemoryAction?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -864,6 +867,11 @@ struct ScribeNotchView: View {
             alignment: .top
         )
         .onAppear { model.setReducedMotion(reduceMotion) }
+        .onChange(of: memoryAction) { _, action in
+            // Presenting the notch must leave focus in the editor. Only
+            // follow an explicit move to a decision inside the panel.
+            if let action { spokenMemoryAction = action }
+        }
         .onChange(of: reduceMotion) { _, reduced in
             model.setReducedMotion(reduced)
         }
@@ -1290,6 +1298,9 @@ struct ScribeNotchView: View {
                     systemName: "xmark", label: "Discard",
                     accessibilityIdentifier: "scribe-notch-memory-discard"
                 ) { if revision == model.reviewRevision { model.onDiscard?() } }
+                .memoryConfirmationDeadline(proposal.confirmationDeadline)
+                .focused($memoryAction, equals: .discard)
+                .accessibilityFocused($spokenMemoryAction, equals: .discard)
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
                 Button(proposal.replacingFact == nil ? "Save fact" : "Save correction") {
@@ -1304,12 +1315,18 @@ struct ScribeNotchView: View {
                         ? "Save this exact fact for this document"
                         : "Save this correction for this document")
                     .accessibilityIdentifier("scribe-notch-memory-save")
+                    .memoryConfirmationDeadline(proposal.confirmationDeadline)
+                    .focused($memoryAction, equals: .save)
+                    .accessibilityFocused($spokenMemoryAction, equals: .save)
                     .keyboardShortcut(.defaultAction)
             } else if case let .persistentMemoryForgetProposal(proposal) = model.presentation.content {
                 notchIconAction(
                     systemName: "xmark", label: "Keep facts",
                     accessibilityIdentifier: "scribe-notch-memory-forget-cancel"
                 ) { if revision == model.reviewRevision { model.onDiscard?() } }
+                .memoryConfirmationDeadline(proposal.confirmationDeadline)
+                .focused($memoryAction, equals: .keep)
+                .accessibilityFocused($spokenMemoryAction, equals: .keep)
                 .keyboardShortcut(.cancelAction)
                 Spacer(minLength: 0)
                 Button(proposal.confirmLabel) {
@@ -1321,6 +1338,9 @@ struct ScribeNotchView: View {
                 .frame(height: 28)
                 .padding(.horizontal, 8)
                 .accessibilityIdentifier("scribe-notch-memory-forget-confirm")
+                .memoryConfirmationDeadline(proposal.confirmationDeadline)
+                .focused($memoryAction, equals: .forget)
+                .accessibilityFocused($spokenMemoryAction, equals: .forget)
                 .keyboardShortcut(.defaultAction)
             } else if case let .memoryNotice(notice) = model.presentation.content {
                 if notice.isPausedDraft {

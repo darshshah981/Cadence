@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 78 | 18 | 19 | 0 | 37 | 115 |
+| Product | 79 | 17 | 19 | 0 | 36 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 90 | 20 | 38 | 21 | 79 | 169 |
+| **All items** | 91 | 19 | 38 | 21 | 78 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (24 of 33 verified)
+- [001–033  Follow-up review](#section-001) (25 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -54,7 +54,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [021](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-021) | [Two documents with one filename](cadence-source-audit.md#item-021) | Product | [Verified](cadence-verification.md#item-021) | Two same-name files, review focus, Find, new editors and relaunch passed. The sibling could not read, alter, forget or receive the draft. | — |
 | [022](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-022) | [Window identity under pressure](cadence-source-audit.md#item-022) | Product | [Verified](cadence-verification.md#item-022) | Sixteen identities stayed distinct. The 17th waited for a free slot. Minimize, tabs, replacement, stalled replies and relaunch passed. | — |
 | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) | [Fact proposal races](cadence-source-audit.md#item-023) | Product | [Implemented but unverified](cadence-source-audit.md#item-023) | Six reopened stores rejected both stale actions. Leaving a session now invalidates a pending Save or Forget. | Check an actual sleep cycle and user switch, including recovery before and after the original deadline. |
-| [024](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-024) | [Accessible confirmation deadlines](cadence-source-audit.md#item-024) | Product | [Implemented but unverified](cadence-source-audit.md#item-024) | Old dismissal and discard left a second recording active. Both surfaces exposed the deadline and actions. | Confirm the visible deadline, spoken order and keyboard dismissal on the panel and notch. |
+| [024](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-024) | [Accessible confirmation deadlines](cadence-source-audit.md#item-024) | Product | [Verified](cadence-verification.md#item-024) | Both windows showed the time. VoiceOver read eight choices with deadlines. Escape worked. Late dismissal left the second take running. | — |
 | [025](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-025) | [Cancelled model startup](cadence-source-audit.md#item-025) | Product | [Verified](cadence-verification.md#item-025) | Actual editor changes, stall and relaunch plus controlled permission loss stopped startup. Capture and lease checks passed. | — |
 | [026](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-026) | [Exact partial-copy recovery](cadence-source-audit.md#item-026) | Product | [Verified](cadence-verification.md#item-026) | Exact continuations and clipboard races passed. Command-1 and Command-2 selected distinct endings spoken by VoiceOver. | — |
 | [027](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-027) | [Signed desktop incident replay](cadence-source-audit.md#item-027) | Product | [Partially implemented](cadence-source-audit.md#item-027) | A controlled rerun passed all 18 cases. TextEdit reproduced a bounded stop and refused blind replay. | Repeat the historical intervention and focus cases under the same signer. Isolate extra field-read time from typing. |

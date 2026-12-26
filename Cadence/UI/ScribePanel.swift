@@ -1,6 +1,18 @@
 import AppKit
 import SwiftUI
 
+extension View {
+    /// A direct jump to an action can bypass the text above it.
+    @ViewBuilder
+    func memoryConfirmationDeadline(_ deadline: Date?) -> some View {
+        if let deadline {
+            accessibilityValue(Text("Confirm by \(deadline.formatted(date: .omitted, time: .standard))."))
+        } else {
+            self
+        }
+    }
+}
+
 @MainActor
 final class ScribePanelViewModel: ObservableObject {
     @Published private(set) var state = ScribeSessionState.idle
@@ -336,12 +348,14 @@ struct ScribePanelView: View {
                         .textSelection(.enabled)
                     HStack {
                         Button("Discard") { model.onCancel?() }
+                            .memoryConfirmationDeadline(proposal.confirmationDeadline)
                             .keyboardShortcut(.cancelAction)
                         Spacer()
                         Button(proposal.replacingFact == nil ? "Save fact" : "Save correction") {
                             model.onSavePersistentMemory?(proposal.proposalID)
                         }
                             .accessibilityIdentifier("scribe-memory-save")
+                            .memoryConfirmationDeadline(proposal.confirmationDeadline)
                             .keyboardShortcut(.defaultAction)
                     }
                 }
@@ -362,12 +376,14 @@ struct ScribePanelView: View {
                 .frame(maxHeight: 160)
                 HStack {
                     Button("Keep facts") { model.onCancel?() }
+                        .memoryConfirmationDeadline(proposal.confirmationDeadline)
                         .keyboardShortcut(.cancelAction)
                     Spacer()
                     Button(proposal.confirmLabel) {
                         model.onConfirmPersistentMemoryForget?(proposal.proposalID)
                     }
                     .accessibilityIdentifier("scribe-memory-forget-confirm")
+                    .memoryConfirmationDeadline(proposal.confirmationDeadline)
                     .keyboardShortcut(.defaultAction)
                 }
             }

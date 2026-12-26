@@ -695,3 +695,9 @@ Added direct keyboard shortcuts and moved VoiceOver to the selected match. Both 
 **078.** Shortcut recognition and first-word handling had been checked separately. A live input test needed to cover releases, locking, cancellation and a rapid restart together.
 
 Ran the real input device twice with synthetic samples substituted from the first callback and offline speech recognition. All ten captures stopped, each completed phrase kept its first word and cancelled takes produced no output. [Scope and results](cadence-verification.md#item-078).
+
+## Review 104
+
+**024.** The notch could leave VoiceOver on the prompt after focus moved to a decision. The time was also easy to lose when moving to a button.
+
+Both presentations give each action its own deadline. The notch follows explicit focus without taking the original editor’s focus on presentation. [The signed checks](cadence-verification.md#item-024) cover all eight spoken actions, Escape, visible times and an older notice during a new recording.
