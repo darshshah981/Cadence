@@ -980,6 +980,27 @@ private struct HUDChromeSurface<ChromeShape: Shape>: View {
     }
 }
 
+/// A single application-name reveal. Text that fits and reduced-motion
+/// presentations need no clock, and long names stop drawing at the far edge.
+struct HUDMarqueePass: Equatable {
+    let text: String
+    let distance: CGFloat
+    let duration: TimeInterval
+
+    init(text: String, width: CGFloat, available: CGFloat, speed: CGFloat, reduceMotion: Bool) {
+        self.text = text
+        guard !reduceMotion, !text.isEmpty, available.isFinite, available > 0,
+              width.isFinite, width > available, speed.isFinite, speed > 0,
+              ((width - available) / speed).isFinite else {
+            distance = 0
+            duration = 0
+            return
+        }
+        distance = width - available
+        duration = TimeInterval(distance / speed)
+    }
+}
+
 private struct HUDMarqueeText: View {
     let text: String
     var fontSize: CGFloat = 12
@@ -989,28 +1010,30 @@ private struct HUDMarqueeText: View {
     var pointsPerSecond: CGFloat = 42
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var startedAt = Date()
+    @State private var revealed: HUDMarqueePass?
 
     var body: some View {
         GeometryReader { geometry in
-            TimelineView(.animation(minimumInterval: 1 / 120, paused: reduceMotion)) { timeline in
-                let availableWidth = geometry.size.width
-                let overflow = max(0, measuredTextWidth - availableWidth)
-                let elapsed = max(0, timeline.date.timeIntervalSince(startedAt) - pause)
-                let travel = min(overflow, CGFloat(elapsed) * pointsPerSecond)
-
-                Text(text)
-                    .font(.system(size: fontSize, weight: weight))
-                    .foregroundStyle(color)
-                    .lineLimit(1)
-                    .fixedSize(horizontal: true, vertical: false)
-                    .offset(x: reduceMotion ? 0 : -travel)
-                    .frame(height: geometry.size.height, alignment: .center)
-            }
+            let pass = HUDMarqueePass(text: text, width: measuredTextWidth, available: geometry.size.width,
+                                      speed: pointsPerSecond, reduceMotion: reduceMotion)
+            Text(text)
+                .font(.system(size: fontSize, weight: weight))
+                .foregroundStyle(color)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                .offset(x: revealed == pass ? -pass.distance : 0)
+                .frame(height: geometry.size.height, alignment: .center)
+                .task(id: pass) {
+                    var reset = Transaction(animation: nil)
+                    reset.disablesAnimations = true
+                    withTransaction(reset) { revealed = nil }
+                    guard pass.distance > 0 else { return }
+                    do { try await Task.sleep(for: .seconds(pause)) } catch { return }
+                    guard !Task.isCancelled else { return }
+                    withAnimation(.linear(duration: pass.duration)) { revealed = pass }
+                }
         }
         .clipped()
-        .onAppear { startedAt = Date() }
-        .onChange(of: text) { _, _ in startedAt = Date() }
         .accessibilityLabel(text)
     }
 

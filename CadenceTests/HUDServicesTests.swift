@@ -356,6 +356,23 @@ struct HUDVisualGeometryTests {
     }
 
     @Test
+    func applicationNameUsesOneFinitePassOnlyWhenItOverflows() {
+        func pass(_ name: String = "Notes", _ width: CGFloat = 90, available: CGFloat = 100,
+                  speed: CGFloat = 28, reduceMotion: Bool = false) -> HUDMarqueePass {
+            HUDMarqueePass(text: name, width: width, available: available, speed: speed, reduceMotion: reduceMotion)
+        }
+        for idle in [pass(), pass("Editor", 100), pass("Editor", 180, reduceMotion: true),
+                     pass("Editor", 180, available: 0), pass("Editor", 180, speed: 0),
+                     pass("Editor", .infinity)] {
+            #expect(idle.distance == 0 && idle.duration == 0)
+        }
+        let long = pass("Long application", 156)
+        #expect(long.distance == 56 && long.duration == 2)
+        #expect(long != pass("Another name", 156))
+        #expect(long != pass("Long application", 156, available: 110))
+    }
+
+    @Test
     func recordingWidthTracksAppNameUntilTheMarqueeCap() {
         let recording = HUDPresentation(
             visualState: .recording(triggerMode: .holdToTalk, showsHint: false),
