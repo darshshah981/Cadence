@@ -43,7 +43,9 @@ def option(key):
 
 if tool == "security":
     assert args[0] == "find-identity"
-    print("Developer ID Application (synthetic only)")
+    print('  1) ' + '2' * 40 + ' "Developer ID Application: Other (X000000000)"')
+    if fault != "other-team":
+        print('  2) ' + '1' * 40 + ' "Developer ID Application: Sample (P3MT7UXJ5N)"')
 elif tool == "xcodebuild":
     path = option("-archivePath") / "Products/Applications/Cadence.app"
     if args[0] == "archive":
@@ -65,9 +67,29 @@ elif tool == "xcodebuild":
     else:
         assert args[0] == "-exportArchive"
         stage("export")
+        options = plistlib.loads(option("-exportOptionsPlist").read_bytes())
+        assert options["signingCertificate"] == "1" * 40
         shutil.copytree(path, option("-exportPath") / "Cadence.app")
 elif tool == "codesign":
-    stage("signature")
+    obj = Path(args[-1])
+    if "--sign" in args:
+        stage("image-sign")
+        assert obj.read_bytes() == b"image"
+        assert "--timestamp" in args and args[args.index("--sign") + 1] == "1" * 40
+        assert args[args.index("--identifier") + 1] == "com.darshshah.Cadence.dmg"
+        obj.write_bytes(b"signed")
+    else:
+        assert "--verify" in args and "--strict" in args and "--all-architectures" in args
+        requirement = next(arg for arg in args if arg.startswith("-R="))
+        assert "P3MT7UXJ5N" in requirement and "anchor apple generic" in requirement
+        assert "1.2.840.113635.100.6.1.13" in requirement
+        if obj.name == "Cadence.app":
+            stage("signature")
+            assert "--deep" in args and 'identifier "com.darshshah.Cadence"' in requirement
+        else:
+            assert 'identifier "com.darshshah.Cadence.dmg"' in requirement
+            assert obj.read_bytes() in (b"signed", b"stapled")
+            stage("image-recheck" if obj.read_bytes() == b"stapled" else "image-verify")
 elif tool == "ditto":
     shutil.copytree(args[0], args[1])
 elif tool == "hdiutil":
@@ -79,7 +101,7 @@ elif tool == "xcrun":
         stage("history")
     elif args[:2] == ["notarytool", "submit"]:
         stage("submit")
-        assert Path(args[2]).read_bytes() == b"image" and not final.exists()
+        assert Path(args[2]).read_bytes() == b"signed" and not final.exists()
         assert "--wait" in args and args[args.index("--output-format") + 1] == "json"
         receipt = {"id": "75c0b6a1-3aff-4000-9fa0-459078269a9c", "status": "Accepted"}
         if fault == "invalid":
@@ -100,6 +122,7 @@ elif tool == "xcrun":
             assert Path(args[2]).read_bytes() == b"stapled"
 elif tool == "spctl":
     stage("gatekeeper")
+    assert args[args.index("--context") + 1] == "context:primary-signature"
     assert not final.exists()
     if fault == "file":
         final.write_bytes(b"other")
@@ -126,7 +149,7 @@ class IsolatedReleaseTests(unittest.TestCase):
         root = base / "repository with spaces"
         scripts = root / "scripts"
         scripts.mkdir(parents=True)
-        for script in ("package_release.sh", "verify_release_identity.sh"):
+        for script in ("package_release.sh", "verify_release_identity.sh", "verify_distribution_signature.sh"):
             shutil.copy2(SCRIPTS / script, scripts / script)
         (root / "input").write_text("original")
         (root / ".gitignore").write_text("Build/\n")
@@ -164,7 +187,7 @@ class IsolatedReleaseTests(unittest.TestCase):
         self.assertEqual(result.returncode == 0, success, notice)
         self.assertNotIn("synthetic-private-field", notice)
         self.assertEqual(list(files.glob("cadence-release.*")), [])
-        if fault == "dirty":
+        if fault in ("dirty", "other-team"):
             self.assertEqual(final.read_bytes(), b"previous")
         else:
             previous = list(outputs.glob("Previous.*/Cadence.dmg"))
@@ -187,21 +210,32 @@ class IsolatedReleaseTests(unittest.TestCase):
 
     def test_acceptance_is_required_before_promotion(self):
         events, images = self.rehearse("accepted", success=True)
-        self.assertEqual(events[-5:], ["image", "submit", "staple", "validate", "gatekeeper"])
+        self.assertEqual(events[-8:], ["image", "image-sign", "image-verify", "submit",
+                                        "staple", "validate", "image-recheck", "gatekeeper"])
         self.assertEqual(images, [])
 
     def test_skip_stays_out_of_release_path(self):
         events, images = self.rehearse("skip", "--skip-notarization", success=True)
         self.assertNotIn("history", events)
         self.assertNotIn("submit", events)
-        self.assertEqual([p.read_bytes() for p in images], [b"image"])
+        self.assertEqual(events[-2:], ["image-sign", "image-verify"])
+        self.assertEqual([p.read_bytes() for p in images], [b"signed"])
+
+    def test_other_team_or_failed_image_signing_never_reaches_submission(self):
+        events, images = self.rehearse("other-team")
+        self.assertEqual((events, images), ([], []))
+        for phase in ("signature", "image-sign", "image-verify"):
+            with self.subTest(phase=phase):
+                events, _ = self.rehearse(phase + "-exit")
+                self.assertEqual(events[-1], phase)
+                self.assertNotIn("submit", events)
 
     def test_unaccepted_or_missing_receipt_never_reaches_stapling(self):
         for fault in ("submit-exit", "invalid", "pending", "no-id", "bad-id", "malformed"):
             with self.subTest(fault=fault):
                 events, images = self.rehearse(fault)
                 self.assertEqual(events[-1], "submit")
-                self.assertEqual([p.read_bytes() for p in images], [b"image"])
+                self.assertEqual([p.read_bytes() for p in images], [b"signed"])
 
     def test_drift_or_wrong_archive_halts_pipeline(self):
         for fault, last in (("dirty", "history"), ("identity", "archive"),
@@ -212,7 +246,7 @@ class IsolatedReleaseTests(unittest.TestCase):
                 self.assertEqual(events[-1], last)
 
     def test_failed_ticket_or_gatekeeper_leaves_only_candidate(self):
-        for operation in ("staple", "validate", "gatekeeper"):
+        for operation in ("staple", "validate", "image-recheck", "gatekeeper"):
             with self.subTest(operation=operation):
                 events, images = self.rehearse(operation + "-exit")
                 self.assertEqual(events[-1], operation)

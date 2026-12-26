@@ -639,3 +639,9 @@ In `verify62_citationVO2` macOS VoiceOver announced both five-second directions 
 In each browser the production recognizer and guidance resolver stayed neutral for three text fields, two text areas and the inert button. The five editable controls each received exactly the generated text, verified by reading that control back. Across the ten writes, duplicate attempts produced zero additional events. The button was classified as non-text and refused. Both current and pinned reads rejected the password field. Neither blocked target received an event. The service used production Unicode batching with posting restricted to the new process. No clipboard, account or remote page was used.
 
 These are actual browser Accessibility roles on a synthetic page. They do not establish behavior in a third-party editor, a signed-in site, Claude, a terminal or a different browser engine. OS restarts and changes to real grants remain open.
+
+## Distribution signature checks
+
+**160, 163 · Verification in progress.** Packaging had produced a Developer ID app in an unsigned image. The script now selects a certificate for the configured team, pins the export to that certificate, signs the disk image with a timestamp and checks the app and image against their respective identifiers. The distribution path verifies the image again after stapling and requests the Gatekeeper assessment of the primary signature.
+
+The new verifier accepted the earlier signed app, rejected that same app for a different team and rejected the unsigned earlier image. All seven isolated packaging tests passed with simulated signing and notarization clients, including wrong-team, pre-submission refusal, post-staple failure, source drift and concurrent destination checks. These tests used no signing credentials and sent nothing to Apple. They do not certify a release.

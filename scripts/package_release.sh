@@ -92,9 +92,19 @@ while [[ $# -gt 0 ]]; do
 done
 
 require_developer_id_certificate() {
-  if ! security find-identity -p codesigning -v | grep -q "Developer ID Application"; then
+  if [[ ! "$TEAM_ID" =~ ^[A-Z0-9]{10}$ ]]; then
+    echo "Invalid release team identifier." >&2
+    exit 1
+  fi
+  # Use the same valid identity for the app export and the disk image.
+  # Match the team suffix as well as the certificate class. Don't log names.
+  DEVELOPER_ID="$(security find-identity -p codesigning -v | awk -v team="$TEAM_ID" '
+    /"Developer ID Application: / && index($0, "(" team ")\"") && length($2) == 40 && $2 ~ /^[0-9a-fA-F]+$/ {
+      if (!found) { print $2; found = 1 }
+    }')"
+  if [[ -z "$DEVELOPER_ID" ]]; then
     cat >&2 <<EOF
-Missing a Developer ID Application signing certificate in this keychain.
+Missing a valid Developer ID Application signing certificate for the configured team.
 
 Create or install one in Xcode:
   Xcode > Settings > Accounts > Manage Certificates > + > Developer ID Application
@@ -205,6 +215,8 @@ cat > "$EXPORT_OPTIONS_PLIST" <<EOF
   <string>developer-id</string>
   <key>signingStyle</key>
   <string>manual</string>
+  <key>signingCertificate</key>
+  <string>$DEVELOPER_ID</string>
   <key>teamID</key>
   <string>$TEAM_ID</string>
   <key>stripSwiftSymbols</key>
@@ -245,8 +257,7 @@ if [[ -z "$EMBEDDED_GOOGLE_OAUTH_CLIENT_ID" ]]; then
 fi
 
 echo "Verifying code signature..."
-codesign --verify --deep --strict --verbose=2 "$APP_PATH"
-codesign -dvvv --entitlements :- "$APP_PATH"
+"$ROOT_DIR/scripts/verify_distribution_signature.sh" app "$APP_PATH" "$TEAM_ID"
 
 require_unchanged_source
 mkdir "$DMG_STAGING_DIR"
@@ -264,6 +275,10 @@ hdiutil create \
   -format UDZO \
   "$CANDIDATE_DMG"
 
+require_unchanged_source
+echo "Signing candidate disk image..."
+codesign --sign "$DEVELOPER_ID" --timestamp --identifier com.darshshah.Cadence.dmg "$CANDIDATE_DMG"
+"$ROOT_DIR/scripts/verify_distribution_signature.sh" image "$CANDIDATE_DMG" "$TEAM_ID"
 require_unchanged_source
 if [[ "$SKIP_NOTARIZATION" == "1" ]]; then
   echo "Local inspection only. This image is not approved for distribution."
@@ -293,7 +308,8 @@ else
   xcrun stapler validate "$CANDIDATE_DMG"
 
   echo "Validating Gatekeeper acceptance..."
-  spctl -a -vv -t open "$CANDIDATE_DMG"
+  "$ROOT_DIR/scripts/verify_distribution_signature.sh" image "$CANDIDATE_DMG" "$TEAM_ID"
+  spctl -a -vv -t open --context context:primary-signature "$CANDIDATE_DMG"
   require_unchanged_source
   # link(2) accepts an exact, absent destination. It cannot move the
   # candidate into a racing directory, follow a symlink or overwrite a file.

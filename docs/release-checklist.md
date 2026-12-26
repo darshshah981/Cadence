@@ -13,7 +13,7 @@ Upload only:
 Build/Release/Cadence.dmg
 ```
 
-A local rehearsal with `--skip-notarization` leaves `Candidate.*/Cadence-pending.dmg`. A failed submission or validation can also leave a pending image. Never rename or distribute one. Use the release path only after a successful packaging run and match the source ID and image digest to the approved evidence.
+A local rehearsal with `--skip-notarization` creates a signed image at `Candidate.*/Cadence-pending.dmg` and skips Apple submission. A failed submission or validation can also leave a pending image. Never rename or distribute one. Use the release path only after a successful packaging run and match the source ID and image digest to the approved evidence.
 
 Do not upload:
 
@@ -36,10 +36,12 @@ The script must:
 - Archive the Release configuration.
 - Verify the exact app identity and source commit in the archive before export.
 - Export `Cadence.app` and repeat that read-only check before packaging.
-- Sign with `Developer ID Application`.
+- Use the same valid Developer ID Application identity for the exported app and its timestamped disk image. Require the expected team, Developer ID certificate and distinct app and image identifiers.
 - Submit to Apple notarization.
 - Staple and validate the notarization ticket.
-- Verify Gatekeeper acceptance for the DMG, recheck the source revision, then promote the accepted image to the release path without overwriting another output.
+- Verify the stapled image signature again. Check Gatekeeper against the primary image signature, recheck the source revision and promote only the accepted image without overwriting another output.
+
+Apple documents [signing the disk image](https://developer.apple.com/documentation/xcode/packaging-mac-software-for-distribution) and [assessing its primary signature](https://developer.apple.com/library/archive/technotes/tn2206/_index.html). An app inside a disk image and its containing image have separate signatures.
 
 ## Inspect a local build without launching it
 

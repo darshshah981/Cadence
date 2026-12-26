@@ -773,3 +773,9 @@ Make the controls keyboard reachable, scope previews and controls to the current
 **136, 156, 159.** The host matrix used synthetic signatures. It could not prove that live browser fields stay neutral or that rejected targets receive no events.
 
 Add an opt-in, process-bound browser probe. [Chrome and Beta](cadence-verification.md#offline-chrome-field-verification) produced ten exact readbacks and rejected duplicate attempts, inert controls and password fields. Other hosts and OS permission transitions remain open.
+
+## Review 117
+
+**160, 163.** The exported app was signed but the disk image was not. A generic signature check could also accept a signer from a different team.
+
+Use the configured team’s Developer ID for both signatures. Verify both identifiers and reassess the stapled image before promotion. [Seven isolated tests and read-only checks on the earlier app and image](cadence-verification.md#distribution-signature-checks) passed. Current signing and Apple acceptance require separate evidence.
