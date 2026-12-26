@@ -423,3 +423,18 @@ Expected results include no start after an immediate Fn release, one finish for 
 On Apple silicon, use an unsigned Debug product and the already downloaded model. Run `python3 -B tools/DictationPauseProbe/first-use.py /path/to/DerivedData` for Base English or add `--model large` for the local Large V3 variant. Each invocation generates the same Samantha utterance, clones the assets into a fresh temporary home, denies outbound IP and disallows reading the regular Cadence data store. No microphone, keyboard, general clipboard or visible editor is involved.
 
 The first recording starts 90 ms into preparation. Five decodes must recover all 13 words with beam search. One recording stays open until the optimized pipeline is waiting, then the probe checks that the pending pipeline retired at the boundary and decodes again. An additional cancellation must yield no transcript. If optimization finishes before the held recording or is unavailable, the boundary observation is inconclusive. A timeout never counts as a pass. The private home does not reset system-wide caches. Timings start at engine finalization with buffered audio and exclude the physical trigger, editor and display.
+
+## First visible recording frame and meter response
+
+This check shows a real, nonactivating recording bar in the top-right corner. Run on an authorized, unlocked Mac with existing Screen Recording permission and a matching testable Debug product. Leave the pointer away from the bar. The process never requests permission, posts keys, touches the general pasteboard, records a microphone or opens an editor. It refuses input activity between starts. Use a new output directory each time.
+
+```sh
+python3 -B tools/DictationPauseProbe/display.py "$CADENCE_INTEGRATION_DERIVED_DATA" \
+  "$PWD/Build/CadenceEvidence/display-01" --allow-own-panel
+```
+
+Add `--pilot` for three unscored starts. The full run has three initial starts plus 100 warm observations. A private background bundle supplies the compiled app catalog. ScreenCaptureKit receives only the current process's verified HUD window by number and owner. Cursor and audio are disabled. Pixels are reduced in memory to shape and contrast counts. Neither the screen nor any window image is saved.
+
+The start is a recognized hold callback. The first qualifying frame must show at least four more pixels of visible width and 100 more nontransparent pixels than the resting mic. The meter check waits for a quiet model and stable rendered reference after the entrance animation, then submits a known PCM pulse and level directly to the audio callback. It requires at least 12 more light pixels in dark appearance with the same outer silhouette. The tool timestamps the WindowServer event from each complete frame's display-time attachment. Callback arrival is not a display timestamp. The refresh period is the local median of independent display-link timestamps. Reject inconsistent baseline geometry, changed assets and unowned panels.
+
+The [before and after study](../../docs/cadence-local-followup.md#recording-feedback-on-the-built-in-display) reports the two paths separately. Results apply to the tested screen, steady recording geometry and generated pulse. They exclude physical keystrokes, microphone startup, perception and LCD response. Report misses alongside latency. Keep priming events and stopped runs out of the warm denominator.
