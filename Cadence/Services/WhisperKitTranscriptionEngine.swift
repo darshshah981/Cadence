@@ -63,7 +63,20 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var prepareTask: Task<WhisperKit, Error>?
     private var preparationID = UUID()
     private var preparingModelName: String?
-    private let isDictationEngine: Bool
+    enum Startup: Sendable {
+        case standard, dictation, liveMeeting, savedMeeting
+
+        var optimizationDelay: Duration? {
+            switch self {
+            case .dictation: return .seconds(2)
+            // A short take should finish without scheduling new compiler work.
+            case .liveMeeting: return .seconds(15)
+            case .standard, .savedMeeting: return nil
+            }
+        }
+    }
+    private let startup: Startup
+    nonisolated var supportsMeetingHandoff: Bool { startup == .liveMeeting }
     private var accelerationTask: Task<Void, Never>?
     private var pendingAcceleration: WhisperKit?
     private var samples = [Float]()
@@ -103,12 +116,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         var chunks: [(text: String, seek: Double?)] = []
     }
 
-    init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false, isDictationEngine: Bool = false,
+    init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false, startup: Startup = .standard,
          modelStoreOverride: URL? = nil,
          decode: (@Sendable ([Float]) async throws -> String)? = nil) {
         self.isComposeEngine = isComposeEngine
-        self.isDictationEngine = isDictationEngine
-        self.includeAudioWindows = includeAudioWindows
+        self.startup = startup
+        self.includeAudioWindows = includeAudioWindows || startup == .liveMeeting || startup == .savedMeeting
         self.modelStoreOverride = modelStoreOverride
         injectedDecode = decode
     }
@@ -196,14 +209,14 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         #endif
     }
 
-    private func optimizeDictation(_ name: String, owner: UUID, base: URL, folder: URL) {
+    private func optimizeWhenUseful(_ name: String, owner: UUID, base: URL, folder: URL) {
         #if arch(arm64)
-        guard isDictationEngine, accelerationTask == nil else { return }
+        guard let delay = startup.optimizationDelay, accelerationTask == nil else { return }
         // A failed optimization leaves the working recognizer intact. No
         // second copy is retained after the next recording boundary.
         accelerationTask = Task.detached(priority: .utility) { [weak self] in
             do {
-                try await Task.sleep(for: .seconds(2))
+                try await Task.sleep(for: delay)
                 let model = try await Self.load(name, base: base, folder: folder)
                 try Task.checkCancellation()
                 await self?.acceptOptimization(model, owner: owner, name: name)
@@ -308,7 +321,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         let owner = UUID()
         preparationID = owner
-        let compute = isDictationEngine ? Self.initialCompute(for: model) : ModelComputeOptions()
+        let compute = startup == .standard ? ModelComputeOptions() : Self.initialCompute(for: model)
         let task = Task {
             do {
                 return try await Self.load(modelName, base: downloadBase, folder: local, compute: compute)
@@ -327,7 +340,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard owner == preparationID else { throw CancellationError() }
         pipeline = prepared
         loadedModelName = modelName
-        optimizeDictation(modelName, owner: owner, base: downloadBase, folder: local)
+        optimizeWhenUseful(modelName, owner: owner, base: downloadBase, folder: local)
         whisperKitLogger.info(
             "Cadence timing whisperKitPrepare model=\(modelName, privacy: .public) elapsed=\(Self.formatSeconds(Date().timeIntervalSince(startedAt)), privacy: .public)s"
         )

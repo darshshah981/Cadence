@@ -755,7 +755,7 @@ final class AppModel: ObservableObject {
         self.applicationTargetAuthority = applicationTargetAuthority
         self.applicationIconResolver = applicationIconResolver
         self.applicationPresentationArbiter = applicationPresentationArbiter
-        let transcriptionEngine = WhisperKitTranscriptionEngine(isDictationEngine: true)
+        let transcriptionEngine = WhisperKitTranscriptionEngine(startup: .dictation)
         self.speechModelEngine = transcriptionEngine
         let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true)
         let audioCaptureService = AudioCaptureService()
@@ -2818,7 +2818,7 @@ final class AppModel: ObservableObject {
                 await service.cancel()
                 return
             }
-            _ = await self.finalizeMeetingTranscription(
+            let drained = await self.finalizeMeetingTranscription(
                 for: noteID, liveWorker: liveWorker,
                 source: source,
                 service: service,
@@ -2827,9 +2827,9 @@ final class AppModel: ObservableObject {
             )
 
             if let noteID, let recording, recording.state != .finalizationFailed {
+                let ready = drained ? await service.takeEngineForFinalPass() : nil
                 await self.runFinalTranscriptionPass(
-                    noteID: noteID,
-                    recording: recording
+                    noteID: noteID, recording: recording, reusing: ready
                 )
                 // Pause closes a whole take. The next segment gets its own
                 // recorder, permission checks, lease and timestamp origin.
@@ -6899,7 +6899,8 @@ final class AppModel: ObservableObject {
 
     private func runFinalTranscriptionPass(
         noteID: UUID,
-        recording: MeetingAudioRecordingMetadata
+        recording: MeetingAudioRecordingMetadata,
+        reusing drainedEngine: WhisperKitTranscriptionEngine? = nil
     ) async {
         func stillOwnsRecording() -> Bool {
             guard let note = meetingNotes.first(where: { $0.id == noteID }) else { return false }
@@ -6921,7 +6922,8 @@ final class AppModel: ObservableObject {
             }
             let finalSegments = try await meetingFinalTranscriptionService.transcribe(
                 recording: recording,
-                configuration: Self.meetingCaptureTranscriptionConfiguration(from: transcriptionConfiguration)
+                configuration: Self.meetingCaptureTranscriptionConfiguration(from: transcriptionConfiguration),
+                reusing: drainedEngine
             )
             try Task.checkCancellation()
             guard stillOwnsRecording() else { return }
@@ -7502,7 +7504,7 @@ final class AppModel: ObservableObject {
         }
         #endif
         return MeetingRollingTranscriptionService(
-            engine: WhisperKitTranscriptionEngine(),
+            engine: WhisperKitTranscriptionEngine(startup: .liveMeeting),
             windowDuration: MeetingTranscriptionTuning.rollingWindowDuration
         )
     }

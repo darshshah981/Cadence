@@ -8,7 +8,7 @@ final class MeetingFinalTranscriptionService {
 
     init(
         audioStore: MeetingAudioStore,
-        makeEngine: @escaping () -> TranscriptionEngine = { WhisperKitTranscriptionEngine(includeAudioWindows: true) },
+        makeEngine: @escaping () -> TranscriptionEngine = { WhisperKitTranscriptionEngine(startup: .savedMeeting) },
         readChunkFrames: AVAudioFrameCount = 16_000 * 30
     ) {
         self.audioStore = audioStore
@@ -18,7 +18,8 @@ final class MeetingFinalTranscriptionService {
 
     func transcribe(
         recording: MeetingAudioRecordingMetadata,
-        configuration: TranscriptionConfiguration
+        configuration: TranscriptionConfiguration,
+        reusing drainedEngine: WhisperKitTranscriptionEngine? = nil
     ) async throws -> [TranscriptSegment] {
         try Task.checkCancellation()
         guard recording.hasAudioWriteGap != true else { throw MeetingAudioStoreError.incompleteRecording }
@@ -26,7 +27,9 @@ final class MeetingFinalTranscriptionService {
             throw MeetingAudioStoreError.missingRecording(recording.fileName)
         }
 
-        let engine = makeEngine()
+        // Always read and validate the saved CAF again. Only the prepared
+        // recognizer survives a clean live drain, in a fresh audio session.
+        let engine: TranscriptionEngine = drainedEngine ?? makeEngine()
         try await engine.updateConfiguration(configuration)
         try await engine.startSession()
 

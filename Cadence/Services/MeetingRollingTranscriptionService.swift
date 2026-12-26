@@ -58,6 +58,8 @@ actor MeetingRollingTranscriptionService {
     private let windowDuration: TimeInterval
 
     private var active = false
+    private var drained = false
+    private var handedOff = false
     private var bufferedFrameCount = 0
     private var bufferedSpeechFrameCount = 0
     private var sampleRate = 16_000.0
@@ -72,6 +74,8 @@ actor MeetingRollingTranscriptionService {
     }
 
     func start(configuration: TranscriptionConfiguration) async throws {
+        guard !handedOff else { throw CancellationError() }
+        drained = false
         operationTail = Task<Void, Never> {}
         try await engine.updateConfiguration(configuration)
         try await engine.startSession()
@@ -96,7 +100,19 @@ actor MeetingRollingTranscriptionService {
         }
     }
 
+    // The coordinator replaces this service before draining it. A successful
+    // drain can transfer its local decoder exactly once, never its live text.
+    // A late cancellation of the old take must not cancel the saved-file pass.
+    func takeEngineForFinalPass() -> WhisperKitTranscriptionEngine? {
+        guard drained, !active, !handedOff,
+              let engine = engine as? WhisperKitTranscriptionEngine, engine.supportsMeetingHandoff else { return nil }
+        handedOff = true
+        return engine
+    }
+
     func cancel() async {
+        guard !handedOff else { return }
+        drained = false
         operationTail = Task<Void, Never> {}
         active = false
         bufferedFrameCount = 0
@@ -152,10 +168,10 @@ actor MeetingRollingTranscriptionService {
     private func performFinish() async throws -> [TranscriptSegment] {
         guard active else { return [] }
         defer { active = false }
-        guard let segment = try await finishCurrentWindow(startsNextSession: false) else {
-            return []
-        }
-        return [segment]
+        let segment = try await finishCurrentWindow(startsNextSession: false)
+        guard active, !Task.isCancelled else { throw CancellationError() }
+        drained = true
+        return segment.map { [$0] } ?? []
     }
 
     private var currentWindowDuration: TimeInterval {

@@ -579,6 +579,58 @@ extension MeetingFollowUpTests {
     }
 
     @Test
+    func cleanLiveDrainTransfersOnlyTheRecognizerAndReplaysTheSavedFile() async throws {
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let store = try MeetingAudioStore(directoryURL: root)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .microphone)
+        let saved = [Float](repeating: 0.1, count: 32_000)
+        try await recorder.append(.init(samples: saved, frameCount: saved.count, sampleRate: 16_000), level: 0.1)
+        let recording = await recorder.finish(fallbackMetrics: nil)
+
+        let engine = WhisperKitTranscriptionEngine(startup: .liveMeeting, decode: { samples in
+            if samples.count == 16_000 { return "Live only" }
+            guard samples.count == 32_000 else { throw WhisperEngineError.noTranscript }
+            return "From saved audio"
+        })
+        let rolling = MeetingRollingTranscriptionService(engine: engine)
+        let config = TranscriptionConfiguration(model: .baseEnglish, trimSilence: false, normalizeAudio: false)
+        try await rolling.start(configuration: config)
+        #expect(await rolling.takeEngineForFinalPass() == nil)
+        _ = try await rolling.append(.init(samples: Array(saved.prefix(16_000)), frameCount: 16_000,
+                                           sampleRate: 16_000), level: 0.1)
+        let live = try await rolling.finish()
+        #expect(live.map(\.text) == ["Live only"])
+        let transferred = await rolling.takeEngineForFinalPass()
+        let prepared = try #require(transferred)
+        #expect(prepared === engine)
+        #expect(await rolling.takeEngineForFinalPass() == nil)
+        await #expect(throws: CancellationError.self) { try await rolling.start(configuration: config) }
+        await rolling.cancel()
+        let service = MeetingFinalTranscriptionService(audioStore: store, makeEngine: { TimedMeetingEngine() })
+        let final = try await service.transcribe(recording: recording, configuration: config, reusing: prepared)
+        #expect(final.map(\.text) == ["From saved audio"])
+        #expect(final.first?.recordingID == recording.id)
+        #expect(final.first?.origin == .final)
+    }
+
+    @Test
+    func cancelledOrFailedLivePassCannotHandOffAnEngine() async throws {
+        let engine = WhisperKitTranscriptionEngine(startup: .liveMeeting, decode: { _ in
+            throw WhisperEngineError.contextInitializationFailed
+        })
+        let rolling = MeetingRollingTranscriptionService(engine: engine)
+        try await rolling.start(configuration: .init())
+        await rolling.cancel()
+        #expect(await rolling.takeEngineForFinalPass() == nil)
+        try await rolling.start(configuration: .init())
+        _ = try await rolling.append(.init(samples: Array(repeating: 0.1, count: 16_000),
+                                            frameCount: 16_000, sampleRate: 16_000), level: 0.1)
+        await #expect(throws: WhisperEngineError.self) { _ = try await rolling.finish() }
+        #expect(await rolling.takeEngineForFinalPass() == nil)
+    }
+
+    @Test
     @MainActor
     func savedAudioReplayCarriesWindowMetadataWithoutSplittingTheFinalTranscript() async throws {
         let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)

@@ -15,7 +15,7 @@ private enum FirstUse {
     static func run() async throws {
         let folder = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
         let model = CommandLine.arguments.last == "large" ? WhisperModelOption.largeV3 : .baseEnglish
-        let engine = WhisperKitTranscriptionEngine(isDictationEngine: true,
+        let engine = WhisperKitTranscriptionEngine(startup: .dictation,
             modelStoreOverride: folder.appendingPathComponent("cache"))
         let settings = TranscriptionConfiguration(model: model, decodingMode: .beamSearch)
         try await engine.updateConfiguration(settings)
