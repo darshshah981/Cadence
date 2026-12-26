@@ -1,0 +1,20 @@
+--- a/tools/DictationPauseProbe/Display.swift
++++ b/tools/DictationPauseProbe/Display.swift
+@@ -137 +137,4 @@
+-        app.setActivationPolicy(.accessory)
++        // A helper started by a shell can otherwise become frontmost as
++        // AppKit finishes launching. It needs windows only after launch.
++        let foregroundAtLaunch = NSWorkspace.shared.frontmostApplication?.processIdentifier
++        app.setActivationPolicy(.prohibited)
+@@ -139,0 +143,6 @@
++                try await Task.sleep(for: .milliseconds(100))
++                guard let foregroundAtLaunch, foregroundAtLaunch != getpid(), !app.isActive,
++                      app.setActivationPolicy(.accessory),
++                      NSWorkspace.shared.frontmostApplication?.processIdentifier == foregroundAtLaunch else {
++                    throw Failure.isolation
++                }
+--- a/tools/DictationPauseProbe/display.py
++++ b/tools/DictationPauseProbe/display.py
+@@ -18 +18 @@
+-FIXTURES = HERE.parents[1] / "CadenceTests/DictationFixtureServices.swift"
++FIXTURES = Path.cwd() / "CadenceTests/DictationFixtureServices.swift"

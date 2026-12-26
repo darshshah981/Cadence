@@ -1,0 +1,140 @@
+{
+  "measurementTools": {
+    "tools/DictationPauseProbe/Display.swift": "56982046fd90e738b668ce96eb5b584476fc7dd9ff53201d07152c4aaa82d7dd",
+    "tools/DictationPauseProbe/display.py": "304abe7e53d9d1ab1ae0b8238b1b219068f0e68a617ac06f5c56ae92643ed1e7",
+    "tools/ReferenceComparison/Release.swift": "92dad0feb7e1b521e9efd1f11b9de33e6c95c4cae93276ed08db0bf21ce7160b",
+    "tools/ReferenceComparison/release.py": "8db02690a5fba7877143860fdb808740f408c8234c8e6f23772a0ea2508185f7"
+  },
+  "meetingContrast": {
+    "file": "Cadence/UI/MeetingNotesWindow.swift",
+    "fileSHA256": "500b6fe3368f9a1fc320d6ac3f1c14c4fc5dd4646d0fc281a986df8c2f177240",
+    "reviewedRevision": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+    "unchangedSinceReview": true
+  },
+  "meterVisuals": {
+    "comparedWith": "03862b13",
+    "distinctBars": 16,
+    "failures": 0,
+    "interiorFrames": 120,
+    "interiorRegion": "x from 44 to width minus 44 and y from 16 to 72 at 2x, upper bounds excluded",
+    "invalidationCountFor100SamplesAndTicks": 0,
+    "matchingInteriorPixels": 2611840,
+    "minimumRelativeChangedArea": 0.99318,
+    "onScreen": {
+      "backingScale": 2,
+      "barsPerMeter": 16,
+      "darkAndLight": true,
+      "data": "bar-visible-62d816d3.ndjson",
+      "dataSHA256": "9580847cdb9e2ce70ba5e867dec78247b88ffff282c74c96f3aa4a7f608cf369",
+      "detachedAfterEveryCapture": true,
+      "hz": 120,
+      "identicalRestingColumnsAfterEveryPulse": true,
+      "liveLayersPerMeter": 1,
+      "modes": [
+        "hold",
+        "hint",
+        "tap",
+        "compose"
+      ],
+      "motionAndReduced": true,
+      "rows": 16
+    },
+    "perimeterDifferences": 40,
+    "profile": {
+      "appearance": [
+        "dark",
+        "light"
+      ],
+      "mode": [
+        "hold",
+        "tap",
+        "compose"
+      ],
+      "motion": [
+        "reduced",
+        "standard"
+      ],
+      "positions": 5
+    },
+    "quietAndVoicedPairs": 60,
+    "settingsReadsAtOnset": 1
+  },
+  "observedOn": "2026-12-26",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "preflight": {
+    "backgroundPermissionStops": 1,
+    "externalLaunchPatch": "bar-launch-62d816d3.patch",
+    "externalNoSamplesPanelStops": 3,
+    "foregroundGuardPreserved": true,
+    "internalPlacementPatch": "bar-internal-a2485535.patch",
+    "permissionChanged": false
+  },
+  "release": {
+    "build": 728,
+    "deepStrictSignature": true,
+    "distribution": "NOT_RUN",
+    "executableSHA256": "2a13748cf754c174e21b490e49477f75f844161db135775e5209813a72cd18f4",
+    "identityMatchesPriorRelease": true,
+    "notarization": "NOT_RUN",
+    "packagedArchitectures": [
+      "arm64",
+      "x86_64"
+    ]
+  },
+  "replaySHA256": "7539625f218e2a09cb3d6d68f1c7ff384ae07893fb65f6f6c31023749b627f4e",
+  "revision": "62d816d3d185138d4f8e168bac8cb74d24bd231a",
+  "runs": {
+    "bar-120-backlog": {
+      "dataSHA256": "1dc6342ae43a0adf38668f5bdfde32c914b90891c6ce5e306457b48f2872995d",
+      "report": "bar-120-backlog-62d816d3.json"
+    },
+    "bar-120-quiet": {
+      "dataSHA256": "a04dbc13156c0970bc0abc8c172a83ffe816605ebc9aff2a1d29c335adaeab46",
+      "report": "bar-120-quiet-62d816d3.json"
+    },
+    "bar-60-backlog": {
+      "dataSHA256": "aa1d8d8b97fda7a073fd44a23c3c42a6b688aa321ac719bea8578a2ffd016ba1",
+      "report": "bar-60-backlog-62d816d3.json"
+    },
+    "bar-60-quiet": {
+      "dataSHA256": "f3a8140b9a59b34f3a3ce3c448adb0ba515da243907a3203b0baf1e3c676d509",
+      "report": "bar-60-quiet-62d816d3.json"
+    },
+    "bar-dev-fenced": {
+      "dataSHA256": "f831363e38be0bbad5a81cd2fb1568af6d997a2e5b1710c05f40dd7501191152",
+      "experimental": true,
+      "report": "bar-dev-fenced-62d816d3.json"
+    },
+    "bar-dev-unfenced": {
+      "dataSHA256": "f7c4c0c8943528e195728ccaa2b573d9818105b8e0b2627522c43c79212b38e3",
+      "experimental": true,
+      "report": "bar-dev-unfenced-62d816d3.json"
+    }
+  },
+  "scope": "First visible response to a synthetic PCM pulse on two identified display classes. Each run includes three unscored starts and 100 warm pairs. The blocked condition queues 1.024 seconds behind suspended recognition. No physical key-down, microphone or insertion was measured in these runs.",
+  "signedDebug": {
+    "architecture": "arm64",
+    "background": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 1799,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 11,
+      "totalTestCount": 1810
+    },
+    "dylibSHA256": "bb2d6f3587470b5b06d9ce38553622fca47b58518bb63a1e2f2ce2a7515d2e1f",
+    "focused": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 246,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 0,
+      "totalTestCount": 246
+    },
+    "privacyCanaryScan": "passed",
+    "scope": "Focused checks overlap the full native suite. The four timing runs use the same signed Debug library. Skipped opt-in methods do not supply acceptance evidence.",
+    "unitBundleSHA256": "cc5c06bfc6a8ed6f0837ac5c3beddde369859aea12c421061d372f0874ab9c2b"
+  }
+}

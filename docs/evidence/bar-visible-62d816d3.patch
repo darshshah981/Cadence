@@ -1,0 +1,244 @@
+--- a/tools/DictationPauseProbe/Display.swift
++++ b/tools/DictationPauseProbe/Display.swift
+@@ -54,0 +55 @@
++    let lightColumns, darkColumns: [Int]
+@@ -94,0 +96 @@
++        var lightColumns=[Int](repeating:0,count:w),darkColumns=lightColumns
+@@ -102,0 +105,3 @@
++                    if (16..<72).contains(y) { lightColumns[x]+=1 }
++                } else if max(row[4*x],row[4*x+1],row[4*x+2]) < 95 {
++                    if (16..<72).contains(y) { darkColumns[x]+=1 }
+@@ -107 +112 @@
+-                          ink: ink, contrast: parts.reduce(0, +), left: parts[0], middle: parts[1], right: parts[2])
++                          ink: ink, contrast: parts.reduce(0, +), left: parts[0], middle: parts[1], right: parts[2],lightColumns:lightColumns,darkColumns:darkColumns)
+@@ -137 +142,4 @@
+-        app.setActivationPolicy(.accessory)
++        // A helper started by a shell can otherwise become frontmost as
++        // AppKit finishes launching. It needs windows only after launch.
++        let foregroundAtLaunch = NSWorkspace.shared.frontmostApplication?.processIdentifier
++        app.setActivationPolicy(.prohibited)
+@@ -139,0 +148,6 @@
++                try await Task.sleep(for: .milliseconds(100))
++                guard let foregroundAtLaunch, foregroundAtLaunch != getpid(), !app.isActive,
++                      app.setActivationPolicy(.accessory),
++                      NSWorkspace.shared.frontmostApplication?.processIdentifier == foregroundAtLaunch else {
++                    throw Failure.isolation
++                }
+@@ -185,18 +199 @@
+-        let capture = DictationAudioFake(), keys = DictationHotkeyFake()
+-        let sink = NoDelivery(), hud = HUDWindowController(defaults: defaults, appearancePreference: .dark)
+-        let engine = DictationEngineFake()
+-        let stall = Backlog()
+-        if backlog { engine.beforeAppend = { await stall.hold() } }
+-        let coordinator = DictationCoordinator(hotkeyService: keys, permissionsService: DictationPermissionsFake(),
+-            audioCaptureService: capture, transcriptionEngine: engine, textInsertionService: sink,
+-            hudController: hud, analytics: AnalyticsService(isEnabled: false), feedbackService: DictationFeedbackFake(),
+-            sessionArbiter: VoiceSessionArbiter(), targetAuthority: NoTarget(),
+-            personalizationStore: PersonalizationStore(defaults: defaults), pasteboardWriter: sink, hintDefaults: defaults)
+-        var listening = false
+-        var levelReceived = 0.0
+-        coordinator.onStateChange = { listening = $0 == .listening }
+-        coordinator.onHUDChange = { state in
+-            if state.waveformLevels.contains(where: { $0 > 0 }) && levelReceived == 0 {
+-                levelReceived = Clock.seconds()
+-            }
+-        }
++        let hud = HUDWindowController(defaults: defaults, appearancePreference: .dark)
+@@ -210,0 +208,8 @@
++        // Place only our nonactivating panel. Leave pointer and focus alone.
++        guard let chosen = NSScreen.screens.first(where: { screen in
++            guard let display = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber else { return false }
++            return CGDisplayIsBuiltin(display.uint32Value) != 0
++        }), let marker = NSApp.windows.first(where: { $0.isVisible && $0.styleMask.contains(.nonactivatingPanel) }) else { throw Failure.panel }
++        marker.ignoresMouseEvents = true
++        marker.setFrameOrigin(HUDPosition.topRight.origin(screenFrame: chosen.frame,
++            visibleFrame: chosen.visibleFrame, hudSize: marker.frame.size))
+@@ -253,7 +258,3 @@
+-            let pulse = AudioChunk(samples: (0..<1024).map {
+-                Float(0.85 * sin(Double($0) * 0.137))
+-            }, frameCount: 1024, sampleRate: 16_000)
+-            var quietReference: Frame?
+-            for index in 0..<(pilot ? 3 : 103) {
+-                guard stillInBackground(), !listening, sink.attempts == 0,
+-                      CGDisplayIsActive(displayID) != 0, CGDisplayIsAsleep(displayID) == 0,
++            guard builtIn,screen.maximumFramesPerSecond==120 else {throw Failure.panel}
++            func guardForeground() throws {
++                guard stillInBackground(), CGDisplayIsActive(displayID) != 0, CGDisplayIsAsleep(displayID) == 0,
+@@ -261,5 +262,86 @@
+-                      !panel.frame.contains(NSEvent.mouseLocation) else { throw Failure.isolation }
+-                // Never keep flashing the fixture when someone resumes work.
+-                for event in [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved] {
+-                    guard CGEventSource.secondsSinceLastEventType(.hidSystemState, eventType: event) > 3 else {
+-                        throw Failure.isolation
++                      !panel.frame.contains(NSEvent.mouseLocation) else {throw Failure.isolation}
++                for event in [CGEventType.keyDown, .leftMouseDown, .rightMouseDown, .mouseMoved, .scrollWheel] {
++                    guard CGEventSource.secondsSinceLastEventType(.hidSystemState,eventType:event)>3 else {throw Failure.isolation}
++                }
++            }
++            func countMetal(_ layer:CALayer?) -> Int {
++                guard let layer else{return 0}
++                return (layer is CAMetalLayer ? 1:0) + (layer.sublayers ?? []).map(countMetal).reduce(0,+)
++            }
++            func findMeter(_ v:NSView?) -> HUDWaveformSurface? {
++                if let v=v as? HUDWaveformSurface {return v}
++                for child in v?.subviews ?? [] {
++                    if let surface=findMeter(child) {return surface}
++                }
++                return nil
++            }
++            struct Snapshot: Codable {
++                let dark, reduced: Bool
++                let mode: String
++                let bars, quietPixels, voicePixels, increase, quietAfter, sideChanges, afterLayers, voiceLayers, quietLayers, observations, firstDraw, hz: Int
++            }
++            let modes: [(String,HUDVisualState)] = [
++                ("hold",.recording(triggerMode:.holdToTalk,showsHint:false)),
++                ("hint",.recording(triggerMode:.holdToTalk,showsHint:true)),
++                ("tap",.recording(triggerMode:.tapToStartStop,showsHint:false)),
++                ("compose",.scribeRecording)
++            ]
++            for dark in [true,false] {
++                try guardForeground()
++                hud.setAppearancePreference(dark ? .dark : .light)
++                for reduced in [false,true] {
++                    hud.viewModel.reduceMotionProvider = {reduced}
++                    hud.viewModel.setReducedMotion(reduced)
++                    for (mode,visual) in modes {
++                        try guardForeground()
++                        let marker=LiveWaveformDrawing()
++                        func pulse(_ v:Double) {
++                            var state=HUDState(visualState:visual,subtitle:"",level:v,
++                                waveformLevels:(0..<16).map{v*Double(($0%5)+1)/5.0},isVisible:true,showsSubtitle:false)
++                            state.waveformDrawing=marker
++                            hud.update(with:state)
++                        }
++
++                        _=try output.take()
++                        pulse(0)
++                        try await Task.sleep(for:.milliseconds(reduced ? 665:920))
++                        guard let base=try output.take().last,marker.elapsed(since:0)==nil,
++                              hud.viewModel.displayBars.allSatisfy({$0==0}) else {throw Failure.baseline}
++                        guard let meter=findMeter(panel.contentView) else {throw Failure.panel}
++                        let region=meter.convert(meter.bounds,to:nil)
++                        let lower=Int((region.minX * panel.backingScaleFactor).rounded())
++                        let upper=Int((region.maxX * panel.backingScaleFactor).rounded())
++                        guard lower>=0,upper<=800,upper-lower==224 else {throw Failure.ownership}
++                        func columns(_ f:Frame) -> [Int] {
++                            Array((dark ? f.lightColumns : f.darkColumns)[lower..<upper])
++                        }
++                        let quietLayers=countMetal(meter.layer)
++                        let before = columns(base)
++                        try guardForeground()
++                        pulse(0.9)
++                        try await Task.sleep(for:.milliseconds(reduced ? 220:525))
++                        let result=try output.take()
++                        guard let voice=result.last,voice.width==base.width,abs(voice.ink-base.ink)<=5 else {throw Failure.waveform}
++                        let voiceLayers=countMetal(meter.layer)
++                        let after = columns(voice)
++                        let didRecord=marker.elapsed(since:0) != nil
++                        var wasActive=false,bars=0
++                        for (a,b) in zip(before,after){
++                            let active=(b-a)>=3
++                            if active && !wasActive {bars+=1}
++                            wasActive=active
++                        }
++                        try guardForeground()
++                        pulse(0)
++                        try await Task.sleep(for:.milliseconds(reduced ? 225:640))
++                        guard let quiet=try output.take().last else {throw Failure.baseline}
++                        let afterQuiet=columns(quiet)
++                        let changes=zip(before,afterQuiet).map{abs($0-$1)}.reduce(0,+)
++                        hud.update(with:.logoIdle)
++                        try await Task.sleep(for:.milliseconds(reduced ? 205:475))
++                        try guardForeground()
++                        let k=countMetal(panel.contentView?.layer)
++                        try write(Snapshot(dark:dark,reduced:reduced,mode:mode,bars:bars,
++                            quietPixels:before.reduce(0,+),voicePixels:after.reduce(0,+),increase:after.reduce(0,+)-before.reduce(0,+),
++                            quietAfter:afterQuiet.reduce(0,+),sideChanges:changes,afterLayers:k,voiceLayers:voiceLayers,
++                            quietLayers:quietLayers,observations:result.count,firstDraw:didRecord ? 1:0,hz:screen.maximumFramesPerSecond))
+@@ -267,77 +348,0 @@
+-                }
+-                refresh.times.removeAll(keepingCapacity: true)
+-                let before = try output.take().last ?? idle
+-                let start = Clock.seconds()
+-                keys.onPress?(.holdToTalk)
+-                // The entrance can run for 0.72 × 340 ms + 420 ms and longer
+-                // with dropped frames. Do not interpret its fading bars as audio.
+-                try await Task.sleep(for: .milliseconds(875 + index * 7 % 27))
+-                guard listening, capture.startCount == index + 1, let emit = capture.handler,
+-                      let session = coordinator.cancellableSessionID else { throw Failure.startup }
+-                let active = try output.take()
+-                guard let base = active.last,
+-                      !hud.viewModel.hasPendingWaveformAnimation,
+-                      hud.viewModel.displayBars.allSatisfy({ $0 == 0 }),
+-                      hud.viewModel.previousPresentation == nil else { throw Failure.baseline }
+-                if let reference = quietReference {
+-                    guard reference.width == base.width, abs(reference.contrast - base.contrast) <= 2,
+-                          abs(reference.ink - base.ink) <= 4 else { throw Failure.baseline }
+-                } else { quietReference = base }
+-                var blockedSince: Double?
+-                if backlog {
+-                    let preroll = AudioChunk(isPreroll: true, samples: Array(repeating: 0, count: 1024),
+-                                             frameCount: 1024, sampleRate: 16_000)
+-                    emit(preroll, 0)
+-                    for _ in 0..<100 {
+-                        if let entered = await stall.blockedSince { blockedSince = entered; break }
+-                        try await Task.sleep(for: .milliseconds(1))
+-                    }
+-                    guard blockedSince != nil else { throw Failure.startup }
+-                    // Queue a further 1.024 seconds while the first append is suspended.
+-                    for _ in 0..<16 { emit(preroll, 0) }
+-                }
+-                levelReceived = 0
+-                let level = Clock.seconds()
+-                emit(pulse, 0.9)
+-                try await Task.sleep(for: .milliseconds(289))
+-                let response = try output.take()
+-                // Read the session-owned draw after capture, without observing the render loop.
+-                let firstDraw = hud.viewModel.state.waveformDrawing?.elapsed(since: 0).map { Double($0) * 1e-9 }
+-                let blockedThrough = backlog ? Clock.seconds() : nil
+-                guard await stall.blockedSince == blockedSince else { throw Failure.startup }
+-                guard let cancelled = coordinator.cancelDictation(sessionID: session) else { throw Failure.cancellation }
+-                await cancelled.value
+-                try await Task.sleep(for: .milliseconds(480))
+-                guard stillInBackground(), panel.screen === screen,
+-                      capture.stopCount == index + 1, sink.attempts == 0, !listening,
+-                      await stall.blockedSince == nil else { throw Failure.cancellation }
+-                if pilot {
+-                    try write([start, level, levelReceived, Double(screen.maximumFramesPerSecond)])
+-                    try write(before)
+-                    try write(active)
+-                    try write(base)
+-                    try write(response)
+-                    try write(refresh.times)
+-                } else {
+-                    guard abs(idle.width - before.width) <= 1, before.ink > 0, base.ink > 0,
+-                          base.width >= before.width * 2, base.contrast > 0,
+-                          levelReceived >= level, levelReceived < Clock.seconds()
+-                    else { throw Failure.baseline }
+-                    // A handful of antialiased pixels, first paint of an enlarged
+-                    // transparent panel or a no-op screen update do not count.
+-                    let ack = active.first { $0.at >= start && $0.width >= before.width + 4 &&
+-                        $0.ink >= before.ink + 100 }
+-                    let wave = response.first { $0.at >= level && $0.width == base.width &&
+-                        abs($0.ink - base.ink) <= 4 && $0.contrast >= base.contrast + 12 }
+-                    let counts = refresh.times
+-                    guard let first = counts.first, let last = counts.last,
+-                          first <= start + 0.050, last > level + 0.250,
+-                          zip(active, active.dropFirst()).allSatisfy({ $0.at <= $1.at }),
+-                          zip(response, response.dropFirst()).allSatisfy({ $0.at <= $1.at })
+-                    else { throw Failure.clock }
+-                    try write(Observation(index: index, start: start, level: level, received: levelReceived,
+-                        firstDraw: firstDraw, idle: before, settled: base, acknowledgement: ack, waveform: wave,
+-                        refresh: counts.filter { $0 >= start - 0.030 && $0 <= level + 0.250 },
+-                        maxHz: screen.maximumFramesPerSecond, builtIn: builtIn,
+-                        backingScale: Double(screen.backingScaleFactor), blockedSince: blockedSince,
+-                        blockedThrough: blockedThrough, queuedFrames: backlog ? 16 * 1024 : nil))
+--- a/tools/DictationPauseProbe/display.py
++++ b/tools/DictationPauseProbe/display.py
+@@ -18 +18 @@
+-FIXTURES = HERE.parents[1] / "CadenceTests/DictationFixtureServices.swift"
++FIXTURES = Path.cwd() / "CadenceTests/DictationFixtureServices.swift"
+@@ -175 +175 @@
+-        report(data, output / "report.json", inputs)
++        print(len(data.read_text().splitlines()),"measured shell observations")
