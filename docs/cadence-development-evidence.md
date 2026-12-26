@@ -2,7 +2,9 @@
 
 ## Follow-up on the last 41 rows
 
-The [installation record](cadence-local-followup.md#build-713-on-the-mac) covers Developer ID Release 713, the signed native checks, the initial focus failure and the two separate foreground passes. The [public walkthrough and guides](cadence-verification.md#item-165) are available from GitHub. Both [short editor timing measurements](cadence-local-followup.md#build-713-source-in-textedit) still exceed the 300 ms p95 goal.
+The [installation record](cadence-local-followup.md#build-713-on-the-mac) covers Developer ID Release 713, the signed native checks, the initial focus failure and the two separate foreground passes. The [public walkthrough and guides](cadence-verification.md#item-165) are available from GitHub. The [original and optimized editor runs](cadence-local-followup.md#build-713-source-in-textedit) both exceeded the 300 ms p95 goal.
+
+The [two-display review](cadence-local-followup.md#two-display-review) found a selected meeting timestamp at 3.47 to 4.13 against the highlight. Commit `1e789bfb` raised the measured range to 5.37 to 6.33. This source change follows installed build 713. The [keyboard observations](cadence-local-followup.md#keyboard-only-review) cover safe confirmation, forward and reverse traversal and an inert delivery action.
 
 The [local follow-up](cadence-local-followup.md) starts at `0aa722f3` and distinguishes installed behavior from later changes, paired measurements and withheld releases. The [numbered ledger](cadence-169-ledger.md) is the current source of completion counts. The [corrected gallery](cadence-local-followup.md#accessibility-labels-and-scroll-positions) supersedes the earlier scroll counts where rows changed height during measurement. The earlier implementation history below retains its original verification boundaries.
 

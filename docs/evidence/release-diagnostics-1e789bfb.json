@@ -1,0 +1,956 @@
+{
+  "applicationDiff": "Meeting list appearance only",
+  "computeDiagnostic": {
+    "decision": "No change. Neither compute variant saved 35 ms on both short-clip paired medians and p95 values. No editor rerun qualified.",
+    "excludeBlock": 0,
+    "matchedClips": {
+      "correction": {
+        "frames": 71738,
+        "sha256": "b31353e6556ad8060f90f8007271fe801dcec15a37ad973152db9b0949475a18"
+      },
+      "long": {
+        "frames": 234683,
+        "sha256": "bdb5dc4eed2942dc8734fd5dc99b936001be018f20c5df491b0e9239742b19ad"
+      },
+      "ordinary": {
+        "frames": 65728,
+        "sha256": "c4085d8396bd8d1dc77d02aea221f0eddb458513fdcc85bb8570fb5f307f4244"
+      }
+    },
+    "orderSHA256": "4692d7d25d11f395b5a4f3084fe57ff5e745551875d0fa42d08eb612ef5d088a",
+    "pairedBlocks": 12,
+    "samples": [
+      {
+        "block": 0,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 220710084,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 170519958,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 134412666,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 415691834,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361352167,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 370858125,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 132041417,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 142028625,
+        "exactWords": true
+      },
+      {
+        "block": 0,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 158143166,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 158856166,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 133922708,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 137771334,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 362567459,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 367209709,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 419048958,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 140988250,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 153888417,
+        "exactWords": true
+      },
+      {
+        "block": 1,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133830791,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133321250,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 139253584,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 156602167,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 375163250,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 426527167,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 370787750,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 154365833,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 131841417,
+        "exactWords": true
+      },
+      {
+        "block": 2,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 143827792,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 366423500,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 417193750,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 362391708,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 152169667,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133023167,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 143752542,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 133275333,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139829375,
+        "exactWords": true
+      },
+      {
+        "block": 3,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 159757959,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 156445500,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 133284500,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 137536291,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 362336625,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 371316875,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 414408916,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 139348459,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 155439667,
+        "exactWords": true
+      },
+      {
+        "block": 4,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 132184334,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 131000834,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 137866458,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 149953708,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 140404959,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 158943334,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133601625,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 422139167,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361262417,
+        "exactWords": true
+      },
+      {
+        "block": 5,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 375421250,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 368106000,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 416440041,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 363123458,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 154553625,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133194625,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 139958167,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 133228500,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139519250,
+        "exactWords": true
+      },
+      {
+        "block": 6,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 156000500,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 156380416,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 132553417,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139790417,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133299291,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 137406042,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 150583333,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 371723209,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 436609459,
+        "exactWords": true
+      },
+      {
+        "block": 7,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 362692042,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 362655083,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 370460084,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 421309542,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 141525000,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 155102666,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133006042,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 152677833,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 133405917,
+        "exactWords": true
+      },
+      {
+        "block": 8,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139372167,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 135654458,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 153688542,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133059500,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 417181917,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361388125,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 367820292,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 132329459,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 140726375,
+        "exactWords": true
+      },
+      {
+        "block": 9,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 155598959,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 156507542,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 131798541,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 139563166,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361005166,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 367082125,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 419851458,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139927708,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 155186792,
+        "exactWords": true
+      },
+      {
+        "block": 10,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 132458000,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 133095166,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 137623083,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 154320375,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 371603375,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 421516583,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361712875,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 159611083,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 132483916,
+        "exactWords": true
+      },
+      {
+        "block": 11,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 143610416,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "correction",
+        "compute": "current",
+        "durationNs": 139555083,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "correction",
+        "compute": "cpuDecoder",
+        "durationNs": 153896334,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "correction",
+        "compute": "cpuMel",
+        "durationNs": 131502334,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "ordinary",
+        "compute": "cpuDecoder",
+        "durationNs": 155589000,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "ordinary",
+        "compute": "cpuMel",
+        "durationNs": 131887458,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "ordinary",
+        "compute": "current",
+        "durationNs": 139611375,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "long",
+        "compute": "cpuMel",
+        "durationNs": 361770792,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "long",
+        "compute": "current",
+        "durationNs": 367047583,
+        "exactWords": true
+      },
+      {
+        "block": 12,
+        "clip": "long",
+        "compute": "cpuDecoder",
+        "durationNs": 446840416,
+        "exactWords": true
+      }
+    ],
+    "scope": "Direct local speech decoding only, including audio preprocessing. No editor, live hardware or blind-quality result.",
+    "warm": {
+      "correction": {
+        "cpuDecoder": {
+          "medianMs": 155.8,
+          "medianSavingVsCurrentMs": -15.63,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 159.758,
+          "p95SavingMs": -15.93
+        },
+        "cpuMel": {
+          "medianMs": 132.519,
+          "medianSavingVsCurrentMs": 7.051,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 133.923,
+          "p95SavingMs": 9.905
+        },
+        "current": {
+          "medianMs": 139.673,
+          "medianSavingVsCurrentMs": 0.0,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 143.828,
+          "p95SavingMs": 0.0
+        }
+      },
+      "long": {
+        "cpuDecoder": {
+          "medianMs": 420.581,
+          "medianSavingVsCurrentMs": -50.81,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 446.84,
+          "p95SavingMs": -71.419
+        },
+        "cpuMel": {
+          "medianMs": 362.364,
+          "medianSavingVsCurrentMs": 6.255,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 370.788,
+          "p95SavingMs": 4.633
+        },
+        "current": {
+          "medianMs": 369.283,
+          "medianSavingVsCurrentMs": 0.0,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 375.421,
+          "p95SavingMs": 0.0
+        }
+      },
+      "ordinary": {
+        "cpuDecoder": {
+          "medianMs": 154.828,
+          "medianSavingVsCurrentMs": -16.034,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 158.943,
+          "p95SavingMs": -15.19
+        },
+        "cpuMel": {
+          "medianMs": 133.077,
+          "medianSavingVsCurrentMs": 6.98,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 133.831,
+          "p95SavingMs": 9.922
+        },
+        "current": {
+          "medianMs": 139.587,
+          "medianSavingVsCurrentMs": 0.0,
+          "mismatches": 0,
+          "n": 12,
+          "p95Ms": 143.753,
+          "p95SavingMs": 0.0
+        }
+      }
+    }
+  },
+  "computeExperimentSource": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+  "fieldDiagnostic": {
+    "AXtimings": {
+      "capability": {
+        "maxMs": 2.207,
+        "medianMs": 0.373,
+        "observedCalls": 140,
+        "over10Ms": 0,
+        "p95Ms": 0.844
+      },
+      "field": {
+        "maxMs": 64.197,
+        "medianMs": 0.185,
+        "observedCalls": 446,
+        "over10Ms": 114,
+        "p95Ms": 16.974
+      },
+      "range": {
+        "maxMs": 16.027,
+        "medianMs": 0.065,
+        "observedCalls": 330,
+        "over10Ms": 1,
+        "p95Ms": 0.135
+      }
+    },
+    "closedByRunner": true,
+    "deliveries": 12,
+    "matches": 12,
+    "scope": "Instrumented synthetic TextEdit run on a prefilled document. No release-to-editor percentile or causal attribution."
+  },
+  "measuredSource": "bf63ff9ee287aab5635c7cf770d3cf21f36b62f0"
+}

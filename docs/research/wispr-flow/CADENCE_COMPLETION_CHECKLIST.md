@@ -10,19 +10,19 @@ The [installation and foreground results](../../cadence-local-followup.md#build-
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 
-**Seven of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 15 open product rows from 19 evaluation and release rows. All 1,804 distinct native methods at `bf63ff9e` passed across separate signed runs. The combined foreground attempt missed activation before the keyboard check. Both isolated checks then passed. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
+**Eight of those 41 rows now meet their full criteria.** The [41-item breakdown](../../cadence-local-followup.md#where-the-41-items-stand) separates 14 open product rows from 19 evaluation and release rows. All 1,804 distinct native methods at `bf63ff9e` passed across separate signed runs. The combined foreground attempt missed activation before the keyboard check. Both isolated checks then passed. The [two-display review](../../cadence-local-followup.md#two-display-review) found low contrast on selected meeting rows. The fix is on main at `1e789bfb`. Installed Release 713 predates that change. [Display timing](../../cadence-local-followup.md#meter-response-under-load), [editor latency](../../cadence-local-followup.md#release-to-independent-textedit-readback) and [human comparisons](../../cadence-local-followup.md#candidate-specific-studies) retain their independent acceptance requirements.
 
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**220 of 254 checked. 34 remain open.** Of the original 169, 135 now have direct evidence for the stated criterion.
+**221 of 254 checked. 33 remain open.** Of the original 169, 136 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 8 | 0 | **15** |
+| Product behavior | 7 | 7 | 0 | **14** |
 | Evidence, review and release | 0 | 12 | 7 | **19** |
-| **Total** | 7 | 20 | 7 | **34** |
+| **Total** | 7 | 19 | 7 | **33** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -672,7 +672,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-122"></a>**[122 · Verified](../../cadence-verification.md#item-122)** · evidence — Inspect repeated controls, long content, narrow windows, scroll bottoms, empty states, errors, loading, offline, disabled features and recovery.
 - [ ] <a name="task-123"></a>**[123 · Partially implemented](../../cadence-source-audit.md#item-123)** · product — Verify every primary action using only the keyboard. Confirm sensible focus order, Escape, safe defaults, reversible edits and no destructive default.
 - [ ] <a name="task-124"></a>**[124 · Partially implemented](../../cadence-source-audit.md#item-124)** · product — Check VoiceOver labels, state changes, disclosures, source descriptions, literal summaries, errors and recording status.
-- [ ] <a name="task-125"></a>**[125 · Partially implemented](../../cadence-source-audit.md#item-125)** · product — Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.
+- [x] <a name="task-125"></a>**[125 · Verified](../../cadence-verification.md#item-125)** · product — Check 520- and 720-point layouts, larger text, light and dark appearance, contrast, reduced transparency, reduced motion and multiple displays.
 - [x] <a name="task-126"></a>**[126 · Verified](../../cadence-verification.md#item-126)** · product — Confirm optional sound cues and visible alternatives. No stealing focus, false listening state, animation delay or obstructive pop-up during ordinary work.
 - [x] <a name="task-127"></a>**[127 · Verified](../../cadence-verification.md#item-127)** · evidence — Capture privacy-safe before-and-after examples and a short demonstration of the core workflow, recovery and measurable improvements.
 

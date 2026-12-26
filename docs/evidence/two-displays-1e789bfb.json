@@ -1,0 +1,2112 @@
+{
+  "activeList": {
+    "fixture": "Compiled the original private row in a native sidebar with three synthetic notes. Required a key window, first responder list and matching selected ID. Rendered the corresponding HUD surface over dark and white underlays on both screens. No OS settings changed.",
+    "states": [
+      {
+        "appearance": "light",
+        "firstRow": "selected",
+        "phase": "before",
+        "pngSHA256": "e27aa0faef4764367c122a704b7e1ad8ae4f5c0d96086edb585ae5c9ea064748",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 24,
+            "ratio": 3.594,
+            "textOrSymbol": "c2d4f7"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 5,
+            "ratio": 1.1,
+            "textOrSymbol": "5a6575"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 186,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 5.645
+      },
+      {
+        "appearance": "light",
+        "firstRow": "selected",
+        "phase": "before",
+        "pngSHA256": "3e4ada2807fd1610c3df7d8bacd55a806538247bc0e28d51d138094cb1017667",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 443,
+            "ratio": 3.472,
+            "textOrSymbol": "bbd1f7"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 31,
+            "ratio": 1.114,
+            "textOrSymbol": "596476"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 1545,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 5.592
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "selected",
+        "phase": "before",
+        "pngSHA256": "91431c95898dcc77e48defe56495be6f26bd888fad665f8ecf58d56d4a2730e3",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0058d1",
+            "pixels": 55,
+            "ratio": 4.13,
+            "textOrSymbol": "c2d1f2"
+          },
+          "icon": {
+            "background": "0058d1",
+            "pixels": 26,
+            "ratio": 2.299,
+            "textOrSymbol": "9f9c8f"
+          },
+          "title": {
+            "background": "0058d1",
+            "pixels": 249,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 3.922
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "selected",
+        "phase": "before",
+        "pngSHA256": "57002f07576a1ce6096f9c433c29004b827187bf0f1f8d4a00a5f6607fec326f",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "005ad1",
+            "pixels": 124,
+            "ratio": 3.901,
+            "textOrSymbol": "bacef2"
+          },
+          "icon": {
+            "background": "005ad1",
+            "pixels": 181,
+            "ratio": 2.234,
+            "textOrSymbol": "9f9b8f"
+          },
+          "title": {
+            "background": "005ad1",
+            "pixels": 1648,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 4.3
+      },
+      {
+        "appearance": "light",
+        "firstRow": "selected",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            227,
+            226,
+            222
+          ],
+          [
+            237,
+            236,
+            233
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "95c5dd2d2992b064ec0c9c3b19550a88da10d56e211481643178c83208775e42",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 24,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 26,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 186,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.11
+      },
+      {
+        "appearance": "light",
+        "firstRow": "selected",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            224,
+            224,
+            221
+          ],
+          [
+            235,
+            235,
+            231
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "469f21245ce45459b2ce47dbef2538583b8de7b0d0b0aa3ed4a69bfbe8b35c92",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 443,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 179,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 1545,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.058
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "selected",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            38,
+            38,
+            41
+          ],
+          [
+            44,
+            45,
+            48
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "474942a623441a530071eb430f5af789e18eb5df79003ec4778b46142cef7351",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0058d1",
+            "pixels": 55,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0058d1",
+            "pixels": 26,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0058d1",
+            "pixels": 249,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.256
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "selected",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            36,
+            37,
+            39
+          ],
+          [
+            42,
+            43,
+            45
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "e94eac61717ae3aa1c3ed4224ed17e11b2f216a398ee1cb21ef69b3149915d2c",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "005ad1",
+            "pixels": 626,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "005ad1",
+            "pixels": 179,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "005ad1",
+            "pixels": 1648,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.959
+      },
+      {
+        "appearance": "light",
+        "firstRow": "starting",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            227,
+            226,
+            222
+          ],
+          [
+            237,
+            236,
+            233
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "725f334b2f8e665826e45de70a9792dd5bc47fc0a02ca50a82f45f0c6ffc4d69",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 8,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 4,
+            "ratio": 1.209,
+            "textOrSymbol": "2c74e4"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 186,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "solidWhitePixels": 3,
+        "thinSymbolNote": "Only three solid white pixels at 1x. The four-pixel frequency rule selected an antialiased edge. The selected title and phase use the full foreground.",
+        "unselectedTextRatioMin": 13.11
+      },
+      {
+        "appearance": "light",
+        "firstRow": "starting",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            224,
+            224,
+            221
+          ],
+          [
+            235,
+            235,
+            231
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "1e70d2c4962cc35d93ceeaceb62c27f6db1dbe7dd1a270d7c75839b2da0142c9",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 437,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 121,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 1545,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.058
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "starting",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            38,
+            38,
+            41
+          ],
+          [
+            44,
+            45,
+            48
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "98efa00e239c3b78e882da632588ab758f69b0c0a3de811743b053fa617c8812",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0058d1",
+            "pixels": 55,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0058d1",
+            "pixels": 26,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0058d1",
+            "pixels": 249,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.256
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "starting",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            36,
+            37,
+            39
+          ],
+          [
+            42,
+            43,
+            45
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "3f1322990dbd147bb131dd4a3cbacbb384c9eba2d5b5af0d708f6568790f2c7c",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "005ad1",
+            "pixels": 626,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "005ad1",
+            "pixels": 179,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "005ad1",
+            "pixels": 1648,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.959
+      },
+      {
+        "appearance": "light",
+        "firstRow": "recording",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            227,
+            226,
+            222
+          ],
+          [
+            237,
+            236,
+            233
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "3ad2bc88bbf226f808f9d05d143a58dddda62c1b4190d6ea58bcdfc34410d483",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 23,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 12,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 186,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.11
+      },
+      {
+        "appearance": "light",
+        "firstRow": "recording",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            224,
+            224,
+            221
+          ],
+          [
+            235,
+            235,
+            231
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "980290fcb09b8cdeb2d057357d0a93311de3a88378645e932d002b98a378324d",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 465,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 139,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 1545,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.058
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "recording",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            38,
+            38,
+            41
+          ],
+          [
+            44,
+            45,
+            48
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "53b3a128cd9634e6786b5bfc6693a7825c4f8b05c06a3ef8e946021e3164ef7d",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0058d1",
+            "pixels": 55,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0058d1",
+            "pixels": 26,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0058d1",
+            "pixels": 249,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.256
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "recording",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            36,
+            37,
+            39
+          ],
+          [
+            42,
+            43,
+            45
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "79fc30b777a228830f6dd378f6d45a410a2041fbe5b4f9a26064a4b027e9d4dd",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "005ad1",
+            "pixels": 626,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "005ad1",
+            "pixels": 179,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "005ad1",
+            "pixels": 1648,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.959
+      },
+      {
+        "appearance": "light",
+        "firstRow": "finalizing",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            227,
+            226,
+            222
+          ],
+          [
+            237,
+            236,
+            233
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "31db8b5a725479df693b156437eba629b73db2644c0c6cf2c1ff4c00fd956457",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 22,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 15,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 186,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.11
+      },
+      {
+        "appearance": "light",
+        "firstRow": "finalizing",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            224,
+            224,
+            221
+          ],
+          [
+            235,
+            235,
+            231
+          ],
+          [
+            248,
+            247,
+            243
+          ],
+          [
+            248,
+            247,
+            243
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "0d9d8261c7aa9ea19b3cfbd4d7e36fe097b9485a08b4839d2f3f9d213b9a19ba",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "0064e1",
+            "pixels": 439,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0064e1",
+            "pixels": 161,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0064e1",
+            "pixels": 1545,
+            "ratio": 5.371,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 0,
+        "unselectedTextRatioMin": 13.058
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "finalizing",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            38,
+            38,
+            41
+          ],
+          [
+            44,
+            45,
+            48
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "33d1661211da316e6d52bdd976478c736f11710c59b2ab029093fd240d90f169",
+        "scale": 1,
+        "selected": {
+          "detail": {
+            "background": "0058d1",
+            "pixels": 55,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "0058d1",
+            "pixels": 26,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "0058d1",
+            "pixels": 249,
+            "ratio": 6.332,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.256
+      },
+      {
+        "appearance": "dark",
+        "firstRow": "finalizing",
+        "ordinaryAndOpaqueUnderlays": [
+          [
+            36,
+            37,
+            39
+          ],
+          [
+            42,
+            43,
+            45
+          ],
+          [
+            32,
+            33,
+            36
+          ],
+          [
+            32,
+            33,
+            36
+          ]
+        ],
+        "phase": "after",
+        "pngSHA256": "04a5d5ddeb31dc45424cc12fcfdbbda9fed167ceff1255d9bae92f0c34794ee8",
+        "scale": 2,
+        "selected": {
+          "detail": {
+            "background": "005ad1",
+            "pixels": 626,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "icon": {
+            "background": "005ad1",
+            "pixels": 179,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          },
+          "title": {
+            "background": "005ad1",
+            "pixels": 1648,
+            "ratio": 6.207,
+            "textOrSymbol": "ffffff"
+          }
+        },
+        "selectedIndex": 1,
+        "unselectedTextRatioMin": 7.959
+      }
+    ]
+  },
+  "afterDylibSHA256": "98319da5f66071ff2866586ce1f8cd243cc1dec673d020b93f85e96b19a5719d",
+  "beforeSource": "bf63ff9ee287aab5635c7cf770d3cf21f36b62f0",
+  "compose": {
+    "actionOrder": [
+      "copy-polished",
+      "insert-polished",
+      "copy-unpolished",
+      "insert-unpolished",
+      "record-again",
+      "retry-polish",
+      "discard-draft"
+    ],
+    "overrideFlags": [
+      "larger text",
+      "increase contrast",
+      "reduce motion",
+      "reduce transparency",
+      "differentiate without color"
+    ],
+    "screens": [
+      {
+        "points": [
+          3440,
+          1440
+        ],
+        "scale": 1
+      },
+      {
+        "points": [
+          1512,
+          982
+        ],
+        "scale": 2
+      }
+    ],
+    "sessions": [
+      {
+        "accessibilityOverrides": true,
+        "appearance": "light",
+        "frames": [
+          {
+            "actionRatios": [
+              7.388,
+              16.285,
+              7.388,
+              7.388,
+              14.412,
+              7.388,
+              5.044
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.452,
+            "pixels": [
+              520,
+              700
+            ],
+            "pngSHA256": "ad32cc084e40894c1da30233aa36f6018000f0195793815f10476a14a53b404c",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              7.388,
+              16.374,
+              7.388,
+              7.388,
+              14.49,
+              7.388,
+              5.011
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.536,
+            "pixels": [
+              1040,
+              1400
+            ],
+            "pngSHA256": "2a79b8e1abc5c68f91e9243c21c24426b71fc71a60889438cab8946bebd79434",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 520
+      },
+      {
+        "accessibilityOverrides": false,
+        "appearance": "dark",
+        "frames": [
+          {
+            "actionRatios": [
+              7.02,
+              14.48,
+              7.02,
+              7.02,
+              11.312,
+              7.02,
+              5.618
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.02,
+            "draftRatio": 15.348,
+            "pixels": [
+              720,
+              680
+            ],
+            "pngSHA256": "3552a427922e3f6081d85a981043970ab7f55c2d668e0868851496ddd1ffc1e7",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              6.989,
+              14.451,
+              6.989,
+              6.989,
+              11.314,
+              6.989,
+              5.644
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 6.989,
+            "draftRatio": 15.318,
+            "pixels": [
+              1440,
+              1360
+            ],
+            "pngSHA256": "981a642f75b2b11984a7712e12b750afca261a6277d62ba8d6c8b44e1cbad335",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 720
+      },
+      {
+        "accessibilityOverrides": false,
+        "appearance": "light",
+        "frames": [
+          {
+            "actionRatios": [
+              7.388,
+              16.285,
+              7.388,
+              7.388,
+              14.412,
+              7.388,
+              5.044
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.452,
+            "pixels": [
+              520,
+              700
+            ],
+            "pngSHA256": "7734620ce4089fa0e68ab12f2fbcbe7bdcf6879db666818562e9bb6dc0136f02",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              7.388,
+              16.374,
+              7.388,
+              7.388,
+              14.49,
+              7.388,
+              5.011
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.536,
+            "pixels": [
+              1040,
+              1400
+            ],
+            "pngSHA256": "dc7f97fa34ac7cf018cb354fb974ba23b0456978f10e067185e95aa0525c4a75",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 520
+      },
+      {
+        "accessibilityOverrides": true,
+        "appearance": "dark",
+        "frames": [
+          {
+            "actionRatios": [
+              7.02,
+              14.48,
+              7.02,
+              7.02,
+              11.312,
+              7.02,
+              5.618
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.02,
+            "draftRatio": 15.348,
+            "pixels": [
+              720,
+              700
+            ],
+            "pngSHA256": "471b70c83f8c9f276fa1492f99f68726977b2be8c40e30db93d8771dcda532b1",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              6.989,
+              14.451,
+              6.989,
+              6.989,
+              11.314,
+              6.989,
+              5.644
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 6.989,
+            "draftRatio": 15.318,
+            "pixels": [
+              1440,
+              1400
+            ],
+            "pngSHA256": "ea4e5e3407ce8feb4907b470c242ac90aeb91d47185e17b08ab417d071f529e3",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 720
+      },
+      {
+        "accessibilityOverrides": false,
+        "appearance": "dark",
+        "frames": [
+          {
+            "actionRatios": [
+              7.02,
+              14.48,
+              7.02,
+              7.02,
+              11.312,
+              7.02,
+              5.618
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.02,
+            "draftRatio": 15.348,
+            "pixels": [
+              520,
+              700
+            ],
+            "pngSHA256": "af27437275c88172f59f811852df5e28a02ac2bfa762426eac6378a96a5c9752",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              6.989,
+              14.451,
+              6.989,
+              6.989,
+              11.314,
+              6.989,
+              5.644
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 6.989,
+            "draftRatio": 15.318,
+            "pixels": [
+              1040,
+              1400
+            ],
+            "pngSHA256": "7cd8c6621330e84e3c73872ac21547bd9c9f2558949449295f2fbdb54aa6435c",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 520
+      },
+      {
+        "accessibilityOverrides": false,
+        "appearance": "light",
+        "frames": [
+          {
+            "actionRatios": [
+              7.388,
+              16.285,
+              7.388,
+              7.388,
+              14.412,
+              7.388,
+              5.044
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.452,
+            "pixels": [
+              720,
+              680
+            ],
+            "pngSHA256": "adb24e20d2ef14752d36ec1be5bf5b79261318e8d08d7e7b99d3e609d5d3f68f",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              7.388,
+              16.374,
+              7.388,
+              7.388,
+              14.49,
+              7.388,
+              5.011
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.536,
+            "pixels": [
+              1440,
+              1360
+            ],
+            "pngSHA256": "ea257830d0fae38ac9d81a6bc81eb5bdc73a1e6b19033897c1dfc0a0b9ff9585",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 720
+      },
+      {
+        "accessibilityOverrides": true,
+        "appearance": "dark",
+        "frames": [
+          {
+            "actionRatios": [
+              7.02,
+              14.48,
+              7.02,
+              7.02,
+              11.312,
+              7.02,
+              5.618
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.02,
+            "draftRatio": 15.348,
+            "pixels": [
+              520,
+              700
+            ],
+            "pngSHA256": "eba6e794b3abc202348e15b25a4d3c9fbfb43c6a0fa13500607c0a6d43424e62",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              6.989,
+              14.451,
+              6.989,
+              6.989,
+              11.314,
+              6.989,
+              5.644
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 6.989,
+            "draftRatio": 15.318,
+            "pixels": [
+              1040,
+              1400
+            ],
+            "pngSHA256": "4b92fe3153104ae9130c54b74d080852da52042b947da8d80cac505c9ab26b9f",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 520
+      },
+      {
+        "accessibilityOverrides": true,
+        "appearance": "light",
+        "frames": [
+          {
+            "actionRatios": [
+              7.388,
+              16.285,
+              7.388,
+              7.388,
+              14.412,
+              7.388,
+              5.044
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.452,
+            "pixels": [
+              720,
+              700
+            ],
+            "pngSHA256": "a3e6d62ca76b3deb563ff6ba3b4e19d6b12f80771ffc6c43372f98cbd5e062d6",
+            "scale": 1
+          },
+          {
+            "actionRatios": [
+              7.388,
+              16.374,
+              7.388,
+              7.388,
+              14.49,
+              7.388,
+              5.011
+            ],
+            "actionRects": [
+              [
+                18,
+                338,
+                106,
+                28
+              ],
+              [
+                132,
+                338,
+                171,
+                28
+              ],
+              [
+                18,
+                374,
+                121,
+                28
+              ],
+              [
+                18,
+                410,
+                125,
+                28
+              ],
+              [
+                18,
+                446,
+                99,
+                28
+              ],
+              [
+                18,
+                482,
+                93,
+                28
+              ],
+              [
+                18,
+                518,
+                100,
+                28
+              ]
+            ],
+            "captionRatio": 7.388,
+            "draftRatio": 15.536,
+            "pixels": [
+              1440,
+              1400
+            ],
+            "pngSHA256": "65b74e6a632fe1a18cb079a0101aa188d514bd3e63db67334a47360becc4ff52",
+            "scale": 2
+          }
+        ],
+        "oneSimulatedReturnResult": true,
+        "widthPoints": 720
+      }
+    ]
+  },
+  "gallery": {
+    "frames": 518,
+    "localAccessibilityChecks": 96,
+    "receiptSHA256": "134f64051379d92d4ce2113751f6646b9477bb3f5f4db81f064b52d246080f32"
+  },
+  "isolatedKeyboard": {
+    "escapeOpenedDiscardAndKeptDraft": true,
+    "forward": [
+      "copy-polished",
+      "insert-polished",
+      "copy-unpolished",
+      "insert-unpolished",
+      "record-again",
+      "retry-polish",
+      "discard-draft"
+    ],
+    "initialStop": "The first two traversals reached the discard sheet. The runner originally expected the parent to stay focused. The completed checks required the named sheet and its actual parent before Escape.",
+    "panelWidths": [
+      520,
+      720
+    ],
+    "returnDidNotForgetAndEscapeDismissed": [
+      "panel",
+      "notch"
+    ],
+    "reverse": [
+      "retry-polish",
+      "record-again",
+      "insert-unpolished",
+      "copy-unpolished",
+      "insert-polished",
+      "copy-polished"
+    ]
+  },
+  "motionTransparencyAndAppearanceMethodsPassed": [
+    "CadenceControlSemanticsTests/accessibilityPreferencesHonorDebugOverrides()",
+    "CadenceControlSemanticsTests/captionsAndStatusTextRemainLegibleInBothAppearances()",
+    "CadenceControlSemanticsTests/composeReadingSizeRespectsLocalAndAccessibilityMinimums()",
+    "HUDAnimationClockTests/darkChromeUsesStableGraphiteAndAccessibilityFallbacks()",
+    "HUDAnimationClockTests/reducedMotionAppliesResponsiveAudioWithoutInterpolation()",
+    "HUDAnimationClockTests/reducedMotionFinishesActiveContentMorphImmediately()",
+    "ScribeNotchViewModelTests/enablingReducedMotionCollapsesAnActiveDismissalImmediately()",
+    "ScribeNotchViewModelTests/enablingReducedMotionFinishesAnActiveTypingTransition()",
+    "ScribeNotchViewModelTests/resultPublishesFullTextAndActionsSynchronously(reducedMotion:)"
+  ],
+  "nativeMethodsPassedBySuite": {
+    "CadenceControlSemanticsTests": 13,
+    "CalendarConnectionTests": 2,
+    "HUDAnimationClockTests": 18,
+    "HUDVisualGeometryTests": 44,
+    "MeetingFollowUpTests": 24,
+    "ScribeNotchFrameTests": 1,
+    "ScribeNotchGeometryTests": 6,
+    "ScribeNotchPresentationTests": 20,
+    "ScribeNotchViewModelTests": 10
+  },
+  "panelDylibSHA256": "8eaf9fd4464f3853296314d3b14d4d720d3b88e4f18730ef9a2050e9fb105fc9",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "revision": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+  "sampling": "Opaque pixels converted to sRGB using the embedded display profile. Compare the most common color and the highest-contrast color repeated on at least four square points in each inset. All user content and raw screenshots excluded.",
+  "scope": "Selected controls and app preference paths on these displays. No physical input measurement, system preference mutation, installed update or VoiceOver result."
+}

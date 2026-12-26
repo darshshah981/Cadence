@@ -1041,3 +1041,9 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 168
 
 **077, 123, 139, 142, 152, 156, 165, 167.** [Release 713 is installed](cadence-local-followup.md#build-713-on-the-mac) with the earlier app preserved. Both foreground methods passed independently after an activation failure in their combined session. The [TextEdit run](cadence-local-followup.md#build-713-source-in-textedit) completed 303 exact readbacks and a clean close. Both short p95 values still exceed 300 ms. Physical input, full keyboard navigation, third-party editor coverage and the remaining OS and hardware combinations stay open. The [16 public documentation files](cadence-verification.md#item-165) matched the pushed revision in an anonymous download. Application distribution remains withheld.
+
+## Review 169
+
+**123, 125, 139, 142 and 156.** The [two-display review](cadence-local-followup.md#two-display-review) confirmed action layout and legibility on 1× and 2× screens. An active sidebar exposed a second contrast problem. The selected timestamp reached only 3.47 on the built-in display in light mode. At `1e789bfb` it reached 5.37. All 138 signed methods, 96 gallery checks and the motion and transparency observations passed. Item 125 meets the requested checks. The separate monitor missed the test host. No activation claim rests on it. Release 713 remains installed and predates this change.
+
+The [keyboard review](cadence-local-followup.md#keyboard-only-review) confirmed reversible dismissal and safe defaults on synthetic data. It remains narrower than every primary action. The [optimized editor study](cadence-local-followup.md#optimized-editor-run) had all 303 expected readbacks and a clean close. Warm p95 was 317.051 and 318.174 ms on short speech. No tested compute setting justified a change. No cursor check was removed and no other editor was certified.

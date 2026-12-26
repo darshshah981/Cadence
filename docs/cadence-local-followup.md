@@ -4,25 +4,25 @@ The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts w
 
 ## Where the 41 items stand
 
-**Seven verified and 34 open.** Seven await full verification, 20 are partial and seven have no qualifying run. The 15 open product rows all have code. The other 19 cover evaluation and release. Each original ID appears once below. The [numbered ledger](cadence-169-ledger.md) records the observation and remaining action for each one.
+**Eight verified and 33 open.** Seven await full verification, 19 are partial and seven have no qualifying run. The 14 open product rows all have code. The other 19 cover evaluation and release. Each original ID appears once below. The [numbered ledger](cadence-169-ledger.md) records the observation and remaining action for each one.
 
 | Status | Checklist IDs | Result or remaining condition |
 | --- | --- | --- |
-| Verified | [043](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-043) [088](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-088) [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) [121](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-121) [122](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-122) [148](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-148) [165](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-165) | Candidate repairs, sustained recording, one-time source permissions, interface inventory, exceptional layouts, resource accounting and [publication of the walkthrough and guides](cadence-verification.md#item-165) met their criteria. |
+| Verified | [043](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-043) [088](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-088) [104](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-104) [121](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-121) [122](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-122) [125](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-125) [148](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-148) [165](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-165) | Candidate repairs, sustained recording, one-time source permissions, interface inventory, exceptional layouts, [two-display accessibility](#two-display-review), resource accounting and [publication of the walkthrough and guides](cadence-verification.md#item-165) met their criteria. |
 | Implemented, verification open | [014](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-014) [087](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-087) [113](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-113) [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | Playback and recovery checks need real changes between physical audio devices. The built-in device was available. |
 | Implemented, verification open | [023](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-023) [136](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-136) | Short sleep before a deadline, user switching, permission changes, reboot and OS changes require a controlled Mac session. |
 | Implemented, verification open | [159](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-159) | Check the remaining neutral applications and fields on installed, supported versions. |
-| Partial product | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) [123](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-123) [124](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-124) [125](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-125) | Trace one physical shortcut through delivery. Inspect focus, spoken feedback, system preferences and multiple displays in an available desktop session. |
+| Partial product | [077](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-077) [123](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-123) [124](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-124) | Trace one physical shortcut through delivery. Check the [remaining keyboard paths](#keyboard-only-review) and spoken feedback during changes of state. |
 | Partial product | [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) [115](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-115) | Independent reviewers must judge unfamiliar writing and time the original speaker citations in natural conversation. |
 | Partial product | [157](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-157) [158](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-158) | Use an isolated Slack draft and identify a signed Claude Desktop Code prompt. Automatic Code specialization remains disabled. |
 | Partial evidence | [096](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-096) [098](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-098) [100](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-100) [147](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-147) [149](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-149) | Obtain matching permitted routes, independently held samples, blind grades and equivalent alternatives. |
-| Partial evidence | [139](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-139) [140](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-140) [141](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-141) [142](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-142) | Measure physical input, resolve occasional late meter frames and meet 300 ms p95 through verified editor readback. The latest short clips reached 314.039 and 314.861 ms. Both missed the limit. |
+| Partial evidence | [139](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-139) [140](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-140) [141](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-141) [142](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-142) | Measure physical input, resolve occasional late meter frames and meet 300 ms p95 through verified editor readback. Both short clips missed the limit in the [signed and optimized runs](#build-713-source-in-textedit). |
 | Partial evidence | [152](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-152) [155](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-155) [156](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-156) | Complete the OS and hardware matrix and the approved live provider and editor checks. |
 | No qualifying run | [110](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-110) [143](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-143) [144](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-144) | The 32 paired human tasks still require participants, including correction and recovery time. |
 | No qualifying run | [153](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-153) [154](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-154) | Obtain approval for live OpenAI, OpenRouter and DeepSeek requests. Local responses cannot establish the remote results. |
 | No qualifying run | [161](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-161) [164](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-164) | Collect five actual workdays after field certification. Release approval, distribution and download checks are outstanding. |
 
-**[Build 713](#build-713-on-the-mac) is installed.** It retains the recording badge, startup and meeting repairs from [build 671](#installed-build) and includes the accessibility and meeting-list changes. A rollback copy of 671 stays on the Mac.
+**[Build 713](#build-713-on-the-mac) is installed.** It retains the recording badge, startup and meeting repairs from [build 671](#installed-build) and includes the accessibility and meeting-list changes. A rollback copy of 671 stays on the Mac. The [active selection repair](#two-display-review) is a later source change.
 
 ## Build 713 on the Mac
 
@@ -33,6 +33,14 @@ The [installation receipt](evidence/installed-bf63ff9e.json) records the signed 
 The earlier macOS permission sheet had cleared. In the first combined run on signed Debug, controlled editor delivery passed and the keyboard check failed to make the test process active. It stopped before dispatching the keys. Both tests passed in separate processes without an outside activation helper. The controlled report passed its independent version 3 check with 18 of 18 cases, including Unicode readback, duplicate refusal, the alternate app and a simulated partial post. The keyboard check exercised local Copy and Escape routing between two windows and after panel dismissal. Full keyboard traversal and VoiceOver speech remain open.
 
 The 1,801 background passes, one save-and-reopen method across two signed processes and two isolated foreground passes cover all 1,804 unique native methods at this revision. The method names match the earlier three skipped entries exactly. The first combined run remains a failure. See the [new TextEdit measurements](#build-713-source-in-textedit) for the separate latency result.
+
+GitHub [built and tested the published source](https://github.com/darshshah981/Cadence/actions/runs/51957238836/attempts/2) after the first attempt timed out in the hosted Mac queue. The retry completed the build, 33 contract suites, full test step and privacy scan. Ten opt-in methods were skipped in that full CI step. The signed runs above supply separate evidence for those methods.
+
+### Keyboard-only review
+
+At `bf63ff9e`, the signed Debug fixture showed an inert draft at 520 and 720 points. The runner directed keys only to its own verified app process and window. Tab reached Copy polished, Insert polished, Copy unpolished, Insert unpolished, Record again, Retry polish and Discard draft in order at both widths. Shift-Tab returned through the preceding six actions. Escape opened the discard sheet. The first two runs stopped there because the focused element was the sheet. The completed runs required the sheet, its parent window, its prompt and both named buttons before sending Escape again. The draft and actions remained available.
+
+Return left fact removal unconfirmed in both the standalone panel and the notch. Escape dismissed each prompt. Separate review panels produced one simulated result per Return, with one Done button. No keystroke was sent to Slack, any other editor or the real release. These [observations](evidence/two-displays-1e789bfb.json) leave keyboard-only editing, undo and the remaining primary actions open. No VoiceOver result is inferred.
 
 ## Recording badge and hidden animation
 
@@ -189,6 +197,22 @@ A signed native Debug library at `bf63ff9e` completed the same seeded 100 blocks
 | Longer speech | 14.668 | 100 | 651.998 | 793.265 | 784.049–800.933 | Outside target |
 
 The first and last 25 ordinary samples had median posting times of 53.599 and 101.726 ms. For the correction these were 61.279 and 111.771 ms. Recognition medians changed by less than 4 ms from first quarter to last on both short clips. Both short p95 values remain above the limit. These independent sessions cannot isolate the effect of the grouped metadata change. Keep the long growing line, cursor safeguards and separate whole-document readback when investigating the next change.
+
+### Optimized editor run
+
+The [second set of 310 events](evidence/release-editor-optimized-bf63ff9e.ndjson) and [summary](evidence/release-editor-optimized-bf63ff9e.json) use the same `bf63ff9e` source, three clip digests, seeded order, TextEdit version, growing line and 300 ms limit. Only the app and runner binary hashes in the plan differ. The private arm64 testable Debug build used Swift `-O` with whole-module optimization. Xcode produced a single executable. The probe linked the same 201 build inputs as a dynamic library, retaining the framework search paths and dependencies, for the existing Debug measurement hook. The executable bytes were unchanged. This is an optimization experiment, separate from the installed Release.
+
+| Clip | Warm count | Median ms | p95 ms | 95% interval for p95 ms | Over 300 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Ordinary | 100 | 263.076 | 317.051 | 307.459–323.840 | 14 |
+| Correction | 100 | 261.500 | 318.174 | 308.935–321.037 | 19 |
+| Longer speech | 100 | 677.475 | 801.934 | 792.582–832.913 | Outside target |
+
+All 303 attempts matched the expected words and complete document. The runner observed the acceleration handoff and closed its document. Neither short clip met the target. Median ordinary posting time rose from 59.116 to 106.605 ms between the first and last quarters. For the correction it rose from 64.226 to 116.343 ms. Keep the between-batch checks on the owner, field and cursor.
+
+In a separate [12-write diagnostic](evidence/release-diagnostics-1e789bfb.json), 114 of 446 field checks took longer than 10 ms, compared with one of 330 range reads and none of 140 capability checks. The time includes waiting for the receiving application. It cannot establish an internal cause. All 12 writes were exact and the document closed.
+
+A separate offline comparison rotated the current speech configuration, CPU-only feature extraction and CPU-only text decoding on the same three buffered inputs. Each route had one initial and 12 measured blocks. All 117 outputs matched the reference words. CPU-only feature extraction saved paired medians of 6.980 and 7.051 ms on the short inputs. CPU-only decoding added 16.034 and 15.630 ms. Neither met the predeclared 35 ms improvement in both paired median and p95 required to justify another editor trial. No speech setting changed. This small screening run does not replace the 100-block editor results.
 
 ## Recording feedback at 60 Hz
 
@@ -370,7 +394,7 @@ The [new receipt](evidence/interface-review-bf63ff9e.json) covers 516 frames. Th
 
 ### Reading the inactive meeting list
 
-The final note title in [light mode](evidence/meeting-sidebar-before-light-bottom.png) originally had less contrast than its timestamp. The new colors retain native styling for an active selection. The figures use [measured solid text and background pixels](evidence/meeting-row-contrast-bf63ff9e.json) from identical inactive sidebar fixtures. The signed foreground appearance, real keyboard navigation and VoiceOver speech still require separate observation.
+The final note title in [light mode](evidence/meeting-sidebar-before-light-bottom.png) originally had less contrast than its timestamp. The new colors retain native styling for an active selection. The figures use [measured solid text and background pixels](evidence/meeting-row-contrast-bf63ff9e.json) from identical inactive sidebar fixtures. The [foreground review](#two-display-review) below measures the active selection separately. Full keyboard and spoken coverage remain open.
 
 | Sample | Light before → after | Dark before → after |
 | --- | ---: | ---: |
@@ -379,3 +403,30 @@ The final note title in [light mode](evidence/meeting-sidebar-before-light-botto
 | Last timestamp | 3.37 → 4.97 | 5.85 → 6.43 |
 
 The focus-safe native run had 85 passes across nine suites and zero failures or skips. All 73 observations of that test host found no activation or visible window. The six gallery evidence checks include a genuine end, a false end, a changed range, an incorrect middle position, a two-point scroll and empty accessibility evidence.
+
+## Two-display review
+
+The [display receipt](evidence/two-displays-1e789bfb.json) records the action rectangles, sampled text contrast, image hashes and nine relevant native checks. The two physical displays were an external 3,440 × 1,440 point screen at 1× and a built-in 1,512 × 982 point screen at 2×. Only the synthetic windows entered the capture filter. No microphone, real notes, general clipboard or account was used.
+
+### Compose layout
+
+The signed Debug app at `bf63ff9e` showed the same synthetic draft at widths of 520 and 720 points in light and dark mode, with standard settings and with the larger text, increased contrast, reduced motion, reduced transparency and differentiation overrides together. Each of eight sessions moved one verified panel between screens. ScreenCaptureKit reported the same window identity and the expected backing scale. All 16 observations had seven enabled, nonoverlapping actions within the panel. The first two shared a line and Discard came last. The relative action rectangles matched after every move. The draft enlarged and wrapped at 520 points. The button labels kept their fixed size and fit in both layouts. The lowest sampled contrast was 5.01 for an action, 6.99 for the introductory caption and 15.32 for the draft. Return produced a single inert result in each session. The trigger, data and focus limits are in the [keyboard review](#keyboard-only-review).
+
+### Active meeting selection
+
+In a native SwiftUI sidebar, three synthetic notes used the original private `MeetingNoteRow` declaration extracted directly from each revision. The test required an active key window, the list as first responder and the selected model ID matching the native row. It ran on both displays without changing the system accent. On build 713 source, the row used a secondary color for the small date and a separate gray icon over the active highlight. In `1e789bfb`, selected labels and symbols inherit the native primary foreground. Other timestamps use the same foreground as the title at a smaller size and weight. A recording keeps its distinct symbol and status text.
+
+| Active timestamp | Before, 1× | After, 1× | Before, 2× | After, 2× |
+| --- | ---: | ---: | ---: | ---: |
+| Light | 3.594 | 5.371 | 3.472 | 5.371 |
+| Dark | 4.130 | 6.332 | 3.901 | 6.207 |
+
+The four original and 16 revised observations include ordinary dates. The revised list also shows starting, recording and finalizing states with a synthetic microphone source, selected in light mode and unselected in dark mode. All measured titles and captions exceeded 4.5. The lowest unselected caption rose from 3.922 to 7.256. The earlier private trial changed the timestamp and icon separately. The final run uses the committed shared foreground. One attempted launch before the new library finished signing stopped in the loader and supplied no samples.
+
+Measurements use the image’s embedded display profile, converted to sRGB before comparing relative luminance. A preliminary bitmap reader treated calibrated components as though both displays had the same profile. The corrected reader uses Core Graphics to draw the original PNG in sRGB. For each inset it compares the most frequent color with the most contrasting color seen on at least four square points. The 1× starting icon had only three solid white pixels. Its repeated color was an antialiased edge, so its numerical edge result cannot characterize the whole symbol. The status text adjacent to it measured 5.371. No universal claim is made for other accents or panels.
+
+### Motion, transparency and scrolling
+
+The active window’s SwiftUI motion and transparency values agreed with the Mac’s current accessibility settings. To exercise both alternatives without changing those settings, the probe compiled the original `HUDChromeSurface` declaration and placed two copies over matching black and white backgrounds. The normal material changed with the background. With reduced transparency, the interior matched across both backgrounds in every one of the 16 observations. Direct light, dark and high-contrast style checks also selected full opacity. The native tests switched motion reduction on during typing, dismissal and an active status change, checked immediate completion and retained responsive meter updates without interpolation. These are app-level checks. No global setting was switched.
+
+The development-signed `1e789bfb` run passed all 138 selected methods across nine suites. The separate window monitor collected zero samples, so it supplies no evidence of activation during that run. The [isolated gallery](evidence/interface-review-1e789bfb.json) separately enforced its own offscreen checks. Its [full manifest](evidence/interface-review-1e789bfb-full.json) has 237 starts, 144 intermediate positions and 128 ends. Its [disabled manifest](evidence/interface-review-1e789bfb-disabled.json) adds nine starts. The two additional ends compared with the earlier 516 frames were the light and dark copy-only views with 19 points of scrolling. The 220-point recovery sidebar again reached 755 points and the wider list reached 580. All 96 local accessibility checks passed. VoiceOver and complete keyboard coverage remain separate.
