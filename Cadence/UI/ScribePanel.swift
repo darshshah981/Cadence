@@ -15,6 +15,7 @@ extension View {
 
 @MainActor
 final class ScribePanelViewModel: ObservableObject {
+    @Published var readingSize: ComposeReadingSize = .standard
     @Published private(set) var state = ScribeSessionState.idle
     @Published private(set) var failureMessage: String?
     @Published private(set) var literalTranscript: String?
@@ -189,6 +190,8 @@ final class ScribePanelViewModel: ObservableObject {
 
 struct ScribePanelView: View {
     @ObservedObject var model: ScribePanelViewModel
+    @Environment(\.dynamicTypeSize) private var textCategory
+    private var readingFont: Font { .system(size: model.readingSize.points(for: textCategory, minimum: 13)) }
     @Environment(\.cadenceAccessibility) private var accessibility
     @State private var showsDiscardConfirmation = false
 
@@ -492,7 +495,7 @@ struct ScribePanelView: View {
                         Text(result.text)
                     }
                 }
-                    .font(.body)
+                    .font(readingFont)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .topLeading)
@@ -520,7 +523,7 @@ struct ScribePanelView: View {
             }
             ScrollView {
                 Text(result.text)
-                    .font(.body)
+                    .font(readingFont)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .topLeading)

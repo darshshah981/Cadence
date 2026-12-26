@@ -4,6 +4,32 @@ import Testing
 @testable import Cadence
 
 struct CadenceControlSemanticsTests {
+    @Test
+    func composeReadingSizeRespectsLocalAndAccessibilityMinimums() throws {
+        let domain = "cadence-reading-test-\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: domain))
+        defer { defaults.removePersistentDomain(forName: domain) }
+        #expect(ComposeReadingSize.stored(in: defaults) == .standard)
+        let categories: [DynamicTypeSize] = [
+            .small, .medium, .large, .xLarge, .xxLarge, .xxxLarge,
+            .accessibility1, .accessibility2, .accessibility3, .accessibility4, .accessibility5
+        ]
+        for size in ComposeReadingSize.allCases {
+            size.save(in: defaults)
+            let reopened = try #require(UserDefaults(suiteName: domain))
+            #expect(ComposeReadingSize.stored(in: reopened) == size)
+            let points = categories.map { size.points(for: $0) }
+            #expect(points == points.sorted())
+            #expect(size.points(for: .accessibility2) == 20)
+            #expect(size.points(for: .accessibility5) == 30)
+        }
+        #expect(ComposeReadingSize.allCases.map { $0.points(for: .large) } == [12, 15, 18])
+        #expect(ComposeReadingSize.standard.points(for: .large, minimum: 13) == 13)
+        defaults.set("future-size", forKey: "Cadence.composeReadingSize")
+        #expect(ComposeReadingSize.stored(in: defaults) == .standard)
+        #expect(defaults.string(forKey: "Cadence.composeReadingSize") == "future-size")
+    }
+
     @MainActor @Test
     func captionsAndStatusTextRemainLegibleInBothAppearances() {
         let text = [FlowTheme.textPrimary, FlowTheme.textSecondary, FlowTheme.textTertiary,

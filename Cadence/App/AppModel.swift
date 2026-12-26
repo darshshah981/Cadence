@@ -223,6 +223,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var adaptiveScribeV2Availability: AdaptiveScribeAvailability = .setupRequired
     @Published private(set) var showsLegacyWritingProfileNotice = false
     @Published private(set) var requireComposeCursor = false
+    @Published private(set) var composeReadingSize: ComposeReadingSize = .standard
     @Published private(set) var scribeAppAdaptationEnabled = true
     @Published private(set) var scribeSelectedTextContextPreferences: ComposeSelectedTextContextPreferences
     @Published private(set) var scribeSessionMemoryPreferences: ComposeSessionMemoryPreferences
@@ -940,6 +941,7 @@ final class AppModel: ObservableObject {
         self.scribeContextService = scribeContextService
         let requireCursor = defaults.bool(forKey: PreferenceKey.requireComposeCursor)
         self.requireComposeCursor = requireCursor
+        self.composeReadingSize = .stored(in: defaults)
         scribeContextService.requiresOriginalCursor = requireCursor
         let scribePerformanceSamples = ScribePerformanceSampleBuffer()
         let scribePerformanceRecorder = ScribePerformanceRecorder(sink: scribePerformanceSamples)
@@ -4362,6 +4364,14 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setComposeReadingSize(_ value: ComposeReadingSize) {
+        guard composeReadingSize != value else { return }
+        composeReadingSize = value
+        value.save(in: defaults)
+        scribeNotchWindowController.viewModel.readingSize = value
+        scribePanelWindowController.viewModel.readingSize = value
+    }
+
     func setRequireComposeCursor(_ enabled: Bool) {
         scribeContextService.requiresOriginalCursor = enabled
         requireComposeCursor = enabled
@@ -5990,6 +6000,7 @@ final class AppModel: ObservableObject {
         }
 
         let viewModel = scribePanelWindowController.viewModel
+        viewModel.readingSize = composeReadingSize
         viewModel.onStop = { [weak self] in self?.stopScribeRecording() }
         viewModel.onCancel = { [weak self] in
             self?.cancelScribe(discardsReviewedDraft: true)
@@ -6058,6 +6069,7 @@ final class AppModel: ObservableObject {
         }
 
         let notchViewModel = scribeNotchWindowController.viewModel
+        notchViewModel.readingSize = composeReadingSize
         notchViewModel.onBeginEdit = { [weak self] id in
             self?.scribeCoordinator.authorizeDraftEdit(baseVersionID: id) == true
         }

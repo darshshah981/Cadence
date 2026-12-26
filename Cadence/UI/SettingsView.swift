@@ -550,6 +550,21 @@ struct SettingsView: View {
                 )
                 .help("Hold to speak. Double-press to keep listening without holding.")
                 insetDivider
+                CadenceDropdownRow(
+                    title: "Draft text size",
+                    detail: "Enlarge the text you review and edit in Compose.",
+                    selection: Binding(
+                        get: { appModel.composeReadingSize },
+                        set: { appModel.setComposeReadingSize($0) }
+                    ),
+                    accessibilityIdentifier: "scribe-draft-text-size"
+                ) {
+                    ForEach(ComposeReadingSize.allCases, id: \.self) { size in
+                        Text(size.title).tag(size)
+                    }
+                }
+                .padding(12)
+                insetDivider
                 SettingsToggleRow(
                     title: "Require original cursor",
                     description: "Compare the cursor position and selection length on this Mac. If they change or the app can’t report them, use Copy instead. This check reads no text.",

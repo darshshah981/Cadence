@@ -1,5 +1,50 @@
 import SwiftUI
 
+/// The Compose card has a fixed action strip and a scrolling reading area.
+/// A local preference can enlarge the draft even on macOS versions that
+/// leave the SwiftUI text category unchanged. Never undo a larger request.
+enum ComposeReadingSize: String, CaseIterable, Sendable {
+    case standard, larger, largest
+
+    var title: String {
+        switch self {
+        case .standard: "Standard"
+        case .larger: "Larger"
+        case .largest: "Largest"
+        }
+    }
+
+    static func stored(in defaults: UserDefaults) -> Self {
+        defaults.string(forKey: preferenceKey).flatMap(Self.init(rawValue:)) ?? .standard
+    }
+
+    func save(in defaults: UserDefaults) {
+        defaults.set(rawValue, forKey: Self.preferenceKey)
+    }
+
+    private static let preferenceKey = "Cadence.composeReadingSize"
+
+    func points(for category: DynamicTypeSize, minimum: CGFloat = 12) -> CGFloat {
+        let preference: CGFloat = switch self {
+        case .standard: 12
+        case .larger: 15
+        case .largest: 18
+        }
+        let requested: CGFloat = switch category {
+        case .xLarge: 13
+        case .xxLarge: 14
+        case .xxxLarge: 16
+        case .accessibility1: 18
+        case .accessibility2: 20
+        case .accessibility3: 23
+        case .accessibility4: 26
+        case .accessibility5: 30
+        default: 12
+        }
+        return max(minimum, preference, requested)
+    }
+}
+
 enum FlowTheme {
     static let background = Color(dynamicLight: 0xFAF9F5, dark: 0x1A1A18)
     static let elevated = Color(dynamicLight: 0xFFFFFF, dark: 0x24241F)

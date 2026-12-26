@@ -51,6 +51,7 @@ enum ScribeNotchMotion {
 
 @MainActor
 final class ScribeNotchViewModel: ObservableObject {
+    @Published var readingSize: ComposeReadingSize = .standard
     @Published private(set) var presentation = ScribeNotchPresentation(
         content: .hidden,
         pill: .hidden
@@ -761,6 +762,7 @@ struct ScribeChangePicker: View {
 }
 
 private struct ScribeInlineDraftEditor: View {
+    let readingPoints: CGFloat
     let version: ScribeDraftVersion
     let usesFacts: Bool
     let onSave: (String) -> Bool
@@ -769,8 +771,9 @@ private struct ScribeInlineDraftEditor: View {
     @State private var failed = false
     @FocusState private var focused: Bool
 
-    init(version: ScribeDraftVersion, proposedEdit: String?, usesFacts: Bool,
+    init(version: ScribeDraftVersion, proposedEdit: String?, usesFacts: Bool, readingPoints: CGFloat,
          onSave: @escaping (String) -> Bool, onCancel: @escaping () -> Void) {
+        self.readingPoints = readingPoints
         self.version = version
         self.usesFacts = usesFacts
         self.onSave = onSave
@@ -804,7 +807,7 @@ private struct ScribeInlineDraftEditor: View {
         let warning = validationMessage
         VStack(spacing: 6) {
             editor
-                .font(.system(size: 13))
+                .font(.system(size: max(13, readingPoints)))
                 .foregroundStyle(FlowTheme.textPrimary)
                 .scrollContentBackground(.hidden)
                 .autocorrectionDisabled()
@@ -840,6 +843,8 @@ private struct ScribeInlineDraftEditor: View {
 
 struct ScribeNotchView: View {
     @ObservedObject var model: ScribeNotchViewModel
+    @Environment(\.dynamicTypeSize) private var textCategory
+    private var readingPoints: CGFloat { model.readingSize.points(for: textCategory) }
     private enum MemoryAction: Hashable { case discard, save, keep, forget }
     @FocusState private var memoryAction: MemoryAction?
     @AccessibilityFocusState private var spokenMemoryAction: MemoryAction?
@@ -968,7 +973,7 @@ struct ScribeNotchView: View {
                     if let version = model.editableDraft, model.editingID == version.id {
                         ScribeInlineDraftEditor(
                             version: version, proposedEdit: model.proposedEdit,
-                            usesFacts: model.sessionFactsReviewSource != nil
+                            usesFacts: model.sessionFactsReviewSource != nil, readingPoints: readingPoints
                         ) { text in
                             model.saveEdit(text, id: version.id)
                         } onCancel: {
@@ -1304,7 +1309,7 @@ struct ScribeNotchView: View {
                         .opacity(model.resultOpacity)
                 }
             }
-            .font(.system(size: 12))
+            .font(.system(size: readingPoints))
             .lineSpacing(3)
             .textSelection(.enabled)
             .frame(maxWidth: .infinity, alignment: .topLeading)
