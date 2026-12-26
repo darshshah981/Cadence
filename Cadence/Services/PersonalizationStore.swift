@@ -38,6 +38,36 @@ final class PersonalizationStore {
         defaults.set(try JSONEncoder().encode(normalized), forKey: key)
     }
 
+    enum UpdateError: Error, Equatable { case unreadable, changed, writeFailed }
+
+    /// Loading for expansion is fail-closed. Saving must distinguish a truly
+    /// empty library from an unreadable or newer record before any mutation.
+    func save(_ next: PersonalizationLibrary, replacing expected: PersonalizationLibrary) throws {
+        let raw = defaults.object(forKey: key)
+        let current: PersonalizationLibrary
+        if let raw {
+            guard let bytes = raw as? Data,
+                  let decoded = try? JSONDecoder().decode(PersonalizationLibrary.self, from: bytes),
+                  decoded.schemaVersion == PersonalizationLibrary.currentSchemaVersion
+            else { throw UpdateError.unreadable }
+            current = decoded
+        } else {
+            current = .empty
+        }
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.sortedKeys]
+        guard try encoder.encode(expected) == encoder.encode(current),
+              next.schemaVersion == PersonalizationLibrary.currentSchemaVersion
+        else { throw UpdateError.changed }
+        let data = try encoder.encode(next)
+        // Recheck the actual stored representation after preparing the write.
+        let latest = defaults.object(forKey: key)
+        guard (raw == nil && latest == nil) || (raw is Data && (raw as? Data) == (latest as? Data))
+        else { throw UpdateError.changed }
+        defaults.set(data, forKey: key)
+        guard defaults.data(forKey: key) == data else { throw UpdateError.writeFailed }
+    }
+
     func areSpokenShortcutsEnabled() -> Bool {
         (defaults.object(forKey: Self.spokenShortcutsEnabledKey) as? Bool) ?? true
     }

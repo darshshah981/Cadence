@@ -350,6 +350,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var hudMotionTuning: HUDMotionTuning
     @Published private(set) var appearancePreference: AppearancePreference
     @Published private(set) var personalizationLibrary: PersonalizationLibrary
+    @Published private(set) var personalizationSaveWarning: String?
     @Published private(set) var spokenShortcutsEnabled: Bool
     @Published private(set) var onboardingProgress: OnboardingProgress
     @Published private(set) var hudVisibility: HUDVisibilityState
@@ -1422,17 +1423,15 @@ final class AppModel: ObservableObject {
         !onboardingProgress.isComplete && !onboardingProgress.wasSkipped
     }
 
-    func savePersonalShortcut(_ shortcut: PersonalShortcut) {
-        guard shortcut.isValid else {
-            lastError = "Shortcut name and replacement text are required."
-            return
+    @discardableResult
+    func savePersonalShortcut(_ shortcut: PersonalShortcut, replacing original: PersonalShortcut?) -> Bool {
+        guard let next = personalizationLibrary.editingShortcut(shortcut, replacing: original) else {
+            personalizationSaveWarning = shortcut.isValid
+                ? "This shortcut changed. Review the latest version before saving."
+                : "Shortcut name and replacement text are required."
+            return false
         }
-        if let index = personalizationLibrary.shortcuts.firstIndex(where: { $0.id == shortcut.id }) {
-            personalizationLibrary.shortcuts[index] = shortcut
-        } else {
-            personalizationLibrary.shortcuts.append(shortcut)
-        }
-        persistPersonalizationLibrary()
+        return persistPersonalizationLibrary(next)
     }
 
     func setSpokenShortcutsEnabled(_ enabled: Bool) {
@@ -1441,39 +1440,41 @@ final class AppModel: ObservableObject {
         personalizationStore.setSpokenShortcutsEnabled(enabled)
     }
 
-    func setPersonalShortcutEnabled(id: UUID, enabled: Bool) {
-        guard let index = personalizationLibrary.shortcuts.firstIndex(where: { $0.id == id }) else { return }
-        personalizationLibrary.shortcuts[index].isEnabled = enabled
-        persistPersonalizationLibrary()
+    @discardableResult
+    func deletePersonalShortcut(_ original: PersonalShortcut) -> Bool {
+        let matches = personalizationLibrary.shortcuts.indices.filter {
+            personalizationLibrary.shortcuts[$0].id == original.id
+        }
+        guard matches.count == 1, let index = matches.first,
+              personalizationLibrary.shortcuts[index].matchesEditSource(original) else {
+            personalizationSaveWarning = "This shortcut changed. Check the latest version before deleting it."
+            return false
+        }
+        var next = personalizationLibrary
+        next.shortcuts.remove(at: index)
+        return persistPersonalizationLibrary(next)
     }
 
-    func deletePersonalShortcut(id: UUID) {
-        personalizationLibrary.shortcuts.removeAll { $0.id == id }
-        persistPersonalizationLibrary()
-    }
-
-    func saveWritingStyleProfile(_ profile: WritingStyleProfile) {
-        guard !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            lastError = "Style profile name is required."
-            return
+    @discardableResult
+    func saveWritingStyleProfile(_ profile: WritingStyleProfile, replacing original: WritingStyleProfile?) -> Bool {
+        guard let next = personalizationLibrary.editingProfile(profile, replacing: original) else {
+            personalizationSaveWarning = "Check the profile name and make sure the saved version hasn’t changed."
+            return false
         }
-        if let index = personalizationLibrary.styleProfiles.firstIndex(where: { $0.id == profile.id }) {
-            personalizationLibrary.styleProfiles[index] = profile
-        } else {
-            personalizationLibrary.styleProfiles.append(profile)
-        }
-        persistPersonalizationLibrary()
+        return persistPersonalizationLibrary(next)
     }
 
     func setWritingStyleProfileEnabled(id: UUID, enabled: Bool) {
-        guard let index = personalizationLibrary.styleProfiles.firstIndex(where: { $0.id == id }) else { return }
-        personalizationLibrary.styleProfiles[index].isEnabled = enabled
-        persistPersonalizationLibrary()
+        var next = personalizationLibrary
+        guard let index = next.styleProfiles.firstIndex(where: { $0.id == id }) else { return }
+        next.styleProfiles[index].isEnabled = enabled
+        persistPersonalizationLibrary(next)
     }
 
     func deleteWritingStyleProfile(id: UUID) {
-        personalizationLibrary.styleProfiles.removeAll { $0.id == id }
-        persistPersonalizationLibrary()
+        var next = personalizationLibrary
+        next.styleProfiles.removeAll { $0.id == id }
+        persistPersonalizationLibrary(next)
     }
 
     var availableOnboardingSteps: [OnboardingStep] {
@@ -1545,13 +1546,21 @@ final class AppModel: ObservableObject {
         }
     }
 
-    private func persistPersonalizationLibrary() {
+    @discardableResult
+    private func persistPersonalizationLibrary(_ next: PersonalizationLibrary) -> Bool {
         do {
-            try personalizationStore.save(personalizationLibrary)
-            lastError = nil
+            try personalizationStore.save(next, replacing: personalizationLibrary)
+            personalizationLibrary = next
+            personalizationSaveWarning = nil
+            return true
+        } catch PersonalizationStore.UpdateError.changed {
+            personalizationSaveWarning = "Settings changed outside this window. Your saved shortcuts and profiles were left alone. Reopen Cadence to load the latest settings."
+        } catch PersonalizationStore.UpdateError.unreadable {
+            personalizationSaveWarning = "Cadence can’t read the saved shortcuts and profiles. The original data was left alone."
         } catch {
-            lastError = "Cadence could not save personalization on this Mac."
+            personalizationSaveWarning = "Cadence couldn’t confirm the save. Check your shortcuts and profiles before trying again."
         }
+        return false
     }
 
     var primaryTriggerMode: DictationTriggerMode {
@@ -4894,9 +4903,9 @@ final class AppModel: ObservableObject {
     }
 
     func removeLegacyWritingProfiles() {
-        personalizationLibrary.styleProfiles = []
-        persistPersonalizationLibrary()
-        dismissLegacyWritingProfileNotice()
+        var next = personalizationLibrary
+        next.styleProfiles = []
+        if persistPersonalizationLibrary(next) { dismissLegacyWritingProfileNotice() }
     }
 
     func clearScribeDiagnostics() {

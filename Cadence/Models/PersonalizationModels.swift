@@ -26,6 +26,26 @@ struct PersonalShortcut: Identifiable, Codable, Equatable, Sendable {
         self.scope = scope
     }
 
+    var applicationLabel: String {
+        switch scope {
+        case .global: return "All apps"
+        case .application(let bundle): return "Only in \(bundle)"
+        }
+    }
+
+    // Swift String equality treats canonically equivalent spellings as
+    // identical. A shortcut may deliberately expand to either byte sequence.
+    func matchesEditSource(_ other: Self) -> Bool {
+        guard id == other.id, isEnabled == other.isEnabled,
+              trigger.utf8.elementsEqual(other.trigger.utf8),
+              template.utf8.elementsEqual(other.template.utf8) else { return false }
+        switch (scope, other.scope) {
+        case (.global, .global): return true
+        case (.application(let a), .application(let b)): return a.utf8.elementsEqual(b.utf8)
+        default: return false
+        }
+    }
+
     var isValid: Bool {
         !trigger.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
             && !template.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -116,6 +136,41 @@ struct PersonalizationLibrary: Codable, Equatable, Sendable {
     let schemaVersion: Int
     var shortcuts: [PersonalShortcut]
     var styleProfiles: [WritingStyleProfile]
+
+    /// Editing wording or availability never changes the destination. An
+    /// old editor cannot recreate an entry that has since been removed.
+    func editingShortcut(_ draft: PersonalShortcut, replacing original: PersonalShortcut?) -> Self? {
+        guard draft.isValid else { return nil }
+        let indices = shortcuts.indices.filter { shortcuts[$0].id == draft.id }
+        var next = self
+        if let original {
+            guard indices.count == 1, let index = indices.first,
+                  shortcuts[index].matchesEditSource(original) else { return nil }
+            var edited = draft
+            edited.scope = original.scope
+            next.shortcuts[index] = edited
+        } else {
+            guard indices.isEmpty else { return nil }
+            next.shortcuts.append(draft)
+        }
+        return next
+    }
+
+    func editingProfile(_ draft: WritingStyleProfile, replacing original: WritingStyleProfile?) -> Self? {
+        guard !draft.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        var next = self
+        let indices = styleProfiles.indices.filter { styleProfiles[$0].id == draft.id }
+        if let original {
+            guard indices.count == 1, let index = indices.first, styleProfiles[index] == original else { return nil }
+            var edited = draft
+            edited.appBundleIdentifier = styleProfiles[index].appBundleIdentifier
+            next.styleProfiles[index] = edited
+        } else {
+            guard indices.isEmpty else { return nil }
+            next.styleProfiles.append(draft)
+        }
+        return next
+    }
 
     init(
         schemaVersion: Int = currentSchemaVersion,

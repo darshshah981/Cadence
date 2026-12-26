@@ -53,7 +53,10 @@ struct SettingsView: View {
             .frame(width: fixtureLayoutWidth, alignment: .topLeading)
             .animation(FlowMotion.enabled(FlowMotion.control, reduceMotion: reduceMotion), value: appModel.dictationQualityPreset)
             .sheet(item: $editingStyleProfile) { profile in
-                WritingStyleProfileEditor(profile: profile) { appModel.saveWritingStyleProfile($0) }
+                WritingStyleProfileEditor(profile: profile) { draft in
+                    let original = profile.name.isEmpty ? nil : profile
+                    return appModel.saveWritingStyleProfile(draft, replacing: original) ? nil : appModel.personalizationSaveWarning
+                }
             }
             .sheet(isPresented: $isApplicationPickerPresented) {
                 InstalledApplicationPickerSheet(
@@ -655,6 +658,12 @@ struct SettingsView: View {
 
     private var personalizationSection: some View {
         settingsSection(title: "Personalization") {
+            if let warning = appModel.personalizationSaveWarning {
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("personalization-save-warning")
+            }
             FlowSectionCard {
                 HStack(spacing: 12) {
                     Text("Spoken shortcuts")
@@ -676,15 +685,18 @@ struct SettingsView: View {
                     ForEach(appModel.personalizationLibrary.shortcuts) { shortcut in
                         insetDivider
                         PersonalShortcutRow(
-                            title: shortcut.trigger,
-                            detail: shortcut.template,
+                            shortcut: shortcut,
+                            onEnable: { enabled in
+                                var edited = shortcut
+                                edited.isEnabled = enabled
+                                appModel.savePersonalShortcut(edited, replacing: shortcut)
+                            },
                             isEditing: shortcutDraft?.id == shortcut.id,
                             onEdit: { shortcutDraft = shortcut },
                             onDelete: {
-                                if shortcutDraft?.id == shortcut.id {
+                                if appModel.deletePersonalShortcut(shortcut), shortcutDraft?.id == shortcut.id {
                                     shortcutDraft = nil
                                 }
-                                appModel.deletePersonalShortcut(id: shortcut.id)
                             }
                         )
                         if shortcutDraft?.id == shortcut.id, let shortcutDraft {
@@ -692,8 +704,9 @@ struct SettingsView: View {
                                 shortcut: shortcutDraft,
                                 onCancel: { self.shortcutDraft = nil },
                                 onSave: {
-                                    appModel.savePersonalShortcut($0)
-                                    self.shortcutDraft = nil
+                                    if appModel.savePersonalShortcut($0, replacing: shortcutDraft) {
+                                        self.shortcutDraft = nil
+                                    }
                                 }
                             )
                             .id(shortcutDraft.id)
@@ -721,13 +734,15 @@ struct SettingsView: View {
                 .padding(12)
                 .accessibilityIdentifier("settings-add-spoken-shortcut")
 
-                if let shortcutDraft, shortcutDraft.trigger.isEmpty {
+                if let shortcutDraft, shortcutDraft.trigger.isEmpty,
+                   !appModel.personalizationLibrary.shortcuts.contains(where: { $0.id == shortcutDraft.id }) {
                     InlinePersonalShortcutEditor(
                         shortcut: shortcutDraft,
                         onCancel: { self.shortcutDraft = nil },
                         onSave: {
-                            appModel.savePersonalShortcut($0)
-                            self.shortcutDraft = nil
+                            if appModel.savePersonalShortcut($0, replacing: nil) {
+                                self.shortcutDraft = nil
+                            }
                         }
                     )
                     .id(shortcutDraft.id)
@@ -2807,8 +2822,10 @@ final class ShortcutRecorderContainerView: NSView {
 }
 
 private struct PersonalShortcutRow: View {
-    let title: String
-    let detail: String
+    let shortcut: PersonalShortcut
+    let onEnable: (Bool) -> Void
+    private var title: String { shortcut.trigger }
+    private var detail: String { shortcut.template }
     let isEditing: Bool
     let onEdit: () -> Void
     let onDelete: () -> Void
@@ -2816,10 +2833,19 @@ private struct PersonalShortcutRow: View {
 
     var body: some View {
         HStack(alignment: .center, spacing: 12) {
+            CadenceToggle(title: "Enable \(title)", isOn: Binding(get: { shortcut.isEnabled }, set: onEnable))
+                .labelsHidden()
+                .controlSize(.small)
+                .disabled(isEditing)
+                .accessibilityLabel("Enable \(title), \(shortcut.applicationLabel)")
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
                     .foregroundStyle(FlowTheme.textPrimary)
+                Text(shortcut.isEnabled ? shortcut.applicationLabel : "Off · \(shortcut.applicationLabel)")
+                    .font(.caption)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
                 Text(detail)
                     .font(.system(size: 11))
                     .foregroundStyle(FlowTheme.textSecondary)
@@ -2928,6 +2954,9 @@ private struct InlinePersonalShortcutEditor: View {
                 .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(FlowTheme.textPrimary)
 
+            Text(draft.applicationLabel)
+                .font(.caption)
+                .foregroundStyle(FlowTheme.textSecondary)
             ShortcutEditorField(
                 label: "When I say",
                 placeholder: "For example, support reply",
@@ -2947,7 +2976,6 @@ private struct InlinePersonalShortcutEditor: View {
                     .controlSize(.small)
                     .keyboardShortcut(.cancelAction)
                 Button("Save") {
-                    draft.scope = .global
                     onSave(draft)
                 }
                 .buttonStyle(CadenceActionButtonStyle(role: .primary))
@@ -2984,6 +3012,7 @@ private struct ShortcutEditorField: View {
             TextField(placeholder, text: $text)
                 .textFieldStyle(.plain)
                 .cadenceSettingsFieldChrome()
+                .accessibilityLabel(label)
         }
     }
 }
@@ -2992,9 +3021,10 @@ private struct WritingStyleProfileEditor: View {
     @Environment(\.dismiss) private var dismiss
     @State private var draft: WritingStyleProfile
     private let isNew: Bool
-    let onSave: (WritingStyleProfile) -> Void
+    let onSave: (WritingStyleProfile) -> String?
+    @State private var warning: String?
 
-    init(profile: WritingStyleProfile, onSave: @escaping (WritingStyleProfile) -> Void) {
+    init(profile: WritingStyleProfile, onSave: @escaping (WritingStyleProfile) -> String?) {
         _draft = State(initialValue: profile)
         self.isNew = profile.name.isEmpty
         self.onSave = onSave
@@ -3004,7 +3034,13 @@ private struct WritingStyleProfileEditor: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(isNew ? "Add writing profile" : "Edit writing profile")
                 .font(.title2.weight(.semibold))
+            if let warning {
+                Label(warning, systemImage: "exclamationmark.triangle")
+                    .font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Form {
+                Text(draft.appBundleIdentifier.map { "Only in \($0)" } ?? "All apps")
                 TextField("Profile name", text: $draft.name)
                     .textFieldStyle(.plain)
                     .cadenceSettingsFieldChrome()
@@ -3030,9 +3066,8 @@ private struct WritingStyleProfileEditor: View {
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button("Save profile") {
-                    draft.appBundleIdentifier = nil
-                    onSave(draft)
-                    dismiss()
+                    warning = onSave(draft)
+                    if warning == nil { dismiss() }
                 }
                 .buttonStyle(CadenceActionButtonStyle(role: .primary))
                 .controlSize(.small)
