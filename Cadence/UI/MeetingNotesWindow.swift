@@ -576,14 +576,13 @@ private struct MeetingNoteRow: View {
     let captureSession: MeetingCaptureSessionSummary?
     let isSelected: Bool
 
-    // In an inactive sidebar the default title can be fainter than the
-    // timestamp. Preserve the system's foreground on a live selection.
+    // The highlight changes with the user's accent. Use its native primary
+    // foreground for the title, small caption and symbol together.
     private var nativeSelection: Bool { isSelected && controlState != .inactive }
 
-    private var detailColor: Color {
-        if isCaptureTarget { return rowTint }
-        if nativeSelection { return .secondary }
-        return isSelected ? FlowTheme.textPrimary : FlowTheme.textSecondary
+    private var symbolColor: Color {
+        if nativeSelection { return .primary }
+        return isCaptureTarget ? rowTint : FlowTheme.textTertiary
     }
 
     private var isCaptureTarget: Bool {
@@ -594,25 +593,20 @@ private struct MeetingNoteRow: View {
         HStack(spacing: 9) {
             Image(systemName: rowSymbolName)
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(isCaptureTarget ? rowTint : FlowTheme.textTertiary)
+                .foregroundStyle(symbolColor)
                 .frame(width: 16)
 
             VStack(alignment: .leading, spacing: 3) {
-                let title = Text(note.displayTitle)
+                Text(note.displayTitle)
                     .font(.system(size: 13, weight: .semibold))
                     .lineLimit(2)
                     .help(note.displayTitle)
-                if nativeSelection {
-                    title
-                } else {
-                    title.foregroundStyle(FlowTheme.textPrimary)
-                }
 
                 Text(rowDetail)
                     .font(.system(size: 11))
-                    .foregroundStyle(detailColor)
                     .lineLimit(1)
             }
+            .foregroundStyle(nativeSelection ? Color.primary : FlowTheme.textPrimary)
         }
         .padding(.vertical, 4)
         .contentShape(Rectangle())
