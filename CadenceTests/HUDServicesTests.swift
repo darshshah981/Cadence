@@ -230,6 +230,16 @@ struct HUDVisibilityServiceTests {
 }
 
 struct HUDVisualGeometryTests {
+    @Test
+    func onlyComposeStatesCreateTheAnimatedBorder() {
+        let visible: [HUDVisualState] = [.scribeRecording, .scribeTranscribing, .scribed]
+        let hidden: [HUDVisualState] = [.idle, .recording(triggerMode: .tapToStartStop, showsHint: false),
+            .preparingModel, .transcribing, .inserting, .copying, .copied, .unverified, .success,
+            .cancelled, .error(message: "Unavailable")]
+        #expect(visible.allSatisfy { $0.showsComposeOutline })
+        #expect(hidden.allSatisfy { !$0.showsComposeOutline })
+    }
+
     @Test @MainActor
     func errorStatusesStayReadableInsideTheFixedActivitySlot() {
         let messages = [

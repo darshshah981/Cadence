@@ -954,37 +954,43 @@ struct ScribeNotchView: View {
     private var surface: some View {
         ZStack {
             background
-            VStack(spacing: 0) {
-                if model.hasHardwareNotch {
-                    Color.clear
-                        .frame(height: ScribeNotchGeometry.hardwareNotchContentInset)
-                        .accessibilityHidden(true)
-                }
-                if let version = model.editableDraft, model.editingID == version.id {
-                    ScribeInlineDraftEditor(
-                        version: version, proposedEdit: model.proposedEdit,
-                        usesFacts: model.sessionFactsReviewSource != nil
-                    ) { text in
-                        model.saveEdit(text, id: version.id)
-                    } onCancel: {
-                        model.endEditing(version.id)
+            // A recording badge can keep this panel alive for hours. A
+            // transparent review still drives its spinner and exposes controls.
+            // Keep the collapsing background, retire the entire review subtree.
+            if model.isVisible {
+                VStack(spacing: 0) {
+                    if model.hasHardwareNotch {
+                        Color.clear
+                            .frame(height: ScribeNotchGeometry.hardwareNotchContentInset)
+                            .accessibilityHidden(true)
                     }
-                    .id(version.id)
-                } else if model.screenDraftPhase != .idle {
-                    screenDraftCanvas
-                } else if case .transcribing = model.presentation.content {
-                    transcribingCanvas
-                } else {
-                    header
-                    textViewport
-                    actions
+                    if let version = model.editableDraft, model.editingID == version.id {
+                        ScribeInlineDraftEditor(
+                            version: version, proposedEdit: model.proposedEdit,
+                            usesFacts: model.sessionFactsReviewSource != nil
+                        ) { text in
+                            model.saveEdit(text, id: version.id)
+                        } onCancel: {
+                            model.endEditing(version.id)
+                        }
+                        .id(version.id)
+                    } else if model.screenDraftPhase != .idle {
+                        screenDraftCanvas
+                    } else if case .transcribing = model.presentation.content {
+                        transcribingCanvas
+                    } else {
+                        header
+                        textViewport
+                        actions
+                    }
                 }
+                .opacity(model.contentOpacity)
             }
-            .opacity(model.contentOpacity)
         }
         .clipShape(surfaceShape)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("scribe-notch-surface")
+        .accessibilityHidden(!model.isVisible)
     }
 
     private var transcribingCanvas: some View {

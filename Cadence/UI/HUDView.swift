@@ -108,13 +108,59 @@ enum HUDRestingMicrophoneLayout {
     }
 }
 
+/// Keep the repeating animation inside the visible Compose border. Idle,
+/// expanded and ordinary dictation presentations never create its clock.
+private struct HUDComposeOutline: View {
+    let shape: HUDAdaptiveShape
+    let isSupplemental: Bool
+    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var rotation = 0.0
+
+    var body: some View {
+        shape
+            .stroke(
+                AngularGradient(
+                    colors: [
+                        Color(red: 0.35, green: 0.84, blue: 1),
+                        Color(red: 0.66, green: 0.47, blue: 1),
+                        Color(red: 1, green: 0.45, blue: 0.74),
+                        Color(red: 1, green: 0.68, blue: 0.40),
+                        Color(red: 0.35, green: 0.84, blue: 1)
+                    ],
+                    center: .center,
+                    startAngle: .degrees(rotation),
+                    endAngle: .degrees(rotation + 360)
+                ),
+                lineWidth: colorSchemeContrast == .increased ? 2.25 : 1.7
+            )
+            .padding(1)
+            .accessibilityHidden(true)
+            .onChange(of: !isSupplemental && !reduceMotion, initial: true) { _, animate in
+                withAnimation(nil) { rotation = 0 }
+                guard animate else { return }
+                withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) {
+                    rotation = 360
+                }
+            }
+    }
+}
+
+extension HUDVisualState {
+    var showsComposeOutline: Bool {
+        switch self {
+        case .scribeRecording, .scribeTranscribing, .scribed: true
+        default: false
+        }
+    }
+}
+
 struct HUDView: View {
     @ObservedObject var model: HUDViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.accessibilityReduceTransparency) private var reduceTransparency
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @State private var scribeHueRotation = 0.0
 
     var body: some View {
         ZStack(alignment: attachment.alignment) {
@@ -172,24 +218,9 @@ struct HUDView: View {
             captureEnded: model.captureEnded,
             model: model
         ))
-        .onAppear {
-            model.setReducedMotion(reduceMotion)
-            startScribeHueIfNeeded()
-        }
+        .onAppear { model.setReducedMotion(reduceMotion) }
         .onChange(of: reduceMotion) { _, reduced in
             model.setReducedMotion(reduced)
-            startScribeHueIfNeeded()
-        }
-        .onChange(of: model.presentation.visualState) { oldState, newState in
-            let wasScribe = isScribePresentation(oldState)
-            let isScribe = isScribePresentation(newState)
-            if !wasScribe, isScribe {
-                startScribeHueIfNeeded()
-            } else if wasScribe, !isScribe {
-                withAnimation(nil) {
-                    scribeHueRotation = 0
-                }
-            }
         }
     }
 
@@ -827,50 +858,10 @@ struct HUDView: View {
                 reduceTransparency: reduceTransparency,
                 increasedContrast: colorSchemeContrast == .increased
             )
-            if isScribePresentation {
-                adaptiveClipShape
-                    .stroke(
-                        AngularGradient(
-                            colors: [
-                                Color(red: 0.35, green: 0.84, blue: 1),
-                                Color(red: 0.66, green: 0.47, blue: 1),
-                                Color(red: 1, green: 0.45, blue: 0.74),
-                                Color(red: 1, green: 0.68, blue: 0.40),
-                                Color(red: 0.35, green: 0.84, blue: 1)
-                            ],
-                            center: .center,
-                            startAngle: .degrees(scribeHueRotation),
-                            endAngle: .degrees(scribeHueRotation + 360)
-                        ),
-                        lineWidth: colorSchemeContrast == .increased ? 2.25 : 1.7
-                    )
-                    .padding(1)
-                    .accessibilityHidden(true)
+            if model.presentation.visualState.showsComposeOutline {
+                HUDComposeOutline(shape: adaptiveClipShape,
+                                  isSupplemental: model.state.recordingIndicator?.barTitle != nil)
             }
-        }
-    }
-
-    private var isScribePresentation: Bool {
-        isScribePresentation(model.presentation.visualState)
-    }
-
-    private func isScribePresentation(_ state: HUDVisualState) -> Bool {
-        switch state {
-        case .scribeRecording, .scribeTranscribing, .scribed:
-            return true
-        default:
-            return false
-        }
-    }
-
-    private func startScribeHueIfNeeded() {
-        guard !reduceMotion else {
-            scribeHueRotation = 0
-            return
-        }
-        scribeHueRotation = 0
-        withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) {
-            scribeHueRotation = 360
         }
     }
 

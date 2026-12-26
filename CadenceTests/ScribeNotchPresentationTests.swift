@@ -952,6 +952,26 @@ struct ScribeHUDProjectionTests {
 @MainActor
 struct ScribeNotchViewModelTests {
     @Test
+    func recordingBadgesAndDismissalKeepTheReviewSurfaceUnmounted() {
+        let model = ScribeNotchViewModel()
+        for reduced in [false, true] {
+            model.setReducedMotion(reduced)
+            model.recordingIndicator = .meeting(.microphone)
+            #expect(!model.isVisible)
+            #expect(!model.allowsInteraction)
+            model.apply(.init(content: .transcribing, pill: .transcribing))
+            #expect(model.isVisible)
+            model.apply(.init(content: .hidden, pill: .listening))
+            #expect(!model.isVisible)
+            #expect(!model.allowsInteraction)
+            #expect(model.recordingIndicator == .meeting(.microphone))
+            model.recordingIndicator = nil
+            #expect(!model.isVisible)
+            model.resetImmediately()
+        }
+    }
+
+    @Test
     func retryAvailabilityEditsOnlyTheOpenReviewAndCannotReopenIt() {
         let failed = ScribeSessionState.failed(requestID: UUID(), error: .unavailable)
         let panel = ScribePanelViewModel()
