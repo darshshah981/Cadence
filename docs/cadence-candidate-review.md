@@ -4,6 +4,8 @@
 
 **Release decision — withhold this candidate.** The technical review is a no-go. No owner approval, installation, distribution or provider certification follows from this review. Opening upgraded data with the older app can erase recovery information. Keep the matching build and data together. See the [rehearsal and safety procedure](cadence-session-ownership.md#migration-and-rollback).
 
+**Later finding.** The archive and export for `1847a498` contained two legacy diagnostic arguments. One could start the system-audio check from the main app and write its result to a caller-provided path. The other logged a launch token. Both failed the expanded identity check in `ff19651a`. The image was withheld before submission to Apple. Preserve the original observations below as a historical record. The [integrated review](cadence-integrated-review.md) covers the replacement source separately.
+
 ## What was frozen
 
 The [local evidence record](evidence/1847a498-local.json) belongs only to `1847a498533404d8c30b7ec7351e7c7ca8f49409` before notarization. The private image was signed with Developer ID. It contains arm64 and x86_64 slices and declares macOS 14.0 as its minimum. Inspection used arm64 macOS 26.6.2 (25G83) and Xcode 27.3 (27C47). Neither an Intel launch nor a macOS 14 launch was observed. The installed 1.0 (1) app still identifies itself as `aed7e29a`.
@@ -66,3 +68,9 @@ These are the next observations needed to make a decision. They are not measured
 | 149 | Compare authorized alternatives on equivalent inputs and scoring. A missing alternative stays unscored. Separate simulations and live results. |
 
 The [169-item ledger](cadence-169-ledger.md) supplies the outstanding action for every other unmet requirement. The [62-item report](cadence-62-verification.md) tracks the original verification group independently.
+
+## Withheld replacement at bbbb498c
+
+The replacement is a private signed disk image from `bbbb498c5617fdba0184bf8b8c9bab1448a416cc`. Its pre-notarization SHA-256 is `8447a2e02e0225c1d9388e94709e41dc4211df1885fb531eea819661ebaa407d`. The archive and export passed the stricter diagnostic checks on arm64 and x86_64. The read-only mount matched the export, the image was detached, and the disk image digest was unchanged. The [integrated review](cadence-integrated-review.md#verification-at-the-integrated-revision) records the separate Debug results.
+
+There was no stapled ticket. Gatekeeper rejected both the disk image and its mounted app. The collector refused the pending image and created no release manifest. This candidate has no distribution approval.

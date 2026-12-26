@@ -941,3 +941,9 @@ The [scored study](../tools/StableEditorProbe/README.md#first-scored-run) observ
 **134.** The network and retention probe had no attributable system crash report. Ordinary logs could not answer that part of the privacy check.
 
 The [opt-in probe](../tools/PrivacyBoundaryProbe/README.md#optional-local-crash-report) aborted only its private helper with synthetic values live. The OS report matched both loaded binaries and passed the marker scans. The normal path also passed. The new full native run at `d99849ec` recorded 1,749 passes, two explicit opt-in skips and zero failures. A follow-up scan covered 3,522 compressed evidence entries.
+
+## Review 145
+
+**035, 038, 042, 043, 088, 148, 160, 163.** The integrated review found a live transcript that stalled after ten seconds, stale write and provider paths, a hidden spinner and two older diagnostic arguments in Release. Both the archive and export at `1847a498` failed the expanded identity check.
+
+The [source and ownership review](cadence-integrated-review.md) covers all 294 changed paths through `bbbb498c`. The [signed and native results](evidence/integrated-bbbb498c.json) show 1,765 native passes, two opt-ins exercised separately, and three affected interface checks. The [private replacement](cadence-candidate-review.md#withheld-replacement-at-bbbb498c) has no Apple ticket. Its unsigned service claims and release gates remain open. The outstanding recording measurement is tracked separately.

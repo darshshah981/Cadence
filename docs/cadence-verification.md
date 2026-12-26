@@ -872,3 +872,14 @@ The follow-up privacy scan `verify62_privacyFinal5` added 12 result bundles and 
 The OS produced a 12,170-byte report with ten loaded images. The process ID, name, signal, probe image and exact Cadence library matched. The raw and decoded report and six private files including 304 scoped log entries contained no protected marker, identifier prefix or project key prefix. The report's SHA-256 was `f94f273b47c972f31e0e629ce3c0336118a7e81858ddabb763f7b0c4032aa86d`. The regular privacy scanner independently accepted those bytes. The original remains local. Three reader-control tests rejected missing, mismatched and encoded evidence. A normal rerun also passed with 318 scoped log entries.
 
 This is evidence for one synthetic crash location, the declared transports and inspected stores. It cannot rule out every possible crash location, arbitrary encodings or server-side retention. The installed app was never terminated.
+
+## Integrated change and ownership review
+
+<a name="item-035"></a>
+<a name="item-038"></a>
+<a name="item-042"></a>
+**035, 038 and 042 · Reviewed at `bbbb498c`.** The [feature and ownership review](cadence-integrated-review.md) records migrations, defaults, cancellation, access, delivery, startup and packaging across 19 feature groups. The complete combined patch matched all 294 [individual file digests and line counts](evidence/integrated-bbbb498c.csv) from `1a60cbe4`. Each Cadence-controlled recording, provider attempt, editor reservation, pasteboard publication and History commit has an identified authority and retirement path. The review states where an OS action can occur after the final check. In particular Cadence cannot undo a posted editor event or atomically clear and rewrite the general clipboard.
+
+The [test record](evidence/integrated-bbbb498c.json) includes 40 named regressions checked against `verify62_fullNativeFinal7`. The result bundle recorded **1,765 passed, two skipped and zero failed**. Both opt-ins were exercised separately on the same source. `verify62_signedInsertionBBBB` passed 18 synthetic editor scenarios. `verify62_signedCorrectionBBBB` passed both an initial save and a fresh-process reopen. `verify62_signedFocusedUI1` passed three affected signed interface cases. The prior failing assertion compile, old diagnostic switches, invalid older release and excluded incomplete bundle remain documented.
+
+**043, 088 and 148 · Follow-up.** The first ten-minute run saved all audio but stopped updating its live prefix at ten seconds. Buffering by audio duration restored updates through 595 seconds just before Stop. A hidden spinner continued to consume CPU. The subsequent fix removes the hidden review controls and keeps the recording badge available. The sustained rerun and its resource report are separate checks.

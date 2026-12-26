@@ -1,0 +1,102 @@
+{
+  "baseCommit": "1a60cbe43180fe105c84e932e1d430a5fb27d4d3",
+  "diff": {
+    "deletions": 4958,
+    "features": 19,
+    "insertions": 41134,
+    "paths": 294,
+    "sha256OfFileInventory": "de16917814ebb00aaaa54e8f39f4a96cfaf42d46940bbb2cdf6cf7bebb0e5b5d"
+  },
+  "evidenceScreening": {
+    "historicalBundlesUnexportable": 1,
+    "membersInspected": 4584,
+    "newResultBundles": 7
+  },
+  "focusedBeforeCommit": {
+    "failed": 0,
+    "firstCompile": "FAIL",
+    "isolatedPackagingTests": 8,
+    "launchWrapperTests": 3,
+    "passed": 278,
+    "priorReleaseCopiesRefused": 2,
+    "reason": "Swift Testing expansion of a key-path assertion",
+    "skipped": 0
+  },
+  "formatVersion": 1,
+  "isolatedSignedChecks": {
+    "confirmedCorrection": {
+      "distinctProcesses": 2,
+      "reopen": 1,
+      "save": 1
+    },
+    "editorSyntheticHost": {
+      "failed": 0,
+      "passed": 18
+    },
+    "invalidLaunchesRefused": 3
+  },
+  "nativeArm64Debug": {
+    "failed": 0,
+    "optInSkips": [
+      "productionInsertionAgainstControlledSyntheticHost",
+      "signedApplicationReopensOnlyTheConfirmedCorrection"
+    ],
+    "passed": 1765,
+    "selectedRegressionsPresentOnce": [
+      "absoluteDeadlineCancelsARequestThatNeverCompletes",
+      "alreadyFocusedEditorSkipsActivationDelayAndRevalidatesBeforePosting",
+      "applicationNameUsesOneFinitePassOnlyWhenItOverflows",
+      "boundedLiveBacklogWarnsOnceWithoutTruncatingTheFile",
+      "cancellingPracticeReleasesTheCallerBeforeAnUncooperativeProvider",
+      "cancellingRefinementRecordingPreservesReviewAndReleasesVoiceLease",
+      "clearingTheBoardCannotPublishARetiredSource",
+      "competingWritersKeepExternalBytesAndDelayedReadbackCanBeRetried",
+      "defaultsNotificationInvalidationCancelsActiveCoordinatorAndStopsProvider",
+      "deniedMeetingSavePreservesNewerEditsAndInterruptedExportNeverOverwrites",
+      "diagnosticCancellationDrainsExactlyOnceAndSuppressesSuccess",
+      "diagnosticCannotStopAnUnownedStreamOrReportDriverErrors",
+      "diagnosticLaunchAcceptsOnlyOneStandaloneFlag",
+      "diagnosticStopsOnPlaybackFailureAndRequiresPositiveFrames",
+      "explicitCancellationCompletesWithoutWaitingForTheDeadline",
+      "factExpiryCancelsPendingGenerationBeforeProviderReturns",
+      "focusRaceDuringAtomicCaptureReleasesLeaseBeforeEngineOrAudio",
+      "grantRevocationInvalidatesPendingWritesRetrievalsAndIssuedReadLeases",
+      "invalidArchivesNeverLoseUnknownDataAndSavePanelsRejectEveryStaleSelection",
+      "lateProtocolCompletionAfterDeadlineIsSuppressed",
+      "lateRefinementCannotOverwriteNewerAcceptedVersion",
+      "meetingClockPublishesOnlyDisplayedSecondChangesAndResetsForTheNextTake",
+      "mixedSizeCallbacksPreserveWrittenFramesAndFlushTheLiveTail",
+      "newPracticeOwnsTheScreenEvenWhenAnEarlierProviderFinishesLast",
+      "onlyComposeStatesCreateTheAnimatedBorder",
+      "outdatedHistorySearchCannotPublishAfterAWriteOrAFilterChange",
+      "practiceRechecksTheSelectedProviderAfterALateReply",
+      "practiceRejectsMissingAttemptBindingAndAppliesTheGenerationDeadline",
+      "productionConfigurationIsEphemeralAndHasNoPersistenceSinks",
+      "recordingBadgesAndDismissalKeepTheReviewSurfaceUnmounted",
+      "refinementRespectsExistingVoiceLeaseWithoutLosingReview",
+      "rejectedCleanupLedgerBlocksOverwriteAndPreservesBytes",
+      "resultLeasesExpireAndCorrectionsInvalidateAlreadyReturnedFacts",
+      "returnRevalidatesBeforeTheFirstEventAndNeverReplaysAnUncertainCommand",
+      "sameRevisionReplacementRetiresLeasedFactsSaveAndForget",
+      "slowModelWarmupPreservesLiveSpeechAndAllSavedAudio",
+      "staleAndWrongBaseCompletionsCannotOverwriteAcceptedDraft",
+      "staleCursorReplyCannotReleaseTheNextBatch",
+      "unavailableMeetingStorageDoesNotBlockDictationOrLetAnyOwnerStealAnotherLease",
+      "unpolishedInsertionNeverOverwritesTheRetainedPolishedDraft"
+    ],
+    "skipped": 2
+  },
+  "releaseDecision": "WITHHOLD",
+  "scope": "Local development checks. Additional runs are separate observations and must not be added to the native count.",
+  "signedInterface": {
+    "failed": 0,
+    "names": [
+      "testNotchRetainsActionableFailureBeyondOldDismissDeadline",
+      "testNotchCurrentResultExposesActions",
+      "testHistoryDistinguishesDeliveryEvidenceAndLimitsRecovery"
+    ],
+    "passed": 3,
+    "skipped": 0
+  },
+  "sourceCommit": "bbbb498c5617fdba0184bf8b8c9bab1448a416cc"
+}
