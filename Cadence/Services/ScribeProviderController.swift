@@ -283,7 +283,7 @@ final class ScribeProviderController {
     }
 
     private func configurationIsSupported(_ configuration: ScribeProviderConfiguration) -> Bool {
-        guard configuration.disclosureVersion == ScribeProviderDisclosure.currentVersion else {
+        guard configuration.disclosureVersion == ScribeProviderDisclosure.version(for: configuration.kind) else {
             return false
         }
         switch configuration.kind {

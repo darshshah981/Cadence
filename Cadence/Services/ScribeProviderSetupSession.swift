@@ -132,7 +132,7 @@ final class ScribeProviderSetupSession {
     func authorizeDisclosure(_ receipt: ScribeProviderConsentReceipt) async -> Bool {
         let revision = attemptRevision
         guard providerKind == receipt.providerKind,
-              receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
+              receipt.disclosureRevision == ScribeProviderDisclosure.version(for: receipt.providerKind),
               await consentAuthority.verify(receipt), revision == attemptRevision,
               !Task.isCancelled else { return false }
         disclosureAuthorization = receipt
@@ -147,7 +147,7 @@ final class ScribeProviderSetupSession {
               let disclosureAuthorization,
               disclosureAuthorization.providerKind == providerKind,
               disclosureAuthorization.recipientOrigin == origin,
-              disclosureAuthorization.disclosureRevision == ScribeProviderDisclosure.currentVersion else {
+              disclosureAuthorization.disclosureRevision == ScribeProviderDisclosure.version(for: providerKind) else {
             return nil
         }
         let revision = attemptRevision

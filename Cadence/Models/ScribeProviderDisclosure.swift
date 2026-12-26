@@ -1,17 +1,28 @@
 import Foundation
 
 enum ScribeProviderDisclosure {
-    /// Version 2 removes the retired selection/intent contract. Stored
-    /// receipts at an older version deliberately fail closed and require the
-    /// person configuring the provider to review this narrower contract.
-    static let currentVersion = 2
+    /// Version 2 removed the selection/intent contract. Version 3 clarifies
+    /// provider-specific retention and downstream API terms. Only affected
+    /// connections require review, including after a process restart.
+    static func version(for kind: ScribeProviderKind) -> Int {
+        switch kind {
+        case .deepSeek, .openRouter: return 3
+        case .openAIDirect, .advanced, .legacyLocal: return 2
+        }
+    }
+
     static let deepSeekTitle = "Use DeepSeek for Compose"
     static let deepSeekPrivacyPolicyURL = URL(
         string: "https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html"
     )!
-    static let deepSeekPolicyReviewedOn = "2026-07-10"
-    static let openAIPolicyReviewedOn = "2026-07-11"
-    static let openRouterPolicyReviewedOn = "2026-07-11"
+    static let deepSeekPlatformTermsURL = URL(
+        string: "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html"
+    )!
+    static let openAIDataControlsURL = URL(string: "https://developers.openai.com/api/docs/guides/your-data")!
+    static let openRouterRetentionURL = URL(string: "https://openrouter.ai/docs/guides/features/zdr")!
+    static let deepSeekPolicyReviewedOn = "2026-12-26"
+    static let openAIPolicyReviewedOn = "2026-12-26"
+    static let openRouterPolicyReviewedOn = "2026-12-26"
 
     static let openAIDirect = """
     Cadence transcribes your voice on this Mac. When you use Compose, Cadence sends only Processed dictation, the compiled preset, optional normalized Custom guidance, and literal metadata directly to OpenAI at https://api.openai.com using one exact model. Literal metadata means the exact protected terms and positions Cadence needs the provider to preserve.
@@ -26,7 +37,7 @@ enum ScribeProviderDisclosure {
 
     Cadence does not send app identity, selected text, clipboard contents, window titles, screen content, files, prior turns, ambient context, audio, transcript history, meetings, or your Cadence analytics ID.
 
-    Every request requires Zero Data Retention routing and sets data collection to deny for request content. OpenRouter may still retain limited router metadata under its policy. OpenRouter and the selected model provider control processing; review their current policies before continuing.
+    Cadence requests Zero Data Retention routing and sets data collection to deny. OpenRouter may still retain limited router metadata. Your account can allow Safety Retention or prompt logging. OpenRouter and downstream providers may keep content for safety review or legal requirements. Check your account settings and the selected provider’s policy before continuing.
     """
 
     static let deepSeek = """
@@ -34,9 +45,9 @@ enum ScribeProviderDisclosure {
 
     Cadence does not send app identity, selected text, clipboard contents, window titles, screen content, files, prior turns, ambient context, audio, transcript history, meetings, or your Cadence analytics ID.
 
-    DeepSeek—not Cadence—controls how it processes and retains requests. DeepSeek's published policy says it may collect inputs, use personal data to improve or train its technology, retain inputs for as long as an account is active in some circumstances, and process/store personal data in the People's Republic of China. DeepSeek also publishes privacy rights including training opt-out and deletion requests. Removing DeepSeek from Cadence does not delete data already sent.
+    DeepSeek controls how it processes and retains requests. Its general privacy policy describes possible training use, processing in China, and opt-out and deletion rights. The Open Platform Terms distinguish personal data you provide directly from data collected through downstream apps. The general policy excludes those downstream processing rules. Cadence cannot guarantee API retention periods, training opt-out or deletion. Removing DeepSeek from Cadence does not delete data already sent.
 
-    Only send content you are allowed to share. Review the DeepSeek Privacy Policy.
+    Only send content you are allowed to share. Review both documents before continuing.
     """
 
     static func advanced(origin: String) -> String {

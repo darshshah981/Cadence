@@ -339,7 +339,7 @@ struct ScribeProviderControllerV2Tests {
             routingPolicy: .directSingleModel,
             retentionPolicy: .requestStorageDisabled,
             dataPolicy: .providerPolicyApplies,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .openAIDirect),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let configuration = try U5Fixtures.configuration(
@@ -631,7 +631,7 @@ struct ScribeProviderControllerV2Tests {
             requestURL: URL(string: "local://this-mac")!,
             selectedModelID: "local",
             catalogID: nil,
-            disclosureVersion: ScribeProviderDisclosure.currentVersion,
+            disclosureVersion: ScribeProviderDisclosure.version(for: .legacyLocal),
             acceptedAt: Date(timeIntervalSince1970: 10),
             lastValidatedAt: Date(timeIntervalSince1970: 20),
             credentialReference: .init(rawValue: "local-placeholder"),
@@ -680,7 +680,7 @@ struct ScribeProviderControllerV2Tests {
             routingPolicy: routing,
             retentionPolicy: retention,
             dataPolicy: data,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: kind),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
     }

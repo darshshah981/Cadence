@@ -6209,7 +6209,7 @@ struct ScribeCoordinatorTests {
             routingPolicy: .directSingleModel,
             retentionPolicy: .requestStorageDisabled,
             dataPolicy: .providerPolicyApplies,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .openAIDirect),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let reference = ScribeStoredCredentialReference(
@@ -6787,7 +6787,7 @@ struct ScribeCoordinatorTests {
             provider: replacementProvider,
             destination: .advanced(
                 origin: "https://replacement.example",
-                disclosureVersion: ScribeProviderDisclosure.currentVersion
+                disclosureVersion: ScribeProviderDisclosure.version(for: .advanced)
             )
         )
         try await fixture.coordinator.beginDirectDictation()

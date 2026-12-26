@@ -10,7 +10,7 @@ actor ScribeProviderConsentAuthority {
         routingPolicy: ScribeProviderRoutingPolicy,
         retentionPolicy: ScribeProviderRetentionPolicy,
         dataPolicy: ScribeProviderDataPolicy,
-        disclosureRevision: Int = ScribeProviderDisclosure.currentVersion,
+        disclosureRevision: Int? = nil,
         acceptedAt: Date = Date()
     ) -> ScribeProviderConsentReceipt {
         let receipt = ScribeProviderConsentIssuer.issue(
@@ -19,7 +19,7 @@ actor ScribeProviderConsentAuthority {
             routingPolicy: routingPolicy,
             retentionPolicy: retentionPolicy,
             dataPolicy: dataPolicy,
-            disclosureRevision: disclosureRevision,
+            disclosureRevision: disclosureRevision ?? ScribeProviderDisclosure.version(for: providerKind),
             acceptedAt: acceptedAt
         )
         ephemeral[receipt.id] = receipt

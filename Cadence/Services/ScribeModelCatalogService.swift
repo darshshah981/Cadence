@@ -88,7 +88,7 @@ actor ScribeModelCatalogService {
         self.consentVerifier = consentVerifier
         self.bundledCatalog = bundledCatalog
         for selection in priorValidatedSelections where
-            selection.disclosureRevision == ScribeProviderDisclosure.currentVersion
+            selection.disclosureRevision == ScribeProviderDisclosure.version(for: selection.providerKind)
                 && selection.lastValidatedAt.timeIntervalSince1970.isFinite
                 && selection.lastValidatedAt.timeIntervalSince1970 > 0
                 && Self.isExactModelIdentifier(selection.selectedModelID) {
@@ -432,7 +432,7 @@ actor ScribeModelCatalogService {
               await consentVerifier(receipt),
               receipt.id != UUID(uuidString: "00000000-0000-0000-0000-000000000000")!,
               receipt.providerKind == provider,
-              receipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
+              receipt.disclosureRevision == ScribeProviderDisclosure.version(for: provider),
               receipt.acceptedAt.timeIntervalSince1970.isFinite,
               receipt.acceptedAt.timeIntervalSince1970 > 0 else { return false }
         switch provider {

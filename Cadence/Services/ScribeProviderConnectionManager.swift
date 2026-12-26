@@ -105,7 +105,7 @@ struct ScribeProviderConnectionCandidate: Equatable, Sendable {
     var hasValidMaterialConsent: Bool {
         guard consentReceipt.providerKind == kind,
               consentReceipt.recipientOrigin == normalizedOrigin,
-              consentReceipt.disclosureRevision == ScribeProviderDisclosure.currentVersion else {
+              consentReceipt.disclosureRevision == ScribeProviderDisclosure.version(for: kind) else {
             return false
         }
         switch kind {

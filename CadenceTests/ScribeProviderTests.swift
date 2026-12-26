@@ -30,7 +30,7 @@ struct ScribeProviderTests {
     func allFourCloudDestinationsSerializeOnlyTheAuthorizedInputAndRejectLocalFacts() async throws {
         let endpoint = try AdvancedScribeEndpoint("https://provider.example/openai/v1")
         let advanced = ScribeEgressDestination.advanced(
-            origin: endpoint.normalizedOrigin, disclosureVersion: ScribeProviderDisclosure.currentVersion
+            origin: endpoint.normalizedOrigin, disclosureVersion: ScribeProviderDisclosure.version(for: .advanced)
         )
         let request = ScribeRequest.directDictation(
             processedDictation: "Tell Priya the cobalt budget is $75 and only a draft.",
@@ -194,7 +194,7 @@ struct ScribeProviderTests {
             localRequest,
             destination: .advanced(
                 origin: endpoint.normalizedOrigin,
-                disclosureVersion: ScribeProviderDisclosure.currentVersion
+                disclosureVersion: ScribeProviderDisclosure.version(for: .advanced)
             )
         ))
         let request = try #require(await transport.requests.first)
@@ -274,7 +274,7 @@ struct ScribeProviderTests {
                 ScribeRequest(intent: .compose, spokenTranscript: "Request"),
                 destination: .advanced(
                     origin: endpoint.normalizedOrigin,
-                    disclosureVersion: ScribeProviderDisclosure.currentVersion
+                    disclosureVersion: ScribeProviderDisclosure.version(for: .advanced)
                 )
             ))
             Issue.record("Expected provider failure")
@@ -389,7 +389,7 @@ struct ScribeProviderTests {
         do {
             let destination = ScribeEgressDestination.advanced(
                 origin: "https://provider.example",
-                disclosureVersion: ScribeProviderDisclosure.currentVersion
+                disclosureVersion: ScribeProviderDisclosure.version(for: .advanced)
             )
             _ = try await provider.generate(try Self.providerRequest(
                 ScribeRequest(intent: .compose, spokenTranscript: "Request"),

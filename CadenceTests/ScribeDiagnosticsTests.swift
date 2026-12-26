@@ -32,6 +32,10 @@ struct ScribeDiagnosticsTests {
         #expect(ScribeProviderDisclosure.openRouter.contains("Zero Data Retention"))
         #expect(ScribeProviderDisclosure.openRouter.contains("data collection to deny"))
         #expect(ScribeProviderDisclosure.openRouter.contains("retain limited router metadata"))
+        #expect(ScribeProviderDisclosure.openRouter.contains("Safety Retention"))
+        #expect(ScribeProviderDisclosure.openRouter.contains("prompt logging"))
+        #expect(ScribeProviderDisclosure.deepSeek.contains("downstream apps"))
+        #expect(ScribeProviderDisclosure.deepSeek.contains("cannot guarantee API retention"))
         for disclosure in [
             ScribeProviderDisclosure.openAIDirect,
             ScribeProviderDisclosure.openRouter,

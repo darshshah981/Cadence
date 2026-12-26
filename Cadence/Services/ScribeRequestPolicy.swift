@@ -653,7 +653,7 @@ enum ScribeRequestPolicy {
         _ request: ScribeRequest,
         destination: ScribeEgressDestination
     ) throws {
-        guard destination.disclosureVersion == ScribeProviderDisclosure.currentVersion,
+        guard destination.disclosureVersion == ScribeProviderDisclosure.version(for: destination.providerKind),
               !destination.recipientOrigin.isEmpty else {
             throw ScribeProviderError.invalidResult
         }

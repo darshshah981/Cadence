@@ -413,7 +413,7 @@ capture, cross-session memory, or new provider input category.
 
 Opening setup, choosing a provider and reviewing its data use make no provider requests. Cadence creates a setup-only consent receipt after you accept the disclosure. Changing the recipient, switching providers or dismissing setup clears it.
 
-For OpenAI Direct and OpenRouter, **Search models** uses the key you entered to fetch the provider’s catalog. Cadence filters it on this Mac. OpenRouter also checks which routes qualify for zero data retention. Connecting checks the selected model again, so discovery can precede the compatibility check. DeepSeek and Advanced skip catalog discovery.
+For OpenAI Direct and OpenRouter, **Search models** uses the key you entered to fetch the provider’s catalog. Cadence filters it on this Mac. OpenRouter also checks its list of routes eligible for Zero Data Retention (ZDR) filtering. Account settings and safety exceptions still matter. Connecting checks the selected model again, so discovery can precede the compatibility check. DeepSeek and Advanced skip catalog discovery.
 
 **Connect and validate** sends a compatibility request to the chosen provider using its model and required generation controls. Its only messages are the following.
 
@@ -432,21 +432,19 @@ Cadence does not send audio, selected text, window titles, nearby text, general 
 
 ### DeepSeek
 
-The first bundled profile sends requests directly to `https://api.deepseek.com/chat/completions` for DeepSeek V4 Flash. DeepSeek—not Cadence—controls provider-side processing and retention. DeepSeek's policy says it may collect inputs, use personal data to improve or train its technology, retain some inputs while an account is active, and process or store personal data in the People's Republic of China. DeepSeek also describes privacy rights including training opt-out and deletion requests. [Review the DeepSeek Privacy Policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html), reviewed for this contract on 10 July 2026.
+Cadence uses the [DeepSeek Chat Completions API](https://api-docs.deepseek.com/api/create-chat-completion/) at `https://api.deepseek.com/chat/completions` with the `deepseek-flash` model and thinking disabled. DeepSeek can change which model serves that name. Its [model table](https://api-docs.deepseek.com/quick_start/pricing/) lists the earlier Flash name as a retired model now served by a replacement. The old connection remains visible for removal or replacement. Cadence requires review and validation before using the new profile.
 
-Cadence does not promise zero provider retention, no training, immediate deletion, or request-level erasure.
+DeepSeek’s [Open Platform Terms, section 5.5](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) distinguish the data you provide as an account holder from information collected through a downstream application. The [general privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) describes input collection, possible training, processing in China and privacy rights. It explicitly excludes downstream processing rules. Cadence cannot promise a retention period, training opt-out or deletion of API requests. Both documents were reviewed on 26 December 2026.
 
 ### OpenAI Direct
 
-OpenAI Direct sends generation requests to `https://api.openai.com` using the configured model. Cadence sets request storage disabled where the API allows it and does not use server-side conversation state. OpenAI—not Cadence—controls provider-side processing, abuse monitoring, and retention. Inputs may be subject to OpenAI's abuse-monitoring retention even when training use is off by default. [Review the OpenAI Privacy Policy](https://openai.com/policies/privacy-policy/) before connecting. Policy review date for this contract: 12 July 2026.
-
-Cadence does not promise zero provider retention, immediate deletion, or request-level erasure at OpenAI.
+OpenAI Direct sends generation requests to `https://api.openai.com/v1/responses` with the selected model and `store` set to `false`. Cadence does not use server-side conversation state. The [API data controls](https://developers.openai.com/api/docs/guides/your-data) describe training as opt-in and explain that abuse-monitoring logs can include request content. By default those logs can be kept for up to 30 days, with exceptions. Storage settings alone cannot establish that a particular account has zero retention. Reviewed on 26 December 2026.
 
 ### OpenRouter
 
-OpenRouter routes selected-model requests through `https://openrouter.ai` with Cadence's zero-data-retention oriented setup. OpenRouter may still retain limited router metadata. The downstream model operator—not Cadence—controls that model's processing and retention. Prefer zero-data-retention-compatible routes and review OpenRouter's data policies before connecting. [Review OpenRouter privacy documentation](https://openrouter.ai/docs) for current routing and retention terms. Policy review date for this contract: 12 July 2026.
+Cadence uses `https://openrouter.ai/api/v1/chat/completions` with a single selected model. It requests [ZDR routing](https://openrouter.ai/docs/guides/features/zdr) and [denies data collection](https://openrouter.ai/docs/guides/routing/provider-selection) in every generation and validation request. OpenRouter may keep metadata, and [prompt logging](https://openrouter.ai/docs/guides/privacy/data-collection) depends on account settings. A ZDR request can still include Safety Retention endpoints if your account permits them. Content may also be retained for safety review, reporting or legal preservation. Check account settings, guardrails and any personal upstream key agreement before sending drafts. Reviewed on 26 December 2026.
 
-Cadence does not promise that every OpenRouter model is zero-retention end to end; only the configured route and operator policies apply.
+New disclosures for DeepSeek and OpenRouter apply to those connections only. Old entries stay visible. Review and reconnect in Compose settings before using one again. OpenAI Direct, Advanced and on-device connections retain their existing disclosure version.
 
 ### Advanced OpenAI-compatible endpoints
 

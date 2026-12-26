@@ -171,7 +171,7 @@ struct ScribeProviderActionSnapshot: Sendable {
     }
 
     func validateForAcquisition() throws {
-        guard destination.disclosureVersion == ScribeProviderDisclosure.currentVersion,
+        guard destination.disclosureVersion == ScribeProviderDisclosure.version(for: destination.providerKind),
               !destination.recipientOrigin.isEmpty,
               provider.capabilities.contains(.semanticGeneration) else {
             throw ScribeProviderFailure(

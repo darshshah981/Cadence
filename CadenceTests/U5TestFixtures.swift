@@ -44,7 +44,7 @@ enum U5Fixtures {
             catalogID: catalogID ?? (kind == .deepSeek
                 ? ScribeProviderCatalog.releaseOne.deepSeekEntries.first?.catalogID
                 : nil),
-            disclosureVersion: ScribeProviderDisclosure.currentVersion,
+            disclosureVersion: receipt?.disclosureRevision ?? ScribeProviderDisclosure.version(for: kind),
             acceptedAt: Date(timeIntervalSince1970: 10),
             lastValidatedAt: Date(timeIntervalSince1970: 20),
             credentialReference: reference.opaqueReference,

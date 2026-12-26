@@ -5,7 +5,7 @@ import Testing
 struct ScribeProviderConsentTests {
     @Test
     func currentDisclosureVersionInvalidatesPriorConsentReceiptsFailClosed() async throws {
-        #expect(ScribeProviderDisclosure.currentVersion == 2)
+        #expect(ScribeProviderDisclosure.version(for: .openAIDirect) == 2)
         let authority = ScribeProviderConsentAuthority()
         let stale = ScribeProviderConsentIssuer.issue(
             providerKind: .openAIDirect,
@@ -13,7 +13,7 @@ struct ScribeProviderConsentTests {
             routingPolicy: .directSingleModel,
             retentionPolicy: .requestStorageDisabled,
             dataPolicy: .providerPolicyApplies,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion - 1,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .openAIDirect) - 1,
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let configuration = try U5Fixtures.configuration(
@@ -28,6 +28,55 @@ struct ScribeProviderConsentTests {
             activeConfigurationID: configuration.id
         ))
         #expect(!(await authority.verify(stale)))
+    }
+
+    @Test
+    func retentionChangesRequireOnlyAffectedProvidersToReconnect() async throws {
+        let cases: [(ScribeProviderKind, String, ScribeProviderRoutingPolicy,
+                     ScribeProviderRetentionPolicy, ScribeProviderDataPolicy, Int)] = [
+            (.deepSeek, "https://api.deepseek.com", .providerControlledSingleModel,
+             .providerControlled, .providerControlled, 3),
+            (.openRouter, "https://openrouter.ai", .zeroDataRetentionSingleModel,
+             .zeroDataRetentionRequired, .collectionDenied, 3),
+            (.openAIDirect, "https://api.openai.com", .directSingleModel,
+             .requestStorageDisabled, .providerPolicyApplies, 2),
+            (.advanced, "https://custom.example", .providerControlledSingleModel,
+             .providerControlled, .providerControlled, 2)
+        ]
+        for (kind, origin, routing, retention, data, required) in cases {
+            let authority = ScribeProviderConsentAuthority()
+            let model = kind == .deepSeek ? "deepseek-flash" : "test-model"
+            let old = ScribeProviderConsentIssuer.issue(
+                providerKind: kind, recipientOrigin: origin, routingPolicy: routing,
+                retentionPolicy: retention, dataPolicy: data, disclosureRevision: 2,
+                acceptedAt: Date(timeIntervalSince1970: 10)
+            )
+            let saved = try U5Fixtures.configuration(kind: kind, model: model, receipt: old)
+            #expect(ScribeProviderLibraryConfigurationValidator.isValid(saved))
+            #expect(saved.requiresProviderReview == (required == 3))
+            await authority.bootstrap(from: .init(
+                revision: 1, configurations: [saved], activeConfigurationID: saved.id
+            ))
+            #expect(await authority.verify(old) == (required == 2))
+
+            let replacement = await authority.issueEphemeral(
+                providerKind: kind, recipientOrigin: origin, routingPolicy: routing,
+                retentionPolicy: retention, dataPolicy: data, acceptedAt: Date(timeIntervalSince1970: 10)
+            )
+            #expect(replacement.disclosureRevision == required)
+            let current = try U5Fixtures.configuration(kind: kind, model: model, receipt: replacement)
+            #expect(!current.requiresProviderReview)
+            let afterLaunch = ScribeProviderConsentAuthority()
+            await afterLaunch.bootstrap(from: .init(
+                revision: 2, configurations: [current], activeConfigurationID: current.id
+            ))
+            #expect(await afterLaunch.verify(replacement))
+            #expect(!(await afterLaunch.verify(old)))
+        }
+        #expect(ScribeEgressDestination.deepSeek.disclosureVersion == 3)
+        #expect(ScribeEgressDestination.openRouter.disclosureVersion == 3)
+        #expect(ScribeEgressDestination.openAIDirect.disclosureVersion == 2)
+        #expect(ScribeEgressDestination.legacyLocal.disclosureVersion == 2)
     }
 
     @Test
@@ -56,7 +105,7 @@ struct ScribeProviderConsentTests {
             routingPolicy: .directSingleModel,
             retentionPolicy: .requestStorageDisabled,
             dataPolicy: .providerPolicyApplies,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .openAIDirect),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let one = try U5Fixtures.configuration(kind: .openAIDirect, model: "gpt-one", receipt: receipt)

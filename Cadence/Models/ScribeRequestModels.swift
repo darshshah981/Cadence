@@ -105,28 +105,28 @@ struct ScribeEgressDestination: Equatable, Sendable {
     static let deepSeek = ScribeEgressDestination(
         providerKind: .deepSeek,
         recipientOrigin: "https://api.deepseek.com",
-        disclosureVersion: ScribeProviderDisclosure.currentVersion,
+        disclosureVersion: ScribeProviderDisclosure.version(for: .deepSeek),
         isRemote: true
     )
 
     static let openAIDirect = ScribeEgressDestination(
         providerKind: .openAIDirect,
         recipientOrigin: "https://api.openai.com",
-        disclosureVersion: ScribeProviderDisclosure.currentVersion,
+        disclosureVersion: ScribeProviderDisclosure.version(for: .openAIDirect),
         isRemote: true
     )
 
     static let openRouter = ScribeEgressDestination(
         providerKind: .openRouter,
         recipientOrigin: "https://openrouter.ai",
-        disclosureVersion: ScribeProviderDisclosure.currentVersion,
+        disclosureVersion: ScribeProviderDisclosure.version(for: .openRouter),
         isRemote: true
     )
 
     static let legacyLocal = ScribeEgressDestination(
         providerKind: .legacyLocal,
         recipientOrigin: "local://this-mac",
-        disclosureVersion: ScribeProviderDisclosure.currentVersion,
+        disclosureVersion: ScribeProviderDisclosure.version(for: .legacyLocal),
         isRemote: false
     )
 

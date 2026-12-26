@@ -9,7 +9,7 @@ OUTPUT_DIR="${CADENCE_EVIDENCE_DIR:-$ROOT_DIR/Build/AdaptiveScribeEvidence}"
 GATE_ID="live-providers"
 SCHEMA_REVISION="2"
 CORPUS_REVISION="3"
-POLICY_REVISION="2026-07-12"
+POLICY_REVISION="2026-12-26"
 GATE_REVISION="1"
 
 usage() {
@@ -44,7 +44,7 @@ envelope = {
   "status": "NOT_RUN",
   "schemaRevision": "2",
   "corpusRevision": "3",
-  "policyRevision": "2026-07-12",
+  "policyRevision": "2026-12-26",
   "gateRevision": "1",
   "commit": "0" * 40,
   "providers": {"openAIDirect": "NOT_RUN", "openRouter": "NOT_RUN"},

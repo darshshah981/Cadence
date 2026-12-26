@@ -331,7 +331,7 @@ struct ScribeProviderControllerTests {
             requestURL: valid.requestURL,
             modelID: valid.modelID,
             catalogID: valid.catalogID,
-            disclosureVersion: ScribeProviderDisclosure.currentVersion - 1,
+            disclosureVersion: ScribeProviderDisclosure.version(for: valid.kind) - 1,
             acceptedAt: valid.acceptedAt,
             credentialReference: reference,
             isEnabled: true

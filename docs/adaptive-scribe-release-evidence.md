@@ -55,11 +55,15 @@ Accepted for the compatibility release based on PR #34 commit `04391d3`: Compose
 
 ## Live OpenAI Direct and OpenRouter
 
+The [26 December route review](privacy.md#deepseek) describes disclosure revisions and retention exceptions. For each run, record the public model name, requested origin, route, policy dates, controls and any exception using bounded fields. Check OpenRouter’s account settings for prompt logging, Safety Retention, guardrails and any upstream key agreement. An eligible catalog entry alone cannot establish the route used.
+
 - [ ] Live OpenAI Direct synthetic validation against the installed Release app from the candidate DMG.
 - [ ] Live OpenRouter ZDR-oriented route validation for the selected model.
 - [ ] Recipient/model policy review dates recorded for this candidate.
 
 ## Live DeepSeek Quality
+
+Use the current bundled `deepseek-flash` profile with thinking disabled. Record the serving version shown by the provider at run time. Results for the retired V4 name remain historical. Repeat after a model change and retain the earlier records separately.
 
 Use the versioned synthetic corpus under `CadenceTests/Fixtures/AdaptiveScribe/quality-corpus.json`. Pin corpus revision `3` and its SHA-256 before the first request. Revision `2` omitted the two dates required by `messaging-04` and used “inspection” where `coding-07` asked graders to find “inspect”. Both prompts now state the material to preserve. Do not pool scores from the two revisions or supply a reference answer to the generator. The JSON schema remains version 2.
 

@@ -426,8 +426,6 @@ struct ScribeProviderCatalog: Equatable, Sendable {
 }
 
 struct ScribeProviderCandidateConfiguration: Equatable, Sendable {
-    static let currentDisclosureVersion = ScribeProviderDisclosure.currentVersion
-
     let kind: ScribeProviderKind
     let normalizedOrigin: String
     let baseURL: URL
@@ -448,7 +446,7 @@ struct ScribeProviderCandidateConfiguration: Equatable, Sendable {
             requestURL: entry.endpoint,
             modelID: entry.modelID,
             catalogID: entry.catalogID,
-            disclosureVersion: currentDisclosureVersion,
+            disclosureVersion: ScribeProviderDisclosure.version(for: .deepSeek),
             acceptedAt: acceptedAt
         )
     }
@@ -465,7 +463,7 @@ struct ScribeProviderCandidateConfiguration: Equatable, Sendable {
             requestURL: endpoint.requestURL,
             modelID: model.rawValue,
             catalogID: nil,
-            disclosureVersion: currentDisclosureVersion,
+            disclosureVersion: ScribeProviderDisclosure.version(for: .advanced),
             acceptedAt: acceptedAt
         )
     }
@@ -664,7 +662,7 @@ extension ScribeProviderLibraryConfiguration {
             baseURL: URL(string: "local://this-mac")!,
             requestURL: URL(string: "local://this-mac")!,
             selectedModelID: "apple-system-on-device", catalogID: nil,
-            disclosureVersion: ScribeProviderDisclosure.currentVersion,
+            disclosureVersion: ScribeProviderDisclosure.version(for: .legacyLocal),
             acceptedAt: date, lastValidatedAt: date,
             credentialReference: .init(rawValue: "on-device-no-credential"),
             isEnabled: true
@@ -677,7 +675,7 @@ extension ScribeProviderLibraryConfiguration {
     var requiresProviderReview: Bool {
         guard kind != .legacyLocal else { return false }
         guard let consentReceipt,
-              consentReceipt.disclosureRevision == ScribeProviderDisclosure.currentVersion,
+              consentReceipt.disclosureRevision == ScribeProviderDisclosure.version(for: kind),
               consentReceipt.materiallyMatches(self) else { return true }
         return kind == .deepSeek && !ScribeProviderCatalog.matchesBundledDeepSeek(
             modelID: selectedModelID, catalogID: catalogID, requestURL: requestURL

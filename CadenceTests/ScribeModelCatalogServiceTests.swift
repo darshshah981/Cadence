@@ -516,7 +516,7 @@ struct ScribeModelCatalogServiceTests {
             requestURL: requestURL ?? expectedRequestURL,
             selectedModelID: modelID,
             catalogID: catalogID,
-            disclosureVersion: ScribeProviderDisclosure.currentVersion,
+            disclosureVersion: ScribeProviderDisclosure.version(for: provider),
             acceptedAt: Date(timeIntervalSince1970: 50),
             lastValidatedAt: lastValidatedAt,
             credentialReference: ScribeCredentialReference(rawValue: credential),
@@ -528,7 +528,7 @@ struct ScribeModelCatalogServiceTests {
         provider: ScribeProviderKind,
         origin: String? = nil,
         routing: ScribeProviderRoutingPolicy? = nil,
-        disclosureRevision: Int = ScribeProviderDisclosure.currentVersion,
+        disclosureRevision: Int? = nil,
         id: UUID = UUID(),
         acceptedAt: Date = Date(timeIntervalSince1970: 1)
     ) -> ScribeProviderConsentReceipt {
@@ -543,7 +543,7 @@ struct ScribeModelCatalogServiceTests {
                 : .directSingleModel),
             retentionPolicy: provider == .openRouter ? .zeroDataRetentionRequired : .requestStorageDisabled,
             dataPolicy: provider == .openRouter ? .collectionDenied : .providerPolicyApplies,
-            disclosureRevision: disclosureRevision,
+            disclosureRevision: disclosureRevision ?? ScribeProviderDisclosure.version(for: provider),
             acceptedAt: acceptedAt
         )
     }

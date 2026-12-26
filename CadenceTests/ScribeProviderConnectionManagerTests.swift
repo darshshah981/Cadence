@@ -225,7 +225,7 @@ struct ScribeProviderConnectionManagerV2Tests {
             routingPolicy: .providerControlledSingleModel,
             retentionPolicy: .providerControlled,
             dataPolicy: .providerControlled,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .advanced),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let priorReference = ScribeStoredCredentialReference(
@@ -356,7 +356,7 @@ struct ScribeProviderConnectionManagerV2Tests {
             routingPolicy: .providerControlledSingleModel,
             retentionPolicy: .providerControlled,
             dataPolicy: .providerControlled,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .advanced),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let oldReference = ScribeStoredCredentialReference(
@@ -402,7 +402,7 @@ struct ScribeProviderConnectionManagerV2Tests {
             routingPolicy: .providerControlledSingleModel,
             retentionPolicy: .providerControlled,
             dataPolicy: .providerControlled,
-            disclosureRevision: ScribeProviderDisclosure.currentVersion,
+            disclosureRevision: ScribeProviderDisclosure.version(for: .advanced),
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
         let old = try U5Fixtures.configuration(

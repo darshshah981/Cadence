@@ -750,7 +750,7 @@ struct ScribeDraftRefinementPolicyTests {
         #expect(!input.userMessage.contains("com.example.private-target"))
         let rejected: [ScribeEgressDestination] = [
             .openAIDirect, .openRouter, .deepSeek,
-            .init(providerKind: .legacyLocal, recipientOrigin: "https://example.test", disclosureVersion: ScribeProviderDisclosure.currentVersion, isRemote: true),
+            .init(providerKind: .legacyLocal, recipientOrigin: "https://example.test", disclosureVersion: ScribeProviderDisclosure.version(for: .legacyLocal), isRemote: true),
             .init(providerKind: .legacyLocal, recipientOrigin: "local://this-mac", disclosureVersion: 0, isRemote: false)
         ]
         for destination in rejected {

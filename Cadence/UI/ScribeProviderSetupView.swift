@@ -259,7 +259,7 @@ struct ScribeProviderSetupView: View {
             providerCard(title: "OpenAI Direct", detail: "Use your OpenAI API key and choose a compatible model after reviewing data use.") {
                 onSwitchProvider(.openAIDirect); model.choose(.openAI)
             }
-            providerCard(title: "OpenRouter", detail: "Use a zero-data-retention compatible route and choose a model after reviewing data use.") {
+            providerCard(title: "OpenRouter", detail: "Choose a model after reviewing routing and retention exceptions.") {
                 onSwitchProvider(.openRouter); model.choose(.openRouter)
             }
             providerCard(
@@ -317,11 +317,17 @@ struct ScribeProviderSetupView: View {
                         .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8))
                         .accessibilityElement(children: .combine)
                     }
+                    Link("Review the DeepSeek Open Platform Terms", destination: ScribeProviderDisclosure.deepSeekPlatformTermsURL)
                     Link(
                         "Review the DeepSeek Privacy Policy",
                         destination: ScribeProviderDisclosure.deepSeekPrivacyPolicyURL
                     )
                 } else if model.choice == .openAI || model.choice == .openRouter {
+                    if model.choice == .openAI {
+                        Link("Review OpenAI API data controls", destination: ScribeProviderDisclosure.openAIDataControlsURL)
+                    } else {
+                        Link("Review OpenRouter retention exceptions", destination: ScribeProviderDisclosure.openRouterRetentionURL)
+                    }
                     Text("After you continue, Search models uses your key to request the provider’s model list. Cadence filters it locally. Choose a model before connecting.")
                         .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                 } else if let endpoint = model.normalizedAdvancedEndpoint {
