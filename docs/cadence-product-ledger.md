@@ -701,3 +701,9 @@ Ran the real input device twice with synthetic samples substituted from the firs
 **024.** The notch could leave VoiceOver on the prompt after focus moved to a decision. The time was also easy to lose when moving to a button.
 
 Both presentations give each action its own deadline. The notch follows explicit focus without taking the original editor’s focus on presentation. [The signed checks](cadence-verification.md#item-024) cover all eight spoken actions, Escape, visible times and an older notice during a new recording.
+
+## Review 105
+
+**119.** A reconnected account could show an identical invitation. A visible stale control and replies from an account replaced in another process could outlive their owner.
+
+Each presentation has a connection identity. The app rechecks it before acting, and the service rechecks stored credentials across network waits. [Real callbacks with intercepted account traffic](cadence-verification.md#item-119) covered reconnect, four replacement points, updates, signed-out state, cache isolation and independent link and capture actions.

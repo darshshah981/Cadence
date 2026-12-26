@@ -34,6 +34,56 @@ struct GoogleCalendarEvent: Codable, Equatable, Identifiable, Sendable {
     var calendarURL: URL?
     var attendeeEmails: [String]
     var calendarTitle: String? = nil
+    // Assigned only to the in-memory presentation. A stale button must not
+    // act on a byte-for-byte identical invitation in a different account.
+    var presentationScope: UUID? = nil
+
+    private enum CodingKeys: String, CodingKey {
+        case id, title, startDate, endDate, meetingURL, calendarURL, attendeeEmails, calendarTitle
+    }
+
+    func presented(in scope: UUID?) -> Self {
+        var copy = self
+        copy.presentationScope = scope
+        return copy
+    }
+
+    func isCurrent(in events: [Self], connection: GoogleCalendarConnectionState,
+                   generation: UUID, at now: Date = .now) -> Bool {
+        connection.isConnected && presentationScope == (connection.cacheScope ?? generation) &&
+            endDate > now && events.contains(self)
+    }
+
+    enum Action: Equatable {
+        case join, openCalendar, record, joinAndRecord
+    }
+
+    enum ActionResult: Equatable {
+        case unavailable, linkFailed, opened, recording(MeetingNote)
+    }
+
+    /// Called synchronously after the caller has checked the visible account.
+    /// Opening a link and recording have separate explicit entry points.
+    @MainActor
+    func perform(_ action: Action, open: (URL) -> Bool,
+                 prepare: () -> MeetingNote?, start: (MeetingNote) -> Void) -> ActionResult {
+        let link: URL?
+        switch action {
+        case .openCalendar:
+            guard let url = calendarURL, Self.isWebLink(url) else { return .unavailable }
+            return open(url) ? .opened : .linkFailed
+        case .join, .joinAndRecord:
+            guard let url = meetingURL, Self.isMeetingLink(url) else { return .unavailable }
+            if action == .join { return open(url) ? .opened : .linkFailed }
+            link = url
+        case .record:
+            link = nil
+        }
+        guard let note = prepare() else { return .unavailable }
+        if let link, !open(link) { return .linkFailed }
+        start(note)
+        return .recording(note)
+    }
 
     var isMeetingCandidate: Bool {
         meetingURL != nil || attendeeEmails.count > 1
@@ -283,11 +333,14 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
     private let tokenStore: GoogleCalendarTokenStoring
     private let urlSession: URLSession
     private let ownsSession: Bool
+    private let authorizationOpener: (@MainActor (URL) -> Bool)?
 
     init(
         tokenStore: GoogleCalendarTokenStoring = KeychainGoogleCalendarTokenStore(),
-        urlSession: URLSession? = nil
+        urlSession: URLSession? = nil,
+        authorizationOpener: (@MainActor (URL) -> Bool)? = nil
     ) {
+        self.authorizationOpener = authorizationOpener
         self.tokenStore = tokenStore
         ownsSession = urlSession == nil
         if let urlSession {
@@ -371,6 +424,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
         try Task.checkCancellation()
         invalidatePendingOperations()
         let generation = connectionGeneration
+        let original = try tokenStore.loadTokenSet()
         let redirectReceiver = try GoogleOAuthLoopbackRedirectReceiver.start()
         defer { redirectReceiver.cancel() }
         let oauthSession = try makeAuthorizationSession(
@@ -400,6 +454,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
             redirectURI: oauthSession.redirectURI
         )
         try requireConnection(generation)
+        guard try tokenStore.loadTokenSet() == original else { throw CancellationError() }
         tokenSet.cacheScope = UUID()
         try tokenStore.saveTokenSet(tokenSet)
         invalidatePendingOperations()
@@ -428,6 +483,7 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
 
     @MainActor
     private func openAuthorizationURL(_ url: URL) -> Bool {
+        if let authorizationOpener { return authorizationOpener(url) }
         if NSWorkspace.shared.open(url) {
             return true
         }
@@ -478,6 +534,10 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
 
         let resolvedTimeMax = timeMax ?? Calendar.current.date(byAdding: .day, value: 7, to: now) ?? now.addingTimeInterval(7 * 24 * 60 * 60)
         let calendars = try await calendarList(accessToken: tokenSet.accessToken)
+        try requireConnection(generation)
+        // A second process can replace the shared account without advancing
+        // this service's in-memory generation.
+        guard try tokenStore.loadTokenSet() == tokenSet else { throw CancellationError() }
         var eventsByID = [String: GoogleCalendarEvent]()
 
         for calendar in calendars {
@@ -489,6 +549,8 @@ final class GoogleCalendarService: NSObject, @unchecked Sendable {
                 timeMax: resolvedTimeMax,
                 accessToken: tokenSet.accessToken
             )
+            try requireConnection(generation)
+            guard try tokenStore.loadTokenSet() == tokenSet else { throw CancellationError() }
             for event in payload.items.compactMap({ GoogleCalendarEvent(responseItem: $0, sourceCalendar: calendar) }) {
                 eventsByID[event.id] = eventsByID[event.id] ?? event
             }

@@ -3294,7 +3294,7 @@ struct CadenceTests {
             .replacingOccurrences(of: "=", with: "")
     }
 
-    private func sendLoopbackCallback(port: Int, path: String) throws -> String {
+    func sendLoopbackCallback(port: Int, path: String) throws -> String {
         let socketFD = socket(AF_INET, SOCK_STREAM, 0)
         guard socketFD >= 0 else {
             throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .ENOTSOCK)

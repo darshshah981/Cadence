@@ -468,7 +468,8 @@ final class AppModel: ObservableObject {
         let connection = featureFlags.granolaEnabled
             ? googleCalendarService.connectionState(configuration: googleCalendarConfiguration) : .disconnected
         self.googleCalendarConnectionState = connection
-        self.upcomingCalendarMeetings = calendarEventCacheStore.currentEvents(for: connection) ?? []
+        self.upcomingCalendarMeetings = calendarEventCacheStore.currentEvents(for: connection)?
+            .map { $0.presented(in: connection.cacheScope) } ?? []
         self.detectedCalendarMeeting = nil
         self.analytics = AnalyticsService(isEnabled: analyticsEnabled)
         self.holdToTalkBinding = initialHoldBinding
@@ -2106,8 +2107,8 @@ final class AppModel: ObservableObject {
                 return
             }
             googleCalendarConnectionState = current
-            upcomingCalendarMeetings = events
-            if let event = detectedCalendarMeeting, !events.contains(event) { detectedCalendarMeeting = nil }
+            upcomingCalendarMeetings = events.map { $0.presented(in: current.cacheScope ?? generation) }
+            if let event = detectedCalendarMeeting, !upcomingCalendarMeetings.contains(event) { detectedCalendarMeeting = nil }
             if let scope = current.cacheScope {
                 do {
                     try calendarEventCacheStore.save(CalendarEventCache(
@@ -2125,7 +2126,9 @@ final class AppModel: ObservableObject {
             let current = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
             googleCalendarConnectionState = current
             if !current.isConnected || current.cacheScope != connection.cacheScope { clearCalendarPresentation() }
-            if let cached = calendarEventCacheStore.currentEvents(for: current) { upcomingCalendarMeetings = cached }
+            if let cached = calendarEventCacheStore.currentEvents(for: current) {
+                upcomingCalendarMeetings = cached.map { $0.presented(in: current.cacheScope) }
+            }
             googleCalendarConnectionState.errorMessage = error.localizedDescription
             analytics.track("google_calendar_events_refresh_failed")
         }
@@ -2145,8 +2148,9 @@ final class AppModel: ObservableObject {
     }
 
     private func isCurrentCalendarEvent(_ event: GoogleCalendarEvent) -> Bool {
-        featureFlags.granolaEnabled && googleCalendarConnectionState.isConnected &&
-            !isConnectingGoogleCalendar && event.endDate > Date() && upcomingCalendarMeetings.contains(event)
+        featureFlags.granolaEnabled && !isConnectingGoogleCalendar &&
+            event.isCurrent(in: upcomingCalendarMeetings, connection: googleCalendarConnectionState,
+                            generation: calendarGeneration)
     }
 
     func startDetectedCalendarMeetingCapture(_ event: GoogleCalendarEvent) {
@@ -2156,33 +2160,51 @@ final class AppModel: ObservableObject {
 
     @discardableResult
     func startCalendarEventCapture(_ event: GoogleCalendarEvent, join: Bool = false) -> MeetingNote? {
-        guard isCurrentCalendarEvent(event), pausedMeeting == nil, activeMeetingRecordingID == nil,
-              meetingCaptureStartTask == nil, meetingCaptureStopTask == nil,
-              !join || event.meetingURL.map(GoogleCalendarEvent.isMeetingLink) == true,
-              let note = prepareMeetingNote(for: event) else { return nil }
-        if join, let url = event.meetingURL, !NSWorkspace.shared.open(url) {
+        guard pausedMeeting == nil, activeMeetingRecordingID == nil,
+              meetingCaptureStartTask == nil, meetingCaptureStopTask == nil else { return nil }
+        let result = performCalendarAction(join ? .joinAndRecord : .record, for: event)
+        if case let .recording(note) = result { return note }
+        if result == .linkFailed {
             lastError = "The meeting link could not open. No recording was started."
-            return nil
         }
-        selectedMeetingNoteID = note.id
-        showMainWindow()
-        startMeetingCaptureForSelectedMeeting()
-        analytics.track("calendar_event_record_clicked")
-        return note
+        return nil
     }
 
     func openCalendarEvent(_ event: GoogleCalendarEvent) {
-        guard isCurrentCalendarEvent(event), let url = event.calendarURL,
-              GoogleCalendarEvent.isWebLink(url) else { return }
-        if NSWorkspace.shared.open(url) { analytics.track("calendar_event_opened") }
+        if performCalendarAction(.openCalendar, for: event) == .opened {
+            analytics.track("calendar_event_opened")
+        }
     }
 
     func joinCalendarEvent(_ event: GoogleCalendarEvent) {
-        guard isCurrentCalendarEvent(event), let meetingURL = event.meetingURL,
-              GoogleCalendarEvent.isMeetingLink(meetingURL), NSWorkspace.shared.open(meetingURL) else { return }
+        guard performCalendarAction(.join, for: event) == .opened else { return }
         analytics.track(
             "calendar_event_join_clicked",
             properties: ["provider": .string(event.meetingProvider?.rawValue ?? GoogleMeetingProvider.other.rawValue)]
+        )
+    }
+
+    private func performCalendarAction(
+        _ action: GoogleCalendarEvent.Action, for event: GoogleCalendarEvent
+    ) -> GoogleCalendarEvent.ActionResult {
+        guard isCurrentCalendarEvent(event) else { return .unavailable }
+        let live = googleCalendarService.connectionState(configuration: googleCalendarConfiguration)
+        guard live.isConnected, live.cacheScope == googleCalendarConnectionState.cacheScope,
+              live.accountEmail == googleCalendarConnectionState.accountEmail else {
+            retireCalendarRequests()
+            clearCalendarPresentation()
+            googleCalendarConnectionState = live
+            return .unavailable
+        }
+        return event.perform(
+            action, open: { NSWorkspace.shared.open($0) },
+            prepare: { self.prepareMeetingNote(for: event) },
+            start: { note in
+                self.selectedMeetingNoteID = note.id
+                self.showMainWindow()
+                self.startMeetingCaptureForSelectedMeeting()
+                self.analytics.track("calendar_event_record_clicked")
+            }
         )
     }
 

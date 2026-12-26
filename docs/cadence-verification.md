@@ -523,3 +523,12 @@ The initial narrow test filter selected zero cases and was rejected. Running the
 With VoiceOver enabled for the synthetic screens, its own caption panel reported the expected action and the exact displayed deadline on all eight controls, in cancel-then-confirm order. Escape dismissed all four decisions. The runner directed focus to each control. Plain Tab did not move between buttons with the Mac's current keyboard navigation settings. This run does not claim Tab traversal. VoiceOver was restored to off after each session.
 
 In the 226 passing coordinator cases, dismiss and discard from an older notice left the second request ID, presentation, live capture and original recovery handle intact. The second take finished and inserted its own words. The retained draft could then be recovered from the original document. The audio and editor in that overlap check were controlled substitutes.
+
+## Disposable calendar connections and intercepted invitations
+
+<a name="item-119"></a>
+**119 · Calendar connection and links.** The native run selected CalendarConnectionTests, CadenceTests and MeetingFollowUpTests and reported 175 passes with no skips. A disposable in-memory account used Cadence’s real loopback receiver on 127.0.0.1, including the randomized state and callback path. An intercepted browser opener and an ephemeral URL protocol supplied the authorization, token, calendar list and event responses. No Google account, system keychain, invitation, browser or remote meeting was used.
+
+Initial sign-in, a rejected browser open, reconnect, an updated title, an expired invitation, sign-out and an empty post-disconnect refresh produced the expected states. An identical invitation after reconnect rejected the original control. Replacing credentials while obtaining the calendar list, the first of two calendars, a token refresh or an authorization exchange cancelled the result. The next calendar was never requested and the replacement credentials survived. The file cache reopened only under the owning scope. Button identity stayed out of the stored event.
+
+The production action dispatcher handed the expected Calendar and Meet URLs to a counting interceptor. Join opened a link without preparing or starting capture. Record started a note without opening a link. Join and Record required successful preparation and opening. Invalid links and the failed opener never started recording. This establishes the supported app-side behavior with intercepted services. It does not measure availability or consent behavior on Google’s live servers.

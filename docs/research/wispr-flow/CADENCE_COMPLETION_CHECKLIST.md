@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**176 of 254 checked. 78 remain open.** Of the original 169, 91 now have direct evidence for the stated criterion.
+**177 of 254 checked. 77 remain open.** Of the original 169, 92 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 17 | 19 | 0 | **36** |
+| Product behavior | 16 | 19 | 0 | **35** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 19 | 38 | 21 | **78** |
+| **Total** | 18 | 38 | 21 | **77** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -267,6 +267,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **078** — [Live input and generated speech](../../cadence-verification.md#item-078) passed twice. The separate hardware matrix in 087 remains open.
 
 - **024** — [Evidence](../../cadence-verification.md#item-024) covers the displayed and spoken deadlines, Escape in both views and a new take surviving old dismissal actions.
+
+- **119** — [Disposable-account checks](../../cadence-verification.md#item-119) covered the real callback, reconnect, updates, stale actions, link routing and sign-out with all external traffic intercepted.
 
 ## Astra handoff
 
@@ -592,7 +594,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-116"></a>**[116 · Implemented but unverified](../../cadence-source-audit.md#item-116)** · product — Check playback, stop, seeking, output-device change, unavailable audio and permission loss in an approved session.
 - [ ] <a name="task-117"></a>**[117 · Partially implemented](../../cadence-source-audit.md#item-117)** · product — Verify speaker correction, unresolved decisions, summaries, multi-passage selection, custom introduction, reorder and copy. Every attributed claim must trace to the right meeting and time.
 - [x] <a name="task-118"></a>**[118 · Verified](../../cadence-verification.md#item-118)** · product — Confirm ordinary dictation works with meeting storage unavailable. Verify meeting, dictation, microphone check and Compose cannot take each other’s audio sessions.
-- [ ] <a name="task-119"></a>**[119 · Implemented but unverified](../../cadence-source-audit.md#item-119)** · product — Check calendar sign-in, reconnect, disconnection, updates and deep links where supported. Avoid external sends or real meeting joins during testing.
+- [x] <a name="task-119"></a>**[119 · Verified](../../cadence-verification.md#item-119)** · product — Check calendar sign-in, reconnect, disconnection, updates and deep links where supported. Avoid external sends or real meeting joins during testing.
 - [x] Publish a platform capability matrix covering local and cloud behavior, app integrations, settings, permissions, offline support and unsupported platforms. Treat competitor-only features as research leads, not automatic shipping obligations.
 
 ## 8 · User experience and accessibility

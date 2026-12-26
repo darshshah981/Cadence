@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 79 | 17 | 19 | 0 | 36 | 115 |
+| Product | 80 | 16 | 19 | 0 | 35 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 91 | 19 | 38 | 21 | 78 | 169 |
+| **All items** | 92 | 18 | 38 | 21 | 77 | 169 |
 
 ## Sections
 
@@ -19,7 +19,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [077–088  Capture and offline use](#section-077) (7 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
-- [112–119  Meetings and Calendar](#section-112) (2 of 8 verified)
+- [112–119  Meetings and Calendar](#section-112) (3 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (6 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
@@ -191,7 +191,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [116](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-116) | [Playback during device changes](cadence-source-audit.md#item-116) | Product | [Implemented but unverified](cadence-source-audit.md#item-116) | Playback controls handle unavailable audio and bound the current recording. | Seek, stop and replace output devices while playing a disposable clip. Check withdrawal of access and stale callbacks. |
 | [117](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-117) | [Speaker edits and cited reports](cadence-source-audit.md#item-117) | Product | [Partially implemented](cadence-source-audit.md#item-117) | Local recaps link to source lines. Synthetic conditional and ambiguous-speaker checks passed. | Exercise correction, multi-passage reordering, custom introductions and copying. Trace each attributed claim to meeting and time. |
 | [118](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-118) | [Audio-session isolation](cadence-source-audit.md#item-118) | Product | [Verified](cadence-verification.md#item-118) | All 16 owner and contender pairs held. With meeting stores inaccessible, one dictation finished once and released its lease. | — |
-| [119](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-119) | [Calendar lifecycle](cadence-source-audit.md#item-119) | Product | [Implemented but unverified](cadence-source-audit.md#item-119) | Calendar uses connection ownership and scoped caches. Joining and recording remain user actions. | Use a disposable account and intercepted links for reconnect, sign-out, stale refresh and deep-link checks. Avoid live joins. |
+| [119](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-119) | [Calendar lifecycle](cadence-source-audit.md#item-119) | Product | [Verified](cadence-verification.md#item-119) | Loopback sign-in, reconnect, updates, sign-out, four account replacements and intercepted Calendar and Meet links passed. | — |
 
 <a name="section-120"></a>
 ## Interface and accessibility
