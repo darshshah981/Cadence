@@ -23,7 +23,7 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
     let meetingReview: Bool
     var systemAccess = true
     var meetingDirectory: URL {
-        FileManager.default.temporaryDirectory
+        (JourneyMeetingLoad.current?.temporaryRoot ?? FileManager.default.temporaryDirectory)
             .appendingPathComponent("CadenceRecordingChecks", isDirectory: true)
             .appendingPathComponent(id.uuidString, isDirectory: true)
     }
@@ -168,20 +168,28 @@ final class JourneyMeetingLoad: AudioCaptureServing, @unchecked Sendable {
         let pilot = args.contains("--load-pilot")
         let expected = ["--scribe-fixture", "settings", "--recording-journey", id.uuidString,
                         "--meeting-review", "--synthetic-meeting-load"] + (pilot ? ["--load-pilot"] : [])
-        let root = URL(fileURLWithPath: "/private/tmp/cadence-meeting-load-" + id.uuidString, isDirectory: true)
+        let root = URL(fileURLWithPath: "/private/tmp", isDirectory: true).resolvingSymlinksInPath()
+            .appendingPathComponent("cadence-meeting-load-" + id.uuidString, isDirectory: true)
+        let temporary = root.appendingPathComponent("tmp", isDirectory: true)
         let file = root.appendingPathComponent("speech.pcm")
         let manager = FileManager.default
         guard Array(args.dropFirst()) == expected,
               manager.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path == root.path + "/home",
-              manager.temporaryDirectory.resolvingSymlinksInPath().path == root.path + "/tmp",
+              manager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first?
+                .resolvingSymlinksInPath().path == root.path + "/home/Library/Application Support",
+              let supplied = ProcessInfo.processInfo.environment["TMPDIR"],
+              URL(fileURLWithPath: supplied).resolvingSymlinksInPath().path == temporary.path,
+              temporary.resolvingSymlinksInPath().path == temporary.path,
               file.resolvingSymlinksInPath().path == file.path,
               (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) == 175_116,
               let data = try? Data(contentsOf: file), data.count == 175_116,
               SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
                 == "57ddd302e20b33dc14885d51641b41b5e68f7603cad06da504ac9bd8bf50950b" else { exit(64) }
-        return JourneyMeetingLoad(pcm: data, pilot: pilot)
+        return JourneyMeetingLoad(pcm: data, pilot: pilot, temporaryRoot: temporary)
     }()
 
+    // Foundation may return the login session's temporary folder even with TMPDIR set.
+    let temporaryRoot: URL
     private let pilot: Bool
     private let chunks: [(AudioChunk, Double)]
     private let queue = DispatchQueue(label: "Cadence.SyntheticMeeting", qos: .userInitiated)
@@ -189,7 +197,8 @@ final class JourneyMeetingLoad: AudioCaptureServing, @unchecked Sendable {
     private var sent = 0
     private var target = 0
 
-    private init(pcm: Data, pilot: Bool) {
+    private init(pcm: Data, pilot: Bool, temporaryRoot: URL) {
+        self.temporaryRoot = temporaryRoot
         self.pilot = pilot
         var samples = pcm.withUnsafeBytes { bytes in
             stride(from: 0, to: pcm.count, by: 2).map {
