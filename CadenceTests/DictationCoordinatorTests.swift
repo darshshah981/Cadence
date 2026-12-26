@@ -147,6 +147,47 @@ struct DictationCoordinatorTests {
     }
 
     @Test
+    func deliveryLabelsKeepRecoveryBoundToItsSnapshotAndEvidence() throws {
+        let text = "First sentence. Last sentence."
+        let notices: [DictationDeliveryNotice] = [
+            .cursorAdvanced, .eventsPosted, .checkEditor, .notInserted, .clipboardOnly, .interrupted, .returnSkipped
+        ]
+        let items = notices.map { notice in
+            var item = TranscriptHistoryItem(text: text)
+            item.deliveryNotice = notice
+            return item
+        }
+        let reopened = try JSONDecoder().decode([TranscriptHistoryItem].self, from: JSONEncoder().encode(items))
+        #expect(reopened == items)
+        #expect(Set(notices.map(\.title)).count == notices.count)
+        #expect(!HUDVisualState.success.accessibilityLabel.contains("inserted"))
+        let review = TranscriptHistorySearch(text: "", scope: .review, revision: UUID())
+        let matches = try review.find(in: reopened).map(\.item.deliveryNotice)
+        #expect(matches == [.eventsPosted, .checkEditor, .notInserted, .interrupted, .returnSkipped])
+        var archive = TranscriptHistoryArchive(items: reopened)
+        let retention = TranscriptHistoryRetention(enabled: false)
+        for item in reopened {
+            let source = InterruptedDictationSource.saved(item)
+            let remainder = source.remainder(after: "First sentence.", archive: archive, retention: retention)
+            let canRecover = item.deliveryNotice == .eventsPosted || item.deliveryNotice == .returnSkipped ||
+                item.deliveryNotice == .checkEditor
+            #expect(remainder == (canRecover ? " Last sentence." : nil))
+            #expect(item.unsentText == nil)
+            let target = HUDViewModel.CopyTarget(id: item.id, notice: item.deliveryNotice, hasUnsentText: false)
+            #expect(target.requiresReview == (canRecover || item.deliveryNotice == .interrupted))
+        }
+
+        var draft = TranscriptHistoryItem(text: text, composeOriginalText: "Write two sentences.")
+        draft.deliveryNotice = .eventsPosted
+        archive.prepend(draft)
+        let snapshot = InterruptedDictationSource.saved(draft)
+        #expect(snapshot.remainder(after: "First sentence.", archive: archive, retention: retention) == " Last sentence.")
+        archive.annotate(at: 0, notice: .cursorAdvanced)
+        #expect(snapshot.remainder(after: "First sentence.", archive: archive, retention: retention) == nil)
+        #expect(archive.items.first?.text == text)
+    }
+
+    @Test
     func recoverFromVisibleEndingWithoutTrustingTheLastAttemptedBatch() throws {
         let text = "Meet Jo at noon.\nBring Jo the 👩🏽‍💻 notes."
         var item = TranscriptHistoryItem(text: text)
@@ -2283,6 +2324,44 @@ struct DictationCoordinatorTests {
         #expect(!states.contains(.copied))
     }
 
+    @Test(arguments: [true, false])
+    func historyWarnsBeforeFirstPostAndRecordsOnlyObservedEvidence(hasCursor: Bool) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review before copying")
+        let field = fixture.targetCapability
+        field.selection = hasCursor ? NSRange(location: 7, length: 0) : nil
+        var saved: TranscriptHistoryItem?
+        var firstSave: Data?
+        var atPost: DictationDeliveryNotice?
+        var updates = 0
+        fixture.coordinator.onTranscript = { text, session, _, notice in
+            var item = TranscriptHistoryItem(text: text, analyticsSessionID: session)
+            item.deliveryNotice = notice
+            firstSave = try? JSONEncoder().encode(item)
+            saved = item
+        }
+        fixture.insertion.afterInsert = { [weak fixture] in
+            atPost = saved?.deliveryNotice
+            if hasCursor, let text = fixture?.insertion.values.first {
+                field.selection = NSRange(location: 7 + text.utf16.count, length: 0)
+            }
+        }
+        fixture.coordinator.onDeliveryNotice = { session, notice, cut in
+            #expect(saved?.analyticsSessionID == session)
+            #expect(cut == nil)
+            saved?.deliveryNotice = notice
+            updates += 1
+        }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let snapshot = try JSONDecoder().decode(TranscriptHistoryItem.self, from: #require(firstSave))
+        #expect(snapshot.deliveryNotice == .checkEditor)
+        #expect(atPost == .checkEditor)
+        #expect(saved?.deliveryNotice == (hasCursor ? .cursorAdvanced : .eventsPosted))
+        #expect(updates == 1)
+        #expect(saved?.text == snapshot.text)
+        #expect(fixture.insertion.events.count == 1)
+    }
+
     @Test
     func unknownCustomEditorBacksUpClipboardAndAttemptsKeyboardInsertion() async {
         let fixture = DictationCoordinatorFixture(
@@ -2299,11 +2378,17 @@ struct DictationCoordinatorTests {
         fixture.insertion.afterInsert = {
             #expect(retention.temporary?.notice == .checkEditor)
         }
-        fixture.coordinator.onDeliveryNotice = { _, _, _ in Issue.record("Redundant archive update") }
+        fixture.coordinator.onDeliveryNotice = { session, notice, cut in
+            #expect(notice == .eventsPosted)
+            #expect(cut == nil)
+            let annotated = retention.annotateTemporary(session: session, notice: notice)
+            #expect(annotated)
+        }
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
 
         #expect(notices == [.checkEditor])
+        #expect(retention.temporary?.notice == .eventsPosted)
         #expect(fixture.pasteboard.value?.trimmingCharacters(in: .whitespacesAndNewlines)
             == "Keep this transcript")
         #expect(fixture.insertion.values.map {

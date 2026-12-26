@@ -793,11 +793,19 @@ struct DictationOriginal {
 /// Historical delivery information only. Copy always uses the unchanged text.
 enum DictationDeliveryNotice: String, Codable, Sendable {
     case interrupted, notInserted, checkEditor, clipboardOnly, returnSkipped
+    case eventsPosted, cursorAdvanced
+
+    // Offered recovery can copy a selected suffix, never repost it automatically.
+    var offersRemainder: Bool { self == .checkEditor || self == .eventsPosted || self == .returnSkipped }
+    var needsCopyReview: Bool { self == .interrupted || offersRemainder }
+    var needsAttention: Bool { self == .notInserted || needsCopyReview }
 
     var title: String {
         switch self {
         case .interrupted: return "Recording interrupted · Review partial transcript"
-        case .notInserted: return "Not inserted"
+        case .notInserted: return "Not inserted · Review before copying"
+        case .eventsPosted: return "Typing attempted · Check the original field"
+        case .cursorAdvanced: return "Cursor moved · Text not verified"
         case .checkEditor: return "Insertion uncertain · Check before pasting"
         case .clipboardOnly: return "Copied to clipboard only"
         case .returnSkipped: return "Return skipped · Check the original field"
@@ -1198,9 +1206,9 @@ enum HUDVisualState: Equatable {
         case .copied:
             return "Dictation copied"
         case .unverified:
-            return "Check the text. Cadence could not verify insertion"
+            return "Check the original field. Cadence could not verify the result."
         case .success:
-            return "Dictation inserted"
+            return "The cursor moved. Check the text in the original field."
         case .cancelled:
             return "Dictation cancelled"
         case .error(let message):

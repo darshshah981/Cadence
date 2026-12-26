@@ -6775,7 +6775,11 @@ final class AppModel: ObservableObject {
         ) else { return }
         // A posted event is weaker evidence than observed cursor progress.
         // Do not retain target content or imply that the editor was read.
-        if delivery == .eventsPosted { item.deliveryNotice = .checkEditor }
+        // An uncertain recovery already carries the only supported unsent
+        // boundary. Preserve it even if its draft is subsequently copied.
+        if item.deliveryNotice == nil, let delivery {
+            item.deliveryNotice = delivery == .eventsPosted ? .eventsPosted : .cursorAdvanced
+        }
         guard !historyArchive.wasRemoved(item.id),
               shouldArchive(item.text, permit: draft.historyPermit, sourceID: item.id,
                             notice: item.deliveryNotice, stoppedAfterUTF16: item.stoppedAfterUTF16) else { return }

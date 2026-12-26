@@ -10,7 +10,7 @@ enum InterruptedDictationSource {
                               now: ContinuousClock.Instant) -> (String, DictationDeliveryNotice)? {
         switch self {
         case .saved(let item):
-            guard let notice = item.deliveryNotice, (!item.isComposeResult || notice == .checkEditor),
+            guard let notice = item.deliveryNotice, (!item.isComposeResult || notice == .checkEditor || notice == .eventsPosted),
                   archive.containsCurrent(item) else { return nil }
             return (item.text, notice)
         case .temporary(let id):
@@ -28,7 +28,7 @@ enum InterruptedDictationSource {
     func remainder(after ending: String, occurrence: Int? = nil, archive: TranscriptHistoryArchive, retention: TranscriptHistoryRetention,
                    now: ContinuousClock.Instant = .now) -> String? {
         guard let (text, notice) = currentWords(archive: archive, retention: retention, now: now),
-              notice == .checkEditor || notice == .returnSkipped,
+              notice.offersRemainder,
               case let .found(tail) = DictationRemainder.find(after: ending, in: text, occurrence: occurrence) else { return nil }
         return tail
     }
@@ -498,7 +498,9 @@ enum TranscriptHistoryMarkdownFormatter {
         for item in history {
             sections.append(contentsOf: ["", "## \(timestampFormatter.string(from: item.createdAt))", ""])
             if let notice = item.deliveryNotice {
-                sections.append(contentsOf: ["**\(notice.title)**", ""])
+                // Keep the established Markdown heading free of a live UI action.
+                let heading = notice == .notInserted ? "Not inserted" : notice.title
+                sections.append(contentsOf: ["**\(heading)**", ""])
             }
             if includeOriginals, let originalText = item.composeOriginalText {
                 sections.append(contentsOf: [
@@ -536,7 +538,7 @@ struct TranscriptHistorySearch: Hashable, Sendable {
             case .clipboard: return item.deliveryNotice == .clipboardOnly
             case .review:
                 guard let notice = item.deliveryNotice else { return false }
-                return notice != .clipboardOnly
+                return notice.needsAttention
             }
         }
     }

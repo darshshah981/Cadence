@@ -630,6 +630,45 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
+    func testHistoryDistinguishesDeliveryEvidenceAndLimitsRecovery() throws {
+        let app = XCUIApplication()
+        app.launchArguments = ["--scribe-fixture", "history", "--delivery-review"]
+        app.launch()
+        let sidebar = app.buttons["sidebar-speech-to-text"]
+        XCTAssertTrue(sidebar.waitForExistence(timeout: 8))
+        sidebar.click()
+
+        let cases = [
+            ("cursorAdvanced", "Cursor moved · Text not verified", false),
+            ("eventsPosted", "Typing attempted · Check the original field", true),
+            ("checkEditor", "Insertion uncertain · Check before pasting", true),
+            ("notInserted", "Not inserted · Review before copying", false),
+            ("clipboardOnly", "Copied to clipboard only", false)
+        ]
+        for (index, entry) in cases.enumerated() {
+            let (code, label, canCompare) = entry
+            let open = app.buttons["speech-history-open-7D260ACB-8416-4E74-AD9A-8474A279066\(index)"]
+            XCTAssertTrue(open.waitForExistence(timeout: 4), code)
+            XCTAssertTrue((open.value as? String)?.hasPrefix(label) == true, code)
+            open.click()
+            let detail = app.descendants(matching: .any)["dictation-history-detail"]
+            XCTAssertTrue(detail.waitForExistence(timeout: 3))
+            let status = detail.descendants(matching: .any)["delivery-evidence-" + code].firstMatch
+            XCTAssertTrue(status.waitForExistence(timeout: 3), code)
+            XCTAssertEqual(status.label, label, code)
+            XCTAssertGreaterThan(status.frame.width, 0)
+            XCTAssertGreaterThan(status.frame.height, 0)
+            XCTAssertTrue(app.buttons["dictation-history-copy-button"].exists)
+            let comparison = detail.descendants(matching: .any)["Find where typing stopped"].firstMatch
+            XCTAssertEqual(comparison.exists, canCompare, code)
+            XCTAssertFalse(app.buttons["dictation-copy-unsent"].exists)
+            XCTAssertFalse(app.buttons["dictation-copy-after-match"].exists)
+            XCTAssertFalse(app.buttons["Retry insertion"].exists)
+            app.buttons["dictation-history-back"].click()
+        }
+    }
+
+    @MainActor
     func testComposeHistoryOpensInsideMainWindowAndReturnsToList() throws {
         let app = XCUIApplication()
         app.launchArguments = ["--scribe-fixture", "history"]

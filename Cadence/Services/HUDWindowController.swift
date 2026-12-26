@@ -1578,7 +1578,7 @@ final class HUDViewModel: ObservableObject {
         let hasUnsentText: Bool
 
         var requiresReview: Bool {
-            hasUnsentText || notice == .interrupted || notice == .checkEditor || notice == .returnSkipped
+            hasUnsentText || notice?.needsCopyReview == true
         }
 
         var copyLabel: String {

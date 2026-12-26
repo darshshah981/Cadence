@@ -1333,7 +1333,7 @@ struct TemporaryTranscriptControls: View {
                 if revealedID == id, let text = appModel.temporaryTranscriptText(id) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 8) {
-                            if appModel.temporaryDeliveryNotice == .checkEditor || appModel.temporaryDeliveryNotice == .returnSkipped {
+                            if appModel.temporaryDeliveryNotice?.offersRemainder == true {
                                 DictationRemainderReview(text: text) {
                                     appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .temporary(id))
                                 }
@@ -2130,7 +2130,8 @@ private struct TranscriptHistoryDetailView: View {
                         InterruptedCopyEditor(original: item.text, appModel: appModel, source: .saved(item))
                             .id(item.id)
                     }
-                    if item.deliveryNotice == .checkEditor || (!item.isComposeResult && item.deliveryNotice == .returnSkipped) {
+                    if let notice = item.deliveryNotice, notice.offersRemainder,
+                       !item.isComposeResult || notice != .returnSkipped {
                         DictationRemainderReview(text: item.text) {
                             appModel.copyDictationRemainder(after: $0, occurrence: $1, from: .saved(item))
                         }

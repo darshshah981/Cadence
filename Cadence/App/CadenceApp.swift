@@ -239,8 +239,7 @@ private struct CadenceMenuBarMenu: View {
                 Text("No recent transcripts")
             } else {
                 ForEach(appModel.transcriptHistory.prefix(8)) { item in
-                    if let notice = item.deliveryNotice,
-                       notice == .interrupted || notice == .checkEditor || notice == .returnSkipped {
+                    if let notice = item.deliveryNotice, notice.needsCopyReview {
                         Menu(transcriptMenuTitle(for: item)) {
                             Text(notice.title)
                             if item.unsentText != nil {

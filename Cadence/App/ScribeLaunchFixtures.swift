@@ -190,6 +190,20 @@ enum ScribeLaunchFixtures {
                 TranscriptHistoryItem(text: "Local rehearsal \($0).", createdAt: time.addingTimeInterval(-Double($0)))
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--delivery-review") {
+            let states: [DictationDeliveryNotice] = [
+                .cursorAdvanced, .eventsPosted, .checkEditor, .notInserted, .clipboardOnly
+            ]
+            return states.enumerated().map { index, notice in
+                var item = TranscriptHistoryItem(
+                    id: UUID(uuidString: "7D260ACB-8416-4E74-AD9A-8474A279066\(index)")!,
+                    text: "Review example \(index + 1). Check this ending.",
+                    createdAt: Date(timeIntervalSince1970: 1_722_000_000 - Double(index))
+                )
+                item.deliveryNotice = notice
+                return item
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("--remainder-review") {
             var item = TranscriptHistoryItem(
                 id: UUID(uuidString: "E6A927B0-6045-4413-972D-5C0B621F5D57")!,

@@ -833,3 +833,9 @@ The [source matrix](cadence-verification.md#independent-context-grants) exercise
 **037.** The previous decision compared lifecycle risks without measuring either design.
 
 [The paired experiment](cadence-session-ownership.md#paired-ownership-benchmark) retained the incremental design. Each prototype rejected every scheduled invalid commit, with five defective controls caught. One cancellable owner saved 6–8 KiB per backlog but increased the median paired cost by less than a microsecond per session. This settles the architecture comparison only. The real side effects in 038 need separate evidence.
+
+## Review 127
+
+**072.** A pinned cursor could leave an unmarked History item if the process stopped after the first save. Even completed attempts and cursor observations were indistinguishable from legacy entries. The old path failed six assertions across two input modes.
+
+Save the warning before posting and replace it only after observing an outcome. Preserve a known unsent boundary, restrict suffix comparison to eligible snapshots and keep the existing Markdown heading. The first focused run caught a changed export heading. After repair, 420 passed, four opt-in checks skipped and none failed. A signed UI case now covers five outcomes. It still needs to run. These changes follow the frozen 1847a498 image.

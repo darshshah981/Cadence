@@ -816,13 +816,14 @@ final class DictationCoordinator {
             }
             state = .inserting
             pendingTranscript = nil
-            // Without a pinned range even a successful post needs review.
-            // Include that warning in the first save, before any keystrokes.
-            let initialNotice: DictationDeliveryNotice? = !copiesToClipboard && selectionPin == nil ? .checkEditor : nil
+            // The first snapshot can outlive the process or a cancelled post.
+            // Until the terminal observation arrives, assume an editor write
+            // could be partial. A clipboard-only operation never types.
+            let initialNotice: DictationDeliveryNotice = copiesToClipboard ? .notInserted : .checkEditor
             onTranscript?(finalText, sessionID, transcript.cleanedText, initialNotice)
             // Text insertion is normally shorter than a HUD content
             // transition. Keep the visible sequence stable—Transcribing moves
-            // directly to Inserted instead of flashing an ephemeral label.
+            // directly to the observed outcome without flashing an ephemeral label.
 
             timing.deliveryStart = clock.nowNanoseconds()
             let insertionStartedAt = Date()
@@ -990,8 +991,17 @@ final class DictationCoordinator {
                 )
                 throw error
             }
-            let delivery: HUDVisualState = copiesToClipboard ? .copied : (selectionPin == nil ? .unverified : .success)
-            if copiesToClipboard { onDeliveryNotice?(sessionID, .clipboardOnly, nil) }
+            let delivery: HUDVisualState
+            if copiesToClipboard {
+                delivery = .copied
+                onDeliveryNotice?(sessionID, .clipboardOnly, nil)
+            } else if insertionText.isEmpty {
+                // A Return event alone says nothing about a cursor or a submission.
+                delivery = .unverified
+            } else {
+                delivery = selectionPin == nil ? .unverified : .success
+                onDeliveryNotice?(sessionID, selectionPin == nil ? .eventsPosted : .cursorAdvanced, nil)
+            }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
             let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)

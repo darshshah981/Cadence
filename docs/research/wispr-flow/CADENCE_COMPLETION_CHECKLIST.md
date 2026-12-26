@@ -300,6 +300,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **037** — [Ownership comparison](../../cadence-session-ownership.md#paired-ownership-benchmark) supports retaining the existing coordinators. It measured authorization under a real lease arbiter with synthetic destinations. Production write safety remains open under 038.
 
+- **072** — History records uncertainty before the first keystroke and stores only the evidence observed afterward. The previous code failed the interrupted-save regression. Signed rendering checks remain separate from the 420 passing native checks.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

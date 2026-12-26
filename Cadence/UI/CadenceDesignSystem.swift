@@ -87,8 +87,20 @@ struct CadenceComposeIcon: View {
 struct DictationDeliveryLabel: View {
     let notice: DictationDeliveryNotice
 
+    private var symbol: String {
+        switch notice {
+        case .clipboardOnly: "doc.on.clipboard"
+        case .cursorAdvanced: "text.cursor"
+        case .eventsPosted: "keyboard"
+        default: "exclamationmark.triangle"
+        }
+    }
+
     var body: some View {
-        Label(notice.title, systemImage: notice == .clipboardOnly ? "doc.on.clipboard" : "exclamationmark.triangle")
+        Label(notice.title, systemImage: symbol)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(notice.title))
+            .accessibilityIdentifier("delivery-evidence-" + notice.rawValue)
             .font(.caption.weight(.medium))
             .foregroundStyle(FlowTheme.textSecondary)
             .multilineTextAlignment(.leading)
