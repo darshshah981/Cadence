@@ -278,7 +278,8 @@ final class JourneyMeetingLoad: AudioCaptureServing, @unchecked Sendable {
                 phase(index == 0 ? "capture" : "recapture", 3)
                 try await waitUntil(seconds + 45) {
                     guard model.stoppableMeetingRecordingID == owner,
-                          arbiter.activeKind == .meeting else { throw CancellationError() }
+                          arbiter.activeKind == .meeting,
+                          !NSApp.windows.contains(where: { $0.isVisible }) else { throw CancellationError() }
                     return queue.sync { sent == target }
                 }
                 let live = model.meetingNotes.flatMap(\.transcriptSegments)

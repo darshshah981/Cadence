@@ -1155,6 +1155,15 @@ final class AppModel: ObservableObject {
             }
         }
 
+        #if DEBUG
+        // This runner owns a synthetic source and a private recording store.
+        // Do not start desktop observers, shortcuts, permission prompts or UI.
+        if let load = JourneyMeetingLoad.current {
+            Task { @MainActor in await load.run(model: self, arbiter: self.voiceSessionArbiter) }
+            return
+        }
+        #endif
+
         focusedApplicationMonitor.onChange = { identity in
             applicationPresentationArbiter.updateLive(identity)
         }
@@ -1229,11 +1238,7 @@ final class AppModel: ObservableObject {
         }
         showMainWindow()
         #if DEBUG
-        if let load = JourneyMeetingLoad.current {
-            Task { @MainActor in await load.run(model: self, arbiter: self.voiceSessionArbiter) }
-        } else {
-            presentScribeLaunchFixtureIfNeeded()
-        }
+        presentScribeLaunchFixtureIfNeeded()
         #endif
         // Local speech startup is independent of writing providers, the
         // installed-app catalog and calendar access. Start it immediately.
@@ -1313,6 +1318,10 @@ final class AppModel: ObservableObject {
     private var displayedRecording: RecordingIndicator?
 
     private func refreshRecordingIndicators() {
+        #if DEBUG
+        // Real capture always keeps the bar, notch and spoken indicators.
+        guard JourneyMeetingLoad.current == nil else { return }
+        #endif
         let next = recordingIndicator
         guard displayedRecording != next else { return }
         let previous = displayedRecording

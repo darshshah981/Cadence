@@ -163,6 +163,14 @@ struct HUDView: View {
     @Environment(\.colorSchemeContrast) private var colorSchemeContrast
 
     var body: some View {
+        // The hidden sentinel carries a historical transcribing visual state.
+        // Ordering its NSPanel out does not stop SwiftUI's animation timeline.
+        if model.state.isVisible {
+            visibleHUD
+        }
+    }
+
+    private var visibleHUD: some View {
         ZStack(alignment: attachment.alignment) {
             if !model.presentation.isExpanded {
                 pillChrome
@@ -244,6 +252,7 @@ struct HUDView: View {
             Image(systemName: "stop.fill")
                 .font(.system(size: 10, weight: .medium))
                 .foregroundStyle(FlowTheme.textSecondary)
+                .frame(width: renderedWidth, height: HUDMetrics.panelHeight)
         case .recording(let triggerMode, let showsHint):
             recordingPill(
                 triggerMode: triggerMode,
@@ -253,17 +262,22 @@ struct HUDView: View {
                 renderedWidth: renderedWidth
             )
         case .scribeRecording where model.state.recordingIndicator?.barTitle != nil:
-            // Show ownership, never a guessed waveform or a foreground editor.
+            // The outer stack pins its children to the selected screen corner.
+            // Give the badge the same canvas as its chrome, even during a morph.
             HStack(spacing: 6) {
                 Image(systemName: "record.circle.fill")
                     .foregroundStyle(Color.red)
-                Text(model.state.recordingIndicator?.barTitle ?? "")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                ViewThatFits(in: .horizontal) {
+                    Text(model.state.recordingIndicator?.barTitle ?? "")
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                        .lineLimit(1)
+                        .fixedSize()
+                    Color.clear.frame(width: 0, height: 0)
+                }
             }
-            .padding(.horizontal, 8)
+            .padding(.horizontal, 10)
+            .frame(width: renderedWidth, height: HUDMetrics.panelHeight)
         case .scribeRecording:
             recordingPill(
                 triggerMode: .tapToStartStop,

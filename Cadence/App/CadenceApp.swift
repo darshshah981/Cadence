@@ -10,6 +10,10 @@ enum CadenceApplicationEntry {
             CadenceServiceTestHost.main()
             return
         }
+        if JourneyMeetingLoad.current != nil {
+            CadenceMeetingLoadHost.main()
+            return
+        }
         switch SystemAudioSmoke.request(arguments: ProcessInfo.processInfo.arguments) {
         case .none: break
         case .run:
@@ -112,6 +116,15 @@ private struct SystemAudioSmokeHost: App {
             }
         }
     }
+}
+
+/// Keep the synthetic meeting runner out of the real menu bar. The strict
+/// argument, environment and fixture checks run before this host exists.
+@MainActor
+private struct CadenceMeetingLoadHost: App {
+    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
+    private let model = AppModel()
+    var body: some Scene { Settings { EmptyView() } }
 }
 
 /// Swift Testing still needs a real AppKit run loop. Service tests create

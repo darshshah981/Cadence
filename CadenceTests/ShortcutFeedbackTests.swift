@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SwiftUI
 import Testing
 @testable import Cadence
 
@@ -403,6 +404,55 @@ struct ShortcutFeedbackTests {
         let primary: [RecordingIndicator] = [.dictation, .compose, .revision, .memoryCommand, .transcriptOnly]
         #expect(Set(primary.map(\.title)).count == primary.count)
         #expect(primary.allSatisfy { $0.barTitle == nil })
+    }
+
+    @Test(arguments: HUDPosition.allCases)
+    func recordingBadgeStaysCenteredAndRetiresWhenHidden(_ position: HUDPosition) throws {
+        let model = HUDViewModel()
+        model.position = position
+        var overlay = HUDRecordingOverlay()
+        let indicators: [RecordingIndicator] = [.ending, .microphoneCheck, .meeting(.microphone),
+            .meeting(.systemAudio), .meeting(.microphoneAndSystemAudio)]
+        for indicator in indicators {
+            let next = overlay.set(indicator)
+            model.apply(try #require(next))
+            let image = try renderBadge(model)
+            // Read the actual red symbol inside the outline. The original
+            // right-anchored row landed against the lower edge at y = 37.
+            var red = [NSPoint]()
+            var bright = [NSPoint]()
+            for y in 6..<(image.pixelsHigh - 6) {
+                for x in 8..<(image.pixelsWide - 8) {
+                    guard let pixel = image.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                          pixel.alphaComponent > 0.6 else { continue }
+                    let point = NSPoint(x: x, y: y)
+                    if pixel.redComponent > 0.8, pixel.greenComponent < 0.42, pixel.blueComponent < 0.42 {
+                        red.append(point)
+                    } else if min(pixel.redComponent, pixel.greenComponent, pixel.blueComponent) > 0.7 {
+                        bright.append(point)
+                    }
+                }
+            }
+            let left = try #require(red.map(\.x).min())
+            let right = try #require(bright.map(\.x).max())
+            let midY = CGFloat(image.pixelsHigh - 1) / 2
+            #expect(abs((left + right) / 2 - CGFloat(image.pixelsWide - 1) / 2) <= 3)
+            #expect(abs(red.map(\.y).reduce(0, +) / CGFloat(red.count) - midY) <= 2)
+            #expect(abs(bright.map(\.y).reduce(0, +) / CGFloat(bright.count) - midY) <= 3)
+        }
+        let hidden = overlay.set(nil)
+        model.apply(try #require(hidden))
+        let retired = try renderBadge(model)
+        #expect(retired.colorAt(x: retired.pixelsWide / 2, y: retired.pixelsHigh / 2)?.alphaComponent == 0)
+    }
+
+    private func renderBadge(_ model: HUDViewModel) throws -> NSBitmapImageRep {
+        let content = HUDView(model: model)
+            .frame(width: model.renderedWidth, height: HUDMetrics.panelHeight)
+            .environment(\.colorScheme, .dark)
+        let renderer = ImageRenderer(content: content)
+        renderer.scale = 1
+        return NSBitmapImageRep(cgImage: try #require(renderer.cgImage))
     }
 
     @Test
