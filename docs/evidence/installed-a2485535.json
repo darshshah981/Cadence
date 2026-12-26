@@ -1,0 +1,58 @@
+{
+  "installedRelease": {
+    "baseEnglishRetained": true,
+    "build": 723,
+    "deepStrictSignature": true,
+    "designatedRequirementMatchesPrevious": true,
+    "distribution": "NOT_RUN",
+    "executableMatchesStaged": true,
+    "executableSHA256": "3d5a854fb0fc671f9fb166812df7a049d329ef60b9a9ae2f843f4af9ebfe9ac8",
+    "identityMatchesPriorRelease": true,
+    "installedExecutableSHA256": "3d5a854fb0fc671f9fb166812df7a049d329ef60b9a9ae2f843f4af9ebfe9ac8",
+    "launchCompleted": true,
+    "notarization": "NOT_RUN",
+    "packagedArchitectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "prepareObservations": 1,
+    "prepareSeconds": 1.093,
+    "previousBuildRetained": 713,
+    "runningArchitecture": "arm64",
+    "runningExecutableMatchesInstalledInode": true
+  },
+  "meetingContrast": {
+    "file": "Cadence/UI/MeetingNotesWindow.swift",
+    "fileSHA256": "500b6fe3368f9a1fc320d6ac3f1c14c4fc5dd4646d0fc281a986df8c2f177240",
+    "reviewedRevision": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+    "unchangedSinceReview": true
+  },
+  "observedOn": "2026-12-26",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "revision": "a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4",
+  "scope": "The installed process is the Developer ID Release. The two performance runs and native tests used the signed Debug library at the same source revision. No software distribution is implied.",
+  "signedDebug": {
+    "architecture": "arm64",
+    "background": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 1799,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 11,
+      "totalTestCount": 1810
+    },
+    "dylibSHA256": "295db74bb364ee64e91c11fd37cf00558ad6482b125ebd522f36c13633f0927b",
+    "focused": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 246,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 0,
+      "totalTestCount": 246
+    },
+    "scope": "The focused run overlaps the background suite. Skipped methods were eight optional model checks, one save and reopen check and two foreground integration checks. These are separate from the two timing protocols.",
+    "unitBundleSHA256": "99202693deb1a192e5b6291b13bb6b16ed6ac7102ac11deaad8c63a9dc43523d"
+  }
+}

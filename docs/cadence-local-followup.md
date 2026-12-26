@@ -22,7 +22,13 @@ The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts w
 | No qualifying run | [153](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-153) [154](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-154) | Obtain approval for live OpenAI, OpenRouter and DeepSeek requests. Local responses cannot establish the remote results. |
 | No qualifying run | [161](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-161) [164](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-164) | Collect five actual workdays after field certification. Release approval, distribution and download checks are outstanding. |
 
-**[Build 713](#build-713-on-the-mac) is installed.** It retains the recording badge, startup and meeting repairs from [build 671](#installed-build) and includes the accessibility and meeting-list changes. A rollback copy of 671 stays on the Mac. The [active selection repair](#two-display-review) is a later source change.
+**[Build 723](#build-723-on-the-mac) is installed.** It includes the [active meeting selection repair](#two-display-review) and the two [measured performance changes](#measured-recording-and-insertion-latency). Build 713 remains available as a rollback copy.
+
+## Build 723 on the Mac
+
+On 26 December 2026, the [Developer ID Release](evidence/installed-a2485535.json) from [`a2485535`](https://github.com/darshshah981/Cadence/commit/a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4) replaced 713 in `/Applications/Cadence.app` after the source and evidence reached GitHub main. The staged and installed executable hashes matched. The app finished launching natively on Apple silicon. The running process loaded the same executable that was installed in Applications. The universal app includes x86_64 and arm64. Both the deep signature check and the comparison with 713's designated requirement passed. The calendar configuration, registered URL types and Base English selection were preserved. The first successful model preparation took 1.093 seconds.
+
+The update includes the active selection contrast fix from [`1e789bfb`](#two-display-review) and both [performance changes](#measured-recording-and-insertion-latency). The matching [signed Debug library](evidence/performance-a2485535.json) supplied the measured timings and native test results. The previous app is preserved locally under `Build/InstallBackups/20261226-pre-723/Cadence.app`. This was a local installation. No disk image, notarization submission, public binary or updater release was made.
 
 ## Measured recording and insertion latency
 

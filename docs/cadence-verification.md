@@ -2,7 +2,7 @@
 
 ## Latest installation and documentation
 
-[Build 713 is installed](cadence-local-followup.md#build-713-on-the-mac) from `bf63ff9e`. The [running executable and signed test results](evidence/installed-bf63ff9e.json) supersede earlier installation snapshots. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The scope below describes the starting checkpoint.
+[Build 723 is installed](cadence-local-followup.md#build-723-on-the-mac) from `a2485535`. The [running executable receipt](evidence/installed-a2485535.json) distinguishes the installed Release from the tested Debug library. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The [previous receipt](evidence/installed-bf63ff9e.json) remains available for build 713.
 
 <a name="item-141"></a>
 **141 · Verified on the reference display.** At `a2485535`, [all 100 normal and 100 backlogged warm pulses](cadence-local-followup.md#measured-recording-and-insertion-latency) reached the external 60 Hz display within two measured refresh periods. The maxima were 1.996 and 1.880 periods. The earlier misses remain visible. The [additional 120 Hz run](cadence-local-followup.md#built-in-display-at-120-hz) met that limit on 54 of 100 loaded pulses. Performance at 120 Hz remains open. The stop point is the first qualifying presented frame, independently of when drawing finished.
@@ -185,7 +185,9 @@ The signed 520-point inspector fixture exposed two different source kinds, exact
 ## Build, installation and distribution
 
 <a name="item-167"></a>
-**167 · Installed on 26 December 2026.** Developer ID Release 713 at `bf63ff9e` passed the [installed executable checks](cadence-local-followup.md#build-713-on-the-mac). The matching Debug host supplied runtime test evidence. Build 713 has no notarization or distribution claim.
+**167 · Installed on 2026-12-26.** Developer ID Release 723 from `a2485535` passed the [installed executable checks](cadence-local-followup.md#build-723-on-the-mac). The matching signed Debug library supplied the timing and native checks. This installation did not include notarization or distribution.
+
+**Earlier installation on 26 December 2026.** Developer ID Release 713 at `bf63ff9e` passed the [installed executable checks](cadence-local-followup.md#build-713-on-the-mac). The matching Debug host supplied runtime test evidence. Build 713 has no notarization or distribution claim.
 
 **Earlier build and installation status on 25 December 2026.** Local main at `67c3450bfa13bb41f555e85c36c8f51b31b7f174` generated cleanly. Each of 187 app files, 94 test files and one interface-test file appeared in its intended build phase. The Apple Development Debug build and the unsigned optimized Release contained both Intel and Apple silicon slices. The only build warning in each was skipped App Intents metadata extraction for an app without that framework. Strict verification of the development signature passed. A separate observer matched the launched executable, bundle, source identifier and visible window, then requested exit. The signed development audio fixture produced 141,760 frames.
 
