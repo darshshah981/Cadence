@@ -630,8 +630,9 @@ final class AppModel: ObservableObject {
         self.keptOrphanedRecordings = keptOrphans
         #if DEBUG
         self.systemAudioCaptureService = recordingJourney?.systemAudio ?? (SystemAudioCaptureService() as any SystemAudioCaptureServing)
-        self.meetingMicrophoneCaptureService = recordingJourney?.audio ?? (AudioCaptureService() as any AudioCaptureServing)
-        if recordingJourney != nil {
+        self.meetingMicrophoneCaptureService = JourneyMeetingLoad.current
+            ?? (recordingJourney?.audio as (any AudioCaptureServing)?) ?? AudioCaptureService()
+        if recordingJourney != nil, JourneyMeetingLoad.current == nil {
             self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(
                 audioStore: meetingAudioStore, makeEngine: { JourneySpeech() }
             )
@@ -1209,7 +1210,11 @@ final class AppModel: ObservableObject {
         }
         showMainWindow()
         #if DEBUG
-        presentScribeLaunchFixtureIfNeeded()
+        if let load = JourneyMeetingLoad.current {
+            Task { @MainActor in await load.run(model: self, arbiter: self.voiceSessionArbiter) }
+        } else {
+            presentScribeLaunchFixtureIfNeeded()
+        }
         #endif
         Task {
             if featureFlags.scribeEnabled {
@@ -1813,6 +1818,9 @@ final class AppModel: ObservableObject {
     }
 
     func showMainWindow() {
+        #if DEBUG
+        guard JourneyMeetingLoad.current == nil else { return }
+        #endif
         preferencesLogger.info("Cadence main window requested")
         analytics.track("main_window_opened")
         mainWindowController.show(appModel: self)
@@ -7525,7 +7533,7 @@ final class AppModel: ObservableObject {
 
     private static func makeMeetingTranscriptionService() -> MeetingRollingTranscriptionService {
         #if DEBUG
-        if ScribeLaunchFixtures.recordingJourneyID != nil {
+        if ScribeLaunchFixtures.recordingJourneyID != nil, JourneyMeetingLoad.current == nil {
             return MeetingRollingTranscriptionService(
                 engine: JourneySpeech(), windowDuration: MeetingTranscriptionTuning.rollingWindowDuration
             )

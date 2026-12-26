@@ -39,6 +39,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private static var pendingMainWindowOpen = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        #if DEBUG
+        if JourneyMeetingLoad.current != nil {
+            NSApp.setActivationPolicy(.accessory)
+            return
+        }
+        #endif
         NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         if AppActivationPolicy.shouldOpenMainWindow(for: .launch) {

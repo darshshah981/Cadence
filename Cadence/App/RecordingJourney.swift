@@ -1,6 +1,7 @@
 #if DEBUG
 import AVFoundation
 import CoreAudio
+import CryptoKit
 import Foundation
 import SwiftUI
 
@@ -154,6 +155,149 @@ actor JourneySpeech: TranscriptionEngine {
         defer { utterances += 1 }
         let text = utterances == 0 ? "Ask for a review of the proposal before our meeting tomorrow." : "Make it shorter."
         return .init(rawText: text, cleanedText: text, duration: metrics.duration)
+    }
+}
+
+/// Timed replay for the private, offline resource study. This adapter has no
+/// device or selectable input. A conflicting live flag must fail before startup.
+final class JourneyMeetingLoad: AudioCaptureServing, @unchecked Sendable {
+    static let current: JourneyMeetingLoad? = {
+        let args = ProcessInfo.processInfo.arguments
+        guard args.contains("--synthetic-meeting-load") else { return nil }
+        guard let id = ScribeLaunchFixtures.meetingJourneyID else { exit(64) }
+        let pilot = args.contains("--load-pilot")
+        let expected = ["--scribe-fixture", "settings", "--recording-journey", id.uuidString,
+                        "--meeting-review", "--synthetic-meeting-load"] + (pilot ? ["--load-pilot"] : [])
+        let root = URL(fileURLWithPath: "/private/tmp/cadence-meeting-load-" + id.uuidString, isDirectory: true)
+        let file = root.appendingPathComponent("speech.pcm")
+        let manager = FileManager.default
+        guard Array(args.dropFirst()) == expected,
+              manager.homeDirectoryForCurrentUser.resolvingSymlinksInPath().path == root.path + "/home",
+              manager.temporaryDirectory.resolvingSymlinksInPath().path == root.path + "/tmp",
+              file.resolvingSymlinksInPath().path == file.path,
+              (try? file.resourceValues(forKeys: [.fileSizeKey]).fileSize) == 175_116,
+              let data = try? Data(contentsOf: file), data.count == 175_116,
+              SHA256.hash(data: data).map({ String(format: "%02x", $0) }).joined()
+                == "57ddd302e20b33dc14885d51641b41b5e68f7603cad06da504ac9bd8bf50950b" else { exit(64) }
+        return JourneyMeetingLoad(pcm: data, pilot: pilot)
+    }()
+
+    private let pilot: Bool
+    private let chunks: [(AudioChunk, Double)]
+    private let queue = DispatchQueue(label: "Cadence.SyntheticMeeting", qos: .userInitiated)
+    private var timer: DispatchSourceTimer?
+    private var sent = 0
+    private var target = 0
+
+    private init(pcm: Data, pilot: Bool) {
+        self.pilot = pilot
+        var samples = pcm.withUnsafeBytes { bytes in
+            stride(from: 0, to: pcm.count, by: 2).map {
+                Float(Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: $0, as: Int16.self))) / 32_768
+            }
+        }
+        samples += Array(repeating: 0, count: 8 * 16_000 - samples.count)
+        self.chunks = stride(from: 0, to: samples.count, by: 320).map { offset in
+            let block = Array(samples[offset..<(offset + 320)])
+            return (AudioChunk(samples: block, frameCount: 320, sampleRate: 16_000),
+                    Double(block.map { abs($0) }.max() ?? 0))
+        }
+    }
+
+    func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        try queue.sync {
+            guard timer == nil, target > 0, sent == 0 else { throw CancellationError() }
+            let source = DispatchSource.makeTimerSource(queue: queue)
+            timer = source
+            source.schedule(deadline: .now() + .milliseconds(20), repeating: .milliseconds(20), leeway: .milliseconds(1))
+            source.setEventHandler { [weak self] in
+                guard let self, self.timer != nil, self.sent < self.target else { return }
+                let (chunk, level) = self.chunks[self.sent % self.chunks.count]
+                chunkHandler(chunk, level)
+                self.sent += 1
+            }
+            source.resume()
+        }
+    }
+
+    func stopCapture() -> AudioCaptureSessionMetrics {
+        queue.sync {
+            timer?.cancel()
+            timer = nil
+            return .init(duration: Double(sent) / 50, frameCount: sent * 320, sampleRate: 16_000,
+                         speechDetected: sent > 0, speechFrameCount: sent * 320, peakLevel: 1)
+        }
+    }
+
+    private func phase(_ label: String, _ count: Int = 0) {
+        print("CADENCE_LOAD", label, count)
+        fflush(stdout)
+    }
+
+    @MainActor
+    private func waitUntil(_ seconds: Int, _ ready: () throws -> Bool) async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
+        while try !ready() {
+            guard ContinuousClock.now < deadline else { throw CancellationError() }
+            try await Task.sleep(for: .milliseconds(100))
+        }
+    }
+
+    @MainActor
+    func run(model: AppModel, arbiter: VoiceSessionArbiter) async {
+        do {
+            guard model.recordingJourney?.meetingReview == true else { throw CancellationError() }
+            model.setMeetingCaptureSource(.microphone)
+            phase("idle")
+            try await Task.sleep(for: .seconds(pilot ? 3 : 60))
+            for (index, seconds) in [pilot ? 8 : 600, 8].enumerated() {
+                queue.sync { sent = 0; target = seconds * 50 }
+                phase(index == 0 ? "start" : "restart")
+                model.startMeetingCaptureForSelectedMeeting()
+                try await waitUntil(30) {
+                    if case .failed = model.systemAudioCaptureState { throw CancellationError() }
+                    return model.systemAudioCaptureState == .capturing
+                }
+                guard let owner = model.stoppableMeetingRecordingID else { throw CancellationError() }
+                for kind in [VoiceSessionKind.microphoneCheck, .dictation, .scribe] {
+                    do {
+                        let unexpected = try arbiter.acquire(for: kind)
+                        arbiter.release(unexpected)
+                        throw CancellationError()
+                    } catch VoiceSessionArbiterError.busy(.meeting) {}
+                }
+                phase(index == 0 ? "capture" : "recapture", 3)
+                try await waitUntil(seconds + 45) {
+                    guard model.stoppableMeetingRecordingID == owner,
+                          arbiter.activeKind == .meeting else { throw CancellationError() }
+                    return queue.sync { sent == target }
+                }
+                let live = model.meetingNotes.flatMap(\.transcriptSegments)
+                    .filter { $0.recordingID == owner && $0.origin == .liveDraft && !$0.text.isEmpty }.count
+                phase(index == 0 ? "finish" : "refinish", live)
+                model.stopMeetingCapture(recordingID: owner)
+                try await waitUntil(180) {
+                    guard let note = model.meetingNotes.first(where: {
+                        $0.effectiveAudioRecordings.contains { $0.id == owner }
+                    }), let recording = note.effectiveAudioRecordings.first(where: { $0.id == owner }) else { return false }
+                    if recording.effectiveState == .finalizationFailed { throw CancellationError() }
+                    guard recording.effectiveState == .final else { return false }
+                    guard recording.frameCount == seconds * 16_000, recording.hasAudioWriteGap != true,
+                          arbiter.activeKind == nil, model.systemAudioCaptureState == .idle,
+                          note.transcriptSegments.contains(where: {
+                              $0.recordingID == owner && $0.origin == .final && !$0.text.isEmpty
+                          }) else { throw CancellationError() }
+                    return true
+                }
+                phase(index == 0 ? "recovered" : "rested", seconds * 16_000)
+                try await Task.sleep(for: .seconds(pilot ? 3 : 60))
+            }
+            phase("done")
+            NSApp.terminate(nil)
+        } catch {
+            phase("failed")
+            exit(65)
+        }
     }
 }
 

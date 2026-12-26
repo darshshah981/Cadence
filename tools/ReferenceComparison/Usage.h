@@ -11,10 +11,10 @@ typedef struct {
     int valid;
 } ReferenceUse;
 
-static inline ReferenceUse referenceUsage(void) {
+static inline ReferenceUse referenceUsageFor(pid_t pid) {
     struct rusage_info_v6 info = {0};
     mach_timebase_info_data_t timebase = {0};
-    if (proc_pid_rusage(getpid(), RUSAGE_INFO_V6, (rusage_info_t *)&info) != 0 ||
+    if (proc_pid_rusage(pid, RUSAGE_INFO_V6, (rusage_info_t *)&info) != 0 ||
         mach_timebase_info(&timebase) != KERN_SUCCESS || !timebase.denom) {
         return (ReferenceUse){0};
     }
@@ -22,4 +22,8 @@ static inline ReferenceUse referenceUsage(void) {
                               * timebase.numer / timebase.denom);
     return (ReferenceUse){cpu, info.ri_phys_footprint, info.ri_lifetime_max_phys_footprint,
                           info.ri_diskio_bytesread, info.ri_diskio_byteswritten, info.ri_energy_nj, 1};
+}
+
+static inline ReferenceUse referenceUsage(void) {
+    return referenceUsageFor(getpid());
 }
