@@ -337,6 +337,7 @@
 		FBDAA488BB083F3E517C4013 /* ComposeScreenContextModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A65589D0774CC246558B349 /* ComposeScreenContextModels.swift */; };
 		FC13C831CE491E49E56DB659 /* ScribeProviderModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = E68FD2A7C5999695847396F1 /* ScribeProviderModels.swift */; };
 		FC657D55FF17C1BA52CB7548 /* ApplicationIdentityModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4869863B9DF3D3A7416EF506 /* ApplicationIdentityModels.swift */; };
+		FCDB5D6F4E33A05B7F090F55 /* MeetingExcerptPlayerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FA57F43D81DB58F59586699 /* MeetingExcerptPlayerTests.swift */; };
 		FCF159ABBCB9BEB8EF3886B6 /* ScribeProviderConnectionManagerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B704DDD56CB4C4DDD3AAC4C /* ScribeProviderConnectionManagerTests.swift */; };
 		FDBC510D1CB0219D26DE217F /* IdleExpandedTray.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBF41CADF917C4FFF0F73654 /* IdleExpandedTray.swift */; };
 		FE00F843E927F34794716AA1 /* ComposePersistentMemoryPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = D657C18C1DB6DF9396938C66 /* ComposePersistentMemoryPreferences.swift */; };
@@ -581,6 +582,7 @@
 		9E62E1B0EDB35ED893B6260A /* OnDeviceScribeGeneration.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnDeviceScribeGeneration.swift; sourceTree = "<group>"; };
 		9E82B6E6F4A16C4CBB239C15 /* MeetingStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingStore.swift; sourceTree = "<group>"; };
 		9E85A25830748F1DB17D21DB /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		9FA57F43D81DB58F59586699 /* MeetingExcerptPlayerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MeetingExcerptPlayerTests.swift; sourceTree = "<group>"; };
 		A096D3AE08EFD1C73E7D2765 /* ScribeModelCatalogServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeModelCatalogServiceTests.swift; sourceTree = "<group>"; };
 		A0AD6F5818178206A26E9209 /* ScribeDiagnosticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeDiagnosticsService.swift; sourceTree = "<group>"; };
 		A1AC1450E1933A53B463B2A4 /* ScribeCredentialStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeCredentialStoreTests.swift; sourceTree = "<group>"; };
@@ -818,6 +820,7 @@
 				04BAB7FFC900DC645E0206F3 /* FoundationModelsScribeRecoveryTests.swift */,
 				7C4E7B75CF2690446DD7057A /* HUDServicesTests.swift */,
 				51D8EC088DD170378EAA03FD /* InstalledApplicationCatalogTests.swift */,
+				9FA57F43D81DB58F59586699 /* MeetingExcerptPlayerTests.swift */,
 				3884600BBD32A66099644283 /* MeetingFollowUpTests.swift */,
 				393D34EA2315483D46C808AC /* OnboardingTests.swift */,
 				04049B3A70636B3C7A88DE75 /* OnDeviceScribeGenerationTests.swift */,
@@ -1566,6 +1569,7 @@
 				6667621100BCD67C747ED70B /* FoundationModelsScribeRecoveryTests.swift in Sources */,
 				DAE77FD0811C32B029EEC678 /* HUDServicesTests.swift in Sources */,
 				F0B09129DE4578A72441D412 /* InstalledApplicationCatalogTests.swift in Sources */,
+				FCDB5D6F4E33A05B7F090F55 /* MeetingExcerptPlayerTests.swift in Sources */,
 				8F73E197542106A1A04D9789 /* MeetingFollowUpTests.swift in Sources */,
 				8400A573061AD8D2732981DC /* OnDeviceScribeGenerationTests.swift in Sources */,
 				8C3A810CDD019ABE9195E199 /* OnboardingTests.swift in Sources */,

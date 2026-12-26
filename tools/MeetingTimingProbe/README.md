@@ -61,3 +61,9 @@ Run `bash tools/MeetingTimingProbe/run.sh --markdown` with a current Debug build
 Set `CADENCE_INTEGRATION_DERIVED_DATA` to a current Debug build. On macOS, `bash tools/MeetingTimingProbe/durability.sh --run` writes generated 16 kHz samples and verifies each recording in a separate process. The first writer exits without closing the CAF. The second seals the take on interruption. The third fills a 32 MiB temporary HFS+ disk image mounted without a Finder window. Both shell and Swift verify a separate device before the capacity check. The writer enforces a maximum volume size, a bounded loop and a disposable marker.
 
 Each reader discovers the unreferenced file, compares every acknowledged sample, checks the retained file identity through a fresh store and removes only the generated orphan. A failed append may have physically written part of the final block. Those frames must never inflate the acknowledged count or permit uninterrupted finalization. The wrapper detaches the image and removes its temporary directory. This covers process death and a full filesystem. Physical power loss and device route changes have separate checks.
+
+## Playing only the cited portion
+
+With the same Debug build setting, run `bash tools/MeetingTimingProbe/playback.sh --play-synthetic-tones` only when brief low-level speaker output is appropriate. The script requires the built-in output. It leaves volume and routing alone. It creates a four-second disposable recording and selects each of the two middle passages. Only the player's own mixer is inspected. There is no microphone or system-mix capture.
+
+The probe checks tone identity in 20 ms render windows, bounds, replacement, manual stop, removal and loss of read access. It posts one configuration-change notification to the observed engine and then replays it after replacement. This covers callback handling. A hardware route change and a physical sleep cycle require separate observations.

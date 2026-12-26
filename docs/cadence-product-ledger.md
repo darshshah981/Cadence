@@ -719,3 +719,9 @@ Keep meaningful qualifiers, track firm upper and lower limits, and resolve the n
 **003.** An editable field can lack a window identity. A later window must not authorize an earlier Return command. An identical meeting sentence also needs an independent speaker and time.
 
 The owned editor now exposes a real missing or restored window relationship. [All 34 signed cases](cadence-verification.md#item-003) preserved the expected recipients. The meeting regression checks three saved and reopened citations, alongside the account and link checks in Review 105.
+
+## Review 108
+
+**014, 116.** An already-open audio file could remain playable after loss of read permission, removal, replacement or alteration. Sleep also lacked an explicit stop for cited playback.
+
+Watch the exact recording, retire its output immediately on change and distinguish the reason in the controls. [Disposable file and built-in output checks](cadence-verification.md#speaker-output-and-withdrawal-of-file-access) passed after eight baseline failures. Both rows remain open for a second physical output.

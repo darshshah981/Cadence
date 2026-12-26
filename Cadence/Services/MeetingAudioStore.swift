@@ -660,8 +660,54 @@ struct MeetingAudioExcerpt: Equatable {
     }
 }
 
+/// The decoder keeps its descriptor open across seeks. Revoking access to
+/// the path must also retire the already-open clip. A file event belongs to
+/// this playback session, including when a second clip reuses the same row.
+private final class MeetingPlaybackFile {
+    private let url: URL
+    private let original: stat
+    private let events: DispatchSourceFileSystemObject
+
+    init(url: URL, invalidated: @escaping @Sendable () -> Void) throws {
+        let descriptor = open(url.path, O_EVTONLY | O_NOFOLLOW | O_CLOEXEC)
+        guard descriptor >= 0 else { throw MeetingAudioStoreError.unsupportedAudioFormat }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG,
+              FileManager.default.isReadableFile(atPath: url.path) else {
+            close(descriptor)
+            throw MeetingAudioStoreError.unsupportedAudioFormat
+        }
+        self.url = url
+        original = info
+        events = DispatchSource.makeFileSystemObjectSource(
+            fileDescriptor: descriptor,
+            eventMask: [.delete, .rename, .revoke, .write, .extend, .attrib, .link],
+            queue: .main
+        )
+        events.setCancelHandler { close(descriptor) }
+        events.setEventHandler(handler: invalidated)
+        events.activate()
+    }
+
+    var isCurrent: Bool {
+        var current = stat()
+        return lstat(url.path, &current) == 0 && current.st_mode & S_IFMT == S_IFREG
+            && original.st_dev == current.st_dev && original.st_ino == current.st_ino
+            && original.st_size == current.st_size && original.st_ctimespec.tv_sec == current.st_ctimespec.tv_sec
+            && original.st_ctimespec.tv_nsec == current.st_ctimespec.tv_nsec
+            && FileManager.default.isReadableFile(atPath: url.path)
+    }
+
+    deinit { events.cancel() }
+}
+
 @MainActor
 final class MeetingExcerptPlayer: ObservableObject {
+    enum Interruption: String {
+        case output = "Audio output changed. Check your output device before playing again."
+        case source = "Playback stopped. Check that the original recording is still available."
+        case suspended = "Playback stopped when the session became inactive. Select the passage to play it again."
+    }
     typealias Start = (AVAudioFile, Range<Int64>, @escaping @Sendable () -> Void) throws -> () -> Void
     @Published private(set) var owner: UUID?
     private let store: MeetingAudioStore
@@ -671,6 +717,7 @@ final class MeetingExcerptPlayer: ObservableObject {
         let source: MeetingAudioExcerpt
         let recording: MeetingAudioRecordingMetadata
         let file: AVAudioFile
+        let access: MeetingPlaybackFile
         let frames: Range<Int64>
         var duration: TimeInterval { Double(frames.count) / file.processingFormat.sampleRate }
     }
@@ -678,11 +725,16 @@ final class MeetingExcerptPlayer: ObservableObject {
     private(set) var playbackID = UUID()
     private var elapsed: (() -> TimeInterval)?
     private var offset: TimeInterval = 0
-    @Published private(set) var interruptedOwner: UUID?
+    @Published private(set) var interruption: (owner: UUID, reason: Interruption)?
     var duration: TimeInterval { clip?.duration ?? 0 }
     var position: TimeInterval { min(duration, offset + max(0, elapsed?() ?? 0)) }
     private var currentID: UUID?
     private var halt: (() -> Void)?
+    #if DEBUG
+    // A local probe can observe only this player's own mixer. The normal
+    // player has no tap or global output capture.
+    var observePlaybackEngine: ((AVAudioEngine) -> Void)?
+    #endif
 
     init(store: MeetingAudioStore, arbiter: VoiceSessionArbiter, start: Start? = nil) {
         self.store = store
@@ -696,12 +748,23 @@ final class MeetingExcerptPlayer: ObservableObject {
         guard arbiter.activeKind == nil, let excerpt = source.excerpt(at: index, in: note) else {
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }
-        let (file, frames) = try excerpt.open(in: store, note: note)
-        guard let recording = note.effectiveAudioRecordings.first(where: { $0.id == excerpt.recordingID }) else {
+        guard let recording = note.effectiveAudioRecordings.first(where: { $0.id == excerpt.recordingID }),
+              recording.fileName == MeetingAudioStore.recordingFileName(noteID: note.id, recordingID: recording.id),
+              let url = store.regularAudioURL(fileName: recording.fileName) else {
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }
-        playbackID = UUID()
-        try begin(Clip(source: excerpt, recording: recording, file: file, frames: frames), at: 0, owner: owner)
+        let session = UUID()
+        let access = try MeetingPlaybackFile(url: url) { [weak self] in
+            Task { @MainActor in
+                guard let self, self.playbackID == session else { return }
+                self.interrupt(.source)
+            }
+        }
+        let (file, frames) = try excerpt.open(in: store, note: note)
+        guard access.isCurrent else { throw MeetingAudioStoreError.unsupportedAudioFormat }
+        playbackID = session
+        try begin(Clip(source: excerpt, recording: recording, file: file, access: access, frames: frames),
+                  at: 0, owner: owner)
     }
 
     // A delayed seek from an old row cannot start playback or replace another
@@ -712,7 +775,7 @@ final class MeetingExcerptPlayer: ObservableObject {
         guard seconds.isFinite, arbiter.activeKind == nil,
               source.excerpt(at: index, in: note) == clip.source,
               note.effectiveAudioRecordings.filter({ $0.id == clip.recording.id }) == [clip.recording],
-              store.regularAudioURL(fileName: clip.recording.fileName) != nil else {
+              store.regularAudioURL(fileName: clip.recording.fileName) != nil, clip.access.isCurrent else {
             stop(owner: owner)
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }
@@ -730,21 +793,20 @@ final class MeetingExcerptPlayer: ObservableObject {
         let finish: @Sendable (Bool) -> Void = { [weak self] interrupted in
             Task { @MainActor in
                 guard let self, self.currentID == id else { return }
-                self.stop()
-                if interrupted { self.interruptedOwner = owner }
+                if interrupted { self.interrupt(.output) } else { self.stop() }
             }
         }
         if let start {
             halt = try start(clip.file, frames) { finish(false) }
         } else {
-            let output = try Self.playFile(clip.file, frames: frames, finished: finish)
+            let output = try playFile(clip.file, frames: frames, finished: finish)
             halt = output.halt
             elapsed = output.elapsed
         }
         currentID = id
         self.clip = clip
         offset = Double(skipped) / rate
-        interruptedOwner = nil
+        interruption = nil
         self.owner = owner
     }
 
@@ -756,6 +818,14 @@ final class MeetingExcerptPlayer: ObservableObject {
         previous?()
     }
 
+    func suspend() { interrupt(.suspended) }
+
+    private func interrupt(_ reason: Interruption) {
+        guard let owner else { return }
+        stop()
+        interruption = (owner, reason)
+    }
+
     func stop(owner: UUID? = nil) {
         guard owner == nil || self.owner == owner, self.owner != nil else { return }
         retireOutput()
@@ -764,8 +834,8 @@ final class MeetingExcerptPlayer: ObservableObject {
         self.owner = nil
     }
 
-    private static func playFile(_ file: AVAudioFile, frames: Range<Int64>,
-                                 finished: @escaping @Sendable (Bool) -> Void) throws
+    private func playFile(_ file: AVAudioFile, frames: Range<Int64>,
+                          finished: @escaping @Sendable (Bool) -> Void) throws
         -> (halt: () -> Void, elapsed: () -> TimeInterval) {
         let engine = AVAudioEngine()
         let player = AVAudioPlayerNode()
@@ -780,6 +850,9 @@ final class MeetingExcerptPlayer: ObservableObject {
             engine.stop()
             throw MeetingAudioStoreError.unsupportedAudioFormat
         }
+        #if DEBUG
+        observePlaybackEngine?(engine)
+        #endif
         player.scheduleSegment(file, startingFrame: frames.lowerBound, frameCount: AVAudioFrameCount(frames.count),
                                at: nil, completionCallbackType: .dataPlayedBack) { _ in finished(false) }
         player.play()

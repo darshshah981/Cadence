@@ -3626,6 +3626,7 @@ final class AppModel: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] _ in
                 self?.activeEndingCapture?.discard()
+                self?.meetingExcerptPlayer.suspend()
                 self?.scribeScreenDraftReviewController.cancel()
                 self?.scribeCoordinator.hideMemoryNoticeOnSleep()
             }

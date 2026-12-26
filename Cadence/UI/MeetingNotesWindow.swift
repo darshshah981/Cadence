@@ -2694,8 +2694,8 @@ private struct MeetingExcerptNavigation: View {
                 .buttonStyle(.borderless)
             }
             .onDisappear { preview = nil }
-        } else if player.interruptedOwner == owner {
-            Text("Audio output changed. Check your output device before playing again.")
+        } else if let interruption = player.interruption, interruption.owner == owner {
+            Text(interruption.reason.rawValue)
                 .font(.caption)
         }
     }
