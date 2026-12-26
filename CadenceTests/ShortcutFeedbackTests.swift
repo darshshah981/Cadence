@@ -598,6 +598,29 @@ struct ShortcutFeedbackTests {
     }
 
     @Test
+    func onlyAnUnchangedLiveRecordingSurfaceCanUpdateItsMeterInPlace() {
+        let hold = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
+        let initial = recording(hold, level: 0)
+        let voiced = recording(hold, level: 0.7)
+        #expect(initial.canUpdateMeterInPlace(with: voiced))
+        let compose = recording(.scribeRecording, level: 0.5)
+        #expect(compose.canUpdateMeterInPlace(with: recording(.scribeRecording, level: 0.4)))
+        var badge = compose
+        badge.recordingIndicator = .meeting(.microphone)
+        #expect(!badge.canUpdateMeterInPlace(with: compose))
+        #expect(!compose.canUpdateMeterInPlace(with: badge))
+        let caption = HUDState(visualState: hold, subtitle: "New preview", level: 0.2,
+                               waveformLevels: [], isVisible: true, showsSubtitle: true)
+        let hidden = HUDState(visualState: hold, subtitle: "", level: 0, waveformLevels: [],
+                              isVisible: false, showsSubtitle: false)
+        let tap = recording(.recording(triggerMode: .tapToStartStop, showsHint: false), level: 0.4)
+        for state in [HUDState.logoIdle, .idle, caption, hidden, tap, compose, recording(.transcribing, level: 0)] {
+            #expect(!voiced.canUpdateMeterInPlace(with: state))
+            #expect(!state.canUpdateMeterInPlace(with: voiced))
+        }
+    }
+
+    @Test
     func returningToIdleDoesNotDelayAudioInTheNextSession() {
         let state = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
         let model = makeModel(state)

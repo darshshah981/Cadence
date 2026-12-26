@@ -757,6 +757,17 @@ final class HUDWindowController {
     }
 
     private func applyUpdate(with state: HUDState) {
+        // A steady, already visible meter can publish its sample without
+        // re-ordering the window, reapplying appearances or moving the lock
+        // panel. Geometry, captions and capture transitions take the full path.
+        if morphTransition == nil, pendingActiveReplacementState == nil,
+           !lockIndicatorWaitsForPillExpansion, !viewModel.captureEnded, !viewModel.isExpanded,
+           viewModel.state.canUpdateMeterInPlace(with: state),
+           let panel = pillPanel, panel.isVisible, panel.frame.size == pillSize(for: state),
+           panel.occlusionState.contains(.visible) {
+            viewModel.apply(state)
+            return
+        }
         applyAppearanceToPanels()
         let requestedPresentation = HUDPresentation(
             visualState: state.visualState,
@@ -1559,6 +1570,15 @@ enum DictionaryFeedback: Equatable {
     case added
     case nothingSelected
     case failed
+}
+
+extension HUDState {
+    func canUpdateMeterInPlace(with next: HUDState) -> Bool {
+        isVisible && next.isVisible && visualState.representsCapture &&
+            visualState == next.visualState && recordingIndicator == nil && next.recordingIndicator == nil &&
+            !showsSubtitle && !next.showsSubtitle && subtitle.isEmpty && next.subtitle.isEmpty &&
+            dictationPreview == nil && next.dictationPreview == nil
+    }
 }
 
 struct HUDPresentation: Equatable {
