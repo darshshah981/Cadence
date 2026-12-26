@@ -767,3 +767,9 @@ Move meter updates off the write path, retain peaks and report a stalled decoder
 **014, 116.** The five-second buttons were too small and could show focus without moving playback. Tab skipped the native slider. A drag could leave a preview from an earlier clip.
 
 Make the controls keyboard reachable, scope previews and controls to the current excerpt, and test the committed time separately from the display. [The signed navigation checks](cadence-verification.md#narrow-citation-navigation) passed with and without VoiceOver. The physical output switch is still open.
+
+## Review 116
+
+**136, 156, 159.** The host matrix used synthetic signatures. It could not prove that live browser fields stay neutral or that rejected targets receive no events.
+
+Add an opt-in, process-bound browser probe. [Chrome and Beta](cadence-verification.md#offline-chrome-field-verification) produced ten exact readbacks and rejected duplicate attempts, inert controls and password fields. Other hosts and OS permission transitions remain open.
