@@ -44,6 +44,19 @@ def checked_frames(directory):
         if name.endswith("-bottom.png"):
             require(r["scrollExtent"] > 0 and min(abs(r["scrollOffset"] - bound)
                     for bound in (0, r["scrollExtent"])) <= 2, "Incomplete scroll")
+    # Different reading sizes can require a different number of pages. Bind
+    # each column to its own top frame and require every intermediate offset.
+    tops = {row["name"][:-8]: row for row in data if row["name"].endswith("-top.png")}
+    required = {}
+    for key, row in tops.items():
+        steps = row["scrollSteps"]
+        require(type(steps) is int and 0 <= steps <= 64, "Invalid scroll count")
+        required[key + "-top.png"] = steps
+        if steps:
+            required[key + "-bottom.png"] = steps
+            for step in range(1, steps):
+                required[f"{key}-middle-{step}.png"] = steps
+    require({r["name"]: r["scrollSteps"] for r in data} == required, "Missing or extra scroll frame")
     return data
 
 
@@ -56,13 +69,17 @@ def gallery(data, output):
             groups.setdefault((phase, suffix), {})[appearance] = frame
     body = []
     for (phase, suffix), panes in groups.items():
-        require(set(panes) == set(variants), "Missing appearance")
+        if suffix.endswith("-top"):
+            require(set(panes) == set(variants), "Missing appearance")
         title = suffix.replace("-", " ").capitalize()
         cards = []
         for variant in variants:
+            label = {"light": "Light", "dark": "Dark", "large": "Larger text request · high contrast"}[variant]
+            if variant not in panes:
+                cards.append(f'<figure><figcaption>{label}</figcaption>Content ends earlier.</figure>')
+                continue
             row = panes[variant]
             url = f'{phase}/{row["name"]}'
-            label = {"light": "Light", "dark": "Dark", "large": "Larger text request · high contrast"}[variant]
             cards.append(f'<figure><figcaption>{label}</figcaption><a href="{url}">'
                          f'<img width="{row["width"]}" height="{row["height"]}" loading="lazy" '
                          f'src="{url}" alt="{html.escape(title)} in {label}"></a></figure>')

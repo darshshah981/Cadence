@@ -15,6 +15,7 @@ private enum InterfaceReview {
         let height: Int
         let scrollExtent: Int
         let scrollOffset: Int
+        let scrollSteps: Int
         let sha256: String
     }
 
@@ -114,7 +115,11 @@ private enum InterfaceReview {
                         if index + 1 < model.availableOnboardingSteps.count { model.advanceOnboarding() }
                     }
                     model.skipOnboarding()
-                    try await render.overlayStates()
+                    let original = model.composeReadingSize
+                    model.setComposeReadingSize(.largest)
+                    guard model.composeReadingSize == .largest else { throw Failure.navigation }
+                    try await render.overlayStates(localSize: model.composeReadingSize)
+                    model.setComposeReadingSize(original)
                 }
             }
             let history = (0..<18).map { n in
@@ -200,16 +205,63 @@ private enum InterfaceReview {
             }
         }
 
-        @MainActor func overlayStates() async throws {
+        @MainActor func overlayStates(localSize: ComposeReadingSize) async throws {
+            let result = ScribeResult(requestID: UUID(), text: paragraph)
+            let request = result.requestID
+            let ready = ScribeNotchPresentation(content: .ready(result), pill: .scribed)
+            let states: [(String, ScribeNotchPresentation)] = [
+                ("", .init(content: .ready(ScribeResult(requestID: UUID(), text: draft)), pill: .scribed)),
+                ("-versions", ready),
+                ("-size", ready),
+                ("-edit", ready),
+                ("-copy-only", ready),
+                ("-partial", .init(content: .insertionRecovery(
+                    message: "Check the editor before continuing. Some words may already be there.", result: result
+                ), pill: .failed)),
+                ("-forget", .init(content: .persistentMemoryForgetProposal(.init(
+                    requestID: request, proposalID: UUID(), factCount: 2, selectedFact: paragraph
+                )), pill: .scribed)),
+                ("-paused", .init(content: .memoryNotice(.init(
+                    requestID: request, title: "Draft paused", detail: "The previous draft is still available.",
+                    lifetime: .init(source: .pausedDraft, expiresAt: Date().addingTimeInterval(600))
+                )), pill: .scribed)),
+                ("-retry", .init(content: .failure(
+                    message: "The provider could not finish. Your words are still available.",
+                    literalTranscript: paragraph, recovery: .retryGeneration
+                ), pill: .failed, literalFailureGeneration: 1))
+            ]
             for hardware in [false, true] {
-                let model = ScribeNotchViewModel()
-                model.configureDisplay(hasHardwareNotch: hardware)
-                model.setReducedMotion(large)
-                model.apply(.init(content: .ready(ScribeResult(requestID: UUID(), text: draft)), pill: .scribed))
-                try await Task.sleep(for: .milliseconds(190))
-                let size = ScribeNotchMotion.canvasSize
-                try await capture(hardware ? "notch" : "notch-floating", Int(size.width), Int(size.height),
-                                  ScribeNotchView(model: model).environment(\.colorScheme, .dark))
+                for (suffix, state) in states {
+                    let model = ScribeNotchViewModel()
+                    model.configureDisplay(hasHardwareNotch: hardware)
+                    model.setReducedMotion(large)
+                    model.apply(state)
+                    if ["-versions", "-copy-only", "-partial"].contains(suffix) {
+                        model.revisionNavigation = .init(current: request, previous: UUID(), next: UUID())
+                        model.updateRefinement(canRefineReviewedDraft: true, canUndoRefinement: true,
+                                               unavailableReason: nil, isRefining: false)
+                    }
+                    if ["-size", "-edit"].contains(suffix) { model.readingSize = localSize }
+                    if ["-versions", "-edit"].contains(suffix) {
+                        model.updateEditableDraft(.init(id: request, ordinal: 2, text: paragraph,
+                                                        source: .voiceRefinement, revisionInstruction: nil))
+                    }
+                    if suffix == "-edit" {
+                        model.beginEditing(request)
+                        guard model.editingID == request else { throw Failure.navigation }
+                    }
+                    if suffix == "-copy-only" { model.cursorCopyReason = .missingRange }
+                    if suffix == "-partial" {
+                        model.updateInsertionOutcomeUncertain(true)
+                        model.unsentRecovery = .init(id: UUID(), postedUTF16: 16, usedOriginalWords: false,
+                                                     requestID: request, versionID: request)
+                    }
+                    try await Task.sleep(for: .milliseconds(190))
+                    let size = ScribeNotchMotion.canvasSize
+                    let name = (hardware ? "notch" : "notch-floating") + suffix
+                    try await capture(name, Int(size.width), Int(size.height),
+                                      ScribeNotchView(model: model).environment(\.colorScheme, .dark))
+                }
             }
             let hud = HUDViewModel()
             var overlay = HUDRecordingOverlay()
@@ -267,6 +319,9 @@ private enum InterfaceReview {
                 scroll = candidates.max { extent($0) < extent($1) }
             }
             let distance = scroll.map(extent) ?? 0
+            let stride = max(1, (scroll?.contentView.bounds.height ?? 0) * 0.82)
+            let steps = distance > 1 ? Int(ceil(distance / stride)) : 0
+            guard steps <= 64 else { throw Failure.missingScroll }
             func save(_ suffix: String) throws {
                 guard let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { throw Failure.bitmap }
                 host.cacheDisplay(in: host.bounds, to: bitmap)
@@ -275,12 +330,12 @@ private enum InterfaceReview {
                 try png.write(to: root.appendingPathComponent("frames/" + filename), options: .withoutOverwriting)
                 frames.append(Frame(name: filename, width: width, height: height, scrollExtent: Int(distance.rounded()),
                                      scrollOffset: Int((scroll?.contentView.bounds.minY ?? 0).rounded()),
+                                     scrollSteps: steps,
                                      sha256: SHA256.hash(data: png).map { String(format: "%02x", $0) }.joined()))
             }
             try save("top")
             print(key, "scroll", Int(distance))
             if let scroll, let document = scroll.documentView, distance > 1 {
-                let steps = min(18, max(1, Int(ceil(distance / max(1, scroll.contentView.bounds.height * 0.82)))))
                 for step in 1...steps {
                     let offset = distance * CGFloat(step) / CGFloat(steps)
                     let target = document.isFlipped ? offset : distance - offset
