@@ -30,3 +30,20 @@ The earlier writer creates a one-second silent recording, a note with a retained
 - An exit of 0 would cover the tested fixture only. There is no conclusion about real secrets, account state, startup migration, the installed app, permissions or a full device restore.
 
 For a rollback, first disable the affected feature in the compatible build. Preserve the app and its matching data together before any version change. Keep later drafts and recordings separately. If a previous build is necessary, use it only with its own verified pre-upgrade snapshot in isolation. If that snapshot does not exist, stop and retain the compatible build. Never reset the preferences domain or Keychain to make a downgrade work.
+
+## Low disk, interruption and corruption
+
+Use a testable Debug build whose Info.plist embeds the full source commit. Run this on macOS from the repository root.
+
+```sh
+python3 -B tools/StorageRollbackProbe/faults.py "$DERIVED_DATA" "$SOURCE_COMMIT"
+```
+
+The driver builds a temporary client against the specified Debug library and checks its loaded path. It mounts a new 64 MiB HFS+ disk image without opening Finder. Both the client and driver refuse an oversized volume. The padding file stays on a different device from the temporary parent and has an independent 64 MiB cap. The command uses disposable notes and synthetic text. Never point the client at a person's library.
+
+1. A disposable writer exits with status 77 between protecting a completed first save and moving it into place. A new process must restore it exactly once.
+2. With less than 768 KiB free, two 2 MiB writes must fail specifically for lack of space. Both previously committed notes must retain their exact digests. No incomplete note may become available for recovery.
+3. After freeing the padding, both writes must reopen correctly. Deleting one note must preserve the other.
+4. A truncated note must survive byte-for-byte in quarantine. A schema-0 note must migrate, a future schema must stay untouched and both results must hold across another load.
+
+The driver detaches the image and removes its private working directory. It stops on a detach failure and never forces an eject. This isolates filesystem failure behavior. It does not model interruption of the entire computer or APFS hardware failure.

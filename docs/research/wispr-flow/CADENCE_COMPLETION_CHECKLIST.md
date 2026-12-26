@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**193 of 254 checked. 61 remain open.** Of the original 169, 108 now have direct evidence for the stated criterion.
+**194 of 254 checked. 60 remain open.** Of the original 169, 109 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 18 | 0 | **25** |
+| Product behavior | 7 | 17 | 0 | **24** |
 | Evidence, review and release | 2 | 15 | 19 | **36** |
-| **Total** | 9 | 33 | 19 | **61** |
+| **Total** | 9 | 32 | 19 | **60** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -303,6 +303,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **072** — History records uncertainty before the first keystroke and stores only the evidence observed afterward. The previous code failed the interrupted-save regression. Signed rendering checks remain separate from the 420 passing native checks.
 
 - **072** — [Delivery verification](../../cadence-verification.md#item-072) checked all five signed History states, Compose recovery, the latest card’s accessibility value and the first saved warning. A cursor move establishes position only.
+
+- **133** — The [storage review](../../cadence-storage-recovery.md) records disk pressure, recovery and downgrade limits. Restoring an old encrypted copy with its key can reintroduce a forgotten record. Opening a newer meeting with the previous app remains unsafe.
 
 ## Astra handoff
 
@@ -649,7 +651,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-130"></a>**[130 · Verified](../../cadence-verification.md#item-130)** · product — Verify credential replacement validates and stages the new value before switching. A failed replacement preserves the working credential.
 - [x] <a name="task-131"></a>**[131 · Verified](../../cadence-verification.md#item-131)** · product — Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
 - [x] <a name="task-132"></a>**[132 · Verified](../../cadence-verification.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
-- [ ] <a name="task-133"></a>**[133 · Partially implemented](../../cadence-source-audit.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
+- [x] <a name="task-133"></a>**[133 · Verified](../../cadence-verification.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
 - [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
 - [x] <a name="task-135"></a>**[135 · Verified](../../cadence-verification.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
 - [ ] <a name="task-136"></a>**[136 · Implemented but unverified](../../cadence-source-audit.md#item-136)** · product — Verify permissions after reboot, denial, revocation and OS changes. Reject secure fields and unsupported targets without exposing speech.

@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 90 | 7 | 18 | 0 | 25 | 115 |
+| Product | 91 | 7 | 17 | 0 | 24 | 115 |
 | Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
-| **All items** | 108 | 9 | 33 | 19 | 61 | 169 |
+| **All items** | 109 | 9 | 32 | 19 | 60 | 169 |
 
 ## Sections
 
@@ -21,7 +21,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [101–111  Personalization](#section-101) (8 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (4 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (2 of 8 verified)
-- [128–137  Privacy and recovery](#section-128) (7 of 10 verified)
+- [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
 - [138–149  Performance and quality](#section-138) (0 of 12 verified)
 - [150–164  Release gates](#section-150) (3 of 15 verified)
 - [165–169  Final decisions](#section-165) (4 of 5 verified)
@@ -217,7 +217,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [130](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-130) | [Replace credentials safely](cadence-source-audit.md#item-130) | Product | [Verified](cadence-verification.md#item-130) | Rejected replacement kept the original. Success validated, added a new key, saved and then deleted the old key in order. | — |
 | [131](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-131) | [Disable and remove providers](cadence-source-audit.md#item-131) | Product | [Verified](cadence-verification.md#item-131) | Disable, re-enable and removal preserved the second provider. Five redirect codes sent zero requests to the other server. | — |
 | [132](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-132) | [Payload and disclosure review](cadence-source-audit.md#item-132) | Product | [Verified](cadence-verification.md#item-132) | Inspected the four serialized cloud routes and rejection of private facts. Corrected the catalog disclosure and checked no fallback. | — |
-| [133](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-133) | [Encryption and downgrade safety](cadence-source-audit.md#item-133) | Product | [Partially implemented](cadence-source-audit.md#item-133) | Disposable encrypted storage reopened corrected records and retained unrelated data after deletion. | Test file corruption, low disk, interrupted writes, backup and rollback across supported schema versions. |
+| [133](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-133) | [Encryption and downgrade safety](cadence-source-audit.md#item-133) | Product | [Verified](cadence-verification.md#item-133) | Verified real low-disk failures, an interrupted first save, corrupt data, versioned restore and encrypted backup behavior. Opening current data in the older app loses metadata. Use a version-matched snapshot. | — |
 | [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | [Privacy of retained artifacts](cadence-source-audit.md#item-134) | Product | [Partially implemented](cadence-source-audit.md#item-134) | Selected probe logs and contract results passed canary scans. That covers only the scanned artifacts. | Trace sensitive values through diagnostics, analytics, crash reports, caches, support exports and meeting storage. |
 | [135](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-135) | [Recursive privacy scan](cadence-source-audit.md#item-135) | Evidence | [Verified](cadence-verification.md#item-135) | The revised scanner rejected four compressed marker tables. Replacement UI evidence, settings, diagnostics and logs passed. | — |
 | [136](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-136) | [Permission changes across restarts](cadence-source-audit.md#item-136) | Product | [Implemented but unverified](cadence-source-audit.md#item-136) | Two fresh identities stayed ungranted across relaunch. Chrome and Beta rejected buttons and protected fields before posting. | Verify real denial, withdrawal and permission persistence through a reboot and OS upgrade. |

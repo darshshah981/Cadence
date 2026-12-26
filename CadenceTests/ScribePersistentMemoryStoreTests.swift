@@ -480,6 +480,38 @@ struct ScribePersistentMemoryStoreTests {
     }
 
     @Test
+    func anOlderBackupRequiresItsKeyAndCanRestoreForgottenFacts() throws {
+        let fixture = PersistentMemoryFixture()
+        defer { fixture.removeFiles() }
+        let access = try fixture.access()
+        let original = fixture.record("Only this isolated example.", for: access)
+        let store = fixture.makeStore()
+        try fixture.save(original, using: store, for: access)
+        let backupURL = fixture.directory.appendingPathComponent("protected-snapshot")
+        try FileManager.default.copyItem(at: fixture.url, to: backupURL)
+        let snapshot = try Data(contentsOf: backupURL)
+        #expect(snapshot.range(of: Data(original.text.utf8)) == nil)
+
+        try store.forgetAll()
+        #expect(try fixture.makeStore().currentRecords(for: access).isEmpty)
+        #expect(try Data(contentsOf: backupURL) == snapshot)
+        let afterForget = try Data(contentsOf: fixture.url)
+        #expect(afterForget != snapshot)
+
+        // Simulate an explicit file restore in the same disposable namespace.
+        // Never recover by provision, overwrite or rotation on a missing key.
+        try snapshot.write(to: fixture.url, options: .atomic)
+        let locked = fixture.makeStore(key: PersistentMemoryTestKey(data: nil))
+        #expect(throws: ScribePersistentMemoryError.keyUnavailable) { try locked.currentRecords(for: access) }
+        #expect(try Data(contentsOf: fixture.url) == snapshot)
+        #expect(try fixture.makeStore().currentRecords(for: access) == [original])
+
+        try afterForget.write(to: fixture.url, options: .atomic)
+        #expect(try fixture.makeStore().currentRecords(for: access).isEmpty)
+        #expect(try Data(contentsOf: fixture.url) == afterForget)
+    }
+
+    @Test
     func failedAtomicSaveAndForgetPreservePreviousBytesAndThrow() throws {
         let fixture = PersistentMemoryFixture()
         defer { fixture.removeFiles() }

@@ -851,3 +851,9 @@ Use one spoken summary across the latest card, older entries and search results.
 **072.** The new notices needed proof across all five signed History entries and the existing Compose recovery surfaces.
 
 The [signed and native results](cadence-verification.md#item-072) now cover the latest card, older rows, detail labels, eligible comparison and safe copy boundaries. The [privacy guide](privacy.md#checking-dictation-delivery) explains the precise limits of cursor evidence. This is a post-candidate change. It does not alter the image awaiting notarization.
+
+## Review 130
+
+**133, 072.** The storage review lacked a real out-of-space failure, a process exit during first save and an older encrypted backup restore. The first ten-suite run also caught a stale accessibility assertion.
+
+[The driver and results](cadence-storage-recovery.md) cover failure, retry, deletion, corruption, recovery, migration and unsafe downgrade limits. A backup restored an intentionally forgotten synthetic fact when the matching key was available. Test 072 now asserts the three distinct spoken results. The rerun passed 363 with zero skips. No personal data or installed app was used.
