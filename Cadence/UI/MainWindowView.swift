@@ -500,6 +500,12 @@ private struct StenoHomeContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
+                #if DEBUG
+                if appModel.recordingJourney != nil, ProcessInfo.processInfo.arguments.contains("--citation-review") {
+                    CitationNavigationJourney()
+                        .padding(.bottom, 16)
+                }
+                #endif
                 Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
                     .font(.system(size: 13))
                     .foregroundStyle(FlowTheme.textSecondary)

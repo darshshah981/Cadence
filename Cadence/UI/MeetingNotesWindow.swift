@@ -2659,6 +2659,81 @@ private struct TranscriptRun: Identifiable, Equatable, Sendable {
     }
 }
 
+#if DEBUG
+/// Render the production seek controls at the width of a narrow inspector.
+/// A silent fixture and a stationary output clock make keyboard increments
+/// measurable independently of the real mixer and device checks.
+struct CitationNavigationJourney: View {
+    private struct Sample {
+        let player: MeetingExcerptPlayer
+        let owner: UUID
+        let source: MeetingFollowUpSource
+        let note: MeetingNote
+    }
+
+    @State private var sample: Sample?
+    @State private var message: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if let sample {
+                MeetingExcerptNavigation(player: sample.player, owner: sample.owner, source: sample.source,
+                                         index: 0, currentNote: { sample.note }, feedback: $message)
+                Position(player: sample.player)
+                Button("Restart citation") {
+                    try? sample.player.play(sample.source, index: 0, note: sample.note, owner: sample.owner)
+                }
+                .accessibilityIdentifier("citation-restart")
+            } else {
+                Text(message ?? "Preparing silent citation")
+            }
+        }
+        .frame(width: 224)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("citation-narrow-review")
+        .task {
+            guard sample == nil else { return }
+            let root = FileManager.default.temporaryDirectory.appendingPathComponent("CadenceCitation-" + UUID().uuidString)
+            defer {
+                sample?.player.stop()
+                sample = nil
+                try? FileManager.default.removeItem(at: root)
+            }
+            do {
+                let store = try MeetingAudioStore(directoryURL: root)
+                let noteID = UUID(), owner = UUID()
+                let recorder = try store.makeRecorder(noteID: noteID, recordingID: UUID(), source: .systemAudio)
+                let silence = [Float](repeating: 0, count: 16_000 * 30)
+                try await recorder.append(.init(samples: silence, frameCount: silence.count, sampleRate: 16_000), level: 0)
+                let file = await recorder.finish(fallbackMetrics: nil)
+                var segment = TranscriptSegment(text: "Sample. Boundary.", startTime: 0, endTime: 30,
+                                                origin: .final, recordingID: file.id)
+                segment.audioWindows = TranscriptAudioWindow.index(
+                    chunks: [("Sample.", 0), ("Boundary.", 29)], cleaned: segment.text, leadingFrames: 0,
+                    processedFrames: silence.count, sampleRate: 16_000
+                )
+                let note = MeetingNote(id: noteID, transcriptSegments: [segment], audioRecordings: [file])
+                guard let source = MeetingFollowUpSource(note: note, segmentID: segment.id) else { throw CancellationError() }
+                let player = MeetingExcerptPlayer(store: store, arbiter: VoiceSessionArbiter(), start: { _, _, _ in {} })
+                try player.play(source, index: 0, note: note, owner: owner)
+                sample = Sample(player: player, owner: owner, source: source, note: note)
+                try await Task.sleep(for: .seconds(180))
+            } catch {
+                if !Task.isCancelled { message = "Silent citation unavailable" }
+            }
+        }
+    }
+
+    private struct Position: View {
+        @ObservedObject var player: MeetingExcerptPlayer
+        var body: some View {
+            Text(verbatim: player.owner == nil ? "Playback retired" : "Committed second " + String(Int(player.position)))
+                .accessibilityIdentifier("citation-committed-position")
+        }
+    }
+}
+#endif
+
 private struct MeetingExcerptNavigation: View {
     @ObservedObject var player: MeetingExcerptPlayer
     let owner: UUID
@@ -2666,25 +2741,49 @@ private struct MeetingExcerptNavigation: View {
     let index: Int
     let currentNote: () -> MeetingNote?
     @Binding var feedback: String?
-    @State private var preview: TimeInterval?
+    @State private var preview: (session: UUID, seconds: TimeInterval)?
 
     var body: some View {
         if player.owner == owner, player.duration > 0 {
             let session = player.playbackID
             let duration = player.duration
             TimelineView(.periodic(from: .now, by: 0.25)) { _ in
-                let current = min(duration, preview ?? player.position)
+                let pending = preview.flatMap { $0.session == session ? $0.seconds : nil }
+                let current = min(duration, pending ?? player.position)
                 VStack(alignment: .leading, spacing: 4) {
                     HStack(spacing: 8) {
                         Button { seek(player.position - 5, session: session) } label: {
                             Image(systemName: "gobackward.5")
+                                .frame(width: 26, height: 26)
+                                .contentShape(Rectangle())
+                        }
+                        .focusable(true)
+                        .onKeyPress(.space, phases: .down) { key in
+                            guard key.modifiers.isEmpty else { return .ignored }
+                            seek(player.position - 5, session: session)
+                            return .handled
                         }
                         .accessibilityLabel("Back five seconds in cited audio")
-                        Slider(value: Binding(get: { current }, set: { preview = $0 }), in: 0...duration,
-                               onEditingChanged: { editing in
-                            if !editing, let preview { seek(preview, session: session) }
+                        .accessibilityIdentifier("citation-back-five")
+                        Slider(value: Binding(get: { current }, set: { seconds in
+                            guard player.owner == owner, player.playbackID == session else { return }
+                            preview = (session, seconds)
+                        }), in: 0...duration, onEditingChanged: { editing in
+                            if !editing, let preview, preview.session == session {
+                                seek(preview.seconds, session: session)
+                            }
                         })
+                        .focusable(true)
+                        .onKeyPress(keys: [.leftArrow, .rightArrow, .upArrow, .downArrow]) { key in
+                            guard key.modifiers.isDisjoint(with: [.control, .option, .shift, .command]) else {
+                                return .ignored
+                            }
+                            let forward = key.key == .rightArrow || key.key == .upArrow
+                            seek(player.position + (forward ? 1 : -1), session: session)
+                            return .handled
+                        }
                         .accessibilityLabel("Position in cited audio")
+                        .accessibilityIdentifier("citation-position")
                         .accessibilityValue("\(timestamp(current)) of \(timestamp(duration))")
                         .accessibilityAdjustableAction { direction in
                             switch direction {
@@ -2695,8 +2794,17 @@ private struct MeetingExcerptNavigation: View {
                         }
                         Button { seek(player.position + 5, session: session) } label: {
                             Image(systemName: "goforward.5")
+                                .frame(width: 26, height: 26)
+                                .contentShape(Rectangle())
+                        }
+                        .focusable(true)
+                        .onKeyPress(.space, phases: .down) { key in
+                            guard key.modifiers.isEmpty else { return .ignored }
+                            seek(player.position + 5, session: session)
+                            return .handled
                         }
                         .accessibilityLabel("Forward five seconds in cited audio")
+                        .accessibilityIdentifier("citation-forward-five")
                     }
                     Text("\(timestamp(current)) / \(timestamp(duration)) · Cited audio")
                         .font(.caption.monospacedDigit())
@@ -2704,7 +2812,8 @@ private struct MeetingExcerptNavigation: View {
                 }
                 .buttonStyle(.borderless)
             }
-            .onDisappear { preview = nil }
+            .id(session)
+            .onDisappear { if preview?.session == session { preview = nil } }
         } else if let interruption = player.interruption, interruption.owner == owner {
             Text(interruption.reason.rawValue)
                 .font(.caption)
@@ -2717,8 +2826,8 @@ private struct MeetingExcerptNavigation: View {
     }
 
     private func seek(_ seconds: TimeInterval, session: UUID) {
-        preview = nil
         guard player.owner == owner, session == player.playbackID else { return }
+        preview = nil
         guard let latest = currentNote() else {
             player.stop(owner: owner)
             feedback = "This recording is no longer available."

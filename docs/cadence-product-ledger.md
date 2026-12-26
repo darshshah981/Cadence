@@ -761,3 +761,9 @@ Bind the bar to the actual inputs, recheck the selected grants and stop both sou
 **113.** The ordered recorder waited for the main thread to draw its meter after every audio buffer. A busy window could hold up durable writes.
 
 Move meter updates off the write path, retain peaks and report a stalled decoder once. [Native and signed capture checks](cadence-verification.md#meeting-writer-and-meter-isolation) accounted for the full recording. A real input route change is still outstanding.
+
+## Review 115
+
+**014, 116.** The five-second buttons were too small and could show focus without moving playback. Tab skipped the native slider. A drag could leave a preview from an earlier clip.
+
+Make the controls keyboard reachable, scope previews and controls to the current excerpt, and test the committed time separately from the display. [The signed navigation checks](cadence-verification.md#narrow-citation-navigation) passed with and without VoiceOver. The physical output switch is still open.

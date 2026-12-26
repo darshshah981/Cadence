@@ -39,3 +39,11 @@ Use the probe menu to choose an input, vary each simulated grant and seed an upc
 By default both inputs are synthetic. The independent `--live-builtin-input` and `--live-system-input` options require existing macOS grants. The live adapters retain only counts and levels. The recorded files contain silence. Do not use them to judge recognition or audio fidelity.
 
 For a recovery review, use one disposable silent CAF in the fixture’s empty `CadenceRecordingChecks/<UUID>/MeetingAudio` folder under its temporary directory. Give the file the format `<note UUID>-<recording UUID>.caf`. Reach recovery from Home without creating a note. Keep the file and relaunch with the original fixture UUID. In All Notes, bring back kept recordings. Cancel the move and compare the original bytes before confirming the move on the same sample. Check only the test file in Trash and leave unrelated contents alone.
+
+## Narrow citation controls
+
+Add `--citation-review` to the isolated Settings fixture with a fresh recording journey UUID. The Home view shows the production controls in a 224-point row above a separate readout of committed seconds. A silent, generated 29-second citation uses a stationary output clock. This check needs no recording permission and emits no audio.
+
+- Start on **Back five seconds in cited audio** at zero. Tab to the slider, press Right, Tab to Forward, press Space, Shift-Tab to the slider, press Left, Shift-Tab to Back, and press Space. The independent readout must show 1, 6, 5, then 0. Back at zero must stay at zero.
+- Confirm all three controls fit without overlap. With VoiceOver, listen for both directions, the slider label and the elapsed and total time. A single increment from five seconds must announce six seconds of 29 and move the committed position.
+- Advance past the end. The controls should disappear. Restart and confirm the old controls cannot move the new excerpt. Check actual rendering, sleep and physical output changes separately.
