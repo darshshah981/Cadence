@@ -49,6 +49,20 @@ enum ScribeReviewKeyboardCommand: Hashable, Sendable {
 }
 
 enum ScribeReviewKeyboardPolicy {
+    static func failureCommand(
+        keyCode: UInt16, flags: NSEvent.ModifierFlags, panelIsKey: Bool,
+        eventBelongsToPanel: Bool, allowed: Set<ScribeReviewKeyboardCommand>
+    ) -> ScribeReviewKeyboardCommand? {
+        guard panelIsKey, eventBelongsToPanel else { return nil }
+        let modifiers = flags.intersection(.deviceIndependentFlagsMask)
+            .subtracting([.capsLock, .numericPad, .function])
+        switch (keyCode, modifiers) {
+        case (8, .command) where allowed.contains(.copy): return .copy
+        case (53, []) where allowed.contains(.discard): return .discard
+        default: return nil
+        }
+    }
+
     static func commands(
         for content: ScribeNotchContent,
         isRefining: Bool = false,
@@ -91,6 +105,9 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
     private var hotKeyReferences: [ScribeReviewKeyboardCommand: EventHotKeyRef] = [:]
     private var eventHandler: EventHandlerRef?
     private var handler: ((ScribeReviewKeyboardCommand) -> Void)?
+    #if DEBUG
+    var hasDesktopRegistration: Bool { eventHandler != nil || !hotKeyReferences.isEmpty }
+    #endif
 
     deinit {
         for reference in hotKeyReferences.values {
@@ -106,6 +123,11 @@ private final class CarbonScribeReviewKeyboardShortcutMonitor:
         handler: @escaping (ScribeReviewKeyboardCommand) -> Void
     ) {
         stop()
+        #if DEBUG
+        // Review shortcuts have an independent Carbon registration, even
+        // when the main HotkeyService has already opted out of desktop input.
+        if ScribeLaunchFixtures.usesIsolatedRuntimeStorage { return }
+        #endif
         guard !commands.isEmpty else { return }
         self.handler = handler
 
@@ -224,6 +246,9 @@ private extension ScribeReviewKeyboardCommand {
 private final class AppKitScribeOutsideClickMonitor: ScribeOutsideClickMonitoring {
     private var globalMonitor: Any?
     private var localMonitor: Any?
+    #if DEBUG
+    var hasDesktopRegistration: Bool { globalMonitor != nil }
+    #endif
 
     deinit {
         if let globalMonitor {
@@ -241,12 +266,18 @@ private final class AppKitScribeOutsideClickMonitor: ScribeOutsideClickMonitorin
             .rightMouseDown,
             .otherMouseDown
         ]
-        globalMonitor = NSEvent.addGlobalMonitorForEvents(
-            matching: mask
-        ) { _ in
-            let clickLocation = NSEvent.mouseLocation
-            Task { @MainActor in
-                handler(clickLocation)
+        #if DEBUG
+        if ScribeLaunchFixtures.usesServiceTestHost { return }
+        let observeOtherApps = !ScribeLaunchFixtures.usesIsolatedRuntimeStorage
+        #else
+        let observeOtherApps = true
+        #endif
+        if observeOtherApps {
+            globalMonitor = NSEvent.addGlobalMonitorForEvents(matching: mask) { _ in
+                let clickLocation = NSEvent.mouseLocation
+                Task { @MainActor in
+                    handler(clickLocation)
+                }
             }
         }
         localMonitor = NSEvent.addLocalMonitorForEvents(
@@ -344,7 +375,7 @@ final class ScribeNotchWindowController {
         panel.ignoresMouseEvents = true
         panel.setAccessibilitySubrole(.floatingWindow)
         panel.resignKey()
-        panel.orderFrontRegardless()
+        present(panel)
         return true
     }
 
@@ -398,7 +429,7 @@ final class ScribeNotchWindowController {
         panel.setAccessibilitySubrole(.dialog)
         panel.ignoresMouseEvents = !(presentation.allowsReviewActions || viewModel.isRefining
                                      || presentation.literalReviewAttemptID != nil)
-        panel.orderFrontRegardless()
+        present(panel)
         let presentationChanged = viewModel.presentation != presentation
         viewModel.apply(presentation)
         if !presentationChanged, viewModel.allowsInteraction {
@@ -437,7 +468,7 @@ final class ScribeNotchWindowController {
         let panel = makePanelIfNeeded()
         position(panel)
         panel.ignoresMouseEvents = !viewModel.allowsInteraction
-        panel.orderFrontRegardless()
+        present(panel)
         viewModel.showFeedback(message, needsReview: !dismissOnOutsideClick)
         if dismissOnOutsideClick { startOutsideClickDismissalMonitoring() }
         dismissalTask = Task { @MainActor [weak self] in
@@ -463,6 +494,23 @@ final class ScribeNotchWindowController {
         guard !presentRecordingIfNeeded() else { return }
         panel?.orderOut(nil)
         pinnedDisplayID = nil
+    }
+
+    #if DEBUG
+    var isIsolatedFromDesktop: Bool {
+        panel?.isVisible != true && panel?.isKeyWindow != true
+            && (outsideClickMonitor as? AppKitScribeOutsideClickMonitor)?.hasDesktopRegistration != true
+            && (reviewKeyboardMonitor as? CarbonScribeReviewKeyboardShortcutMonitor)?.hasDesktopRegistration != true
+    }
+    #endif
+
+    private func present(_ panel: NSPanel) {
+        #if DEBUG
+        // Unit hosts can construct and lay out a real panel offscreen. The
+        // dedicated focus case orders its own test windows explicitly.
+        if ScribeLaunchFixtures.usesServiceTestHost { return }
+        #endif
+        panel.orderFrontRegardless()
     }
 
     private func makePanelIfNeeded() -> NSPanel {
@@ -569,17 +617,11 @@ final class ScribeNotchWindowController {
             failureKeyboardMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) {
                 [weak self] event in
                 guard let self, self.keyboardSession == session, let panel = self.panel,
-                      panel.isKeyWindow, event.window === panel,
-                      case .failure = self.viewModel.presentation.content else { return event }
-                let modifiers = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
-                    .subtracting([.capsLock, .numericPad, .function])
-                let command: ScribeReviewKeyboardCommand?
-                switch (event.keyCode, modifiers) {
-                case (8, .command): command = .copy
-                case (53, []): command = .discard
-                default: command = nil
-                }
-                guard let command, commands.contains(command) else { return event }
+                      case .failure = self.viewModel.presentation.content,
+                      let command = ScribeReviewKeyboardPolicy.failureCommand(
+                        keyCode: event.keyCode, flags: event.modifierFlags, panelIsKey: panel.isKeyWindow,
+                        eventBelongsToPanel: event.window === panel, allowed: commands
+                      ) else { return event }
                 self.performReviewCommand(command)
                 return nil
             }

@@ -468,6 +468,26 @@ struct ScribeCopyOutsideDismissalPolicyTests {
 
 struct ScribeReviewKeyboardPolicyTests {
     @Test
+    func recoveryKeysBelongOnlyToTheFocusedPanelAndItsVisibleActions() {
+        func key(_ code: UInt16, _ flags: NSEvent.ModifierFlags = [],
+                 focused: Bool = true, sameWindow: Bool = true,
+                 allowed: Set<ScribeReviewKeyboardCommand> = [.copy, .discard]) -> ScribeReviewKeyboardCommand? {
+            ScribeReviewKeyboardPolicy.failureCommand(
+                keyCode: code, flags: flags, panelIsKey: focused,
+                eventBelongsToPanel: sameWindow, allowed: allowed
+            )
+        }
+        #expect(key(8, [.command, .capsLock]) == .copy)
+        #expect(key(53) == .discard)
+        #expect(key(8, .command, allowed: [.discard]) == nil)
+        #expect(key(8, .command, focused: false) == nil)
+        #expect(key(53, sameWindow: false) == nil)
+        #expect(key(8, [.command, .shift]) == nil)
+        #expect(key(53, .option) == nil)
+        #expect(key(36, allowed: [.insert]) == nil)
+    }
+
+    @Test
     func successfulReviewSupportsReturnCopyAndEscape() {
         let result = ScribeResult(requestID: UUID(), text: "Ready")
 
@@ -706,10 +726,34 @@ struct ScribeNotchKeyboardInteractionTests {
         #expect(keyboard.commands.contains(.insert))
     }
 
+    #if DEBUG
     @Test
+    func aServiceHostKeepsRecordingReviewAndCopyFeedbackOffTheDesktop() throws {
+        try #require(ScribeLaunchFixtures.usesServiceTestHost)
+        let controller = ScribeNotchWindowController()
+        defer { controller.close() }
+        controller.viewModel.setReducedMotion(true)
+        controller.setRecordingIndicator(.dictation)
+        #expect(controller.viewModel.recordingIndicator == .dictation)
+        #expect(controller.isIsolatedFromDesktop)
+        controller.setRecordingIndicator(nil)
+        let result = ScribeResult(requestID: UUID(), text: "Fixture")
+        controller.update(.init(content: .ready(result), pill: .scribed))
+        #expect(controller.viewModel.allowsInteraction)
+        #expect(controller.isIsolatedFromDesktop)
+        controller.showCopyFeedback("Copied to clipboard")
+        #expect(controller.viewModel.feedbackMessage == "Copied to clipboard")
+        #expect(controller.isIsolatedFromDesktop)
+    }
+    #endif
+
+    @Test(.enabled(if: ProcessInfo.processInfo.environment["CADENCE_EVAL_KEY_WINDOW"] == "1"))
     func failureLocalEventsFollowKeyWindowFocusAndStopOnClose() async throws {
         let application = NSApplication.shared
         let previousForegroundApplication = NSWorkspace.shared.frontmostApplication
+        try #require(previousForegroundApplication?.activationPolicy == .regular ||
+                     previousForegroundApplication == NSRunningApplication.current,
+                     "A system panel owns the desktop. Defer the foreground check.")
         let previousKeyWindow = application.keyWindow
         let existingWindows = Set(application.windows.map(ObjectIdentifier.init))
         // The service host deliberately launches without the production app

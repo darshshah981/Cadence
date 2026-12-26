@@ -17,8 +17,19 @@ Run the unit suite:
 
 ```sh
 xcodebuild test -project Cadence.xcodeproj -scheme Cadence \
-  -configuration Debug -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO
+  -configuration Debug -destination 'platform=macOS' -only-testing:CadenceTests CODE_SIGNING_ALLOWED=NO
 ```
+
+The service host keeps the Compose review, recording badge and copy feedback offscreen. Its regular checks use synthetic input and never register the review's system-wide shortcuts. Local event routing through two actual key windows is a separate foreground check. It briefly activates the Debug app and sends app-local Command-C and Escape events. Wait for a free desktop with no permission sheet. Use the dedicated CI runner or this targeted invocation after desktop approval.
+
+```sh
+TEST_RUNNER_CADENCE_EVAL_KEY_WINDOW=1 xcodebuild test \
+  -project Cadence.xcodeproj -scheme Cadence -configuration Debug -destination 'platform=macOS' \
+  -parallel-testing-enabled NO \
+  '-only-testing:CadenceTests/ScribeNotchKeyboardInteractionTests/failureLocalEventsFollowKeyWindowFocusAndStopOnClose()'
+```
+
+Confirm the selected case actually ran and passed. A skip or an empty selection supplies no foreground evidence.
 
 ## Permission acceptance matrix
 

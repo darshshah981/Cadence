@@ -46,6 +46,9 @@ jobs:
             scripts/test_adaptive_scribe_contracts.sh
 
       - name: Test
+        env:
+          # The hosted Mac is dedicated to CI. Local test runs stay offscreen.
+          TEST_RUNNER_CADENCE_EVAL_KEY_WINDOW: "1"
         run: |
           xcodebuild test \
             -project Cadence.xcodeproj \
