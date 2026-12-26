@@ -334,7 +334,7 @@ struct CadenceActionGroup: View {
             } else {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: CadenceDesignMetrics.spacingS) {
-                        actionButtons
+                        actionButtons(actions[...])
                     }
                     verticalActions
                 }
@@ -367,14 +367,23 @@ struct CadenceActionGroup: View {
 
     private var verticalActions: some View {
         VStack(alignment: .leading, spacing: CadenceDesignMetrics.spacingS) {
-            actionButtons
+            if actions.prefix(2).map(\.route) == [.copyPolished, .insert] {
+                // Keep the two reviewed-draft choices together before recovery
+                // and destructive actions. Long destination names can wrap.
+                HStack(spacing: CadenceDesignMetrics.spacingS) {
+                    actionButtons(actions.prefix(2))
+                }
+                actionButtons(actions.dropFirst(2))
+            } else {
+                actionButtons(actions[...])
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     @ViewBuilder
-    private var actionButtons: some View {
-        ForEach(actions) { descriptor in
+    private func actionButtons(_ items: ArraySlice<CadenceActionDescriptor>) -> some View {
+        ForEach(items) { descriptor in
             CadenceActionButton(
                 descriptor: descriptor,
                 accessibilityIdentifier: Self.actionAccessibilityIdentifier(descriptor.id)
@@ -491,37 +500,28 @@ enum ScribeActionPolicy {
                 id: id("cancel-request"), title: "Cancel request", role: .quiet,
                 keyboardShortcut: .cancelAction, route: .cancel
             )]
-        case .reviewing:
+        case .reviewing, .insertionRecovery:
+            let recovering: Bool
+            if case .insertionRecovery = state { recovering = true } else { recovering = false }
+            let insertTitle = recovering
+                ? "Return to \(targetDisplayName) and insert polished"
+                : "Insert polished into \(targetDisplayName)"
             var actions: [CadenceActionDescriptor] = [
-                .init(id: id("discard-draft"), title: "Discard draft", role: .destructive, route: .cancel),
-                .init(id: id("record-again"), title: "Record again", role: .secondary, route: .reRecord),
-            ]
-            if canRetryGeneration {
-                actions.append(.init(id: id("retry-polish"), title: "Retry polish", role: .quiet, route: .retry))
-            }
-            if hasLiteralTranscript {
-                actions.append(.init(id: id("copy-unpolished"), title: "Copy unpolished", role: .quiet, route: .copyUnpolished))
-                actions.append(.init(id: id("insert-unpolished"), title: "Insert unpolished", role: .quiet, route: .insertUnpolished))
-            }
-            actions.append(.init(id: id("copy-polished"), title: "Copy polished", role: .quiet, route: .copyPolished))
-            actions.append(.init(
-                id: id("insert-polished"), title: "Insert polished into \(targetDisplayName)", role: .primary,
-                keyboardShortcut: .defaultAction, route: .insert
-            ))
-            return actions
-        case .insertionRecovery:
-            var actions: [CadenceActionDescriptor] = [
-                .init(id: id("discard-draft"), title: "Discard draft", role: .destructive, route: .cancel),
+                .init(id: id("copy-polished"), title: "Copy polished", role: .quiet, route: .copyPolished),
+                .init(id: id("insert-polished"), title: insertTitle, role: .primary,
+                      keyboardShortcut: .defaultAction, route: .insert)
             ]
             if hasLiteralTranscript {
                 actions.append(.init(id: id("copy-unpolished"), title: "Copy unpolished", role: .quiet, route: .copyUnpolished))
                 actions.append(.init(id: id("insert-unpolished"), title: "Insert unpolished", role: .quiet, route: .insertUnpolished))
             }
-            actions.append(.init(id: id("copy-polished"), title: "Copy polished", role: .quiet, route: .copyPolished))
-            actions.append(.init(
-                id: id("insert-polished"), title: "Return to \(targetDisplayName) and insert polished", role: .primary,
-                keyboardShortcut: .defaultAction, route: .insert
-            ))
+            if !recovering {
+                actions.append(.init(id: id("record-again"), title: "Record again", role: .secondary, route: .reRecord))
+                if canRetryGeneration {
+                    actions.append(.init(id: id("retry-polish"), title: "Retry polish", role: .quiet, route: .retry))
+                }
+            }
+            actions.append(.init(id: id("discard-draft"), title: "Discard draft", role: .destructive, route: .cancel))
             return actions
         case .inserting:
             return []
@@ -540,12 +540,7 @@ enum ScribeActionPolicy {
         case .cancelled:
             return []
         case .failed:
-            var actions = [CadenceActionDescriptor(
-                id: id(hasLiteralTranscript ? "discard-draft" : "discard-request"),
-                title: hasLiteralTranscript ? "Discard draft" : "Discard request",
-                role: .destructive,
-                route: .cancel
-            )]
+            var actions: [CadenceActionDescriptor] = []
             if hasLiteralTranscript {
                 actions.append(.init(
                     id: id("copy-unpolished"), title: "Copy unpolished", role: .quiet,
@@ -562,6 +557,12 @@ enum ScribeActionPolicy {
                 role: .primary,
                 keyboardShortcut: .defaultAction,
                 route: .retry
+            ))
+            actions.append(.init(
+                id: id(hasLiteralTranscript ? "discard-draft" : "discard-request"),
+                title: hasLiteralTranscript ? "Discard draft" : "Discard request",
+                role: .destructive,
+                route: .cancel
             ))
             return actions
         }

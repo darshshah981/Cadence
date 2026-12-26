@@ -41,16 +41,16 @@ struct CadenceControlSemanticsTests {
         )
 
         #expect(actions.map(\.id.rawValue) == [
-            "scribe.discard-draft",
-            "scribe.record-again",
-            "scribe.retry-polish",
+            "scribe.copy-polished",
+            "scribe.insert-polished",
             "scribe.copy-unpolished",
             "scribe.insert-unpolished",
-            "scribe.copy-polished",
-            "scribe.insert-polished"
+            "scribe.record-again",
+            "scribe.retry-polish",
+            "scribe.discard-draft"
         ])
-        #expect(actions.last?.title == "Insert polished into Slack")
-        #expect(actions.last?.keyboardShortcut == .defaultAction)
+        #expect(actions.first(where: \.isDefault)?.title == "Insert polished into Slack")
+        #expect(actions.last?.role == .destructive)
         #expect(actions.filter { $0.keyboardShortcut == .defaultAction }.count == 1)
         #expect(!actions.contains {
             $0.role == .destructive && $0.keyboardShortcut != .none
@@ -69,13 +69,14 @@ struct CadenceControlSemanticsTests {
         )
 
         #expect(actions.map(\.id.rawValue) == [
-            "scribe.discard-draft",
+            "scribe.copy-polished",
+            "scribe.insert-polished",
             "scribe.copy-unpolished",
             "scribe.insert-unpolished",
-            "scribe.copy-polished",
-            "scribe.insert-polished"
+            "scribe.discard-draft"
         ])
-        #expect(actions.last?.title == "Return to Claude and insert polished")
+        #expect(actions.first(where: \.isDefault)?.title == "Return to Claude and insert polished")
+        #expect(actions.last?.role == .destructive)
         #expect(!actions.contains { $0.id.rawValue == "scribe.record-again" })
         #expect(ScribeActionPolicy.requiresDiscardConfirmation(
             for: .insertionRecovery(result),
@@ -154,13 +155,13 @@ struct CadenceControlSemanticsTests {
         )
 
         #expect(actions.map { CadenceActionGroup.actionAccessibilityIdentifier($0.id) } == [
-            "scribe-action-discard-draft",
-            "scribe-action-record-again",
-            "scribe-action-retry-polish",
+            "scribe-action-copy-polished",
+            "scribe-action-insert-polished",
             "scribe-action-copy-unpolished",
             "scribe-action-insert-unpolished",
-            "scribe-action-copy-polished",
-            "scribe-action-insert-polished"
+            "scribe-action-record-again",
+            "scribe-action-retry-polish",
+            "scribe-action-discard-draft"
         ])
     }
 
@@ -204,7 +205,9 @@ struct CadenceControlSemanticsTests {
             hasLiteralTranscript: true,
             canRetryGeneration: true
         )
-        #expect(actions.first?.title == "Discard draft")
+        #expect(actions.first?.route == .copyUnpolished)
+        #expect(actions.last?.title == "Discard draft")
+        #expect(actions.last?.role == .destructive)
     }
 
     @Test

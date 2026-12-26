@@ -52,6 +52,29 @@ struct ScribeActionPolicyTests {
     }
 
     @Test
+    func recoveryAndReviewLeadWithNonDestructiveChoices() {
+        let result = ScribeResult(requestID: UUID(), text: "Reviewed draft")
+        for hasLiteral in [true, false] {
+            for retry in [true, false] {
+                for state in [ScribeSessionState.reviewing(result), .insertionRecovery(result),
+                              .failed(requestID: result.requestID, error: .offline)] {
+                    let actions = ScribeActionPolicy.actions(
+                        for: state, hasLiteralTranscript: hasLiteral, canRetryGeneration: retry
+                    )
+                    #expect(ScribeActionPolicy.isValid(actions))
+                    #expect(actions.last?.role == .destructive && actions.last?.keyboardShortcut == CadenceActionKeyboardShortcut.none)
+                    #expect(actions.filter(\.isDefault).count == 1)
+                    if case .failed = state {
+                        #expect(actions.first?.route == (hasLiteral ? .copyUnpolished : .retry))
+                    } else {
+                        #expect(actions.prefix(2).map(\.route) == [.copyPolished, .insert])
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
     func insertionRecoveryNeverRegeneratesAndKeepsDraftActions() {
         let result = ScribeResult(requestID: UUID(), text: "Draft")
         let actions = ScribeActionPolicy.actions(
@@ -61,8 +84,8 @@ struct ScribeActionPolicyTests {
         )
 
         #expect(actions.map(\.title) == [
-            "Discard draft", "Copy unpolished", "Insert unpolished", "Copy polished",
-            "Return to original app and insert polished"
+            "Copy polished", "Return to original app and insert polished",
+            "Copy unpolished", "Insert unpolished", "Discard draft"
         ])
         #expect(!actions.contains { $0.title.localizedCaseInsensitiveContains("again") })
     }

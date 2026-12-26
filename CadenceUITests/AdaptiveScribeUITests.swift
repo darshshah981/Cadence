@@ -296,8 +296,8 @@ final class AdaptiveScribeUITests: XCTestCase {
     }
 
     @MainActor
-    func testActionLayoutUsesExact560PointBreakpointAndStableOrder() throws {
-        for (width, expectedLayout) in [(520, "Vertical"), (559, "Vertical"), (560, "Vertical"), (720, "Vertical")] {
+    func testActionLayoutKeepsDeliveryTogetherAndDiscardLastAtEachWidth() throws {
+        for width in [520, 559, 560, 720] {
             let app = XCUIApplication()
             app.launchArguments = [
                 "--scribe-fixture", "slackReview",
@@ -311,15 +311,13 @@ final class AdaptiveScribeUITests: XCTestCase {
             let group = app.descendants(matching: .any)["scribe-action-group"]
             XCTAssertTrue(group.waitForExistence(timeout: 8))
             app.activate()
-            let ordered = ["Discard draft", "Record again", "Retry polish", "Copy unpolished", "Insert unpolished", "Copy polished", "Insert polished into Slack"]
+            let ordered = ["Copy polished", "Insert polished into Slack", "Copy unpolished", "Insert unpolished", "Record again", "Retry polish", "Discard draft"]
                 .map { app.buttons[$0] }
             XCTAssertTrue(ordered.allSatisfy(\.isHittable))
-            let ys = ordered.map { $0.frame.midY }
-            if expectedLayout == "Vertical" {
-                XCTAssertTrue(zip(ys, ys.dropFirst()).allSatisfy { pair in pair.0 < pair.1 })
-            } else {
-                XCTAssertLessThan((ys.max() ?? 0) - (ys.min() ?? 0), 4)
-            }
+            XCTAssertLessThan(ordered[0].frame.maxX, ordered[1].frame.minX)
+            XCTAssertEqual(ordered[0].frame.midY, ordered[1].frame.midY, accuracy: 2)
+            let ys = ordered.dropFirst().map { $0.frame.midY }
+            XCTAssertTrue(zip(ys, ys.dropFirst()).allSatisfy { pair in pair.0 < pair.1 })
             app.terminate()
         }
     }
@@ -345,13 +343,13 @@ final class AdaptiveScribeUITests: XCTestCase {
     @MainActor
     func testNativeTabTraversalFollowsActionSourceOrderAtCompactAndWideWidths() throws {
         let expected = [
-            "scribe-action-discard-draft",
-            "scribe-action-record-again",
-            "scribe-action-retry-polish",
+            "scribe-action-copy-polished",
+            "scribe-action-insert-polished",
             "scribe-action-copy-unpolished",
             "scribe-action-insert-unpolished",
-            "scribe-action-copy-polished",
-            "scribe-action-insert-polished"
+            "scribe-action-record-again",
+            "scribe-action-retry-polish",
+            "scribe-action-discard-draft"
         ]
 
         for width in [520, 560] {
