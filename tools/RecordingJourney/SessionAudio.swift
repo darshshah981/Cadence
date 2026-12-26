@@ -37,7 +37,8 @@ private struct SessionAudio {
             folder = nil
         } else if args.count == 3, args[1] == "--observe", let uuid = UUID(uuidString: args[2]) {
             let path = URL(fileURLWithPath: "/private/tmp/cadence-sleep-" + uuid.uuidString)
-            guard path.resolvingSymlinksInPath().path == path.path,
+            let properties = try path.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            guard properties.isDirectory == true, properties.isSymbolicLink == false,
                   try Data(contentsOf: path.appendingPathComponent("disposable")) == Data(args[2].utf8)
             else { throw Failure.arguments }
             folder = path

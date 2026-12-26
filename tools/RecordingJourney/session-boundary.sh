@@ -8,8 +8,8 @@ umask 077
 }
 cd "$(dirname "$0")/../.."
 derived="${CADENCE_INTEGRATION_DERIVED_DATA:?Set to a current Debug build-for-testing directory}"
-products="$derived/Build/Products"
-runs=("$products"/Cadence_macosx*.xctestrun)
+products="$derived/Build/Products/Debug"
+runs=("$derived/Build/Products"/Cadence_macosx*.xctestrun)
 [[ ${#runs[@]} == 1 && -f "${runs[0]}" ]] || { echo "Build Cadence for testing first." >&2; exit 2; }
 token=$(uuidgen)
 folder="/private/tmp/cadence-sleep-$token"

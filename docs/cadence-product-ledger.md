@@ -737,3 +737,9 @@ Added an isolated Debug journey using the production coordinator, native command
 **014, 018, 023, 033, 059, 087.** An ending could still enter review after loss of microphone permission. The session subscriber also deferred cleanup until a later turn of the main loop.
 
 Recheck the grant during stop and decoding, clear sensitive state synchronously and add an attended session check. [The rehearsal and native results](cadence-verification.md#session-cleanup-and-withdrawal-of-microphone-access) keep synthetic notifications distinct from a physical sleep and wake.
+
+## Review 111
+
+**014, 018, 023, 033, 059, 087.** A physical sleep crossed the retry and privacy deadlines. A dark wake delayed user-session wake to 137 seconds, longer than the paused draft can survive.
+
+[The attended run](cadence-verification.md#one-attended-sleep-and-wake) reached all retry, audio and stale-answer assertions before a later paused-draft expectation failed. Validate the original deadline in both directions, accept the system temporary-directory alias while rejecting symbolic links, and require real test output. The physical draft recovery and hardware cases remain open.

@@ -952,6 +952,33 @@ struct ScribeHUDProjectionTests {
 @MainActor
 struct ScribeNotchViewModelTests {
     @Test
+    func retryAvailabilityEditsOnlyTheOpenReviewAndCannotReopenIt() {
+        let failed = ScribeSessionState.failed(requestID: UUID(), error: .unavailable)
+        let panel = ScribePanelViewModel()
+        let notch = ScribeNotchViewModel()
+        func present(_ state: ScribeSessionState) {
+            let speech = state == .idle ? nil : "Synthetic request."
+            panel.apply(state: state, failureMessage: nil, literalTranscript: speech,
+                        environmentCue: nil, exactLiterals: [], canRetryGeneration: false)
+            notch.apply(.project(state: state, literalTranscript: speech, failureMessage: nil))
+        }
+        func available() {
+            panel.enableProviderRetry(for: failed, message: "Try again")
+            notch.enableProviderRetry(message: "Try again", revision: 1)
+        }
+        present(failed)
+        available()
+        #expect(panel.state == failed && panel.canRetryGeneration)
+        #expect(notch.presentation.content == .failure(message: "Try again", literalTranscript: "Synthetic request.",
+                                                        recovery: .retryGeneration))
+        present(.idle)
+        available()
+        #expect(panel.state == .idle && !panel.canRetryGeneration && panel.failureMessage == nil)
+        #expect(notch.presentation.content == .hidden && !notch.allowsInteraction)
+        notch.resetImmediately()
+    }
+
+    @Test
     func sessionMemoryCueAppearsOnlyForTheCurrentReview() {
         let viewModel = ScribeNotchViewModel()
         #expect(viewModel.sessionMemoryContextStatus == nil)

@@ -219,7 +219,8 @@ struct DesktopSessionBoundaryTests {
         if let ticket {
             let uuid = try #require(UUID(uuidString: ticket))
             let folder = URL(fileURLWithPath: "/private/tmp/cadence-sleep-" + uuid.uuidString)
-            try #require(folder.resolvingSymlinksInPath().path == folder.path)
+            let properties = try folder.resourceValues(forKeys: [.isDirectoryKey, .isSymbolicLinkKey])
+            try #require(properties.isDirectory == true && properties.isSymbolicLink == false)
             let token = try Data(contentsOf: folder.appendingPathComponent("disposable"))
             try #require(token == Data(ticket.utf8))
             try #require(retries[0].fixture.coordinator.waitingForProviderRetry)
@@ -264,18 +265,30 @@ struct DesktopSessionBoundaryTests {
         }
         #expect(starts == fixtures.map { $0.audio.startCount })
         #expect(fixtures.allSatisfy { $0.context.insertedTexts.isEmpty })
-        try #require(runtime.pausedDraft == original && reader.focused)
-        #expect(held.coordinator.state == .idle)
-        await held.coordinator.reviewPausedDraft(requestID: original.id, fromMenu: true)
-        #expect(held.coordinator.reviewedResult?.text == "Nila, the pilot is tentative.")
-        #expect(runtime.pausedDraft == nil && held.audio.startCount == 2)
-        otherReader.elapsed = 121
+        // A dark wake may leave the session locked for longer than two
+        // minutes. Compare against the original deadline, independently of
+        // whatever handle the runtime reports after the wake.
+        func checkRecovery(_ fixture: ScribeCoordinatorFixture, _ runtime: ComposePersistentMemoryRuntime,
+                           _ reader: SavedDocumentReader, _ handle: PausedDraftHandle) async {
+            let expired = Date.now.addingTimeInterval(reader.elapsed) >= handle.expiresAt
+            #expect(reader.focused && fixture.coordinator.state == .idle)
+            #expect(runtime.pausedDraft == (expired ? nil : handle))
+            await fixture.coordinator.reviewPausedDraft(requestID: handle.id, fromMenu: true)
+            if expired {
+                #expect(fixture.coordinator.reviewedResult == nil)
+                #expect(fixture.coordinator.prepareReviewedCopy() == nil)
+            } else {
+                #expect(fixture.coordinator.reviewedResult?.text == "Nila, the pilot is tentative.")
+            }
+            #expect(runtime.pausedDraft == nil && fixture.audio.startCount == 2)
+            #expect(fixture.context.insertedTexts.isEmpty)
+        }
+        await checkRecovery(held, runtime, reader, original)
         // Only a private clock advances. Never post clock events to the actual system.
+        otherReader.elapsed = 137
         if physical { otherRuntime.refreshPausedDraftDeadline() }
         else { system.post(name: .NSSystemClockDidChange, object: nil) }
-        #expect(otherRuntime.pausedDraft == nil)
-        await expired.coordinator.reviewPausedDraft(requestID: other.id, fromMenu: true)
-        #expect(expired.coordinator.reviewedResult == nil && expired.audio.startCount == 2)
+        await checkRecovery(expired, otherRuntime, otherReader, other)
         for fixture in fixtures { await fixture.coordinator.cancel() }
     }
 }

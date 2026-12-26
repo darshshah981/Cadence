@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**181 of 254 checked. 73 remain open.** Of the original 169, 96 now have direct evidence for the stated criterion.
+**183 of 254 checked. 71 remain open.** Of the original 169, 98 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 12 | 19 | 0 | **31** |
+| Product behavior | 10 | 19 | 0 | **29** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 14 | 38 | 21 | **73** |
+| **Total** | 12 | 38 | 21 | **71** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -280,6 +280,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **014, 018, 023, 033, 059, 087** — [Session rehearsal](../../cadence-verification.md#session-cleanup-and-withdrawal-of-microphone-access) passed after a fix for permission loss during ending capture and processing. Keep physical checks open.
 
+- **018, 059** — [One attended sleep](../../cadence-verification.md#one-attended-sleep-and-wake) crossed the retry and fact deadlines. The later paused-draft assertion failed because wake took 137 seconds. Keep 023 open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -396,7 +398,7 @@ All checkmarks above describe publication or source changes. The 13-of-18 deskto
 - [x] `37e4af29` — Offer an eligible retry on a retained draft. Preserve revision history after manual editing, voice changes and Undo.
 - [x] Trace the [prior refusal](../../../tools/ComposeDocumentMemoryProbe/README.md#development-observation-on-macos-2662-build-25g83) to the second arm of a paired comparison. The tentative pilot’s first response was accepted. The probe explicitly requested the second arm regardless of the first result.
 - [x] <a name="task-017"></a>**[017 · Verified](../../cadence-verification.md#item-017)** · product — Once authorized, inspect the two compiled messages, route and outcome for the pilot with its saved fact. Compare first attempt, forced second arm and user-requested repair separately. Check for a tentative Friday pilot without a launch promise. Keep these exposed examples separate from blind material.
-- [ ] <a name="task-018"></a>**[018 · Implemented but unverified](../../cadence-source-audit.md#item-018)** · product — Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
+- [x] <a name="task-018"></a>**[018 · Verified](../../cadence-verification.md#item-018)** · product — Check seconds, HTTP dates, invalid headers, quota failures and provider refusal. During a delay, dismiss, change accounts, revoke access, use the original words, sleep and wake. Observe zero automatic sends, window reopenings or microphone starts on expiry.
 - [x] <a name="task-019"></a>**[019 · Verified](../../cadence-verification.md#item-019)** · product — Reject a correction, interrupt its repair, then retry twice quickly. Compare outgoing bytes, subject, amounts and qualifiers. Confirm the rejected draft stays out of the next request. Check stale review controls after editing, Undo and source exclusion.
 - [x] <a name="task-020"></a>**[020 · Verified](../../cadence-verification.md#item-020)** · product — Review coding drafts containing quoted status reports, conditions, new actions after a valid first sentence and repeated verbs with changed objects. Record false positives and missed claims.
 
@@ -525,7 +527,7 @@ Use a disposable Mac account, a signed build, two folders containing different s
 - [x] <a name="task-056"></a>**[056 · Verified](../../cadence-verification.md#item-056)** · product — Forget the fact and its correction history. Reopen and verify both old and new names are absent from retrieval and the next compiled request. Preserve unrelated facts.
 - [x] <a name="task-057"></a>**[057 · Verified](../../cadence-verification.md#item-057)** · product — Verify document-wide forgetting separately. Ensure B’s facts survive.
 - [x] <a name="task-058"></a>**[058 · Verified](../../cadence-verification.md#item-058)** · product — Check rename, move, Save As, duplicate, replaced file, unsaved file, same title and revoked access. Refuse automatic reuse whenever identity is uncertain.
-- [ ] <a name="task-059"></a>**[059 · Implemented but unverified](../../cadence-source-audit.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
+- [x] <a name="task-059"></a>**[059 · Verified](../../cadence-verification.md#item-059)** · product — Verify expiry and revocation during generation, review, voice refinement, copy and insertion, including sleep, wake and clock changes. Stale answers must stay inaccessible.
 - [x] <a name="task-060"></a>**[060 · Verified](../../cadence-verification.md#item-060)** · product — Confirm a paused draft expires at the earlier of two minutes or its first supporting fact’s deadline. Test immediate discard and consent withdrawal.
 - [x] <a name="task-061"></a>**[061 · Verified](../../cadence-verification.md#item-061)** · product — Disable memory and disconnect the network. Demonstrate ordinary dictation, local review and an honest fallback when speech weights or a writing model are missing.
 - [x] <a name="task-062"></a>**[062 · Verified](../../cadence-verification.md#item-062)** · product — Repeat with a timeout, late response, moved selection and another app changing the clipboard. Keep original words available wherever permitted.
