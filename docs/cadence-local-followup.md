@@ -22,7 +22,13 @@ The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts w
 | No qualifying run | [153](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-153) [154](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-154) | Obtain approval for live OpenAI, OpenRouter and DeepSeek requests. Local responses cannot establish the remote results. |
 | No qualifying run | [161](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-161) [164](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-164) | Collect five actual workdays after field certification. Release approval, distribution and download checks are outstanding. |
 
-**[Build 723](#build-723-on-the-mac) is installed.** It includes the [active meeting selection repair](#two-display-review) and the two [measured performance changes](#measured-recording-and-insertion-latency). Build 713 remains available as a rollback copy.
+**[Build 728](#build-728-on-the-mac) is installed.** It includes the [120 Hz waveform repair](#high-refresh-waveform-measurements), [meeting contrast fix](#two-display-review) and previous [TextEdit change](#release-to-independent-textedit-readback). Build 723 is retained for rollback.
+
+## Build 728 on the Mac
+
+On 2026-12-26, [Developer ID Release 728](evidence/installed-62d816d3.json) from [`62d816d3`](https://github.com/darshshah981/Cadence/commit/62d816d3d185138d4f8e168bac8cb74d24bd231a) replaced 723 in `/Applications/Cadence.app` after the verified revision reached GitHub main. The installed executable matched the staged hash. The running arm64 process had finished launching and had the installed executable open. The universal binary includes arm64 and x86_64. The signature, application identity, calendar settings, URL types and Base English selection were checked. The first successful model preparation took 1.151 seconds.
+
+The previous app remains at `Build/InstallBackups/20261226-pre-728/Cadence.app`. The [four display measurements](#high-refresh-waveform-measurements) and native tests used the matching signed Debug library. This private installation did not involve notarization, an updater release or a public binary.
 
 ## Build 723 on the Mac
 

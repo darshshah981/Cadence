@@ -1,0 +1,59 @@
+{
+  "installedRelease": {
+    "baseEnglishRetained": true,
+    "build": 728,
+    "deepStrictSignature": true,
+    "designatedRequirementMatchesPrevious": true,
+    "distribution": "NOT_RUN",
+    "executableMatchesStaged": true,
+    "executableSHA256": "2a13748cf754c174e21b490e49477f75f844161db135775e5209813a72cd18f4",
+    "identityMatchesPriorRelease": true,
+    "installedExecutableSHA256": "2a13748cf754c174e21b490e49477f75f844161db135775e5209813a72cd18f4",
+    "launchCompleted": true,
+    "notarization": "NOT_RUN",
+    "packagedArchitectures": [
+      "arm64",
+      "x86_64"
+    ],
+    "prepareObservations": 1,
+    "prepareSeconds": 1.151,
+    "previousBuildRetained": 723,
+    "runningArchitecture": "arm64",
+    "runningExecutableMatchesInstalledInode": true
+  },
+  "meetingContrast": {
+    "file": "Cadence/UI/MeetingNotesWindow.swift",
+    "fileSHA256": "500b6fe3368f9a1fc320d6ac3f1c14c4fc5dd4646d0fc281a986df8c2f177240",
+    "reviewedRevision": "1e789bfb4a127c5e83de783d7018a169edf829f3",
+    "unchangedSinceReview": true
+  },
+  "observedOn": "2026-12-26",
+  "platform": "macOS 26.6.2, M1 Pro",
+  "revision": "62d816d3d185138d4f8e168bac8cb74d24bd231a",
+  "scope": "The installed process is the Developer ID Release. The four display runs and native tests used the signed Debug library at the same source revision. No software distribution is implied.",
+  "signedDebug": {
+    "architecture": "arm64",
+    "background": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 1799,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 11,
+      "totalTestCount": 1810
+    },
+    "dylibSHA256": "bb2d6f3587470b5b06d9ce38553622fca47b58518bb63a1e2f2ce2a7515d2e1f",
+    "focused": {
+      "expectedFailures": 0,
+      "failedTests": 0,
+      "passedTests": 246,
+      "result": "Passed",
+      "runtimeWarnings": [],
+      "skippedTests": 0,
+      "totalTestCount": 246
+    },
+    "privacyCanaryScan": "passed",
+    "scope": "Focused checks overlap the full native suite. The four timing runs use the same signed Debug library. Skipped opt-in methods do not supply acceptance evidence.",
+    "unitBundleSHA256": "cc5c06bfc6a8ed6f0837ac5c3beddde369859aea12c421061d372f0874ab9c2b"
+  }
+}

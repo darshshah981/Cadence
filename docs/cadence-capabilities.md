@@ -4,7 +4,9 @@ This inventory began at `bef56fcd`. The editor results below include the follow-
 
 ## Local follow-up
 
-[Installed build 723](cadence-local-followup.md#build-723-on-the-mac) improves contrast on the selected meeting and reduces the delay before [dictation appears in TextEdit](cadence-local-followup.md#release-to-independent-textedit-readback). The [high-refresh follow-up](cadence-local-followup.md#high-refresh-waveform-measurements) met the two-frame target on both the built-in 120 Hz display and the external 60 Hz display under both recognition conditions. Only a pinned, empty caret in the system TextEdit document area qualifies for larger dictation events. Other editors, selections, Compose and Return keep their earlier behavior.
+[Installed build 728](cadence-local-followup.md#build-728-on-the-mac) includes the 120 Hz waveform fix, clearer selections in meeting notes and [faster dictation in TextEdit](cadence-local-followup.md#release-to-independent-textedit-readback). In [four runs](cadence-local-followup.md#high-refresh-waveform-measurements) on the built-in 120 Hz and external 60 Hz displays, the waveform responded within two frames to every measured pulse, even with recognition blocked.
+
+Only a pinned, empty caret in the system TextEdit document area qualifies for larger dictation events. Other editors, selections, Compose and Return keep their earlier behavior.
 
 The earlier [build 713](cadence-local-followup.md#build-713-on-the-mac) included the centered recording bar, cached-model startup changes and meeting recovery repair from 671. It added a one-use local TextEdit preview, more precise meeting citations, larger Compose reading sizes and provider consent updates. It also [removed redundant status icons from accessibility navigation and improved inactive meeting-list contrast](cadence-local-followup.md#accessibility-labels-and-scroll-positions). The preview requires explicit enablement and a supported document. A saved DeepSeek or OpenRouter configuration can require review before sending new material. The installed update is local to the reference Mac. Distribution remains on hold.
 

@@ -2,7 +2,7 @@
 
 ## Latest installation and documentation
 
-[Build 723 is installed](cadence-local-followup.md#build-723-on-the-mac) from `a2485535`. The [running executable receipt](evidence/installed-a2485535.json) distinguishes the installed Release from the tested Debug library. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The [previous receipt](evidence/installed-bf63ff9e.json) remains available for build 713.
+[Build 728 is installed](cadence-local-followup.md#build-728-on-the-mac) from `62d816d3`. The [running executable receipt](evidence/installed-62d816d3.json) distinguishes the installed Release from the tested Debug library. Current acceptance counts are in the [169-item ledger](cadence-169-ledger.md). The [previous receipt](evidence/installed-a2485535.json) remains available for build 723.
 
 <a name="item-141"></a>
 **141 · Verified on both measured displays.** At `62d816d3`, [all 400 warm pulses](cadence-local-followup.md#high-refresh-waveform-measurements) appeared within two measured refresh periods. The normal and backlogged maxima were 1.928 and 1.904 periods at 120 Hz and 1.746 and 1.880 at 60 Hz.
@@ -185,7 +185,7 @@ The signed 520-point inspector fixture exposed two different source kinds, exact
 ## Build, installation and distribution
 
 <a name="item-167"></a>
-**167 · Installed on 2026-12-26.** Developer ID Release 723 from `a2485535` passed the [installed executable checks](cadence-local-followup.md#build-723-on-the-mac). The matching signed Debug library supplied the timing and native checks. This installation did not include notarization or distribution.
+**167 · Installed on 2026-12-26.** Developer ID Release 728 from `62d816d3` passed the [installed executable checks](cadence-local-followup.md#build-728-on-the-mac). The matching signed Debug library supplied the four display runs and native tests. This installation did not include notarization or distribution.
 
 **Earlier installation on 26 December 2026.** Developer ID Release 713 at `bf63ff9e` passed the [installed executable checks](cadence-local-followup.md#build-713-on-the-mac). The matching Debug host supplied runtime test evidence. Build 713 has no notarization or distribution claim.
 

@@ -1058,4 +1058,8 @@ The [keyboard review](cadence-local-followup.md#keyboard-only-review) confirmed 
 
 ## Review 172
 
-**139–141.** At `62d816d3`, [all 400 warm pulses](cadence-local-followup.md#high-refresh-waveform-measurements) appeared within two measured refresh periods. The normal and backlogged maxima were 1.928 and 1.904 periods at 120 Hz and 1.746 and 1.880 at 60 Hz. The renderer prepares its next empty buffer away from the main thread. Waiting for the first presentation had held up newer live bars. The [visual check](evidence/bar-visible-62d816d3.ndjson) also caught stale entrance pixels during development. After the fix all 16 live configurations returned to the same quiet state. All 400 starts met the 50 ms callback budget. Physical key-down remains open.
+**139–141.** At `62d816d3`, [all 400 warm pulses](cadence-local-followup.md#high-refresh-waveform-measurements) appeared within two measured refresh periods. The normal and backlogged maxima were 1.928 and 1.904 periods at 120 Hz and 1.746 and 1.880 at 60 Hz. The renderer prepares its next empty buffer away from the main thread. Waiting for the first presentation had held up newer live bars. During development the quiet waveform still showed pixels from the entrance animation. After the fix, [all 16 live configurations](evidence/bar-visible-62d816d3.ndjson) returned to the same quiet state. All 400 starts met the 50 ms callback budget. Physical key-down remains open.
+
+## Review 173
+
+**125, 152 and 167.** [Developer ID Release 728](cadence-local-followup.md#build-728-on-the-mac) includes the high-refresh renderer and the previously measured selection contrast repair. The installed executable, signed candidate and live process matched. Release 723 remains available for rollback. Physical Intel hardware, other macOS versions and public distribution retain their separate requirements.

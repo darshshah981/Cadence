@@ -2,7 +2,7 @@
 
 ## Follow-up on the last 41 rows
 
-[Release 723 is installed](cadence-local-followup.md#build-723-on-the-mac) from `a2485535` with the two performance changes and the active selection contrast fix. The new process and backup passed [identity checks](evidence/installed-a2485535.json).
+[Release 728 is installed](cadence-local-followup.md#build-728-on-the-mac) from `62d816d3` with the high-refresh waveform, TextEdit and meeting selection contrast fixes. The running process and backup passed [identity checks](evidence/installed-62d816d3.json).
 
 At `62d816d3`, [all 400 warm pulses](cadence-local-followup.md#high-refresh-waveform-measurements) appeared within two measured refresh periods. The normal and backlogged maxima were 1.928 and 1.904 periods at 120 Hz and 1.746 and 1.880 at 60 Hz. The [build record](evidence/waveform-62d816d3.json) identifies the measured Debug library and Developer ID Release 728. The slowest visible recording acknowledgement was 40.723 ms. At `a2485535`, [TextEdit readback](cadence-local-followup.md#measured-recording-and-insertion-latency) matched all 303 deliveries. Ordinary and correction p95 were 256.447 and 256.355 ms across 100 warm trials each. The longer clip was separate at 508.759 ms p95. The [signed build record](evidence/performance-a2485535.json) distinguishes the measured Debug app from Release 723. The earlier timing and installation evidence below retains its original scope.
 

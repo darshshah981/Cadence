@@ -1,8 +1,8 @@
 # Cadence Completion Checklist
 
-**GitHub main · Build 723 installed locally · Release withheld**
+**GitHub main · Build 728 installed locally · Release withheld**
 
-The [installation and matching measurements](../../cadence-local-followup.md#build-723-on-the-mac) identify the running app, the signed development host and the [public documentation](../../cadence-verification.md#item-165). The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
+The [installation and matching measurements](../../cadence-local-followup.md#build-728-on-the-mac) identify the running app, the signed development host and the [public documentation](../../cadence-verification.md#item-165). The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
