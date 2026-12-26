@@ -71,6 +71,22 @@ struct ModelReadinessSummary {
     let tone: Tone
 }
 
+/// Keep audio-rate changes out of the app-wide publisher. Only views that
+/// display elapsed capture time subscribe, and only the rounded second changes.
+@MainActor
+final class MeetingCaptureClock: ObservableObject {
+    @Published private(set) var seconds = 0
+
+    func update(frameCount: Int) {
+        let next = max(0, Int((Double(frameCount) / 16_000).rounded()))
+        if next != seconds { seconds = next }
+    }
+
+    var displayTime: String {
+        seconds < 60 ? "\(seconds)s" : String(format: "%d:%02d", seconds / 60, seconds % 60)
+    }
+}
+
 @MainActor
 final class AppModel: ObservableObject {
     private enum PreferenceKey {
@@ -297,8 +313,11 @@ final class AppModel: ObservableObject {
     @Published private(set) var recordingRecoveryNotice: String?
     @Published private(set) var recoverableOrphanedRecordings: [OrphanedMeetingRecording] = []
     @Published private(set) var systemAudioCaptureState: SystemAudioCaptureState = .idle
-    @Published private(set) var systemAudioCaptureLevel = 0.0
-    @Published private(set) var systemAudioCapturedFrameCount = 0
+    let meetingCaptureClock = MeetingCaptureClock()
+    private(set) var systemAudioCaptureLevel = 0.0
+    private(set) var systemAudioCapturedFrameCount = 0 {
+        didSet { meetingCaptureClock.update(frameCount: systemAudioCapturedFrameCount) }
+    }
     @Published private(set) var meetingCaptureSource: MeetingCaptureSource
     @Published private(set) var googleCalendarConnectionState: GoogleCalendarConnectionState
     @Published private(set) var upcomingCalendarMeetings: [GoogleCalendarEvent]

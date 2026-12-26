@@ -164,6 +164,7 @@ struct MeetingNotesView: View {
                     captureSession: appModel.meetingCaptureSession,
                     captureLevel: appModel.systemAudioCaptureLevel,
                     capturedFrameCount: appModel.systemAudioCapturedFrameCount,
+                    captureClock: appModel.meetingCaptureClock,
                     onSelectCaptureSource: appModel.setMeetingCaptureSource,
                     title: Binding(
                         get: { selectedNote.title },
@@ -794,6 +795,7 @@ private struct MeetingNoteEditor: View {
     let captureSession: MeetingCaptureSessionSummary?
     let captureLevel: Double
     let capturedFrameCount: Int
+    @ObservedObject var captureClock: MeetingCaptureClock
     let onSelectCaptureSource: (MeetingCaptureSource) -> Void
     @Binding var title: String
     @Binding var userNotes: String
@@ -2000,7 +2002,7 @@ private struct MeetingNoteEditor: View {
         case .starting:
             return "Preparing \(captureSession.source.displayName.lowercased())."
         case .recording:
-            return "\(captureSession.source.displayName) • \(Self.durationDescription(frameCount: captureSession.capturedFrameCount)) captured"
+            return "\(captureSession.source.displayName) • \(captureClock.displayTime) captured"
         case .finalizing:
             return "Saving audio and creating the final transcript."
         }
@@ -2081,7 +2083,7 @@ private struct MeetingNoteEditor: View {
     }
 
     private var capturedDurationDescription: String {
-        Self.durationDescription(frameCount: capturedFrameCount)
+        captureClock.displayTime
     }
 
     private func askSuggestion(_ question: String) -> some View {
@@ -2102,14 +2104,6 @@ private struct MeetingNoteEditor: View {
 
     private func reportText(for template: MeetingReportTemplate) -> String {
         MeetingReportFormatter.report(template: template, note: note)
-    }
-
-    private static func durationDescription(frameCount: Int, sampleRate: Double = 16_000) -> String {
-        let totalSeconds = max(Int((Double(frameCount) / sampleRate).rounded()), 0)
-        if totalSeconds < 60 {
-            return "\(totalSeconds)s"
-        }
-        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
     }
 
     private static func timestamp(_ seconds: TimeInterval) -> String {

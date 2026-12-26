@@ -1,6 +1,7 @@
 import AppKit
 import AVFoundation
 import Carbon
+import Combine
 import Darwin
 import Foundation
 import Testing
@@ -1359,6 +1360,23 @@ struct CadenceTests {
     }
 
     @Test
+    @MainActor
+    func meetingClockPublishesOnlyDisplayedSecondChangesAndResetsForTheNextTake() {
+        let clock = MeetingCaptureClock()
+        var seen = [Int]()
+        let observation = clock.$seconds.sink { seen.append($0) }
+        defer { observation.cancel() }
+        for count in stride(from: 0, through: 32_000, by: 320) { clock.update(frameCount: count) }
+        #expect(clock.displayTime == "2s" && seen == [0, 1, 2])
+        clock.update(frameCount: 59 * 16_000 + 7_999)
+        #expect(clock.displayTime == "59s")
+        clock.update(frameCount: 59 * 16_000 + 8_000)
+        #expect(clock.displayTime == "1:00")
+        clock.update(frameCount: 0)
+        #expect(clock.displayTime == "0s" && seen == [0, 1, 2, 59, 60, 0])
+    }
+
+    @Test
     func meetingMeterCoalescesPeaksWithoutBlockingTheOrderedWriter() async throws {
         let directory = temporaryMeetingAudioStoreURL()
         defer { try? FileManager.default.removeItem(at: directory) }
@@ -1379,15 +1397,15 @@ struct CadenceTests {
     }
 
     @Test
-    func stalledMeetingDecoderKeepsOnlyTheLivePrefixAndAllSavedAudio() async throws {
+    func slowModelWarmupPreservesLiveSpeechAndAllSavedAudio() async throws {
         let directory = temporaryMeetingAudioStoreURL()
         defer { try? FileManager.default.removeItem(at: directory) }
         let store = try MeetingAudioStore(directoryURL: directory)
         let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .systemAudio)
         let queue = MeetingCaptureChunkQueue()
         var offered = 0, overflowed = 0, stopped = 0
-        // Do not consume live chunks until the file is closed. The recorder
-        // must keep accepting audio after the decoder's bounded stream fills.
+        // Small callbacks used to exhaust the live path in 5.12 seconds.
+        // Hold the decoder behind all 600 callbacks before reading anything.
         for index in 0..<600 {
             let samples = Array(repeating: Float(index + 1) / 1024, count: 320)
             let chunk = AudioChunk(samples: samples, frameCount: samples.count, sampleRate: 16_000)
@@ -1400,14 +1418,15 @@ struct CadenceTests {
         }
         await queue.drain()
         let metadata = await recorder.finish(fallbackMetrics: nil)
-        #expect(offered == 256 && overflowed == 1 && stopped == 343)
-        #expect(queue.takeProgress() == .init(writtenFrames: 192_000, peak: 0.2, overflow: true))
+        #expect(offered == 600 && overflowed == 0 && stopped == 0)
+        #expect(queue.takeProgress() == .init(writtenFrames: 192_000, peak: 0.2, overflow: false))
         #expect(queue.takeProgress() == nil)
-        var live = [Int]()
+        var live = [Float]()
         for await frame in queue.liveChunks {
-            live.append(Int(frame.audio.samples[0] * 1024))
+            live.append(contentsOf: frame.audio.samples)
         }
-        #expect(live == Array(1...256))
+        #expect(live.count == 192_000)
+        #expect(live.enumerated().allSatisfy { $0.element == Float($0.offset / 320 + 1) / 1024 })
         #expect(metadata.frameCount == 192_000 && metadata.hasAudioWriteGap != true)
         let saved = try AVAudioFile(forReading: store.fileURL(for: metadata))
         #expect(saved.length == 192_000)
@@ -1420,6 +1439,69 @@ struct CadenceTests {
         let replay = await engine.receivedSamples
         let ordered = replay.enumerated().allSatisfy { abs($0.element - Float($0.offset / 320 + 1) / 1024) < 0.0001 }
         #expect(replay.count == 192_000 && ordered)
+    }
+
+    @Test(arguments: [false, true])
+    func boundedLiveBacklogWarnsOnceWithoutTruncatingTheFile(partialTail: Bool) async throws {
+        let directory = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .microphone)
+        let queue = MeetingCaptureChunkQueue()
+        for index in 1...512 {
+            let block = AudioChunk(samples: Array(repeating: Float(index) / 1024, count: 4_000),
+                                   frameCount: 4_000, sampleRate: 16_000)
+            let outcome = try await queue.writeAndOffer(block, level: 0.25, recorder: recorder)
+            try #require(outcome == .offered)
+        }
+        let count = partialTail ? 17 : 4_000
+        let tail = AudioChunk(samples: Array(repeating: 0.75, count: count), frameCount: count, sampleRate: 16_000)
+        let first = try await queue.writeAndOffer(tail, level: 0.75, recorder: recorder)
+        let second = try await queue.writeAndOffer(tail, level: 0.75, recorder: recorder)
+        #expect(first == (partialTail ? .offered : .overflow))
+        #expect(second == (partialTail ? .offered : .stopped))
+        await queue.drain()
+        let total = 512 * 4_000 + 2 * count
+        #expect(queue.takeProgress() == .init(writtenFrames: total, peak: 0.75, overflow: true))
+        await queue.drain()
+        #expect(queue.takeProgress() == nil)
+        var packets = 0
+        for await frame in queue.liveChunks {
+            packets += 1
+            try #require(frame.audio.frameCount == 4_000)
+            try #require(frame.audio.samples.first == Float(packets) / 1024)
+        }
+        #expect(packets == 512)
+        let metadata = await recorder.finish(fallbackMetrics: nil)
+        let saved = try AVAudioFile(forReading: store.fileURL(for: metadata))
+        #expect(metadata.frameCount == total && metadata.hasAudioWriteGap != true)
+        #expect(saved.length == Int64(total))
+    }
+
+    @Test
+    func mixedSizeCallbacksPreserveWrittenFramesAndFlushTheLiveTail() async throws {
+        let directory = temporaryMeetingAudioStoreURL()
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let store = try MeetingAudioStore(directoryURL: directory)
+        let recorder = try store.makeRecorder(noteID: UUID(), recordingID: UUID(), source: .microphone)
+        let queue = MeetingCaptureChunkQueue()
+        var expected = [Float]()
+        for (count, level) in [(301, 0.1), (8_000, 0.5), (19, 0.8)] {
+            let samples = (0..<count).map { Float($0) / 16_000 }
+            expected.append(contentsOf: samples)
+            let audio = AudioChunk(samples: samples + [-1], frameCount: count, sampleRate: 16_000)
+            _ = try await queue.writeAndOffer(audio, level: level, recorder: recorder)
+        }
+        await queue.drain()
+        var live = [Float](), peaks = [Double]()
+        for await frame in queue.liveChunks {
+            live.append(contentsOf: frame.audio.samples)
+            peaks.append(frame.level)
+        }
+        #expect(live == expected)
+        #expect(peaks == [0.5, 0.5, 0.8])
+        let metadata = await recorder.finish(fallbackMetrics: nil)
+        #expect(metadata.frameCount == expected.count && metadata.hasAudioWriteGap != true)
     }
 
     @Test

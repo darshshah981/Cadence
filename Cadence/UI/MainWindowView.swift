@@ -2559,7 +2559,7 @@ private struct MeetingPanel: View {
                 }
 
                 if let session = appModel.meetingCaptureSession {
-                    MeetingCaptureInlineStatus(session: session)
+                    MeetingCaptureInlineStatus(session: session, clock: appModel.meetingCaptureClock)
                 }
 
                 HStack(spacing: 10) {
@@ -2613,6 +2613,7 @@ private struct MeetingPanel: View {
 
 private struct MeetingCaptureInlineStatus: View {
     let session: MeetingCaptureSessionSummary
+    @ObservedObject var clock: MeetingCaptureClock
 
     var body: some View {
         HStack(spacing: 9) {
@@ -2627,7 +2628,7 @@ private struct MeetingCaptureInlineStatus: View {
                     .foregroundStyle(FlowTheme.textPrimary)
                     .lineLimit(1)
 
-                Text("\(session.source.displayName) • \(durationDescription) captured")
+                Text("\(session.source.displayName) • \(clock.displayTime) captured")
                     .font(.system(size: 11))
                     .foregroundStyle(FlowTheme.textSecondary)
                     .lineLimit(1)
@@ -2664,13 +2665,6 @@ private struct MeetingCaptureInlineStatus: View {
         session.phase == .recording ? FlowTheme.accent : FlowTheme.teal
     }
 
-    private var durationDescription: String {
-        let totalSeconds = max(Int((Double(session.capturedFrameCount) / 16_000).rounded()), 0)
-        if totalSeconds < 60 {
-            return "\(totalSeconds)s"
-        }
-        return String(format: "%d:%02d", totalSeconds / 60, totalSeconds % 60)
-    }
 }
 
 private struct RecentWorkPanel: View {

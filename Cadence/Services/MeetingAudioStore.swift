@@ -41,13 +41,78 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
     private let sampleLimit = 480_000
     private let operationLimit = 1_024
 
-    // The writer yields in file order. If recognition falls behind, keep
-    // a continuous prefix and leave the complete file for the final pass.
+    // Bound backlog by audio time, independent of callback size. At 16 kHz the
+    // live path holds at most 128 s of complete packets (7.8125 MiB of PCM)
+    // plus one partial packet. The writer and level meter never wait for decode.
     struct LiveChunk: Sendable { let audio: AudioChunk; let level: Double }
-    private let live = AsyncStream.makeStream(of: LiveChunk.self, bufferingPolicy: .bufferingOldest(256))
+    private static let livePacketFrames = 4_000
+    private let live = AsyncStream.makeStream(of: LiveChunk.self, bufferingPolicy: .bufferingOldest(512))
+    private let liveLock = NSLock()
+    private var liveSamples = [Float]()
+    private var livePeak = 0.0
+    private var liveClosed = false
     var liveChunks: AsyncStream<LiveChunk> { live.stream }
 
     enum LiveDelivery { case offered, overflow, stopped, unwritten }
+
+    // The recorder accepts only 16 kHz Float32 mono. Carry the exact prefix
+    // it acknowledged, including the last incomplete block on Stop or error.
+    private func offerWrittenAudio(_ audio: AudioChunk, level: Double) -> LiveDelivery {
+        liveLock.withLock {
+            guard !liveClosed else { return .stopped }
+            var offset = 0
+            while offset < audio.frameCount {
+                let length = min(Self.livePacketFrames - liveSamples.count, audio.frameCount - offset)
+                if liveSamples.isEmpty { liveSamples.reserveCapacity(Self.livePacketFrames) }
+                liveSamples.append(contentsOf: audio.samples[offset..<(offset + length)])
+                livePeak = max(livePeak, level.isFinite ? min(1, level) : 0)
+                offset += length
+                if liveSamples.count == Self.livePacketFrames {
+                    let delivery = publishLivePacket()
+                    if delivery != .offered { return delivery }
+                }
+            }
+            return .offered
+        }
+    }
+
+    /// Caller holds liveLock. Never bridge dropped audio with later samples,
+    /// which would shift every subsequent citation earlier in the recording.
+    private func publishLivePacket() -> LiveDelivery {
+        let packet = AudioChunk(samples: liveSamples, frameCount: liveSamples.count, sampleRate: 16_000)
+        let level = livePeak
+        liveSamples = []
+        livePeak = 0
+        switch live.continuation.yield(.init(audio: packet, level: level)) {
+        case .enqueued: return .offered
+        case .dropped:
+            liveClosed = true
+            live.continuation.finish()
+            return .overflow
+        case .terminated:
+            liveClosed = true
+            return .stopped
+        @unknown default:
+            liveClosed = true
+            live.continuation.finish()
+            return .stopped
+        }
+    }
+
+    private func finishLive() {
+        let overflow = liveLock.withLock {
+            guard !liveClosed else { return false }
+            let lostTail = !liveSamples.isEmpty && publishLivePacket() == .overflow
+            liveClosed = true
+            live.continuation.finish()
+            return lostTail
+        }
+        if overflow {
+            lock.withLock {
+                pendingProgress = Progress(writtenFrames: writtenFrames, peak: pendingProgress?.peak ?? 0, overflow: true)
+            }
+        }
+    }
 
     /// The writer never waits for the main thread to redraw a level meter.
     /// Keep only the cumulative frame count, the peak since the last read
@@ -75,20 +140,10 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
         do {
             guard try await recorder.append(audio, level: level) else { return .unwritten }
         } catch {
-            live.continuation.finish()
+            finishLive()
             throw error
         }
-        let delivery: LiveDelivery
-        switch live.continuation.yield(.init(audio: audio, level: level)) {
-        case .enqueued: delivery = .offered
-        case .dropped:
-            live.continuation.finish()
-            delivery = .overflow
-        case .terminated: delivery = .stopped
-        @unknown default:
-            live.continuation.finish()
-            delivery = .stopped
-        }
+        let delivery = offerWrittenAudio(audio, level: level)
         lock.withLock {
             writtenFrames += audio.frameCount
             pendingProgress = Progress(
@@ -161,7 +216,7 @@ final class MeetingCaptureChunkQueue: @unchecked Sendable {
             return tail
         }
         await pending?.value
-        live.continuation.finish()
+        finishLive()
     }
 }
 
