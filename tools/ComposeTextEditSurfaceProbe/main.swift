@@ -12,7 +12,9 @@ private let textEditProbeLogger = Logger(
 
 /// A standalone, synthetic-only development probe. It launches a fresh
 /// TextEdit process and reads only the document it created for this run.
+#if !CADENCE_STABLE_EDITOR_STUDY
 @main
+#endif
 struct ComposeTextEditSurfaceProbe {
     static let applicationURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         .standardizedFileURL.resolvingSymlinksInPath()
@@ -110,7 +112,8 @@ struct ComposeTextEditSurfaceProbe {
     }
 
     @MainActor
-    private static func run(documentURL: URL) async throws {
+    static func run(documentURL: URL,
+                    operation: (@MainActor (NSRunningApplication, URL, URL) async throws -> Void)? = nil) async throws {
         let session = CGSessionCopyCurrentDictionary() as? [String: Any] ?? [:]
         guard session["kCGSessionLoginDoneKey"] as? Bool == true,
               session["CGSSessionScreenIsLocked"] as? Bool != true else {
@@ -159,7 +162,8 @@ struct ComposeTextEditSurfaceProbe {
         }
 
         do {
-            try await exercise(app: app, document: document, sibling: sibling, engine: engine)
+            if let operation { try await operation(app, document, sibling) }
+            else { try await exercise(app: app, document: document, sibling: sibling, engine: engine) }
         } catch {
             let closed = await closeOwnedInstance(app, documents: [document, sibling])
             if !closed { print("fixture_closed=false") }

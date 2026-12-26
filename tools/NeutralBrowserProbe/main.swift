@@ -8,7 +8,10 @@ enum ProbeFailure: String, Error {
     case missingSignature, nonNeutral, leakedSecure, unsecuredRole, read, termination, scope
 }
 
-@main @MainActor
+#if !CADENCE_STABLE_EDITOR_STUDY
+@main
+#endif
+@MainActor
 struct HostProbe {
     // Scan only windows of a new profile. Each synthetic DOM control has a
     // launch-specific name. Never read page content to find a target.
@@ -220,7 +223,8 @@ struct HostProbe {
         return page
     }
 
-    static func run(_ mode: String) async throws {
+    static func run(_ mode: String,
+                    exercise: (@MainActor (NSRunningApplication, String) async throws -> Void)? = nil) async throws {
         guard AXIsProcessTrusted(), !NSWorkspace.shared.isVoiceOverEnabled else { throw ProbeFailure.preflight }
         let appURL: URL, bundleID: String
         switch mode {
@@ -272,7 +276,8 @@ struct HostProbe {
         var result: Error?
         do {
             await pause(700)
-            try await exerciseBrowser(host, prefix)
+            if let exercise { try await exercise(host, prefix) }
+            else { try await exerciseBrowser(host, prefix) }
         } catch { result = error }
         if !host.isTerminated { _ = host.terminate() }
         for _ in 0..<65 where !host.isTerminated { await pause(90) }
