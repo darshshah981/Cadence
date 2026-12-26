@@ -132,7 +132,31 @@ final class DictationCoordinator {
     }
     private var previewTask: Task<Void, Never>?
     private var latestPreview = PreviewTranscript(confirmedText: "", unconfirmedText: "")
-    private var startup: (accepted: UInt64, started: UInt64, meter: UInt64?, drawing: LiveWaveformDrawing)?
+    private struct ShortcutReceipt {
+        let recognition: UInt64
+        let callback: UInt64
+
+        init?(_ delay: UInt64?) {
+            guard let delay else { return nil }
+            recognition = delay
+            callback = DispatchTime.now().uptimeNanoseconds
+        }
+
+        func timing(at accepted: UInt64) -> DictationStopTiming.Shortcut? {
+            guard accepted >= callback else { return nil }
+            return .init(recognition: recognition, dispatch: accepted - callback)
+        }
+    }
+
+    private struct RecordingStartup {
+        let accepted: UInt64
+        let started: UInt64
+        let shortcut: DictationStopTiming.Shortcut?
+        let drawing = LiveWaveformDrawing()
+        var recordingRequest: UInt64?
+        var meter: UInt64?
+    }
+    private var startup: RecordingStartup?
     private var latestAudioLevel = 0.0
     private var latestWaveformLevels = Array(repeating: 0.0, count: 16)
     private var waveformSensitivity: Double
@@ -204,11 +228,13 @@ final class DictationCoordinator {
         self.waveformSensitivity = Self.sanitizedWaveformSensitivity(waveformSensitivity)
 
         self.hotkeyService.onPress = { [weak self] action in
-            Task { await self?.handleHotkeyPress(action) }
+            let receipt = ShortcutReceipt(self?.hotkeyService.currentRecognitionDelay)
+            Task { await self?.handleHotkeyPress(action, receipt: receipt) }
         }
 
         self.hotkeyService.onRelease = { [weak self] action in
-            Task { await self?.handleHotkeyRelease(action) }
+            let receipt = ShortcutReceipt(self?.hotkeyService.currentRecognitionDelay)
+            Task { await self?.handleHotkeyRelease(action, receipt: receipt) }
         }
 
         self.hotkeyService.onQuickTap = { [weak self] action in
@@ -309,7 +335,7 @@ final class DictationCoordinator {
         waveformSensitivity = Self.sanitizedWaveformSensitivity(sensitivity)
     }
 
-    private func handleHotkeyPress(_ action: HotkeyAction) async {
+    private func handleHotkeyPress(_ action: HotkeyAction, receipt: ShortcutReceipt?) async {
         if let startingMode, action != .scribe {
             if startingMode == .tapToStartStop {
                 stopPendingStart()
@@ -322,14 +348,14 @@ final class DictationCoordinator {
         case .holdToTalk:
             holdQuickTapGesture.reset()
             if state == .idle || isErrorState {
-                await beginDictationIfPossible(triggerMode: .holdToTalk)
+                await beginDictationIfPossible(triggerMode: .holdToTalk, receipt: receipt)
             } else if state == .listening, activeTriggerMode == .tapToStartStop {
-                await finishDictationIfNeeded()
+                await finishDictationIfNeeded(receipt: receipt)
             }
         case .tapToStartStop:
             switch state {
             case .idle, .error:
-                await beginDictationIfPossible(triggerMode: .tapToStartStop)
+                await beginDictationIfPossible(triggerMode: .tapToStartStop, receipt: receipt)
             case .listening where activeTriggerMode == .holdToTalk:
                 activeTriggerMode = .tapToStartStop
                 publishHUD(
@@ -340,7 +366,7 @@ final class DictationCoordinator {
                     showsSubtitle: !latestPreview.composedText.isEmpty
                 )
             case .listening where activeTriggerMode == .tapToStartStop:
-                await finishDictationIfNeeded()
+                await finishDictationIfNeeded(receipt: receipt)
             case .listening, .finalizing, .inserting:
                 break
             }
@@ -349,13 +375,13 @@ final class DictationCoordinator {
         }
     }
 
-    private func handleHotkeyRelease(_ action: HotkeyAction) async {
+    private func handleHotkeyRelease(_ action: HotkeyAction, receipt: ShortcutReceipt?) async {
         if action == .scribe {
             onScribeReleased?()
             return
         }
         guard action == .holdToTalk, (startingMode ?? activeTriggerMode) == .holdToTalk else { return }
-        await finishDictationIfNeeded()
+        await finishDictationIfNeeded(receipt: receipt)
     }
 
     private func handleHotkeyQuickTap(_ action: HotkeyAction) async {
@@ -418,7 +444,9 @@ final class DictationCoordinator {
         }
     }
 
-    private func beginDictationIfPossible(triggerMode: DictationTriggerMode) async {
+    private func beginDictationIfPossible(
+        triggerMode: DictationTriggerMode, receipt: ShortcutReceipt? = nil
+    ) async {
         if state != .idle {
             guard case .error = state else {
                 return
@@ -580,7 +608,10 @@ final class DictationCoordinator {
                 throw error
             }
 
-            startup = (accepted, DispatchTime.now().uptimeNanoseconds, nil, LiveWaveformDrawing())
+            startup = RecordingStartup(
+                accepted: accepted, started: DispatchTime.now().uptimeNanoseconds,
+                shortcut: receipt?.timing(at: accepted)
+            )
             sessionStartedAt = Date()
             firstPreviewTracked = false
             startingSessionID = nil
@@ -651,14 +682,16 @@ final class DictationCoordinator {
         }
     }
 
-    private func finishDictationIfNeeded() async {
+    private func finishDictationIfNeeded(receipt: ShortcutReceipt? = nil) async {
         if startingMode != nil {
             stopPendingStart()
             return
         }
         guard state == .listening, let sessionID = activeSessionID else { return }
+        let stopped = DispatchTime.now().uptimeNanoseconds
         let clock = SystemScribePerformanceClock()
         var timing = DictationStopTiming()
+        timing.stopShortcut = receipt?.timing(at: stopped)
         defer { timingBuffer.record(timing) }
         activationFeedbackGate.handle(.stopped)
 
@@ -674,6 +707,8 @@ final class DictationCoordinator {
 
         let metrics = audioCaptureService.stopCapture()
         if let startup {
+            timing.startShortcut = startup.shortcut
+            timing.recordingRequest = startup.recordingRequest
             timing.recordStartup(accepted: startup.accepted, started: startup.started,
                                  meter: startup.meter, metrics: metrics, drawing: startup.drawing)
         }
@@ -1129,6 +1164,10 @@ final class DictationCoordinator {
             isVisible: true,
             showsSubtitle: showsSubtitle
         )
+        if case .recording = visualState, let start = startup, start.recordingRequest == nil {
+            let now = DispatchTime.now().uptimeNanoseconds
+            if now >= start.accepted { startup?.recordingRequest = now - start.accepted }
+        }
         if case .recording = visualState, startup?.meter != nil, waveformLevels.contains(where: { $0 > 0 }) {
             hudState.waveformDrawing = startup?.drawing
         }

@@ -10,6 +10,7 @@ final class DictationHUDFake: DictationHUDPresenting {
 }
 
 final class DictationHotkeyFake: HotkeyServing {
+    var currentRecognitionDelay: UInt64?
     var onPress: ((HotkeyAction) -> Void)?
     var onRelease: ((HotkeyAction) -> Void)?
     var onQuickTap: ((HotkeyAction) -> Void)?

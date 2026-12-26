@@ -178,6 +178,22 @@ struct DictationStopTiming: Sendable {
     var readyShortRecording = false
     var stablePrefixRetained: Bool?
     var reusedPreview: Bool?
+    /// Keep phase durations only. The event timestamp and the callback's
+    /// uptime never enter the bounded buffer or a diagnostics export.
+    struct Shortcut: Sendable {
+        let recognition: UInt64
+        let dispatch: UInt64
+
+        func through(_ duration: UInt64?) -> UInt64? {
+            guard let duration, dispatch <= UInt64.max - recognition,
+                  duration <= UInt64.max - recognition - dispatch else { return nil }
+            return recognition + dispatch + duration
+        }
+    }
+
+    var startShortcut: Shortcut?
+    var stopShortcut: Shortcut?
+    var recordingRequest: UInt64?
     var captureStarted: UInt64?
     var firstAudio: UInt64?
     var signalToMeter: UInt64?
@@ -203,11 +219,17 @@ struct DictationStopTiming: Sendable {
     var delivered: UInt64?
 
     enum Interval: CaseIterable {
-        case captureStarted, firstAudio, signalToMeter, signalToDrawing
+        case shortcutToRecordingRequest, recordingRequest, captureStarted, firstAudio, signalToMeter, signalToDrawing
+        case shortcutStopToCursor
         case drain, recognition, transcription, formatting, preparation, posting, finalCursorWait, delivery, stopToCursor, readyShortStopToCursor
 
         func duration(in sample: DictationStopTiming) -> UInt64? {
             switch self {
+            case .shortcutToRecordingRequest: return sample.startShortcut?.through(sample.recordingRequest)
+            case .recordingRequest: return sample.recordingRequest
+            case .shortcutStopToCursor:
+                guard sample.outcome == .cursorConfirmed else { return nil }
+                return sample.stopShortcut?.through(sample.cursorObserved)
             case .captureStarted: return sample.captureStarted
             case .firstAudio: return sample.firstAudio
             case .signalToMeter: return sample.signalToMeter

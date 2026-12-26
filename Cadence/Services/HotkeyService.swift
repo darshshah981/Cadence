@@ -10,6 +10,9 @@ private let hotkeyLogger = Logger(
 private let cadenceHotKeySignature = OSType(0x4653_5441) // FSTA
 
 protocol HotkeyServing: AnyObject {
+    /// Available only during the synchronous callback for a recognized
+    /// dictation shortcut. Never infer a recording from the last key event.
+    var currentRecognitionDelay: UInt64? { get }
     var onPress: ((HotkeyAction) -> Void)? { get set }
     var onRelease: ((HotkeyAction) -> Void)? { get set }
     var onQuickTap: ((HotkeyAction) -> Void)? { get set }
@@ -19,6 +22,10 @@ protocol HotkeyServing: AnyObject {
     var onDiagnosticsEvent: ((String, [String: String]) -> Void)? { get set }
     func updateBindings(_ bindings: [HotkeyBinding])
     func setPaused(_ paused: Bool)
+}
+
+extension HotkeyServing {
+    var currentRecognitionDelay: UInt64? { nil }
 }
 
 struct ObservedKeyEvent: Sendable {
@@ -178,12 +185,17 @@ final class HotkeyService: HotkeyServing {
     // Only elapsed time for recognized dictation shortcuts leaves this service.
     var onRecognitionDelay: ((_ release: Bool, _ nanoseconds: UInt64) -> Void)?
 
+    private(set) var currentRecognitionDelay: UInt64?
+
     private func recognize(_ action: HotkeyAction, release: Bool, timestamp: TimeInterval) {
         let delay = ProcessInfo.processInfo.systemUptime - timestamp
+        let valid = action != .scribe && timestamp > 0 && delay.isFinite && (0...30).contains(delay)
+        let elapsed = valid ? UInt64(delay * 1_000_000_000) : nil
+        let previous = currentRecognitionDelay
+        currentRecognitionDelay = elapsed
         if release { onRelease?(action) } else { onPress?(action) }
-        if action != .scribe, timestamp > 0, delay.isFinite, (0...30).contains(delay) {
-            onRecognitionDelay?(release, UInt64(delay * 1_000_000_000))
-        }
+        currentRecognitionDelay = previous
+        if let elapsed { onRecognitionDelay?(release, elapsed) }
     }
 
     var onPress: ((HotkeyAction) -> Void)?

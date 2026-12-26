@@ -3159,6 +3159,7 @@ private struct DictationTimingReport: View {
                     ForEach(DictationStopTiming.Interval.allCases, id: \.self) { interval in
                         LocalTimingRow(label: title(interval), summary: buffer.timing(for: interval))
                     }
+                    Text("Shortcut totals use the macOS event for that recording, including recognition and dispatch. A recording bar request can precede its appearance on screen.")
                     Text("Start begins when Cadence accepts the request. First audio includes quiet input. The first signal starts both the meter and drawing measurements. Drawing ends when Cadence draws the first live bars. The display can show them later.")
                     Text("Stop starts when Cadence receives the stop request. Preparation includes formatting, checking the target and updating history. Each row counts recordings that reached both steps.")
                     Text("Cursor timing requires the expected cursor movement. It cannot confirm the text itself. The short recording row includes 3–10 seconds of audio with the model ready at finalization.")
@@ -3197,6 +3198,9 @@ private struct DictationTimingReport: View {
 
     private func title(_ interval: DictationStopTiming.Interval) -> String {
         switch interval {
+        case .shortcutToRecordingRequest: "Start shortcut to recording bar request"
+        case .recordingRequest: "Accepted start to recording bar request"
+        case .shortcutStopToCursor: "Stop shortcut to cursor confirmation"
         case .captureStarted: "Start to capture running"
         case .firstAudio: "Start to first audio buffer"
         case .signalToMeter: "First signal to meter request"

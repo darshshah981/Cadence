@@ -536,6 +536,124 @@ struct DictationCoordinatorTests {
         #expect(report.timing(for: .signalToMeter).sampleCount == 1)
     }
 
+    #if DEBUG
+    @Test
+    func recognitionTimingExistsOnlyInsideTheRightLocalEventCallback() throws {
+        let binding = HotkeyBinding.defaultTapToStartStop
+        let now = ProcessInfo.processInfo.systemUptime
+        func replay(_ action: HotkeyAction, at timestamp: TimeInterval) throws -> [UInt64?] {
+            let keys = HotkeyService(replaying: [
+                HotkeyBinding(action: action, isEnabled: true, shortcut: binding.shortcut)
+            ])
+            var callbacks: [UInt64?] = []
+            var aggregate: [UInt64] = []
+            keys.onPress = { [weak keys] triggered in
+                #expect(triggered == action)
+                callbacks.append(keys?.currentRecognitionDelay)
+            }
+            keys.onRelease = keys.onPress
+            keys.onRecognitionDelay = { [weak keys] _, elapsed in
+                #expect(keys?.currentRecognitionDelay == nil)
+                aggregate.append(elapsed)
+            }
+            func emit(_ type: NSEvent.EventType, _ code: UInt16, _ flags: NSEvent.ModifierFlags) throws {
+                let event = try #require(NSEvent.keyEvent(
+                    with: type, location: .zero, modifierFlags: flags, timestamp: timestamp,
+                    windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "",
+                    isARepeat: false, keyCode: code
+                ))
+                keys.replay(event)
+                #expect(keys.currentRecognitionDelay == nil)
+            }
+            try emit(.flagsChanged, 59, .control)
+            try emit(.keyDown, 49, .control)
+            try emit(.keyUp, 49, .control)
+            try emit(.flagsChanged, 59, [])
+            #expect(keys.isIsolatedFromDesktop)
+            #expect(aggregate == callbacks.compactMap { $0 })
+            try #require(callbacks.count == 2)
+            return callbacks
+        }
+        let timed = try replay(.tapToStartStop, at: now - 0.05)
+        #expect(timed.allSatisfy { ($0 ?? 0) >= 49_000_000 })
+        for stamp in [0, now + 120, now - 31] {
+            let invalid = try replay(.tapToStartStop, at: stamp)
+            #expect(invalid.allSatisfy { $0 == nil })
+        }
+        let compose = try replay(.scribe, at: now)
+        #expect(compose.allSatisfy { $0 == nil })
+    }
+    #endif
+
+    @Test
+    func oneRecordingKeepsOnlyTheTwoShortcutEventsThatActuallyStartedAndStoppedIt() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.simulateCursorProgress()
+        let keys = fixture.hotkey
+        let report = fixture.coordinator.timingBuffer
+        var promoted = false
+        fixture.coordinator.onHUDChange = {
+            if $0.visualState == .recording(triggerMode: .tapToStartStop, showsHint: false) {
+                promoted = true
+            }
+        }
+        keys.currentRecognitionDelay = 17_000_000
+        keys.onPress?(.holdToTalk)
+        keys.currentRecognitionDelay = nil
+        for _ in 0..<1_000 where fixture.audio.startCount == 0 { await Task.yield() }
+        try #require(fixture.audio.startCount == 1)
+        keys.currentRecognitionDelay = 88_000_000
+        keys.onPress?(.tapToStartStop) // Locks an existing hold. It did not start this take.
+        keys.currentRecognitionDelay = nil
+        for _ in 0..<1_000 where !promoted { await Task.yield() }
+        try #require(promoted)
+        keys.currentRecognitionDelay = 99_000_000
+        keys.onRelease?(.holdToTalk) // No longer a stop.
+        keys.currentRecognitionDelay = 7_000_000
+        keys.onPress?(.tapToStartStop)
+        keys.currentRecognitionDelay = nil
+        let deadline = ContinuousClock.now.advanced(by: .seconds(2))
+        while report.samples.isEmpty && ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(5))
+        }
+        let sample = try #require(report.samples.first)
+        let start = try #require(sample.startShortcut)
+        let stop = try #require(sample.stopShortcut)
+        let request = try #require(sample.recordingRequest)
+        let cursor = try #require(sample.cursorObserved)
+        #expect(start.recognition == 17_000_000 && stop.recognition == 7_000_000)
+        #expect(request >= (sample.captureStarted ?? UInt64.max))
+        #expect(report.timing(for: .shortcutToRecordingRequest).p50Nanoseconds == start.recognition + start.dispatch + request)
+        #expect(report.timing(for: .shortcutStopToCursor).p50Nanoseconds == stop.recognition + stop.dispatch + cursor)
+        #expect(report.shortcutPress.isEmpty && report.shortcutRelease.isEmpty)
+        var fallback = sample
+        fallback.outcome = .clipboard
+        report.record(fallback)
+        #expect(report.timing(for: .shortcutStopToCursor).sampleCount == 1)
+        report.clear()
+        #expect(report.timing(for: .shortcutToRecordingRequest).sampleCount == 0)
+    }
+
+    @Test
+    func shortcutTimingCannotLeakFromAnUnrelatedActionOrInventACursor() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        let report = fixture.coordinator.timingBuffer
+        report.recordShortcut(release: false, nanoseconds: 123)
+        report.recordShortcut(release: true, nanoseconds: 321)
+        fixture.hotkey.currentRecognitionDelay = 500
+        fixture.hotkey.onRelease?(.holdToTalk)
+        fixture.hotkey.currentRecognitionDelay = nil
+        await Task.yield()
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let sample = try #require(report.samples.first)
+        #expect(sample.startShortcut == nil && sample.stopShortcut == nil)
+        #expect(report.timing(for: .recordingRequest).sampleCount == 1)
+        #expect(report.timing(for: .shortcutToRecordingRequest).sampleCount == 0)
+        #expect(report.timing(for: .shortcutStopToCursor).sampleCount == 0)
+        #expect(DictationStopTiming.Shortcut(recognition: UInt64.max, dispatch: 1).through(2) == nil)
+    }
+
     @Test
     func dictationStopReportSeparatesCursorEvidenceFromOtherOutcomes() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Ready 🚀")
