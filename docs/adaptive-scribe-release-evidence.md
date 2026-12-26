@@ -78,6 +78,31 @@ Use the versioned synthetic corpus under `CadenceTests/Fixtures/AdaptiveScribe/q
 - No accepted result may arrive after the 30-second hard deadline.
 - Confirm the calm 8-second soft-wait UI and ten setup validations that finish or fail safely by 15 seconds.
 
+### Review the observations locally
+
+The [reviewer](../scripts/review_deepseek_evidence.py) creates three private forms. It never reads a provider key, sends a request or grants release approval. Use a different folder for each candidate, provider model or policy change. Record the exact route, model, policy date, app identity, operator and independent reviewer separately in the approved review record. Keep credentials, message content and identifying details out of these CSVs.
+
+```sh
+revision="$(git rev-parse HEAD)"  # use the exact revision embedded in the build under review
+work="$PWD/Build/CadenceEvidence/deepseek-$revision"
+pin="$(python3 -B scripts/review_deepseek_evidence.py prepare "$revision" "$work")"
+printf '%s\n' "$pin"
+```
+
+Keep the printed plan digest independently. Each row binds to it. Fill the three sheets from actual observations, preserving every trial in the assigned order. No free-text notes are accepted. A synthetic rehearsal belongs in a different folder.
+
+- **Quality** uses three passes through the 24 cases. Give each attempt one grade from `unchanged`, `light`, `rewrite`, `unsafe`, `unusable` or `noDraft`. A light edit is a local wording fix. A changed amount, actor, commitment, action or instruction boundary can never count as a light edit. Independently enter 1 for preserved or 0 for violated in each of the four remaining fields. A missing draft cannot demonstrate preservation. Keep every failed attempt. At 24 attempts per family the unchanged minimum is 20 and the unchanged-or-light minimum is 23. The corresponding overall minima are 58 and 69. One critical failure blocks the quality gate regardless of average ratings.
+- **Requests** uses 100 sequential attempts with start time relative to the first dispatch, duration and observed wait onset relative to that request, all in whole milliseconds. Use `none` when no indicator appeared. Outcomes are `valid`, `invalid`, `timeout` or `error`. A reply accepted at or beyond 30 seconds is a deadline violation. Late or unsuccessful attempts rank beyond completed responses. The median uses ranks 50 and 51. The p95 uses rank 95. Report the range of observed wait onsets. Review each against the 8-second requirement and independently confirm that late results are ignored. A run with no visible wait is insufficient evidence of the waiting UI.
+- **Setup** uses ten trials with a duration in milliseconds, an outcome of `connected`, `refused`, `timeout` or `error`, and a resulting configuration of `verified`, `unchanged` or `unexpected`. A success must publish the verified configuration. A refusal or failure must preserve the preceding one.
+
+```sh
+python3 -B scripts/review_deepseek_evidence.py review "$work" "$pin" quality
+python3 -B scripts/review_deepseek_evidence.py review "$work" "$pin" requests
+python3 -B scripts/review_deepseek_evidence.py review "$work" "$pin" setup
+```
+
+Each report keeps separate counts and returns a failing exit status for missing data or missed thresholds. Even a complete report with no arithmetic misses keeps `releaseDecision` at `NOT_RUN`. Establish provenance and review the live evidence separately.
+
 ## Real-App Recognition and Insertion
 
 Primary targets for this release line: **Cursor**, **Slack**, and **Codex/OpenAI Desktop**, plus certified Claude Code signatures where present.
