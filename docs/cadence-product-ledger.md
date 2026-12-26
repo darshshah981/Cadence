@@ -815,3 +815,9 @@ The [source matrix](cadence-verification.md#independent-context-grants) exercise
 **035, 043, 150, 160, 168.** The Release resolver honored the synthetic fixture switch despite a saved Compose opt-out. A previously saved experimental context preference could become effective again. Both signed executable slices contained the switch.
 
 [The release resolver now ignores the fixture switch](cadence-verification.md#release-launch-switch-isolation). Both compiler modes and 29 focused native tests passed. The read-only identity check rejected the old signed export without modifying it. The two earlier signed images remain private and are excluded from submission. Use a fresh corrected archive for subsequent checks.
+
+## Review 124
+
+**043, 075, 150.** A host validation fixture depended on the caller’s file-creation mask. Under a restrictive mask, the test accidentally supplied a private, valid directory and expected it to be rejected.
+
+[The fixture](cadence-verification.md#corrected-candidate-packaging-controls) sets the intended permissions on a disposable child inside a private parent. It also checks that the correct parent is accepted. All eight cases passed under both ordinary and restrictive masks. No production guard or packaged code changed.

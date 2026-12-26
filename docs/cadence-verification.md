@@ -729,3 +729,9 @@ A local rule for reading a filename, code identifier or nearby text does not est
 `verify62_flagRed1` reproduced the incorrect result with the Debug flag absent. The resolver now compiles that launch argument only in Debug. `verify62_flagGreen1` checked both compiler modes, the persisted preference, the environment override, explicit enable and the overriding disable switch. The corrected Release path left Compose and dependent context disabled. The normal isolated fixture still opened the gate in Debug. All 29 focused native tests across four suites passed (`verify62_flagsNative1`).
 
 The read-only release verifier now rejects the fixture switch in the universal executable. It rejected the actual earlier signed export and preserved its digest. The original pending image is excluded from submission, installation and distribution.
+
+## Corrected candidate packaging controls
+
+**035, 043, 150, 168 · Pinned source `1847a498`.** All 16 packaging and snapshot tests passed with simulated signing and Apple clients. The same run checked that the actual earlier Developer ID export was refused without a byte change. Project regeneration on an isolated clean checkout produced no diff. The other 50 Python checks passed. These are 66 distinct script tests. No real submission was made during these checks.
+
+In `verify62_supportFinal3` one of eight host checks failed because a private process mask changed the requested public directory mode into the correct private mode. The production guard was right to accept it. The original eight passed under the ordinary creation mask. The fixture now explicitly sets the intended child mode inside a private test directory, verifies that the private root is accepted and checks public and linked paths separately. All eight passed with both 022 and 077 creation masks (`verify62_hostMask3`). The production guard is unchanged.

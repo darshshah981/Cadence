@@ -83,11 +83,15 @@ class HostProtocolTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             public = root / "public"
-            public.mkdir(mode=0o755)
+            public.mkdir()
+            # A restrictive caller umask can turn mkdir(0755) into a valid
+            # private directory. Set the invalid mode inside our private root.
+            public.chmod(0o755)
+            self.assertEqual(hostctl.private_directory(root), root)
             link = root / "link"
             link.symlink_to(root, target_is_directory=True)
             for path in (public, link):
-                with self.assertRaises(hostctl.ProtocolError):
+                with self.subTest(path=path.name), self.assertRaises(hostctl.ProtocolError):
                     hostctl.private_directory(path)
 
 
