@@ -156,6 +156,10 @@ extension HUDVisualState {
     }
 }
 
+private extension HUDPresentation {
+    var isRestingMicrophone: Bool { visualState == .idle && !isExpanded }
+}
+
 struct HUDView: View {
     @ObservedObject var model: HUDViewModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -189,7 +193,7 @@ struct HUDView: View {
                     renderedWidth: morphWidth
                 )
             } else {
-                if let previous = model.previousPresentation {
+                if let previous = model.previousPresentation, !previous.isRestingMicrophone {
                     content(
                         for: previous,
                         isIncoming: false,
@@ -201,12 +205,20 @@ struct HUDView: View {
                         .accessibilityHidden(true)
                 }
 
-                // At the very start of a recording the expanding shell and
-                // the outgoing microphone are the entire visible first frame.
-                // Mounting the masked cue and native meter while their opacity
-                // is still zero can delay that acknowledgement by a refresh.
                 let opacity = incomingOpacity
-                if !model.shouldMorphApplicationMark || opacity > 0 {
+                // Keep the same microphone and pointer surface in place while
+                // its chrome opens. Recreating an AppKit view just to fade it
+                // out adds synchronous layout work to the first capture frame.
+                let resting = model.presentation.isRestingMicrophone
+                if resting || model.previousPresentation?.isRestingMicrophone == true {
+                    microphonePill(iconOpacity: model.isCollapsingToRestingMic ? 0 : 1)
+                        .opacity(resting ? opacity : model.previousPresentation.map(outgoingOpacity) ?? 0)
+                        .allowsHitTesting(resting)
+                        .accessibilityHidden(!resting)
+                }
+
+                // Defer the masked cue and meter until they become visible.
+                if !resting, !model.shouldMorphApplicationMark || opacity > 0 {
                     content(
                         for: model.presentation,
                         isIncoming: model.previousPresentation != nil,
@@ -249,13 +261,7 @@ struct HUDView: View {
     ) -> some View {
         switch presentation.visualState {
         case .idle:
-            if presentation.isExpanded {
-                IdleExpandedTray(model: model)
-            } else {
-                microphonePill(
-                    iconOpacity: model.isCollapsingToRestingMic ? 0 : 1
-                )
-            }
+            if presentation.isExpanded { IdleExpandedTray(model: model) }
         case let state where state.representsCapture && (model.captureEnded || !model.state.visualState.representsCapture):
             Image(systemName: "stop.fill")
                 .font(.system(size: 10, weight: .medium))

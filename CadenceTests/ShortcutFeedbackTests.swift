@@ -618,6 +618,54 @@ struct ShortcutFeedbackTests {
     }
 
     @Test
+    func firstRecordingFrameReusesTheMicrophoneAndRetiresItsActions() throws {
+        let model = HUDViewModel()
+        model.reduceMotionProvider = { false }
+        model.apply(.logoIdle)
+        let prior = model.presentation
+        let host = NSHostingView(rootView: HUDView(model: model))
+        host.sizingOptions = []
+        host.frame = NSRect(origin: .zero, size: model.targetSize(for: prior))
+        let panel = NSPanel(contentRect: host.bounds, styleMask: [.borderless, .nonactivatingPanel],
+                            backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
+        panel.contentView = host
+        defer {
+            panel.contentView = nil
+            panel.close()
+        }
+        func microphone(in view: NSView) -> HUDLogoInteractionView? {
+            if let surface = view as? HUDLogoInteractionView { return surface }
+            for child in view.subviews {
+                if let found = microphone(in: child) { return found }
+            }
+            return nil
+        }
+
+        host.layoutSubtreeIfNeeded()
+        let original = try #require(microphone(in: host))
+        var interactions = 0
+        model.onLogoInteraction = { _ in interactions += 1 }
+        original.onEvent?(.clicked)
+        #expect(interactions == 1)
+        model.apply(recording(.recording(triggerMode: .holdToTalk, showsHint: false), level: 0))
+        let target = model.targetSize(for: model.presentation)
+        let opening = HUDPanelTransition.openingWidth(from: prior, to: model.presentation,
+                                                     rendered: host.bounds.width, target: target.width)
+        model.beginMorph(from: prior, startWidth: opening)
+        panel.setContentSize(target)
+        host.layoutSubtreeIfNeeded()
+        #expect(microphone(in: host) === original)
+        original.onEvent?(.clicked)
+        #expect(interactions == 1)
+        model.finishMorph()
+        host.needsLayout = true
+        host.layoutSubtreeIfNeeded()
+        #expect(microphone(in: host) == nil)
+        #expect(!panel.isVisible)
+    }
+
+    @Test
     func meterDrawsOnlyTheBoundRecordingAndStopsObservingAfterRemoval() throws {
         let visual = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
         let first = makeModel(visual)
