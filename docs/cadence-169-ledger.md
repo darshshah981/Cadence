@@ -6,13 +6,13 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 81 | 15 | 19 | 0 | 34 | 115 |
+| Product | 82 | 14 | 19 | 0 | 33 | 115 |
 | Evidence and release | 12 | 2 | 19 | 21 | 42 | 54 |
-| **All items** | 93 | 17 | 38 | 21 | 76 | 169 |
+| **All items** | 94 | 16 | 38 | 21 | 75 | 169 |
 
 ## Sections
 
-- [001–033  Follow-up review](#section-001) (26 of 33 verified)
+- [001–033  Follow-up review](#section-001) (27 of 33 verified)
 - [034–043  Integration](#section-034) (5 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (18 of 19 verified)
 - [063–076  Editor delivery](#section-063) (10 of 14 verified)
@@ -33,7 +33,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | --- | --- | --- | --- | --- | --- |
 | [001](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-001) | [Clock, profile and focus changes](cadence-source-audit.md#item-001) | Product | [Verified](cadence-verification.md#item-001) | A clock reversal could not revive a paused draft. Profile pinning, Shorter, Undo and rejection in another application passed. | — |
 | [002](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-002) | [Failure recovery across stages](cadence-source-audit.md#item-002) | Product | [Verified](cadence-verification.md#item-002) | Stalls, stop during startup, superseded actions, pending saves, unsaved edits, cancelled and denied exports and source drift passed. | — |
-| [003](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-003) | [Meeting actions and editor focus](cadence-source-audit.md#item-003) | Product | [Implemented but unverified](cadence-source-audit.md#item-003) | Join and recording are separate actions. The controlled editor matrix passed on its own. | Use an intercepted meeting link and a disposable account. Replace it mid-request and check both field types and speaker attribution. |
+| [003](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-003) | [Meeting actions and editor focus](cadence-source-audit.md#item-003) | Product | [Verified](cadence-verification.md#item-003) | 34 signed editor cases passed. Three reopened statements kept their speaker and time. Join, Record and account changes stayed separate. | — |
 | [004](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-004) | [Meeting search and summaries](cadence-source-audit.md#item-004) | Product | [Verified](cadence-verification.md#item-004) | Synthetic notes covered conditional decisions, ambiguous speakers, amounts and dates. A long-note search was timed separately. | — |
 | [005](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-005) | [Provider setup traffic](cadence-source-audit.md#item-005) | Product | [Verified](cadence-verification.md#item-005) | Observed all 13 approved setup requests in order, zero fallback and separate loopback, save and cleanup timings. | — |
 | [006](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-006) | [Staged credential cleanup](cadence-source-audit.md#item-006) | Product | [Verified](cadence-verification.md#item-006) | Startup cleanup serialized three overlapping operations. Denial, failed save and cancellation preserved the correct owner. | — |

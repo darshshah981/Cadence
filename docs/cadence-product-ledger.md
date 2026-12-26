@@ -713,3 +713,9 @@ Each presentation has a connection identity. The app rechecks it before acting, 
 **029.** A generic event name could hide a different subject, a firm spending cap could reverse without warning and repeated keyboard navigation could keep selecting the first flagged fact.
 
 Keep meaningful qualifiers, track firm upper and lower limits, and resolve the next warning at activation time. [Scored and signed checks](cadence-verification.md#item-029) include the residual paraphrase caution, review times and VoiceOver in both surfaces.
+
+## Review 107
+
+**003.** An editable field can lack a window identity. A later window must not authorize an earlier Return command. An identical meeting sentence also needs an independent speaker and time.
+
+The owned editor now exposes a real missing or restored window relationship. [All 34 signed cases](cadence-verification.md#item-003) preserved the expected recipients. The meeting regression checks three saved and reopened citations, alongside the account and link checks in Review 105.

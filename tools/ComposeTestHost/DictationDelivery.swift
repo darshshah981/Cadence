@@ -229,6 +229,26 @@ enum ControlledDictationDelivery {
         try await begin("exact-unicode", target: "native-field", phrase: "send now")
         try await dictate(unicode + " Send now")
         try await observe(unicode, target: "native-field", returns: 1)
+        // This is a real editable NSTextView whose AX window is missing at
+        // capture. A later valid window must not retroactively authorize Return.
+        for showWindow in [false, true] {
+            try await begin(showWindow ? "unpinned-restored" : "unpinned-text")
+            _ = try await host.command("withhold-window")
+            let captured = try await authority.capture(source: .dictation)
+            let reader = SystemDictationTargetCapabilityService()
+            guard case .unavailable = reader.inspectField(for: captured) else {
+                throw DeliveryFailure("host-did-not-withhold-window")
+            }
+            try await dictate(unicode + " Press enter") {
+                if showWindow {
+                    _ = try await host.command("restore-window")
+                    guard case .pinned = reader.inspectField(for: captured) else {
+                        throw DeliveryFailure("host-window-was-not-restored")
+                    }
+                }
+            }
+            try await observe(unicode)
+        }
         try await begin("selection")
         _ = try await host.command("select-fixture")
         try await dictate("Press enter")
@@ -357,7 +377,7 @@ enum ControlledDictationDelivery {
                 try await observe("")
             }
         }
-        try check(passed == 32 && expectedReturns == 2, "count")
+        try check(passed == 34 && expectedReturns == 2, "count")
         print("dictation_delivery=passed cases=\(passed) returns=\(expectedReturns) private_board=unchanged misdirected=0")
     }
 }

@@ -58,6 +58,10 @@ private struct Command: Decodable {
 private final class CountingTextView: NSTextView {
     var returnCount = 0
 
+    var withholdWindow = false
+    override func accessibilityWindow() -> Any? {
+        withholdWindow ? nil : super.accessibilityWindow()
+    }
     var withholdRange = false
     override func accessibilitySelectedTextRange() -> NSRange {
         withholdRange ? NSRange(location: NSNotFound, length: 0) : super.accessibilitySelectedTextRange()
@@ -232,6 +236,7 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
             nativeEditor.string = ""
             nativeEditor.returnCount = 0
             nativeEditor.withholdRange = false
+            nativeEditor.withholdWindow = false
             nativeReturnModified = false
             nativeTextModified = false
             nativeButtonCount = 0
@@ -241,13 +246,15 @@ private final class TestHost: NSObject, NSApplicationDelegate, WKNavigationDeleg
                 self?.snapshot(command: command, status: error == nil ? "ok" : "web-error")
             }
         case "focus": focus(command)
-        case "select-fixture", "move-caret", "select-prefix", "withhold-range":
+        case "select-fixture", "move-caret", "select-prefix", "withhold-range", "withhold-window", "restore-window":
             guard window?.firstResponder === nativeEditor else {
                 snapshot(command: command, status: "wrong-field")
                 return
             }
             if command.action == "select-fixture" { nativeEditor.string = SyntheticFixture.values["short"]! }
-            if command.action == "withhold-range" {
+            if command.action == "withhold-window" || command.action == "restore-window" {
+                nativeEditor.withholdWindow = command.action == "withhold-window"
+            } else if command.action == "withhold-range" {
                 nativeEditor.withholdRange = true
             } else {
                 let length = command.action == "move-caret" ? 0 : min(9, nativeEditor.string.utf16.count)

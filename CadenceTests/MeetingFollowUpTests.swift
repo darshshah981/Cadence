@@ -25,6 +25,34 @@ struct MeetingFollowUpTests {
     }
 
     @Test
+    func identicalStatementsKeepEachSpeakerAndTimeThroughReopening() throws {
+        let recording = UUID()
+        let first = MeetingSpeakerIdentity(displayName: "Ari")
+        let second = MeetingSpeakerIdentity(displayName: "Jin")
+        let sentence = "Decision: Move the pilot to Monday."
+        let turns = [(first, 5.0), (second, 17.0), (first, 61.0)].map { speaker, start in
+            TranscriptSegment(text: sentence, startTime: start, endTime: start + 2, origin: .final,
+                              recordingID: recording, speakerID: speaker.id)
+        }
+        let note = MeetingNote(
+            transcriptSegments: turns,
+            audioRecordings: [.init(id: recording, fileName: "meeting.caf", source: .systemAudio)],
+            speakers: [first, second]
+        )
+        let reopened = try JSONDecoder().decode(MeetingNote.self, from: JSONEncoder().encode(note))
+        let evidence = try #require(MeetingEvidence.forSearch(in: reopened))
+        let matches = evidence.matches(.init("decisions"))
+        try #require(matches.count == 3)
+        let expected = [("Ari", "00:05–00:07"), ("Jin", "00:17–00:19"), ("Ari", "01:01–01:03")]
+        for (match, label) in zip(matches, expected) {
+            let citation = try #require(evidence.citation(for: match.entry, in: reopened))
+            #expect(match.entry.body == "Move the pilot to Monday.")
+            #expect(citation.contains(label.0))
+            #expect(citation.contains(label.1))
+        }
+    }
+
+    @Test
     func numericSearchShowsTheQualifyingOccurrenceAndKeepsACondition() throws {
         let note = MeetingNote(userNotes: """
         Lunch was $12.50. The pilot was $55.00. Shipping was $12.50.

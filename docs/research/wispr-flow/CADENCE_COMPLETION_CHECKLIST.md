@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**178 of 254 checked. 76 remain open.** Of the original 169, 93 now have direct evidence for the stated criterion.
+**179 of 254 checked. 75 remain open.** Of the original 169, 94 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 15 | 19 | 0 | **34** |
+| Product behavior | 14 | 19 | 0 | **33** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 17 | 38 | 21 | **76** |
+| **Total** | 16 | 38 | 21 | **75** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -272,6 +272,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **029** — [Scored review](../../cadence-verification.md#item-029) covers omissions, limits, dates, paraphrases, timing and keyboard and spoken warning order. One extra caution remains documented.
 
+- **003** — [Editor and meeting evidence](../../cadence-verification.md#item-003) includes pinned, unpinned and restored fields, three repeated speaker turns and intercepted actions during account changes.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -320,7 +322,7 @@ The starting checkout and GitHub main both pointed to `1a60cbe43180fe105c84e932e
 - [x] `45da0ee3` and `35f934d9` — Search current notes and speech locally, cite marked decisions and actions, separate questions from commitments and invalidate stale answers, copies and exports.
 - [x] `0e18d270` — Separate joining from recording. Add sign-in cancellation, scope Calendar cache and note linkage to a connection, and guard against late refresh, sign-out and notification callbacks.
 - [x] Map each workstream to [source, prior results and outstanding evidence](../../cadence-development-evidence.md#remaining-work-by-checklist-section). Update the [candidate notes](../../cadence-candidate-notes.md), [privacy disclosures](../../privacy.md) and [rollback guidance](../../cadence-session-ownership.md).
-- [ ] <a name="task-003"></a>**[003 · Implemented but unverified](../../cadence-source-audit.md#item-003)** · product — After authorization, inspect actual delivery in pinned and unpinned fields, distinguish repeated meeting statements by speaker and time, and confirm cancellation through account replacement. Verify that Join alone never records and recording alone never opens a meeting link. Use disposable accounts and intercepted links.
+- [x] <a name="task-003"></a>**[003 · Verified](../../cadence-verification.md#item-003)** · product — After authorization, inspect actual delivery in pinned and unpinned fields, distinguish repeated meeting statements by speaker and time, and confirm cancellation through account replacement. Verify that Join alone never records and recording alone never opens a meeting link. Use disposable accounts and intercepted links.
 - [x] <a name="task-004"></a>**[004 · Verified](../../cadence-verification.md#item-004)** · product — Compare search and summary results with the original passages. Include dates, amounts, ambiguous speakers and a conditional decision spanning several sentences. Check result freshness after edits, deletion and final transcription. Time long-note search separately.
 
 The five source commits above follow `b8b74f13`. All integrated verification, independent evaluation and release gates remain open. Keep the current writing instructions and provider defaults until fresh evidence is available.
