@@ -65,7 +65,7 @@ enum FixedOriginScribeProviderSupport {
         do {
             result = try await transport.send(
                 request,
-                deadline: phase == .validation ? try ScribeValidationBudget.remaining() : .seconds(30)
+                deadline: phase == .validation ? try ScribeValidationBudget.networkTimeRemaining() : .seconds(30)
             )
             try Task.checkCancellation()
             if phase == .validation { _ = try ScribeValidationBudget.remaining() }

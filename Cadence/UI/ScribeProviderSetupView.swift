@@ -520,7 +520,7 @@ struct ScribeProviderSetupView: View {
     private func runOperation(validation: Bool = false, _ work: @escaping @MainActor () async -> Void) {
         retireOperation()
         let id = operationID
-        let deadline = validation ? ContinuousClock().now.advanced(by: .seconds(15)) : nil
+        let deadline = validation ? ContinuousClock().now.advanced(by: ScribeValidationBudget.duration) : nil
         validationTask = Task { @MainActor in
             guard !Task.isCancelled, operationID == id else { return }
             await ScribeValidationBudget.$deadline.withValue(deadline) { await work() }

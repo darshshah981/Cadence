@@ -4,6 +4,25 @@ import Testing
 
 struct ScribeHTTPTransportTests {
     @Test
+    func setupDeadlineReservesTimeForCompletionAcrossRequests() throws {
+        let standalone = try ScribeValidationBudget.networkTimeRemaining()
+        #expect(standalone == .seconds(15))
+        try ScribeValidationBudget.$deadline.withValue(.now.advanced(by: .seconds(10))) {
+            let first = try ScribeValidationBudget.networkTimeRemaining()
+            let second = try ScribeValidationBudget.networkTimeRemaining()
+            #expect(first <= .milliseconds(9_750))
+            #expect(second > .zero && second <= first)
+        }
+        try ScribeValidationBudget.$deadline.withValue(.now.advanced(by: .milliseconds(200))) {
+            let remaining = try ScribeValidationBudget.remaining()
+            #expect(remaining > .zero)
+            #expect(throws: ScribeHTTPTransportError.timedOut) {
+                _ = try ScribeValidationBudget.networkTimeRemaining()
+            }
+        }
+    }
+
+    @Test
     func productionConfigurationIsEphemeralAndHasNoPersistenceSinks() {
         let configuration = ScribeHTTPTransport.ephemeralConfiguration()
 

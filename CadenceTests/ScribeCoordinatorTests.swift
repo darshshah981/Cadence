@@ -7002,6 +7002,28 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func generationBudgetIncludesTimeSpentWaitingToRun() async throws {
+        let provider = CapturingScribeProvider(resultText: "A timely draft")
+        let request = ScribeProviderRequest(
+            id: UUID(), input: .init(systemMessage: "system", userMessage: "user")
+        )
+        let start = ContinuousClock.now
+        for budget in [Duration.zero, .seconds(30)] {
+            await #expect(throws: ScribeProviderError.timedOut) {
+                _ = try await ScribeCoordinator.generate(
+                    request, provider: provider, timeout: budget, startedAt: start.advanced(by: .zero - budget)
+                )
+            }
+        }
+        #expect(await provider.requests.isEmpty)
+        let accepted = try await ScribeCoordinator.generate(
+            request, provider: provider, timeout: .seconds(30), startedAt: start.advanced(by: .seconds(-1))
+        )
+        #expect(accepted.text == "A timely draft")
+        #expect(await provider.requests.count == 1)
+    }
+
+    @Test
     func hardDeadlineReturnsEvenWhenProviderIgnoresCancellation() async throws {
         let fixture = ScribeCoordinatorFixture(
             provider: NonCooperativeScribeProvider(),

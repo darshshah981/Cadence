@@ -17,14 +17,26 @@ enum ScribeHTTPTransportError: Error, Equatable, Sendable {
 /// One monotonic budget for the selected action, including model discovery,
 /// eligibility queries and the synthetic compatibility check.
 enum ScribeValidationBudget {
+    static let duration: Duration = .seconds(15)
     @TaskLocal static var deadline: ContinuousClock.Instant?
 
     static func remaining() throws -> Duration {
         try Task.checkCancellation()
-        guard let deadline else { return .seconds(15) }
+        guard let deadline else { return duration }
         let left = ContinuousClock().now.duration(to: deadline)
         guard left > .zero else { throw ScribeHTTPTransportError.timedOut }
-        return min(.seconds(15), left)
+        return min(duration, left)
+    }
+
+    /// A setup action still needs to unwind URLSession, report errors and
+    /// update its form after the last byte. Reserve that time once across all
+    /// discovery and validation requests owned by the same setup action.
+    static func networkTimeRemaining() throws -> Duration {
+        let left = try remaining()
+        guard deadline != nil else { return left }
+        let network = left - .milliseconds(250)
+        guard network > .zero else { throw ScribeHTTPTransportError.timedOut }
+        return network
     }
 }
 
@@ -124,7 +136,7 @@ private final class ScribeHTTPTransportDelegate: NSObject, URLSessionDataDelegat
             guard !Task.isCancelled else { return .cancelled }
             guard ContinuousClock().now < expires else { return .timedOut }
             item.deadlineTask = Task { [weak self, weak task] in
-                do { try await ContinuousClock().sleep(until: expires) }
+                do { try await ContinuousClock().sleep(until: expires, tolerance: .zero) }
                 catch { return }
                 guard let self, let task else { return }
                 self.cancel(task: task, error: .timedOut)

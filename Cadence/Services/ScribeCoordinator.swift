@@ -47,13 +47,17 @@ private final class ScribeGenerationRace: @unchecked Sendable {
         }
     }
 
-    func resolve(_ result: Result<ScribeResult, Error>) {
+    func resolve(_ proposed: Result<ScribeResult, Error>, before deadline: ContinuousClock.Instant? = nil) {
+        var result = proposed
         let state = lock.withLock { () -> (
             CheckedContinuation<ScribeResult, Error>?,
             Task<Void, Never>?,
             Task<Void, Never>?
         ) in
             guard !isResolved else { return (nil, nil, nil) }
+            // Timer and provider jobs can be delayed independently. Check the
+            // clock under the lock that decides which result reaches the caller.
+            if let deadline, .now >= deadline { result = .failure(ScribeProviderError.timedOut) }
             isResolved = true
             if continuation == nil { terminalResult = result }
             let state = (continuation, providerTask, timeoutTask)
@@ -2247,9 +2251,12 @@ final class ScribeCoordinator {
                 state = .generating(requestID: request.token.origin.actionID)
             }
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
+            let startedAt = ContinuousClock.now
             softWaitTask?.cancel()
             softWaitTask = Task { @MainActor [weak self, generationSoftWait] in
-                do { try await Task.sleep(for: generationSoftWait) } catch { return }
+                do {
+                    try await ContinuousClock().sleep(until: startedAt.advanced(by: generationSoftWait), tolerance: .zero)
+                } catch { return }
                 guard let self, self.generation == expectedGeneration,
                       self.activeAttemptID == attemptID, self.refinementAction?.token == request.token else { return }
                 self.state = .generatingSlow(requestID: request.token.origin.actionID)
@@ -2257,7 +2264,8 @@ final class ScribeCoordinator {
             let task = Task { [weak self, provider = providerAction.provider, generationTimeout, factDeadline = factBudget] in
                 do {
                     let result = try await Self.generate(
-                        providerRequest, provider: provider, timeout: generationTimeout, factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
+                        providerRequest, provider: provider, timeout: generationTimeout, startedAt: startedAt,
+                        factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
                     )
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID, self.refinementAction?.token == request.token,
@@ -3006,12 +3014,13 @@ final class ScribeCoordinator {
             state = .generating(requestID: request.id)
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
         }
+        let startedAt = ContinuousClock.now
         performanceRecorder?.mark(.generationStarted, actionID: request.id)
         softWaitTask?.cancel()
         if !immediateLocalDraft {
             softWaitTask = Task { @MainActor [weak self, generationSoftWait] in
                 do {
-                    try await Task.sleep(for: generationSoftWait)
+                    try await ContinuousClock().sleep(until: startedAt.advanced(by: generationSoftWait), tolerance: .zero)
                 } catch {
                     return
                 }
@@ -3028,7 +3037,8 @@ final class ScribeCoordinator {
                 let result = try await Self.generate(
                     providerRequest,
                     provider: provider,
-                    timeout: generationTimeout, factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
+                    timeout: generationTimeout, startedAt: startedAt,
+                    factDeadline: factDeadline?.date, continuousDeadline: factDeadline?.instant
                 )
                 guard !Task.isCancelled else { return }
                 guard result.requestID == request.id,
@@ -3156,9 +3166,12 @@ final class ScribeCoordinator {
         _ request: ScribeProviderRequest,
         provider: any ScribeProvider,
         timeout: Duration,
+        startedAt: ContinuousClock.Instant = .now,
         factDeadline: Date? = nil, continuousDeadline: ContinuousClock.Instant? = nil
     ) async throws -> ScribeResult {
         try Task.checkCancellation()
+        let deadline = startedAt.advanced(by: timeout)
+        guard .now < deadline else { throw ScribeProviderError.timedOut }
         let race = ScribeGenerationRace()
         return try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { continuation in
@@ -3169,14 +3182,15 @@ final class ScribeCoordinator {
                         if let factDeadline, factDeadline <= .now { throw CancellationError() }
                         if let continuousDeadline, continuousDeadline <= ContinuousClock.now { throw CancellationError() }
                         guard race.canDispatch else { throw CancellationError() }
-                        race.resolve(.success(try await provider.generate(request)))
+                        guard .now < deadline else { throw ScribeProviderError.timedOut }
+                        race.resolve(.success(try await provider.generate(request)), before: deadline)
                     } catch {
-                        race.resolve(.failure(error))
+                        race.resolve(.failure(error), before: deadline)
                     }
                 }
                 let timeoutTask = Task {
                     do {
-                        try await Task.sleep(for: timeout)
+                        try await ContinuousClock().sleep(until: deadline, tolerance: .zero)
                     } catch {
                         return
                     }
