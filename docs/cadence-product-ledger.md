@@ -961,3 +961,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 148
 
 **104, 121–125.** The policy could distinguish adjacent text, file names and code identifiers, but the review had no way to make a bounded request. At `7101c357`, the TextEdit inspector offers [single-use local checks](cadence-local-followup.md#one-time-textedit-source-checks), including a separate live app metadata check. The final native run had 412 passes and three unrelated opt-ins skipped. Two short live read-only probes preserved the fixture and refused changed and revoked sources. No implicit reading, new storage or provider route was added. Full visual, keyboard and assistive technology coverage has separate requirements.
+
+## Review 149
+
+**014, 115, 116.** A quoted sentence could open a 45-second span even when the recording had distinct pauses. The [saved-audio comparison](cadence-local-followup.md#narrower-meeting-citations) found nine shorter citations and no loss of exact-frame coverage among 16 unique matches. Five unresolved references remain visible in the receipts. The change leaves live capture alone. A consented natural conversation, independent listener timing and a physical output change remain separate checks.

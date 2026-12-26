@@ -96,3 +96,19 @@ At `7101c357` the panel and notch can show **Check more on this Mac** in an opte
 One [live read-only check](../tools/ComposeTextEditSurfaceProbe/README.md#one-time-local-source-checks) covered the first three actions. After app metadata was added a second invocation covered all four. Each used one newly launched TextEdit instance and a disposable saved file. The complete selection, surrounding text across composed and supplementary Unicode, filename, identifier pair and app identity matched the fixture. All four refused after a range change and again after grant withdrawal. The file and the editor remained unchanged. No keystrokes, clipboard, microphone or model were used. Both privacy scans passed.
 
 The last native run passed 412 tests across eleven suites with three opt-in skips concerning signed reopen and on-device generation. It included the 64 single-category pairs, independent revocations, changed editor, unexpected kind, superseded read, expiry, exclusion during a pending response, no model input change, no new generation or insertion, and bounded preview sizing under three appearances. These are controlled readers and a scoped TextEdit feature. No general application, title, file or screen access is implied. The installed build 671 predates these preview changes.
+
+## Narrower meeting citations
+
+At `9ec677f7`, the final read of saved meeting audio can divide a long decoder window between sentences. The words must reconstruct the decoder text byte for byte after trimming the outer edges. Times must be positive-length, ordered and inside the original window. Both sides must have confidence of at least 0.5 and at least two seconds between them. The middle 700 ms must be quiet in both peak and average energy. The persisted index still has to reconstruct the **entire** cleaned transcript exactly. Original windows remain available when alignment cannot support a split. No word confidence, audio copy or additional transcript is persisted. Dictation and rolling meeting transcription do not request alignment.
+
+The [original run](evidence/meeting-mixed-85b7e975.json) and [repeat](evidence/meeting-mixed-9ec677f7.json) used identical mixes of two recorded voices, a real saved CAF, the local Base English decoder, reloaded notes, displayed citations and the actual player frame ranges. Durations in the table are outward-rounded display widths. The coverage check uses the more precise frame bounds. There was no speaker playback.
+
+| Condition | Uniquely located and fully contained | Median displayed width before → after | Longest before → after |
+| --- | ---: | ---: | ---: |
+| Seven separated excerpts | 6 of 7 | 23 → 10 s | 40 → 20 s |
+| Four overlapping changes of voice | 5 of 7 | 29 → 29 s | 45 → 36 s |
+| Same overlap with 12 dB added-noise mix | 5 of 7 | 30 → 30 s | 30 → 30 s |
+
+Of 21 anchors, three occurred in multiple passages and two were absent under overlap. All 16 unique matches contained the full source excerpt in both runs. Nine got shorter, seven were unchanged, and none got longer. Single-run finalization for the three clips went from 2.324, 1.531 and 1.483 seconds to 2.770, 1.658 and 1.546 seconds. This is a tradeoff on saved recordings, with no controlled estimate of the added cost.
+
+The original eight-sentence synthetic check also passed with eight windows, up from three, and all eight phrases covered. The median displayed width was 10 seconds. The two native follow-up and player suites passed 27 of 27, including low confidence, nonfinite alignment, altered text, abrupt noise, repeated Unicode, leading trim, and a late invalid word after an otherwise valid cut. This is development evidence on controlled sound. Natural conversational overlap and listener search time remain open for item 115.

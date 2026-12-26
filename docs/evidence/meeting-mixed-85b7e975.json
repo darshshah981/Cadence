@@ -1,0 +1,271 @@
+{
+  "driverSHA256": "1dcc7899625b9593fc855929e6833573dda5bdcf6a26eb6bb6012dc3753a35a0",
+  "humanLocationTime": null,
+  "librarySHA256": "b25f553673fccc64315c77bc435b3e17d78fc68fc777e15579f1918bfbcb9f63",
+  "machine": "arm64",
+  "mixes": {
+    "noise": {
+      "frames": 798400,
+      "overlapFrames": 80000,
+      "pcmSHA256": "1d36bc9a9183b331d6c1180e1c23b2d0fd6db0028bffa3a284dfe8f020680a22",
+      "targetSNRdB": 12
+    },
+    "overlap": {
+      "frames": 798400,
+      "overlapFrames": 80000,
+      "pcmSHA256": "c823057aeefd942e069be3fe1aaa76f46a1a2aa88799ae99534481aa651baf8e",
+      "targetSNRdB": null
+    },
+    "spaced": {
+      "frames": 1070400,
+      "overlapFrames": 0,
+      "pcmSHA256": "e720fbd86fca6c7c301bdf69c6e6fbfeaf576b53a2f5488b3978106f4b25b31d",
+      "targetSNRdB": null
+    }
+  },
+  "os": "26.6.2",
+  "runs": [
+    {
+      "finalizationMilliseconds": 2324,
+      "frameCount": 1070400,
+      "observations": [
+        {
+          "coversSource": true,
+          "displayedEnd": 25,
+          "displayedStart": 2,
+          "end": 158510,
+          "endFrame": 394354,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 0,
+          "start": 48000
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 25,
+          "displayedStart": 2,
+          "end": 260976,
+          "endFrame": 394354,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 1,
+          "start": 213862
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 25,
+          "displayedStart": 2,
+          "end": 363406,
+          "endFrame": 394354,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 2,
+          "start": 312560
+        },
+        {
+          "coversSource": false,
+          "end": 549756,
+          "matches": 2,
+          "slot": 3,
+          "start": 423365
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 64,
+          "displayedStart": 24,
+          "end": 732525,
+          "endFrame": 1013502,
+          "firstFrame": 394353,
+          "matches": 1,
+          "slot": 4,
+          "start": 605298
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 64,
+          "displayedStart": 24,
+          "end": 856985,
+          "endFrame": 1013502,
+          "firstFrame": 394353,
+          "matches": 1,
+          "slot": 5,
+          "start": 799654
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 64,
+          "displayedStart": 47,
+          "end": 1012387,
+          "endFrame": 1013502,
+          "firstFrame": 765554,
+          "matches": 1,
+          "slot": 6,
+          "start": 910270
+        }
+      ],
+      "route": "spaced",
+      "windowCount": 3
+    },
+    {
+      "finalizationMilliseconds": 1531,
+      "frameCount": 798400,
+      "observations": [
+        {
+          "coversSource": true,
+          "displayedEnd": 31,
+          "displayedStart": 2,
+          "end": 158510,
+          "endFrame": 491954,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 0,
+          "start": 48000
+        },
+        {
+          "coversSource": false,
+          "end": 192976,
+          "matches": 0,
+          "slot": 1,
+          "start": 145862
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 31,
+          "displayedStart": 2,
+          "end": 227406,
+          "endFrame": 491954,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 2,
+          "start": 176560
+        },
+        {
+          "coversSource": false,
+          "end": 345756,
+          "matches": 2,
+          "slot": 3,
+          "start": 219365
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 47,
+          "displayedStart": 2,
+          "end": 460525,
+          "endFrame": 741502,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 4,
+          "start": 333298
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 47,
+          "displayedStart": 2,
+          "end": 584985,
+          "endFrame": 741502,
+          "firstFrame": 45554,
+          "matches": 1,
+          "slot": 5,
+          "start": 527654
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 47,
+          "displayedStart": 30,
+          "end": 740387,
+          "endFrame": 741502,
+          "firstFrame": 491953,
+          "matches": 1,
+          "slot": 6,
+          "start": 638270
+        }
+      ],
+      "route": "overlap",
+      "windowCount": 2
+    },
+    {
+      "finalizationMilliseconds": 1483,
+      "frameCount": 798400,
+      "observations": [
+        {
+          "coversSource": true,
+          "displayedEnd": 30,
+          "displayedStart": 0,
+          "end": 158510,
+          "endFrame": 480000,
+          "firstFrame": 0,
+          "matches": 1,
+          "slot": 0,
+          "start": 48000
+        },
+        {
+          "coversSource": false,
+          "end": 192976,
+          "matches": 0,
+          "slot": 1,
+          "start": 145862
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 30,
+          "displayedStart": 0,
+          "end": 227406,
+          "endFrame": 480000,
+          "firstFrame": 0,
+          "matches": 1,
+          "slot": 2,
+          "start": 176560
+        },
+        {
+          "coversSource": false,
+          "end": 345756,
+          "matches": 2,
+          "slot": 3,
+          "start": 219365
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 30,
+          "displayedStart": 0,
+          "end": 460525,
+          "endFrame": 480000,
+          "firstFrame": 0,
+          "matches": 1,
+          "slot": 4,
+          "start": 333298
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 50,
+          "displayedStart": 30,
+          "end": 584985,
+          "endFrame": 798400,
+          "firstFrame": 480000,
+          "matches": 1,
+          "slot": 5,
+          "start": 527654
+        },
+        {
+          "coversSource": true,
+          "displayedEnd": 50,
+          "displayedStart": 30,
+          "end": 740387,
+          "endFrame": 798400,
+          "firstFrame": 480000,
+          "matches": 1,
+          "slot": 6,
+          "start": 638270
+        }
+      ],
+      "route": "noise",
+      "windowCount": 2
+    }
+  ],
+  "sampleRate": 16000,
+  "schema": 1,
+  "sourceDigests": {
+    "jfk.wav": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+    "ted_60.m4a": "58a3d7272a7930e839ddb80c6c7f16da3c879455259285a05f31295f797643e2"
+  },
+  "sourceSHA256": "f1abe7b56de0d4ce826ea15d24aeb457fe9082a127b5eaabd714f3db2c0412bf"
+}
