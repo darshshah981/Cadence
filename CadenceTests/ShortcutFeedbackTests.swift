@@ -105,6 +105,50 @@ struct ShortcutFeedbackTests {
     }
 
     @Test
+    func clearingTheBoardCannotPublishARetiredSource() async {
+        final class Publication: PasteboardPublication {
+            var changeCount = 20
+            var writes = 0
+            var onClear: () -> Void = {}
+            func clearContents() -> Int {
+                changeCount += 1
+                let claim = changeCount
+                onClear()
+                return claim
+            }
+            func writeObjects(_ objects: [any NSPasteboardWriting]) -> Bool {
+                writes += 1
+                return true
+            }
+        }
+        let board = Publication()
+        let writer = SystemTextPasteboardWriter(pasteboard: board)
+        var current = true
+        var confirmations = 0
+        board.onClear = { current = false }
+        let copied = TranscriptCopyCommit.copyCurrent("Temporary words", using: writer,
+                                                       authorized: { current }) { confirmations += 1 }
+        #expect(!copied && board.writes == 0 && confirmations == 0)
+
+        board.onClear = { withUnsafeCurrentTask { $0?.cancel() } }
+        let result = await Task { @MainActor in
+            writer.replaceContents(with: "Cancelled", ifUnchangedSince: board.changeCount, authorized: { true })
+        }.value
+        #expect(result == .ownershipChanged && board.writes == 0)
+
+        board.onClear = {}
+        var checks = 0
+        let changed = writer.replaceContents(with: "Stale", ifUnchangedSince: board.changeCount) {
+            checks += 1
+            if checks == 2 { board.changeCount += 1 }
+            return true
+        }
+        #expect(changed == .ownershipChanged && board.writes == 0 && checks == 2)
+        #expect(writer.replaceContents(with: "Current", ifUnchangedSince: board.changeCount) == .copied)
+        #expect(board.writes == 1)
+    }
+
+    @Test
     func localRecordingMenuProtectsReviewsAndStopsOnlyTheDisplayedRecording() {
         func actions(_ state: ScribeSessionState, idle: Bool = true, local: Bool = false,
                      memory: Bool = false) -> [LocalRecordingMenuAction] {

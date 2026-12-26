@@ -72,7 +72,11 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
         guard item.setString(text, forType: .string) else { return .failed }
         guard authorized(), !Task.isCancelled, pasteboard.changeCount == generation else { return .ownershipChanged }
         let claimed = pasteboard.clearContents()
-        guard pasteboard.changeCount == claimed else { return .ownershipChanged }
+        // Clearing may re-enter AppKit. The board can still be ours even if
+        // the source expired, the user cancelled, or a newer draft took over.
+        // Recheck the claim last because the authorization may itself re-enter.
+        guard pasteboard.changeCount == claimed, !Task.isCancelled, authorized(),
+              !Task.isCancelled, pasteboard.changeCount == claimed else { return .ownershipChanged }
         return pasteboard.writeObjects([item]) ? .copied : .failed
     }
 }
