@@ -39,3 +39,26 @@ python3 -B tools/StableEditorProbe/score.py "$out/textedit.log" "$out/chrome.log
 ```
 
 The clients use the signed application library directly. TextEdit opens only the disposable pair. Each browser opens a fresh profile with its own local test page. The score records successful first attempts, every nonexact row and a digest over each application's ordered observations. The timer includes preparation, capture, the additional test guards, delivery and the first exact readback. It excludes the extra settlement delay and any speech processing.
+
+## First scored run
+
+All 1,000 scheduled trials delivered the intended content on the first attempt. None was skipped, repeated, refused, uncertain, missing or mismatched. Each app passed its final sibling checks and closed its disposable instance. This meets the sample threshold in [145](../../docs/research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-145).
+
+The [observations and per-app row digests](../../docs/evidence/editor-stability-ee19768d.json) include 1,000 individual timings, all seven blocks and the nonexact lists. The report digest is `cb5fe2068cb6d916d8ff5bde40d76ec92c978c29f18317bb2b312ee8cc5891c7`. The four-artifact privacy scan passed. The input library was signed arm64 Debug `ee19768d450fba610e47791e0cc287f08b298439` on macOS 26.6.2. Its SHA-256 is `67c3bf21bae862605849113433ba9ee0a50836d31fb616cc7ea4143b39995989`. Commit `d99849ec` froze the protocol and clients. Application source was unchanged between the two revisions.
+
+| App and field | Exact / scheduled | Median ms | p95 ms | Maximum ms |
+|---|---:|---:|---:|---:|
+| TextEdit 1.20 (415), plain text | 400 / 400 | 30.73 | 46.33 | 121.21 |
+| Chrome 159.0.8154.113, input | 100 / 100 | 40.04 | 59.77 | 530.10 |
+| Chrome, textarea | 100 / 100 | 40.93 | 57.35 | 63.65 |
+| Chrome, editable region | 100 / 100 | 37.16 | 50.81 | 163.55 |
+| Chrome Beta 161.0.8219.4, input | 100 / 100 | 42.49 | 57.60 | 291.00 |
+| Chrome Beta, textarea | 100 / 100 | 41.22 | 63.74 | 201.64 |
+| Chrome Beta, editable region | 100 / 100 | 33.69 | 44.89 | 65.72 |
+| **All** | **1,000 / 1,000** | **35.03** | **56.14** | **530.10** |
+
+The longest case was Chrome input 403. All seven observations above 150 ms are included. Each number begins at field admission and ends at first exact external readback. The additional 30 ms stability check, subsequent full-field rechecks and final 150 ms settlement remain required for success. The timer does not include releasing a shortcut, decoding audio or waiting for the model. It cannot close the speech-latency target.
+
+A two-sided 95% Wilson interval for the pooled proportion would be 99.617%–100% under independent sampling. The corresponding lower limits are 99.049% for TextEdit and 98.736% for each browser. Shared sessions, growing fields, the small template set and two channels of one browser limit extrapolation. This does not establish a 99.9% population rate or cover the installed release, other editors, unqualified custom roles or real web applications.
+
+The scorer also passed three offline tests covering the threshold, accepted-versus-uncertain results, missing applications and eleven mutations of complete rows or receipts. These fixtures contributed no live observations.

@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**205 of 254 checked. 49 remain open.** Of the original 169, 120 now have direct evidence for the stated criterion.
+**207 of 254 checked. 47 remain open.** Of the original 169, 122 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 11 | 0 | **18** |
-| Evidence, review and release | 2 | 16 | 13 | **31** |
-| **Total** | 9 | 27 | 13 | **49** |
+| Evidence, review and release | 2 | 16 | 11 | **29** |
+| **Total** | 9 | 27 | 11 | **47** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -328,6 +328,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **146** — [Predeclared safety sample](../../cadence-adversarial-sample.md) with observed gaps, setup failures, frame counts and limits on inference.
 
+- **076, 145** — [Stable delivery study](../../../tools/StableEditorProbe/README.md#first-scored-run) with 1,000/1,000 exact first attempts across three application builds, no abstentions and independent readback.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -596,7 +598,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-073"></a>**[073 · Verified](../../cadence-verification.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
 - [x] <a name="task-074"></a>**[074 · Verified](../../cadence-verification.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
 - [x] <a name="task-075"></a>**[075 · Verified](../../cadence-verification.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.
-- [ ] <a name="task-076"></a>**[076 · Not started](../../cadence-source-audit.md#item-076)** · evidence — Run the larger reliability study in section 10 only after these defects are resolved.
+- [x] <a name="task-076"></a>**[076 · Verified](../../cadence-verification.md#item-076)** · evidence — Run the larger reliability study in section 10 only after these defects are resolved.
 
 ## 4 · Capture, responsiveness and offline operation
 
@@ -690,7 +692,7 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [ ] <a name="task-142"></a>**[142 · Partially implemented](../../cadence-source-audit.md#item-142)** · evidence — Demonstrate warm release to independently verified insertion at or below 300 ms p95 for 3–10 seconds of speech. Report longer speech separately.
 - [ ] <a name="task-143"></a>**[143 · Not started](../../cadence-source-audit.md#item-143)** · evidence — Halve median time to usable text against current Cadence, including review, correction and recovery.
 - [ ] <a name="task-144"></a>**[144 · Not started](../../cadence-source-audit.md#item-144)** · evidence — Reduce manual corrections per 1,000 words by at least 80% on matched tasks. Include failed and abandoned tasks.
-- [ ] <a name="task-145"></a>**[145 · Not started](../../cadence-source-audit.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
+- [x] <a name="task-145"></a>**[145 · Verified](../../cadence-verification.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
 - [x] <a name="task-146"></a>**[146 · Verified](../../cadence-verification.md#item-146)** · evidence — Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
 - [ ] <a name="task-147"></a>**[147 · Not started](../../cadence-source-audit.md#item-147)** · evidence — Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
 - [ ] <a name="task-148"></a>**[148 · Partially implemented](../../cadence-source-audit.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.

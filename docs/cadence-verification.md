@@ -857,3 +857,9 @@ The follow-up privacy scan `verify62_privacyFinal5` added 12 result bundles and 
 
 <a name="item-146"></a>
 **146. Bounded adversarial sample.** The [predeclared study and first attempts](cadence-adversarial-sample.md) recorded zero wrong-target writes across nine refusal cases, zero duplicates on two replays, no unauthorized disclosure in six policy checks and one isolated transport probe, and no lost recording in ten hosted scenarios and three abrupt exits. A rejected temporary path prevented the initial writer setups. The corrected harness recovered all 197,760 acknowledged samples. Injected gaps, unaccepted input, coverage limits and conditional uncertainty estimates remain explicit.
+
+## Stable external-editor delivery
+
+<a name="item-076"></a>
+<a name="item-145"></a>
+**076 and 145. Signed external-editor first attempts.** After resolving the identified incidents, the [frozen protocol](../tools/StableEditorProbe/README.md#first-scored-run) and [per-app evidence](evidence/editor-stability-ee19768d.json) recorded 400/400 exact in TextEdit, 300/300 in Chrome and 300/300 in Chrome Beta. No abstention, repeat, mismatch or lost trial was observed. All seven blocks checked full content after settling. The 95% Wilson lower limit of 99.617% under independent sampling and the correlated fixture design limit inference. The release image and speech latency have separate evidence.

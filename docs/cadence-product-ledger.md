@@ -929,3 +929,9 @@ The [frozen sample](cadence-adversarial-sample.md) separates the four risks. All
 **038, 069, 076, 145.** A checked foreground identity could change before a global keyboard event was delivered. A key-up refusal after the first successful key-down could also look like a failure before any text was sent.
 
 Address standard Unicode fragments in TextEdit and the two installed Chrome channels to the verified process. Recheck foreground, bundle, executable location and launch time. Never redirect a denied event to global input. Preserve the pre-post error and classify a split pair as uncertain. The first run passed 169 of 170 with an incorrect expectation for pre-post refusal. An explicit split-pair case and the corrected four-suite run passed 180 of 180. Live editor validation remains separate.
+
+## Review 143
+
+**076, 145.** After the incident reconstruction, the signed app library and both new clients exercised one thousand distinct messages on real stable fields.
+
+The [scored study](../tools/StableEditorProbe/README.md#first-scored-run) observed exact first attempts on 400 TextEdit, 300 Chrome and 300 Chrome Beta trials. No attempts were skipped, declined, uncertain or repeated. Full-field and sibling checks passed. The maximum was 530.10 ms. The observed delivery rate is bounded to this sample.
