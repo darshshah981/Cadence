@@ -973,3 +973,11 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 151
 
 **077, 139, 142.** The [editor endpoint study](cadence-local-followup.md#release-to-independent-textedit-readback) moves the stop time to a complete independent read of TextEdit. Both short paths exceeded the 300 ms p95 budget. Keep the initial interruption and later settle refusal visible. The new single-window checks passed preflight only.
+
+## Review 152
+
+**077, 139–142.** The [recording bar measurements](cadence-local-followup.md#recording-feedback-on-the-built-in-display) isolate the first visible response and displayed level. The opening exceeded 50 ms in 75/100 warm starts before the change and 0/100 after. The loaded meter missed two refresh periods once. The settled-window fast path has native coverage and awaits a new display run. Physical key input and a complete post-change editor run remain outstanding. The foreground runner now refuses to displace a permission sheet. Three attempts that never reached delivery supply no samples for the editor target.
+
+## Review 153
+
+**091, 147.** The [style checks](cadence-local-followup.md#meaning-in-style-changes) found eight rewrites that could misattribute a request or an event. The updated policy rejects all eight and accepts the valid controls, including a deliberate name change. The examples were visible during development. They do not earn a blind quality score.
