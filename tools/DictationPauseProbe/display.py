@@ -60,12 +60,18 @@ def score(records):
     observations = []
     quiet = records[0]["settled"]
     backlog = "blockedSince" in records[0]
+    display = {k: records[0][k] for k in ("builtIn", "backingScale") if k in records[0]}
+    check(not display or (type(display.get("builtIn")) is bool and
+          type(display.get("backingScale")) in (int, float) and 0 < display["backingScale"] <= 4),
+          "Invalid display metadata")
     for i, row in enumerate(records):
         start, level, hz, refresh = row["start"], row["level"], row["maxHz"], row["refresh"]
         check(row["index"] == i and 0 < hz == records[0]["maxHz"] and
               start + 0.850 < level <= row["received"] < level + 0.29, "Unsettled or unordered")
         check(i == 0 or records[i - 1]["level"] < start, "Nonmonotonic trial")
         check(backlog == ("blockedSince" in row), "Mixed loads")
+        check({k: row[k] for k in ("builtIn", "backingScale") if k in row} == display,
+              "Display changed between trials")
         if backlog:
             check(start < row["blockedSince"] <= level and level + .25 <= row["blockedThrough"]
                   and row["queuedFrames"] == 16384, "Recognizer was not backlogged")
@@ -102,7 +108,7 @@ def score(records):
     metrics = {k: estimate([r[k] for r in warm if k in r]) for k in (
         "acknowledgementMs", "levelToStateMs", "levelToDisplayMs", "levelToDisplayPeriods",
         "periodMs", "maxRefreshGapMs", "interveningRefreshes")}
-    return {"initial": observations[:3], "warm": metrics, "warmPairs": len(warm), "maxHz": hz,
+    return {**display, "initial": observations[:3], "warm": metrics, "warmPairs": len(warm), "maxHz": hz,
             "lateOrMissingAcknowledgements": sum(r.get("acknowledgementMs", math.inf) > 50 for r in warm),
             "lateOrMissingWaveforms": sum(r.get("levelToDisplayPeriods", math.inf) > 2 for r in warm),
             "abstentions": 0, "deliveryAttempts": 0, "recognizerBacklog": backlog}

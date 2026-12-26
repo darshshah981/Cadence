@@ -168,6 +168,8 @@ private enum Display {
         let acknowledgement, waveform: Frame?
         let refresh: [Double]
         let maxHz: Int
+        let builtIn: Bool
+        let backingScale: Double
         let blockedSince: Double?
         let blockedThrough: Double?
         let queuedFrames: Int?
@@ -197,12 +199,23 @@ private enum Display {
                 levelReceived = Clock.seconds()
             }
         }
+        guard let foreground = NSWorkspace.shared.frontmostApplication?.processIdentifier,
+              foreground != getpid() else { throw Failure.isolation }
+        func stillInBackground() -> Bool {
+            !NSApp.isActive && NSApp.keyWindow == nil &&
+                NSWorkspace.shared.frontmostApplication?.processIdentifier == foreground
+        }
         hud.update(with: .logoIdle)
         defer { hud.update(with: .idle) }
         try await Task.sleep(for: .milliseconds(480))
         let panels = NSApp.windows.filter { $0.isVisible && $0.styleMask.contains(.nonactivatingPanel) }
         guard panels.count == 1, let panel = panels.first, panel.windowNumber > 0,
-              panel.level == .statusBar, let screen = panel.screen else { throw Failure.panel }
+              panel.level == .statusBar, let screen = panel.screen,
+              let displayNumber = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber,
+              stillInBackground() else { throw Failure.panel }
+        panel.ignoresMouseEvents = true
+        let displayID = displayNumber.uint32Value
+        let builtIn = CGDisplayIsBuiltin(displayID) != 0
         let number = panel.windowNumber
         let shareable = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
         guard let own = shareable.windows.first(where: {
@@ -240,7 +253,8 @@ private enum Display {
             }, frameCount: 1024, sampleRate: 16_000)
             var quietReference: Frame?
             for index in 0..<(pilot ? 3 : 103) {
-                guard !NSApp.isActive, NSApp.keyWindow == nil, !listening, sink.attempts == 0,
+                guard stillInBackground(), !listening, sink.attempts == 0,
+                      CGDisplayIsActive(displayID) != 0, CGDisplayIsAsleep(displayID) == 0,
                       panel.isVisible, panel.windowNumber == number, panel.screen === screen,
                       !panel.frame.contains(NSEvent.mouseLocation) else { throw Failure.isolation }
                 // Never keep flashing the fixture when someone resumes work.
@@ -290,7 +304,8 @@ private enum Display {
                 guard let cancelled = coordinator.cancelDictation(sessionID: session) else { throw Failure.cancellation }
                 await cancelled.value
                 try await Task.sleep(for: .milliseconds(480))
-                guard capture.stopCount == index + 1, sink.attempts == 0, !listening,
+                guard stillInBackground(), panel.screen === screen,
+                      capture.stopCount == index + 1, sink.attempts == 0, !listening,
                       await stall.blockedSince == nil else { throw Failure.cancellation }
                 if pilot {
                     try write([start, level, levelReceived, Double(screen.maximumFramesPerSecond)])
@@ -319,7 +334,8 @@ private enum Display {
                     try write(Observation(index: index, start: start, level: level, received: levelReceived,
                         idle: before, settled: base, acknowledgement: ack, waveform: wave,
                         refresh: counts.filter { $0 >= start - 0.030 && $0 <= level + 0.250 },
-                        maxHz: screen.maximumFramesPerSecond, blockedSince: blockedSince,
+                        maxHz: screen.maximumFramesPerSecond, builtIn: builtIn,
+                        backingScale: Double(screen.backingScaleFactor), blockedSince: blockedSince,
                         blockedThrough: blockedThrough, queuedFrames: backlog ? 16 * 1024 : nil))
                 }
             }
