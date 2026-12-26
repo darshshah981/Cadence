@@ -398,6 +398,7 @@ final class AppModel: ObservableObject {
     private var calendarReminderID: String?
     #if DEBUG
     private var hudMotionPreviewTask: Task<Void, Never>?
+    let recordingJourney: RecordingJourney?
     #endif
 
     init() {
@@ -759,7 +760,13 @@ final class AppModel: ObservableObject {
         self.voiceSessionArbiter = voiceSessionArbiter
         self.meetingExcerptPlayer = MeetingExcerptPlayer(store: meetingAudioStore, arbiter: voiceSessionArbiter)
         self.onboardingMicrophoneMonitor = OnboardingMicrophoneMonitor(sessionArbiter: voiceSessionArbiter)
+        #if DEBUG
+        let recordingJourney = RecordingJourney.requested()
+        self.recordingJourney = recordingJourney
+        self.scribeTranscriptionEngine = recordingJourney?.engine ?? (scribeTranscriptionEngine as any TranscriptionEngine)
+        #else
         self.scribeTranscriptionEngine = scribeTranscriptionEngine
+        #endif
         self.scribeProviderV2Controller = scribeProviderV2Controller
         self.scribeProviderRuntime = scribeProviderRuntime
         self.scribeProviderV2ConnectionManager = scribeProviderV2ConnectionManager
@@ -827,7 +834,7 @@ final class AppModel: ObservableObject {
         let scribePerformanceRecorder = ScribePerformanceRecorder(sink: scribePerformanceSamples)
         self.scribePerformanceSamples = scribePerformanceSamples
         self.scribePerformanceRecorder = scribePerformanceRecorder
-        let scribeCoordinator = ScribeCoordinator(
+        let standardCoordinator = ScribeCoordinator(
             audioCaptureService: scribeAudioCaptureService,
             recordingPermissions: permissionsService,
             transcriptionEngine: scribeTranscriptionEngine,
@@ -879,6 +886,14 @@ final class AppModel: ObservableObject {
             performanceRecorder: scribePerformanceRecorder,
             transcriptionConfiguration: initialTranscriptionConfiguration
         )
+        #if DEBUG
+        let scribeCoordinator = recordingJourney?.makeCoordinator(
+            arbiter: voiceSessionArbiter, personalization: personalizationStore,
+            performance: scribePerformanceRecorder, configuration: initialTranscriptionConfiguration
+        ) ?? standardCoordinator
+        #else
+        let scribeCoordinator = standardCoordinator
+        #endif
         self.scribeCoordinator = scribeCoordinator
         let screenConsent = ComposeScreenContextConsentController(
             actionIsCurrent: { [weak scribeCoordinator] id in
@@ -1233,6 +1248,9 @@ final class AppModel: ObservableObject {
             beginScribe(triggerMode: .tapToStartStop, mode: .savedMemory)
         case let .cancelStart(id):
             guard let startup = scribeStartup, startup.id == id else { return }
+            #if DEBUG
+            recordingJourney?.retired = action
+            #endif
             startup.task.cancel()
         case let .stop(id):
             stopScribeRecording(expectedRequestID: id)
@@ -4872,6 +4890,22 @@ final class AppModel: ObservableObject {
         }
     }
 
+    private var composeRecordingPermissions: any DictationPermissionsServing {
+        #if DEBUG
+        if let recordingJourney { return recordingJourney }
+        #endif
+        return permissionsService
+    }
+
+    #if DEBUG
+    func beginRecordingJourney(_ stage: RecordingJourney.Stage) {
+        guard let recordingJourney, scribeStartup == nil, activeScribeTriggerMode == nil,
+              voiceSessionArbiter.activeKind == nil, localRecordingActions.contains(.recordWords) else { return }
+        recordingJourney.select(stage)
+        beginScribe(triggerMode: .tapToStartStop)
+    }
+    #endif
+
     private func beginScribe(
         triggerMode: DictationTriggerMode, mode: ScribeCoordinator.RecordingMode = .writing,
         project: ComposeStyleChoices? = nil
@@ -4910,7 +4944,7 @@ final class AppModel: ObservableObject {
                 }
             }
             guard !Task.isCancelled else { return }
-            let currentPermissions = await ScribePermissionGate.evaluate(using: self.permissionsService)
+            let currentPermissions = await ScribePermissionGate.evaluate(using: self.composeRecordingPermissions)
             guard !Task.isCancelled else { return }
             self.scribePerformanceRecorder.mark(.permissionsChecked, actionID: startupID)
             if self.permissions != currentPermissions {
@@ -5165,7 +5199,7 @@ final class AppModel: ObservableObject {
         let revision = scribeCoordinator.presentationRevision
         Task { @MainActor [weak self] in
             guard let self, self.scribeCoordinator.presentationRevision == revision else { return }
-            let currentPermissions = await ScribePermissionGate.evaluate(using: self.permissionsService)
+            let currentPermissions = await ScribePermissionGate.evaluate(using: self.composeRecordingPermissions)
             guard self.scribeCoordinator.presentationRevision == revision else { return }
             if self.permissions != currentPermissions {
                 self.permissions = currentPermissions

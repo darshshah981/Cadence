@@ -10,13 +10,13 @@
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**179 of 254 checked. 75 remain open.** Of the original 169, 94 now have direct evidence for the stated criterion.
+**181 of 254 checked. 73 remain open.** Of the original 169, 96 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 14 | 19 | 0 | **33** |
+| Product behavior | 12 | 19 | 0 | **31** |
 | Evidence, review and release | 2 | 19 | 21 | **42** |
-| **Total** | 16 | 38 | 21 | **75** |
+| **Total** | 14 | 38 | 21 | **73** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -276,6 +276,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **014, 116** — [Built-in speaker checks](../../cadence-verification.md#speaker-output-and-withdrawal-of-file-access) passed. A simulated route notification leaves actual output switching open.
 
+- **009, 080** — [Signed setup and recording checks](../../cadence-verification.md#item-009) covered model restoration and installation, VoiceOver, keyboard revision and all four native startup cancellations.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -350,7 +352,7 @@ These four implementation commits follow the published six. All integrated check
 - [x] `600a2dfd` — Preserve restored preferences during startup, limit quality reset to model and decoding choices, and write only changed fields. Ignore stale settings callbacks.
 - [x] `90ce2325` — Keep inspection images outside the release path until notarization, ticket validation, Gatekeeper and the final source check succeed.
 - [x] <a name="task-008"></a>**[008 · Verified](../../cadence-verification.md#item-008)** · product — After authorization, capture network destinations during fresh startup, offline use, quality switching, explicit download and cancellation. Include missing or corrupt tokenizer files and a file replaced between preflight and library load. Confirm no automatic Hub retry. Measure the extra tokenizer parse and cold start. Keep this open until observed.
-- [ ] <a name="task-009"></a>**[009 · Implemented but unverified](../../cadence-source-audit.md#item-009)** · product — Exercise restored settings with missing migration flags, an unknown model, the legacy Medium choice and a customized dictionary. Check onboarding, Compose refinement and a separate Base English meeting download with keyboard and VoiceOver.
+- [x] <a name="task-009"></a>**[009 · Verified](../../cadence-verification.md#item-009)** · product — Exercise restored settings with missing migration flags, an unknown model, the legacy Medium choice and a customized dictionary. Check onboarding, Compose refinement and a separate Base English meeting download with keyboard and VoiceOver.
 - [x] <a name="task-010"></a>**[010 · Verified](../../cadence-verification.md#item-010)** · product — Rehearse failed submission, invalid ticket, skipped notarization, concurrent output creation and source drift in isolated packaging directories. Check that only the accepted image receives the release name and earlier artifacts remain recoverable.
 
 The six source and project commits above follow the published five. Full feature review, editor reliability, performance, model quality and release approval remain open.
@@ -551,7 +553,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [ ] <a name="task-077"></a>**[077 · Partially implemented](../../cadence-source-audit.md#item-077)** · product — Trace physical key-down, shortcut recognition, acknowledgement, microphone readiness, first audio, visible waveform, release, recognition, formatting and verified insertion separately.
 - [x] <a name="task-078"></a>**[078 · Verified](../../cadence-verification.md#item-078)** · product — Verify hold, tap, double-press, hands-free, cancel, immediate release and rapid restart. No stuck microphone, lost first word or duplicate finish.
 - [ ] <a name="task-079"></a>**[079 · Implemented but unverified](../../cadence-source-audit.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.
-- [ ] <a name="task-080"></a>**[080 · Implemented but unverified](../../cadence-source-audit.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
+- [x] <a name="task-080"></a>**[080 · Verified](../../cadence-verification.md#item-080)** · product — Verify Cancel recording startup during permission checks, target lookup, provider readiness and speech loading on the real app. A stale action must not stop a newer recording.
 - [x] <a name="task-081"></a>**[081 · Verified](../../cadence-verification.md#item-081)** · product — Confirm no audio before activation. Keep disk work and UI work off the audio callback. Show real levels promptly, including after an idle-to-recording transition.
 - [x] <a name="task-082"></a>**[082 · Verified](../../cadence-verification.md#item-082)** · product — Measure cold model loading, cached startup and missing models, including offline use. Do not silently download or switch to a network provider.
 - [x] <a name="task-083"></a>**[083 · Verified](../../cadence-verification.md#item-083)** · product — Compare live prefix stabilization and final-tail recognition with a full final pass. Check first and last words, repeated phrases and late corrections.

@@ -124,6 +124,11 @@ private struct CadenceMenuBarMenu: View {
             }
         }
 
+        #if DEBUG
+        if let journey = appModel.recordingJourney {
+            RecordingJourneyMenu(journey: journey, model: appModel)
+        }
+        #endif
         if let draft = appModel.keptComposeDraft {
             Menu("Paused Compose draft") {
                 PausedComposeDraftMenuContent(

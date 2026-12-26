@@ -725,3 +725,9 @@ The owned editor now exposes a real missing or restored window relationship. [Al
 **014, 116.** An already-open audio file could remain playable after loss of read permission, removal, replacement or alteration. Sleep also lacked an explicit stop for cited playback.
 
 Watch the exact recording, retire its output immediately on change and distinguish the reason in the controls. [Disposable file and built-in output checks](cadence-verification.md#speaker-output-and-withdrawal-of-file-access) passed after eight baseline failures. Both rows remain open for a second physical output.
+
+## Review 109
+
+**009, 080.** The exercise needed both a real signed status menu with distinct, controllable startup waits and a way to use the actual refinement buttons without sending a draft.
+
+Added an isolated Debug journey using the production coordinator, native commands and disposable speech, provider and editor dependencies. [The signed walkthrough](cadence-verification.md#item-080) covered all four cancellations, one stale replay, the model setup screens and keyboard refinement with VoiceOver. [Repeat the journey](../tools/RecordingJourney/README.md) only in a controlled session.
