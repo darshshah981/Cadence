@@ -764,3 +764,12 @@ The separate local evidence record was generated from vetted counts, exact build
 
 <a name="item-037"></a>
 **037. Keep the existing coordinators.** [Five paired schedules](cadence-session-ownership.md#paired-ownership-benchmark) compared generation and attempt checks with one cancellable owner under the same product voice arbiter. Each design saw 40,960 warm sessions. All expected actions were accounted for. Each rejected 613,760 invalid attempts. The alternative held fewer callback bytes at a small latency cost. The record includes failure behavior, migration and rollback. [Raw pairs](evidence/session-ownership.csv) contain counts and timing only. Five intentionally defective variants were caught. The wider product ownership audit remains open under 038.
+
+## History and delivery evidence
+
+<a name="item-072"></a>
+**072. Delivery status and recovery.** The original pinned-field path saved no warning before the first post. Both cursor modes also lacked a distinct final History outcome. The regression captured six failures. The first repair exposed a changed Markdown heading. The corrected focused run at `e692ecf1` passed 420 cases across nine suites with four opt-in skips and no failures, confirmed in the result bundle.
+
+Signed Compose review showed the attempted-insertion explanation and local recovery actions. The initial History case queried the wrong control for the latest entry and led to a missing spoken warning on that card and in the original-text search path. On `a88cb133` the [signed case](../CadenceUITests/AdaptiveScribeUITests.swift) opened all five synthetic entries. It checked the list’s spoken values, each rendered detail label and frame, the explicit copy control, comparison only for eligible outcomes, and the absence of automatic retries or unsupported suffix offers. The result bundle records one pass, no skips and no failures in 30.854 seconds. The check inspected accessibility values without turning VoiceOver on again.
+
+[What each status means](privacy.md#checking-dictation-delivery) distinguishes a successful clipboard write and a confirmed cursor position from event-only delivery, a potentially partial attempt and a known pre-post failure. Exact content and message submission remain unproven without an independent destination read. The simulated interruption retrieved the initial serialized snapshot. It makes no guarantee of a preferences flush after power loss. This change follows the private `1847a498` image.

@@ -113,9 +113,17 @@ A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary 
 
 ## Checking dictation delivery
 
-When an editor exposes its selection range, Cadence checks the original field and cursor position during and after dictation delivery. Before continuing after a line break or a batch of up to 16 Unicode scalars, it waits briefly for the cursor to reach the end of the text already posted. If progress stalls or the cursor moves outside that batch, Cadence stops posting. Events already sent cannot be recalled. It reads the location and length of the selection, without reading the editor’s text. A cursor at the expected position supports the **Inserted** indicator. It cannot detect a different string of the same length.
+Cadence checks the original field and cursor when an editor shares its selection range. After a line break or up to 16 Unicode scalars, it waits briefly for the cursor to reach the expected position. If progress stalls or the cursor moves outside that batch, Cadence stops typing. It cannot recall keystrokes already sent. This check reads the selection’s location and length. It does not read the editor’s words.
 
-**Check text** means the editor supplied no usable range or the expected position could not be confirmed. Inspect the field before pasting. The transcript remains available through Copy Last. Cadence does not automatically type it again. **Copied** indicates a clipboard-only result. When analytics are enabled, the delivery category distinguishes clipboard writes, posted keyboard events and cursor evidence without including positions or text.
+| What you see | What Cadence observed | What to do |
+| --- | --- | --- |
+| **Cursor moved** | The cursor reached the expected position in the same field. Another string of the same length could give the same signal. | Read the result before sending. |
+| **Typing attempted** | Cadence posted keystrokes but had no cursor evidence. | Check the original field for missing or repeated text before pasting. |
+| **Insertion uncertain** | The attempt may have stopped partway, or the final status was never saved. | Compare the entry with the editor. Copy only what is missing. |
+| **Not inserted** | Cadence did not type this entry. | Review the destination before copying and pasting. |
+| **Copied to clipboard only** | The clipboard accepted a copy. Cadence did not type into a field. | Choose where to paste. |
+
+The floating bar uses **Check text** when the result needs review. Posting a Return key alone does not establish that anything was submitted. Cadence never automatically repeats an uncertain insertion. When analytics are enabled, the delivery category distinguishes clipboard writes, keyboard events and cursor observations without including positions or text.
 
 In the expanded idle bar, a warning triangle replaces Copy Last when
 delivery is uncertain or Return was skipped. Check the original field
@@ -153,12 +161,7 @@ The session retains up to eight drafts. Editing after Undo discards the
 later drafts and skips their numbers. If the requested draft has been
 discarded or the sentences no longer match, your current text stays intact.
 
-When history is enabled and readable, Cadence submits the transcript to
-local preferences before typing. If an editor cannot report cursor progress,
-the first save already includes a warning. A later failure can update that
-notice with the unsent portion. Interrupted recordings and target changes
-detected before typing also carry their status on the first save. Normal
-preferences submission does not guarantee a disk flush during a crash.
+When History is enabled and readable, the first save precedes typing and warns that an insertion may be incomplete. This also applies when Cadence knows the starting cursor. The final observation can replace the warning or add a boundary for unsent text. A clipboard-only attempt starts as **Not inserted** until the copy succeeds. Earlier entries without a delivery status offer no confirmation. A preferences write cannot guarantee that the update has reached disk before a crash.
 
 ## Exporting dictation history
 

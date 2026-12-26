@@ -845,3 +845,9 @@ Save the warning before posting and replace it only after observing an outcome. 
 **072, 124.** The signed History trial looked for the latest result among the older rows. That result has its own card. Source review showed the latest card and matches in original dictation omitted the delivery status from their spoken value. The two signed Compose checks passed.
 
 Use one spoken summary across the latest card, older entries and search results. The signed case addresses the separate card and checks each detail view for the exact evidence and eligible recovery controls. Keep both items open until their own criteria are met.
+
+## Review 129
+
+**072.** The new notices needed proof across all five signed History entries and the existing Compose recovery surfaces.
+
+The [signed and native results](cadence-verification.md#item-072) now cover the latest card, older rows, detail labels, eligible comparison and safe copy boundaries. The [privacy guide](privacy.md#checking-dictation-delivery) explains the precise limits of cursor evidence. This is a post-candidate change. It does not alter the image awaiting notarization.

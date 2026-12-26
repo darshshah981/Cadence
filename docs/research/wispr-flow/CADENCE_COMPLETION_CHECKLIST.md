@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**192 of 254 checked. 62 remain open.** Of the original 169, 107 now have direct evidence for the stated criterion.
+**193 of 254 checked. 61 remain open.** Of the original 169, 108 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 19 | 0 | **26** |
+| Product behavior | 7 | 18 | 0 | **25** |
 | Evidence, review and release | 2 | 15 | 19 | **36** |
-| **Total** | 9 | 34 | 19 | **62** |
+| **Total** | 9 | 33 | 19 | **61** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -302,6 +302,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **072** — History records uncertainty before the first keystroke and stores only the evidence observed afterward. The previous code failed the interrupted-save regression. Signed rendering checks remain separate from the 420 passing native checks.
 
+- **072** — [Delivery verification](../../cadence-verification.md#item-072) checked all five signed History states, Compose recovery, the latest card’s accessibility value and the first saved warning. A cursor move establishes position only.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -566,7 +568,7 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 - [x] <a name="task-069"></a>**[069 · Verified](../../cadence-verification.md#item-069)** · product — Verify same-app field changes, switches between apps, moved caret, replacement selection, lost range and secure fields before and during long writes.
 - [x] <a name="task-070"></a>**[070 · Verified](../../cadence-verification.md#item-070)** · product — Verify emoji sequences, combining marks, multiline text, code, non-Latin scripts and editor transformations. Preserve the original transcript on uncertainty.
 - [x] <a name="task-071"></a>**[071 · Verified](../../cadence-verification.md#item-071)** · product — Verify clipboard ownership with a sentinel. With no selection, selection-only commands must ignore it. An intervening copy must survive.
-- [ ] <a name="task-072"></a>**[072 · Partially implemented](../../cadence-source-audit.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
+- [x] <a name="task-072"></a>**[072 · Verified](../../cadence-verification.md#item-072)** · product — Demonstrate the difference between confirmed, attempted, uncertain and failed delivery. Ensure failure messages give a safe next action.
 - [x] <a name="task-073"></a>**[073 · Verified](../../cadence-verification.md#item-073)** · product — Check Copy Last, Copy unsent, manual remainder search and full-copy recovery. Confirm repeated phrases require disambiguation and stale actions cannot affect newer text.
 - [x] <a name="task-074"></a>**[074 · Verified](../../cadence-verification.md#item-074)** · product — Verify explicit Return requires the configured phrase, eligible field and confirmed cursor. Quoted text, shortcut expansions, uncertain insertion and stale focus must never send.
 - [x] <a name="task-075"></a>**[075 · Verified](../../cadence-verification.md#item-075)** · evidence — Complete the original 18-case matrix with exact readback and independent target checks. Preserve the original failures for comparison.

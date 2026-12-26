@@ -6,16 +6,16 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 89 | 7 | 19 | 0 | 26 | 115 |
+| Product | 90 | 7 | 18 | 0 | 25 | 115 |
 | Evidence and release | 18 | 2 | 15 | 19 | 36 | 54 |
-| **All items** | 107 | 9 | 34 | 19 | 62 | 169 |
+| **All items** | 108 | 9 | 33 | 19 | 61 | 169 |
 
 ## Sections
 
 - [001–033  Follow-up review](#section-001) (30 of 33 verified)
 - [034–043  Integration](#section-034) (6 of 10 verified)
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
-- [063–076  Editor delivery](#section-063) (10 of 14 verified)
+- [063–076  Editor delivery](#section-063) (11 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
 - [089–100  Writing intelligence](#section-089) (5 of 12 verified)
 - [101–111  Personalization](#section-101) (8 of 11 verified)
@@ -120,7 +120,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [069](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-069) | [Long writes and changing fields](cadence-source-audit.md#item-069) | Product | [Verified](cadence-verification.md#item-069) | Six focus, selection, range and security changes blocked both new and in-progress writes at the expected boundary. | — |
 | [070](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-070) | [Unicode and editor transformations](cadence-source-audit.md#item-070) | Product | [Verified](cadence-verification.md#item-070) | Real editor readback preserved joined emoji, combining marks, multiple scripts, spaces, code and newlines. Interrupted writes retained recovery text. | — |
 | [071](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-071) | [Clipboard ownership](cadence-source-audit.md#item-071) | Product | [Verified](cadence-verification.md#item-071) | Selection-only actions made zero reads. A private macOS pasteboard preserved the newer text and binary payload during recording and staging. | — |
-| [072](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-072) | [Delivery outcomes](cadence-source-audit.md#item-072) | Product | [Partially implemented](cadence-source-audit.md#item-072) | Initial History now warns even with a pinned field. Final notices distinguish cursor movement, attempted typing, uncertainty, non-insertion and clipboard success. 420 native cases passed, four skipped. | Inspect each rendered state in the signed app. Confirm that only the correct revision exposes recovery and no action silently retypes. |
+| [072](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-072) | [Delivery outcomes](cadence-source-audit.md#item-072) | Product | [Verified](cadence-verification.md#item-072) | The signed app displayed five distinct outcomes and offered comparison only where eligible. Native cases preserved the initial warning, rejected stale recovery and kept the established export heading. Cursor progress confirms position only. | — |
 | [073](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-073) | [Copy and partial-text recovery](cadence-source-audit.md#item-073) | Product | [Verified](cadence-verification.md#item-073) | Private pasteboard readback confirmed full and unsent copies, explicit choices for repeated phrases and refusal of older menu actions. | — |
 | [074](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-074) | [Explicit spoken Return](cadence-source-audit.md#item-074) | Product | [Verified](cadence-verification.md#item-074) | Only two intended Returns per signed run. Quoted, expanded, revoked and uncertain commands never submitted. | — |
 | [075](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-075) | [Controlled editor matrix](cadence-source-audit.md#item-075) | Evidence | [Verified](cadence-verification.md#item-075) | All 18 controlled cases passed with independent values and target identity checks. The earlier 13-of-18 run remains documented. | — |
