@@ -905,3 +905,9 @@ Require the full identifier length before reuse and set the transport exclusions
 **089–091, 093.** The first local run invented a filler bullet, repeated a conditional point, dropped recipients and omitted a two-file restriction. Fixing the incomplete flag parser exposed that last omission independently. Six style edits also passed with reassigned subjects or a missing or changed recipient.
 
 Use the shared writing rules without a duplicate user reminder. Carry explicit list points, covered quantified statements, attached flag values, the scope of file restrictions and a spoken acceptance through preparation and review. The [17-case study](../tools/ComposeWritingProbe/README.md) traced the exact primary and challenge requests. All 16 sourced primary drafts met the declared checks after review. A hosted missing-source test issued no request. The 236 passing targeted cases included 12 required tests, with four model checks gated in that run. The study is exposed development evidence.
+
+## Review 139
+
+**089, 090, 091, 093.** The fixed corpus gives no credit for a template as model inference, a rewritten review as a raw answer or an unrun gated check.
+
+[The writing record](cadence-writing-study.md) links the predeclared examples and digest-checked routes at `fddc5c1a`. Twelve prepared and four generated primary drafts met their criteria after review. The source-free case never dispatched. The full run passed 1,746 cases and skipped two unrelated opt-ins. Broader meaning preservation still needs independent material.

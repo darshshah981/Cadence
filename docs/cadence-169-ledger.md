@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 93 | 7 | 15 | 0 | 22 | 115 |
-| Evidence and release | 20 | 2 | 18 | 14 | 34 | 54 |
-| **All items** | 113 | 9 | 33 | 14 | 56 | 169 |
+| Product | 95 | 7 | 13 | 0 | 20 | 115 |
+| Evidence and release | 21 | 2 | 17 | 14 | 33 | 54 |
+| **All items** | 116 | 9 | 30 | 14 | 53 | 169 |
 
 ## Sections
 
@@ -17,7 +17,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [044–062  Two-document workflow](#section-044) (19 of 19 verified)
 - [063–076  Editor delivery](#section-063) (11 of 14 verified)
 - [077–088  Capture and offline use](#section-077) (9 of 12 verified)
-- [089–100  Writing intelligence](#section-089) (5 of 12 verified)
+- [089–100  Writing intelligence](#section-089) (8 of 12 verified)
 - [101–111  Personalization](#section-101) (9 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (3 of 8 verified)
@@ -149,11 +149,11 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | ID | Item | Scope | Status | Latest finding | Remaining action |
 | --- | --- | --- | --- | --- | --- |
-| [089](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-089) | [One writing policy](cadence-source-audit.md#item-089) | Product | [Partially implemented](cadence-source-audit.md#item-089) | The main local and API writing paths share general principles. Task-specific guidance still varies by route. | Compare the remaining instructions against matched examples before consolidating or removing any rule. |
-| [090](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-090) | [Actual route for each draft](cadence-source-audit.md#item-090) | Evidence | [Partially implemented](cadence-source-audit.md#item-090) | The exposed local replay separates generated and prepared outputs and records the production review result. | Bind each scored result to its observed provider, model, retry, fallback and any subsequent edit. |
-| [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) | [Meaning and commitments](cadence-source-audit.md#item-091) | Product | [Partially implemented](cadence-source-audit.md#item-091) | Date binding and revision checks protect selected names, figures, qualifiers and approvals. The pilot and shorter version passed. | Evaluate multi-event drafts and omissions against independent references. Record each critical meaning change. |
+| [089](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-089) | [One writing policy](cadence-source-audit.md#item-089) | Product | [Verified](cadence-verification.md#item-089) | One shared set of writing principles serves all seven writing paths. Twelve matched generations supported removing a repeated user-message paragraph. The six shorter prompts matched the production compiler exactly. | — |
+| [090](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-090) | [Actual route for each draft](cadence-source-audit.md#item-090) | Evidence | [Verified](cadence-verification.md#item-090) | Verified all 29 attempts and 12 paired generations against the actual messages and route. Separated templates, Apple generation, local edits, explicit retry, negative controls and literal bypass. | — |
+| [091](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-091) | [Meaning and commitments](cadence-source-audit.md#item-091) | Product | [Partially implemented](cadence-source-audit.md#item-091) | Both quantified messages and their revisions kept their subjects, approvals, amounts, units, dates, times and zones. Six formerly accepted subject and recipient changes were refused. | Obtain independent reference judgments for broader paraphrases and events outside the supported declaration pattern. |
 | [092](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-092) | [Historical refusal](cadence-source-audit.md#item-092) | Product | [Verified](cadence-verification.md#item-092) | The old retry declined twice. The current retry twice kept Nila, Friday and a tentative pilot without a promise. The old cause is unknown. | — |
-| [093](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-093) | [Bullets, literal code and hostile text](cadence-source-audit.md#item-093) | Product | [Partially implemented](cadence-source-audit.md#item-093) | Counted-list and literal checks exist. The on-device screen evaluation exercised embedded instructions. | Run a matched corpus with insufficient source material, quoted directions, code and spoken corrections. Score each omission. |
+| [093](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-093) | [Bullets, literal code and hostile text](cadence-source-audit.md#item-093) | Product | [Verified](cadence-verification.md#item-093) | Three covered list shapes kept three, two and one points. A missing source stopped before generation. Quoted directions, two coding tasks, corrections and three screen-text fixtures passed after review. | — |
 | [094](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-094) | [Literal wording versus commands](cadence-source-audit.md#item-094) | Product | [Verified](cadence-verification.md#item-094) | Offline speech produced just the requested words in Compose. Selected text, aliases, shortcuts and meeting content authorized no action. | — |
 | [095](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-095) | [Keep the fact prompt separate](cadence-source-audit.md#item-095) | Product | [Verified](cadence-verification.md#item-095) | The exposed saved-fact evaluation inspected prompt bytes, the initial local draft, forced generation and explicit repair. No model default changed. | — |
 | [096](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-096) | [Matched model comparison](cadence-source-audit.md#item-096) | Evidence | [Partially implemented](cadence-source-audit.md#item-096) | Apple results and earlier local experiments exist. No current matched comparison covers all available and approved routes. | Freeze common tasks and record the actual Apple, Muse and authorized API paths. Keep Llama experimental. |

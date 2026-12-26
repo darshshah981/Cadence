@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**198 of 254 checked. 56 remain open.** Of the original 169, 113 now have direct evidence for the stated criterion.
+**201 of 254 checked. 53 remain open.** Of the original 169, 116 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 15 | 0 | **22** |
-| Evidence, review and release | 2 | 18 | 14 | **34** |
-| **Total** | 9 | 33 | 14 | **56** |
+| Product behavior | 7 | 13 | 0 | **20** |
+| Evidence, review and release | 2 | 17 | 14 | **33** |
+| **Total** | 9 | 30 | 14 | **53** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -322,6 +322,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **089–091, 093** — The [matched writing probe](../../../tools/ComposeWritingProbe/README.md) now distinguishes prepared text, Apple generation, an explicit correction retry, review changes and a missing-source negative control. The targeted rerun passed 236 checks. Four opt-in checks were excluded from that run. Keep the exposed examples separate from fresh independent grading.
 
+- **089–091, 093** — [Matched writing requests](../../cadence-writing-study.md) and [the attempt receipt](../../evidence/compose-writing-fddc5c1a.json) close the shared-instruction, route-trace and exposed regression checks at `fddc5c1a`. Full native results were 1,746 passed, two gated skips and no failures. Broader meaning preservation still needs independent material.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.
@@ -609,11 +611,11 @@ The last recorded desktop run passed **13 of 18** cases. Later simulated success
 
 ## 5 · Writing intelligence and choice of model
 
-- [ ] <a name="task-089"></a>**[089 · Partially implemented](../../cadence-source-audit.md#item-089)** · product — Keep one concise set of general writing principles. Restrict path-specific instructions to task, permitted sources, format and safety. Remove redundant rules only with evidence.
-- [ ] <a name="task-090"></a>**[090 · Partially implemented](../../cadence-source-audit.md#item-090)** · evidence — Inspect the actual provider, model, prompt, fallback and retry path for each scored request. Distinguish local templates, generated drafts, editing and literal fallback.
+- [x] <a name="task-089"></a>**[089 · Verified](../../cadence-verification.md#item-089)** · product — Keep one concise set of general writing principles. Restrict path-specific instructions to task, permitted sources, format and safety. Remove redundant rules only with evidence.
+- [x] <a name="task-090"></a>**[090 · Verified](../../cadence-verification.md#item-090)** · evidence — Inspect the actual provider, model, prompt, fallback and retry path for each scored request. Distinguish local templates, generated drafts, editing and literal fallback.
 - [ ] <a name="task-091"></a>**[091 · Partially implemented](../../cadence-source-audit.md#item-091)** · product — Preserve names, amounts, units, time zones, dates, uncertainty, negation, recipient, approvals and commitments. Keep each qualifier attached to the right event.
 - [x] <a name="task-092"></a>**[092 · Verified](../../cadence-verification.md#item-092)** · product — Revisit the unresolved counterfactual refusal and changed retry prompt. Check that an answer can be useful without inventing events or confirmation.
-- [ ] <a name="task-093"></a>**[093 · Partially implemented](../../cadence-source-audit.md#item-093)** · product — Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
+- [x] <a name="task-093"></a>**[093 · Verified](../../cadence-verification.md#item-093)** · product — Recheck counted bullets with and without enough source material, quoted directions, literal code, self-corrections and adversarial instructions inside visible content.
 - [x] <a name="task-094"></a>**[094 · Verified](../../cadence-verification.md#item-094)** · product — Confirm “Write the words delete this paragraph” produces literal words. Selected text, meeting content, dictionary changes and shortcuts must not authorize actions.
 - [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
