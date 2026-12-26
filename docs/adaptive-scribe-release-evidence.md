@@ -14,7 +14,18 @@ Record:
 - minimum macOS 14 build and current stable macOS build.
 - DeepSeek, Slack, and Claude Desktop versions plus source-review dates.
 
-Run `scripts/collect_adaptive_scribe_evidence.sh` only from the clean candidate commit. The collector refuses a dirty tree, a SHA mismatch, a missing Release DMG, a mounted app with a missing or unknown source commit, a noncanonical Release identity, or a failed code signature check. Attach each credential-free result with repeatable `--artifact label=path` arguments; the manifest hashes files or directory trees without copying their content.
+Use `scripts/collect_adaptive_scribe_evidence.sh` from the clean candidate commit. The collector verifies the Developer ID team on the image and app, the stapled image ticket, both Gatekeeper assessments and the mounted app's embedded commit. It scans the staged manifest and every evidence input before publishing. It records the image, executable, information property list, quality corpus and attached evidence digests. No field contents or evidence paths belong in the manifest.
+
+```sh
+scripts/collect_adaptive_scribe_evidence.sh --commit "$SHA" --dmg "$IMAGE" \
+  --output "$SNAPSHOT" --artifact native="$NATIVE_SUMMARY" --artifact ui="$UI_SUMMARY"
+scripts/collect_adaptive_scribe_evidence.sh --verify --commit "$SHA" --dmg "$IMAGE" \
+  --output "$SNAPSHOT" --artifact native="$NATIVE_SUMMARY" --artifact ui="$UI_SUMMARY"
+```
+
+Use a fresh output directory outside the inputs, keep it outside the source tree or in an ignored build directory, and retain the reported manifest digest separately. The collector never replaces an existing snapshot. Verification recomputes the records using the original creation minute and compares the exact bytes. A read-only local file can still be removed by its owner. Keep the approved copy and its checksum under release-owner control.
+
+Use a unique, non-sensitive label for each input. Attach only credential-free, sanitized results. The optional `dogfood` JSON permits nonnegative integer counts for `actionsTotal`, `actionsGeneral`, `actionsMessaging`, `actionsCoding` and `workdays`. Report incidents only through the fixed `incidentCodes` categories `staleInsertion`, `misdirectedInsertion`, `environmentSwitch`, `lostDraft` and `privacyIncident`. Review pass and failure decisions separately. A successful integrity check leaves product gates unapproved.
 
 ## Deterministic Pull-Request Evidence
 
@@ -36,10 +47,10 @@ Accepted for the compatibility release based on PR #34 commit `04391d3`: Compose
 - [ ] `CadenceSourceCommit` in the mounted Release app matches the packaging git SHA.
 
 
-- [ ] Developer ID signature passes `codesign --verify --deep --strict`.
+- [ ] The exported app and disk image pass the Developer ID team, certificate, identifier and signature checks.
 - [ ] Notarization succeeds and the ticket is stapled.
 - [ ] `spctl` accepts the DMG.
-- [ ] Release—not Debug—bundle identity, display name, and executable are present.
+- [ ] The Release bundle identity, display name and executable are present.
 - [ ] Minimum and current macOS launch, Dictation, Compose, and meeting-capture regressions pass on every packaged architecture.
 
 ## Live OpenAI Direct and OpenRouter

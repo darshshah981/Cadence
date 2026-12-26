@@ -779,3 +779,9 @@ Add an opt-in, process-bound browser probe. [Chrome and Beta](cadence-verificati
 **160, 163.** The exported app was signed but the disk image was not. A generic signature check could also accept a signer from a different team.
 
 Use the configured team’s Developer ID for both signatures. Verify both identifiers and reassess the stapled image before promotion. [Seven isolated tests and read-only checks on the earlier app and image](cadence-verification.md#distribution-signature-checks) passed. Current signing and Apple acceptance require separate evidence.
+
+## Review 118
+
+**163.** The collector could replace a prior snapshot and published before its privacy scan completed. A source stamp and a valid app signature alone did not bind the image or evidence to an approved candidate.
+
+Verify the image, mounted app and ticket. Scan in a private staging directory, reject changed inputs and use a write-once snapshot with a separate verification command. [Nine offline tests and 14 native checks](cadence-verification.md#evidence-snapshot-integrity) passed. The release item still requires a real candidate.

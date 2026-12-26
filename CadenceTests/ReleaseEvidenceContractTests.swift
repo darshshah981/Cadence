@@ -19,6 +19,9 @@ struct ReleaseEvidenceContractTests {
         #expect(!script.contains("Set :CadenceSourceCommit"))
         #expect(!script.contains("Add :CadenceSourceCommit"))
         #expect(script.contains("Refusing to package a debug build") || script.contains("debug build"))
+        #expect(script.contains("codesign --sign"))
+        #expect(script.contains("--identifier com.darshshah.Cadence.dmg"))
+        #expect(script.contains("context:primary-signature"))
 
         let info = try String(
             contentsOf: repositoryRoot.appendingPathComponent("Cadence/Supporting/Info.plist"),
@@ -45,12 +48,27 @@ struct ReleaseEvidenceContractTests {
         #expect(collector.contains("schemaVersion\": 2") || collector.contains("\"schemaVersion\": 2"))
         #expect(collector.contains("embeddedSourceCommit"))
         #expect(collector.contains("verify_release_identity.sh"))
-        #expect(collector.contains("codesign --verify --deep --strict"))
-        #expect(collector.contains("Refusing to overwrite finalized manifest"))
+        let signature = try String(
+            contentsOf: repositoryRoot.appendingPathComponent("scripts/verify_distribution_signature.sh"),
+            encoding: .utf8
+        )
+        let snapshot = try String(
+            contentsOf: repositoryRoot.appendingPathComponent("scripts/cadence_evidence_snapshot.py"),
+            encoding: .utf8
+        )
+        #expect(collector.components(separatedBy: "verify_distribution_signature.sh").count == 4)
+        #expect(signature.contains("codesign --verify --deep --strict"))
+        #expect(signature.contains("certificate leaf[subject.OU]"))
+        #expect(collector.contains("stapler validate"))
+        #expect(collector.contains("context:primary-signature"))
+        #expect(collector.contains("signedCodeIdentity"))
+        #expect(collector.contains("seal(path, manifest"))
+        #expect(snapshot.contains("Refusing to overwrite finalized manifest"))
         #expect(collector.contains("liveOpenAIDirectGate"))
         #expect(collector.contains("liveOpenRouterGate"))
-        #expect(collector.contains("DOGOFOOD_ALLOWLIST") || collector.contains("Dogfood artifact"))
-        #expect(collector.contains("os.replace"))
+        #expect(snapshot.contains("Dogfood artifact"))
+        #expect(snapshot.contains("os.link(staged, output, follow_symlinks=False)"))
+        #expect(!snapshot.contains("os.replace("))
     }
 
     @Test
@@ -109,6 +127,7 @@ struct ReleaseEvidenceContractTests {
             "scripts/verify_scribe_real_apps.sh",
             "scripts/collect_adaptive_scribe_evidence.sh",
             "scripts/verify_release_identity.sh",
+            "scripts/verify_distribution_signature.sh",
             "scripts/package_release.sh"
         ] {
             let url = repositoryRoot.appendingPathComponent(relative)
