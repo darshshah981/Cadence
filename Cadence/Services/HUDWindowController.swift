@@ -285,7 +285,7 @@ enum HUDPanelLayout {
         NSSize(
             width: HUDContentSizing.width(
                 for: presentation,
-                applicationName: applicationName
+                nameWidth: HUDContentSizing.applicationNameWidth(applicationName)
             ),
             height: HUDMetrics.panelHeight
         )
@@ -1691,6 +1691,11 @@ final class HUDViewModel: ObservableObject {
     @Published private(set) var morphElapsed: TimeInterval = 0
     @Published private(set) var morphStartWidth = HUDMetrics.statusWidth
     @Published private(set) var previousPresentation: HUDPresentation?
+    // Measure only when the application name changes. The panel and its
+    // SwiftUI content share the same width on every audio callback.
+    private(set) var applicationNameWidth = HUDContentSizing.applicationNameWidth(
+        HUDApplicationPresentation.cadence.displayName
+    )
     @Published private(set) var applicationPresentation: HUDApplicationPresentation = .cadence
     @Published private(set) var motionTuning = HUDMotionTuning.default
 
@@ -1736,6 +1741,9 @@ final class HUDViewModel: ObservableObject {
     }
 
     func applyApplicationPresentation(_ presentation: HUDApplicationPresentation) {
+        if presentation.displayName != applicationPresentation.displayName {
+            applicationNameWidth = HUDContentSizing.applicationNameWidth(presentation.displayName)
+        }
         applicationPresentation = presentation
     }
 
@@ -1823,10 +1831,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     func targetWidth(for presentation: HUDPresentation) -> CGFloat {
-        HUDContentSizing.width(
-            for: presentation,
-            applicationName: applicationPresentation.displayName
-        )
+        HUDContentSizing.width(for: presentation, nameWidth: applicationNameWidth)
     }
 
     func targetSize(for presentation: HUDPresentation) -> NSSize {

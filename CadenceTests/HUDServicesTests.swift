@@ -319,6 +319,28 @@ struct HUDVisualGeometryTests {
         }
     }
 
+    @MainActor @Test
+    func theMeterAndPanelFollowApplicationNameChangesAndTheHoldHint() {
+        let model = HUDViewModel()
+        let plain = HUDPresentation(visualState: .recording(triggerMode: .holdToTalk, showsHint: false), isExpanded: false)
+        let hint = HUDPresentation(visualState: .recording(triggerMode: .holdToTalk, showsHint: true), isExpanded: false)
+        let tap = HUDPresentation(visualState: .recording(triggerMode: .tapToStartStop, showsHint: true), isExpanded: false)
+        let original = model.targetWidth(for: plain)
+        for (revision, name) in ["A", "An unusually long application name", "文書", "A"].enumerated() {
+            model.applyApplicationPresentation(.init(
+                identity: nil, displayName: name, icon: nil, iconSource: nil,
+                kind: .knownApplication, presentationRevision: revision, pinID: nil
+            ))
+            let width = model.targetWidth(for: plain)
+            #expect(model.applicationNameWidth == HUDContentSizing.applicationNameWidth(name))
+            #expect(width == HUDPanelLayout.size(for: plain, applicationName: name).width)
+            #expect(model.targetWidth(for: tap) == width)
+            #expect(model.targetWidth(for: hint) > width)
+        }
+        model.applyApplicationPresentation(.cadence)
+        #expect(model.targetWidth(for: plain) == original)
+    }
+
     @Test
     func errorFeedbackReusesTheRecordingPillWidth() {
         let recording = HUDPresentation(

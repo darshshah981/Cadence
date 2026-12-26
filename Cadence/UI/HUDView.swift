@@ -859,13 +859,10 @@ struct HUDView: View {
     }
 
     private func pillWidth(triggerMode: DictationTriggerMode, showsHint: Bool) -> CGFloat {
-        HUDContentSizing.width(
-            for: HUDPresentation(
-                visualState: .recording(triggerMode: triggerMode, showsHint: showsHint),
-                isExpanded: false
-            ),
-            applicationName: model.applicationPresentation.displayName
-        )
+        model.targetWidth(for: HUDPresentation(
+            visualState: .recording(triggerMode: triggerMode, showsHint: showsHint),
+            isExpanded: false
+        ))
     }
 
     private var adaptiveClipShape: HUDAdaptiveShape {
@@ -924,12 +921,7 @@ struct HUDView: View {
             pause: 0.6,
             pointsPerSecond: 28
         )
-        .frame(
-            width: HUDContentSizing.applicationNameWidth(
-                model.applicationPresentation.displayName
-            ),
-            height: 16
-        )
+        .frame(width: model.applicationNameWidth, height: 16)
     }
 
 }

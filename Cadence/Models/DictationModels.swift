@@ -1357,61 +1357,19 @@ enum HUDContentSizing {
         )
     }
 
-    static func width(
-        for presentation: HUDPresentation,
-        applicationName: String
-    ) -> CGFloat {
-        switch presentation.visualState {
-        case .idle:
-            return presentation.isExpanded
-                ? HUDMetrics.expandedTraySize.width
-                : HUDMetrics.idleHitSize.width
-        case .recording(let triggerMode, let showsHint):
-            return recordingWidth(
-                applicationName: applicationName,
-                triggerMode: triggerMode,
-                showsHint: showsHint
-            )
-        case .scribeRecording:
-            return activeWidth(applicationName: applicationName)
-        case .error:
-            // Preserve the recording tray's width so feedback replaces the
-            // waveform instead of causing a second geometry change.
-            return activeWidth(applicationName: applicationName)
-        case .preparingModel, .transcribing, .scribeTranscribing, .scribed,
-             .inserting, .copying, .copied, .unverified, .success, .cancelled:
-            // Once dictation has opened the active pill, every processing and
-            // completion phase keeps that exact footprint. Foreground content
-            // can transition without making the capsule breathe between
-            // waveform, transcribing, inserted, and copied states.
-            return activeWidth(applicationName: applicationName)
+    private static let holdHintWidth = measuredWidth("Release to stop", size: 11, weight: .medium)
+
+    static func width(for presentation: HUDPresentation, nameWidth: CGFloat) -> CGFloat {
+        if presentation.visualState == .idle {
+            return presentation.isExpanded ? HUDMetrics.expandedTraySize.width : HUDMetrics.idleHitSize.width
         }
-    }
-
-    private static func activeWidth(applicationName: String) -> CGFloat {
-        recordingWidth(
-            applicationName: applicationName,
-            triggerMode: .holdToTalk,
-            showsHint: false
-        )
-    }
-
-    private static func recordingWidth(
-        applicationName: String,
-        triggerMode: DictationTriggerMode,
-        showsHint: Bool
-    ) -> CGFloat {
-        var width = horizontalPadding * 2
-            + iconSize
-            + iconNameGap
-            + applicationNameWidth(applicationName)
-            + contentGap
-            + HUDMetrics.waveformWidth
-
-        if triggerMode == .holdToTalk, showsHint {
-            width += contentGap + measuredWidth("Release to stop", size: 11, weight: .medium)
+        // All processing, feedback and completion states retain the recording
+        // footprint. Only the hold-to-talk instruction needs additional room.
+        let active = horizontalPadding * 2 + iconSize + iconNameGap + nameWidth + contentGap + HUDMetrics.waveformWidth
+        if case .recording(triggerMode: .holdToTalk, showsHint: true) = presentation.visualState {
+            return ceil(active + contentGap + holdHintWidth)
         }
-        return ceil(width)
+        return ceil(active)
     }
 
     private static func measuredWidth(
