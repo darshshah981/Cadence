@@ -155,7 +155,8 @@ struct OnboardingView: View {
                     microphoneMonitor.isListening ? microphoneMonitor.stop() : microphoneMonitor.start()
                 }
                 if let error = microphoneMonitor.errorMessage {
-                    Text(error).font(.system(size: 11)).foregroundStyle(.red)
+                    Text(error).font(.system(size: 11)).foregroundStyle(FlowTheme.error)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
         case .dictation:

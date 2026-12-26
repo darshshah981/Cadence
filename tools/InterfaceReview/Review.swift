@@ -108,6 +108,7 @@ private enum InterfaceReview {
                     try await render.capture("menu", 340, 490, VStack(alignment: .leading, spacing: 8) {
                         CadenceMenuBarMenu(appModel: model)
                     }.padding(10))
+                    try await render.providerSetup()
                     model.replayOnboarding()
                     for (index, step) in model.availableOnboardingSteps.enumerated() {
                         guard step == model.currentOnboardingStep else { throw Failure.navigation }
@@ -269,6 +270,39 @@ private enum InterfaceReview {
             guard let state = overlay.set(.meeting(.microphoneAndSystemAudio)) else { throw Failure.navigation }
             hud.apply(state)
             try await capture("bar", 209, 44, HUDView(model: hud))
+        }
+
+        @MainActor func providerSetup() async throws {
+            for (name, choice) in [("deepseek", ScribeProviderSetupChoice.deepSeek),
+                                   ("openai", .openAI), ("router", .openRouter), ("advanced", .advanced)] {
+                for stage in ["disclosure", "key"] {
+                    let setup = ScribeProviderSetupModel()
+                    setup.choose(choice)
+                    if choice == .advanced {
+                        setup.advancedBaseURL = "https://provider.example/api/v1"
+                        setup.advancedModel = "example-model"
+                        setup.submitAdvancedConfiguration()
+                    }
+                    guard setup.stage == .disclosure else { throw Failure.navigation }
+                    if stage == "key" {
+                        setup.acceptDisclosure()
+                        setup.validationFailed("Could not validate the model. Check the key and try again.")
+                    }
+                    let view = ScribeProviderSetupView(
+                        model: setup, onDeviceUnavailableReason: nil,
+                        onSelectOnDevice: { throw Failure.isolation },
+                        onConnectDeepSeek: { _ in throw Failure.isolation },
+                        onConnectOpenAI: { _, _ in throw Failure.isolation },
+                        onConnectOpenRouter: { _, _ in throw Failure.isolation },
+                        onAcceptDisclosure: { _, _ in throw Failure.isolation },
+                        onDiscoverModels: { _, _, _, _ in [] },
+                        onConnectAdvanced: { _, _, _ in throw Failure.isolation },
+                        onGeneratePractice: { throw Failure.isolation },
+                        onSwitchProvider: { _ in }, onDismiss: {}
+                    )
+                    try await capture("setup-\(name)-\(stage)", 520, 480, view)
+                }
+            }
         }
 
         @MainActor func capture<V: View>(_ name: String, _ width: Int, _ height: Int, _ content: V) async throws {

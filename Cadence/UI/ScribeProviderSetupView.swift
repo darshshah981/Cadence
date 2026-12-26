@@ -146,7 +146,7 @@ final class ScribeProviderSetupModel: ObservableObject {
 }
 
 struct ScribeProviderSetupView: View {
-    @StateObject private var model = ScribeProviderSetupModel()
+    @StateObject var model = ScribeProviderSetupModel()
     @State private var validationTask: Task<Void, Never>?
     @State private var operationID = UUID()
     @State private var selectedOnDevice = false
@@ -504,7 +504,7 @@ struct ScribeProviderSetupView: View {
     private func setupError(_ message: String) -> some View {
         Label(message, systemImage: "exclamationmark.triangle.fill")
             .font(.caption)
-            .foregroundStyle(.red)
+            .foregroundStyle(FlowTheme.error)
             .accessibilityElement(children: .combine)
     }
 
