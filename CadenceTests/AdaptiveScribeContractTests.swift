@@ -60,6 +60,12 @@ struct AdaptiveScribeContractTests {
             ),
             encoding: .utf8
         )
+        let snapshot = try String(
+            contentsOf: repositoryRoot.appendingPathComponent(
+                "scripts/cadence_evidence_snapshot.py"
+            ),
+            encoding: .utf8
+        )
         let runbook = try String(
             contentsOf: repositoryRoot.appendingPathComponent(
                 "docs/adaptive-scribe-release-evidence.md"
@@ -70,7 +76,9 @@ struct AdaptiveScribeContractTests {
         #expect(collector.contains("Refusing evidence collection from a dirty worktree"))
         #expect(collector.contains("hdiutil attach"))
         #expect(collector.contains("CFBundleIdentifier"))
-        #expect(collector.contains("evidenceArtifacts"))
+        #expect(collector.contains("from cadence_evidence_snapshot import"))
+        #expect(collector.contains("digest = seal("))
+        #expect(snapshot.contains("evidenceArtifacts=records"))
         #expect(collector.contains("\"finalDecision\": \"NOT_RUN\""))
         #expect(runbook.contains("a green PR is never substituted"))
         #expect(runbook.contains("Five-Workday Dogfood"))

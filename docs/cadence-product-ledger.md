@@ -791,3 +791,9 @@ Verify the image, mounted app and ticket. Scan in a private staging directory, r
 **023, 136, 160, 163.** Only a full system wake refreshed the pending draft and saved fact deadlines. A display wake or a session return could leave a stale review on screen.
 
 Refresh both return paths while preserving the original lifetime. [The regression tests](cadence-verification.md#display-wake-and-user-session-return) failed in both new cases before the fix and passed after it. Fresh launch checks and the [signed rehearsal](cadence-verification.md#first-signed-disk-image-rehearsal) remain separate from OS withdrawal and notarization evidence.
+
+## Review 120
+
+**043, 151, 163.** The clean run on `1cd237d7` reported one issue in 1,717 Swift tests. A contract still looked for `evidenceArtifacts` inside the shell script after manifest construction moved to its Python helper.
+
+The native contract now follows the call into the snapshot helper. The integration fixture checks the artifact digest and all nine initial gate values on the actual emitted manifest. All nine offline snapshot tests passed in `verify62_sealContract2`. The original failing run stays on record pending a clean native rerun. Only test sources changed, leaving the signed app and packaging inputs at `1cd237d7` intact.

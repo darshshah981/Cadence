@@ -237,7 +237,20 @@ class CollectorTests(unittest.TestCase):
                          hashlib.sha256(b"executable").hexdigest())
         self.assertEqual(manifest["releaseDMGSHA256"], hashlib.sha256(b"candidate").hexdigest())
         self.assertEqual(manifest["finalDecision"], "NOT_RUN")
-        self.assertLessEqual(set(manifest["gates"].values()), {"NOT_RUN", "NOT_RECORDED"})
+        self.assertEqual(manifest["evidenceArtifacts"], [{
+            "label": "ui", "kind": "file", "sha256": hashlib.sha256(self.artifact.read_bytes()).hexdigest(),
+        }])
+        self.assertEqual(manifest["gates"], {
+            "deterministicPRGates": "NOT_RECORDED",
+            "signedCandidateGate": "NOT_RUN",
+            "liveOpenAIDirectGate": "NOT_RUN",
+            "liveOpenRouterGate": "NOT_RUN",
+            "liveDeepSeekGate": "NOT_RUN",
+            "realAppGate": "NOT_RUN",
+            "accessibilityGate": "NOT_RUN",
+            "privacyGate": "NOT_RUN",
+            "fiveWorkdayDogfoodGate": "NOT_RUN",
+        })
         self.collect(verify=True, success=True)
         self.collect()
         self.artifact.write_bytes(b"changed")
