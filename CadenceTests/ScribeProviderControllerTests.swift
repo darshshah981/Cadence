@@ -4,6 +4,78 @@ import Testing
 
 @MainActor
 struct ScribeProviderControllerV2Tests {
+    private func practiceRuntime(_ provider: any ScribeProvider) throws
+        -> (ScribeProviderV2Controller, U5LibraryStore) {
+        let library = U5LibraryStore()
+        let local = try ScribeProviderLibraryConfiguration.onDevice()
+        library.result = .valid(.init(revision: 1, configurations: [local], activeConfigurationID: local.id))
+        let runtime = ScribeProviderRuntime(
+            libraryStore: library, legacyStore: U5LegacyStore(), ledgerStore: U5LedgerStore(),
+            vault: U5Vault(), transport: U4RecordingTransport(results: []), legacyLocalProvider: provider
+        )
+        return (runtime.controller, library)
+    }
+
+    @Test
+    func practiceRechecksTheSelectedProviderAfterALateReply() async throws {
+        let provider = HeldPracticeProvider()
+        let (controller, library) = try practiceRuntime(provider)
+        let first = Task { try await controller.generatePracticeDraft() }
+        try await provider.waitForRequest()
+        guard case let .valid(saved) = library.load() else {
+            await provider.release()
+            Issue.record("Missing selection")
+            return
+        }
+        library.result = .valid(.init(revision: saved.revision + 1, configurations: saved.configurations,
+                                     activeConfigurationID: saved.activeConfigurationID))
+        await provider.release()
+        await #expect(throws: ScribeProviderFailure.self) { try await first.value }
+        #expect(await provider.calls == 1)
+        #expect(library.saveCount == 0)
+    }
+
+    @Test
+    func newPracticeOwnsTheScreenEvenWhenAnEarlierProviderFinishesLast() async throws {
+        let provider = HeldPracticeProvider()
+        let (controller, _) = try practiceRuntime(provider)
+        let first = Task { try await controller.generatePracticeDraft() }
+        try await provider.waitForRequest()
+        let fresh = try await controller.generatePracticeDraft()
+        await provider.release()
+        #expect(fresh == "The Cadence Compose practice check is complete.")
+        await #expect(throws: CancellationError.self) { try await first.value }
+        #expect(await provider.calls == 2)
+    }
+
+    @Test
+    func cancellingPracticeReleasesTheCallerBeforeAnUncooperativeProvider() async throws {
+        let provider = HeldPracticeProvider()
+        let (controller, _) = try practiceRuntime(provider)
+        let task = Task { try await controller.generatePracticeDraft() }
+        try await provider.waitForRequest()
+        task.cancel()
+        await #expect(throws: CancellationError.self) { try await task.value }
+        await provider.release()
+        #expect(await provider.calls == 1)
+    }
+
+    @Test
+    func practiceRejectsMissingAttemptBindingAndAppliesTheGenerationDeadline() async throws {
+        let provider = HeldPracticeProvider()
+        let (controller, _) = try practiceRuntime(provider)
+        let task = Task { try await controller.generatePracticeDraft() }
+        try await provider.waitForRequest()
+        await provider.release(bound: false)
+        await #expect(throws: ScribeProviderError.invalidResult) { try await task.value }
+
+        let slow = MockScribeProvider(responses: [.delayedSuccess("Too late.", .seconds(30))])
+        let (limited, _) = try practiceRuntime(slow)
+        await #expect(throws: ScribeProviderError.timedOut) {
+            try await limited.generatePracticeDraft(timeout: .milliseconds(100))
+        }
+    }
+
     @Test
     func selectingOnDeviceNeedsNoKeyAndRetainsSavedCloudConfiguration() async throws {
         let library = U5LibraryStore()
@@ -546,6 +618,39 @@ struct ScribeProviderControllerV2Tests {
             disclosureRevision: ScribeProviderDisclosure.currentVersion,
             acceptedAt: Date(timeIntervalSince1970: 10)
         )
+    }
+}
+
+/// First response deliberately ignores task cancellation until the test releases it.
+private actor HeldPracticeProvider: ScribeProvider {
+    nonisolated let capabilities: ScribeProviderCapabilities = .mock
+    private(set) var calls = 0
+    private var waiting: CheckedContinuation<Bool, Never>?
+
+    func generate(_ request: ScribeProviderRequest) async throws -> ScribeResult {
+        calls += 1
+        let bound: Bool
+        if calls == 1 {
+            bound = await withCheckedContinuation { waiting = $0 }
+        } else {
+            bound = true
+        }
+        return ScribeResult(requestID: request.id, text: "The Cadence Compose practice check is complete.",
+                            binding: bound ? request.resultBinding : nil)
+    }
+
+    func waitForRequest() async throws {
+        let deadline = ContinuousClock.now.advanced(by: .seconds(5))
+        while waiting == nil {
+            guard ContinuousClock.now < deadline else { throw ScribeProviderError.timedOut }
+            try await Task.sleep(for: .milliseconds(5))
+        }
+    }
+
+    func release(bound: Bool = true) {
+        let pending = waiting
+        waiting = nil
+        pending?.resume(returning: bound)
     }
 }
 

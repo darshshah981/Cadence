@@ -324,6 +324,7 @@ struct ScribeSavedProvider: Identifiable, Equatable {
 
 @MainActor
 final class ScribeProviderV2Controller {
+    private var practiceOwner: UUID?
     private(set) var readiness: ScribeProviderReadiness = .setupRequired
     private let libraryStore: any ScribeProviderLibraryPersisting
     private let vault: any ScribeCredentialVaulting
@@ -492,6 +493,57 @@ final class ScribeProviderV2Controller {
             libraryRevision: library.revision,
             receipt: receipt,
             credential: credential
+        )
+    }
+
+    /// Practice belongs to the visible operation and the exact provider the user chose.
+    /// It never borrows a live voice session, target, context snapshot or archive.
+    func generatePracticeDraft(timeout: Duration = ScribeCoordinator.defaultGenerationTimeout) async throws -> String {
+        try Task.checkCancellation()
+        let owner = UUID()
+        practiceOwner = owner
+        defer { if practiceOwner == owner { practiceOwner = nil } }
+        func requireOwner() throws {
+            try Task.checkCancellation()
+            guard practiceOwner == owner else { throw CancellationError() }
+        }
+
+        let action = try await actionForNewRequest()
+        try requireOwner()
+        try action.validateForAcquisition()
+        let environment = WritingEnvironmentResolver.resolve(
+            recognizedEnvironmentID: .global,
+            adaptationEnabled: true,
+            preferenceLoadResult: .absent
+        )
+        let request = ScribeRequest.directDictation(
+            processedDictation: "Write one short update confirming that the Cadence Compose practice check is complete.",
+            resolvedEnvironment: environment
+        )
+        let providerRequest = ScribeProviderRequest(
+            id: request.id,
+            input: try ScribeRequestPolicy.providerSafeInput(
+                for: request,
+                destination: action.destination
+            ),
+            resultBinding: .init(
+                requestID: request.id, actionRevision: 1, attemptRevision: 1,
+                providerKind: action.destination.providerKind, modelID: action.selectedModelID
+            )
+        )
+        guard await authorizeDispatch(action.actionIdentity) else { throw failure(.configurationInvalid, .reconnect) }
+        try requireOwner()
+        let result = try await ScribeCoordinator.generate(providerRequest, provider: action.provider, timeout: timeout)
+        try requireOwner()
+        guard result.requestID == request.id, result.binding == providerRequest.resultBinding else {
+            throw ScribeProviderError.invalidResult
+        }
+        guard await authorizeDispatch(action.actionIdentity) else { throw failure(.configurationInvalid, .reconnect) }
+        try requireOwner()
+        return try ScribeRequestPolicy.validateOutput(
+            result.text,
+            requiredLiterals: [],
+            spokenRequest: request.spokenTranscript
         )
     }
 

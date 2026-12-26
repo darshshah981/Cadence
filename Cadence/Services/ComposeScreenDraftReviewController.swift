@@ -210,7 +210,7 @@ final class ComposeScreenDraftReviewController {
                     let result = try await ScribeCoordinator.generate(
                         .init(id: candidate.request.id, input: prepared.input),
                         provider: candidate.providerAction.provider,
-                        timeout: .seconds(30)
+                        timeout: ScribeCoordinator.defaultGenerationTimeout
                     )
                     guard revision == operationRevision, !Task.isCancelled else { return }
                     guard candidateIsCurrent(candidate),

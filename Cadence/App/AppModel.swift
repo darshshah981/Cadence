@@ -4267,41 +4267,7 @@ final class AppModel: ObservableObject {
     }
 
     func generateScribePracticeDraft() async throws -> String {
-        let action = try await scribeProviderV2Controller.actionForNewRequest()
-        try action.validateForAcquisition()
-        let environment = WritingEnvironmentResolver.resolve(
-            recognizedEnvironmentID: .global,
-            adaptationEnabled: true,
-            preferenceLoadResult: .absent
-        )
-        // This synthetic, review-only exercise has no target, selected text,
-        // insertion path, or persistence path. It uses the same direct-only
-        // request construction and egress policy as a live Scribe draft.
-        let request = ScribeRequest.directDictation(
-            processedDictation: "Write one short update confirming that the Cadence Compose practice check is complete.",
-            resolvedEnvironment: environment
-        )
-        let providerRequest = ScribeProviderRequest(
-            id: request.id,
-            input: try ScribeRequestPolicy.providerSafeInput(
-                for: request,
-                destination: action.destination
-            )
-        )
-        guard await scribeProviderV2Controller.authorizeDispatch(action.actionIdentity) else {
-            throw ScribeProviderFailure(
-                phase: .generation,
-                category: .configurationInvalid,
-                retryDisposition: .reconnect
-            )
-        }
-        let result = try await action.provider.generate(providerRequest)
-        guard result.requestID == request.id else { throw ScribeProviderError.invalidResult }
-        return try ScribeRequestPolicy.validateOutput(
-            result.text,
-            requiredLiterals: [],
-            spokenRequest: request.spokenTranscript
-        )
+        try await scribeProviderV2Controller.generatePracticeDraft()
     }
 
     func updateSavedProvider(_ choice: ScribeSavedProvider, enabled: Bool?) {

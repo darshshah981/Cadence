@@ -113,6 +113,8 @@ struct ScribeScreenContextReviewCandidate: Sendable {
 
 @MainActor
 final class ScribeCoordinator {
+    nonisolated static let defaultGenerationTimeout: Duration = .seconds(30)
+
     var onStateChange: ((ScribeSessionState) -> Void)?
     var onAudioLevel: ((Double) -> Void)?
 
@@ -550,7 +552,7 @@ final class ScribeCoordinator {
         providerDispatchAuthorization: @escaping @MainActor (ScribeProviderActionSnapshot) async -> Bool = { _ in true },
         performanceRecorder: ScribePerformanceRecorder? = nil,
         transcriptionConfiguration: TranscriptionConfiguration = TranscriptionConfiguration(),
-        generationTimeout: Duration = .seconds(30),
+        generationTimeout: Duration = ScribeCoordinator.defaultGenerationTimeout,
         generationSoftWait: Duration = .seconds(8),
         noSpeechFeedbackDuration: Duration = .milliseconds(1500)
     ) {
