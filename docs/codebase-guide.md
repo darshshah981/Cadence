@@ -193,6 +193,7 @@ Cadence/
     MeetingNotesWindow.swift
     SettingsView.swift
     HUDView.swift
+    HUDWaveformSurface.swift
     PermissionGuideWindow.swift
 CadenceTests/
 docs/
@@ -285,7 +286,8 @@ Key files:
 - `Cadence/Services/HotkeyService.swift`: global Carbon hotkeys and key monitors.
 - `Cadence/Services/DictationCoordinator.swift`: session state machine for press, hold, release, cancel, finish, preview, and insert.
 - `Cadence/Services/AudioCaptureService.swift`: microphone capture using `AVAudioEngine`.
-- `Cadence/Services/HUDWindowController.swift` and `Cadence/UI/HUDView.swift`: the host publishes capture transitions, indicators, captions and geometry. Meter-only samples and display ticks notify the small AppKit waveform view after its 16 bars change. The first attack on a visible, silent meter draws immediately. Subsequent motion follows the display link. A recording's first attributed draw and the first frame seen by WindowServer are separate measurements.
+- `Cadence/Services/HUDWindowController.swift` and `Cadence/UI/HUDView.swift` publish capture transitions, indicators, captions and geometry. Meter samples and display ticks update the 16 bars in `Cadence/UI/HUDWaveformSurface.swift`. The first attack on a silent meter draws immediately. Subsequent motion follows the display link.
+- On displays above 60 Hz, the settled recording surface prepares one empty Metal drawable off the main thread. The same Core Graphics path paints the latest levels into its buffer. No new sample waits for the previous frame to reach the screen. AppKit draws during startup, on standard displays, in snapshots and if a drawable stalls or fails. A recording's first attributed draw and the first frame seen by WindowServer are separate measurements.
 - `Cadence/Services/WhisperKitTranscriptionEngine.swift`: local WhisperKit model loading and final transcription.
 - `Cadence/Services/TextInsertionService.swift`: posts text into the previously focused app using accessibility and CGEvents.
 - `Cadence/Models/DictationModels.swift`: configuration, hotkeys, history, permissions, HUD state, vocabulary, and app-aware polishing.
@@ -483,7 +485,7 @@ Settings:
 
 HUD:
 
-- Files: `Cadence/UI/HUDView.swift`, `Cadence/Services/HUDWindowController.swift`
+- Files include `Cadence/UI/HUDView.swift`, `Cadence/UI/HUDWaveformSurface.swift` and `Cadence/Services/HUDWindowController.swift`.
 - Purpose: floating recording pill and live dictation feedback.
 
 Permissions setup (inline):

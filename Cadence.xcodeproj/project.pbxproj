@@ -174,6 +174,7 @@
 		81E4D4546DD784E95A32DB68 /* FixedOriginScribeProviderSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F92F1777ADDB952468DD1D9 /* FixedOriginScribeProviderSupport.swift */; };
 		827C3C6F3B9D6355BB6EE82B /* FoundationModelsScribeProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4F2F36578CB8F0AF6D9A0C63 /* FoundationModelsScribeProvider.swift */; };
 		8288EEDBAEBC94BD2D0F20A2 /* ScribeDirectDraftPolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = 578C7F0F1D9165DF2F2B0005 /* ScribeDirectDraftPolicy.swift */; };
+		82C42551E45F35B5CFB15A63 /* HUDWaveformSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4FDDD62BED7B09D06D1D1EAC /* HUDWaveformSurface.swift */; };
 		8400A573061AD8D2732981DC /* OnDeviceScribeGenerationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04049B3A70636B3C7A88DE75 /* OnDeviceScribeGenerationTests.swift */; };
 		843C82C357FF1D426BCFDDF7 /* ScribeChatCompletionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B270F4E9E0E1CB229615B73 /* ScribeChatCompletionClient.swift */; };
 		84606A36BC38DC9345BD93F9 /* ScribeDraftRevisionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27BF969CB94C9790F52ECA2 /* ScribeDraftRevisionStore.swift */; };
@@ -474,6 +475,7 @@
 		4F2F36578CB8F0AF6D9A0C63 /* FoundationModelsScribeProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FoundationModelsScribeProvider.swift; sourceTree = "<group>"; };
 		4F456433D2A424E6A501E1CC /* CadenceUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = CadenceUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		4F92F1777ADDB952468DD1D9 /* FixedOriginScribeProviderSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixedOriginScribeProviderSupport.swift; sourceTree = "<group>"; };
+		4FDDD62BED7B09D06D1D1EAC /* HUDWaveformSurface.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HUDWaveformSurface.swift; sourceTree = "<group>"; };
 		51A26C835556EA94A98E38B2 /* ScribeGuidanceCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeGuidanceCatalog.swift; sourceTree = "<group>"; };
 		51D8EC088DD170378EAA03FD /* InstalledApplicationCatalogTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledApplicationCatalogTests.swift; sourceTree = "<group>"; };
 		5307DCE6084B0FE6AF821039 /* ProviderLibraryMigrationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProviderLibraryMigrationService.swift; sourceTree = "<group>"; };
@@ -944,6 +946,7 @@
 				AF56CFEA109C013C618C5D17 /* GoogleSignInButton.swift */,
 				015505B1691B6CE2E9F788AB /* HUDDropZoneOverlay.swift */,
 				58943A986FD1C46B9F453ED0 /* HUDView.swift */,
+				4FDDD62BED7B09D06D1D1EAC /* HUDWaveformSurface.swift */,
 				EBF41CADF917C4FFF0F73654 /* IdleExpandedTray.swift */,
 				DE629DF637FE0D79187F0CAF /* MainWindowView.swift */,
 				E9A4D477D2C8E8FAFC88C5A6 /* MeetingNotesWindow.swift */,
@@ -1410,6 +1413,7 @@
 				3294D3FAE83F800F084A9845 /* HUDDropZoneOverlay.swift in Sources */,
 				D0ACFD368BDD7CB8693AB2D7 /* HUDView.swift in Sources */,
 				B82920C79585D3EDFDE0F34C /* HUDVisibilityService.swift in Sources */,
+				82C42551E45F35B5CFB15A63 /* HUDWaveformSurface.swift in Sources */,
 				9EFC3E8FBCE0432BCC3C00E4 /* HUDWindowController.swift in Sources */,
 				D3E5CC707DAEC25A40DF8435 /* HotkeyService.swift in Sources */,
 				FDBC510D1CB0219D26DE217F /* IdleExpandedTray.swift in Sources */,

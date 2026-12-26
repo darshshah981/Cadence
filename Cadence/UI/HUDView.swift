@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import SwiftUI
 
 struct HUDAdaptiveShape: Shape {
@@ -1224,89 +1223,6 @@ private struct HUDWaveformView: NSViewRepresentable {
 
     static func dismantleNSView(_ view: HUDWaveformSurface, coordinator: ()) {
         view.unbind()
-    }
-}
-
-final class HUDWaveformSurface: NSView {
-    private weak var model: HUDViewModel?
-    private var observation: AnyCancellable?
-    private var revealed = false
-    private var silent = true
-    private var strokeColor: CGColor?
-
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
-
-    func bind(_ model: HUDViewModel, revealed: Bool) {
-        guard self.model !== model || self.revealed != revealed else { return }
-        self.revealed = revealed
-        if self.model !== model {
-            self.model = model
-            observation = model.waveformFrames.sink { [weak self] in self?.refresh() }
-        }
-        needsDisplay = true
-    }
-
-    func unbind() {
-        observation = nil
-        model = nil
-        silent = true
-    }
-
-    private func refresh() {
-        guard let model, revealed, silent, model.displayBars.contains(where: { $0 > 0 }),
-              window?.isVisible == true, !visibleRect.isEmpty, let layer else {
-            needsDisplay = true
-            return
-        }
-        // Submit the first attack as one transaction on the small layer.
-        // Avoid walking the hosting view or flushing unrelated window changes.
-        // Sustained voice and decay use AppKit's ordinary coalesced redraw.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        layer.setNeedsDisplay()
-        layer.displayIfNeeded()
-        CATransaction.commit()
-        // A layer being reattached may not have had a drawable backing yet.
-        if silent { needsDisplay = true }
-    }
-
-    override func viewDidChangeEffectiveAppearance() {
-        super.viewDidChangeEffectiveAppearance()
-        strokeColor = nil
-        needsDisplay = true
-    }
-
-    override func draw(_ dirtyRect: NSRect) {
-        guard let model, !bounds.isEmpty, let context = NSGraphicsContext.current?.cgContext else { return }
-        let levels = model.displayBars
-        let barWidth = HUDMetrics.waveformBarWidth
-        let barGap = HUDMetrics.waveformBarGap
-        let maxHeight = max(22, bounds.height - 2)
-        let minHeight: CGFloat = 6
-        let totalWidth = CGFloat(levels.count) * (barWidth + barGap) - barGap
-        let startX = max(0, (bounds.width - totalWidth) / 2)
-        // AppKit clears a transparent view's backing store. A snapshot may
-        // share the pill's graphics context, so never erase the background.
-        let color = strokeColor ?? NSColor(FlowTheme.accent).withAlphaComponent(0.96).cgColor
-        strokeColor = color
-        context.saveGState()
-        defer { context.restoreGState() }
-        context.setStrokeColor(color)
-        context.setLineCap(.round)
-        context.setLineWidth(barWidth)
-        // One path, with caps included in each bar's measured height.
-        context.beginPath()
-        for (index, level) in levels.enumerated() {
-            let boosted = pow(max(0, min(1, level)), 0.72)
-            let height = minHeight + CGFloat(boosted) * (maxHeight - minHeight)
-            let x = startX + CGFloat(index) * (barWidth + barGap) + barWidth / 2
-            let extent = (height - barWidth) / 2
-            context.move(to: CGPoint(x: x, y: bounds.midY - extent))
-            context.addLine(to: CGPoint(x: x, y: bounds.midY + extent))
-        }
-        context.strokePath()
-        silent = !levels.contains(where: { $0 > 0 })
-        if revealed, !silent { model.liveWaveformDrawing?.record() }
     }
 }
 
