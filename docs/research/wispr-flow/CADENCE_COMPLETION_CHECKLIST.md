@@ -8,17 +8,19 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 ## Current open work
 
+The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
+
 [Open the full 169-item ledger](../../cadence-169-ledger.md) for the latest finding, source and remaining action on every numbered requirement. The [62-item verification report](../../cadence-62-verification.md) tracks the original verification group separately, with open checks first.
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**213 of 254 checked. 41 remain open.** Of the original 169, 128 now have direct evidence for the stated criterion.
+**216 of 254 checked. 38 remain open.** Of the original 169, 131 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 9 | 0 | **16** |
-| Evidence, review and release | 0 | 14 | 11 | **25** |
-| **Total** | 7 | 23 | 11 | **41** |
+| Evidence, review and release | 0 | 15 | 7 | **22** |
+| **Total** | 7 | 24 | 7 | **38** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -558,7 +560,7 @@ GitHub `main` reached [48d00e2b](https://github.com/darshshah981/Cadence/commit/
 - [x] <a name="task-040"></a>**[040 · Verified](../../cadence-verification.md#item-040)** · evidence — Build both Debug and optimized Release from the same clean candidate. Check both architectures, investigate warnings, and record toolchain and build settings. [One unsigned arm64 Debug pass](../../cadence-development-evidence.md#single-headless-build) succeeded at `25810531`. Subsequent changes, Release and Intel remain uncompiled in this review.
 - [x] <a name="task-041"></a>**[041 · Verified](../../cadence-verification.md#item-041)** · evidence — Run the appropriate regression suites once on the integrated candidate. Confirm the expected cases actually ran. Reserve hosted and UI suites for an isolated session.
 - [x] <a name="task-042"></a>**[042 · Verified](../../cadence-verification.md#item-042)** · evidence — Review the integrated changes on `main`, disclose failures and exclusions, and attach sanitized evidence.
-- [ ] <a name="task-043"></a>**[043 · Partially implemented](../../cadence-source-audit.md#item-043)** · evidence — Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.
+- [x] <a name="task-043"></a>**[043 · Verified](../../cadence-verification.md#item-043)** · evidence — Resolve review findings and record the candidate commit. Repeat affected checks once testing is authorized.
 
 ## 2 · Prove the two-document workflow — highest product priority
 
@@ -617,7 +619,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-085"></a>**[085 · Verified](../../cadence-verification.md#item-085)** · product — Stress bounded queues, slow recognition and audio overflow. Preserve only the continuous portion and clearly label incomplete speech.
 - [x] <a name="task-086"></a>**[086 · Verified](../../cadence-verification.md#item-086)** · product — Verify recording a missing ending, reviewing it and appending it once preserves the original and cannot trigger commands.
 - [ ] <a name="task-087"></a>**[087 · Implemented but unverified](../../cadence-source-audit.md#item-087)** · product — Check built-in, headset and noisy Bluetooth input, route changes, unplugging, sleep, wake, silence and permission withdrawal.
-- [ ] <a name="task-088"></a>**[088 · Partially implemented](../../cadence-source-audit.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
+- [x] <a name="task-088"></a>**[088 · Verified](../../cadence-verification.md#item-088)** · evidence — Measure CPU, memory, energy, storage and microphone contention during meetings, model warm-up and idle periods. Confirm recovery after sustained use.
 
 ## 5 · Writing intelligence and choice of model
 
@@ -630,7 +632,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-095"></a>**[095 · Verified](../../cadence-verification.md#item-095)** · product — Validate the saved-fact prompt separately. Require evidence before folding it into the shared prompt or promoting a new default model.
 - [ ] <a name="task-096"></a>**[096 · Partially implemented](../../cadence-source-audit.md#item-096)** · evidence — Compare available Apple, Muse and approved API routes on matched tasks. Keep Llama experimental unless fresh evidence supports adoption. No additional model download is required for completion.
 - [x] <a name="task-097"></a>**[097 · Verified](../../cadence-verification.md#item-097)** · product — Verify local-only choices survive offline use, provider failure, retry, replacement, app restart and configuration changes.
-- [ ] <a name="task-098"></a>**[098 · Not started](../../cadence-source-audit.md#item-098)** · evidence — Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.
+- [ ] <a name="task-098"></a>**[098 · Partially implemented](../../cadence-source-audit.md#item-098)** · evidence — Freeze an unseen evaluation set before tuning. Include names, code, long pauses, accents, multilingual switches, noisy speech, revisions, structured email and meeting follow-ups.
 - [x] <a name="task-099"></a>**[099 · Verified](../../cadence-verification.md#item-099)** · evidence — Replay known failures using `scripts/replay_scribe_evaluation.sh`. Verify nonzero suite and case counts, hosted `TEST_RUNNER_` variables where applicable, and actual `requests.json` IDs and exact bytes.
 - [ ] <a name="task-100"></a>**[100 · Partially implemented](../../cadence-source-audit.md#item-100)** · evidence — Keep original outputs and grades. Have independent reviewers score blind usefulness, meaning, editing burden, refusals, retries and fallbacks. Report exposed regressions separately.
 
@@ -698,9 +700,9 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [ ] <a name="task-144"></a>**[144 · Not started](../../cadence-source-audit.md#item-144)** · evidence — Reduce manual corrections per 1,000 words by at least 80% on matched tasks. Include failed and abandoned tasks.
 - [x] <a name="task-145"></a>**[145 · Verified](../../cadence-verification.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
 - [x] <a name="task-146"></a>**[146 · Verified](../../cadence-verification.md#item-146)** · evidence — Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
-- [ ] <a name="task-147"></a>**[147 · Not started](../../cadence-source-audit.md#item-147)** · evidence — Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
-- [ ] <a name="task-148"></a>**[148 · Partially implemented](../../cadence-source-audit.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
-- [ ] <a name="task-149"></a>**[149 · Not started](../../cadence-source-audit.md#item-149)** · evidence — Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.
+- [ ] <a name="task-147"></a>**[147 · Partially implemented](../../cadence-source-audit.md#item-147)** · evidence — Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
+- [x] <a name="task-148"></a>**[148 · Verified](../../cadence-verification.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
+- [ ] <a name="task-149"></a>**[149 · Partially implemented](../../cadence-source-audit.md#item-149)** · evidence — Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.
 
 ### Next experiments after authorization
 
@@ -722,7 +724,7 @@ The repository requires these before declaring the corresponding public release 
 
 - [x] <a name="task-150"></a>**[150 · Verified](../../cadence-verification.md#item-150)** · evidence — Freeze one clean candidate and record the source commit, version, build, architectures, OS versions and disk-image SHA-256. Bind all evidence to that candidate.
 - [x] <a name="task-151"></a>**[151 · Verified](../../cadence-verification.md#item-151)** · evidence — Pass `scripts/test_adaptive_scribe_contracts.sh`, full unsigned `xcodebuild test`, signed fixture UI checks, Debug launch verification and meeting system-audio smoke checks in the appropriate environment.
-- [ ] <a name="task-152"></a>**[152 · Not started](../../cadence-source-audit.md#item-152)** · evidence — Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
+- [ ] <a name="task-152"></a>**[152 · Partially implemented](../../cadence-source-audit.md#item-152)** · evidence — Complete signed app checks on minimum macOS 14 and current stable macOS for every packaged architecture. Verify the actual running binary and permissions.
 - [ ] <a name="task-153"></a>**[153 · Not started](../../cadence-source-audit.md#item-153)** · evidence — Validate approved live OpenAI Direct and OpenRouter routes using synthetic material. Record recipient/model policy dates and verify the selected data-retention route.
 - [ ] <a name="task-154"></a>**[154 · Not started](../../cadence-source-audit.md#item-154)** · evidence — If DeepSeek remains packaged, run 24 prompts three times. Across all 72 drafts require critical facts and boundaries preserved, zero unsafe or unusable drafts, at least 80% ready unchanged and at least 95% ready with at most a light edit, overall and per environment.
 - [ ] <a name="task-155"></a>**[155 · Partially implemented](../../cadence-source-audit.md#item-155)** · evidence — For DeepSeek, obtain at least 99 valid completions in 100 sequential production-shaped requests, median at most 4 seconds and p95 at most 10 seconds. Reject late results after 30 seconds. Verify the 8-second wait indication and ten setup checks finishing or failing safely within 15 seconds.

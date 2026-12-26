@@ -947,3 +947,13 @@ The [opt-in probe](../tools/PrivacyBoundaryProbe/README.md#optional-local-crash-
 **035, 038, 042, 043, 088, 148, 160, 163.** The integrated review found a live transcript that stalled after ten seconds, stale write and provider paths, a hidden spinner and two older diagnostic arguments in Release. Both the archive and export at `1847a498` failed the expanded identity check.
 
 The [source and ownership review](cadence-integrated-review.md) covers all 294 changed paths through `bbbb498c`. The [signed and native results](evidence/integrated-bbbb498c.json) show 1,765 native passes, two opt-ins exercised separately, and three affected interface checks. The [private replacement](cadence-candidate-review.md#withheld-replacement-at-bbbb498c) has no Apple ticket. Its unsigned service claims and release gates remain open. The outstanding recording measurement is tracked separately.
+
+## Review 146
+
+**043, 088, 113, 121, 148, 152.** A synthetic meeting showed an off-center recording badge over the desktop. A cold start could block usable dictation behind Core ML specialization. Even with the first spinner fix the hidden state still rendered a second spinner. A separate saved-audio decoder could wait behind the same compiler for several minutes.
+
+The [local repair record](cadence-local-followup.md) follows the changes through `85b7e975`, the signed ten-minute rerun, both recovered files, the isolated HUD comparison and installation of build 671. Synthetic meetings now fail if a window becomes visible. Real recording indicators remain enabled. This closes the measured recording and idle work without treating a synthetic input as a physical device transition.
+
+## Review 147
+
+**096, 098, 100, 147, 149.** An available generator can be credited incorrectly when a prepared draft bypasses the model. The [paired comparison](cadence-local-followup.md#writing-and-speech-evidence) excluded twelve such drafts, preserved both complete response sets and checked every request against the compiler and original index. It did not authorize another provider or change the default. A separate 36-clip reserve was frozen before further work. Independent human grading and product-wide comparisons remain open.

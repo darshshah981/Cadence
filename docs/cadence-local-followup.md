@@ -1,0 +1,85 @@
+# Cadence local follow-up
+
+The [169-item ledger](cadence-169-ledger.md) owns the counts. This pass starts with the 41 rows open at `0aa722f3`. A separate user report concerns the position of the recording badge. Its repair does not add an item to the denominator. Measurements below are for this M1 Pro on macOS 26.6.2. Each section identifies the product and evidence it covers.
+
+## Recording badge and hidden animation
+
+The signed Debug process at `bbbb498c` showed a 209 × 44 point floating bar and a 356 × 220 point notch window during the synthetic meeting. The original harness suppressed the main window only. The input was a fixed PCM file. No room audio was captured. The installed Release process did not own those overlays.
+
+| Before | After |
+| --- | --- |
+| ![The badge meets the lower right edge](evidence/recording-bar-bbbb498c.png) | ![Centered recording indicator and text](evidence/recording-bar-54a16048.png) |
+
+Both images come from an isolated hosting view with the original bottom-right position, without any surrounding desktop pixels. At `54a16048` the symbol and label use the full panel frame. During expansion the symbol can appear by itself until the complete label fits. The stop symbol uses the same center. The native regression rendered all five positions with ending, microphone check, microphone, system audio and combined audio. It measured both symbol and text positions, then required a transparent center after dismissal. All 237 cases in the 13 selected dictation, bar and notch suites passed with no skips. The first test compile used a mutating call inside a Swift Testing assertion and was corrected before the run.
+
+A five-second process sample during recovery on `bbbb498c` still showed `TimelineView` and `HUDSpinnerView.body`. The hidden state carries an old transcribing presentation. Ordering its NSPanel out left a live spinner in the view tree. The bar now removes the entire presentation when its state is hidden, preserving the separate visible resting logo.
+
+A separate process linked each Debug library and used the production view, recording overlay and view model in a nonactivating, transparent panel outside the desktop. Each cycle applied microphone recording, restored hidden state, ordered the panel out and settled for two seconds. The next 15 seconds used 3.864% and 4.136% of one core in the old bar, and 0.007% and 0.006% in the corrected bar. These are two windows per binary. An intermediate probe linked the earlier library while the native build was in progress and failed its panel-state precondition. It is excluded. The corrected measurement used a private copy of the completed library with SHA-256 `9c26c727780aa858ca20257bd974a72cb5209f9e116da2befe946cdd319f190b`.
+
+## First-use dictation
+
+The earlier fallback started its second local model load after the Neural Engine compiler had begun. A sample of the blocked process showed both paths waiting in the same specialization work. At `8e3b8082`, Apple silicon dictation starts the selected English model on CPU or Large V3 on CPU and GPU, then prepares the ordinary accelerated route in the background. A model switch invalidates in-flight work. A recording holds its recognizer until the session and decoder are idle. No other language, tokenizer, provider or download is substituted. Compose and meeting routes are separate.
+
+The [first-use probe](../tools/DictationPauseProbe/README.md#first-recording-after-model-specialization-changes) used 65,728 samples of generated speech with SHA-256 `c4085d8396bd8d1dc77d02aea221f0eddb458513fdcc85bb8570fb5f307f4244` in fresh app homes with outbound IP denied. Timings run from buffered release to returned text, in milliseconds. Operating system caches and concurrent machine load were uncontrolled.
+
+| Model | First, 0aa722f3 | First, initial change | Second, old | Second, initial change |
+| --- | ---: | ---: | ---: | ---: |
+| Base English | 40,254 | 1,435 | 135 | 228 |
+| Large V3 | 252,183 | 23,744 | 1,203 | 2,432 |
+
+All eight results matched the thirteen words. Both versions rejected cancelled audio. The early path traded some subsequent decode speed for earlier availability. In a separate Base English run the five releases took 1,460, 232, 220, 230 and 174 ms. The fourth recording remained open across compilation, observed a deferred replacement, finished exactly and released it before the fifth recording. These are individual observations. They do not establish a p95, editor latency or a universal speedup.
+
+The corresponding Large V3 run recovered all words in 23,191, 2,433, 2,489, 2,755 and 1,236 ms. The fourth result excludes the deliberate hold across compilation. Both probes confirmed deferred adoption, an exact subsequent decode and rejection after cancellation. Large V3 still has a substantial cold cost.
+
+## Meeting load and recovery
+
+The [signed capture protocol](../tools/MeetingLoad/README.md) independently parses the persisted note and CAF bytes. It emits counts, resource counters and digests. The source is synthetic speech with silence, with real timers and file writes. It rejects a different input digest. A private home and IP denial keep it separate from the installed app. The three competing requests in each capture exercise the in-app microphone check, dictation and Compose lease rules. This does not physically unplug or switch a microphone.
+
+### Findings and repair
+
+- The previous signed study at `66401271` used 11.12% and 10.72% of one core after the two recordings. A later attempt was interrupted by signal 15 before completing. It yielded no paired result.
+- The [complete rerun at bbbb498c](evidence/meeting-load-bbbb498c.json) showed the live draft reaching 595 seconds, with 119 nonempty segments at stop. The ten-minute and recovery recordings retained 9,600,000 and 128,000 exact samples. Both produced final transcripts. All six audio-owner conflicts were rejected. The 3,281 process samples and 277 network observations included zero visible IP bytes. Initial idle used 0.01% of a core. The last 30 seconds after each recording still used 7.61% and 8.61%. The hidden bar finding above explains this residual work. The recovery recording took 33.21 seconds to finalize. A separate sample located the wait in Core ML specialization.
+- At `54a16048`, the dedicated Debug host removed the menu, floating indicators, desktop observers and ordinary application startup from this one digest-checked fixture. It rejects a visible application window during capture. A short pilot under concurrent Large V3 specialization hit the driver's 180-second limit before recovery. Its saved 128,000-frame recording survived. The sampled process was waiting inside Core ML. An independent window inventory during capture showed no window from the pilot.
+- At `85b7e975`, the live Base English recognizer starts on CPU and offers background acceleration only for a sustained take. After a clean drain the retired service can transfer its recognizer once. The final session independently reads the CAF, never the live transcript. A cancelled, failed or timed-out drain cannot supply the recognizer. Direct recovery starts from local files without requiring the Neural Engine. The native run recorded 140 passes in four suites including the new ownership and saved-audio cases. Nine individual selectors for a separate suite did not match, so that whole suite was run. All 162 tests passed, including the nine requested checks.
+- In the [corrected eight-second pilot](evidence/meeting-pilot-85b7e975.json) both takes supplied a live segment. Stop to verified recovery took 0.423 and 0.422 seconds. Their saved samples matched exactly, with no visible runner windows. An independent retry used a copy of the interrupted pilot, confirmed the interrupted state and same recording ID, then produced a 14-word final transcript in 1.849 seconds including save and reload. The first ad hoc comparison used subsecond object equality against the store's whole-second dates. Repeating on a fresh copy compared all segment fields using the store's ISO date precision and required unchanged audio SHA-256. The original interrupted files were left untouched.
+
+### Sustained recording after the repair
+
+The [completed signed report](evidence/meeting-load-85b7e975.json) uses the same library digest as the successful short pilot. The process persisted 119 nonempty live segments with the right recording ID through second 595 before stop. The independently parsed files contained all 9,600,000 and 128,000 original Float32 samples, one saved final transcript each and no dropped blocks. The three other audio owners received a busy response during each take. The recovery take began after one minute of rest. There were no visible fixture windows. These are real-time synthetic inputs. Physical route changes and microphone hardware are separate.
+
+| Phase on the signed Debug host | Seconds | CPU seconds | One core | Energy counter, J | Disk read / written, MiB |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| First minute including warm-up | 60.02 | 8.40 | 13.99% | 16.791 | 257.27 / 341.28 |
+| Remaining nine minutes | 539.95 | 33.82 | 6.26% | 49.419 | 52.15 / 42.52 |
+| Stop to verified recovery | 5.80 | 5.77 | 99.46% | 9.427 | 27.71 / 2.07 |
+| Complete ten-minute task | 605.89 | 48.00 | 7.92% | 75.661 | 340.27 / 385.88 |
+| Complete eight-second task | 8.47 | 2.67 | 31.48% | 5.857 | 142.66 / 191.64 |
+| Entire process including launch and idle | 801.93 | 50.99 | 6.36% | 82.251 | 522.00 / 577.52 |
+
+Whole tasks include starting the recorder. Do not add overlapping rows. The short take finalized in 0.423 seconds. Across 3,136 process measurements the kernel peak was 293.34 MiB. The sampled maxima during the two tasks were 288.81 and 247.06 MiB. The two audio files occupied 38,404,096 and 516,096 bytes. Total durable note and recording storage was 38,982,603 bytes, with 200,143,698 additional cache bytes in the private home. Outbound IP was denied. All 265 process observations reported zero visible incoming and outgoing IP bytes. The local provider charge per successful recording was $0. Energy and file counters describe the measured process. They do not price electricity or include the whole machine. Other work overlapped the session, including model specialization, local model comparisons and builds.
+
+The last 30 seconds of each one-minute idle period averaged 0.0112%, 0.0030% and 0.0022% of one core before capture, after the long take and after the short take. No disk writes appeared in those tails. The dedicated recording fixture omits the HUD. The separate visible-to-hidden bar experiment above establishes that the repaired view also quiesces with the production UI present.
+
+## Installed build
+
+The local Developer ID Release at `85b7e975` is version 1.0, build 671. Both arm64 and x86_64 slices were present. Deep strict signature validation, release identity and the previous designated requirement matched. Before the one restart, the prior process was in the background with no recording panel, open recording or audio assertion. Build 668 was copied to the private install backup. After replacement the running executable and the installed file resolved to the same inode under `/Applications/Cadence.app`. The installed app's own log measured 1.121 seconds to Base English readiness, with the selected model unchanged. The previous observed startup took 31.609 seconds. Both are individual starts on this Mac. This local update was neither newly notarized nor distributed. An older ticket applies only to the artifact submitted to Apple.
+
+A separate Large V3 run on the follow-up binary overlapped the ten-minute capture and other local work. Release to text measured 27,966, 2,475, 2,580, 2,625 and 1,237 ms. As before, time holding the fourth recording across compilation is excluded from release latency. All five returned the exact words, the swap waited and cancellation was honored. No installed preference was changed.
+
+## Writing and speech evidence
+
+The [Apple index](evidence/compose-apple-54a16048.json) records 29 attempts from the known development set. Twelve use prepared text. For the other 17, the [paired report](evidence/compose-paired-54a16048.json) binds the same exact message bytes to the local Apple system model and the cached four-bit MLX Community Llama 3.2 3B Instruct at revision `7f0dc925e0d0afb0322d96f9255cfddf2ba5636e`. The app's Swift review code recompiled each request. Substituting the final prompt digest, ID or mode in separate replays stopped the study before writing results. An unmodified replay reproduced the decisions. Repeating Apple on the later `85b7e975` library reproduced all 29 request hashes, raw replies and outcomes.
+
+| Application review returned text | Apple | Experimental Llama |
+| --- | ---: | ---: |
+| Ordinary generator calls | 4 of 4 | 2 of 4 |
+| Forced alternatives to prepared text | 5 of 11 | 7 of 11 |
+| Deliberate correction retry | 1 of 1 | 1 of 1 |
+| Missing-source negative control | 0 of 1 | 0 of 1 |
+| All model calls | 10 of 17 | 10 of 17 |
+
+Six decisions differed. Both Llama primary edit requests failed internal review. All 17 MLX generations reached a stop, with no provider fallback. Medians of 1,145 ms for Apple and 1,232 ms for Llama have different endpoints. Apple includes review and MLX ends at generation. MLX loaded in 2,783 ms. No speed ratio, blind quality estimate, competing dictation app result or production model change follows. The similarly named installed Muse application has no identified approved local inference route. No API account, model download or workspace was used.
+
+The [study instructions](../tools/ComposeWritingProbe/README.md) describe how to reproduce this comparison. Two independently shuffled local packets each contain 65 cards for all 46 attempts, keeping the same original and returned text on one card when identical. They also include the unavailable drafts. Archive and packet digests were checked, and the collector rejected blank answers and swapped tickets. A temporary format-only round trip was discarded. No person has scored these packets. The private review key and originals stay outside Git.
+
+The [speech reserve receipt](evidence/speech-reserve-85b7e975.json) covers 36 new synthetic WAVs with 4,244,970 mono 16 kHz frames. Four examples each cover names, code, long pauses, regional voices, language switches, noise, spoken revisions, structured email and meeting follow-ups. A separate read validated the hashes, structure, coverage and unique inputs. No sound was played. The realized inputs and references have not been opened for tuning or passed to the models. The generator and its templates are known, and the reserve has no independent custodian or human grades. Keep it separate from the exposed writing examples.

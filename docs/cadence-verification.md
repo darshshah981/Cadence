@@ -891,3 +891,14 @@ The [test record](evidence/integrated-bbbb498c.json) includes 40 named regressio
 
 <a name="item-163"></a>
 **163. Immutable evidence manifest.** From a clean detached worktree at `bbbb498c5617fdba0184bf8b8c9bab1448a416cc`, `scripts/collect_adaptive_scribe_evidence.sh` validated the notarized disk image, mounted app, Gatekeeper status and privacy canary scan, then wrote the read-only manifest at `Build/AdaptiveScribeEvidence/bbbb498c-notarized/manifest.json` (`SHA-256: 3efef5522347a3fdcec55ec02b426aa8a57dd5412f8a89eb584d4e65ec5c5c7a`). An independent rerun with `--verify` confirmed unchanged manifest, source, image, app and evidence. All live-provider, real-app, accessibility, privacy and dogfood release gates remain `NOT_RUN`.
+
+## Local installation and sustained capture
+
+<a name="item-043"></a>
+**043 · Passed for the scoped integration repair.** The earlier candidate's remaining post-capture measurement exposed a second animation and a cold-compiler wait. The [repair sequence](cadence-local-followup.md) includes separate before and after bar samples, selected native regressions, the interrupted-file recovery, the complete signed recording and the local Release identity at `85b7e975`. The earlier failures remain documented. This closes the review action. It grants no external release or human acceptance.
+
+<a name="item-088"></a>
+**088 · Passed for sustained local use.** The [signed ten-minute study](cadence-local-followup.md#sustained-recording-after-the-repair) measured first-minute warm-up, the remaining nine minutes, finalization and an eight-second recovery take. Both files matched all samples, both produced final text and all six ownership conflicts were rejected. Physical microphone route changes remain under 087 and 113.
+
+<a name="item-148"></a>
+**148 · Passed for the measured tasks.** The [per-recording accounting](cadence-local-followup.md#sustained-recording-after-the-repair) includes process CPU, peak memory, energy, disk counters, durable storage, observed IP and local provider cost for both successful takes. The [isolated HUD comparison](cadence-local-followup.md#recording-badge-and-hidden-animation) diagnosed the continuing activity on the hidden bar. After capture the completed study measured 0.0030% then 0.0022% of one core in the final 30 seconds of each recovery interval.
