@@ -1,0 +1,846 @@
+{
+  "baseRevision": "a2485535c851d5e5a9eb01fd5e82f8e33f9b0bf4",
+  "changedFile": "Cadence/UI/HUDView.swift",
+  "changedFileSHA256": "ccfab4df7781aea58bb700b105d2f430f25a75301f1522f40c94e727ca239cc8",
+  "displayReport": {
+    "abstentions": 0,
+    "analysisSHA256": "0902de7dc5e7b4f860e82e7b0cc4df18d9a2de9456613679b6e3dc3bd4c25d63",
+    "backingScale": 2,
+    "builtIn": true,
+    "dataSHA256": "d0af40cf822e408e71f34deb0fc7a72e6c5a90da73af0d0dbf0da1ff58bb9d48",
+    "deliveryAttempts": 0,
+    "initial": [
+      {
+        "acknowledgementMs": 17.62304175645113,
+        "drawToDisplayMs": 9.769583586603403,
+        "interveningRefreshes": 2,
+        "levelToDisplayMs": 14.32045828551054,
+        "levelToDisplayPeriods": 1.7184550006630086,
+        "levelToDrawMs": 4.550874698907137,
+        "levelToStateMs": 1.5471666119992733,
+        "maxRefreshGapMs": 8.333333767950535,
+        "periodMs": 8.333333302289248,
+        "stateToDrawMs": 3.0037080869078636,
+        "trial": 0
+      },
+      {
+        "acknowledgementMs": 39.773833472281694,
+        "drawToDisplayMs": 7.141291629523039,
+        "interveningRefreshes": 1,
+        "levelToDisplayMs": 9.093000087887049,
+        "levelToDisplayPeriods": 1.0911600146113336,
+        "levelToDrawMs": 1.9517084583640099,
+        "levelToStateMs": 0.6979582831263542,
+        "maxRefreshGapMs": 8.333333767950535,
+        "periodMs": 8.333333302289248,
+        "stateToDrawMs": 1.2537501752376556,
+        "trial": 1
+      },
+      {
+        "acknowledgementMs": 32.04833343625069,
+        "drawToDisplayMs": 10.786833241581917,
+        "interveningRefreshes": 2,
+        "levelToDisplayMs": 12.966624926775694,
+        "levelToDisplayPeriods": 1.5559949970096163,
+        "levelToDrawMs": 2.179791685193777,
+        "levelToStateMs": 0.5121664144098759,
+        "maxRefreshGapMs": 8.333333767950535,
+        "periodMs": 8.333333302289248,
+        "stateToDrawMs": 1.6676252707839012,
+        "trial": 2
+      }
+    ],
+    "inputs": {
+      "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+      "Cadence Debug.debug.dylib": "9bc62799d2038fde95a3e0569a5efd3da9413d91888421e7f9c250b3e6014395",
+      "DictationFixtureServices.swift": "de2e47d37b1f668e1e71512e3f0492d1c152459f955a0107e6f83c75338a0ed3",
+      "Display.swift": "7b1c8357390e3908436a37bead045bb9ffd8bc96458bde7c8f260128600cc86f",
+      "architecture": "arm64",
+      "macOS": "26.6.2"
+    },
+    "lateOrMissingAcknowledgements": 8,
+    "lateOrMissingWaveforms": 14,
+    "maxHz": 120,
+    "recognizerBacklog": true,
+    "warm": {
+      "acknowledgementMs": {
+        "maximum": 52.4,
+        "median": 35.554,
+        "median95": [
+          32.212,
+          41.333
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 51.155,
+        "p95_95": [
+          48.973,
+          52.161
+        ]
+      },
+      "drawToDisplayMs": {
+        "maximum": 20.348,
+        "median": 10.808,
+        "median95": [
+          10.246,
+          11.074
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 16.2,
+        "p95_95": [
+          14.665,
+          17.845
+        ]
+      },
+      "interveningRefreshes": {
+        "maximum": 3,
+        "median": 2.0,
+        "median95": [
+          1.0,
+          2.0
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 2,
+        "p95_95": [
+          2,
+          3
+        ]
+      },
+      "levelToDisplayMs": {
+        "maximum": 23.387,
+        "median": 13.06,
+        "median95": [
+          12.499,
+          13.341
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 18.268,
+        "p95_95": [
+          17.176,
+          21.458
+        ]
+      },
+      "levelToDisplayPeriods": {
+        "maximum": 2.806,
+        "median": 1.567,
+        "median95": [
+          1.5,
+          1.601
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 2.192,
+        "p95_95": [
+          2.061,
+          2.575
+        ]
+      },
+      "levelToDrawMs": {
+        "maximum": 3.993,
+        "median": 2.302,
+        "median95": [
+          2.2,
+          2.433
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 3.312,
+        "p95_95": [
+          2.891,
+          3.757
+        ]
+      },
+      "levelToStateMs": {
+        "maximum": 1.18,
+        "median": 0.605,
+        "median95": [
+          0.553,
+          0.636
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 0.859,
+        "p95_95": [
+          0.836,
+          0.903
+        ]
+      },
+      "maxRefreshGapMs": {
+        "maximum": 20.833,
+        "median": 8.333,
+        "median95": [
+          8.333,
+          8.333
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 20.832,
+        "p95_95": [
+          20.832,
+          20.833
+        ]
+      },
+      "periodMs": {
+        "maximum": 8.333,
+        "median": 8.333,
+        "median95": [
+          8.333,
+          8.333
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 8.333,
+        "p95_95": [
+          8.333,
+          8.333
+        ]
+      },
+      "stateToDrawMs": {
+        "maximum": 3.152,
+        "median": 1.675,
+        "median95": [
+          1.606,
+          1.8
+        ],
+        "misses": 0,
+        "observed": 100,
+        "p95": 2.461,
+        "p95_95": [
+          2.226,
+          2.919
+        ]
+      }
+    },
+    "warmPairs": 100
+  },
+  "drawableDiagnostics": {
+    "late": 1,
+    "missing": 1,
+    "observations": [
+      {
+        "presentation": 2622625.921661459,
+        "submission": 2622625.913015584,
+        "trial": 0,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622627.685459542,
+        "submission": 2622627.681225334,
+        "trial": 1,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622629.4582040007,
+        "submission": 2622629.4485846255,
+        "trial": 2,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622631.247055292,
+        "submission": 2622631.238077709,
+        "trial": 3,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622632.958748209,
+        "submission": 2622632.9529438755,
+        "trial": 4,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622634.738962459,
+        "submission": 2622634.730962709,
+        "trial": 5,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622636.471899584,
+        "submission": 2622636.4624110423,
+        "trial": 6,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622638.241403334,
+        "submission": 2622638.233033084,
+        "trial": 7,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622640.0042667924,
+        "submission": 2622639.9937872505,
+        "trial": 8,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622641.7499705004,
+        "submission": 2622641.740328584,
+        "trial": 9,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622643.5263258754,
+        "submission": 2622643.514673667,
+        "trial": 10,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622645.2972263754,
+        "submission": 2622645.292145209,
+        "trial": 11,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622647.066486709,
+        "submission": 2622647.0604750006,
+        "trial": 12,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622648.8454940007,
+        "submission": 2622648.8349021254,
+        "trial": 13,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622650.6295209173,
+        "submission": 2622650.620928667,
+        "trial": 14,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622652.424833542,
+        "submission": 2622652.4144635005,
+        "trial": 15,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622654.1768350005,
+        "submission": 2622654.168423334,
+        "trial": 16,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622655.952450084,
+        "submission": 2622655.943561042,
+        "trial": 17,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622657.7189472923,
+        "submission": 2622657.708740459,
+        "trial": 18,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622659.5112077924,
+        "submission": 2622659.5021707923,
+        "trial": 19,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622661.276310042,
+        "submission": 2622661.2730672923,
+        "trial": 20,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622663.0056650005,
+        "submission": 2622662.9945890005,
+        "trial": 21,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622664.7851653756,
+        "submission": 2622664.7763770423,
+        "trial": 22,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622666.5846978338,
+        "submission": 2622666.5761174173,
+        "trial": 23,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622668.344999834,
+        "submission": 2622668.3359617507,
+        "trial": 24,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622670.0919410423,
+        "submission": 2622670.082444542,
+        "trial": 25,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622671.909006167,
+        "submission": 2622671.8772303755,
+        "trial": 26,
+        "withinTwoLocalPeriods": false
+      },
+      {
+        "presentation": 2622673.6174041256,
+        "submission": 2622673.611282209,
+        "trial": 27,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622675.342013542,
+        "submission": 2622675.3363741674,
+        "trial": 28,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622677.1258175005,
+        "submission": 2622677.1183254174,
+        "trial": 29,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622678.913139584,
+        "submission": 2622678.904266834,
+        "trial": 30,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622680.683867167,
+        "submission": 2622680.6747221258,
+        "trial": 31,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622682.464759792,
+        "submission": 2622682.454677334,
+        "trial": 32,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622684.2420936674,
+        "submission": 2622684.234005084,
+        "trial": 33,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622685.992727709,
+        "submission": 2622685.9875625423,
+        "trial": 34,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622687.7366852923,
+        "submission": 2622687.727825084,
+        "trial": 35,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622689.4994976674,
+        "submission": 2622689.493714292,
+        "trial": 36,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622691.2771745007,
+        "submission": 2622691.2715326673,
+        "trial": 37,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622693.0081595005,
+        "submission": 2622692.9981317087,
+        "trial": 38,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622694.757569959,
+        "submission": 2622694.7484222506,
+        "trial": 39,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622696.5265270006,
+        "submission": 2622696.516406042,
+        "trial": 40,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622698.2859533755,
+        "submission": 2622698.276749417,
+        "trial": 41,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622700.075161834,
+        "submission": 2622700.068265667,
+        "trial": 42,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622701.8051880007,
+        "submission": 2622701.7955788756,
+        "trial": 43,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622703.539376167,
+        "submission": 2622703.530408459,
+        "trial": 44,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622705.287977334,
+        "submission": 2622705.2767371256,
+        "trial": 45,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622707.003522667,
+        "submission": 2622706.994938792,
+        "trial": 46,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622708.742098459,
+        "submission": 2622708.7357762507,
+        "trial": 47,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622710.4897982087,
+        "submission": 2622710.4839264587,
+        "trial": 48,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622712.2526871674,
+        "submission": 2622712.250104876,
+        "trial": 49,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622714.003410334,
+        "submission": 2622713.9990291256,
+        "trial": 50,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622715.7775357505,
+        "submission": 2622715.7692936254,
+        "trial": 51,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622717.5305204173,
+        "submission": 2622717.522087667,
+        "trial": 52,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622719.2932206257,
+        "submission": 2622719.283390417,
+        "trial": 53,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622721.0642364174,
+        "submission": 2622721.055635834,
+        "trial": 54,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622722.836342209,
+        "submission": 2622722.8268180005,
+        "trial": 55,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622724.6254353337,
+        "submission": 2622724.613303084,
+        "trial": 56,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622726.3994102087,
+        "submission": 2622726.390393459,
+        "trial": 57,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622728.112697584,
+        "submission": 2622728.1072867922,
+        "trial": 58,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622729.886187959,
+        "submission": 2622729.877024292,
+        "trial": 59,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622731.667710459,
+        "submission": 2622731.659979334,
+        "trial": 60,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622733.447676584,
+        "submission": 2622733.4369340423,
+        "trial": 61,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622735.2101973756,
+        "submission": 2622735.197596709,
+        "trial": 62,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622736.9795000837,
+        "submission": 2622736.9706645007,
+        "trial": 63,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622738.7354248757,
+        "submission": 2622738.730482626,
+        "trial": 64,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622740.5185114173,
+        "submission": 2622740.508374334,
+        "trial": 65,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622742.256598626,
+        "submission": 2622742.2489362922,
+        "trial": 66,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622744.0111602508,
+        "submission": 2622743.998402417,
+        "trial": 67,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622745.734434959,
+        "submission": 2622745.7315238756,
+        "trial": 68,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622747.512300167,
+        "submission": 2622747.5063954587,
+        "trial": 69,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622749.2786674174,
+        "submission": 2622749.273346876,
+        "trial": 70,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622751.0578066674,
+        "submission": 2622751.0477169175,
+        "trial": 71,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622752.841259584,
+        "submission": 2622752.829536209,
+        "trial": 72,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622754.6097972924,
+        "submission": 2622754.6075047506,
+        "trial": 73,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622756.3432602505,
+        "submission": 2622756.337126959,
+        "trial": 74,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622758.114912542,
+        "submission": 2622758.105567709,
+        "trial": 75,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622759.894735709,
+        "submission": 2622759.889470042,
+        "trial": 76,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622761.6792772505,
+        "submission": 2622761.669309584,
+        "trial": 77,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622763.3893248755,
+        "submission": 2622763.3795782924,
+        "trial": 78,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622765.173698751,
+        "submission": 2622765.1598945004,
+        "trial": 79,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622766.9644018337,
+        "submission": 2622766.9548567925,
+        "trial": 80,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622768.6916892924,
+        "submission": 2622768.686665667,
+        "trial": 81,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622770.471484876,
+        "submission": 2622770.460722001,
+        "trial": 82,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622772.2076161257,
+        "submission": 2622772.1974413753,
+        "trial": 83,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622773.976671959,
+        "submission": 2622773.9671247504,
+        "trial": 84,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622775.7411731672,
+        "submission": 2622775.7305112923,
+        "trial": 85,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": null,
+        "submission": 2622777.477834042,
+        "trial": 86,
+        "withinTwoLocalPeriods": false
+      },
+      {
+        "presentation": 2622779.253529542,
+        "submission": 2622779.244072209,
+        "trial": 87,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622780.9986985005,
+        "submission": 2622780.991272084,
+        "trial": 88,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622782.7624689587,
+        "submission": 2622782.7531786673,
+        "trial": 89,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622784.5322707505,
+        "submission": 2622784.5210187505,
+        "trial": 90,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622786.2945887507,
+        "submission": 2622786.2859388757,
+        "trial": 91,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622788.084555334,
+        "submission": 2622788.0747647923,
+        "trial": 92,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622789.842768167,
+        "submission": 2622789.838160459,
+        "trial": 93,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622791.612764834,
+        "submission": 2622791.6051850007,
+        "trial": 94,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622793.3425056674,
+        "submission": 2622793.3369830004,
+        "trial": 95,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622795.120578584,
+        "submission": 2622795.1139311674,
+        "trial": 96,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622796.890014667,
+        "submission": 2622796.880490834,
+        "trial": 97,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622798.6578180008,
+        "submission": 2622798.651636417,
+        "trial": 98,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622800.3946250007,
+        "submission": 2622800.3852030006,
+        "trial": 99,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622802.1843395005,
+        "submission": 2622802.177004292,
+        "trial": 100,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622803.941586417,
+        "submission": 2622803.9318711255,
+        "trial": 101,
+        "withinTwoLocalPeriods": true
+      },
+      {
+        "presentation": 2622805.715427084,
+        "submission": 2622805.708003417,
+        "trial": 102,
+        "withinTwoLocalPeriods": true
+      }
+    ],
+    "withinTwoLocalPeriods": 98
+  },
+  "method": "Unsynchronized CAMetalLayer with two drawables for the small meter. Hold further updates until presentation of the first attack or a 35 ms timeout. The unmodified display scorer determines acceptance. The extra Metal timestamps are diagnostic only. Zero presentedTime is recorded as null. Time values use the monotonic seconds of the panel observations. The initial three observations do not enter any warm summary.",
+  "status": "Rejected prototype in a separate checkout. Not in the installed Release."
+}
