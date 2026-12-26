@@ -1,3 +1,4 @@
+import ApplicationServices
 import CoreGraphics
 import Foundation
 import Testing
@@ -10,6 +11,31 @@ private final class RecordingTextEventPoster: UnicodeTextEventPosting {
 }
 
 struct TextInsertionCapabilityTests {
+    @Test @MainActor
+    func bulkMetadataPreservesPositionsAndRejectsTransportErrors() throws {
+        typealias Capability = SystemDictationTargetCapabilityService
+        func encoded(_ error: AXError) throws -> AXValue {
+            var value = error
+            return try #require(AXValueCreate(.axError, &value))
+        }
+        let secure = "AXSecureTextField" as CFString
+        for absent in [AXError.attributeUnsupported, .noValue, .notImplemented] {
+            let answer = try Capability.unpackMetadata([secure, kCFNull!, try encoded(absent)] as CFArray,
+                                                       expectedCount: 3)
+            #expect(answer[0] as? String == "AXSecureTextField")
+            #expect(answer[1] == nil && answer[2] == nil)
+        }
+        for failure in [AXError.cannotComplete, .invalidUIElement, .apiDisabled, .failure, .success] {
+            let values = [secure, try encoded(failure)] as CFArray
+            #expect(throws: (any Error).self) { try Capability.unpackMetadata(values, expectedCount: 2) }
+        }
+        var selection = CFRange(location: 0, length: 1)
+        let wrong = try #require(AXValueCreate(.cfRange, &selection))
+        #expect(throws: (any Error).self) { try Capability.unpackMetadata([wrong] as CFArray, expectedCount: 1) }
+        #expect(throws: (any Error).self) { try Capability.unpackMetadata([secure] as CFArray, expectedCount: 2) }
+        #expect(throws: (any Error).self) { try Capability.unpackMetadata(nil, expectedCount: 2) }
+    }
+
     @Test
     func processBoundTextRequiresAQualifiedEditorAndExactLaunch() {
         let bundle = "com.apple.TextEdit"

@@ -324,13 +324,47 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
         }
     }
 
+    // AX reports a per-position error or CFNull for an unsupported optional
+    // attribute. A transport failure must never look like an absent secure role.
+    static func unpackMetadata(_ raw: CFArray?, expectedCount: Int) throws -> [CFTypeRef?] {
+        guard let raw, expectedCount > 0, CFArrayGetCount(raw) == expectedCount else {
+            throw InspectionError.unavailable
+        }
+        return try (raw as NSArray).map { item -> CFTypeRef? in
+            let value = item as CFTypeRef
+            if CFGetTypeID(value) == CFNullGetTypeID() { return nil }
+            guard CFGetTypeID(value) == AXValueGetTypeID() else { return value }
+            let encoded = unsafeDowncast(value, to: AXValue.self)
+            var error = AXError.failure
+            guard AXValueGetType(encoded) == .axError, AXValueGetValue(encoded, .axError, &error)
+            else { throw InspectionError.unavailable }
+            switch error {
+            case .attributeUnsupported, .noValue, .notImplemented: return nil
+            default: throw InspectionError.unavailable
+            }
+        }
+    }
+
+    private func metadata(_ names: [CFString], on element: AXUIElement) throws -> [CFTypeRef?] {
+        var values: CFArray?
+        switch AXUIElementCopyMultipleAttributeValues(element, names as CFArray, [], &values) {
+        case .success:
+            return try Self.unpackMetadata(values, expectedCount: names.count)
+        case .notImplemented, .attributeUnsupported:
+            // Preserve the single-attribute path in editors without bulk reads.
+            return try names.map { try metadata($0, on: element) }
+        default:
+            throw InspectionError.unavailable
+        }
+    }
+
     private func verifiedField(for capture: ApplicationTargetCapture) throws -> FieldMetadata? {
         guard AXIsProcessTrusted() else { throw InspectionError.unavailable }
         let pid = capture.process.processIdentifier
         let app = AXUIElementCreateApplication(pid)
         guard AXUIElementSetMessagingTimeout(app, Self.fieldReadTimeout) == .success else { throw InspectionError.unavailable }
-        func element(_ name: CFString, on parent: AXUIElement) throws -> AXUIElement? {
-            guard let raw = try metadata(name, on: parent) else { return nil }
+        func element(_ raw: CFTypeRef?) throws -> AXUIElement? {
+            guard let raw else { return nil }
             guard CFGetTypeID(raw) == AXUIElementGetTypeID() else { throw InspectionError.unavailable }
             let item = unsafeDowncast(raw, to: AXUIElement.self)
             var owner: pid_t = 0
@@ -338,19 +372,24 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
                   AXUIElementSetMessagingTimeout(item, Self.fieldReadTimeout) == .success else { throw InspectionError.unavailable }
             return item
         }
-        func label(_ name: CFString, on item: AXUIElement) throws -> String? {
-            guard let raw = try metadata(name, on: item) else { return nil }
+        func label(_ raw: CFTypeRef?) throws -> String? {
+            guard let raw else { return nil }
             guard let string = raw as? String else { throw InspectionError.unavailable }
             return string
         }
-        guard let field = try element(kAXFocusedUIElementAttribute as CFString, on: app) else { return nil }
-        let role = try label(kAXRoleAttribute as CFString, on: field)
-        let subrole = try label(kAXSubroleAttribute as CFString, on: field)
+        guard let field = try element(metadata(kAXFocusedUIElementAttribute as CFString, on: app)) else { return nil }
+        // One metadata request for this element on every check. Never cache a
+        // role or read text, selection or an editor label as part of this batch.
+        let roles = [kAXRoleAttribute as CFString, kAXSubroleAttribute as CFString]
+        let values = try metadata(roles + ["AXEditableAncestor" as CFString], on: field)
+        let role = try label(values[0])
+        let subrole = try label(values[1])
         var secure = role == "AXSecureTextField" || subrole == "AXSecureTextField"
         var ancestorRole: String? = nil
-        if !secure, let ancestor = try element("AXEditableAncestor" as CFString, on: field) {
-            ancestorRole = try label(kAXRoleAttribute as CFString, on: ancestor)
-            let ancestorSubrole = try label(kAXSubroleAttribute as CFString, on: ancestor)
+        if !secure, let ancestor = try element(values[2]) {
+            let ancestorValues = try metadata(roles, on: ancestor)
+            ancestorRole = try label(ancestorValues[0])
+            let ancestorSubrole = try label(ancestorValues[1])
             secure = ancestorRole == "AXSecureTextField" || ancestorSubrole == "AXSecureTextField"
         }
         return FieldMetadata(app: app, field: field, role: role, subrole: subrole,
