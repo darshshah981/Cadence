@@ -314,6 +314,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **088, 139, 142, 148** — [300 paired trials](../../cadence-speech-comparison.md) cover a private AppKit editor. Keep the physical timing, meeting and whole-app resource requirements open.
 
+- **038, 134** — [Diagnostic retention and Clear](../../cadence-verification.md#diagnostic-retention-and-clear) now preserve new activity and reject a stale load. The wider ownership and privacy investigations remain open.
+
 ## Astra handoff
 
 Continue on the local `main` branch. Check the current commit and the [source ledger](../../cadence-product-ledger.md) before proceeding. The work after `7275897f` has not been published by this session. The 134 implementation commits run from the [research baseline](https://github.com/darshshah981/Cadence/commit/820cb704f2f6d412d85899487b98a06669316939) through [15c076eb](https://github.com/darshshah981/Cadence/commit/15c076ebc4806dbb74cdba443a7462cdaec8eb62), covering 117 changed files. The [original checklist](https://github.com/darshshah981/Cadence/commit/84e99277c5e5c8a4997851a10c6c48c2e3ca35be) and all 134 commits are included in `main`. The implementation has not been installed or released by this effort.

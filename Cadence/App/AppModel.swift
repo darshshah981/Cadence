@@ -377,6 +377,8 @@ final class AppModel: ObservableObject {
     private let installedApplicationCatalogService: InstalledApplicationCatalogService
     private let installedApplicationLifecycleSource: WorkspaceInstalledApplicationLifecycleSource
     private let scribeDiagnosticsService: ScribeDiagnosticsService
+    private var diagnosticsClearRevision = UUID()
+    private var isClearingDiagnostics = false
     private let scribePanelWindowController = ScribePanelWindowController()
     private let scribeNotchWindowController = ScribeNotchWindowController()
     private let voiceSessionArbiter: VoiceSessionArbiter
@@ -4903,17 +4905,26 @@ final class AppModel: ObservableObject {
     }
 
     func clearScribeDiagnostics() {
+        let revision = UUID()
+        diagnosticsClearRevision = revision
+        isClearingDiagnostics = true
         scribePerformanceSamples.clear()
         Task { @MainActor [weak self] in
             guard let self else { return }
-            await self.scribeDiagnosticsService.clear()
-            self.lastError = nil
+            let cleared = await self.scribeDiagnosticsService.clear()
+            guard self.diagnosticsClearRevision == revision else { return }
+            self.isClearingDiagnostics = false
+            let message = "Compose diagnostics cleared from memory. The saved file could not be removed. Try Clear again."
+            if !cleared { self.lastError = message }
+            else if self.lastError == message { self.lastError = nil }
         }
     }
 
     func exportScribeDiagnostics() {
+        guard !isClearingDiagnostics else { return }
+        let revision = diagnosticsClearRevision
         Task { @MainActor [weak self] in
-            guard let self else { return }
+            guard let self, self.diagnosticsClearRevision == revision else { return }
             let data: Data
             do {
                 data = try await ScribeDiagnosticsExportService.makeExport(
@@ -4936,11 +4947,13 @@ final class AppModel: ObservableObject {
                 return
             }
 
+            guard self.diagnosticsClearRevision == revision else { return }
             let panel = NSSavePanel()
             panel.allowedContentTypes = [.json]
             panel.nameFieldStringValue = "Cadence-Compose-Diagnostics.json"
             panel.message = "This content-free export is saved only where you choose. Cadence does not upload it."
-            guard panel.runModal() == .OK, let url = panel.url else { return }
+            guard panel.runModal() == .OK, let url = panel.url,
+                  self.diagnosticsClearRevision == revision else { return }
             do {
                 try data.write(to: url, options: .atomic)
                 self.lastError = nil
@@ -5957,8 +5970,10 @@ final class AppModel: ObservableObject {
             // the provider, failure, profile or attempt. Never enqueue a draft.
             let provider = self.scribeCoordinator.activeProviderKind.map(Self.diagnosticProviderForKind) ?? .none
             guard let event = self.scribeDiagnosticEvent(state, previous: previousState, provider: provider) else { return }
+            let revision = self.diagnosticsClearRevision
             Task { @MainActor [weak self] in
-                await self?.scribeDiagnosticsService.record(event)
+                guard let self, self.diagnosticsClearRevision == revision else { return }
+                await self.scribeDiagnosticsService.record(event)
             }
         }
         scribeCoordinator.onAudioLevel = { [weak self] level in

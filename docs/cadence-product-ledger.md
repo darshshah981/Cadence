@@ -881,3 +881,9 @@ The [signed and native results](cadence-verification.md#item-072) now cover the 
 **088, 139, 142, 148.** Earlier timings did not pair builds through the same destination. The first pilot stopped before recognition on two spellings of the Mac temporary directory. Both sides now resolve the same directory before loading any model.
 
 [Three hundred pairs](cadence-speech-comparison.md) returned identical words and exact readback. Short-clip p95 was about 153 ms and the long clip reached 389 ms on the newer build. The isolated destination omits actual focus and hardware. The native run at b58474b6 had 1,730 passes, two opt-in skips and no failures. All four broader study items remain open.
+
+## Review 135
+
+**038, 134.** A delayed startup read put cleared events back in memory and on disk. New activity could replace the older file, a stale export could survive Clear, and recursive deletion was unsafe when a directory occupied the expected file path.
+
+[The repaired lifecycle](cadence-verification.md#diagnostic-retention-and-clear) serializes writes and removal, retires stale reads, caps and rounds the exported history, protects new files and preserves incompatible files. Three failing cases reproduced six assertions. All 33 cases passed after the repair. Keep the wider privacy and ownership gates open.

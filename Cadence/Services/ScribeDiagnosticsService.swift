@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 protocol ScribeDiagnosticsPersisting: Sendable {
@@ -15,26 +16,32 @@ actor FileScribeDiagnosticsStorage: ScribeDiagnosticsPersisting {
 
     func load() async throws -> Data? {
         do {
+            let values = try fileURL.resourceValues(forKeys: [.isSymbolicLinkKey, .isRegularFileKey, .fileSizeKey])
+            guard values.isSymbolicLink != true, values.isRegularFile == true,
+                  let size = values.fileSize, size <= 1_048_576 else { throw CocoaError(.fileReadCorruptFile) }
             return try Data(contentsOf: fileURL)
-        } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
+        } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
             return nil
         }
     }
 
     func save(_ data: Data) async throws {
-        try FileManager.default.createDirectory(
-            at: fileURL.deletingLastPathComponent(),
-            withIntermediateDirectories: true
-        )
-        try data.write(to: fileURL, options: .atomic)
+        let directory = fileURL.deletingLastPathComponent()
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true,
+                                                attributes: [.posixPermissions: 0o700])
+        let staged = directory.appendingPathComponent(".\(UUID().uuidString).pending")
+        let descriptor = Darwin.open(staged.path, O_CREAT | O_EXCL | O_WRONLY | O_CLOEXEC, S_IRUSR | S_IWUSR)
+        guard descriptor >= 0 else { throw CocoaError(.fileWriteUnknown) }
+        defer { _ = Darwin.unlink(staged.path) }
+        let file = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        try file.write(contentsOf: data)
+        try file.close()
+        guard Darwin.rename(staged.path, fileURL.path) == 0 else { throw CocoaError(.fileWriteUnknown) }
     }
 
     func clear() async throws {
-        do {
-            try FileManager.default.removeItem(at: fileURL)
-        } catch let error as CocoaError where error.code == .fileNoSuchFile {
-            return
-        }
+        // An unexpected directory at the file path must never be removed recursively.
+        if Darwin.unlink(fileURL.path) != 0 && errno != ENOENT { throw CocoaError(.fileWriteUnknown) }
     }
 
     nonisolated private static func defaultFileURL() -> URL {
@@ -56,8 +63,11 @@ actor ScribeDiagnosticsService {
     private let storage: any ScribeDiagnosticsPersisting
     private let now: @Sendable () -> Date
     private var ring: [ScribeDiagnosticEvent] = []
-    private var pendingWrite: Task<Void, Never>?
-    private var mutationRevision = 0
+    private var pendingRead: (id: UUID, task: Task<Data?, Error>)?
+    private var recordedDuringRead: [ScribeDiagnosticEvent] = []
+    private var pendingWrite: (canCoalesce: Bool, task: Task<Bool, Never>)?
+    private var clearRevision = UUID()
+    private var canPersist = true
 
     init(
         storage: any ScribeDiagnosticsPersisting = FileScribeDiagnosticsStorage(),
@@ -68,79 +78,129 @@ actor ScribeDiagnosticsService {
     }
 
     func load() async {
-        let revisionBeforeLoad = mutationRevision
-        let loadedEvents: [ScribeDiagnosticEvent]
-        if let data = try? await storage.load(),
-           let envelope = try? JSONDecoder().decode(ScribeDiagnosticRingEnvelope.self, from: data),
-           envelope.schemaVersion == ScribeDiagnosticRingEnvelope.currentSchemaVersion {
-            loadedEvents = envelope.events
-        } else {
-            loadedEvents = []
+        if pendingRead == nil {
+            let prior = pendingWrite?.task
+            let task = Task { [storage] in
+                _ = await prior?.value
+                try Task.checkCancellation()
+                return try await storage.load()
+            }
+            pendingRead = (UUID(), task)
         }
-        ring = revisionBeforeLoad == mutationRevision ? loadedEvents : loadedEvents + ring
-        prune(referenceDate: now())
+        guard let read = pendingRead else { return }
+        let result = await read.task.result
+        // A storage reader can finish even after cancellation. Clear retires
+        // the snapshot before waiting for any prior disk operations.
+        guard pendingRead?.id == read.id else { return }
+        pendingRead = nil
+        let additions = recordedDuringRead
+        recordedDuringRead.removeAll()
+        let previous: [ScribeDiagnosticEvent]
+        switch result {
+        case .success(nil):
+            previous = []
+        case .success(let data?):
+            guard let envelope = try? JSONDecoder().decode(ScribeDiagnosticRingEnvelope.self, from: data),
+                  envelope.schemaVersion == ScribeDiagnosticRingEnvelope.currentSchemaVersion else {
+                canPersist = false
+                return
+            }
+            previous = envelope.events
+        case .failure:
+            // Never replace an unreadable or newer file with a partial ring.
+            canPersist = false
+            return
+        }
+        canPersist = true
+        ring = Self.retained(previous + additions, at: now())
+        if ring != previous { _ = await scheduleWrite()?.value }
     }
 
     func record(_ event: ScribeDiagnosticEvent) {
-        let referenceDate = now()
-        ring.append(event.timestamped(Self.roundedToMinute(referenceDate)))
-        mutationRevision += 1
-        prune(referenceDate: referenceDate)
-        scheduleWrite()
+        let date = now()
+        let item = event.timestamped(Self.roundedToMinute(date))
+        ring.append(item)
+        prune(at: date)
+        if pendingRead != nil {
+            recordedDuringRead.append(item)
+            if recordedDuringRead.count > Self.maximumEventCount { recordedDuringRead.removeFirst() }
+        } else {
+            scheduleWrite()
+        }
     }
 
     func events() -> [ScribeDiagnosticEvent] {
-        prune(referenceDate: now())
+        let count = ring.count
+        prune(at: now())
+        if count != ring.count { scheduleWrite() }
         return ring
     }
 
-    func clear() async {
-        let previousWrite = pendingWrite
-        pendingWrite = nil
-        previousWrite?.cancel()
-        ring = []
-        mutationRevision += 1
-        await previousWrite?.value
-        try? await storage.clear()
-        if !ring.isEmpty { scheduleWrite() }
+    @discardableResult
+    func clear() async -> Bool {
+        clearRevision = UUID()
+        pendingRead?.task.cancel()
+        pendingRead = nil
+        recordedDuringRead.removeAll()
+        ring.removeAll()
+        canPersist = true
+        return await enqueue(nil).value
     }
 
     func flush() async {
-        let previousWrite = pendingWrite
-        pendingWrite = nil
-        previousWrite?.cancel()
-        await previousWrite?.value
-        let data = encodedRing()
-        if let data { try? await storage.save(data) }
-        pendingWrite = nil
+        let revision = clearRevision
+        if pendingRead != nil { await load() }
+        guard revision == clearRevision else { return }
+        prune(at: now())
+        _ = await scheduleWrite()?.value
     }
 
     func replaceForTesting(_ events: [ScribeDiagnosticEvent]) {
         ring = events
-        mutationRevision += 1
     }
 
-    private func prune(referenceDate: Date) {
-        let oldest = referenceDate.addingTimeInterval(-Self.maximumAge)
-        ring.removeAll { $0.timestamp < oldest }
-        if ring.count > Self.maximumEventCount {
-            ring.removeFirst(ring.count - Self.maximumEventCount)
+    static func retained(_ events: [ScribeDiagnosticEvent], at date: Date) -> [ScribeDiagnosticEvent] {
+        let oldest = date.addingTimeInterval(-maximumAge)
+        let valid = events.compactMap { event -> ScribeDiagnosticEvent? in
+            let stamp = roundedToMinute(event.timestamp)
+            guard stamp >= oldest, event.timestamp <= date else { return nil }
+            return event.timestamped(stamp)
         }
+        return Array(valid.suffix(maximumEventCount))
     }
 
-    private func scheduleWrite() {
-        guard let data = encodedRing() else { return }
-        let previousWrite = pendingWrite
-        previousWrite?.cancel()
-        pendingWrite = Task { [storage] in
-            await previousWrite?.value
-            guard !Task.isCancelled else { return }
-            try? await storage.save(data)
+    private func prune(at date: Date) {
+        let oldest = date.addingTimeInterval(-Self.maximumAge)
+        ring.removeAll { $0.timestamp < oldest || $0.timestamp > date }
+        if ring.count > Self.maximumEventCount { ring.removeFirst(ring.count - Self.maximumEventCount) }
+    }
+
+    @discardableResult
+    private func scheduleWrite() -> Task<Bool, Never>? {
+        guard canPersist, pendingRead == nil,
+              let data = try? JSONEncoder().encode(ScribeDiagnosticRingEnvelope(events: ring)) else { return nil }
+        return enqueue(data)
+    }
+
+    // Only a pending save can be superseded. A clear stays in the chain even
+    // if a new record arrives while the file is being removed.
+    private func enqueue(_ data: Data?) -> Task<Bool, Never> {
+        let prior = pendingWrite
+        if prior?.canCoalesce == true { prior?.task.cancel() }
+        let job = Task { [storage] in
+            _ = await prior?.task.value
+            do {
+                if let data {
+                    try Task.checkCancellation()
+                    try await storage.save(data)
+                } else {
+                    try await storage.clear()
+                }
+                return true
+            } catch { return false }
         }
-    }
-
-    private func encodedRing() -> Data? {
-        try? JSONEncoder().encode(ScribeDiagnosticRingEnvelope(events: ring))
+        pendingWrite = (data != nil, job)
+        return job
     }
 
     static func roundedToMinute(_ date: Date) -> Date {

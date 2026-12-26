@@ -500,6 +500,8 @@ Turning analytics off in Settings cancels tracked requests and removes the insta
 
 Compose's local diagnostic ring is separate from analytics. It contains at most 200 events and seven days of minute-rounded, closed-enum setup/generation/recovery outcomes. It contains no content, app or writing-environment identity, key, endpoint/model detail, prompt/response, raw error, stable device/account ID, or exact timestamp. It is never uploaded automatically. Settings lets you inspect the disclosure, export the JSON to a location you choose, or clear the ring.
 
+On load and export, Cadence drops out-of-window events and rounds retained timestamps down to the minute. New diagnostic files are readable and writable only by their owner. If the saved file is unreadable or uses an unfamiliar format, new events stay in memory until Cadence can read that file again or you explicitly clear it. Clearing ends any pending export and retires any older read before removing the saved file. If removal fails, Cadence reports that the disk copy may remain. An export you already saved remains in its chosen location.
+
 Release one sends no remote Compose telemetry through the persistent PostHog identity. If a future release adds remote Compose telemetry, it must use the documented typed allowlist and a per-launch identity, and it remains subordinate to the analytics opt-in.
 
 ## Contact

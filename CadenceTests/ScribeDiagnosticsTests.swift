@@ -170,9 +170,107 @@ struct ScribeDiagnosticsTests {
         let clearTask = Task { await service.clear() }
         await Task.yield()
         await storage.releaseSave()
-        await clearTask.value
+        #expect(await clearTask.value)
 
         #expect(await service.events().isEmpty)
+        #expect(await storage.savedData == nil)
+    }
+
+    @Test
+    func aLoadThatFinishesAfterClearCannotResurrectDiagnostics() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_123)
+        let old = Self.event(at: now.addingTimeInterval(-120))
+        let stored = try JSONEncoder().encode(ScribeDiagnosticRingEnvelope(events: [old]))
+        let storage = SuspendedDiagnosticsReader(data: stored)
+        let service = ScribeDiagnosticsService(storage: storage, now: { now })
+        let read = Task { await service.load() }
+        await storage.waitForRead()
+        _ = await service.clear()
+        await service.record(Self.event(at: now))
+        await storage.finishRead()
+        await read.value
+        await service.flush()
+        let expected = [Self.event(at: ScribeDiagnosticsService.roundedToMinute(now))]
+        #expect(await service.events() == expected)
+        let data = try #require(await storage.data)
+        let saved = try JSONDecoder().decode(ScribeDiagnosticRingEnvelope.self, from: data)
+        #expect(saved.events == expected)
+    }
+
+    @Test
+    func startupMergesNewActivityOnceAndPersistsThePrunedRing() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_123)
+        let oldest = Self.event(at: now.addingTimeInterval(-8 * 86_400))
+        let future = Self.event(at: now.addingTimeInterval(7_200))
+        let earlier = Self.event(at: now.addingTimeInterval(-180))
+        let data = try JSONEncoder().encode(ScribeDiagnosticRingEnvelope(events: [oldest, earlier, future]))
+        let storage = SuspendedDiagnosticsReader(data: data)
+        let service = ScribeDiagnosticsService(storage: storage, now: { now })
+        let read = Task { await service.load() }
+        await storage.waitForRead()
+        await service.record(Self.event(at: now))
+        await storage.finishRead()
+        await read.value
+        let expected = [earlier, Self.event(at: now)].map {
+            $0.timestamped(ScribeDiagnosticsService.roundedToMinute($0.timestamp))
+        }
+        #expect(await service.events() == expected)
+        let persisted = try #require(await storage.data)
+        let saved = try JSONDecoder().decode(ScribeDiagnosticRingEnvelope.self, from: persisted)
+        #expect(saved.events == expected)
+    }
+
+    @Test
+    func supportExportDropsFreeFormBuildMetadataAndFiltersRawEventTimes() async throws {
+        let now = Date(timeIntervalSince1970: 1_800_000_123)
+        let events = [Self.event(at: now.addingTimeInterval(-9 * 86_400)), Self.event(at: now)]
+        let data = try await ScribeDiagnosticsExportService.makeExport(
+            events: events, generatedAt: now, appVersion: "user@example.invalid", build: "private-build-value",
+            macOSMajorVersion: 26, readiness: .ready,
+            permissions: .init(microphone: true, accessibility: true, inputMonitoring: false),
+            provider: .legacyLocal, appAdaptationEnabled: false
+        )
+        let result = try JSONDecoder().decode(ScribeDiagnosticsExport.self, from: data)
+        #expect(result.appVersion == "unknown" && result.build == "unknown")
+        #expect(result.events == [Self.event(at: ScribeDiagnosticsService.roundedToMinute(now))])
+    }
+
+    @Test
+    func diagnosticsOnDiskArePrivateAndClearNeverDeletesAFolder() async throws {
+        let files = FileManager.default
+        let root = files.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+        try files.createDirectory(at: root, withIntermediateDirectories: false)
+        defer { try? files.removeItem(at: root) }
+        let file = root.appendingPathComponent("Diagnostics/events.json")
+        let storage = FileScribeDiagnosticsStorage(fileURL: file)
+        let service = ScribeDiagnosticsService(storage: storage)
+        await service.load()
+        await service.record(Self.event(at: Date()))
+        await service.flush()
+        let attributes = try files.attributesOfItem(atPath: file.path)
+        #expect((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600)
+        let saved = try JSONDecoder().decode(ScribeDiagnosticRingEnvelope.self, from: Data(contentsOf: file))
+        #expect(saved.events.count == 1)
+        #expect(await service.clear())
+        #expect(!files.fileExists(atPath: file.path))
+        try files.createDirectory(at: file, withIntermediateDirectories: false)
+        let unrelated = file.appendingPathComponent("untouched.txt")
+        let original = Data("User-owned folder".utf8)
+        try original.write(to: unrelated)
+        #expect(await service.clear() == false)
+        #expect(try Data(contentsOf: unrelated) == original)
+    }
+
+    @Test
+    func newerDiagnosticsFileSurvivesAnOrdinarySessionUntilExplicitClear() async throws {
+        let source = try JSONEncoder().encode(ScribeDiagnosticRingEnvelope(schemaVersion: 999, events: []))
+        let storage = InMemoryDiagnosticsStorage(savedData: source)
+        let service = ScribeDiagnosticsService(storage: storage)
+        await service.load()
+        await service.record(Self.event(at: Date()))
+        await service.flush()
+        #expect(await storage.savedData == source)
+        #expect(await service.clear())
         #expect(await storage.savedData == nil)
     }
 
@@ -222,5 +320,28 @@ private actor BlockingDiagnosticsStorage: ScribeDiagnosticsPersisting {
     func releaseSave() {
         saveContinuation?.resume()
         saveContinuation = nil
+    }
+}
+
+private actor SuspendedDiagnosticsReader: ScribeDiagnosticsPersisting {
+    private(set) var data: Data?
+    private var reader: CheckedContinuation<Void, Never>?
+
+    init(data: Data) { self.data = data }
+
+    func load() async throws -> Data? {
+        let snapshot = data
+        await withCheckedContinuation { reader = $0 }
+        return snapshot
+    }
+
+    func save(_ data: Data) async throws { self.data = data }
+    func clear() async throws { data = nil }
+    func waitForRead() async {
+        while reader == nil { await Task.yield() }
+    }
+    func finishRead() {
+        reader?.resume()
+        reader = nil
     }
 }
