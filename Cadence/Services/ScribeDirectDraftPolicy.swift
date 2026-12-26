@@ -24,6 +24,16 @@ struct ScribeQuantifiedUpdate {
         )\h+(?:(?:is|are|was|were|has|have)(?:n['’]t)?|may|might|can|cannot|will|approved|confirmed|costs|requires|needs)\b
         """#)
 
+    // A revision can contain independent statements without figures. Share
+    // the subject grammar without widening eligibility for direct drafting.
+    static func declaredSubject(in clause: String) -> String? {
+        let source = clause as NSString
+        guard let match = declaration.firstMatch(in: clause, range: NSRange(location: 0, length: source.length))
+        else { return nil }
+        let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
+        return source.substring(with: range).lowercased()
+    }
+
     init?(_ text: String) {
         guard text.utf8.count <= 4_096, text.contains(where: \.isNumber) else { return nil }
         let source = text as NSString
@@ -38,13 +48,9 @@ struct ScribeQuantifiedUpdate {
         var subjects = Set<String>()
         var values: [Statement] = []
         for sentence in sentences {
-            let ns = sentence as NSString
             guard sentence.last == ".", sentence.contains(where: \.isNumber),
-                  let match = Self.declaration.firstMatch(in: sentence, range: NSRange(location: 0, length: ns.length))
+                  let subject = Self.declaredSubject(in: sentence), subjects.insert(subject).inserted
             else { return nil }
-            let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
-            let subject = ns.substring(with: range).lowercased()
-            guard subjects.insert(subject).inserted else { return nil }
             values.append(Statement(subject: subject, text: sentence))
         }
         statements = values

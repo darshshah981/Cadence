@@ -551,8 +551,80 @@ enum RevisionFactGuard {
         return result
     }
 
+    // The direct-draft parser deliberately requires figures in every
+    // sentence. A style edit must also keep “tentative” with the right
+    // event when there are only weekdays, or two clauses share a sentence.
+    private static let address = try! NSRegularExpression(
+        pattern: #"\A(?:(?i:(hi|hello|hey|dear))\h+)?(\p{Lu}[\p{L}\p{M}’'-]{0,47}(?:\h+\p{Lu}[\p{L}\p{M}’'-]{0,47}){0,2})[,!:]\s+"#)
+
+    private static let eventVerb = #"(?:(?:start|end|begin|open|close|cost|need|require)s?|finish(?:es)?|approved|confirmed|declined|rejected)"#
+    // “The build is ready, and testing starts Tuesday” has two subjects.
+    // Extend only the revision grammar. The correction parser must keep
+    // decimal and repair chains intact for its own comparisons.
+    private static let statementBreak = try! NSRegularExpression(
+        pattern: ScribeSpokenCorrections.clauseBreak.pattern +
+            #"|(?:,\h+(?:and\h+)?|\band\h+)(?!(?:\p{L}+n['’]t|not|never)\b)(?=[\p{L}\p{M}’'-]+\h+"#
+            + eventVerb + #"\b)"#,
+        options: .caseInsensitive)
+    private static let eventSubject = try! NSRegularExpression(
+        pattern: #"\A(?:(?:the|our|each|both|an?)\h+)?([\p{L}\p{M}’'-]+(?:\h+[\p{L}\p{M}’'-]+){0,3}?)\h+"#
+            + eventVerb + #"\b|\A(i|we|he|she|it|you|they)['’]ll\b"#, options: .caseInsensitive)
+
+    private static func subject(in clause: String) -> String? {
+        if let subject = ScribeQuantifiedUpdate.declaredSubject(in: clause) { return subject }
+        let ns = clause as NSString
+        guard let match = eventSubject.firstMatch(in: clause, range: NSRange(location: 0, length: ns.length))
+        else { return nil }
+        let range = match.range(at: 1).location == NSNotFound ? match.range(at: 2) : match.range(at: 1)
+        return ns.substring(with: range).lowercased()
+    }
+
+    private struct Attribution {
+        let recipient: String?
+        let explicitGreeting: Bool
+        let statements: [ScribeQuantifiedUpdate.Statement]
+
+        init(_ draft: String) {
+            let text = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+            let source = text as NSString
+            let match = address.firstMatch(in: text, range: NSRange(location: 0, length: source.length))
+            explicitGreeting = match.map { $0.range(at: 1).location != NSNotFound } ?? false
+            recipient = match.map { source.substring(with: $0.range(at: 2)) }
+            let body = source.substring(from: match.map { NSMaxRange($0.range) } ?? 0)
+            let ns = body as NSString
+            let range = NSRange(location: 0, length: ns.length)
+            let breaks = statementBreak.matches(in: body, range: range)
+            var start = 0
+            var found = [ScribeQuantifiedUpdate.Statement]()
+            for boundary in breaks.map(\.range) + [NSRange(location: ns.length, length: 0)] {
+                let clause = ns.substring(with: NSRange(location: start, length: boundary.location - start))
+                    .trimmingCharacters(in: .whitespacesAndNewlines.union(CharacterSet(charactersIn: ",")))
+                start = NSMaxRange(boundary)
+                guard let subject = RevisionFactGuard.subject(in: clause),
+                      clause.contains(where: \.isNumber) || !signals(in: clause, matching: weekday).isEmpty ||
+                        !signals(in: clause, matching: qualification).isEmpty else { continue }
+                found.append(.init(subject: subject, text: clause))
+            }
+            statements = found
+        }
+    }
+
+    private static func preservesAttribution(in base: String, output: String) -> Bool {
+        let before = Attribution(base)
+        let multipleOwners = Set(before.statements.map(\.subject)).count >= 2
+        guard before.explicitGreeting || multipleOwners else { return true }
+        let after = Attribution(output)
+        guard before.recipient == after.recipient else { return false }
+        guard multipleOwners else { return true }
+        guard before.statements.count == after.statements.count else { return false }
+        return zip(before.statements, after.statements).allSatisfy { original, edited in
+            original.subject == edited.subject && preservesValues(in: original.text, output: edited.text)
+        }
+    }
+
     static func preservesFacts(in base: String, output: String) -> Bool {
-        guard preservesValues(in: base, output: output) else { return false }
+        guard preservesValues(in: base, output: output), preservesAttribution(in: base, output: output)
+        else { return false }
         guard let source = ScribeQuantifiedUpdate(base) else { return true }
         guard let edited = ScribeQuantifiedUpdate(output),
               edited.recipient == source.recipient,

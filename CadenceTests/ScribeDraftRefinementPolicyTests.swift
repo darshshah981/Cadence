@@ -527,6 +527,41 @@ struct ScribeDraftRefinementPolicyTests {
     }
 
     @Test
+    func revisionsKeepTheRecipientAndTheOwnerOfUnnumberedOrJoinedEvents() throws {
+        let schedule = "Hi Avery, the preview is tentative for Monday. The audit is confirmed for Friday."
+        let handoff = "Mira will send the brief on Monday, but Noah might send the invoice on Friday."
+        let budget = "The pilot costs $300 per month; the audit costs $500 per seat."
+        let mixed = "Léa, North approved $320 per seat. South is still pending."
+        let decisions = "The workshop is confirmed. The interview is tentative."
+        let addressee = "Hello Ana María, thank you for reviewing the notes."
+        for (base, changed) in [
+            (schedule, "Hi Avery, the audit is tentative for Monday. The preview is confirmed for Friday."),
+            (schedule, "Hi Riley, the preview is tentative for Monday. The audit is confirmed for Friday."),
+            (schedule, "Hi Avery, the preview is tentative for Monday. The preview is confirmed for Friday."),
+            (handoff, "Noah will send the brief on Monday, but Mira might send the invoice on Friday."),
+            (budget, "The audit costs $300 per month; the pilot costs $500 per seat."),
+            (mixed, "Léa, South approved $320 per seat. North is still pending."),
+            (decisions, "The interview is confirmed. The workshop is tentative."),
+            (addressee, "Dear Ana Marie, thank you for reviewing the notes.")
+        ] {
+            let request = makeRequest(instruction: "Make it more formal.", draft: base)
+            #expect(throws: ScribeDraftRefinementError.factsChanged) {
+                try ScribeDraftRefinementPolicy.validateOutput(changed, for: request)
+            }
+        }
+        for (base, revised, instruction) in [
+            (schedule, "Dear Avery, the preview is tentatively scheduled for Monday. The audit is confirmed for Friday.", "Make it formal."),
+            (handoff, "Mira will send the brief Monday. Noah might send the invoice Friday.", "Shorter."),
+            (budget, "Pilot costs $300 per month. Audit costs $500 per seat.", "Shorter."),
+            (addressee, "Ana María, thanks for reviewing the notes.", "Make it warmer."),
+            (mixed, mixed.replacingOccurrences(of: "Léa,", with: "Sam,"), "Change Léa to Sam.")
+        ] {
+            let request = makeRequest(instruction: instruction, draft: base)
+            #expect(try ScribeDraftRefinementPolicy.validateOutput(revised, for: request) == revised)
+        }
+    }
+
+    @Test
     func unchangedShorteningCanContractUnprotectedNegationsWithoutInventingFacts() throws {
         let base = "Lin, North approved $320 per seat. South is considering $490 per month and has not approved it."
         let request = makeRequest(instruction: "Make it shorter.", draft: base)
