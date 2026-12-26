@@ -4,6 +4,35 @@ import Testing
 
 struct CadenceFeatureFlagTests {
     @Test
+    func onlyDebugFixturesCanOverrideDisabledComposeAndItsDependentReaders() throws {
+        let suite = "CadenceFeatureFlagTests.fixture.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(false, forKey: CadenceFeatureFlags.scribeDefaultsKey)
+        defaults.set(true, forKey: CadenceFeatureFlags.composeContextDefaultsKey)
+        defaults.set(true, forKey: CadenceFeatureFlags.composeMemoryDefaultsKey)
+        let fixture = ["--scribe-fixture", "history"]
+        #if DEBUG
+        let fixtureEnabled = true
+        #else
+        let fixtureEnabled = false
+        #endif
+        for environment in [[:], [CadenceFeatureFlags.scribeEnvironmentKey: "0"]] {
+            let flags = CadenceFeatureFlags.resolve(defaults: defaults, environment: environment, arguments: fixture)
+            #expect(flags.scribeEnabled == fixtureEnabled)
+            #expect(flags.composeContextEnabled == fixtureEnabled)
+            #expect(flags.composeMemoryEnabled == fixtureEnabled)
+        }
+        let disabled = CadenceFeatureFlags.resolve(
+            defaults: defaults, environment: [:], arguments: fixture + ["--disable-scribe"]
+        )
+        #expect(!disabled.scribeEnabled)
+        #expect(!disabled.composeMemoryEnabled)
+        #expect(!defaults.bool(forKey: CadenceFeatureFlags.scribeDefaultsKey))
+        #expect(defaults.bool(forKey: CadenceFeatureFlags.composeContextDefaultsKey))
+    }
+
+    @Test
     func coreComposeIsAvailableAndExperimentalContextIsOffByDefault() throws {
         let suite = "CadenceFeatureFlagTests.default.\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))

@@ -809,3 +809,9 @@ The [two-build rehearsal](cadence-verification.md#item-137) now distinguishes di
 **104.** Separate receipt types did not establish which of the eight sources each individual permission could admit. An operating system permission alone must never authorize a content read.
 
 The [source matrix](cadence-verification.md#independent-context-grants) exercises all 64 single-source pairs and then rechecks exclusions, withdrawal, loss of the relevant platform grant and a new invocation. All 109 focused tests passed without skips. General filename, surrounding-text and code readers stay off and remain outside this proof.
+
+## Review 123
+
+**035, 043, 150, 160, 168.** The Release resolver honored the synthetic fixture switch despite a saved Compose opt-out. A previously saved experimental context preference could become effective again. Both signed executable slices contained the switch.
+
+[The release resolver now ignores the fixture switch](cadence-verification.md#release-launch-switch-isolation). Both compiler modes and 29 focused native tests passed. The read-only identity check rejected the old signed export without modifying it. The two earlier signed images remain private and are excluded from submission. Use a fresh corrected archive for subsequent checks.

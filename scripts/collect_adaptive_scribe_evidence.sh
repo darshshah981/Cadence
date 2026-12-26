@@ -105,6 +105,11 @@ with tempfile.TemporaryDirectory() as work:
             raise SystemExit("Release identity check changed its input or misclassified the fixture")
         if commit == expected and result.stdout.strip() != expected:
             raise SystemExit("Release identity check did not return the verified commit")
+    for payload, acceptable in ((b"\0--enable-scribe\0", True), (b"\0--scribe-fixture\0", False)):
+        binary.write_bytes(payload)
+        result = subprocess.run([sys.argv[1], str(app), expected], capture_output=True, text=True)
+        if (result.returncode == 0) != acceptable or binary.read_bytes() != payload or plist.read_bytes() != original:
+            raise SystemExit("Release fixture hook check misclassified or modified the executable")
 PYTHON
   "$ROOT_DIR/scripts/verify_live_scribe_providers.sh" --check
   "$ROOT_DIR/scripts/verify_scribe_real_apps.sh" --check

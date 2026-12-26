@@ -3,6 +3,15 @@ import Foundation
 struct CadenceFeatureFlags: Equatable, Sendable {
     static let scribeDefaultsKey = "Cadence.feature.scribe"
     static let scribeEnvironmentKey = "CADENCE_SCRIBE_ENABLED"
+
+    // Only a build with the isolated launch fixtures may recognize their
+    // argument. In Release it must not override a disabled Compose preference.
+    #if DEBUG
+    private static let scribeEnableArguments: Set<String> = ["--enable-scribe", "--scribe-fixture"]
+    #else
+    private static let scribeEnableArguments: Set<String> = ["--enable-scribe"]
+    #endif
+
     static let granolaDefaultsKey = "Cadence.feature.granola"
     static let granolaEnvironmentKey = "CADENCE_GRANOLA_ENABLED"
     static let composeContextDefaultsKey = "Cadence.feature.composeContext"
@@ -38,7 +47,7 @@ struct CadenceFeatureFlags: Equatable, Sendable {
             arguments: arguments,
             defaultsKey: scribeDefaultsKey,
             environmentKey: scribeEnvironmentKey,
-            enableArguments: ["--enable-scribe", "--scribe-fixture"],
+            enableArguments: scribeEnableArguments,
             disableArgument: "--disable-scribe",
             defaultValue: true
         )

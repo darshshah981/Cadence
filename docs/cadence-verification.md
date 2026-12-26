@@ -721,3 +721,11 @@ The [focused wrapper](../scripts/test_adaptive_scribe_contracts.sh) passed on cl
 For each route, the test then supplied its minimum valid grant, revoked the grant, excluded the category, removed the relevant system permission while keeping the other, and changed the invocation. Only the authorized request passed. Screen and selection reader checks also verified that missing or unbound consent stopped the operation before invoking the picker or reading content. These tests used injected permissions. They did not change macOS settings.
 
 A local rule for reading a filename, code identifier or nearby text does not establish a consented live adapter. Those general readers remain unavailable. The supported TextEdit identity check does not authorize using the filename as writing context. Keep 104 open until the live boundaries can be checked without collecting unrelated material.
+
+## Release launch switch isolation
+
+**035, 043, 168 · Candidate replaced before submission.** At `1cd237d7`, the Debug fixture switch also appeared in both slices of the signed Release executable. The synthetic views themselves were Debug-only. In a standalone optimized compilation of the actual feature resolver, the switch could override a saved Compose opt-out. A previously enabled context preference then took effect too. No selection, image, file, account or provider was accessed.
+
+`verify62_flagRed1` reproduced the incorrect result with the Debug flag absent. The resolver now compiles that launch argument only in Debug. `verify62_flagGreen1` checked both compiler modes, the persisted preference, the environment override, explicit enable and the overriding disable switch. The corrected Release path left Compose and dependent context disabled. The normal isolated fixture still opened the gate in Debug. All 29 focused native tests across four suites passed (`verify62_flagsNative1`).
+
+The read-only release verifier now rejects the fixture switch in the universal executable. It rejected the actual earlier signed export and preserved its digest. The original pending image is excluded from submission, installation and distribution.

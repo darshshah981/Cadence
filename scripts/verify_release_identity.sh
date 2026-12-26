@@ -32,4 +32,15 @@ require_string CFBundleIdentifier com.darshshah.Cadence
 require_string CFBundleExecutable Cadence
 require_string CFBundlePackageType APPL
 require_string CadenceSourceCommit "$expected"
+
+# The test launch switch must be compiled out of every Release slice.
+# A universal executable contains both byte sequences. Inspect it read-only
+# before signing, accepting an export or using a mounted copy as evidence.
+if LC_ALL=C /usr/bin/grep -aFq -- '--scribe-fixture' "$binary"; then
+  echo "Release executable contains the Debug fixture switch. Rebuild without fixture hooks." >&2
+  exit 1
+elif [[ $? != 1 ]]; then
+  echo "Unable to inspect the Release executable for Debug fixture hooks." >&2
+  exit 1
+fi
 printf '%s\n' "$expected"
