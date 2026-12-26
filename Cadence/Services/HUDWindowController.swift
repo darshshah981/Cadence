@@ -547,6 +547,18 @@ final class HUDDragTooltipStateStore {
 }
 
 enum HUDPanelTransition {
+    /// Start a confirmed recording with a visible change in the same layout
+    /// pass. At 340 ms, the first smootherstep sample rounds back to the
+    /// resting width. Never jump an interrupted morph or a closing tray.
+    static func openingWidth(from previous: HUDPresentation, to next: HUDPresentation,
+                             rendered: CGFloat, target: CGFloat) -> CGFloat {
+        guard previous.visualState == .idle, !previous.isExpanded,
+              next.visualState.representsCapture,
+              abs(rendered - HUDMetrics.idleHitSize.width) < 0.5,
+              target > rendered else { return rendered }
+        return min(target, rendered + 8)
+    }
+
     static func shouldAnimate(reduceMotion: Bool) -> Bool {
         !reduceMotion
     }
@@ -1297,7 +1309,9 @@ final class HUDWindowController {
         let target = targetFrame(for: panel, size: targetSize)
         guard previousPresentation != viewModel.presentation || panel.frame != target else { return }
         if HUDPanelTransition.shouldAnimate(reduceMotion: viewModel.isReducedMotionEnabled) {
-            viewModel.beginMorph(from: previousPresentation, startWidth: startWidth)
+            let opening = HUDPanelTransition.openingWidth(from: previousPresentation, to: viewModel.presentation,
+                                                          rendered: startWidth, target: target.width)
+            viewModel.beginMorph(from: previousPresentation, startWidth: opening)
             let transitionDuration = HUDPanelTransition.duration(
                 from: previousPresentation,
                 to: viewModel.presentation,
@@ -1905,6 +1919,18 @@ final class HUDViewModel: ObservableObject {
             displayBars = Array(repeating: 0.0, count: targetBars.count)
             activationSweepElapsed = 0
             hasPulsedThisSession = true
+        }
+        // Wake a resting meter on the audio update itself. Waiting for a
+        // paused display link to tick and then committing SwiftUI can cost
+        // another frame. Only prime the first attack. Repeated audio callbacks
+        // must not advance the smoother independently of the display clock.
+        if isRecordingState, targetBars.contains(where: { $0 > 0 }),
+           activationSweepElapsed != nil || !displayBars.contains(where: { $0 > 0 }) {
+            if activationSweepElapsed != nil {
+                activationSweepElapsed = nil
+                displayBars = Array(repeating: 0, count: targetBars.count)
+            }
+            _ = advanceWaveform(deltaTime: 1.0 / 120)
         }
         if hasPendingWaveformAnimation {
             onAnimationRequested?()

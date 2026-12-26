@@ -562,6 +562,41 @@ struct ShortcutFeedbackTests {
         #expect(zip(quiet.displayBars, voiced.displayBars).contains { abs($0 - $1) > 0.05 })
     }
 
+    @Test(arguments: [HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), .scribeRecording])
+    func openingRecordingChangesTheFirstLayoutWithoutJumpingInterruptedMotion(_ state: HUDVisualState) {
+        let resting = HUDPresentation(visualState: .idle, isExpanded: false)
+        let expanded = HUDPresentation(visualState: .idle, isExpanded: true)
+        let active = HUDPresentation(visualState: state, isExpanded: false)
+        let preparing = HUDPresentation(visualState: .preparingModel, isExpanded: false)
+        let start = HUDMetrics.idleHitSize.width
+        let first = HUDPanelTransition.openingWidth(from: resting, to: active, rendered: start, target: 208)
+        #expect(first > start && first < 208)
+        #expect(HUDPanelTransition.openingWidth(from: expanded, to: active, rendered: start, target: 208) == start)
+        #expect(HUDPanelTransition.openingWidth(from: resting, to: preparing, rendered: start, target: 208) == start)
+        #expect(HUDPanelTransition.openingWidth(from: resting, to: active, rendered: 123, target: 208) == 123)
+        #expect(HUDPanelTransition.openingWidth(from: resting, to: active, rendered: start, target: start + 1) == start + 1)
+    }
+
+    @Test(arguments: [HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), .scribeRecording])
+    func aQuietMeterRespondsBeforeItsDisplayLinkWakesWithoutIntegratingDuplicateSamples(_ state: HUDVisualState) {
+        for elapsed in [0, 20, 90] {
+            let model = makeModel(state)
+            for _ in 0..<elapsed { _ = model.advanceWaveform(deltaTime: 1.0 / 60) }
+            model.apply(recording(state, level: 0.8))
+            let first = model.displayBars
+            #expect(first.allSatisfy { $0 > 0 && $0 < 0.8 })
+            for _ in 0..<5 { model.apply(recording(state, level: 0.8)) }
+            #expect(model.displayBars == first)
+            #expect(model.advanceWaveform(deltaTime: 1.0 / 120))
+            #expect(zip(first, model.displayBars).allSatisfy { $0 < $1 })
+            model.apply(recording(state, level: 0))
+            for _ in 0..<120 { _ = model.advanceWaveform(deltaTime: 1.0 / 120) }
+            #expect(!model.hasPendingWaveformAnimation)
+            model.apply(recording(state, level: 0.8))
+            #expect(model.displayBars == first)
+        }
+    }
+
     @Test
     func returningToIdleDoesNotDelayAudioInTheNextSession() {
         let state = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
