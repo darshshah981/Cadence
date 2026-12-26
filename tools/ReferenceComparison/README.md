@@ -79,3 +79,29 @@ There are three separate local recognition trials, a wait for the optimized engi
 `plan.json` records the input hashes. `results.ndjson` is appended after each attempt. A successful `summary.json` requires all 303 editor readbacks and verified cleanup. Keep aborts and missed deadlines. For diagnosis, `score(records, allow_incomplete_cleanup=True)` accepts only a final settle or cleanup refusal after every readback, retaining the terminal record and `closedByRunner: false`. The 95% intervals resample the same block indices for each clip 5,000 times. Document growth can create time trends, so read the quarter medians too.
 
 The foreground check declines launch if a system prompt or another accessory owns focus. After a cold launch it accepts only TextEdit's verified process, one window and the exact fixture URL. It can ask the app to activate once after one second of continuous inactivity while the previous regular app still owns focus. An intervening owner, physical input, ambiguous document or timeout ends the run before delivery. The offline preflight exercises none of these foreground transitions.
+
+## Human comparisons
+
+These are two separate, exposed studies. A participant and an observer are needed. No timing, trust or acceptance row is inferred from model output or from a successful editor event. Use consented participants, disposable local destinations and a separate private directory per participant. No real message is sent. Set the exact candidate source revision first.
+
+```sh
+candidate="$(git rev-parse HEAD)"
+python3 -B tools/ReferenceComparison/human.py prepare dictation "$candidate" "$PWD/Build/human-dictation"
+python3 -B tools/ReferenceComparison/human.py prepare editing "$candidate" "$PWD/Build/human-editing"
+```
+
+Save each printed digest before starting. The plan binds the candidate, source file, reference word counts, random seed and order. The two rounds give every task both arms. The first arm is balanced within each family where its size permits. Keep the same device, local model, destination, user, settings and prompt across each pair. Warm each app with a separate practice task. Switch only on the planned boundary. Read from the synthetic source identified by the row's case ID. Do not show the example answer. Keep identifying and device details outside the score sheet.
+
+- **Dictation.** The 24 [quality tasks](../../CadenceTests/Fixtures/AdaptiveScribe/quality-corpus.json) pair the reference build at `1a60cbe4` with the candidate. Speak the same script, preserve the requested meaning and verify the final text in the disposable destination. Start the observer's clock at the physical trigger. Stop when the participant judges the delivered text ready to use, including review, repairs, retries and any necessary recovery.
+- **Editing.** Use the eight [reviewed drafts](../../CadenceTests/Fixtures/AdaptiveScribe/refinement-following.json) on the same candidate. Restore the exact initial draft for each attempt. Show the requested change and start the clock. In the manual arm edit the text directly. In the versions arm use voice revision and the available comparison, restore and undo controls. Allow any manual fixes needed to reach a usable draft. Stop after the participant verifies the final text. Count corrective edits beyond the requested transformation. Record trust immediately after each attempt.
+
+Fill only the supplied cells in `observations.csv`. Keep an attempt even when it fails. Use `usable`, `failed` or `abandoned`. Measure total elapsed, review and recovery in whole milliseconds. Review and recovery are disjoint parts of total elapsed time. For incomplete tasks stop at failure or abandonment and record the time already spent. Before starting, agree how to count edits. One contiguous fix of one error counts once, regardless of keystrokes. Assign each fix once to recognition, drafting or delivery. Record retries separately, trust from 1 (would not rely on it) to 5 (would rely on it), and any critical meaning, privacy or destination failure as 1. A critical outcome cannot be usable. Do not enter message content, participant names or observations in free text.
+
+```sh
+python3 -B tools/ReferenceComparison/human.py score "$PWD/Build/human-dictation" "$DICTATION_PLAN_SHA256"
+python3 -B tools/ReferenceComparison/human.py score "$PWD/Build/human-editing" "$EDITING_PLAN_SHA256"
+```
+
+The scorer rejects missing or duplicated attempts, changed task IDs and reordered rows. Each arm uses the same denominator of whitespace-separated words in the intended source speech or original draft. Corrections on unsuccessful tasks count. Unfinished attempts rank beyond every completed time, so failing quickly cannot improve time to usable text. A median reaching an unfinished rank is undefined. The report also gives the completed-only median and the total time spent. Losing a usable pair or introducing critical errors prevents a positive target result. A zero baseline correction count cannot support a reduction ratio.
+
+Report both arms, errors, attempts and missing outcomes. Review the editing time, correction burden, trust and safety together before deciding whether version controls help. Small, repeated synthetic studies cannot establish general quality. New participants need separate schedules. A changed candidate needs a new plan.
