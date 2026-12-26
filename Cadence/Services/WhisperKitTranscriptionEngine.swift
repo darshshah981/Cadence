@@ -64,7 +64,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private var preparationID = UUID()
     private var preparingModelName: String?
     private let isDictationEngine: Bool
-    private var dictationDemand: AsyncStream<Void>.Continuation?
+    private var accelerationTask: Task<Void, Never>?
+    private var pendingAcceleration: WhisperKit?
     private var samples = [Float]()
     private var sessionID = UUID()
     // Close input before the first suspension of finish or cancellation.
@@ -112,10 +113,26 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         injectedDecode = decode
     }
 
+    deinit {
+        accelerationTask?.cancel()
+        captureLoad?.cancel()
+        prepareTask?.cancel()
+    }
+
+    #if DEBUG
+    // The offline first-use probe holds a recording across compilation. It
+    // observes the swap boundary without exposing a model or captured audio.
+    var hasDeferredAcceleration: Bool { pendingAcceleration != nil }
+    #endif
+
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
         let nextModelName = Self.modelName(for: configuration.model)
         if Self.modelName(for: self.configuration.model) != nextModelName {
             cancelCaptureLoad()
+            accelerationTask?.cancel()
+            accelerationTask = nil
+            pendingAcceleration = nil
+            preparationID = UUID()
         }
         if loadedModelName != nil, loadedModelName != nextModelName {
             pipeline = nil
@@ -123,9 +140,6 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
 
         if let preparingModelName, preparingModelName != nextModelName {
-            preparationID = UUID()
-            dictationDemand?.finish()
-            dictationDemand = nil
             prepareTask?.cancel()
             prepareTask = nil
             self.preparingModelName = nil
@@ -167,49 +181,50 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return try await WhisperKit(config)
     }
 
-    // Core ML can spend minutes specializing the Neural Engine program after
-    // an OS update. Only an actual cold dictation requests a second route.
-    // Both use the selected model and the same strictly local tokenizer.
-    private static func loadForDictation(_ name: String, base: URL, folder: URL,
-                                         demand: AsyncStream<Void>) async throws -> WhisperKit {
-        let (results, sender) = AsyncStream<Result<WhisperKit, Error>>.makeStream()
-        let normal = Task {
+    // Core ML serializes specialization inside the process. Racing another
+    // device against an already compiling Neural Engine program still waits
+    // for that program. Load a usable local pipeline first, then optimize it.
+    private static func initialCompute(for model: WhisperModelOption) -> ModelComputeOptions {
+        #if arch(arm64)
+        if model.recognitionModel == .largeV3 {
+            return ModelComputeOptions(audioEncoderCompute: .cpuAndGPU, textDecoderCompute: .cpuAndGPU)
+        }
+        return ModelComputeOptions(melCompute: .cpuOnly, audioEncoderCompute: .cpuOnly,
+                                   textDecoderCompute: .cpuOnly)
+        #else
+        return ModelComputeOptions()
+        #endif
+    }
+
+    private func optimizeDictation(_ name: String, owner: UUID, base: URL, folder: URL) {
+        #if arch(arm64)
+        guard isDictationEngine, accelerationTask == nil else { return }
+        // A failed optimization leaves the working recognizer intact. No
+        // second copy is retained after the next recording boundary.
+        accelerationTask = Task.detached(priority: .utility) { [weak self] in
             do {
-                let model = try await load(name, base: base, folder: folder)
+                try await Task.sleep(for: .seconds(2))
+                let model = try await Self.load(name, base: base, folder: folder)
                 try Task.checkCancellation()
-                sender.yield(.success(model))
+                await self?.acceptOptimization(model, owner: owner, name: name)
             } catch {
-                sender.yield(.failure(error))
+                // No model download or background retry.
             }
         }
-        let alternate = Task {
-            for await _ in demand {
-                do {
-                    try await Task.sleep(for: .milliseconds(1500))
-                    let compute = ModelComputeOptions(audioEncoderCompute: .cpuAndGPU,
-                                                      textDecoderCompute: .cpuAndGPU)
-                    let model = try await load(name, base: base, folder: folder, compute: compute)
-                    try Task.checkCancellation()
-                    sender.yield(.success(model))
-                } catch {
-                    // The original load can still finish on its preferred device.
-                }
-                return
-            }
-        }
-        // A structured task group would wait for Core ML to acknowledge
-        // cancellation before returning the winner. Neither loader owns audio
-        // or can install a late result into the engine.
-        defer {
-            sender.finish()
-            normal.cancel()
-            alternate.cancel()
-        }
-        for await result in results {
-            try Task.checkCancellation()
-            return try result.get()
-        }
-        throw CancellationError()
+        #endif
+    }
+
+    private func acceptOptimization(_ model: WhisperKit, owner: UUID, name: String) {
+        guard preparationID == owner, loadedModelName == name else { return }
+        accelerationTask = nil
+        pendingAcceleration = model
+        adoptOptimizationIfIdle()
+    }
+
+    private func adoptOptimizationIfIdle() {
+        guard let pendingAcceleration, !acceptingAudio, !decoderBusy, samples.isEmpty else { return }
+        pipeline = pendingAcceleration
+        self.pendingAcceleration = nil
     }
 
     /// Only the explicit Download action passes a nil folder to WhisperKit.
@@ -278,8 +293,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             let owner = preparationID
             let prepared = try await prepareTask.value
             guard owner == preparationID else { throw CancellationError() }
-            pipeline = prepared
-            loadedModelName = modelName
+            if pipeline == nil {
+                pipeline = prepared
+                loadedModelName = modelName
+            }
             return
         }
 
@@ -291,26 +308,17 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         let owner = UUID()
         preparationID = owner
-        let demand = isDictationEngine ? AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1)) : nil
-        dictationDemand = demand?.continuation
-        if acceptingAudio || !samples.isEmpty { dictationDemand?.yield(()) }
+        let compute = isDictationEngine ? Self.initialCompute(for: model) : ModelComputeOptions()
         let task = Task {
             do {
-                if let demand {
-                    return try await Self.loadForDictation(modelName, base: downloadBase, folder: local,
-                                                          demand: demand.stream)
-                }
-                return try await Self.load(modelName, base: downloadBase, folder: local)
-            }
-            catch is CancellationError { throw CancellationError() }
+                return try await Self.load(modelName, base: downloadBase, folder: local, compute: compute)
+            } catch is CancellationError { throw CancellationError() }
             catch { throw SpeechModelSetupError(model: model) }
         }
         prepareTask = task
         preparingModelName = modelName
         defer {
-            demand?.continuation.finish()
             if preparationID == owner {
-                dictationDemand = nil
                 prepareTask = nil
                 preparingModelName = nil
             }
@@ -319,6 +327,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard owner == preparationID else { throw CancellationError() }
         pipeline = prepared
         loadedModelName = modelName
+        optimizeDictation(modelName, owner: owner, base: downloadBase, folder: local)
         whisperKitLogger.info(
             "Cadence timing whisperKitPrepare model=\(modelName, privacy: .public) elapsed=\(Self.formatSeconds(Date().timeIntervalSince(startedAt)), privacy: .public)s"
         )
@@ -380,10 +389,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     private func appendSamples(_ chunk: AudioChunk) {
-        if samples.isEmpty {
-            dictationDemand?.yield(())
-            beginCaptureLoad()
-        }
+        if samples.isEmpty { beginCaptureLoad() }
         samples.append(contentsOf: chunk.samples)
     }
 
@@ -488,8 +494,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             decoderBusy = true
         }
         defer {
-            if decoderWaiters.isEmpty { decoderBusy = false }
-            else { decoderWaiters.removeFirst().resume() }
+            if decoderWaiters.isEmpty {
+                decoderBusy = false
+                adoptOptimizationIfIdle()
+            } else {
+                decoderWaiters.removeFirst().resume()
+            }
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
@@ -517,6 +527,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 earlyDecode?.task.cancel()
                 earlyDecode = nil
                 samples.removeAll(keepingCapacity: true)
+                adoptOptimizationIfIdle()
             }
         }
         try Task.checkCancellation()
@@ -616,6 +627,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         earlyDecode = nil
         previous?.cancel()
         samples.removeAll(keepingCapacity: true)
+        adoptOptimizationIfIdle()
         return previous
     }
 
