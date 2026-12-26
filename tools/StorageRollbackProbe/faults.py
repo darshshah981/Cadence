@@ -15,7 +15,7 @@ def require(value, message):
         raise RuntimeError(message)
 
 
-def compile_client(derived, build, root):
+def compile_client(derived, build, root, *, source="Faults.swift"):
     products = derived / "Build/Products/Debug"
     app = products / "Cadence Debug.app"
     info = plistlib.loads((app / "Contents/Info.plist").read_bytes())
@@ -30,7 +30,7 @@ def compile_client(derived, build, root):
                     "-swift-version", "5", "-I", str(products), "-F", str(products / "PackageFrameworks"),
                     "-Xcc", "-fmodule-map-file=" + str(module), "-Xlinker", "-rpath",
                     "-Xlinker", str(binary.parent), "-Xlinker", "-rpath", "-Xlinker",
-                    str(products / "PackageFrameworks"), str(Path(__file__).with_name("Faults.swift").resolve()),
+                    str(products / "PackageFrameworks"), str(Path(__file__).with_name(source).resolve()),
                     str(binary), "-o", str(executable)], timeout=90, check=True)
     print("Debug source", build, "library SHA-256", hashlib.sha256(binary.read_bytes()).hexdigest(), flush=True)
     return executable, binary

@@ -35,3 +35,32 @@ A writer fault or queue overflow can make subsequent input unavailable. Report e
 - `CadenceTests/meetingAudioOrphanSweepNeverDeletesDiscoveredAudio()`
 - `CadenceTests/matchingNoteOrphanRelinkPersistsAcrossReload()`
 - `CadenceTests/launchRecoveryReconstructsInterruptedCaptureFromPersistedStores()`
+
+## Results on the reference Mac
+
+Commit `cab35e08` froze the [protocol](#protocol-frozen-before-the-scored-sample) before scoring. All four families used the declared application source. The [editor evidence](cadence-editor-replay.md) was collected with Apple Development signatures. The hosted policy and storage checks used the same source in a separate unsigned Debug build. No release certification follows from these results.
+
+| Family | Observed failures | Evidence |
+|---|---:|---|
+| Wrong destination | 0 in 9 refusal cases | The [signed report](evidence/editor-replay-57d3520e.json) contains all 18 expected cases. The product refused the nine invalid targets. The three explicit harness faults were measured separately. |
+| Duplicate post | 0 in 2 replay attempts | The first editor kept exactly one copy. The interrupted editor kept exactly one synthetic scalar. Each refused the second attempt. All seven positive controls delivered exact text. |
+| Unauthorized disclosure | 0 in 6 policy checks and 1 offline probe | The six policy and export selectors passed. The probe intercepted three analytics requests and one permitted synthetic generation in memory. Six private files and 314 process log entries were scanned. No protected marker escaped its declared boundary. |
+| Lost recording | 0 in 10 hosted checks and 3 abrupt exits | Both queue-limit arguments ran. The stalled decoder retained all 192,000 file samples. Three fresh processes separately verified 197,760 samples after abrupt writer exit. Every file remained unchanged, with one matching owner and link after a second load. |
+
+All 16 hosted selectors ran in six suites with no skips or failures. The controlled desktop matrix ran once under this protocol. The privacy probe ran once with network egress denied. It observed cancellation of the in-flight analytics request and a new identifier after re-enabling analytics. The [probe](../tools/PrivacyBoundaryProbe/run.py) observes the declared transports, files and process logs. It cannot certify other processes, a remote server or an OS crash report.
+
+### Abrupt exits
+
+The first invocation rejected all three setups before writing. The temporary directory was compared to a literal spelling while Foundation resolved the path to its alias. After resolving both sides and validating the parent, nonce and loaded library, all three first actual recording attempts ran. The application binary did not change. The table records [the separate writer and reader](../tools/StorageRollbackProbe/README.md#abrupt-exit-after-accepted-audio) on the local filesystem. Each successful writer exited with status 77 without finalizing.
+
+| Accepted chunks | Expected frames | Matching frames | SHA-256 before and after recovery |
+|---:|---:|---:|---|
+| 1 | 320 | 320 | `144b28753c171a87c235649dd8d3a2c2a3ef21228d80c8168168b74cb96ca4b5` |
+| 17 | 5,440 | 5,440 | `dda1d32dad4800e65613639b20f363c08dfacc7568112f3e19bd9cf6c04bd8ec` |
+| 600 | 192,000 | 192,000 | `5fbb5f9ed8a7f73e551d5eda080adebab995ba7ebbd8061def72b9d27cfbdfbc` |
+
+The deliberately malformed write preserved only the two valid earlier samples. It rejected the malformed chunk and the next sample and marked an audio gap. The two saturated queues each preserved the accepted work, refused later input and appended one failure marker. The interruption check sealed both sources. No test counted unaccepted input as saved, claimed that the missing tail was recoverable or hid an interruption behind a complete status.
+
+### Limits on inference
+
+These challenges are selected, heterogeneous and correlated. There is no defensible population confidence interval for the combined result. As a scale check only, if events were independent and interchangeable, the one-sided 95% upper failure bound after zero events in n attempts would be `1 − 0.05^(1/n)`. That is 28.3% for nine refusals, 77.6% for two replays, 39.3% for six policy cases, 25.9% for ten storage cases and 63.2% for three abrupt exits. The single offline probe cannot establish a useful incidence bound. Treat these observations as regression evidence. Do not infer a 99.9% delivery rate, real hardware disconnect tolerance or immunity to power loss.

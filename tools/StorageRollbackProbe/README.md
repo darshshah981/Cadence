@@ -47,3 +47,13 @@ The driver builds a temporary client against the specified Debug library and che
 4. A truncated note must survive byte-for-byte in quarantine. A schema-0 note must migrate, a future schema must stay untouched and both results must hold across another load.
 
 The driver detaches the image and removes its private working directory. It stops on a detach failure and never forces an eject. This isolates filesystem failure behavior. It does not model interruption of the entire computer or APFS hardware failure.
+
+## Abrupt exit after accepted audio
+
+Use a local Debug build with a full source revision in its Info.plist. The test compiles a test-only client against its library. The installed application remains closed. The client accepts only a new marked fixture under the private temporary directory. Audio comes from deterministic sample values and never opens a device.
+
+```sh
+python3 -B tools/StorageRollbackProbe/interrupted_recording.py "$DERIVED" "$FULL_REVISION"
+```
+
+For each of three lengths, a writer keeps the recorder alive and calls `_exit(77)` immediately after the last acknowledged append. A separate process recovers the saved note. It checks every sample, the failed-finalization state, ownership and a second reload. The driver checks that exactly one CAF exists and that recovery preserves its digest. Any writer status other than 77, mismatch, timeout or unobserved length fails the run. This tests abrupt process exit on a live filesystem. It does not simulate an unpowered disk or the interval before a callback reaches the recorder.

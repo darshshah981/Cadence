@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**204 of 254 checked. 50 remain open.** Of the original 169, 119 now have direct evidence for the stated criterion.
+**205 of 254 checked. 49 remain open.** Of the original 169, 120 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
 | Product behavior | 7 | 11 | 0 | **18** |
-| Evidence, review and release | 2 | 16 | 14 | **32** |
-| **Total** | 9 | 27 | 14 | **50** |
+| Evidence, review and release | 2 | 16 | 13 | **31** |
+| **Total** | 9 | 27 | 13 | **49** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -325,6 +325,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **089–091, 093** — [Matched writing requests](../../cadence-writing-study.md) and [the attempt receipt](../../evidence/compose-writing-fddc5c1a.json) close the shared-instruction, route-trace and exposed regression checks at `fddc5c1a`. Full native results were 1,746 passed, two gated skips and no failures. Broader meaning preservation still needs independent material.
 
 - **027, 063, 065** — [Signed replay and original focus timeline](../../cadence-editor-replay.md). Exact readback covered the two Unicode fixtures, changed host, cursor button, cross-app refusal and both TextEdit interruptions.
+
+- **146** — [Predeclared safety sample](../../cadence-adversarial-sample.md) with observed gaps, setup failures, frame counts and limits on inference.
 
 ## Astra handoff
 
@@ -689,7 +691,7 @@ These are the mandate’s stretch targets. Record actual measurements and explai
 - [ ] <a name="task-143"></a>**[143 · Not started](../../cadence-source-audit.md#item-143)** · evidence — Halve median time to usable text against current Cadence, including review, correction and recovery.
 - [ ] <a name="task-144"></a>**[144 · Not started](../../cadence-source-audit.md#item-144)** · evidence — Reduce manual corrections per 1,000 words by at least 80% on matched tasks. Include failed and abandoned tasks.
 - [ ] <a name="task-145"></a>**[145 · Not started](../../cadence-source-audit.md#item-145)** · evidence — Obtain at least 999 verified first-attempt successes in 1,000 supported stable-target trials. Report per-app totals and every abstention.
-- [ ] <a name="task-146"></a>**[146 · Not started](../../cadence-source-audit.md#item-146)** · evidence — Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
+- [x] <a name="task-146"></a>**[146 · Verified](../../cadence-verification.md#item-146)** · evidence — Observe zero wrong-target writes, duplicates, unauthorized disclosures or lost recordings under adversarial conditions. Report the limits of the sample.
 - [ ] <a name="task-147"></a>**[147 · Not started](../../cadence-source-audit.md#item-147)** · evidence — Obtain zero critical meaning errors on fresh blind material. Report usefulness and fallback rates independently.
 - [ ] <a name="task-148"></a>**[148 · Partially implemented](../../cadence-source-audit.md#item-148)** · evidence — Report peak memory, CPU, energy, storage, network bytes and cost per successful task. Investigate unexplained idle activity.
 - [ ] <a name="task-149"></a>**[149 · Not started](../../cadence-source-audit.md#item-149)** · evidence — Compare accessible alternatives only on equivalent permitted tasks. Keep simulations separate from live results. Publish only named, reproducible speed or quality ratios.

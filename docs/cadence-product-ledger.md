@@ -917,3 +917,9 @@ Use the shared writing rules without a duplicate user reminder. Carry explicit l
 **027, 063, 065.** Two historic guard failures had been interpreted as operator interventions. The foreground incident occurred during the old TextEdit setup. A launch retry could compete for focus on every poll.
 
 The [original trace and matched signed replay](cadence-editor-replay.md) separate changed foreground, generation, ownership and acknowledgements from production refusal. All 18 cases passed. The same signer checked both interrupted TextEdit operations and unchanged sibling. The new reader rejected seven damaged copies. Fourteen offline host checks passed.
+
+## Review 141
+
+**146.** Stable-target accuracy cannot show what happens when an app changes, delivery is interrupted, permission disappears or an audio process dies.
+
+The [frozen sample](cadence-adversarial-sample.md) separates the four risks. All 16 hosted cases passed. A scope check first refused the writer fixtures. Resolving the temporary directory consistently preserved the boundary. Fresh processes recovered all 197,760 samples after three abrupt exits. No observed safety violation met a failure rule. Unavailable input and limits on inference are recorded.

@@ -7,8 +7,8 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | Product | 97 | 7 | 11 | 0 | 18 | 115 |
-| Evidence and release | 22 | 2 | 16 | 14 | 32 | 54 |
-| **All items** | 119 | 9 | 27 | 14 | 50 | 169 |
+| Evidence and release | 23 | 2 | 16 | 13 | 31 | 54 |
+| **All items** | 120 | 9 | 27 | 13 | 49 | 169 |
 
 ## Sections
 
@@ -22,7 +22,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (3 of 8 verified)
 - [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
-- [138–149  Performance and quality](#section-138) (1 of 12 verified)
+- [138–149  Performance and quality](#section-138) (2 of 12 verified)
 - [150–164  Release gates](#section-150) (3 of 15 verified)
 - [165–169  Final decisions](#section-165) (4 of 5 verified)
 
@@ -236,7 +236,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [143](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-143) | [Median time to usable text](cadence-source-audit.md#item-143) | Evidence | [Not started](cadence-source-audit.md#item-143) | No matched end-to-end improvement estimate is available. | Compare baseline and candidate through review, correction and recovery. Test whether median time falls by half. |
 | [144](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-144) | [Manual correction burden](cadence-source-audit.md#item-144) | Evidence | [Not started](cadence-source-audit.md#item-144) | No paired human correction count has been collected. | Count manual corrections per 1,000 words on matched tasks, including failures and abandonment. Test the 80% reduction target. |
 | [145](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-145) | [First-attempt reliability](cadence-source-audit.md#item-145) | Evidence | [Not started](cadence-source-audit.md#item-145) | The 18-case controlled suite is separate from the required 1,000 independent trials. | Run 1,000 stable-target trials after incident resolution. Require at least 999 verified first attempts and report each app and abstention. |
-| [146](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-146) | [Adversarial safety study](cadence-source-audit.md#item-146) | Evidence | [Not started](cadence-source-audit.md#item-146) | Bounded switch and replay examples passed. A qualifying adversarial study has not run. | Predeclare the sample. Count wrong writes, duplicates, unauthorized disclosures and lost recordings, including confidence limits. |
+| [146](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-146) | [Adversarial safety study](cadence-source-audit.md#item-146) | Evidence | [Verified](cadence-verification.md#item-146) | Nine unsafe destinations, two replays, six policy checks, an offline probe, ten storage checks and three abrupt exits produced no observed violation. The sample is deliberately bounded. | — |
 | [147](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-147) | [Blind meaning accuracy](cadence-source-audit.md#item-147) | Evidence | [Not started](cadence-source-audit.md#item-147) | Exposed writing cases are unsuitable for the fresh blind gate. | Freeze unseen material and score critical meaning errors, usefulness and fallback rates independently. |
 | [148](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-148) | [Resource use and task cost](cadence-source-audit.md#item-148) | Evidence | [Partially implemented](cadence-source-audit.md#item-148) | The newer worker peaked at 99,877,680 bytes. Warm CPU averaged 110.52 ms and attributed process energy 209.19 mJ per success. No worker disk I/O was recorded during warm trials. | Measure whole-app behavior, service energy, network traffic, costs and sustained idle activity in the supported environments. |
 | [149](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-149) | [Comparable alternatives](cadence-source-audit.md#item-149) | Evidence | [Not started](cadence-source-audit.md#item-149) | Local observations do not establish a competitive speed or quality ratio. | Use equivalent authorized tasks on each available alternative. Keep simulated results separate and name every measured comparison. |

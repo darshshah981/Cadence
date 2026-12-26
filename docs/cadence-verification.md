@@ -852,3 +852,8 @@ The follow-up privacy scan `verify62_privacyFinal5` added 12 result bundles and 
 <a name="item-063"></a>
 <a name="item-065"></a>
 **027, 063, 065. Signed editor replay.** The [incident review](cadence-editor-replay.md) and [observations](evidence/editor-replay-57d3520e.json) reconstruct all five failed cases. The two Unicode safety checks ran unattended. The signed controlled sample passed 18/18. Launching the peer took focus. The production refusal did not take it back or write into either host. The old trace shows a foreground transition to Apple's screen continuity process, two denied TextEdit requests and a transition to Codex before the setup timeout. The test now separates guard failures and production refusals. A separate same-signer TextEdit run confirmed both interrupted prefixes, exact unsent text, refusal to repeat, Unicode, caret and unchanged sibling. The reader and writer intervals are reported separately. These results do not establish what triggered a historical external activation or the cause of a natural partial event.
+
+## Adversarial delivery, disclosure and recording checks
+
+<a name="item-146"></a>
+**146. Bounded adversarial sample.** The [predeclared study and first attempts](cadence-adversarial-sample.md) recorded zero wrong-target writes across nine refusal cases, zero duplicates on two replays, no unauthorized disclosure in six policy checks and one isolated transport probe, and no lost recording in ten hosted scenarios and three abrupt exits. A rejected temporary path prevented the initial writer setups. The corrected harness recovered all 197,760 acknowledged samples. Injected gaps, unaccepted input, coverage limits and conditional uncertainty estimates remain explicit.
