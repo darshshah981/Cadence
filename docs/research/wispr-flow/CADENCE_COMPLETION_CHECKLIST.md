@@ -12,13 +12,13 @@ Read the [technical decision for the signed candidate](../../cadence-candidate-r
 
 The original audit covers revision `8d0272f4`. Work resumed on main at `7275897f`. The [verification record](../../cadence-verification.md) supersedes the original audit for the observations below. Totals count checklist rows, including overlapping follow-ups.
 
-**207 of 254 checked. 47 remain open.** Of the original 169, 122 now have direct evidence for the stated criterion.
+**208 of 254 checked. 46 remain open.** Of the original 169, 123 now have direct evidence for the stated criterion.
 
 | Scope | Implemented but unverified | Partially implemented | Not started | Open |
 | --- | ---: | ---: | ---: | ---: |
-| Product behavior | 7 | 11 | 0 | **18** |
+| Product behavior | 7 | 10 | 0 | **17** |
 | Evidence, review and release | 2 | 16 | 11 | **29** |
-| **Total** | 9 | 27 | 11 | **47** |
+| **Total** | 9 | 26 | 11 | **46** |
 
 The starting 169 comprised 89 implemented items awaiting evidence, 56 partial items and 24 unstarted evidence items. The table above tracks the current open population. Completed checks retain their original numbers and acceptance criteria.
 
@@ -329,6 +329,8 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 - **146** — [Predeclared safety sample](../../cadence-adversarial-sample.md) with observed gaps, setup failures, frame counts and limits on inference.
 
 - **076, 145** — [Stable delivery study](../../../tools/StableEditorProbe/README.md#first-scored-run) with 1,000/1,000 exact first attempts across three application builds, no abstentions and independent readback.
+
+- **134** — [Local diagnostic and privacy evidence](../../cadence-verification.md#item-134). The controlled crash belongs to a disposable offline helper and the signed Debug library.
 
 ## Astra handoff
 
@@ -676,7 +678,7 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 - [x] <a name="task-131"></a>**[131 · Verified](../../cadence-verification.md#item-131)** · product — Check disable, removal and re-enable. Preserve unrelated providers and user data. Verify redirect refusal and that Authorization is never forwarded.
 - [x] <a name="task-132"></a>**[132 · Verified](../../cadence-verification.md#item-132)** · product — Inspect actual outbound payloads for each permitted route. Compare with its allowlist and the setup, settings and privacy disclosures. Verify no hidden cloud fallback.
 - [x] <a name="task-133"></a>**[133 · Verified](../../cadence-verification.md#item-133)** · product — Review local encryption, key access, retention, deletion, backup and migration. Test corruption, low disk, interrupted writes and downgrade safety with disposable data.
-- [ ] <a name="task-134"></a>**[134 · Partially implemented](../../cadence-source-audit.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
+- [x] <a name="task-134"></a>**[134 · Verified](../../cadence-verification.md#item-134)** · product — Check that transcripts, selections, prompts, responses and identifiers stay out of analytics, logs, caches, crash reports, meeting stores and support exports unless explicitly allowed.
 - [x] <a name="task-135"></a>**[135 · Verified](../../cadence-verification.md#item-135)** · evidence — Run `scripts/verify_scribe_privacy_canaries.sh` across test results, logs, settings snapshots, application data snapshots, diagnostics and the evidence bundle. Investigate every match.
 - [ ] <a name="task-136"></a>**[136 · Implemented but unverified](../../cadence-source-audit.md#item-136)** · product — Verify permissions after reboot, denial, revocation and OS changes. Reject secure fields and unsupported targets without exposing speech.
 - [x] <a name="task-137"></a>**[137 · Verified](../../cadence-verification.md#item-137)** · evidence — Rehearse feature rollback, restoring the prior build and preserving user data. Document any incompatible storage version before enabling it.

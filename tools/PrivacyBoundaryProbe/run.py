@@ -26,7 +26,7 @@ def check(condition, reason):
         raise RuntimeError(reason)
 
 
-def run(derived, dest):
+def run(derived, dest, *, crash=False):
     os.umask(0o077)
     check(Path("/private/tmp") in dest.parents and dest.is_dir(), "Use a private temporary parent")
     directory = Path(tempfile.mkdtemp(prefix="privacy-boundary.", dir=dest))
@@ -36,9 +36,10 @@ def run(derived, dest):
     temp.mkdir()
     product = derived / "Build/Products/Debug"
     binary = product / "Cadence Debug.app/Contents/MacOS/Cadence Debug.debug.dylib"
-    proto = directory / ("CadencePrivacy" + directory.name.split(".")[-1])
+    proto = directory / (("CadP" if crash else "CadencePrivacy") + directory.name.split(".")[-1])
+    flags = ["-D", "CADENCE_PRIVACY_CRASH_PROBE"] if crash else []
     subprocess.run([
-        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5",
+        "xcrun", "swiftc", "-parse-as-library", "-swift-version", "5", *flags,
         "-I", product, "-F", product / "PackageFrameworks",
         "-Xcc", "-fmodule-map-file=" + str(derived / "Build/Intermediates.noindex/GeneratedModuleMaps/yyjson.modulemap"),
         "-Xlinker", "-rpath", "-Xlinker", binary.parent,
@@ -51,6 +52,13 @@ def run(derived, dest):
     check(len(set(markers)) == len(markers) == 12, "Expected the full marker set")
     env = {"HOME": str(home), "CFFIXED_USER_HOME": str(home), "TMPDIR": str(temp) + "/",
            "PATH": "/usr/bin:/bin:/usr/sbin:/sbin"}
+    if crash:
+        import crash_report
+        report_root = crash_report.preflight()
+        check(not list(report_root.glob(proto.name + "-*.ips")), "Unexpected older report")
+        executable_id = crash_report.image_uuid(proto)
+        library_id = crash_report.image_uuid(binary)
+        env["CADENCE_SYNTHETIC_CRASH"] = "1"
     command = ["/usr/bin/sandbox-exec", "-D", "REALHOME=" + str(Path.home()), "-p", SANDBOX, proto, binary]
     logs, console = directory / "process.log", directory / "console.log"
     with logs.open("xb") as output:
@@ -60,9 +68,16 @@ def run(derived, dest):
         try:
             time.sleep(.7)
             check(stream.poll() is None, "Process-scoped log stream unavailable")
-            result = subprocess.run(command, cwd=directory, env=env, input=json.dumps(markers).encode(),
-                                    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=30)
-            console.write_bytes(result.stdout)
+            with subprocess.Popen(command, cwd=directory, env=env, stdin=subprocess.PIPE,
+                                  stdout=subprocess.PIPE, stderr=subprocess.STDOUT) as child:
+                try:
+                    output_bytes, _ = child.communicate(input=json.dumps(markers).encode(), timeout=30)
+                except subprocess.TimeoutExpired:
+                    child.kill()
+                    child.communicate()
+                    raise
+                child_pid, status = child.pid, child.returncode
+            console.write_bytes(output_bytes)
             time.sleep(.6)
         finally:
             if stream.poll() is None:
@@ -73,14 +88,19 @@ def run(derived, dest):
                     stream.terminate()
                     stream.wait(timeout=3)
     # Never print raw logs, identifiers, request bodies or response text.
-    safe = [line for line in result.stdout.decode(errors="replace").splitlines()
+    safe = [line for line in output_bytes.decode(errors="replace").splitlines()
             if re.fullmatch(r"(?:boundary_(?:refused|failed) [A-Za-z0-9.-]+|(?:analytics_intercepted|provider_intercepted|diagnostics)=[A-Za-z0-9_= ]+)", line)]
     for line in safe:
         print(line, flush=True)
-    check(result.returncode == 0, "Probe did not complete")
+    check(status == (-signal.SIGABRT if crash else 0), "Probe did not reach its requested exit")
     check(len(safe) == 3 and safe[0].startswith("analytics_intercepted=3") and
           safe[1].startswith("provider_intercepted=1") and safe[2].startswith("diagnostics=true"),
           "Missing an explicit boundary result")
+    if crash:
+        summary = crash_report.collect(report_root, name=proto.name, pid=child_pid,
+                                       executable_uuid=executable_id, library_uuid=library_id,
+                                       markers=[*markers, "cadence-macos-", "phc_"])
+        print("Matched local crash report", json.dumps(summary, sort_keys=True), flush=True)
     # Remove the tool itself before scanning. No marker is passed in argv or env.
     proto.unlink()
     subprocess.run(["bash", ROOT / "scripts/verify_scribe_privacy_canaries.sh", directory], check=True)
@@ -105,5 +125,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("derived", type=Path)
     parser.add_argument("scratch", type=Path)
+    parser.add_argument("--crash-report", action="store_true",
+                        help="Abort only the isolated helper and inspect its local macOS report")
     args = parser.parse_args()
-    run(args.derived.resolve(), args.scratch.resolve())
+    run(args.derived.resolve(), args.scratch.resolve(), crash=args.crash_report)

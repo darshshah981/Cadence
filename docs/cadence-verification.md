@@ -863,3 +863,12 @@ The follow-up privacy scan `verify62_privacyFinal5` added 12 result bundles and 
 <a name="item-076"></a>
 <a name="item-145"></a>
 **076 and 145. Signed external-editor first attempts.** After resolving the identified incidents, the [frozen protocol](../tools/StableEditorProbe/README.md#first-scored-run) and [per-app evidence](evidence/editor-stability-ee19768d.json) recorded 400/400 exact in TextEdit, 300/300 in Chrome and 300/300 in Chrome Beta. No abstention, repeat, mismatch or lost trial was observed. All seven blocks checked full content after settling. The 95% Wilson lower limit of 99.617% under independent sampling and the correlated fixture design limit inference. The release image and speech latency have separate evidence.
+
+## Local diagnostic report and privacy boundary
+
+<a name="item-134"></a>
+**134. Analytics, storage, export and one attributable OS report.** The earlier [analytics and local retention checks](#analytics-and-local-retention) now have a matching [isolated diagnostic run](../tools/PrivacyBoundaryProbe/README.md#optional-local-crash-report) on the signed `ee19768d` application library. The helper completed its three analytics and one Compose request interceptions, meeting round trip and support export before a deliberate abort with all twelve synthetic markers live. No network request left the sandbox. Automatic diagnostic sharing and core dumps were off.
+
+The OS produced a 12,170-byte report with ten loaded images. The process ID, name, signal, probe image and exact Cadence library matched. The raw and decoded report and six private files including 304 scoped log entries contained no protected marker, identifier prefix or project key prefix. The report's SHA-256 was `f94f273b47c972f31e0e629ce3c0336118a7e81858ddabb763f7b0c4032aa86d`. The regular privacy scanner independently accepted those bytes. The original remains local. Three reader-control tests rejected missing, mismatched and encoded evidence. A normal rerun also passed with 318 scoped log entries.
+
+This is evidence for one synthetic crash location, the declared transports and inspected stores. It cannot rule out every possible crash location, arbitrary encodings or server-side retention. The installed app was never terminated.

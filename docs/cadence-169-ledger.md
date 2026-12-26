@@ -6,9 +6,9 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 
 | Scope | Verified | Implemented but unverified | Partially implemented | Not started | Open | Total |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
-| Product | 97 | 7 | 11 | 0 | 18 | 115 |
+| Product | 98 | 7 | 10 | 0 | 17 | 115 |
 | Evidence and release | 25 | 2 | 16 | 11 | 29 | 54 |
-| **All items** | 122 | 9 | 27 | 11 | 47 | 169 |
+| **All items** | 123 | 9 | 26 | 11 | 46 | 169 |
 
 ## Sections
 
@@ -21,7 +21,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 - [101–111  Personalization](#section-101) (9 of 11 verified)
 - [112–119  Meetings and Calendar](#section-112) (5 of 8 verified)
 - [120–127  Interface and accessibility](#section-120) (3 of 8 verified)
-- [128–137  Privacy and recovery](#section-128) (8 of 10 verified)
+- [128–137  Privacy and recovery](#section-128) (9 of 10 verified)
 - [138–149  Performance and quality](#section-138) (3 of 12 verified)
 - [150–164  Release gates](#section-150) (3 of 15 verified)
 - [165–169  Final decisions](#section-165) (4 of 5 verified)
@@ -218,7 +218,7 @@ Product rows describe behavior. Evidence rows include review, measurement and re
 | [131](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-131) | [Disable and remove providers](cadence-source-audit.md#item-131) | Product | [Verified](cadence-verification.md#item-131) | Disable, re-enable and removal preserved the second provider. Five redirect codes sent zero requests to the other server. | — |
 | [132](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-132) | [Payload and disclosure review](cadence-source-audit.md#item-132) | Product | [Verified](cadence-verification.md#item-132) | Inspected the four serialized cloud routes and rejection of private facts. Corrected the catalog disclosure and checked no fallback. | — |
 | [133](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-133) | [Encryption and downgrade safety](cadence-source-audit.md#item-133) | Product | [Verified](cadence-verification.md#item-133) | Verified real low-disk failures, an interrupted first save, corrupt data, versioned restore and encrypted backup behavior. Opening current data in the older app loses metadata. Use a version-matched snapshot. | — |
-| [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | [Privacy of retained artifacts](cadence-source-audit.md#item-134) | Product | [Partially implemented](cadence-source-audit.md#item-134) | Three intercepted analytics sends, cancellation, identifier rotation and an in-memory Compose response passed. Six private files including 318 process log records, a meeting and the export contained no protected values. | Inspect an attributable OS crash report from a controlled synthetic session. A routine log scan cannot establish its contents. |
+| [134](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-134) | [Privacy of retained artifacts](cadence-source-audit.md#item-134) | Product | [Verified](cadence-verification.md#item-134) | A real isolated crash report matched the helper and signed Cadence library. All 12 markers stayed out of the report and local artifacts. The normal control and offline interceptions passed. | — |
 | [135](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-135) | [Recursive privacy scan](cadence-source-audit.md#item-135) | Evidence | [Verified](cadence-verification.md#item-135) | The revised scanner rejected four compressed marker tables. Replacement UI evidence, settings, diagnostics and logs passed. | — |
 | [136](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-136) | [Permission changes across restarts](cadence-source-audit.md#item-136) | Product | [Implemented but unverified](cadence-source-audit.md#item-136) | Two fresh identities stayed ungranted across relaunch. Chrome and Beta rejected buttons and protected fields before posting. | Verify real denial, withdrawal and permission persistence through a reboot and OS upgrade. |
 | [137](research/wispr-flow/CADENCE_COMPLETION_CHECKLIST.md#task-137) | [Rollback with existing data](cadence-source-audit.md#item-137) | Evidence | [Verified](cadence-verification.md#item-137) | Both matching app and data snapshots restored exactly. The prior reader dropped timing and gap markers on direct downgrade. | — |

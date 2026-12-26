@@ -935,3 +935,9 @@ Address standard Unicode fragments in TextEdit and the two installed Chrome chan
 **076, 145.** After the incident reconstruction, the signed app library and both new clients exercised one thousand distinct messages on real stable fields.
 
 The [scored study](../tools/StableEditorProbe/README.md#first-scored-run) observed exact first attempts on 400 TextEdit, 300 Chrome and 300 Chrome Beta trials. No attempts were skipped, declined, uncertain or repeated. Full-field and sibling checks passed. The maximum was 530.10 ms. The observed delivery rate is bounded to this sample.
+
+## Review 144
+
+**134.** The network and retention probe had no attributable system crash report. Ordinary logs could not answer that part of the privacy check.
+
+The [opt-in probe](../tools/PrivacyBoundaryProbe/README.md#optional-local-crash-report) aborted only its private helper with synthetic values live. The OS report matched both loaded binaries and passed the marker scans. The normal path also passed. The new full native run at `d99849ec` recorded 1,749 passes, two explicit opt-in skips and zero failures. A follow-up scan covered 3,522 compressed evidence entries.

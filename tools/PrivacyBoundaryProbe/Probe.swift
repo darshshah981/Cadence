@@ -232,5 +232,13 @@ private enum PrivacyBoundaryProbe {
         let bytes = try Data(contentsOf: meetingDir.appendingPathComponent(note.id.uuidString + ".json"))
         guard sanitized(bytes, markers: markers) else { throw Issue.isolation }
         print("diagnostics=true export=true separate_meeting_roundtrip=true")
+        #if CADENCE_PRIVACY_CRASH_PROBE
+        // Compiled only by the separately opted-in private probe. The host
+        // application never links this file. Keep test values live at abort.
+        guard ProcessInfo.processInfo.environment["CADENCE_SYNTHETIC_CRASH"] == "1" else { throw Issue.sandbox }
+        defaults.removePersistentDomain(forName: suite)
+        fflush(stdout)
+        withExtendedLifetime((markers, query, answer, first, next)) { abort() }
+        #endif
     }
 }
