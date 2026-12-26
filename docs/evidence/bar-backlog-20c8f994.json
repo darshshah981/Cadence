@@ -1,0 +1,158 @@
+{
+  "abstentions": 0,
+  "analysisSHA256": "64fa3467a0677f38e47b3674afb6b53cd8de6600c920d7cd5de355e4d2cc6b67",
+  "dataSHA256": "b6d6115cea582a052bb75c956f728d4e806ae0280e1dfbc4ef1fb1d415103e32",
+  "deliveryAttempts": 0,
+  "initial": [
+    {
+      "acknowledgementMs": 34.437499940395355,
+      "interveningRefreshes": 1,
+      "levelToDisplayMs": 24.26916640251875,
+      "levelToDisplayPeriods": 1.4554877460781528,
+      "levelToStateMs": 0.9517497383058071,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "trial": 0
+    },
+    {
+      "acknowledgementMs": 27.042833622545004,
+      "interveningRefreshes": 1,
+      "levelToDisplayMs": 24.961791466921568,
+      "levelToDisplayPeriods": 1.4970263501300936,
+      "levelToStateMs": 0.2471664920449257,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "trial": 1
+    },
+    {
+      "acknowledgementMs": 27.79766684398055,
+      "interveningRefreshes": 1,
+      "levelToDisplayMs": 23.476666770875454,
+      "levelToDisplayPeriods": 1.4079593932910313,
+      "levelToStateMs": 0.5007917061448097,
+      "maxRefreshGapMs": 16.67425036430359,
+      "periodMs": 16.6742498986423,
+      "trial": 2
+    }
+  ],
+  "inputs": {
+    "Assets.car": "6d59b0e321d47dfa64499c8d3565d3093a7f7b40ed08d10924f75bfee933c4c2",
+    "Cadence Debug.debug.dylib": "7dc26ff42eb52ec3511b95e93feb6cf9bef2b32d42a9db82be2e3fae5dfe4467",
+    "DictationFixtureServices.swift": "d1af44dab2e997a732939137833a27266f57fd3abfe125fa0f361522e705756b",
+    "Display.swift": "eefeab27b7f016575082162f929a8a6479cb445af0ea24e28f1340509dd6be4e",
+    "architecture": "arm64",
+    "macOS": "26.6.2"
+  },
+  "lateOrMissingAcknowledgements": 0,
+  "lateOrMissingWaveforms": 1,
+  "maxHz": 60,
+  "recognizerBacklog": true,
+  "warm": {
+    "acknowledgementMs": {
+      "maximum": 41.043,
+      "median": 24.379,
+      "median95": [
+        23.085,
+        26.44
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 35.136,
+      "p95_95": [
+        32.838,
+        37.383
+      ]
+    },
+    "interveningRefreshes": {
+      "maximum": 2,
+      "median": 1.0,
+      "median95": [
+        1.0,
+        1.0
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 2,
+      "p95_95": [
+        2,
+        2
+      ]
+    },
+    "levelToDisplayMs": {
+      "maximum": 35.404,
+      "median": 18.506,
+      "median95": [
+        17.318,
+        19.419
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 28.296,
+      "p95_95": [
+        24.574,
+        29.792
+      ]
+    },
+    "levelToDisplayPeriods": {
+      "maximum": 2.123,
+      "median": 1.11,
+      "median95": [
+        1.039,
+        1.165
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 1.697,
+      "p95_95": [
+        1.474,
+        1.787
+      ]
+    },
+    "levelToStateMs": {
+      "maximum": 2.122,
+      "median": 0.206,
+      "median95": [
+        0.179,
+        0.321
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 0.869,
+      "p95_95": [
+        0.67,
+        1.002
+      ]
+    },
+    "maxRefreshGapMs": {
+      "maximum": 16.805,
+      "median": 16.674,
+      "median95": [
+        16.674,
+        16.674
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 16.674,
+      "p95_95": [
+        16.674,
+        16.674
+      ]
+    },
+    "periodMs": {
+      "maximum": 16.674,
+      "median": 16.674,
+      "median95": [
+        16.674,
+        16.674
+      ],
+      "misses": 0,
+      "observed": 100,
+      "p95": 16.674,
+      "p95_95": [
+        16.674,
+        16.674
+      ]
+    }
+  },
+  "warmPairs": 100
+}

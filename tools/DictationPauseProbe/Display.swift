@@ -109,6 +109,18 @@ private final class Pixels: NSObject, SCStreamOutput, SCStreamDelegate, @uncheck
     }
 }
 
+/// Keep recognition suspended independently of the meter. The first
+/// preroll frame owns the blocked consumer until session cancellation.
+private actor Backlog {
+    private(set) var blockedSince: Double?
+    func hold() async {
+        guard !Task.isCancelled else { return }
+        blockedSince = Clock.seconds()
+        try? await Task.sleep(for: .seconds(2))
+        blockedSince = nil
+    }
+}
+
 @MainActor
 private final class Refresh: NSObject {
     var times: [Double] = []
@@ -125,11 +137,12 @@ private enum Display {
         app.setActivationPolicy(.accessory)
         Task { @MainActor in
             do {
-                guard CommandLine.arguments.count == 2, ["--pilot", "--measure"].contains(CommandLine.arguments[1])
+                guard CommandLine.arguments.count == 2, ["--pilot", "--measure", "--backlog"].contains(CommandLine.arguments[1])
                 else { throw Failure.arguments }
                 guard CGPreflightScreenCaptureAccess() else { throw Failure.permission }
                 guard NSImage(named: "HUDLogo") != nil else { throw Failure.isolation }
-                try await run(pilot: CommandLine.arguments[1] == "--pilot")
+                try await run(pilot: CommandLine.arguments[1] == "--pilot",
+                              backlog: CommandLine.arguments[1] == "--backlog")
                 exit(0)
             } catch {
                 let system = error as NSError
@@ -155,9 +168,12 @@ private enum Display {
         let acknowledgement, waveform: Frame?
         let refresh: [Double]
         let maxHz: Int
+        let blockedSince: Double?
+        let blockedThrough: Double?
+        let queuedFrames: Int?
     }
 
-    static func run(pilot: Bool) async throws {
+    static func run(pilot: Bool, backlog: Bool) async throws {
         let name = "local.cadence.presentation." + UUID().uuidString
         guard let defaults = UserDefaults(suiteName: name) else { throw Failure.isolation }
         defer { defaults.removePersistentDomain(forName: name) }
@@ -165,8 +181,11 @@ private enum Display {
         HUDPositionStore(defaults: defaults).save(.topRight)
         let capture = DictationAudioFake(), keys = DictationHotkeyFake()
         let sink = NoDelivery(), hud = HUDWindowController(defaults: defaults, appearancePreference: .dark)
+        let engine = DictationEngineFake()
+        let stall = Backlog()
+        if backlog { engine.beforeAppend = { await stall.hold() } }
         let coordinator = DictationCoordinator(hotkeyService: keys, permissionsService: DictationPermissionsFake(),
-            audioCaptureService: capture, transcriptionEngine: DictationEngineFake(), textInsertionService: sink,
+            audioCaptureService: capture, transcriptionEngine: engine, textInsertionService: sink,
             hudController: hud, analytics: AnalyticsService(isEnabled: false), feedbackService: DictationFeedbackFake(),
             sessionArbiter: VoiceSessionArbiter(), targetAuthority: NoTarget(),
             personalizationStore: PersonalizationStore(defaults: defaults), pasteboardWriter: sink, hintDefaults: defaults)
@@ -248,15 +267,31 @@ private enum Display {
                     guard reference.width == base.width, abs(reference.contrast - base.contrast) <= 2,
                           abs(reference.ink - base.ink) <= 4 else { throw Failure.baseline }
                 } else { quietReference = base }
+                var blockedSince: Double?
+                if backlog {
+                    let preroll = AudioChunk(isPreroll: true, samples: Array(repeating: 0, count: 1024),
+                                             frameCount: 1024, sampleRate: 16_000)
+                    emit(preroll, 0)
+                    for _ in 0..<100 {
+                        if let entered = await stall.blockedSince { blockedSince = entered; break }
+                        try await Task.sleep(for: .milliseconds(1))
+                    }
+                    guard blockedSince != nil else { throw Failure.startup }
+                    // Queue a further 1.024 seconds while the first append is suspended.
+                    for _ in 0..<16 { emit(preroll, 0) }
+                }
                 levelReceived = 0
                 let level = Clock.seconds()
                 emit(pulse, 0.9)
                 try await Task.sleep(for: .milliseconds(289))
                 let response = try output.take()
+                let blockedThrough = backlog ? Clock.seconds() : nil
+                guard await stall.blockedSince == blockedSince else { throw Failure.startup }
                 guard let cancelled = coordinator.cancelDictation(sessionID: session) else { throw Failure.cancellation }
                 await cancelled.value
                 try await Task.sleep(for: .milliseconds(480))
-                guard capture.stopCount == index + 1, sink.attempts == 0, !listening else { throw Failure.cancellation }
+                guard capture.stopCount == index + 1, sink.attempts == 0, !listening,
+                      await stall.blockedSince == nil else { throw Failure.cancellation }
                 if pilot {
                     try write([start, level, levelReceived, Double(screen.maximumFramesPerSecond)])
                     try write(before)
@@ -284,7 +319,8 @@ private enum Display {
                     try write(Observation(index: index, start: start, level: level, received: levelReceived,
                         idle: before, settled: base, acknowledgement: ack, waveform: wave,
                         refresh: counts.filter { $0 >= start - 0.030 && $0 <= level + 0.250 },
-                        maxHz: screen.maximumFramesPerSecond))
+                        maxHz: screen.maximumFramesPerSecond, blockedSince: blockedSince,
+                        blockedThrough: blockedThrough, queuedFrames: backlog ? 16 * 1024 : nil))
                 }
             }
             try await stream.stopCapture()

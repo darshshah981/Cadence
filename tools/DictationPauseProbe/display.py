@@ -59,11 +59,18 @@ def score(records):
     check(len(records) == 103, "Need three initial starts and 100 warm pairs")
     observations = []
     quiet = records[0]["settled"]
+    backlog = "blockedSince" in records[0]
     for i, row in enumerate(records):
         start, level, hz, refresh = row["start"], row["level"], row["maxHz"], row["refresh"]
         check(row["index"] == i and 0 < hz == records[0]["maxHz"] and
               start + 0.850 < level <= row["received"] < level + 0.29, "Unsettled or unordered")
         check(i == 0 or records[i - 1]["level"] < start, "Nonmonotonic trial")
+        check(backlog == ("blockedSince" in row), "Mixed loads")
+        if backlog:
+            check(start < row["blockedSince"] <= level and level + .25 <= row["blockedThrough"]
+                  and row["queuedFrames"] == 16384, "Recognizer was not backlogged")
+            if "waveform" in row:
+                check(row["waveform"]["at"] <= row["blockedThrough"], "Unblocked before response")
         check(len(refresh) >= 3 and refresh[0] <= start + .05 and refresh[-1] > level + .15 and
               all(a < b for a, b in zip(refresh, refresh[1:])), "Missing refresh observations")
         idle, base = row["idle"], row["settled"]
@@ -98,7 +105,7 @@ def score(records):
     return {"initial": observations[:3], "warm": metrics, "warmPairs": len(warm), "maxHz": hz,
             "lateOrMissingAcknowledgements": sum(r.get("acknowledgementMs", math.inf) > 50 for r in warm),
             "lateOrMissingWaveforms": sum(r.get("levelToDisplayPeriods", math.inf) > 2 for r in warm),
-            "abstentions": 0, "deliveryAttempts": 0}
+            "abstentions": 0, "deliveryAttempts": 0, "recognizerBacklog": backlog}
 
 
 def report(reader, output, inputs):
@@ -113,7 +120,7 @@ def report(reader, output, inputs):
         print(key, result["warm"][key])
 
 
-def run(derived, output, pilot):
+def run(derived, output, pilot, backlog):
     os.umask(0o077)
     output.mkdir(mode=0o700, exist_ok=False)
     products = derived / "Build/Products/Debug"
@@ -144,7 +151,7 @@ def run(derived, output, pilot):
                "CFFIXED_USER_HOME": str(root / "home"), "TMPDIR": str(root / "tmp") + "/"}
         with data.open("xb") as stream:
             subprocess.run(["/usr/bin/sandbox-exec", "-D", "REALHOME=" + str(Path.home()), "-p", RULES,
-                            tool, "--pilot" if pilot else "--measure"], env=env, stdout=stream, cwd=root,
+                            tool, "--pilot" if pilot else ("--backlog" if backlog else "--measure")], env=env, stdout=stream, cwd=root,
                            timeout=300, check=True)
         check(before == {p.name: sha(p) for p in files}, "Changed input")
     if not pilot:
@@ -156,6 +163,8 @@ if __name__ == "__main__":
     parser.add_argument("derived", type=lambda p: Path(p).resolve(strict=True))
     parser.add_argument("output", type=lambda p: Path(p).absolute())
     parser.add_argument("--allow-own-panel", action="store_true", required=True)
-    parser.add_argument("--pilot", action="store_true", help="Three unscored diagnostic starts")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--pilot", action="store_true", help="Three unscored diagnostic starts")
+    mode.add_argument("--backlog", action="store_true", help="Block recognition and queue one second of extra audio")
     args = parser.parse_args()
-    run(args.derived, args.output, args.pilot)
+    run(args.derived, args.output, args.pilot, args.backlog)
