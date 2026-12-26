@@ -3586,6 +3586,45 @@ struct ScribeCoordinatorTests {
     }
 
     @Test
+    func localPreviewIsBoundToTheLiveSourceAndNeverRedraftsOrPosts() async throws {
+        let reader = SelectedTextRuntimeTestReader(text: "Review draft_id and renderPreview.")
+        let controller = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true), reader: reader,
+            permissions: { .init(accessibility: true) }
+        )
+        let provider = CapturingScribeProvider(resultText: "Review draft_id and renderPreview, please.")
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, recognitionSignature: .init(role: "AXTextArea", subrole: nil, identifierAncestry: []),
+            selectedTextContext: controller, engine: StubScribeTranscriptionEngine(text: "Make this warmer.")
+        )
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        await coordinator.finishRecording()
+        let source = try #require(coordinator.selectedTextReviewSource)
+        let draft = coordinator.reviewedResult
+        #expect(await reader.previews.isEmpty)
+        #expect(await coordinator.previewSelectedTextSource(id: UUID(), kind: .code) == nil)
+        fixture.context.shouldVerify = false
+        #expect(await coordinator.previewSelectedTextSource(id: source.id, kind: .filename) == nil)
+        #expect(await reader.previews.isEmpty)
+        fixture.context.reviewControlFocusAllowed = true
+        let result = await coordinator.previewSelectedTextSource(id: source.id, kind: .code)
+        try #require(result?.lines == ["draft_id", "renderPreview"])
+        #expect(await reader.previews == [.code])
+        await reader.suspendNextRead()
+        let late = Task { await coordinator.previewSelectedTextSource(id: source.id, kind: .nearby) }
+        await reader.waitForPendingRead()
+        coordinator.excludeSelectedTextSource(id: source.id)
+        await reader.resume()
+        #expect(await late.value == nil)
+        #expect(await coordinator.previewSelectedTextSource(id: source.id, kind: .filename) == nil)
+        #expect(await reader.previews == [.code, .nearby])
+        #expect(coordinator.reviewedResult == draft)
+        #expect(await provider.requests.count == 1)
+        #expect(fixture.context.insertedTexts.isEmpty)
+    }
+
+    @Test
     func excludingSelectedSourceKeepsAttributionButDisablesInsertionAndRetry() async throws {
         let text = "Original selected source with Cafe\u{301}."
         let reader = SelectedTextRuntimeTestReader(text: text)

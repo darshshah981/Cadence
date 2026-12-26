@@ -2,8 +2,9 @@ import AppKit
 import ApplicationServices
 import Foundation
 
-/// Narrow native-field adapter. It is not registered or invoked automatically.
-/// No value, title, clipboard, child collection, or document text is read.
+/// Native-field adapter. Normal capture reads only the authorized selection.
+/// A separate user action can preview bounded ranges or the name of a saved
+/// file. No path ever requests the full field value, clipboard or window title.
 struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
     // A posted event may never reach the editor. Observe only the selected
     // range on the authorized field. Never read the replacement or document.
@@ -35,6 +36,88 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         } onCancel: {
             work.cancel()
         }
+    }
+
+    func readPreview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot,
+                     budget: ComposeContentCaptureBudget) async throws -> ComposeReviewPreview? {
+        let work = Task.detached(priority: .userInitiated) {
+            try Self.performPreview(kind, for: snapshot, budget: budget)
+        }
+        return try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: {
+            work.cancel()
+        }
+    }
+
+    private static func performPreview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot,
+                                       budget: ComposeContentCaptureBudget) throws -> ComposeReviewPreview? {
+        let target = snapshot.target
+        guard budget.isValid, target.action.eligibility == .eligible, AXIsProcessTrusted(),
+              target.source.process.bundleIdentifier == ComposeTextEditApplicationIdentity.bundleIdentifier,
+              target.source.process.bundleURL == ComposeTextEditApplicationIdentity.bundleURL,
+              target.source.recognitionSignature?.role == "AXTextArea",
+              snapshot.selectedRange.isValid, snapshot.selectedRange.length > 0,
+              snapshot.selectedRange.length == snapshot.selectedText.utf16.count,
+              snapshot.selectedText.utf8.count <= budget.maximumUTF8Bytes else { return nil }
+        let limiter = AttributeBudget(budget)
+        func boundField() throws -> InspectedTarget {
+            let field = try inspectTarget(target, limiter: limiter, allowReviewFocus: true)
+            guard try selectedRange(from: field.element, limiter: limiter) == snapshot.selectedRange,
+                  AXIsProcessTrusted(),
+                  let value = try attribute(kAXSelectedTextAttribute as CFString,
+                                            from: field.element, limiter: limiter) as? String,
+                  value.utf8.elementsEqual(snapshot.selectedText.utf8) else {
+                throw ComposeContentCaptureFailure.selectionChanged
+            }
+            return field
+        }
+        let field = try boundField()
+        let result: ComposeReviewPreview?
+        switch kind {
+        case .application:
+            guard let app = NSRunningApplication(processIdentifier: target.source.process.processIdentifier),
+                  app.launchDate == target.source.process.launchDate,
+                  let name = app.localizedName, let bundle = app.bundleIdentifier else { return nil }
+            result = .application(name: name, bundleID: bundle)
+        case .code:
+            result = .identifiers(in: snapshot.selectedText)
+        case .filename:
+            guard let document = try stringAttribute(kAXDocumentAttribute as CFString,
+                                                     from: field.window, limiter: limiter) else { return nil }
+            result = .filename(localDocument: document)
+        case .nearby:
+            guard let count = try attribute(kAXNumberOfCharactersAttribute as CFString,
+                                            from: field.element, limiter: limiter) as? Int,
+                  let ranges = ComposeReviewPreview.adjacentRanges(selection: snapshot.selectedRange,
+                                                                  total: count) else { return nil }
+            let before = try excerpt(ranges.before, in: field.element, limiter: limiter)
+            let after = try excerpt(ranges.after, in: field.element, limiter: limiter)
+            result = .nearby(before: before, after: after)
+        }
+        try field.validateSameField(as: boundField())
+        try limiter.check()
+        return result
+    }
+
+    private static func excerpt(_ range: ComposeSelectedTextRange, in field: AXUIElement,
+                                limiter: AttributeBudget) throws -> String {
+        guard range.isValid, range.length <= ComposeReviewPreview.contextLimit else {
+            throw ComposeContentCaptureFailure.contextTooLarge
+        }
+        if range.length == 0 { return "" }
+        var query = CFRange(location: range.location, length: range.length)
+        var value: CFTypeRef?
+        let timeout = try limiter.messageTimeoutSeconds()
+        guard AXIsProcessTrusted(), let parameter = AXValueCreate(.cfRange, &query),
+              AXUIElementSetMessagingTimeout(field, timeout) == .success,
+              AXUIElementCopyParameterizedAttributeValue(
+                  field, kAXStringForRangeParameterizedAttribute as CFString, parameter, &value
+              ) == .success, let text = value as? String, text.utf16.count == range.length else {
+            throw ComposeContentCaptureFailure.unsupportedAttribute
+        }
+        try limiter.check()
+        return text
     }
 
     private static func performRead(
@@ -134,13 +217,16 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
     }
 
     private static func inspectTarget(
-        _ target: ComposeContentCaptureTarget, limiter: AttributeBudget
+        _ target: ComposeContentCaptureTarget, limiter: AttributeBudget, allowReviewFocus: Bool = false
     ) throws -> InspectedTarget {
+        func hasFocus(_ app: NSRunningApplication) -> Bool {
+            app.isActive || (allowReviewFocus && NSRunningApplication.current.isActive)
+        }
         try limiter.check()
         let process = target.source.process
         guard let expectedLaunchDate = process.launchDate,
               let app = NSRunningApplication(processIdentifier: process.processIdentifier),
-              !app.isTerminated, app.isActive,
+              !app.isTerminated, hasFocus(app),
               app.bundleIdentifier == process.bundleIdentifier,
               app.bundleURL?.standardizedFileURL.resolvingSymlinksInPath() == process.bundleURL,
               app.launchDate == expectedLaunchDate else {
@@ -176,7 +262,7 @@ struct SystemComposeSelectedTextReader: ComposeSelectedTextReading {
         guard AXIsProcessTrusted() else {
             throw ComposeContentCaptureFailure.policy(.missingPlatformPermission)
         }
-        guard app.isActive, !app.isTerminated else { throw ComposeContentCaptureFailure.targetChanged }
+        guard hasFocus(app), !app.isTerminated else { throw ComposeContentCaptureFailure.targetChanged }
         return InspectedTarget(identity: target.source, element: element, window: window)
     }
 

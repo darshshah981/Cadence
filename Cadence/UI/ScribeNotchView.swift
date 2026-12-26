@@ -168,6 +168,7 @@ final class ScribeNotchViewModel: ObservableObject {
     var onCancelScreenDraft: ((UUID) -> Void)?
     var onExcludeSelectedTextSource: ((UUID) -> Void)?
     var onInspectSelectedTextSource: ((UUID) -> Bool)?
+    var onPreviewSelectedTextSource: ComposeReviewPreviewAction?
     var onRecordWithoutSelectedSource: ((UUID) -> Void)?
     var onRefreshSelectedTextSource: ((UUID) -> Void)?
     var onRegenerateExcludingFacts: ((ScribeSessionFactsReviewSource.Exclusion) -> Void)?
@@ -1152,7 +1153,8 @@ struct ScribeNotchView: View {
                     onExclude: { model.onExcludeSelectedTextSource?($0) },
                     onRecordNewMessage: { model.onRecordWithoutSelectedSource?($0) },
                         onRefresh: { model.onRefreshSelectedTextSource?($0) },
-                    onPresentationChange: { model.setInspectingSource($0, sourceID: source.id) })
+                    onPresentationChange: { model.setInspectingSource($0, sourceID: source.id) },
+                    onPreview: model.onPreviewSelectedTextSource)
             } else if model.showsRefinementActions, let status = model.selectedTextContextStatus {
                 Text(status)
                     .font(.system(size: 9, weight: .medium))

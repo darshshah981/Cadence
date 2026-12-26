@@ -1,7 +1,10 @@
+import AppKit
 import SwiftUI
 
-/// Progressive disclosure of the source behind the current draft. This view
-/// cannot capture, choose a provider, change consent or write a memory record.
+typealias ComposeReviewPreviewAction = @MainActor (UUID, ComposeReviewPreview.Kind) async -> ComposeReviewPreview?
+
+/// Opening the inspector only shows the frozen selection. Additional reads
+/// require a separate button press and cannot change the draft or its source.
 struct ScribeSelectedTextSourceControl: View {
     let source: ScribeSelectedTextReviewSource
     let identifier: String
@@ -10,6 +13,7 @@ struct ScribeSelectedTextSourceControl: View {
     let onRecordNewMessage: (UUID) -> Void
     let onRefresh: (UUID) -> Void
     let onPresentationChange: (Bool) -> Void
+    var onPreview: ComposeReviewPreviewAction? = nil
     @State private var isPresented = false
     @FocusState private var triggerFocused: Bool
 
@@ -36,7 +40,7 @@ struct ScribeSelectedTextSourceControl: View {
             ScribeSelectedTextSourceInspector(source: source, identifier: identifier,
                 onDone: { isPresented = false }, onExclude: onExclude,
                 onRecordNewMessage: { id in isPresented = false; onRecordNewMessage(id) },
-                onRefresh: { id in isPresented = false; onRefresh(id) })
+                onRefresh: { id in isPresented = false; onRefresh(id) }, onPreview: onPreview)
         }
         .onChange(of: isPresented) { _, open in
             onPresentationChange(open)
@@ -58,6 +62,9 @@ struct ScribeSelectedTextSourceInspector: View {
     let onRecordNewMessage: (UUID) -> Void
     let onRefresh: (UUID) -> Void
 
+    var onPreview: ComposeReviewPreviewAction? = nil
+    @State private var showsChecks = false
+
     private struct Replacement {
         enum Action { case record, refresh }
         let action: Action
@@ -75,44 +82,56 @@ struct ScribeSelectedTextSourceInspector: View {
                         .focused($doneFocused)
                         .keyboardShortcut(.cancelAction)
                 }
-                Text(source.isExcluded ? source.exclusionMessage : "This complete selection was processed on this Mac. It is not saved to history.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                ScrollView {
-                    Text(verbatim: source.text)
-                        .privacySensitive()
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .accessibilityIdentifier(identifier + "-source")
-                }
-                .frame(maxHeight: 180)
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("Complete selection")
-                        .font(.caption2).foregroundStyle(.secondary)
-                    if source.isExcluded {
-                        Button("Record new message") { replacement = Replacement(action: .record, sourceID: source.id) }
-                            .help("Discard this draft and record the complete replacement message. This recording will not read selected text.")
-                            .accessibilityHint("Discards this draft. Selected-text capture is off for the new recording.")
-                            .accessibilityIdentifier(identifier + "-record-new-message")
-                    } else {
-                        Button("Exclude from request") { onExclude(source.id) }
-                            .accessibilityIdentifier(identifier + "-exclude")
+                if showsChecks, !source.isExcluded, let onPreview {
+                    ScribeLocalPreviewPane(sourceID: source.id, identifier: identifier, preview: onPreview) {
+                        showsChecks = false
+                        doneFocused = true
+                    }.id(source.id)
+                } else {
+                    Text(source.isExcluded ? source.exclusionMessage : "This complete selection was processed on this Mac. It is not saved to history.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ScrollView {
+                        Text(verbatim: source.text)
+                            .privacySensitive()
+                            .font(.body)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier(identifier + "-source")
                     }
-                }
-                if !source.isExcluded {
-                    Button("Refresh selection") { replacement = Replacement(action: .refresh, sourceID: source.id) }
-                        .help("Discard this draft, read the current selection in the original field, and apply the same spoken edit again.")
-                        .accessibilityHint("Discards this draft and creates a new draft from the current selection. Does not record your voice.")
-                        .accessibilityIdentifier(identifier + "-refresh")
+                    .frame(maxHeight: 180)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Complete selection")
+                            .font(.caption2).foregroundStyle(.secondary)
+                        if source.isExcluded {
+                            Button("Record new message") { replacement = Replacement(action: .record, sourceID: source.id) }
+                                .help("Discard this draft and record the complete replacement message. This recording will not read selected text.")
+                                .accessibilityHint("Discards this draft. Selected-text capture is off for the new recording.")
+                                .accessibilityIdentifier(identifier + "-record-new-message")
+                        } else {
+                            Button("Exclude from request") { onExclude(source.id) }
+                                .accessibilityIdentifier(identifier + "-exclude")
+                        }
+                    }
+                    if !source.isExcluded {
+                        Button("Refresh selection") { replacement = Replacement(action: .refresh, sourceID: source.id) }
+                            .help("Discard this draft, read the current selection in the original field, and apply the same spoken edit again.")
+                            .accessibilityHint("Discards this draft and creates a new draft from the current selection. Does not record your voice.")
+                            .accessibilityIdentifier(identifier + "-refresh")
+                    }
+                    if !source.isExcluded, onPreview != nil {
+                        Button("Check more on this Mac…") { showsChecks = true }
+                            .accessibilityHint("Choose what to preview. Opening these options reads nothing.")
+                            .accessibilityIdentifier(identifier + "-checks")
+                    }
                 }
             }
             .padding(16)
             .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
             .onAppear { doneFocused = true }
-            .onChange(of: source.id) { _, _ in replacement = nil }
-            .onChange(of: source.isExcluded) { _, _ in replacement = nil }
+            .onChange(of: source.id) { _, _ in replacement = nil; showsChecks = false }
+            .onChange(of: source.isExcluded) { _, _ in replacement = nil; showsChecks = false }
             .alert("Replace this draft?", isPresented: Binding(
                 get: { replacement != nil }, set: { if !$0 { replacement = nil } }
             ), presenting: replacement) { choice in
@@ -130,6 +149,113 @@ struct ScribeSelectedTextSourceInspector: View {
                      ? "This discards the current draft and starts recording without selected text."
                      : "This discards the current draft and reads the selection in the original field again.")
             }
+    }
+}
+
+/// This is the only owner of the result. Leaving this pane cancels the
+/// current read, and changing categories immediately drops the prior text.
+struct ScribeLocalPreviewPane: View {
+    let sourceID: UUID
+    let identifier: String
+    let preview: ComposeReviewPreviewAction
+    let onBack: () -> Void
+
+    private struct Request: Equatable {
+        let id = UUID()
+        let kind: ComposeReviewPreview.Kind
+    }
+    @State private var request: Request?
+    @State private var result: ComposeReviewPreview?
+    @State private var unavailable = false
+    @FocusState private var backFocused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Button("Back to selection", systemImage: "chevron.left") { clear(); onBack() }
+                .focused($backFocused)
+                .accessibilityIdentifier(identifier + "-back")
+            Text("Each choice checks TextEdit once. Previews stay here for 30 seconds. They aren’t saved or sent to a model.")
+                .font(.caption).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            choice(.nearby, "Nearby text", "Up to 80 characters on either side")
+            choice(.filename, "File name", "Read the document URL to show only the name")
+            choice(.code, "Code identifiers", "Find up to 12 names in the selection")
+            choice(.application, "Source app", "Verify its name and app identifier")
+            if let request {
+                HStack {
+                    Text(result == nil && !unavailable ? "Checking…" : "Local preview")
+                        .font(.caption.weight(.medium))
+                    Spacer()
+                    Button("Hide", action: clear)
+                }
+                if let result {
+                    ScribeLocalPreviewContent(result: result)
+                        .accessibilityIdentifier(identifier + "-preview-" + request.kind.rawValue)
+                } else if unavailable {
+                    Text("Nothing to show. Check the selection and access in TextEdit.")
+                        .font(.caption).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+        }
+        .onAppear { backFocused = true }
+        .task(id: request) {
+            guard let frozen = request else { return }
+            let value = await preview(sourceID, frozen.kind)
+            guard !Task.isCancelled, request == frozen else { return }
+            result = value
+            unavailable = value == nil
+            do { try await Task.sleep(for: .seconds(30)) } catch { return }
+            if request == frozen { clear() }
+        }
+        .onDisappear(perform: clear)
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.didActivateApplicationNotification)) { _ in clear() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.willSleepNotification)) { _ in clear() }
+        .onReceive(NSWorkspace.shared.notificationCenter.publisher(for: NSWorkspace.sessionDidResignActiveNotification)) { _ in clear() }
+    }
+
+    private func choice(_ kind: ComposeReviewPreview.Kind, _ title: String, _ detail: String) -> some View {
+        Button {
+            clear()
+            request = Request(kind: kind)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.body.weight(.medium))
+                Text(detail).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+        }
+        .buttonStyle(.borderless)
+        .accessibilityLabel(Text(title + ". " + detail))
+        .accessibilityIdentifier(identifier + "-check-" + kind.rawValue)
+    }
+
+    private func clear() {
+        request = nil
+        result = nil
+        unavailable = false
+    }
+}
+
+struct ScribeLocalPreviewContent: View {
+    let result: ComposeReviewPreview
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                if result.kind == .nearby {
+                    ForEach(result.lines.indices, id: \.self) { index in
+                        Text(index == 0 ? "Before selection" : "After selection")
+                            .font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: result.lines[index].isEmpty ? "—" : result.lines[index])
+                    }
+                } else {
+                    Text(verbatim: result.lines.joined(separator: " · "))
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .privacySensitive()
+        }
+        .frame(maxHeight: 96)
     }
 }
 

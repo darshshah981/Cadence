@@ -19,6 +19,7 @@ struct ComposeTextEditSurfaceProbe {
     static let applicationURL = URL(fileURLWithPath: "/System/Applications/TextEdit.app")
         .standardizedFileURL.resolvingSymlinksInPath()
     static let initialText = "SYNTHETIC TextEdit document for Cadence insertion verification.\n"
+        + (mode == "--preview" ? "First café 🪴. Review renderItems and pending_id. Keep this note.\n" : "")
     private static let insertedText = "Nila, Friday is tentative."
     private static let replacementText = "SYNTHETIC revised."
     @MainActor private static var readbackDiagnostic = "none"
@@ -48,7 +49,7 @@ struct ComposeTextEditSurfaceProbe {
         if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--private-copy" {
             exit(WorkflowClipboardPeer.replaceSentinel(token: CommandLine.arguments[2]) ? 0 : 1)
         }
-        guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded", "--windows", "--focus"].contains(mode)
+        guard (2...3).contains(CommandLine.arguments.count), (["--run", "--words", "--guarded", "--windows", "--focus", "--preview"].contains(mode)
             || TextEditWorkflow.Phase(rawValue: mode) != nil) else {
             print("status=invalid_arguments")
             exit(2)
@@ -80,6 +81,8 @@ struct ComposeTextEditSurfaceProbe {
             try await run(documentURL: URL(fileURLWithPath: CommandLine.arguments[1]))
             if let phase = TextEditWorkflow.Phase(rawValue: mode) {
                 print("status=passed phase=\(phase.rawValue)")
+            } else if mode == "--preview" {
+                print("status=passed selection=true nearby=true filename=true code=true app=true drift_refused=true revoked=true unchanged=true")
             } else if mode == "--focus" {
                 print("status=passed owned_windows=2 review_focus=true relaunch_isolated=true")
             } else if mode == "--windows" {
@@ -152,8 +155,9 @@ struct ComposeTextEditSurfaceProbe {
         // A new instance must not restore another window into this fixture.
         configuration.arguments = ["-ApplePersistenceIgnoreState", "YES", "-NSQuitAlwaysKeepsWindows", "NO"]
         configuration.activates = true
+        let documents = mode == "--preview" ? [document] : [document, sibling]
         let app = try await NSWorkspace.shared.open(
-            [document, sibling], withApplicationAt: applicationURL, configuration: configuration
+            documents, withApplicationAt: applicationURL, configuration: configuration
         )
         guard !existing.contains(app.processIdentifier),
               app.bundleIdentifier == ScribeTextEditDocumentIdentityAdapter.bundleIdentifier,
@@ -163,13 +167,81 @@ struct ComposeTextEditSurfaceProbe {
 
         do {
             if let operation { try await operation(app, document, sibling) }
+            else if mode == "--preview" { try await verifyPreview(app: app, document: document) }
             else { try await exercise(app: app, document: document, sibling: sibling, engine: engine) }
         } catch {
-            let closed = await closeOwnedInstance(app, documents: [document, sibling])
+            let closed = await closeOwnedInstance(app, documents: documents)
             if !closed { print("fixture_closed=false") }
             throw error
         }
-        guard await closeOwnedInstance(app, documents: [document, sibling]) else { throw Failure.cleanup }
+        guard await closeOwnedInstance(app, documents: documents) else { throw Failure.cleanup }
+    }
+
+    /// No typing, clipboard, model or saved edit. Use the real read adapter
+    /// only on the one newly launched, content-checked synthetic document.
+    @MainActor
+    private static func verifyPreview(app: NSRunningApplication, document: URL) async throws {
+        stage = "previewEditor"
+        let editor = try await waitForOwnedEditor(app: app, document: document)
+        let selected = "Review renderItems and pending_id."
+        let range = (initialText as NSString).range(of: selected)
+        func setSelection(_ selection: NSRange) throws {
+            var value = CFRange(location: selection.location, length: selection.length)
+            guard app.isActive, NSWorkspace.shared.frontmostApplication == app,
+                  text(kAXValueAttribute as CFString, from: editor) == initialText,
+                  let parameter = AXValueCreate(.cfRange, &value),
+                  AXUIElementSetAttributeValue(editor, kAXSelectedTextRangeAttribute as CFString, parameter) == .success
+            else { throw Failure.cannotSetCaret }
+        }
+        try setSelection(range)
+        let service = ScribeContextService()
+        try await service.prepareTarget()
+        let capture = try service.capture()
+        defer { service.clear(capture) }
+        guard capture.target.processIdentifier == app.processIdentifier,
+              try service.verifyTargetAllowingComposeReviewFocus(for: capture) else { throw Failure.wrongApplication }
+        let controller = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true),
+            permissions: { .init(accessibility: AXIsProcessTrusted()) }
+        )
+        let id = UUID()
+        defer { controller.clear(actionID: id) }
+        controller.beginCapture(actionID: id, capture: capture, destination: .legacyLocal)
+        stage = "previewSelection"
+        guard let source = await controller.selectedText(for: id), source.selectedText == selected else {
+            throw Failure.selectedCaptureRejected
+        }
+        stage = "previewNeighbors"
+        let expectedBefore = (initialText as NSString).substring(to: range.location)
+        let expectedAfter = (initialText as NSString).substring(from: NSMaxRange(range))
+        guard expectedBefore.utf16.count <= ComposeReviewPreview.contextLimit,
+              await controller.preview(.nearby, for: source)?.lines == [expectedBefore, expectedAfter] else {
+            throw Failure.wrongDocument
+        }
+        stage = "previewName"
+        guard await controller.preview(.filename, for: source)?.lines == [document.lastPathComponent] else {
+            throw Failure.wrongDocument
+        }
+        stage = "previewCode"
+        guard await controller.preview(.code, for: source)?.lines == ["renderItems", "pending_id"] else {
+            throw Failure.wrongDocument
+        }
+        stage = "previewApplication"
+        guard let name = app.localizedName,
+              await controller.preview(.application, for: source)?.lines == [name, ComposeTextEditApplicationIdentity.bundleIdentifier]
+        else { throw Failure.wrongApplication }
+        stage = "previewChanged"
+        try setSelection(NSRange(location: 0, length: 1))
+        for kind in ComposeReviewPreview.Kind.allCases {
+            guard await controller.preview(kind, for: source) == nil else { throw Failure.movedRange }
+        }
+        try setSelection(range)
+        controller.updatePreferences(.init())
+        for kind in ComposeReviewPreview.Kind.allCases {
+            guard await controller.preview(kind, for: source) == nil else { throw Failure.privacy }
+        }
+        guard text(kAXValueAttribute as CFString, from: editor) == initialText,
+              try Data(contentsOf: document) == Data(initialText.utf8) else { throw Failure.wrongDocument }
     }
 
     @MainActor

@@ -50,6 +50,35 @@ struct ScribeSourceInspectorLayoutTests {
         try png.write(to: output.appendingPathComponent(fixture + ".png"), options: .atomic)
     }
 
+    @Test(arguments: ["light", "dark", "large"])
+    func localChecksAreBoundedAndDoNotReadWhenShown(_ fixture: String) throws {
+        var reads = 0
+        let content = ScribeLocalPreviewPane(sourceID: UUID(), identifier: "fixture-preview", preview: { _, _ in
+            reads += 1
+            return nil
+        }, onBack: {})
+        .environment(\.colorScheme, fixture == "dark" ? .dark : .light)
+        .environment(\.dynamicTypeSize, fixture == "large" ? .accessibility2 : .large)
+        .frame(width: 308)
+        let host = NSHostingView(rootView: content)
+        let size = host.fittingSize
+        #expect(abs(size.width - 308) < 1)
+        #expect(size.height > 100 && size.height <= 285)
+        host.frame = NSRect(origin: .zero, size: size)
+        host.layoutSubtreeIfNeeded()
+        #expect(reads == 0)
+        let identifiers = try #require(ComposeReviewPreview.identifiers(in: String(repeating: "renderItems UPDATE_ID ", count: 10)))
+        let filename = try #require(ComposeReviewPreview.filename(localDocument: "file:///tmp/" + String(repeating: "w", count: 240)))
+        let nearby = try #require(ComposeReviewPreview.nearby(before: String(repeating: "ñ", count: 80),
+                                                            after: String(repeating: "字", count: 80)))
+        for result in [identifiers, filename, nearby] {
+            let detail = NSHostingView(rootView: ScribeLocalPreviewContent(result: result).frame(width: 308))
+            let detailSize = detail.fittingSize
+            #expect(detailSize.width <= 309)
+            #expect(detailSize.height <= 97)
+        }
+    }
+
     @Test(arguments: ["short-light", "short-dark", "long-light", "long-dark", "excluded-light", "excluded-dark"])
     func sourceInspectorHasBoundedNativeLayout(_ fixture: String) throws {
         let isLong = fixture.hasPrefix("long")

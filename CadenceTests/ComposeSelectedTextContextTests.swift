@@ -419,6 +419,142 @@ struct ComposeSelectedTextContextTests {
         }
     }
 
+    @Test
+    func extraChecksRequireIndividualUserActionsAndNeverEnterTheRewrite() async throws {
+        let reader = SelectedTextRuntimeTestReader(text: "Review renderPreview and draft_id.")
+        let controller = makeController(reader)
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(), destination: .legacyLocal)
+        let source = try #require(await controller.selectedText(for: id))
+        let request = ScribeRequest(id: id, intent: .compose, spokenTranscript: "Make this shorter.")
+        let before = try controller.compileRewrite(request, using: source, destination: .legacyLocal)
+        #expect(await reader.previews.isEmpty)
+        #expect(ComposeReviewPreview.Kind.allCases.map(\.category) == [.surroundingText, .fileNames, .codeIdentifiers, .applicationMetadata])
+        let nearby = await controller.preview(.nearby, for: source)
+        #expect(nearby?.lines == ["Earlier paragraph", "Following paragraph"])
+        #expect(await reader.previews == [.nearby])
+        let file = await controller.preview(.filename, for: source)
+        #expect(file?.lines == ["Local draft.txt"])
+        #expect(await reader.previews == [.nearby, .filename])
+        let names = await controller.preview(.code, for: source)
+        #expect(names?.lines == ["renderPreview", "draft_id"])
+        #expect(await reader.previews == [.nearby, .filename, .code])
+        let app = await controller.preview(.application, for: source)
+        #expect(app?.lines == ["TextEdit", "com.apple.TextEdit"])
+        let after = try controller.compileRewrite(request, using: source, destination: .legacyLocal)
+        #expect(before.input == after.input)
+        #expect(controller.compilationIsCurrent(before, using: source))
+        controller.clear(actionID: id)
+        #expect(await controller.preview(.nearby, for: source) == nil)
+        #expect(await reader.previews.count == 4)
+    }
+
+    @Test(arguments: ["permission", "expiry", "replacement", "cancel", "wrongKind", "revoked"])
+    func previewDiscardsStaleReads(_ change: String) async throws {
+        var clock = Date()
+        var permission = true
+        let reader = SelectedTextRuntimeTestReader()
+        let controller = ComposeSelectedTextContextController(
+            preferences: .init(isEnabled: true, textEditAllowed: true), reader: reader,
+            permissions: { .init(accessibility: permission) }, now: { clock }
+        )
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        let capture = selectedTextRuntimeCapture()
+        controller.beginCapture(actionID: id, capture: capture, destination: .legacyLocal)
+        let source = try #require(await controller.selectedText(for: id))
+        await reader.suspendNextRead()
+        let pending = Task { await controller.preview(.nearby, for: source) }
+        await reader.waitForPendingRead()
+        switch change {
+        case "permission": permission = false
+        case "expiry": clock.addTimeInterval(1)
+        case "replacement": controller.beginCapture(actionID: id, capture: capture, destination: .legacyLocal)
+        case "cancel": pending.cancel()
+        case "wrongKind": await reader.useIncorrectKind()
+        case "revoked": controller.updatePreferences(.init())
+        default: Issue.record("Unknown case")
+        }
+        await reader.resume()
+        #expect(await pending.value == nil)
+        if change == "permission" || change == "revoked" {
+            #expect(await controller.preview(.filename, for: source) == nil)
+            #expect(await reader.previews == [.nearby])
+        }
+    }
+
+    @Test
+    func changingPreviewKindRetiresTheEarlierRead() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        let controller = makeController(reader)
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(), destination: .legacyLocal)
+        let source = try #require(await controller.selectedText(for: id))
+        await reader.suspendNextRead()
+        let earlier = Task { await controller.preview(.nearby, for: source) }
+        await reader.waitForPendingRead()
+        let chosen = await controller.preview(.filename, for: source)
+        await reader.resume()
+        #expect(chosen?.lines == ["Local draft.txt"])
+        #expect(await earlier.value == nil)
+        #expect(await reader.previews == [.nearby, .filename])
+    }
+
+    @Test
+    func previewNeverRunsOnTextEditSearchOrACloudInvocation() async throws {
+        let reader = SelectedTextRuntimeTestReader()
+        let controller = makeController(reader)
+        defer { controller.clear(actionID: nil) }
+        let id = UUID()
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(role: "AXTextField"), destination: .legacyLocal)
+        let source = try #require(await controller.selectedText(for: id))
+        for kind in ComposeReviewPreview.Kind.allCases {
+            #expect(await controller.preview(kind, for: source) == nil)
+        }
+        controller.beginCapture(actionID: id, capture: selectedTextRuntimeCapture(), destination: .openAIDirect)
+        #expect(await controller.selectedText(for: id) == nil)
+        #expect(await controller.preview(.filename, for: source) == nil)
+        #expect(await reader.previews.isEmpty)
+    }
+
+    @Test
+    func adjacentPreviewUsesBoundedUTF16OffsetsAndRejectsInvalidEdges() {
+        let ranges = ComposeReviewPreview.adjacentRanges(selection: .init(location: 125, length: 7), total: 1_000)
+        #expect(ranges?.before == .init(location: 45, length: 80))
+        #expect(ranges?.after == .init(location: 132, length: 80))
+        let edges = ComposeReviewPreview.adjacentRanges(selection: .init(location: 0, length: 7), total: 8)
+        #expect(edges?.before.length == 0)
+        #expect(edges?.after == .init(location: 7, length: 1))
+        #expect(ComposeReviewPreview.adjacentRanges(selection: .init(location: Int.max, length: 1), total: Int.max) == nil)
+        #expect(ComposeReviewPreview.adjacentRanges(selection: .init(location: 4, length: 2), total: 5) == nil)
+        #expect(ComposeReviewPreview.nearby(before: "", after: "") == nil)
+        #expect(ComposeReviewPreview.nearby(before: String(repeating: "😄", count: 41), after: "") == nil)
+        #expect(ComposeReviewPreview.nearby(before: "line\nbreak", after: "\u{fffd}") == nil)
+        #expect(ComposeReviewPreview.nearby(before: "line\nbreak", after: "末尾👩‍💻") != nil)
+        #expect(ComposeReviewPreview.application(name: "TextEdit", bundleID: "com.example.Other") == nil)
+        #expect(ComposeReviewPreview.application(name: "/tmp/bad", bundleID: "com.apple.TextEdit") == nil)
+    }
+
+    @Test
+    func previewNeverReturnsAPathOrMisleadingName() {
+        #expect(ComposeReviewPreview.filename(localDocument: "file:///tmp/Notes%20file.txt")?.lines == ["Notes file.txt"])
+        for value in [
+            "file://remote/home/Draft", "https://example.org/filename", "file:////share/sub/file",
+            "file:///a/%2e%2E/test", "file:///a%2fb", "file:///a/b/", "file:///a/file?data", "file:///a/file#data",
+            "file:///x/back%5Cslash", "file:///x/%00.txt", "file:///x/%E2%80%AEcod.exe", "file:///a/%20",
+            "file:///" + String(repeating: "f", count: 256)
+        ] {
+            #expect(ComposeReviewPreview.filename(localDocument: value) == nil)
+        }
+        #expect(ComposeReviewPreview.identifiers(in: "Ordinary sentence with NO code.") == nil)
+        #expect(ComposeReviewPreview.identifiers(in: "makeView makeView FOO_BAR foo_bar 3x_y ___")?.lines
+                == ["makeView", "FOO_BAR", "foo_bar"])
+        let names = (1...50).map { "value_\($0)" }.joined(separator: " ")
+        #expect(ComposeReviewPreview.identifiers(in: names)?.lines.count == 12)
+    }
+
     private func makeController(_ reader: SelectedTextRuntimeTestReader) -> ComposeSelectedTextContextController {
         .init(preferences: .init(isEnabled: true, textEditAllowed: true), reader: reader, permissions: { .init(accessibility: true) })
     }
@@ -437,6 +573,23 @@ actor SelectedTextRuntimeTestReader: ComposeSelectedTextReading {
     private var text: String
     private(set) var rangeReadCount = 0
     private var pendingLocations: [Int] = []
+    private(set) var previews: [ComposeReviewPreview.Kind] = []
+    private var wrongKind = false
+    func useIncorrectKind() { wrongKind = true }
+    func readPreview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot,
+                     budget: ComposeContentCaptureBudget) async throws -> ComposeReviewPreview? {
+        previews.append(kind)
+        if suspend {
+            suspend = false
+            await withCheckedContinuation { continuation = $0 }
+        }
+        switch wrongKind ? .filename : kind {
+        case .nearby: return .nearby(before: "Earlier paragraph", after: "Following paragraph")
+        case .filename: return .filename(localDocument: "file:///tmp/Local%20draft.txt")
+        case .code: return .identifiers(in: snapshot.selectedText)
+        case .application: return .application(name: "TextEdit", bundleID: "com.apple.TextEdit")
+        }
+    }
     func setPendingLocations(_ locations: [Int]) { pendingLocations = locations }
     private var caretLocation = 8 // Offset three plus the fixture's default "Draft".
     func setCaretLocation(_ location: Int) { caretLocation = location }

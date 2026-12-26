@@ -4,13 +4,13 @@ set -euo pipefail
 
 case "${1:-}" in
   --check) [[ $# -eq 1 ]] || exit 2 ;;
-  --run|--words|--guarded|--windows|--focus|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout)
+  --run|--words|--guarded|--windows|--focus|--preview|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout)
     if [[ $# -ne 2 || "${2:-}" != "--allow-desktop-focus" ]]; then
       echo 'Stopped before build. This opens synthetic TextEdit documents, takes focus and sends keystrokes. Use --check for a background build. Only add --allow-desktop-focus with explicit permission for this run.' >&2
       exit 2
     fi
     ;;
-  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--windows|--focus|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout) --allow-desktop-focus' >&2; exit 2 ;;
+  *) echo 'Usage: run.sh --check | (--run|--words|--guarded|--windows|--focus|--preview|--workflow|--workflow-voice|--workflow-refine|--workflow-timeout) --allow-desktop-focus' >&2; exit 2 ;;
 esac
 mode="$1"
 root="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -49,7 +49,7 @@ fixture_dir="$(mktemp -d /tmp/cadence-compose-textedit.XXXXXX)"
 retire_successful_fixture() {
   local status=$?
   if [[ "$status" -ne 0 ]]; then return "$status"; fi
-python3 -B - "$fixture_dir" <<'PYTHON'
+python3 -B - "$fixture_dir" "$mode" <<'PYTHON'
 from pathlib import Path
 import os, re, sys
 folder = Path(sys.argv[1])
@@ -60,10 +60,13 @@ if (folder.parent != Path("/tmp") or not re.fullmatch(r"cadence-compose-textedit
 folder = folder.resolve()
 original, sibling = folder / "Synthetic.txt", folder / "Second" / "Synthetic.txt"
 header = b"SYNTHETIC TextEdit document for Cadence insertion verification.\n"
+if sys.argv[2] == "--preview":
+    header += "First café 🪴. Review renderItems and pending_id. Keep this note.\n".encode()
 for item in (original, sibling):
     if item.is_symlink() or item.resolve() != item or item.stat().st_uid != os.getuid():
         raise SystemExit("Unexpected document fixture identity")
-if not original.read_bytes().startswith(header) or sibling.read_bytes() != header:
+if (not original.read_bytes().startswith(header) or sibling.read_bytes() != header
+        or (sys.argv[2] == "--preview" and original.read_bytes() != header)):
     raise SystemExit("Preserved changed fixture after readback")
 original.unlink()
 sibling.unlink()
@@ -75,7 +78,16 @@ report_path="$run_dir/report.json"
 printf '%s\n' 'SYNTHETIC TextEdit document for Cadence insertion verification.' \
   > "$fixture_dir/Synthetic.txt"
 mkdir "$fixture_dir/Second"
+if [[ "$mode" == "--preview" ]]; then
+  printf '%s\n' 'First café 🪴. Review renderItems and pending_id. Keep this note.' >> "$fixture_dir/Synthetic.txt"
+fi
 cp "$fixture_dir/Synthetic.txt" "$fixture_dir/Second/Synthetic.txt"
+if [[ "$mode" == "--preview" ]]; then
+  CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --preview | tee "$run_dir/preview.log"
+  grep -Fxq 'status=passed selection=true nearby=true filename=true code=true app=true drift_refused=true revoked=true unchanged=true' "$run_dir/preview.log"
+  "$root/scripts/verify_scribe_privacy_canaries.sh" "$run_dir"
+  exit 0
+fi
 if [[ "$mode" == "--focus" ]]; then
   CADENCE_ALLOW_TEXTEDIT_FOCUS=1 "$binary" "$fixture_dir/Synthetic.txt" --focus | tee "$run_dir/focus.log"
   grep -Fxq 'status=passed owned_windows=2 review_focus=true relaunch_isolated=true' "$run_dir/focus.log"

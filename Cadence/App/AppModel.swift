@@ -6004,6 +6004,9 @@ final class AppModel: ObservableObject {
         viewModel.onInsert = { [weak self] in self?.insertScribeResult() }
         viewModel.onExcludeSelectedTextSource = { [weak self] in self?.scribeCoordinator.excludeSelectedTextSource(id: $0) }
         viewModel.onInspectSelectedTextSource = { [weak self] in self?.scribeCoordinator.canInspectSelectedTextSource(id: $0) ?? false }
+        viewModel.onPreviewSelectedTextSource = { [weak self] id, kind in
+            await self?.scribeCoordinator.previewSelectedTextSource(id: id, kind: kind)
+        }
         viewModel.onRecordWithoutSelectedSource = { [weak self] in self?.reRecordScribe(excludingSourceID: $0) }
         viewModel.onRefreshSelectedTextSource = { [weak self] in self?.refreshScribeSelectedSource(id: $0) }
         viewModel.onRegenerateExcludingFacts = { [weak self] in self?.regenerateScribeExcludingFacts($0) }
@@ -6093,6 +6096,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onInsert = { [weak self] in self?.insertScribeResult() }
         notchViewModel.onExcludeSelectedTextSource = { [weak self] in self?.scribeCoordinator.excludeSelectedTextSource(id: $0) }
         notchViewModel.onInspectSelectedTextSource = { [weak self] in self?.scribeCoordinator.canInspectSelectedTextSource(id: $0) ?? false }
+        notchViewModel.onPreviewSelectedTextSource = viewModel.onPreviewSelectedTextSource
         notchViewModel.onRecordWithoutSelectedSource = { [weak self] in self?.reRecordScribe(excludingSourceID: $0) }
         notchViewModel.onRefreshSelectedTextSource = { [weak self] in self?.refreshScribeSelectedSource(id: $0) }
         notchViewModel.onRegenerateExcludingFacts = { [weak self] in self?.regenerateScribeExcludingFacts($0) }

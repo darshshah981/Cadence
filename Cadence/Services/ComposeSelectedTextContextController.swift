@@ -6,12 +6,17 @@ protocol ComposeSelectedTextContextServing: AnyObject {
     func beginCapture(actionID: UUID, capture: ScribeContextSnapshot, destination: ScribeEgressDestination)
     func selectedText(for actionID: UUID) async -> ComposeContextSnapshot?
     func authorizationIsCurrent(for snapshot: ComposeContextSnapshot) -> Bool
+    func preview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot) async -> ComposeReviewPreview?
     func compileRewrite(_ request: ScribeRequest, using snapshot: ComposeContextSnapshot,
                         destination: ScribeEgressDestination) throws -> ComposeGroundedCompilation
     func compilationIsCurrent(_ compilation: ComposeGroundedCompilation, using snapshot: ComposeContextSnapshot) -> Bool
     func revalidateSelection(_ snapshot: ComposeContextSnapshot) async -> ComposeSelectionRevalidationOutcome
     func replacementProgressReached(_ snapshot: ComposeContextSnapshot, posted: Int, acknowledged: Int) async -> Bool
     func clear(actionID: UUID?)
+}
+
+extension ComposeSelectedTextContextServing {
+    func preview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot) async -> ComposeReviewPreview? { nil }
 }
 
 /// Owns one invocation's local source and its grants. No source text is stored
@@ -28,6 +33,7 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
     private var captureTask: Task<ComposeContentCaptureOutcome, Never>?
     private var permissionTask: Task<Void, Never>?
     private var snapshot: ComposeContextSnapshot?
+    private var pendingPreviewID: UUID?
     private lazy var contentService = ComposeContentCaptureService(
         reader: reader,
         policy: { [weak self] in self?.policy ?? .init() },
@@ -198,8 +204,49 @@ final class ComposeSelectedTextContextController: ComposeSelectedTextContextServ
         } catch { return false }
     }
 
+    /// Each explicit preview owns a single, short-lived category receipt.
+    /// The selected-text policy, compiler input and durable preferences never
+    /// acquire this receipt, even when the reader fails or returns late.
+    func preview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot) async -> ComposeReviewPreview? {
+        guard !Task.isCancelled, self.snapshot == snapshot, authorizationIsCurrent(for: snapshot),
+              snapshot.target.source.recognitionSignature?.role == "AXTextArea" else { return nil }
+        let original = snapshot.target.action
+        let field = snapshot.id.uuidString
+        let action = ScribeContextActionBinding(actionID: original.actionID, captureID: original.captureID,
+                                               target: original.target, opaqueSurfaceID: field, eligibility: original.eligibility)
+        let request = ScribeContextPolicyRequest(action: action, operation: .capture(kind.category))
+        let started = now()
+        let id = UUID()
+        var previewPolicy = policy
+        previewPolicy.revision = id
+        previewPolicy.captureGrants = [
+            .init(id: UUID(), scope: .surface(bundleIdentifier: ComposeTextEditApplicationIdentity.bundleIdentifier,
+                                            opaqueSurfaceID: field),
+                  categories: [kind.category], window: .init(acceptedAt: started, expiresAt: started.addingTimeInterval(1)),
+                  invocation: action)
+        ]
+        let budget = ComposeContentCaptureBudget()
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .milliseconds(budget.timeoutMilliseconds))
+        pendingPreviewID = id
+        defer { if pendingPreviewID == id { pendingPreviewID = nil } }
+        do {
+            let receipt = try ScribeContextPolicy.authorize(
+                request, using: previewPolicy, permissions: permissions(), at: started
+            )
+            guard let value = try await reader.readPreview(kind, for: snapshot, budget: budget),
+                  !Task.isCancelled, value.kind == kind, clock.now < deadline, pendingPreviewID == id,
+                  self.snapshot == snapshot, authorizationIsCurrent(for: snapshot) else { return nil }
+            try ScribeContextPolicy.revalidate(
+                receipt, for: request, using: previewPolicy, permissions: permissions(), at: now()
+            )
+            return value
+        } catch { return nil }
+    }
+
     func clear(actionID: UUID?) {
         if let actionID, target?.action.actionID != actionID { return }
+        pendingPreviewID = nil
         captureTask?.cancel()
         captureTask = nil
         permissionTask?.cancel()

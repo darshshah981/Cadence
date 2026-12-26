@@ -294,6 +294,24 @@ final class ScribeCoordinator {
         return ensureSelectedTextAuthorization()
     }
 
+    func previewSelectedTextSource(id: UUID, kind: ComposeReviewPreview.Kind) async -> ComposeReviewPreview? {
+        guard let capture = activeCapture, let snapshot = activeSelectedTextSnapshot,
+              snapshot.id == id, snapshot.target.source.captureID == capture.id,
+              let provider = activeProviderAction, provider.destination == .legacyLocal else { return nil }
+        func current() -> Bool {
+            guard !Task.isCancelled, case .reviewing = state, !isSelectedTextSourceExcluded,
+                  !insertionOutcomeUncertain, activeCapture == capture,
+                  activeRequestID == snapshot.target.action.actionID,
+                  activeProviderAction?.actionIdentity == provider.actionIdentity,
+                  activeProviderAction?.destination == .legacyLocal,
+                  selectedTextReviewSource?.id == id, canInspectSelectedTextSource(id: id) else { return false }
+            return (try? contextService.verifyTargetAllowingComposeReviewFocus(for: capture)) == true
+        }
+        guard current(), let preview = await selectedTextContext?.preview(kind, for: snapshot),
+              preview.kind == kind, current() else { return nil }
+        return preview
+    }
+
     private var permitsSelectedSourceManagement: Bool {
         switch state {
         case .reviewing, .insertionRecovery, .generating, .generatingSlow: return true

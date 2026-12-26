@@ -147,3 +147,15 @@ The basic signed run also checks the explicit selection and current-application 
 Use `--focus --allow-desktop-focus` to check two windows, Find, minimize and restore, an active review panel, tab switching, a stalled Accessibility reply and a fresh TextEdit process. Use `--windows --allow-desktop-focus` to include the 16-window limit, the next document, replacement at the same path and retirement of a closed editor. Both use the English “Window” and “Merge All Windows” menu commands and require an unlocked, authorized Mac desktop.
 
 These opt-in runs start their own TextEdit instance. The timeout check briefly suspends only that verified fixture process. It resumes it before evaluating the result. In the 17-document run, compare lost availability and latency separately from wrong-document access. The extra document must remain unavailable while all slots are occupied and must receive its own identity after a slot closes. No visible document is evicted just to make room.
+
+## One-time local source checks
+
+With permission to take focus and Accessibility already granted, run
+
+```sh
+bash tools/ComposeTextEditSurfaceProbe/run.sh --preview --allow-desktop-focus
+```
+
+This mode uses one new TextEdit instance and one controlled document. It sets the selection through Accessibility. It posts no key events and never copies, edits, records, invokes a model or changes a system permission. Its fixture contains composed and supplementary Unicode before the selection. Each separate production preview must return exactly its requested value. Moving the selection must refuse all four requests. Restoring the selection and withdrawing the in-memory grant must refuse all four again. Both the on-screen text and the file must remain byte-for-byte intact. The runner checks its owned window before closing. Existing documents are outside the fixture.
+
+Filename access is explicitly disclosed as reading TextEdit's document URL to display the leaf. No file-system lookup, document memory key or filename fallback to the window title is permitted on this path. Code names come only from the previously authorized selection. The surrounding text query reads bounded ranges without reading the whole field. The independent test oracle may read the complete synthetic document to check its own input and unchanged result.

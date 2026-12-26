@@ -1,6 +1,8 @@
 import Foundation
 
 protocol ComposeSelectedTextReading: Sendable {
+    func readPreview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot,
+                     budget: ComposeContentCaptureBudget) async throws -> ComposeReviewPreview?
     func readSelectedRange(from target: ComposeContentCaptureTarget,
                            budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange
     func readSelectedText(
@@ -10,6 +12,9 @@ protocol ComposeSelectedTextReading: Sendable {
 }
 
 extension ComposeSelectedTextReading {
+    func readPreview(_ kind: ComposeReviewPreview.Kind, for snapshot: ComposeContextSnapshot,
+                     budget: ComposeContentCaptureBudget) async throws -> ComposeReviewPreview? { nil }
+
     func readSelectedRange(from target: ComposeContentCaptureTarget,
                            budget: ComposeContentCaptureBudget) async throws -> ComposeSelectedTextRange {
         throw ComposeContentCaptureFailure.unsupportedAttribute
