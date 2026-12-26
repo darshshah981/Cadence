@@ -173,3 +173,13 @@ A real-time run with synthetic inputs exposed two problems that short tests miss
 At `fcd602df` both generation paths share an absolute start with their wait indicator. The response is checked under the lock and the timers request zero scheduling tolerance. Setup reserves a single 250 ms margin for winding down and returning to the form. The native selection passed 277 tests in seven suites. On the [repeatable offline check](../tools/ProviderVerificationProbe/README.md#offline-deadlines), the first corrected run reported the wait state at 8,010.471 ms and timeout at 30,010.493 ms. A stalled setup took 14,751.790 ms.
 
 The [second run](evidence/provider-deadlines-fcd602df.json) also checked exact error categories. Ten sequential setup checks completed within 15 seconds, including six refusals with zero stored references. The stalled request returned at 14,763.585 ms. The slow transcript presentation was published at 8,010.133 ms, the timeout at 30,010.054 ms and the cancelled provider's reply at 30,610.257 ms. No draft appeared, no write occurred and the original text remained recoverable. This exercises the local presentation model, disposable configuration and HTTP deadline. No live requests, provider completions, screen pixels or real credentials contribute to these figures.
+
+## Translated architecture check
+
+With Rosetta already installed, Xcode built the `fcd602df` Debug application and unit host for x86_64 only. Its Apple Development signature passed deep strict verification. The bundle declared the matching full revision. Inspection of the running process found the test host executable, its own Debug library, CadenceTests and the Rosetta runtime together. The result bundle recorded 164 passes, zero failures and zero skips in ten suites, including permission guidance, isolated fixtures, privacy, offline HTTP, persistent memory, shortcut feedback and draft refinement. The recording badge exercise covered all five positions.
+
+This is translated execution on Apple silicon under macOS 26.6.2. It does not certify an Intel Mac, macOS 14, live privacy permissions or the x86_64 slice of a distributed Release.
+
+## Real-use evidence requirements
+
+The old five-day evidence format lacked the per-app, action and editing denominators. The [workday procedure](adaptive-scribe-release-evidence.md#five-workday-dogfood) now accepts a bounded aggregate form, checks the disjoint app counts, retains all five incident types and reports threshold misses with exact integer arithmetic. Ten offline snapshot and collector tests passed. An empty form returned six misses and no release decision. These are checks of the evaluator. The real five-workday study has zero observed tasks.

@@ -9,7 +9,8 @@ import stat
 import tempfile
 from datetime import datetime
 
-COUNT_FIELDS = {"actionsTotal", "actionsGeneral", "actionsMessaging", "actionsCoding", "workdays"}
+WORKDAY_SUBSETS = {"slackTasks", "certifiedClaudeCodeTasks", "respondOrEditTasks", "atMostLightEditTasks"}
+COUNT_FIELDS = {"actionsTotal", "actionsGeneral", "actionsMessaging", "actionsCoding", "workdays"} | WORKDAY_SUBSETS
 INCIDENT_CODES = {"staleInsertion", "misdirectedInsertion", "environmentSwitch", "lostDraft", "privacyIncident"}
 BLOCK = 1024 * 1024
 
@@ -99,6 +100,34 @@ def check_aggregates(data):
     if {"actionsTotal", "actionsGeneral", "actionsMessaging", "actionsCoding"} <= item.keys():
         require(item["actionsTotal"] == sum(item[k] for k in ("actionsGeneral", "actionsMessaging", "actionsCoding")),
                 "Dogfood action totals disagree.")
+    if item.keys() & WORKDAY_SUBSETS:
+        require(WORKDAY_SUBSETS | {"actionsTotal", "workdays", "incidentCodes"} <= item.keys(),
+                "Extended counts require all four subsets, total tasks, workdays and explicit incident reporting.")
+        total = item["actionsTotal"]
+        require(all(item[field] <= total for field in WORKDAY_SUBSETS)
+                and item["slackTasks"] + item["certifiedClaudeCodeTasks"] <= total,
+                "Task subsets exceed the number of genuine tasks.")
+        require(item["workdays"] <= total, "Each counted workday needs at least one task.")
+    return item
+
+
+def review_workdays(data):
+    """Check the reported arithmetic only. A release owner must verify provenance and decide."""
+    item = check_aggregates(data)
+    misses = []
+    if item.get("incidentCodes"):
+        misses.append("criticalIncident")
+    if not WORKDAY_SUBSETS <= item.keys():
+        return {"coverage": "incomplete", "misses": misses, "releaseDecision": "NOT_RUN"}
+    for field, limit in (("workdays", 5), ("actionsTotal", 40), ("slackTasks", 20),
+                         ("certifiedClaudeCodeTasks", 20), ("respondOrEditTasks", 6)):
+        if item[field] < limit:
+            misses.append(field)
+    total, light = item["actionsTotal"], item["atMostLightEditTasks"]
+    if not total or 10 * light < 9 * total:
+        misses.append("atMostLightEditTasks")
+    return {"coverage": "reported", "misses": misses, "releaseDecision": "NOT_RUN",
+            "atMostLightEditFraction": [light, total] if total else None}
 
 
 def snapshot(specs, output):
@@ -165,3 +194,15 @@ def seal(path, manifest, specs, *, verify, scan, validate):
             # Atomic create-if-absent. A racing file, directory or symlink always wins.
             os.link(staged, output, follow_symlinks=False)
     return hashlib.sha256(encoded).hexdigest()
+
+
+if __name__ == "__main__":
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Check aggregate workday counts without making a release decision.")
+    parser.add_argument("--review-workdays", required=True, type=Path)
+    source = parser.parse_args().review_workdays
+    review = review_workdays(digest_file(source, content=True)[1])
+    print(json.dumps(review, sort_keys=True))
+    if review["coverage"] != "reported" or review["misses"]:
+        raise SystemExit(1)

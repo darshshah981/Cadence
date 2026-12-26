@@ -126,6 +126,39 @@ class SnapshotTests(unittest.TestCase):
         self.item.write_text('{"workdays": 2, "actionsTotal": 1, "incidentCodes": ["lostDraft"]}')
         self.seal(["dogfood=" + str(self.item)])
 
+
+    def test_workday_arithmetic_does_not_approve_a_release_or_silently_drop_incidents(self):
+        record = dict(actionsTotal=40, workdays=5, slackTasks=20, certifiedClaudeCodeTasks=20,
+                      respondOrEditTasks=6, atMostLightEditTasks=36, incidentCodes=[])
+
+        def review(**changes):
+            return evidence.review_workdays(json.dumps(dict(record, **changes)))
+
+        self.assertEqual(review(), dict(coverage="reported", misses=[], releaseDecision="NOT_RUN",
+                                        atMostLightEditFraction=[36, 40]))
+        for field, value in (("workdays", 4), ("slackTasks", 19), ("certifiedClaudeCodeTasks", 19),
+                             ("respondOrEditTasks", 5), ("atMostLightEditTasks", 35)):
+            with self.subTest(field=field):
+                self.assertEqual(review(**{field: value})["misses"], [field])
+        self.assertEqual(review(actionsTotal=41)["misses"], ["atMostLightEditTasks"])
+        self.assertEqual(review(incidentCodes=["lostDraft"])["misses"], ["criticalIncident"])
+        incomplete = evidence.review_workdays('{"workdays":5,"actionsTotal":40,"incidentCodes":["privacyIncident"]}')
+        self.assertEqual(incomplete, dict(coverage="incomplete", misses=["criticalIncident"], releaseDecision="NOT_RUN"))
+        for changes in ({"slackTasks": 21}, {"respondOrEditTasks": 41}, {"atMostLightEditTasks": True},
+                        {"workdays": 41}, {"incidentCodes": None}, {"incidentCodes": ["lostDraft", "lostDraft"]}):
+            with self.subTest(changes=changes), self.assertRaises(SystemExit):
+                review(**changes)
+        for field in record:
+            with self.subTest(missing=field), self.assertRaises(SystemExit):
+                evidence.review_workdays(json.dumps({k: v for k, v in record.items() if k != field}))
+        self.item.write_text(json.dumps(record))
+        self.seal(["dogfood=" + str(self.item)])
+        self.seal(["dogfood=" + str(self.item)], verify=True)
+        self.item.write_text(json.dumps(dict(record, incidentCodes=["environmentSwitch"])))
+        with self.assertRaises(SystemExit):
+            self.seal(["dogfood=" + str(self.item)], verify=True)
+
+
 # Run the actual shell collector and privacy scanner. Replace only the system
 # image, signature and ticket clients. No signing key or mounted disk is used.
 CLIENT = r'''

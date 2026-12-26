@@ -985,3 +985,7 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 154
 
 **155.** The [offline deadline run](cadence-local-followup.md#compose-timeouts-and-setup) reproduced excessive timer delays. The fix makes the budget independent of task startup and checks the reply under the completion lock. Two corrected runs met the local deadlines and preserved the original words. Real DeepSeek latency, availability and live setup remain unmeasured.
+
+## Review 155
+
+**152, 161.** The [translated Debug run](cadence-local-followup.md#translated-architecture-check) exercised the x86_64 host and its loaded libraries on the M1 Pro. It does not replace the physical OS and architecture matrix. The [aggregate-only workday form](adaptive-scribe-release-evidence.md#five-workday-dogfood) now captures all numeric thresholds, rejects contradictions and leaves the release decision unchanged. The real-use study has not started.

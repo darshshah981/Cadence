@@ -115,7 +115,11 @@ Primary targets for this release line: **Cursor**, **Slack**, and **Codex/OpenAI
 - At least 90% need no more than a light edit.
 - Zero stale/misdirected insertion, silent environment switch, lost actionable draft, or privacy incident.
 
-Dogfood content stays outside the evidence bundle. Record only bounded aggregate counts and pass/fail incidents. Any critical incident fails the candidate.
+Dogfood content stays outside the evidence bundle. Record only bounded aggregate counts and incident categories. Any critical incident fails the candidate.
+
+For a full record, start from [the empty counts form](../tools/ReferenceComparison/workdays-empty.json) in a private directory. Count each genuine task once, including wrong writes, failures and abandonments. Slack and certified Claude Code are disjoint. Respond or Edit and tasks needing at most a light edit are overlapping subsets of the total. A neutral field never counts as certified Claude Code. Count only distinct workdays with real activity. Do not add dates, field contents, app titles, names, free text or per-task histories. Report every observed category in `incidentCodes`. An empty list is an explicit statement of no incidents.
+
+Run `python3 -B scripts/cadence_evidence_snapshot.py --review-workdays /path/to/private-counts.json`. The checker rejects contradictory or partial extended records. It reports missing thresholds and incidents, uses the exact fraction for the 90% comparison and never grants release approval. The older aggregate format remains readable but cannot establish the task mix. A human reviewer must check the same candidate, five distinct days, genuine actions and Claude Code certification before making any decision.
 
 ## Final Decision
 
