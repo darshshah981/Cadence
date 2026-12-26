@@ -213,3 +213,28 @@ A process-local event replay and the coordinator checks passed as part of 276 ch
 The [human comparison procedure](../tools/ReferenceComparison/README.md#human-comparisons) now produces two reproducible schedules. The first private schedules bind 24 dictation pairs to reference `1a60cbe4` and candidate `b46c8ba5`, plus eight manual-versus-versions editing pairs on that candidate. The two forms have 64 unfilled attempts in total. Their inputs are exposed synthetic tasks. Keep them separate from unseen speech and blind quality grading. Generate a fresh schedule for any other build.
 
 The scorer rejects incomplete forms. Failed and abandoned tasks retain correction counts and rank after usable outcomes. Matching by task ID matters because first-arm order varies. A regression case caught a false “lost” task when the same case failed in both arms. After the correction at `f3dbfe90`, all five scoring tests passed, including different lost tasks with equal aggregate failure counts. The complete Python discovery run passed 76 tests. **No participant time, trust score or correction rate has been collected.**
+
+## Safer review and larger draft text
+
+At `89ae0422` the saved-fact deletion button has the destructive role shared by both surfaces. It no longer claims the Return shortcut. Escape keeps the facts. The callback carries the reviewed proposal ID. The overlay also checks the displayed review generation before forwarding a choice. A separate Save action retains its usual shortcut. There were 302 passes and three gated skips in the focused run. Physical key traversal and spoken feedback remain separate checks.
+
+The 520-point **standalone test panel** initially showed Discard before Copy and Insert. The shipped overlay already used a fixed footer. At `b5eda5ec` the panel leads with the reviewed Copy and Insert pair and puts Discard last. A test still asserted the old first position on a failure. Its replacement checks both the safe first action and destructive last action. The six relevant suites recorded 49 passes and one foreground skip. The [top](evidence/reading-large-panel-review-520-top.png) and [bottom](evidence/reading-large-panel-review-520-bottom.png) show the destination and action order.
+
+On `b5eda5ec`, increasing the requested category had no visible effect on the original overlay text. The normal and enlarged synthetic draft images had identical hashes and scroll extents. At `ebc3d375`, **Settings → Compose → Draft text size** offers Standard, Larger and Largest. The review and inline editor honor the larger of the local choice and the supplied text category. Only the reading area changes. A stored preference applies to the next session without reading or rewriting the draft. The [local size example](evidence/reading-light-notch-size-356-bottom.png), [inline editor](evidence/reading-large-notch-edit-356-top.png) and [explicit removal control](evidence/reading-large-notch-forget-356-bottom.png) use generated content.
+
+| Long draft | Standard extent | Enlarged extent | Enlarged scroll steps | Observed bottom |
+| --- | ---: | ---: | ---: | ---: |
+| Attached | 500 pt | 1,184 pt | 24 | 1,184 pt |
+| Floating | 466 pt | 1,150 pt | 15 | 1,150 pt |
+
+| [First position](evidence/reading-large-notch-356-top.png) | [Final position](evidence/reading-large-notch-356-bottom.png) |
+| --- | --- |
+| ![Beginning of the enlarged draft](evidence/reading-large-notch-356-top.png) | ![Final line above the unchanged controls](evidence/reading-large-notch-356-bottom.png) |
+
+The gallery at `890a3761` used a frozen Debug library. An earlier attempt was rejected when a concurrent build changed its inputs. The [receipt](evidence/interface-review-ebc3d375.json) binds the [enabled](evidence/interface-review-ebc3d375-full.json) and [disabled](evidence/interface-review-ebc3d375-disabled.json) manifests. The complete set has 204 initial views and 233 scroll positions, including 106 bottoms. Rechecking all 437 files succeeded. Removing one intermediate frame or changing the last image caused rejection. The focused native run recorded 71 passes and one opt-in skip. Local overrides do not establish the effect of a physical display change, system preferences, focus navigation or VoiceOver.
+
+## Release prompt corrections
+
+The dictation-only corpus previously required two dates that the speaker did not provide. A new source check reproduced both missing dates in `messaging-04` and an exact-word mismatch in `coding-07`. The latter asked for “inspection” and required “inspect”. At `61c03b73`, the prompts supply the required words. Code literals pass through the production spoken grammar before comparison. The time phrase “four PM” has its explicitly stated numeric equivalent. All 22 checks across four suites passed. The release collector and its two manual verifiers passed their offline self-checks. No provider or real app received these prompts.
+
+Corpus revision 3 retains 24 cases, eight per environment. The SHA-256 of the revised corpus is `0e0e4a34e7e93f7fcc13d32256ed05c517875c0b1c4aa425a10c71a74dccd993`. Earlier schedules are superseded. The new private schedules at `61c03b73` bind 339 reference words per dictation arm and 98 words per editing arm. Both correctly refused scoring with no human observations. The dictation plan hash is `e828366d6c291eb9fd7e8f118e9cfd70ceb8af2e736ef589e34b139812b56282`. The editing plan hash is `d6170f1c6427374d21f61664305faaf787a6db45a06fcd3940f2ae9aee0d0467`.

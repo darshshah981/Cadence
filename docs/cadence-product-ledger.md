@@ -1001,3 +1001,11 @@ The [local repair record](cadence-local-followup.md) follows the changes through
 ## Review 158
 
 **110, 143, 144.** The [two private schedules](cadence-local-followup.md#paired-human-comparisons) have no human observations. The scorer matched failures by case after a counterbalancing regression. The three study requirements remain unstarted.
+
+## Review 159
+
+**023, 123, 124, 125.** [Review controls and reading size](cadence-local-followup.md#safer-review-and-larger-draft-text) cover explicit activation for deletion, the safer test-panel action order and the shipped overlay’s draft size. The larger text reflowed independently in both layouts. The renderer reached all 106 bottoms. No spoken, keyboard traversal or second-display credit was assigned.
+
+## Review 160
+
+**110, 143, 144, 154.** [Corpus revision 3](cadence-local-followup.md#release-prompt-corrections) removes an impossible date-preservation request and states the required coding action. The candidate and input hashes changed. The earlier blank schedules remain separate. No DeepSeek request was sent.
