@@ -56,12 +56,16 @@ jobs:
             -configuration Debug \
             -destination 'platform=macOS' \
             -derivedDataPath "$DERIVED_DATA_PATH" \
+            -resultBundlePath "$RUNNER_TEMP/CadenceTests.xcresult" \
             CODE_SIGNING_ALLOWED=NO
+
+      - name: Require keyboard shortcut regression coverage
+        run: python3 scripts/verify_shortcut_results.py "$RUNNER_TEMP/CadenceTests.xcresult"
 
       - name: Privacy canary scan
         run: |
           paths=()
-          for candidate in "$DERIVED_DATA_PATH/Logs/Test"
+          for candidate in "$DERIVED_DATA_PATH/Logs/Test" "$RUNNER_TEMP/CadenceTests.xcresult"
           do
             if [[ -e "$candidate" ]]; then
               paths+=("$candidate")

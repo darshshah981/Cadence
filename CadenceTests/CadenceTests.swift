@@ -195,6 +195,141 @@ struct ModifierShortcutDeliveryTests {
         #expect(!window.isVisible)
     }
 
+    @Test func aLostFinalReleaseDoesNotBlockTheNextTwoModifierShortcut() async throws {
+        for (bits, code, action) in [(left, UInt16(58), HotkeyAction.holdToTalk), (right, 61, .scribe)] {
+            let service = service()
+            var presses = [HotkeyAction](), releases = [HotkeyAction]()
+            service.onPress = { presses.append($0) }
+            service.onRelease = { releases.append($0) }
+            // A third modifier interrupted this chord. Both of the original
+            // keys came up, but the last, unrelated release was lost.
+            service.replayModifier(try event(code, bits))
+            service.replayModifier(try event(56, bits.union(.shift)))
+            service.replayModifier(try event(code, [.shift]))
+            service.replayModifier(try event(code, bits))
+            try await Task.sleep(for: .milliseconds(360))
+            service.replayModifier(try event(code, []))
+            #expect(presses == [action])
+            #expect(releases == [action])
+        }
+    }
+
+    @Test func editingOrRebindingEndsAnExistingHoldExactlyOnce() async throws {
+        for editing in [true, false] {
+            let service = service()
+            var events = [String]()
+            service.onPress = { events.append("start \($0.rawValue)") }
+            service.onRelease = { events.append("stop \($0.rawValue)") }
+            service.replayModifier(try event(58, left))
+            try await Task.sleep(for: .milliseconds(360))
+            if editing {
+                service.setPaused(true)
+                service.setPaused(false)
+            } else {
+                service.updateBindings([.defaultHoldToTalk, .defaultScribe])
+            }
+            service.replayModifier(try event(58, []))
+            #expect(events == ["start holdToTalk", "stop holdToTalk"])
+            #expect(service.isIsolatedFromDesktop)
+        }
+    }
+
+    @Test func missedReleasesCannotRecordAfterLettingGoOrLeaveAHoldRunning() async throws {
+        final class Modifiers { var flags = NSEvent.ModifierFlags() }
+        let keyboard = Modifiers()
+        let service = HotkeyService(replaying: [
+            .init(action: .holdToTalk, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: flags, sidedModifierKeyCodes: [59, 58]))
+        ], heldModifiers: { keyboard.flags })
+        var actions = [String]()
+        service.onPress = { _ in actions.append("start") }
+        service.onRelease = { _ in actions.append("stop") }
+        service.onQuickTap = { _ in actions.append("tap") }
+        service.onDoublePress = { _ in actions.append("double") }
+        service.replayModifier(try event(58, left))
+        // No release event arrives, but both keys are already up at the deadline.
+        try await Task.sleep(for: .milliseconds(330))
+        #expect(actions.isEmpty)
+        keyboard.flags = left
+        service.replayModifier(try event(58, left))
+        try await Task.sleep(for: .milliseconds(360))
+        #expect(actions == ["start"])
+        keyboard.flags = []
+        let deadline = ContinuousClock.now + .seconds(1)
+        while actions.count < 2, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(15))
+        }
+        #expect(actions == ["start", "stop"])
+        // A delayed release and an ordinary new hold must not lock the mic.
+        service.replayModifier(try event(58, []))
+        keyboard.flags = left
+        service.replayModifier(try event(58, left))
+        try await Task.sleep(for: .milliseconds(360))
+        service.replayModifier(try event(58, []))
+        #expect(actions == ["start", "stop", "start", "stop"])
+        #expect(service.isIsolatedFromDesktop)
+    }
+
+    @Test func duplicateOrLateEventsFromTheBackupRouteCannotLockOrRestartAHold() async throws {
+        let service = service()
+        var actions = [String]()
+        service.onPress = { _ in actions.append("start") }
+        service.onRelease = { _ in actions.append("stop") }
+        service.onDoublePress = { _ in actions.append("double") }
+        service.onQuickTap = { _ in actions.append("tap") }
+        let down = try event(58, left)
+        down.timestamp = 1_000_000_000
+        let localDown = try #require(NSEvent.keyEvent(with: .flagsChanged, location: .zero,
+            modifierFlags: left, timestamp: 1, windowNumber: 0, context: nil,
+            characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 58))
+        service.replayModifier(down)
+        service.replay(localDown)
+        try await Task.sleep(for: .milliseconds(360))
+        let up = try event(58, [])
+        up.timestamp = 1_600_000_000
+        service.replayModifier(up)
+        service.replay(localDown)
+        service.replayModifier(down)
+        try await Task.sleep(for: .milliseconds(330))
+        #expect(actions == ["start", "stop"])
+    }
+
+    @Test func sleepingAndReconnectingCannotReplayAnOldGestureOrTakeOverTheDesktop() async throws {
+        let service = service()
+        var starts = [HotkeyAction](), stops = [HotkeyAction]()
+        service.onPress = { starts.append($0) }
+        service.onRelease = { stops.append($0) }
+        service.replayModifier(try event(61, right))
+        try await Task.sleep(for: .milliseconds(360))
+        service.suspendForDesktopSession()
+        service.suspendForDesktopSession()
+        service.replayModifier(try event(58, left))
+        try await Task.sleep(for: .milliseconds(330))
+        #expect(starts == [.scribe] && starts == stops)
+        service.resumeDesktopSession()
+        #expect(!service.reconnect(accessGranted: true))
+        service.replayModifier(try event(58, left))
+        try await Task.sleep(for: .milliseconds(360))
+        service.replayModifier(try event(58, []))
+        #expect(starts == [.scribe, .holdToTalk] && starts == stops)
+        #expect(service.isIsolatedFromDesktop)
+    }
+
+    @Test func wrongSideAndQuickTapExplainWhyTheMicrophoneDidNotOpen() throws {
+        let service = HotkeyService(replaying: [
+            .init(action: .holdToTalk, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: flags, sidedModifierKeyCodes: [59, 58]))
+        ])
+        var receipts = [ShortcutReceiptState]()
+        service.onShortcutReceipt = { _, receipt in receipts.append(receipt) }
+        service.onPress = { _ in Issue.record("An unrecognized hold opened a recording") }
+        service.replayModifier(try event(61, right))
+        service.replayModifier(try event(61, []))
+        service.replayModifier(try event(58, left))
+        service.replayModifier(try event(58, []))
+        #expect(receipts == [.otherSide, .tapped])
+    }
+
     @Test func permissionRefreshAndRecordingSettingsRemainIsolated() throws {
         let service = service()
         for allowed in [false, true, true, false] {

@@ -282,6 +282,17 @@ struct CadenceMenuBarMenu: View {
 
         Divider()
 
+        Menu("Keyboard shortcuts") {
+            if let message = appModel.shortcutReconnectNotice { Text(message) }
+            shortcutStatus("Dictation", binding: appModel.holdToTalkBinding)
+            shortcutStatus("Toggle recording", binding: appModel.tapToStartStopBinding)
+            if appModel.featureFlags.scribeEnabled {
+                shortcutStatus("Compose", binding: appModel.scribeBinding)
+            }
+            Divider()
+            Button("Reconnect shortcuts") { appModel.reconnectKeyboardShortcuts() }
+                .disabled(!appModel.canReconnectKeyboardShortcuts)
+        }
         SettingsLink {
             Label("Settings…", systemImage: "gearshape")
         }
@@ -291,6 +302,12 @@ struct CadenceMenuBarMenu: View {
             NSApp.terminate(nil)
         }
         .keyboardShortcut("q")
+    }
+
+    private func shortcutStatus(_ title: String, binding: HotkeyBinding) -> some View {
+        let enabled = binding.isEnabled && !binding.shortcut.isEmpty
+        let state = appModel.shortcutReceipts[binding.action]?.rawValue ?? "No press detected yet"
+        return Text(enabled ? "\(title) · \(binding.shortcut.displayName) · \(state)" : "\(title) · Off")
     }
 
     @ViewBuilder

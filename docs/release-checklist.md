@@ -63,6 +63,25 @@ This command reads the bundle without launching, signing or installing it.
 An unsigned optimized build can pass this check. Distribution still requires
 the separate signing, notarization and Gatekeeper checks above.
 
+## Keyboard shortcuts after an upgrade
+
+CI checks the current Xcode result bundle with
+`python3 scripts/verify_shortcut_results.py <current-test-run.xcresult>`.
+It fails on skipped or missing shortcut cases. The tests replay events inside
+the test host with fake audio. They cannot establish delivery from a Mac keyboard.
+
+Before reporting that shortcuts work on an installed candidate, verify the following on that Mac.
+
+- [ ] Match the running executable and source commit to the signed app in Applications. Check that only one release copy is running and the previous shortcut settings remain intact.
+- [ ] With another app active, hold and release the saved Dictation shortcut. Confirm the recording indicator appears once, stops on release, and a short synthetic phrase arrives once in a disposable document.
+- [ ] Repeat for Compose. Confirm one recording, a clean stop, and one review. Discard the test draft.
+- [ ] Start editing a shortcut, then switch apps without saving. Try both shortcuts again. Repeat after sleep and wake. Check the configured left or right keys.
+- [ ] In the Cadence menu bar, open **Keyboard shortcuts**. Check each reported press and release against what actually happened. Choose **Reconnect shortcuts** and try again. The saved combinations must be unchanged.
+
+Record each result, including any deferred steps. A connected listener, a
+visible indicator, and delivered text establish different things. Keep the
+evidence free of keys, personal text, audio, and app names.
+
 ## Release Notes
 
 Include:

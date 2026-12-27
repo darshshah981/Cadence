@@ -367,6 +367,8 @@ final class AppModel: ObservableObject {
     @Published private(set) var holdToTalkBinding: HotkeyBinding
     @Published private(set) var tapToStartStopBinding: HotkeyBinding
     @Published private(set) var scribeBinding: HotkeyBinding
+    @Published private(set) var shortcutReceipts = [HotkeyAction: ShortcutReceiptState]()
+    @Published private(set) var shortcutReconnectNotice: String?
     let featureFlags: CadenceFeatureFlags
 
     private let permissionsService: PermissionsService
@@ -3860,7 +3862,33 @@ final class AppModel: ObservableObject {
         refreshHUDCanCopyLast()
     }
 
+    var canReconnectKeyboardShortcuts: Bool {
+        voiceSessionArbiter.activeKind == nil && startingDictationID == nil
+            && scribeStartup == nil && activeScribeTriggerMode == nil
+    }
+
+    func reconnectKeyboardShortcuts() {
+        guard canReconnectKeyboardShortcuts else { return }
+        let current = permissionsService.coreSnapshot(screenRecordingGranted: permissions.screenRecordingGranted)
+        let granted = current.accessibilityGranted && current.inputMonitoringGranted
+        shortcutReceipts.removeAll()
+        let connected = hotkeyService.reconnect(accessGranted: granted)
+        if !granted {
+            shortcutReconnectNotice = "Check Accessibility and Input Monitoring in Settings."
+        } else {
+            shortcutReconnectNotice = connected
+                ? "Reconnected. Try a shortcut in another app."
+                : "Couldn’t reconnect. Finish editing shortcuts and try again."
+        }
+        if current != permissions { Task { await refreshPermissions(includeScreenRecording: false) } }
+    }
+
     private func bindHotkeyDiagnostics() {
+        hotkeyService.onShortcutReceipt = { [weak self] action, receipt in
+            guard let self, self.shortcutReceipts[action] != receipt else { return }
+            self.shortcutReceipts[action] = receipt
+            self.shortcutReconnectNotice = nil
+        }
         hotkeyService.onRecognitionDelay = { [weak self] release, elapsed in
             self?.dictationTimings.recordShortcut(release: release, nanoseconds: elapsed)
         }
@@ -3875,12 +3903,14 @@ final class AppModel: ObservableObject {
 
     private func bindPermissionRefresh() {
         DesktopSessionEvents.observe(suspend: { [weak self] _ in
+            self?.hotkeyService.suspendForDesktopSession()
             self?.activeEndingCapture?.discard()
             self?.meetingExcerptPlayer.suspend()
             self?.scribeScreenDraftReviewController.cancel()
             self?.scribeCoordinator.hideMemoryNoticeOnSleep()
         }, refresh: { [weak self] event in
             if event != .NSSystemClockDidChange {
+                self?.hotkeyService.resumeDesktopSession()
                 Task { await self?.refreshPermissions(includeScreenRecording: false) }
             }
             self?.scribePersistentMemoryRuntime?.refreshPausedDraftDeadline()
@@ -4011,6 +4041,8 @@ final class AppModel: ObservableObject {
 
     private func refreshRegisteredHotkeys() {
         coordinator.updateHotkeyBindings(sanitizedHotkeyBindings())
+        shortcutReceipts.removeAll()
+        shortcutReconnectNotice = nil
     }
 
     var configuredScribeProviderKind: ScribeProviderKind? {

@@ -640,6 +640,59 @@ struct DictationCoordinatorTests {
     }
     #endif
 
+    #if DEBUG
+    @Test func realModifierServiceRecoversBothRoutesAfterAnInterruptedShortcut() async throws {
+        // Exercise the production recognizer and coordinator together, with
+        // local event objects, disposable settings and no real capture or paste.
+        let keys = HotkeyService(replaying: [
+            .init(action: .holdToTalk, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: [.control, .option], sidedModifierKeyCodes: [59, 58])),
+            .init(action: .scribe, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: [.control, .shift], sidedModifierKeyCodes: [59, 56]))
+        ])
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), shortcutSource: keys)
+        fixture.simulateCursorProgress()
+        var showedRecording = false
+        var compose = [String]()
+        fixture.coordinator.onHUDChange = { snapshot in
+            if case .recording = snapshot.visualState { showedRecording = true }
+        }
+        fixture.coordinator.onScribeRequested = { compose.append("start") }
+        fixture.coordinator.onScribeReleased = { compose.append("stop") }
+        func send(_ code: UInt16, _ flags: NSEvent.ModifierFlags) throws {
+            let event = try #require(CGEvent(source: nil))
+            event.type = .flagsChanged
+            event.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+            event.setIntegerValueField(.keyboardEventKeycode, value: Int64(code))
+            keys.replayModifier(event)
+        }
+        for (code, other) in [(UInt16(58), NSEvent.ModifierFlags.option), (56, .shift)] {
+            try send(59, .control)
+            try send(code, [.control, other])
+            try send(55, [.control, other, .command])
+            try send(code, [.control, .command])
+            try send(59, .command)
+            // No all-up event arrives. A new physical hold must still work.
+            try send(59, .control)
+            try send(code, [.control, other])
+            let startDeadline = ContinuousClock.now + .seconds(1)
+            while (code == 58 ? !showedRecording : compose.isEmpty), ContinuousClock.now < startDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            try send(code, .control)
+            try send(59, [])
+            let stopDeadline = ContinuousClock.now + .seconds(1)
+            while (code == 58 ? fixture.audio.stopCount == 0 : compose.count < 2), ContinuousClock.now < stopDeadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+        }
+        #expect(showedRecording)
+        #expect(fixture.audio.startCount == 1 && fixture.audio.stopCount == 1)
+        #expect(compose == ["start", "stop"])
+        #expect(keys.isIsolatedFromDesktop)
+    }
+    #endif
+
     @Test
     func oneRecordingKeepsOnlyTheTwoShortcutEventsThatActuallyStartedAndStoppedIt() async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture())
@@ -2766,7 +2819,8 @@ private final class DictationCoordinatorFixture {
         hasEditableTarget: Bool = true,
         targetAssessment: DictationTargetCapabilityAssessment? = nil,
         insertionOverride: TextInsertionServing? = nil,
-        pasteboardOverride: DictationPasteboardWriting? = nil
+        pasteboardOverride: DictationPasteboardWriting? = nil,
+        shortcutSource: HotkeyServing? = nil
     ) {
         let defaults = UserDefaults(suiteName: suite)!
         personalization = PersonalizationStore(defaults: defaults)
@@ -2777,7 +2831,7 @@ private final class DictationCoordinatorFixture {
         )
         engine.transcript = transcript
         coordinator = DictationCoordinator(
-            hotkeyService: hotkey,
+            hotkeyService: shortcutSource ?? hotkey,
             permissionsService: permissions,
             audioCaptureService: audio,
             transcriptionEngine: engine,

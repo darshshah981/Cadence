@@ -88,7 +88,10 @@ struct ModifierOnlyGestureEngine: Sendable {
         for binding in bindings where binding.isEnabled && binding.shortcut.isModifierOnly {
             let action = binding.action
             if blockedActions.contains(action) {
-                if flags.isEmpty {
+                // A chord stays suppressed while a constituent key remains
+                // down (e.g. Fn during Fn + Control). An unrelated modifier
+                // must not keep it suppressed if the final all-up is lost.
+                if binding.shortcut.carbonModifiers & HotkeyConfiguration.carbonModifiers(for: flags) == 0 {
                     blockedActions.remove(action)
                 }
                 continue
@@ -124,6 +127,25 @@ struct ModifierOnlyGestureEngine: Sendable {
             }
         }
 
+        return effects
+    }
+
+    /// A snapshot can only retire a gesture. It must never start a recording,
+    /// synthesize a tap, or turn a missing key-up into a double press.
+    mutating func reconcileHeldKeys(
+        bindings: [HotkeyBinding], flags: NSEvent.ModifierFlags, activeModifierKeyCodes: Set<UInt16>
+    ) -> [ModifierOnlyGestureEffect] {
+        var effects = [ModifierOnlyGestureEffect]()
+        for binding in bindings where binding.isEnabled && binding.shortcut.isModifierOnly {
+            let action = binding.action
+            if binding.shortcut.carbonModifiers & HotkeyConfiguration.carbonModifiers(for: flags) == 0 {
+                blockedActions.remove(action)
+            }
+            guard !binding.shortcut.matches(modifiers: flags, activeModifierKeyCodes: activeModifierKeyCodes)
+            else { continue }
+            if pendingActions.remove(action) != nil { effects.append(.cancelScheduled(action)) }
+            if activeActions.remove(action) != nil { effects.append(.release(action)) }
+        }
         return effects
     }
 
@@ -181,7 +203,18 @@ enum ModifierOnlyActivationTiming {
     }
 }
 
+/// One coarse status per action for the menu. Never persisted or sent to analytics.
+enum ShortcutReceiptState: String {
+    case tapped = "Tap detected. Hold a little longer."
+    case pressed = "Press detected"
+    case released = "Press and release detected"
+    case locked = "Double press detected"
+    case interrupted = "Hold interrupted"
+    case otherSide = "Check the left and right keys"
+}
+
 final class HotkeyService: HotkeyServing {
+    var onShortcutReceipt: ((HotkeyAction, ShortcutReceiptState) -> Void)?
     // Only elapsed time for recognized dictation shortcuts leaves this service.
     var onRecognitionDelay: ((_ release: Bool, _ nanoseconds: UInt64) -> Void)?
 
@@ -193,6 +226,7 @@ final class HotkeyService: HotkeyServing {
         let elapsed = valid ? UInt64(delay * 1_000_000_000) : nil
         let previous = currentRecognitionDelay
         currentRecognitionDelay = elapsed
+        onShortcutReceipt?(action, release ? (timestamp > 0 ? .released : .interrupted) : .pressed)
         if release { onRelease?(action) } else { onPress?(action) }
         currentRecognitionDelay = previous
         if let elapsed { onRecognitionDelay?(release, elapsed) }
@@ -218,6 +252,8 @@ final class HotkeyService: HotkeyServing {
     private var modifierTap: CFMachPort?
     private var modifierSource: CFRunLoopSource?
     private var awaitingFirstModifier = true
+    private var latestModifier: (time: TimeInterval, key: UInt16, flags: NSEvent.ModifierFlags)?
+    private var desktopSuspended = false
     private var activeSideSpecificActions = Set<HotkeyAction>()
     private var activeModifierKeyCodes = Set<UInt16>()
     private struct PendingModifier {
@@ -228,6 +264,11 @@ final class HotkeyService: HotkeyServing {
     private var pendingModifierOnlyWorkItems: [HotkeyAction: PendingModifier] = [:]
     private var modifierOnlyGestureEngine = ModifierOnlyGestureEngine()
     private var isPaused = false
+    private var releaseCheck: Timer?
+    private var readHeldModifiers: (() -> NSEvent.ModifierFlags)? = {
+        let flags = CGEventSource.flagsState(.combinedSessionState)
+        return NSEvent.ModifierFlags(rawValue: UInt(flags.rawValue))
+    }
 
     #if DEBUG
     private var isolated = false
@@ -248,6 +289,7 @@ final class HotkeyService: HotkeyServing {
         // synthetic journey out of desktop work. Isolate from birth, even
         // when a settings fixture later edits or restores a binding.
         if ScribeLaunchFixtures.usesIsolatedRuntimeStorage {
+            readHeldModifiers = nil
             isolated = true
             return
         }
@@ -258,8 +300,9 @@ final class HotkeyService: HotkeyServing {
     #if DEBUG
     /// Replay process-local events through the production recognition path.
     /// No monitor or Carbon registration is installed on the user's desktop.
-    init(replaying bindings: [HotkeyBinding]) {
+    init(replaying bindings: [HotkeyBinding], heldModifiers: (() -> NSEvent.ModifierFlags)? = nil) {
         self.bindings = bindings
+        readHeldModifiers = heldModifiers
         isolated = true
     }
 
@@ -281,6 +324,7 @@ final class HotkeyService: HotkeyServing {
     #endif
 
     deinit {
+        releaseCheck?.invalidate()
         unregisterHotKeys()
         removeMonitors()
 
@@ -291,10 +335,9 @@ final class HotkeyService: HotkeyServing {
 
     func updateBindings(_ bindings: [HotkeyBinding]) {
         guard bindings != self.bindings else { return }
+        finishInterruptedShortcuts()
         self.bindings = bindings
         unregisterHotKeys()
-        cancelPendingModifierOnlyActions()
-        modifierOnlyGestureEngine.reset()
         #if DEBUG
         guard !isolated else { return }
         #endif
@@ -304,11 +347,30 @@ final class HotkeyService: HotkeyServing {
     func setPaused(_ paused: Bool) {
         guard isPaused != paused else { return }
         isPaused = paused
-        if paused {
-            activeModifierKeyCodes.removeAll()
-            activeSideSpecificActions.removeAll()
-            modifierOnlyGestureEngine.reset()
-            cancelPendingModifierOnlyActions()
+        if paused { finishInterruptedShortcuts() }
+    }
+
+    /// Reacquire the original bindings without changing defaults or prompting for permissions.
+    @discardableResult
+    func reconnect(accessGranted: Bool) -> Bool {
+        guard !isPaused, !desktopSuspended else { return false }
+        finishInterruptedShortcuts()
+        #if DEBUG
+        guard !isolated else { return false }
+        #endif
+        unregisterHotKeys()
+        removeMonitors()
+        register()
+        refreshModifierMonitor(accessGranted: accessGranted)
+        let tapConnected = modifierTap.map { CFMachPortIsValid($0) && CGEvent.tapIsEnabled(tap: $0) } ?? false
+        let hasModifiers = tapConnected || (globalFlagsMonitor != nil && localFlagsMonitor != nil)
+        return accessGranted && bindings.filter { $0.isEnabled && !$0.shortcut.isEmpty }.allSatisfy { binding in
+            if binding.shortcut.isModifierOnly { return hasModifiers }
+            if binding.shortcut.requiresSpecificModifierSides {
+                return hasModifiers && globalKeyMonitor != nil && localKeyMonitor != nil
+                    && globalKeyUpMonitor != nil && localKeyUpMonitor != nil
+            }
+            return eventHandler != nil && hotKeyRefs[binding.action] != nil
         }
     }
 
@@ -350,7 +412,7 @@ final class HotkeyService: HotkeyServing {
                     return OSStatus(eventNotHandledErr)
                 }
 
-                guard !service.isPaused else {
+                guard !service.isPaused, !service.desktopSuspended else {
                     return noErr
                 }
 
@@ -467,13 +529,12 @@ final class HotkeyService: HotkeyServing {
         #endif
         if globalFlagsMonitor == nil {
             globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                guard let self, self.modifierTap == nil else { return }
-                self.handleModifierFlagsChanged(event)
+                self?.handleModifierFlagsChanged(event)
             }
         }
         if localFlagsMonitor == nil {
             localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-                if let self, self.modifierTap == nil { self.handleModifierFlagsChanged(event) }
+                self?.handleModifierFlagsChanged(event)
                 return event
             }
         }
@@ -487,6 +548,7 @@ final class HotkeyService: HotkeyServing {
     /// return from System Settings. This observer cannot suppress an event
     /// or see letters, text, key-down or key-up events.
     func refreshModifierMonitor(accessGranted: Bool) {
+        guard !desktopSuspended else { return }
         #if DEBUG
         guard !isolated else { return }
         #endif
@@ -527,12 +589,8 @@ final class HotkeyService: HotkeyServing {
         modifierSource = source
         awaitingFirstModifier = true
         CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        // Both routes see local events. Keep only one owner so a single press
-        // cannot also be interpreted as a second quick tap.
-        if let globalFlagsMonitor { NSEvent.removeMonitor(globalFlagsMonitor) }
-        if let localFlagsMonitor { NSEvent.removeMonitor(localFlagsMonitor) }
-        globalFlagsMonitor = nil
-        localFlagsMonitor = nil
+        // Keep AppKit as a second delivery route even if the port reports
+        // enabled. Both sources feed the same ordered, deduplicated engine.
         hotkeyLogger.notice("Modifier shortcut listener connected")
     }
 
@@ -555,7 +613,30 @@ final class HotkeyService: HotkeyServing {
         }
     }
 
+    /// Workspace sleep and fast user switching can lose the entire release
+    /// sequence without disabling the tap. A fresh session gets a fresh port.
+    func suspendForDesktopSession() {
+        guard !desktopSuspended else { return }
+        desktopSuspended = true
+        finishInterruptedShortcuts()
+        removeModifierTap()
+    }
+
+    func resumeDesktopSession() {
+        desktopSuspended = false
+    }
+
+    private func finishInterruptedShortcuts() {
+        let direct = activeSideSpecificActions
+        activeSideSpecificActions.removeAll()
+        finishInterruptedModifiers()
+        for action in direct { recognize(action, release: true, timestamp: 0) }
+    }
+
     private func finishInterruptedModifiers() {
+        releaseCheck?.invalidate()
+        releaseCheck = nil
+        latestModifier = nil
         let active = modifierOnlyGestureEngine.activeActions
         cancelPendingModifierOnlyActions()
         modifierOnlyGestureEngine.reset()
@@ -590,7 +671,7 @@ final class HotkeyService: HotkeyServing {
     }
 
     private func handleAnyKeyPress(_ event: NSEvent? = nil) {
-        guard !isPaused else { return }
+        guard !isPaused, !desktopSuspended else { return }
         cancelPendingModifierOnlyActions()
         if let event {
             activeModifierKeyCodes = HotkeyConfiguration.updatedActiveModifierKeyCodes(
@@ -630,7 +711,7 @@ final class HotkeyService: HotkeyServing {
     }
 
     private func handleKeyRelease(_ event: NSEvent) {
-        guard !isPaused else { return }
+        guard !isPaused, !desktopSuspended else { return }
 
         for action in Array(activeSideSpecificActions) {
             guard let binding = bindings.first(where: { $0.action == action }),
@@ -649,7 +730,18 @@ final class HotkeyService: HotkeyServing {
 
     private func handleModifierFlagsChanged(flags rawFlags: NSEvent.ModifierFlags, keyCode: UInt16,
                                            timestamp: TimeInterval) {
-        guard !isPaused else { return }
+        guard !isPaused, !desktopSuspended else { return }
+        // CGEvent timestamps are nanoseconds since boot. AppKit presents
+        // the same instant in seconds. A late copy of a press must not
+        // restart a released hold, or count as the next tap in a double press.
+        if timestamp > 0, timestamp.isFinite {
+            if let previous = latestModifier {
+                let delta = timestamp - previous.time
+                if delta < -0.000_001 { return }
+                if abs(delta) <= 0.000_001, previous.key == keyCode, previous.flags == rawFlags { return }
+            }
+            latestModifier = (timestamp, keyCode, rawFlags)
+        }
         if awaitingFirstModifier {
             awaitingFirstModifier = false
             hotkeyLogger.notice("Modifier shortcut listener receiving events")
@@ -658,6 +750,23 @@ final class HotkeyService: HotkeyServing {
         activeModifierKeyCodes = HotkeyConfiguration.updatedActiveModifierKeyCodes(
             activeModifierKeyCodes, flags: rawFlags, changedKeyCode: keyCode
         )
+
+        // Surface a side mismatch only for a complete saved chord. Never
+        // treat the opposite side as consent to start recording.
+        let carbon = HotkeyConfiguration.carbonModifiers(for: flags)
+        if carbon != 0 {
+            let candidates = bindings.filter {
+                $0.isEnabled && $0.shortcut.isModifierOnly && $0.shortcut.carbonModifiers == carbon
+            }
+            if !candidates.contains(where: {
+                $0.shortcut.matches(modifiers: flags, activeModifierKeyCodes: activeModifierKeyCodes)
+            }) {
+                for candidate in candidates where candidate.shortcut.requiresSpecificModifierSides
+                    && activeModifierKeyCodes.count >= candidate.shortcut.sidedModifierKeyCodes.count {
+                    onShortcutReceipt?(candidate.action, .otherSide)
+                }
+            }
+        }
 
         let effects = modifierOnlyGestureEngine.flagsChanged(
             bindings: bindings,
@@ -668,7 +777,38 @@ final class HotkeyService: HotkeyServing {
         applyModifierOnlyEffects(effects, timestamp: timestamp)
     }
 
+    // There is no idle polling. Check only while a hold is active or an
+    // interrupted chord is waiting to clear. Ordinary keys are never queried.
+    private func updateReleaseCheck() {
+        guard readHeldModifiers != nil, !isPaused,
+              !modifierOnlyGestureEngine.activeActions.isEmpty || !modifierOnlyGestureEngine.blockedActions.isEmpty
+        else {
+            releaseCheck?.invalidate()
+            releaseCheck = nil
+            return
+        }
+        guard releaseCheck == nil else { return }
+        let timer = Timer(timeInterval: 0.12, repeats: true) { [weak self] _ in
+            self?.reconcileHeldModifiers()
+        }
+        timer.tolerance = 0.02
+        releaseCheck = timer
+        RunLoop.main.add(timer, forMode: .common)
+    }
+
+    private func reconcileHeldModifiers() {
+        guard let raw = readHeldModifiers?(), !isPaused else { return }
+        let current = HotkeyConfiguration.updatedActiveModifierKeyCodes(
+            activeModifierKeyCodes, flags: raw, changedKeyCode: nil
+        )
+        let effects = modifierOnlyGestureEngine.reconcileHeldKeys(
+            bindings: bindings, flags: raw, activeModifierKeyCodes: current
+        )
+        applyModifierOnlyEffects(effects, timestamp: 0)
+    }
+
     private func applyModifierOnlyEffects(_ effects: [ModifierOnlyGestureEffect], timestamp: TimeInterval) {
+        defer { updateReleaseCheck() }
         // A short tap can cancel the scheduled hold and immediately emit
         // a press in this same batch. Attribute it to the original key-down.
         var cancelledPresses = [HotkeyAction: TimeInterval]()
@@ -679,8 +819,12 @@ final class HotkeyService: HotkeyServing {
                 let workItem = DispatchWorkItem { [weak self] in
                     guard let self, !self.isPaused,
                           self.pendingModifierOnlyWorkItems[action]?.id == id else { return }
+                    // A lost release during the hold delay must not open the microphone.
+                    self.reconcileHeldModifiers()
+                    guard self.pendingModifierOnlyWorkItems[action]?.id == id else { return }
                     self.pendingModifierOnlyWorkItems[action] = nil
                     guard self.modifierOnlyGestureEngine.activationDelayElapsed(for: action) != nil else { return }
+                    self.updateReleaseCheck()
                     hotkeyLogger.info("Modifier-only hotkey pressed action=\(action.displayName, privacy: .public)")
                     self.recognize(action, release: false, timestamp: timestamp)
                 }
@@ -694,8 +838,10 @@ final class HotkeyService: HotkeyServing {
                     cancelledPresses[action] = pending.pressedAt
                 }
             case let .quickTap(action):
+                onShortcutReceipt?(action, .tapped)
                 onQuickTap?(action)
             case let .doublePress(action):
+                onShortcutReceipt?(action, .locked)
                 onDoublePress?(action)
             case let .press(action):
                 if action != .holdToTalk {
