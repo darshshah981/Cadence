@@ -215,6 +215,9 @@ final class HotkeyService: HotkeyServing {
     private var localKeyUpMonitor: Any?
     private var globalFlagsMonitor: Any?
     private var localFlagsMonitor: Any?
+    private var modifierTap: CFMachPort?
+    private var modifierSource: CFRunLoopSource?
+    private var awaitingFirstModifier = true
     private var activeSideSpecificActions = Set<HotkeyAction>()
     private var activeModifierKeyCodes = Set<UInt16>()
     private struct PendingModifier {
@@ -234,6 +237,7 @@ final class HotkeyService: HotkeyServing {
             && globalKeyMonitor == nil && localKeyMonitor == nil
             && globalKeyUpMonitor == nil && localKeyUpMonitor == nil
             && globalFlagsMonitor == nil && localFlagsMonitor == nil
+            && modifierTap == nil && modifierSource == nil
     }
     #endif
 
@@ -257,6 +261,12 @@ final class HotkeyService: HotkeyServing {
     init(replaying bindings: [HotkeyBinding]) {
         self.bindings = bindings
         isolated = true
+    }
+
+    // Process-local shortcut fixtures never post an event or attach a listener.
+    func replayModifier(_ event: CGEvent, type: CGEventType = .flagsChanged) {
+        precondition(isIsolatedFromDesktop)
+        handleModifierEvent(type, event: event)
     }
 
     func replay(_ event: NSEvent) {
@@ -295,6 +305,7 @@ final class HotkeyService: HotkeyServing {
         guard isPaused != paused else { return }
         isPaused = paused
         if paused {
+            activeModifierKeyCodes.removeAll()
             activeSideSpecificActions.removeAll()
             modifierOnlyGestureEngine.reset()
             cancelPendingModifierOnlyActions()
@@ -447,17 +458,120 @@ final class HotkeyService: HotkeyServing {
         if globalKeyMonitor == nil || localKeyMonitor == nil {
             onDiagnosticsEvent?("hotkey_registration_failed", ["stage": "keyMonitor"])
         }
-        globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            self?.handleModifierFlagsChanged(event)
+        installAppKitModifierMonitors()
+    }
+
+    private func installAppKitModifierMonitors() {
+        #if DEBUG
+        guard !isolated else { return }
+        #endif
+        if globalFlagsMonitor == nil {
+            globalFlagsMonitor = NSEvent.addGlobalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+                guard let self, self.modifierTap == nil else { return }
+                self.handleModifierFlagsChanged(event)
+            }
         }
-        localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
-            self?.handleModifierFlagsChanged(event)
-            return event
+        if localFlagsMonitor == nil {
+            localFlagsMonitor = NSEvent.addLocalMonitorForEvents(matching: .flagsChanged) { [weak self] event in
+                if let self, self.modifierTap == nil { self.handleModifierFlagsChanged(event) }
+                return event
+            }
         }
-        hotkeyLogger.info("Installed key and modifier monitors")
+        if globalFlagsMonitor == nil || localFlagsMonitor == nil {
+            hotkeyLogger.error("Modifier monitor unavailable")
+            onDiagnosticsEvent?("hotkey_registration_failed", ["stage": "modifierMonitor"])
+        }
+    }
+
+    /// Called on the main thread after the permission snapshot, including
+    /// return from System Settings. This observer cannot suppress an event
+    /// or see letters, text, key-down or key-up events.
+    func refreshModifierMonitor(accessGranted: Bool) {
+        #if DEBUG
+        guard !isolated else { return }
+        #endif
+        guard accessGranted else {
+            if modifierTap != nil {
+                removeModifierTap()
+                finishInterruptedModifiers()
+            }
+            installAppKitModifierMonitors()
+            return
+        }
+        if let tap = modifierTap, CFMachPortIsValid(tap), CGEvent.tapIsEnabled(tap: tap) { return }
+        if modifierTap != nil {
+            removeModifierTap()
+            finishInterruptedModifiers()
+        }
+        let mask = CGEventMask(1) << CGEventType.flagsChanged.rawValue
+        guard let tap = CGEvent.tapCreate(
+            tap: .cgSessionEventTap, place: .tailAppendEventTap, options: .listenOnly,
+            eventsOfInterest: mask, callback: { _, type, event, context in
+                if let context {
+                    let service = Unmanaged<HotkeyService>.fromOpaque(context).takeUnretainedValue()
+                    service.handleModifierEvent(type, event: event)
+                }
+                return Unmanaged.passUnretained(event)
+            }, userInfo: Unmanaged.passUnretained(self).toOpaque()
+        ) else {
+            hotkeyLogger.notice("Using AppKit for modifier shortcuts")
+            installAppKitModifierMonitors()
+            return
+        }
+        guard let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0) else {
+            CFMachPortInvalidate(tap)
+            installAppKitModifierMonitors()
+            return
+        }
+        modifierTap = tap
+        modifierSource = source
+        awaitingFirstModifier = true
+        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
+        // Both routes see local events. Keep only one owner so a single press
+        // cannot also be interpreted as a second quick tap.
+        if let globalFlagsMonitor { NSEvent.removeMonitor(globalFlagsMonitor) }
+        if let localFlagsMonitor { NSEvent.removeMonitor(localFlagsMonitor) }
+        globalFlagsMonitor = nil
+        localFlagsMonitor = nil
+        hotkeyLogger.notice("Modifier shortcut listener connected")
+    }
+
+    private func handleModifierEvent(_ type: CGEventType, event: CGEvent) {
+        switch type {
+        case .flagsChanged:
+            let code = UInt16(truncatingIfNeeded: event.getIntegerValueField(.keyboardEventKeycode))
+            handleModifierFlagsChanged(flags: NSEvent.ModifierFlags(rawValue: UInt(event.flags.rawValue)),
+                                       keyCode: code, timestamp: Double(event.timestamp) / 1_000_000_000)
+        case .tapDisabledByTimeout, .tapDisabledByUserInput:
+            finishInterruptedModifiers()
+            if type == .tapDisabledByTimeout, let tap = modifierTap, CFMachPortIsValid(tap) {
+                CGEvent.tapEnable(tap: tap, enable: true)
+                if CGEvent.tapIsEnabled(tap: tap) { return }
+            }
+            removeModifierTap()
+            installAppKitModifierMonitors()
+        default:
+            break
+        }
+    }
+
+    private func finishInterruptedModifiers() {
+        let active = modifierOnlyGestureEngine.activeActions
+        cancelPendingModifierOnlyActions()
+        modifierOnlyGestureEngine.reset()
+        activeModifierKeyCodes.removeAll()
+        for action in active { recognize(action, release: true, timestamp: 0) }
+    }
+
+    private func removeModifierTap() {
+        if let source = modifierSource { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let tap = modifierTap { CFMachPortInvalidate(tap) }
+        modifierSource = nil
+        modifierTap = nil
     }
 
     private func removeMonitors() {
+        removeModifierTap()
         [globalKeyMonitor, localKeyMonitor, globalKeyUpMonitor, localKeyUpMonitor, globalFlagsMonitor, localFlagsMonitor].forEach { monitor in
             if let monitor {
                 NSEvent.removeMonitor(monitor)
@@ -479,6 +593,9 @@ final class HotkeyService: HotkeyServing {
         guard !isPaused else { return }
         cancelPendingModifierOnlyActions()
         if let event {
+            activeModifierKeyCodes = HotkeyConfiguration.updatedActiveModifierKeyCodes(
+                activeModifierKeyCodes, flags: event.modifierFlags, changedKeyCode: nil
+            )
             onObservedKeyEvent?(ObservedKeyEvent(keyCode: event.keyCode, modifiers: event.modifierFlags))
             handleSideSpecificKeyPress(event)
             if HotkeyAnyKeyPressPolicy.matchesManagedShortcut(
@@ -527,17 +644,28 @@ final class HotkeyService: HotkeyServing {
     }
 
     private func handleModifierFlagsChanged(_ event: NSEvent) {
+        handleModifierFlagsChanged(flags: event.modifierFlags, keyCode: event.keyCode, timestamp: event.timestamp)
+    }
+
+    private func handleModifierFlagsChanged(flags rawFlags: NSEvent.ModifierFlags, keyCode: UInt16,
+                                           timestamp: TimeInterval) {
         guard !isPaused else { return }
-        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift, .function])
-        activeModifierKeyCodes = HotkeyConfiguration.updatedActiveModifierKeyCodes(activeModifierKeyCodes, with: event)
+        if awaitingFirstModifier {
+            awaitingFirstModifier = false
+            hotkeyLogger.notice("Modifier shortcut listener receiving events")
+        }
+        let flags = rawFlags.intersection([.command, .option, .control, .shift, .function])
+        activeModifierKeyCodes = HotkeyConfiguration.updatedActiveModifierKeyCodes(
+            activeModifierKeyCodes, flags: rawFlags, changedKeyCode: keyCode
+        )
 
         let effects = modifierOnlyGestureEngine.flagsChanged(
             bindings: bindings,
             flags: flags,
             activeModifierKeyCodes: activeModifierKeyCodes,
-            releasedKeyCode: event.keyCode
+            releasedKeyCode: keyCode
         )
-        applyModifierOnlyEffects(effects, timestamp: event.timestamp)
+        applyModifierOnlyEffects(effects, timestamp: timestamp)
     }
 
     private func applyModifierOnlyEffects(_ effects: [ModifierOnlyGestureEffect], timestamp: TimeInterval) {

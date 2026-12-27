@@ -4,6 +4,7 @@ import Carbon
 import Combine
 import Darwin
 import Foundation
+import IOKit.hidsystem
 import Testing
 @testable import Cadence
 
@@ -80,6 +81,132 @@ struct SystemAudioSmokeTests {
             return .init(duration: 0, frameCount: frames, sampleRate: 16_000,
                          speechDetected: true, speechFrameCount: frames, peakLevel: 0)
         }
+    }
+}
+#endif
+
+#if DEBUG
+@MainActor
+struct ModifierShortcutDeliveryTests {
+    private let flags = NSEvent.ModifierFlags([.control, .option])
+    private var left: NSEvent.ModifierFlags {
+        .init(rawValue: flags.rawValue | UInt(NX_DEVICELCTLKEYMASK) | UInt(NX_DEVICELALTKEYMASK))
+    }
+    private var right: NSEvent.ModifierFlags {
+        .init(rawValue: flags.rawValue | UInt(NX_DEVICERCTLKEYMASK) | UInt(NX_DEVICERALTKEYMASK))
+    }
+
+    private func event(_ key: UInt16, _ flags: NSEvent.ModifierFlags) throws -> CGEvent {
+        let value = try #require(CGEvent(source: nil))
+        value.type = .flagsChanged
+        value.flags = CGEventFlags(rawValue: UInt64(flags.rawValue))
+        value.setIntegerValueField(.keyboardEventKeycode, value: Int64(key))
+        return value
+    }
+
+    private func service() -> HotkeyService {
+        HotkeyService(replaying: [
+            .init(action: .holdToTalk, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: flags, sidedModifierKeyCodes: [59, 58])),
+            .init(action: .scribe, isEnabled: true,
+                  shortcut: .modifierOnly(modifiers: flags, sidedModifierKeyCodes: [62, 61]))
+        ])
+    }
+
+    @Test func reconstructsPhysicalSidesWithoutGuessingFromGenericFlags() {
+        let update = HotkeyConfiguration.updatedActiveModifierKeyCodes(_:flags:changedKeyCode:)
+        #expect(update([], left, 58) == [59, 58])
+        #expect(update([59, 58], right, 61) == [62, 61])
+        #expect(update([62, 61], [], 61).isEmpty)
+        #expect(update([], flags, 58) == [58])
+        #expect(update([59], flags, 58) == [59, 58])
+        #expect(update([59, 58], [.control], nil) == [59])
+        #expect(update([59], right, nil) == [62, 61])
+    }
+
+    @Test func twoModifierBindingsRecognizeBothSidesAndReleaseOnce() async throws {
+        let service = service()
+        var presses = [HotkeyAction]()
+        var releases = [HotkeyAction]()
+        service.onPress = { presses.append($0) }
+        service.onRelease = { releases.append($0) }
+        for (bits, key, action) in [(left, UInt16(58), HotkeyAction.holdToTalk), (right, 61, .scribe)] {
+            let down = try event(key, bits)
+            service.replayModifier(down)
+            service.replayModifier(down)
+            try await Task.sleep(for: .milliseconds(360))
+            #expect(presses.last == action)
+            service.replayModifier(try event(key, []))
+            service.replayModifier(try event(key, []))
+        }
+        #expect(presses == [.holdToTalk, .scribe])
+        #expect(releases == presses)
+        #expect(service.isIsolatedFromDesktop)
+    }
+
+    @Test func interruptedHoldFinishesOnceAndAnInterruptedPendingChordStaysCancelled() async throws {
+        let service = service()
+        var presses = [HotkeyAction]()
+        var releases = [HotkeyAction]()
+        service.onPress = { presses.append($0) }
+        service.onRelease = { releases.append($0) }
+        let down = try event(58, left)
+        service.replayModifier(down)
+        service.replayModifier(down, type: .tapDisabledByTimeout)
+        try await Task.sleep(for: .milliseconds(330))
+        #expect(presses.isEmpty && releases.isEmpty)
+        service.replayModifier(down)
+        try await Task.sleep(for: .milliseconds(360))
+        service.replayModifier(down, type: .tapDisabledByTimeout)
+        service.replayModifier(try event(58, []))
+        #expect(presses == [.holdToTalk])
+        #expect(releases == presses)
+        #expect(service.isIsolatedFromDesktop)
+    }
+
+    @Test func abandoningShortcutEditingRestoresGlobalShortcutsWithoutSavingHalfAChord() throws {
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 320, height: 90),
+                              styleMask: .titled, backing: .buffered, defer: true)
+        window.isReleasedWhenClosed = false
+        defer { window.close() }
+        let field = ShortcutRecorderContainerView(frame: NSRect(x: 0, y: 0, width: 160, height: 28))
+        var pauses = [Bool]()
+        var changes = [HotkeyConfiguration]()
+        field.onRecordingChange = { pauses.append($0) }
+        field.onShortcutChange = { changes.append($0) }
+        let button = try #require(field.subviews.compactMap { $0 as? NSButton }.first)
+        let action = try #require(button.action)
+        let partial = try #require(NSEvent.keyEvent(
+            with: .flagsChanged, location: .zero, modifierFlags: .control, timestamp: 0, windowNumber: 0,
+            context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false, keyCode: 59
+        ))
+        window.contentView?.addSubview(field)
+        #expect(button.sendAction(action, to: field))
+        field.flagsChanged(with: partial)
+        #expect(pauses == [true])
+        #expect(changes.isEmpty)
+        NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: window)
+        #expect(pauses == [true, false])
+        #expect(button.sendAction(action, to: field))
+        field.flagsChanged(with: partial)
+        field.removeFromSuperview()
+        #expect(changes.isEmpty)
+        #expect(pauses == [true, false, true, false])
+        #expect(!window.isVisible)
+    }
+
+    @Test func permissionRefreshAndRecordingSettingsRemainIsolated() throws {
+        let service = service()
+        for allowed in [false, true, true, false] {
+            service.refreshModifierMonitor(accessGranted: allowed)
+            #expect(service.isIsolatedFromDesktop)
+        }
+        service.setPaused(true)
+        service.onQuickTap = { _ in Issue.record("Shortcut leaked during editing") }
+        service.replayModifier(try event(58, left))
+        service.replayModifier(try event(58, []))
+        service.setPaused(false)
+        #expect(service.isIsolatedFromDesktop)
     }
 }
 #endif

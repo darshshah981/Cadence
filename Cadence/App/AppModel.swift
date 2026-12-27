@@ -1758,6 +1758,9 @@ final class AppModel: ObservableObject {
         let snapshot = includeScreenRecording
             ? permissionsService.snapshot()
             : permissionsService.coreSnapshot(screenRecordingGranted: permissions.screenRecordingGranted)
+        hotkeyService.refreshModifierMonitor(
+            accessGranted: snapshot.accessibilityGranted && snapshot.inputMonitoringGranted
+        )
         var setup = permissionSetup
         setup.reconcile(snapshot)
         if setup != permissionSetup { permissionSetup = setup }
@@ -3876,7 +3879,10 @@ final class AppModel: ObservableObject {
             self?.meetingExcerptPlayer.suspend()
             self?.scribeScreenDraftReviewController.cancel()
             self?.scribeCoordinator.hideMemoryNoticeOnSleep()
-        }, refresh: { [weak self] _ in
+        }, refresh: { [weak self] event in
+            if event != .NSSystemClockDidChange {
+                Task { await self?.refreshPermissions(includeScreenRecording: false) }
+            }
             self?.scribePersistentMemoryRuntime?.refreshPausedDraftDeadline()
             self?.scribeCoordinator.refreshMemoryDeadlines()
         }).store(in: &cancellables)

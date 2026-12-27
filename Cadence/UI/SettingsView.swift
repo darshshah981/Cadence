@@ -2653,6 +2653,7 @@ final class ShortcutRecorderContainerView: NSView {
     private var activeModifierKeyCodes = Set<UInt16>()
     private var isRecording = false {
         didSet {
+            guard isRecording != oldValue else { return }
             recorderButton.contentTintColor = isRecording ? .systemOrange : normalTextColor
             updateButtonTitle()
             onRecordingChange?(isRecording)
@@ -2696,6 +2697,25 @@ final class ShortcutRecorderContainerView: NSView {
         recorderButton.frame = bounds.insetBy(dx: 10, dy: 6)
     }
 
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        if window !== newWindow {
+            // Switching categories can detach the field without resigning it.
+            // Do not leave both global shortcuts paused or save half a chord.
+            isRecording = false
+            NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: window)
+            if let newWindow {
+                NotificationCenter.default.addObserver(
+                    self, selector: #selector(cancelEditing), name: NSWindow.didResignKeyNotification, object: newWindow
+                )
+            }
+        }
+        super.viewWillMove(toWindow: newWindow)
+    }
+
+    @objc private func cancelEditing(_ note: Notification) {
+        isRecording = false
+    }
+
     override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         updateLayerColors()
@@ -2726,9 +2746,8 @@ final class ShortcutRecorderContainerView: NSView {
 
     @objc
     private func beginRecording() {
+        guard !isRecording, let window, window.makeFirstResponder(self) else { return }
         isRecording = true
-        bestModifierOnlyShortcut = nil
-        window?.makeFirstResponder(self)
     }
 
     override func resignFirstResponder() -> Bool {
@@ -2804,8 +2823,6 @@ final class ShortcutRecorderContainerView: NSView {
             )
             if shouldPromoteModifierOnlyShortcut(candidate) {
                 bestModifierOnlyShortcut = candidate
-                shortcut = candidate
-                onShortcutChange?(candidate)
             }
             pendingModifierOnlyShortcut = true
         }

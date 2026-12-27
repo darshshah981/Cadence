@@ -1,6 +1,7 @@
 import AppKit
 import Carbon
 import Foundation
+import IOKit.hidsystem
 
 enum DictationSessionState: Equatable {
     case idle
@@ -2062,16 +2063,37 @@ struct HotkeyConfiguration: Equatable, Sendable {
         _ activeModifierKeyCodes: Set<UInt16>,
         with event: NSEvent
     ) -> Set<UInt16> {
-        guard isSidedModifierKey(event.keyCode) else { return activeModifierKeyCodes }
+        updatedActiveModifierKeyCodes(activeModifierKeyCodes, flags: event.modifierFlags,
+                                      changedKeyCode: event.keyCode)
+    }
 
-        var updated = activeModifierKeyCodes
-        let flag = modifierFlag(forSidedKeyCode: event.keyCode)
-        if event.modifierFlags.intersection([.command, .option, .control, .shift]).contains(flag) {
-            updated.insert(event.keyCode)
-        } else {
-            updated.remove(event.keyCode)
+    // AppKit can deliver only the second edge of a chord across a focus change.
+    // Prefer the current event's physical side bits. On keyboards that only
+    // supply aggregate flags, retain the observed side for that family alone.
+    private static let modifierSides: [(flag: NSEvent.ModifierFlags, left: UInt16, right: UInt16,
+                                        leftMask: UInt, rightMask: UInt)] = [
+        (.command, 55, 54, UInt(NX_DEVICELCMDKEYMASK), UInt(NX_DEVICERCMDKEYMASK)),
+        (.option, 58, 61, UInt(NX_DEVICELALTKEYMASK), UInt(NX_DEVICERALTKEYMASK)),
+        (.control, 59, 62, UInt(NX_DEVICELCTLKEYMASK), UInt(NX_DEVICERCTLKEYMASK)),
+        (.shift, 56, 60, UInt(NX_DEVICELSHIFTKEYMASK), UInt(NX_DEVICERSHIFTKEYMASK))
+    ]
+
+    static func updatedActiveModifierKeyCodes(
+        _ previous: Set<UInt16>, flags: NSEvent.ModifierFlags, changedKeyCode: UInt16?
+    ) -> Set<UInt16> {
+        var result = Set<UInt16>()
+        for side in modifierSides where flags.contains(side.flag) {
+            let left = flags.rawValue & side.leftMask != 0
+            let right = flags.rawValue & side.rightMask != 0
+            if left || right {
+                if left { result.insert(side.left) }
+                if right { result.insert(side.right) }
+            } else {
+                if previous.contains(side.left) || changedKeyCode == side.left { result.insert(side.left) }
+                if previous.contains(side.right) || changedKeyCode == side.right { result.insert(side.right) }
+            }
         }
-        return updated
+        return result
     }
 
     static func activeSidedModifierKeyCodes(
