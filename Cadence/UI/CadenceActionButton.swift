@@ -88,7 +88,60 @@ struct CadenceActionDescriptor: Equatable, Identifiable, Sendable {
     }
 }
 
-struct CadenceActionButtonStyle: ButtonStyle {
+/// Tab can land on a custom SwiftUI button without Space invoking the
+/// underlying action. Keep native button roles, pointer behavior and key
+/// equivalents. Only a focused, enabled control owns unmodified Space.
+struct CadenceButtonActivation: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+    let activate: () -> Void
+
+    func body(content: Content) -> some View {
+        content
+            .focusable(isEnabled)
+            .onKeyPress(.space, phases: [.down, .repeat]) { key in
+                guard isEnabled, key.modifiers.isDisjoint(with: [.command, .control, .option, .shift])
+                else { return .ignored }
+                if key.phase == .down { activate() }
+                return .handled
+            }
+    }
+}
+
+struct CadencePlainButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.plain)
+            .modifier(CadenceButtonActivation(activate: configuration.trigger))
+    }
+}
+
+extension PrimitiveButtonStyle where Self == CadencePlainButtonStyle {
+    static var cadencePlain: Self { Self() }
+}
+
+struct CadenceBorderedButtonStyle: PrimitiveButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(.bordered)
+            .modifier(CadenceButtonActivation(activate: configuration.trigger))
+    }
+}
+
+extension PrimitiveButtonStyle where Self == CadenceBorderedButtonStyle {
+    static var cadenceBordered: Self { Self() }
+}
+
+struct CadenceActionButtonStyle: PrimitiveButtonStyle {
+    let role: CadenceActionRole
+
+    func makeBody(configuration: Configuration) -> some View {
+        Button(configuration)
+            .buttonStyle(CadenceActionAppearance(role: role))
+            .modifier(CadenceButtonActivation(activate: configuration.trigger))
+    }
+}
+
+private struct CadenceActionAppearance: ButtonStyle {
     let role: CadenceActionRole
 
     @Environment(\.controlSize) private var controlSize
@@ -391,7 +444,6 @@ struct CadenceActionGroup: View {
                 guard descriptor.canActivate else { return }
                 perform(descriptor.route)
             }
-            .focusable(descriptor.canActivate)
             .focused($focusedActionID, equals: descriptor.id)
         }
     }

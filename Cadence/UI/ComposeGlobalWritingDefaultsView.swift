@@ -12,14 +12,19 @@ struct ComposeGlobalWritingDefaultsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Toggle("Use my writing defaults", isOn: $draft.isEnabled)
+                .toggleStyle(.cadenceCheckbox)
                 .disabled(appModel.scribeGlobalWritingDefaultsUnavailable)
                 .accessibilityIdentifier("compose-global-defaults-enabled")
             Picker("Tone", selection: $draft.tone) {
                 ForEach(ComposeGlobalWritingDefaults.Tone.allCases, id: \.self) { tone in
                     Text(tone.title).tag(tone)
                 }
-            }.disabled(!draft.isEnabled || appModel.scribeGlobalWritingDefaultsUnavailable).accessibilityIdentifier("compose-global-defaults-tone")
+            }
+            .modifier(CadenceChoiceNavigation(selection: $draft.tone, choices: ComposeGlobalWritingDefaults.Tone.allCases))
+            .disabled(!draft.isEnabled || appModel.scribeGlobalWritingDefaultsUnavailable)
+            .accessibilityIdentifier("compose-global-defaults-tone")
             Toggle("Prefer concise drafts", isOn: $draft.preferConcise)
+                .toggleStyle(.cadenceCheckbox)
                 .disabled(!draft.isEnabled || appModel.scribeGlobalWritingDefaultsUnavailable).accessibilityIdentifier("compose-global-defaults-concise")
             Text("Applies to new Compose recordings. Your saved app profiles take priority. Spoken directions override conflicting defaults for that request. Cadence does not learn these choices from your drafts.")
                 .font(.caption).foregroundStyle(FlowTheme.textSecondary)
@@ -106,7 +111,9 @@ struct ComposeProjectStylesView: View {
                         Text(tone == .automatic ? "No preferred tone" : tone.title).tag(tone)
                     }
                 }
+                .modifier(CadenceChoiceNavigation(selection: $draft.tone, choices: ComposeGlobalWritingDefaults.Tone.allCases))
                 Toggle("Prefer concise drafts", isOn: $draft.preferConcise)
+                    .toggleStyle(.cadenceCheckbox)
                 Text("Use a unique name of up to 40 characters and choose a tone or concise drafts. Up to 16 styles. Names are visible in the menu and stay out of writing requests.")
                     .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                 HStack {

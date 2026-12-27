@@ -374,6 +374,7 @@ final class ScribeNotchWindowController {
         position(panel)
         panel.ignoresMouseEvents = true
         panel.setAccessibilitySubrole(.floatingWindow)
+        panel.title = viewModel.recordingIndicator?.title ?? "Cadence"
         panel.resignKey()
         present(panel)
         return true
@@ -427,6 +428,7 @@ final class ScribeNotchWindowController {
         let panel = makePanelIfNeeded()
         position(panel)
         panel.setAccessibilitySubrole(.dialog)
+        panel.title = presentation.windowTitle
         panel.ignoresMouseEvents = !(presentation.allowsReviewActions || viewModel.isRefining
                                      || presentation.literalReviewAttemptID != nil)
         present(panel)
@@ -503,6 +505,20 @@ final class ScribeNotchWindowController {
             && (reviewKeyboardMonitor as? CarbonScribeReviewKeyboardShortcutMonitor)?.hasDesktopRegistration != true
     }
     #endif
+
+    var canFocusReview: Bool {
+        guard let panel else { return false }
+        return panel.isVisible && panel.canBecomeKey && viewModel.allowsInteraction
+    }
+
+    /// Only an explicit command can move focus away from the original editor.
+    /// Never activate a passive meter or reopen a retired review.
+    @discardableResult
+    func focusReview() -> Bool {
+        guard canFocusReview, let panel else { return false }
+        panel.makeKeyAndOrderFront(nil)
+        return panel.isKeyWindow
+    }
 
     private func present(_ panel: NSPanel) {
         #if DEBUG

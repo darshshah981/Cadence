@@ -49,7 +49,13 @@ struct SystemTextPasteboardWriter: DictationPasteboardWriting {
 
     init(pasteboard: (any PasteboardPublication)? = nil) { namedBoard = pasteboard }
 
-    private var board: any PasteboardPublication { namedBoard ?? NSPasteboard.general }
+    private var board: any PasteboardPublication {
+        if let namedBoard { return namedBoard }
+        #if DEBUG
+        if let isolated = ScribeLaunchFixtures.reviewPasteboard { return isolated }
+        #endif
+        return NSPasteboard.general
+    }
     var changeCount: Int { board.changeCount }
 
     @discardableResult

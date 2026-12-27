@@ -193,8 +193,12 @@ final class AppModel: ObservableObject {
     @Published private(set) var state: DictationSessionState = .idle {
         didSet { refreshRecordingIndicators() }
     }
+    private var pendingReviewSpeech: Task<Void, Never>?
     @Published private(set) var scribeState: ScribeSessionState = .idle {
-        didSet { refreshRecordingIndicators() }
+        didSet {
+            refreshRecordingIndicators()
+            if oldValue != scribeState { scheduleReviewSpeech(after: oldValue) }
+        }
     }
     @Published private var pausedDraftHandle: PausedDraftHandle?
 
@@ -1343,6 +1347,32 @@ final class AppModel: ObservableObject {
                                         .priority: NSAccessibilityPriorityLevel.high.rawValue])
     }
 
+    private func scheduleReviewSpeech(after previous: ScribeSessionState) {
+        pendingReviewSpeech?.cancel()
+        pendingReviewSpeech = nil
+        guard NSWorkspace.shared.isVoiceOverEnabled else { return }
+        let updated: Bool
+        if case .reviewing = previous { updated = previous.requestID == scribeState.requestID }
+        else { updated = false }
+        guard let message = ScribeReviewSpeech.message(
+            for: scribeState, updatedDraft: updated, transcriptOnly: scribeCoordinator.isTranscriptOnly,
+            hasRecoveryWords: scribeCoordinator.literalRecoveryTranscript?.isEmpty == false,
+            literalCount: scribeCoordinator.exactLiterals.count,
+            uncertainInsertion: scribeCoordinator.insertionOutcomeUncertain,
+            emptySpeech: scribeCoordinator.failure == .transcriptionEmpty
+        ) else { return }
+        // Let the recording-stop cue and window handoff finish. A newer state
+        // retires this announcement without retaining either session snapshot.
+        pendingReviewSpeech = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(950))
+            guard !Task.isCancelled, let self, self.interruptedScribeRefinement == nil,
+                  !self.isActivelyRecording, NSWorkspace.shared.isVoiceOverEnabled else { return }
+            NSAccessibility.post(element: NSApp as Any, notification: .announcementRequested,
+                                 userInfo: [.announcement: message,
+                                            .priority: NSAccessibilityPriorityLevel.high.rawValue])
+        }
+    }
+
     var isActivelyRecording: Bool { recordingActivity != nil }
 
     var localRecordingActions: [LocalRecordingMenuAction] {
@@ -1852,6 +1882,12 @@ final class AppModel: ObservableObject {
         if !NSApp.sendAction(Selector(("showSettingsWindow:")), to: nil, from: nil) {
             NSApp.sendAction(Selector(("showPreferencesWindow:")), to: nil, from: nil)
         }
+    }
+
+    var canFocusComposeReview: Bool { scribeNotchWindowController.canFocusReview }
+
+    func focusComposeReview() {
+        scribeNotchWindowController.focusReview()
     }
 
     func showMainWindow() {
@@ -5811,6 +5847,7 @@ final class AppModel: ObservableObject {
             literalReviewAttemptID: scribeCoordinator.literalReviewAttemptID
         )
         scribePanelWindowController.viewModel.literalReviewAttemptID = presentation.literalReviewAttemptID
+        scribeNotchWindowController.viewModel.updateExactLiterals(scribeCoordinator.exactLiterals)
 
         #if DEBUG
         if ScribeLaunchFixtures.current != nil,
@@ -6488,6 +6525,7 @@ final class AppModel: ObservableObject {
                     state: example.state, literalTranscript: nil, failureMessage: nil
                 ))
                 scribeNotchWindowController.viewModel.updateSessionFactsReviewSource(example.facts)
+                if let source = example.selection { scribeNotchWindowController.viewModel.installFixtureSelection(source) }
                 updateScribeHUD(for: example.state)
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(for: .milliseconds(120))
@@ -6498,6 +6536,7 @@ final class AppModel: ObservableObject {
                     state: example.state, failureMessage: nil, literalTranscript: nil
                 )
                 scribePanelWindowController.viewModel.updateSessionFactsReviewSource(example.facts)
+                if let source = example.selection { scribePanelWindowController.viewModel.installFixtureSelection(source) }
             }
             return
         }

@@ -367,7 +367,7 @@ struct ScribeProviderSetupView: View {
                         Text("Choose a model").tag("")
                         ForEach(model.discoveredModels, id: \.modelID) { entry in Text(entry.displayName).tag(entry.modelID) }
                     }
-                    .accessibilityIdentifier("scribe-provider-model-picker")
+                    .modifier(CadenceMenuActivation(identifier: "scribe-provider-model-picker"))
                 }
             }
             Text("Validation sends only “Return only OK.” and “Cadence provider compatibility check.”")
@@ -449,7 +449,7 @@ struct ScribeProviderSetupView: View {
                 }
             }
             if model.stage != .validating && model.stage != .ready && model.stage != .practicing {
-                CadenceActionButton(title: "Not now", role: .quiet) { dismiss() }
+                CadenceActionButton(title: "Not now", role: .quiet, keyboardShortcut: .cancelAction) { dismiss() }
             }
             Spacer()
             switch model.stage {
@@ -497,6 +497,7 @@ struct ScribeProviderSetupView: View {
             .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10))
         }
         .buttonStyle(ProviderChoiceCardButtonStyle())
+        .modifier(CadenceButtonActivation(activate: action))
         .accessibilityLabel(title)
         .accessibilityHint(detail)
     }

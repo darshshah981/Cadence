@@ -44,10 +44,14 @@ final class RecordingJourney: ObservableObject, ScribeContextServing, DictationP
 
     func makeCoordinator(arbiter: VoiceSessionArbiter, personalization: PersonalizationStore,
                          performance: ScribePerformanceRecorder, configuration: TranscriptionConfiguration) -> ScribeCoordinator {
-        let provider = MockScribeProvider(responses: [
-            .success("Please review the proposal before our meeting tomorrow."),
-            .success("Please review the proposal tomorrow.")
-        ])
+        let responses: [MockScribeProvider.Response]
+        if ProcessInfo.processInfo.arguments.contains("--review-speech") {
+            responses = [.success("Please review the file APIClient.swift."), .failure(.timedOut)]
+        } else {
+            responses = [.success("Please review the proposal before our meeting tomorrow."),
+                         .success("Please review the proposal tomorrow.")]
+        }
+        let provider = MockScribeProvider(responses: responses)
         return ScribeCoordinator(
             audioCaptureService: audio, recordingPermissions: self, transcriptionEngine: engine, provider: provider,
             providerActionResolver: { [weak self] in
@@ -153,7 +157,10 @@ actor JourneySpeech: TranscriptionEngine {
     func statusSummary() async -> String { "Local recording check" }
     func finishSession(metrics: AudioCaptureSessionMetrics) async throws -> FinalTranscript {
         defer { utterances += 1 }
-        let text = utterances == 0 ? "Ask for a review of the proposal before our meeting tomorrow." : "Make it shorter."
+        let first = ProcessInfo.processInfo.arguments.contains("--review-speech")
+            ? "Please review the file literal pascal case capital A capital P capital I client dot swift end literal."
+            : "Ask for a review of the proposal before our meeting tomorrow."
+        let text = utterances == 0 ? first : "Make it shorter."
         return .init(rawText: text, cleanedText: text, duration: metrics.duration)
     }
 }

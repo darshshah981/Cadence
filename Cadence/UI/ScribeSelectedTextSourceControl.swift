@@ -30,11 +30,12 @@ struct ScribeSelectedTextSourceControl: View {
             .font(.system(size: 9, weight: .medium))
             .foregroundStyle(FlowTheme.textSecondary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .focused($triggerFocused)
         .help("Inspect the selection used by this draft")
         .accessibilityLabel("Inspect selected-text source")
         .accessibilityValue(source.status)
+        .accessibilityHint("Opens the selection used for this draft. Escape returns to the draft.")
         .accessibilityIdentifier(identifier)
         .popover(isPresented: $isPresented, arrowEdge: .top) {
             ScribeSelectedTextSourceInspector(source: source, identifier: identifier,
@@ -129,6 +130,7 @@ struct ScribeSelectedTextSourceInspector: View {
             }
             .padding(16)
             .frame(minWidth: 300, idealWidth: 340, maxWidth: 420)
+            .buttonStyle(.cadenceBordered)
             .onAppear { doneFocused = true }
             .onChange(of: source.id) { _, _ in replacement = nil; showsChecks = false }
             .onChange(of: source.isExcluded) { _, _ in replacement = nil; showsChecks = false }
@@ -288,7 +290,7 @@ struct ScribeSessionFactsControl: View {
             .font(.caption.weight(.medium))
             .foregroundStyle(needsReview ? FlowTheme.textPrimary : FlowTheme.textSecondary)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .focused($triggerFocused)
         .help(hint)
         .accessibilityLabel("Inspect facts supplied for this draft")
@@ -445,7 +447,7 @@ struct ScribeSessionFactsInspector: View {
                                                     else { excluded.subtract(group) }
                                                 }
                                                ))
-                                            .toggleStyle(.checkbox)
+                                            .toggleStyle(.cadenceCheckbox)
                                             .font(.caption)
                                             .accessibilityLabel("Leave out fact \(index + 1) and any identical copies")
                                             .accessibilityIdentifier(identifier + "-exclude-fact-\(index)")
@@ -504,6 +506,7 @@ struct ScribeSessionFactsInspector: View {
         }
         .padding(16)
         .frame(width: 340)
+        .buttonStyle(.cadenceBordered)
         .onAppear { keyboardFocus = .done }
         .onChange(of: pendingExclusion != nil) { wasPending, isPending in
             guard wasPending, !isPending, restoreAfterKeep else { return }

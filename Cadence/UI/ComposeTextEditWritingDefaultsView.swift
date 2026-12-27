@@ -18,9 +18,11 @@ struct ComposeTextEditWritingDefaultsView: View {
                     Text(tone.title).tag(tone)
                 }
             }
+            .modifier(CadenceChoiceNavigation(selection: $draft.tone, choices: ComposeGlobalWritingDefaults.Tone.allCases))
             .disabled(appModel.scribeTextEditWritingDefaultsUnavailable)
             .accessibilityIdentifier("compose-textedit-defaults-tone")
             Toggle("Prefer concise drafts in TextEdit", isOn: $draft.preferConcise)
+                .toggleStyle(.cadenceCheckbox)
                 .disabled(appModel.scribeTextEditWritingDefaultsUnavailable)
                 .accessibilityIdentifier("compose-textedit-defaults-concise")
             Text("Applies only when a new Compose recording starts in TextEdit on this Mac. A spoken direction for this request takes priority. Cadence does not learn from your drafts.")

@@ -57,6 +57,12 @@ final class ScribeNotchViewModel: ObservableObject {
         pill: .hidden
     )
     @Published var recordingIndicator: RecordingIndicator?
+    @Published private(set) var exactLiteralSummary: String?
+
+    func updateExactLiterals(_ literals: [ScribeExactLiteral]) {
+        let summary = ScribeReviewSpeech.literalCount(literals.count)
+        if exactLiteralSummary != summary { exactLiteralSummary = summary }
+    }
     @Published private(set) var surfaceSize = ScribeNotchMotion.collapsedHardwareSize
     @Published private(set) var contentOpacity = 0.0
     @Published private(set) var displayedSource = ""
@@ -476,6 +482,7 @@ final class ScribeNotchViewModel: ObservableObject {
         reviewNotice = nil
         providerRetryRevision = nil
         lastRefinementInstruction = nil
+        exactLiteralSummary = nil
         selectedTextContextStatus = nil
         sessionMemoryContextStatus = nil
         sessionFactsReviewSource = nil
@@ -733,7 +740,7 @@ struct DraftChangeChoices: View {
                 }
                 .fixedSize(horizontal: false, vertical: true)
             }
-            .toggleStyle(.checkbox)
+            .toggleStyle(.cadenceCheckbox)
             .accessibilityIdentifier("\(identifierPrefix)-restore-change-\(change.id)")
         }
     }
@@ -749,7 +756,7 @@ struct ScribeChangePicker: View {
             VStack(alignment: .leading, spacing: 8) {
                 DraftChangeChoices(comparison: comparison, selected: $selected, identifierPrefix: "scribe")
                 Button("Review selected changes") { onReview(selected) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.accent)
                     .disabled(selected.isEmpty)
                     .accessibilityHint("Opens the combined text for editing before you save")
@@ -815,6 +822,7 @@ private struct ScribeInlineDraftEditor: View {
                 .padding(4)
                 .background(Color.white.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
                 .accessibilityLabel("Edit Compose draft")
+                .accessibilityHint("Command Return saves the draft. Escape cancels the edit.")
                 .accessibilityIdentifier("scribe-inline-editor")
             HStack(spacing: 10) {
                 Text(warning ?? (usesFacts ? "Local edit · Excluded from history" : "Local edit"))
@@ -823,20 +831,28 @@ private struct ScribeInlineDraftEditor: View {
                 Spacer(minLength: 0)
                 Button("Cancel", action: onCancel)
                     .accessibilityIdentifier("scribe-cancel-edit")
+                    .keyboardShortcut(.cancelAction)
                 Button("Save edit") { failed = !onSave(text) }
                     .fontWeight(.semibold)
                     .foregroundStyle(FlowTheme.accent)
                     .disabled(warning != nil)
-                    .accessibilityHint("Return to review without inserting")
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Save edit and return to review (⌘Return)")
+                    .accessibilityHint("Command Return saves the edit without inserting")
                     .accessibilityIdentifier("scribe-save-edit")
             }
             .font(.system(size: 11))
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .frame(minHeight: 26)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 9)
-        .onAppear { focused = true }
+        .task(id: version.id) {
+            // Focus after AppKit finishes replacing the review controls.
+            await Task.yield()
+            guard !Task.isCancelled else { return }
+            focused = true
+        }
         .onExitCommand(perform: onCancel)
     }
 }
@@ -1029,7 +1045,7 @@ struct ScribeNotchView: View {
                 Spacer()
                 Button("Back") { model.onCancelScreenDraft?(phaseID) }
                     .font(.system(size: 10, weight: .medium))
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.textSecondary)
                     .accessibilityIdentifier("scribe-screen-back")
             }
@@ -1122,7 +1138,7 @@ struct ScribeNotchView: View {
         Button(title, action: action)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(FlowTheme.accent)
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .frame(maxWidth: .infinity, alignment: .trailing)
             .accessibilityIdentifier(identifier)
     }
@@ -1139,8 +1155,9 @@ struct ScribeNotchView: View {
                         .font(.system(size: 11, weight: .semibold))
                         .frame(height: 28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .help("Edit this draft locally without generating it again")
+                .accessibilityValue(model.exactLiteralSummary ?? "")
                 .accessibilityIdentifier("scribe-edit-draft")
             }
             if model.canUseScreenContext {
@@ -1148,7 +1165,7 @@ struct ScribeNotchView: View {
                 Button("Use screen") { model.onBeginScreenDraft?(sourceRevision) }
                     .font(.system(size: 10, weight: .medium))
                     .foregroundStyle(FlowTheme.textSecondary)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .help("Choose the original window and approve local visible-text reading")
                     .accessibilityIdentifier("scribe-use-screen-context")
             }
@@ -1194,7 +1211,7 @@ struct ScribeNotchView: View {
             } else if let attemptID = model.presentation.literalReviewAttemptID {
                 Button("Use my words") { model.onStopDrafting?(attemptID) }
                     .font(.system(size: 11, weight: .semibold))
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.accent)
                     .frame(height: 28)
                     .help("Stop waiting and review the transcript before inserting")
@@ -1223,6 +1240,8 @@ struct ScribeNotchView: View {
                 Text(model.statusText)
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
+                    .accessibilityValue(model.showsDraftActions ? model.exactLiteralSummary ?? "" : "")
+                    .accessibilityIdentifier("scribe-notch-phase")
             }
         }
     }
@@ -1274,7 +1293,7 @@ struct ScribeNotchView: View {
                     if let revision = model.providerRetryRevision, !model.isInspectingContext {
                         Button("Retry drafting") { model.onRetryReviewedGeneration?(revision) }
                             .font(.system(size: 12, weight: .semibold))
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cadencePlain)
                             .foregroundStyle(FlowTheme.accent)
                             .help("Send the original request again. A successful draft replaces this version.")
                             .accessibilityIdentifier("scribe-notch-retry-reviewed-generation")
@@ -1282,7 +1301,7 @@ struct ScribeNotchView: View {
                     if let retryID = model.refinementRetryID {
                         Button("Retry refinement") { model.onRetryRefinement?(retryID) }
                             .font(.system(size: 12, weight: .semibold))
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cadencePlain)
                             .foregroundStyle(FlowTheme.accent)
                             .help("Try the same instruction on this draft without recording again")
                             .accessibilityIdentifier("scribe-notch-retry-refinement")
@@ -1297,6 +1316,7 @@ struct ScribeNotchView: View {
                     Text(model.displayedSource)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .opacity(model.sourceOpacity)
+                        .accessibilityHidden(model.sourceOpacity == 0)
                     Group {
                         if let options = model.comparisonOptions, model.showsDraftActions {
                             ScribeRevisionReview(options: options, comparison: model.comparison,
@@ -1309,6 +1329,7 @@ struct ScribeNotchView: View {
                     }
                         .foregroundStyle(FlowTheme.textPrimary)
                         .opacity(model.resultOpacity)
+                        .accessibilityHidden(model.resultOpacity == 0)
                 }
             }
             .font(.system(size: readingPoints))
@@ -1341,7 +1362,7 @@ struct ScribeNotchView: View {
                 }
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .frame(height: 28)
                     .padding(.horizontal, 8)
                     .accessibilityLabel(proposal.replacingFact == nil
@@ -1351,7 +1372,6 @@ struct ScribeNotchView: View {
                     .memoryConfirmationDeadline(proposal.confirmationDeadline)
                     .focused($memoryAction, equals: .save)
                     .accessibilityFocused($spokenMemoryAction, equals: .save)
-                    .keyboardShortcut(.defaultAction)
             } else if case let .persistentMemoryForgetProposal(proposal) = model.presentation.content {
                 notchIconAction(
                     systemName: "xmark", label: "Keep facts",
@@ -1375,7 +1395,7 @@ struct ScribeNotchView: View {
                 if notice.isPausedDraft {
                     Button("Discard draft") { model.onDiscardPausedDraft?(notice.requestID) }
                         .font(.system(size: 11, weight: .semibold))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .accessibilityIdentifier("scribe-notch-discard-paused-draft")
                 }
                 Spacer(minLength: 0)
@@ -1383,7 +1403,7 @@ struct ScribeNotchView: View {
                     Button("Review here") { model.onReviewPausedDraft?(notice.requestID) }
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(FlowTheme.accent)
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .frame(height: 28)
                         .accessibilityIdentifier("scribe-notch-review-paused-draft")
                 }
@@ -1393,7 +1413,7 @@ struct ScribeNotchView: View {
                     .keyboardShortcut(.cancelAction)
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .frame(height: 28)
                     .padding(.horizontal, 8)
                     .accessibilityIdentifier("scribe-notch-memory-done")
@@ -1460,7 +1480,7 @@ struct ScribeNotchView: View {
                     }
                     .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(FlowTheme.accent)
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .frame(height: 28)
                     .padding(.horizontal, 8)
                     .contentShape(Rectangle())
@@ -1525,7 +1545,7 @@ struct ScribeNotchView: View {
                 if model.showsRefinementActions, model.unsentRecovery == nil {
                     Button("Refine") { if revision == model.reviewRevision { model.onRefine?() } }
                         .font(.system(size: 11, weight: .semibold))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .foregroundStyle(FlowTheme.textSecondary)
                         .disabled(!model.canRefineReviewedDraft)
                         .help(model.refinementHelp)
@@ -1573,6 +1593,8 @@ struct ScribeNotchView: View {
         .padding(.horizontal, 10)
         .frame(height: 43)
         .opacity(model.isRefining ? 0 : model.actionsOpacity)
+        .disabled(!model.showsReviewActions)
+        .accessibilityHidden(!model.showsReviewActions)
         .allowsHitTesting(model.showsReviewActions)
         .overlay(alignment: .top) {
             Rectangle()
@@ -1585,7 +1607,7 @@ struct ScribeNotchView: View {
         Button("Cancel refinement") { model.onCancelRefinement?() }
             .font(.system(size: 10, weight: .medium))
             .foregroundStyle(FlowTheme.textSecondary)
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .help("Keep the previous draft (Escape)")
             .accessibilityIdentifier("scribe-notch-cancel-refinement")
     }
@@ -1599,7 +1621,7 @@ struct ScribeNotchView: View {
         Button(title, action: action)
             .font(.system(size: 11, weight: .semibold))
             .foregroundStyle(FlowTheme.accent)
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .frame(height: 28)
             .padding(.horizontal, 8)
             .contentShape(Rectangle())
@@ -1627,7 +1649,7 @@ struct ScribeNotchView: View {
                         }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .contentShape(Circle())
         .help(label)
         .accessibilityLabel(label)
@@ -1702,7 +1724,7 @@ private struct ScribeInsertActionButton: View {
             .clipShape(Capsule(style: .continuous))
             .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .help("Insert into the original app (Return)")
         .accessibilityLabel("Insert")
         .accessibilityHint("Press Return to insert into the original app")
@@ -1812,7 +1834,7 @@ struct ScribeCopyUnsentButton: View {
             onCopy?(recovery.id)
         }
         .font(.system(size: 12, weight: .semibold))
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .foregroundStyle(FlowTheme.accent)
         .help("Copy only the part Cadence never attempted to type. Check the editor before pasting.")
         .accessibilityHint("Check the original app for missing or repeated words before pasting.")

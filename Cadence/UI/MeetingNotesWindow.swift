@@ -1048,7 +1048,7 @@ private struct MeetingNoteEditor: View {
                     .frame(height: 28)
                     .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .accessibilityLabel("Back to all notes")
                 .accessibilityIdentifier("meeting-note-back-button")
             }
@@ -1105,7 +1105,7 @@ private struct MeetingNoteEditor: View {
                     .menuStyle(.borderlessButton)
                     .fixedSize()
                     .accessibilityLabel("More note actions")
-                    .accessibilityIdentifier("meeting-note-actions-menu")
+                    .modifier(CadenceMenuActivation(identifier: "meeting-note-actions-menu"))
                 }
             }
 
@@ -1251,7 +1251,7 @@ private struct MeetingNoteEditor: View {
         .disabled(captureState.isCaptureBusy)
         .accessibilityLabel("Capture source")
         .accessibilityValue(captureSource.displayName)
-        .accessibilityIdentifier("capture-source-menu")
+        .modifier(CadenceMenuActivation(identifier: "capture-source-menu"))
     }
 
     private var notesSection: some View {
@@ -1266,6 +1266,8 @@ private struct MeetingNoteEditor: View {
                     .padding(.horizontal, 10)
                     .padding(.vertical, 8)
                     .accessibilityLabel("Meeting notes")
+                    .help("Control Tab moves to the next control. Control Shift Tab goes back.")
+                    .accessibilityHint("Use Control Tab to move to the next control or Control Shift Tab to go back.")
                     .accessibilityIdentifier("meeting-notes-editor")
 
                 if userNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -1513,7 +1515,7 @@ private struct MeetingNoteEditor: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.textTertiary)
                     .help("Clear search")
                     .accessibilityLabel("Clear transcript search")
@@ -1800,7 +1802,7 @@ private struct MeetingNoteEditor: View {
                     .foregroundStyle(canSubmit ? FlowTheme.background : FlowTheme.textTertiary)
                     .background(canSubmit ? FlowTheme.textPrimary : FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .disabled(!canSubmit)
             .help("Ask this meeting")
             .accessibilityLabel("Submit question")
@@ -2170,7 +2172,7 @@ private struct MeetingIconButton: View {
                         .stroke(Color.clear, lineWidth: 1)
                 )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .disabled(isDisabled)
         .help(help)
         .accessibilityLabel(help)
@@ -2200,7 +2202,7 @@ private struct MeetingModePill: View {
                     .stroke(isSelected ? FlowTheme.border.opacity(0.85) : Color.clear, lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .accessibilityLabel(mode.rawValue)
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityIdentifier("meeting-tab-\(mode.rawValue.lowercased())")
@@ -2235,7 +2237,7 @@ private struct MeetingInlineButton: View {
                     .stroke(isPrimary || isDisabled ? Color.clear : FlowTheme.border.opacity(0.85), lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .disabled(isDisabled)
         .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityIdentifier ?? "meeting-inline-button-\(meetingAccessibilityIdentifierSuffix(title))")
@@ -2984,7 +2986,7 @@ private struct MeetingFollowUpPanel: View {
                                     .padding(8)
                                     .background(FlowTheme.background, in: RoundedRectangle(cornerRadius: 6))
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.cadencePlain)
                             .accessibilityHint("Use this passage in the follow-up")
                         }
                     }
@@ -3219,7 +3221,7 @@ private struct MeetingFollowUpReview: View {
                       systemImage: expanded ? "chevron.down" : "chevron.up")
                     .font(.headline)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .accessibilityHint(expanded ? "Collapse draft" : "Review and copy selected quotes")
             .accessibilityIdentifier("meeting-combined-review")
             if expanded {

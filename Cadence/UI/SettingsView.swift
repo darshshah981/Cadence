@@ -89,7 +89,8 @@ struct SettingsView: View {
         CadenceDropdownRow(
             title: "Settings category",
             selection: Binding(get: { appModel.settingsPresentationState.selectedCategory }, set: selectCategory),
-            accessibilityIdentifier: "settings-category-selector"
+            accessibilityIdentifier: "settings-category-selector",
+            keyboardChoices: visibleCategories
         ) {
             ForEach(visibleCategories, id: \.self) { category in
                 Text(category.title).tag(category)
@@ -117,7 +118,8 @@ struct SettingsView: View {
                     }
                     .font(.system(size: 12, weight: .medium))
                 }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
+                    .accessibilityAddTraits(appModel.settingsPresentationState.selectedCategory == category ? .isSelected : [])
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.horizontal, 10)
                     .padding(.vertical, 7)
@@ -138,6 +140,7 @@ struct SettingsView: View {
             Spacer(minLength: 0)
         }
         .frame(width: 176, alignment: .topLeading)
+        .focusSection()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings-category-rail")
     }
@@ -288,7 +291,7 @@ struct SettingsView: View {
                     .contentShape(Rectangle())
                     .padding(12)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .accessibilityIdentifier("settings-add-application")
             }
         }
@@ -323,7 +326,7 @@ struct SettingsView: View {
                     .frame(width: 26, height: 26)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .accessibilityLabel("Edit \(configuration.application.lastKnownDisplayName) prompt")
             .accessibilityIdentifier("settings-edit-application-\(configuration.id.uuidString)")
 
@@ -557,7 +560,8 @@ struct SettingsView: View {
                         get: { appModel.composeReadingSize },
                         set: { appModel.setComposeReadingSize($0) }
                     ),
-                    accessibilityIdentifier: "scribe-draft-text-size"
+                    accessibilityIdentifier: "scribe-draft-text-size",
+                    keyboardChoices: ComposeReadingSize.allCases
                 ) {
                     ForEach(ComposeReadingSize.allCases, id: \.self) { size in
                         Text(size.title).tag(size)
@@ -745,7 +749,7 @@ struct SettingsView: View {
                     .foregroundStyle(FlowTheme.textPrimary)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .padding(12)
                 .accessibilityIdentifier("settings-add-spoken-shortcut")
 
@@ -984,7 +988,7 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
                 .disabled(appModel.installingSpeechModel != nil)
-                .accessibilityIdentifier("settings-recognition-model-menu")
+                .modifier(CadenceMenuActivation(identifier: "settings-recognition-model-menu"))
             }
             .padding(12)
             .help("Choose the local transcription model.")
@@ -1768,7 +1772,7 @@ struct DictionarySpellingForm: View {
                             Text(verbatim: snapshot.context(for: mention))
                                 .fixedSize(horizontal: false, vertical: true)
                         }
-                        .toggleStyle(.checkbox)
+                        .toggleStyle(.cadenceCheckbox)
                         .accessibilityIdentifier("dictionary-mention-\(mention.id)")
                     }
                 }
@@ -1839,7 +1843,7 @@ private struct InstalledApplicationPickerSheet: View {
                         .font(.system(size: 12, weight: .semibold))
                         .frame(width: 28, height: 28)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .accessibilityLabel("Refresh installed apps")
                 Button(forDictionary ? "Cancel" : "Done") { dismiss() }
                     .buttonStyle(CadenceActionButtonStyle(role: .secondary))
@@ -1934,7 +1938,7 @@ private struct InstalledApplicationPickerSheet: View {
             .frame(height: 52)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .accessibilityLabel(
             forDictionary ? "Choose \(application.displayName), \(application.bundleIdentifier)"
                 : (isConfigured ? "Edit \(application.displayName)" : "Add \(application.displayName)")
@@ -1954,6 +1958,7 @@ private struct ApplicationPromptEditorSheet: View {
     @State private var familyID: ScribeEnvironmentFamilyID
     @State private var promptText: String
     @State private var isEditing = false
+    @FocusState private var promptFocused: Bool
     @State private var showsInstructions = false
     @State private var didResetStyle = false
     @State private var validationMessage: String?
@@ -2002,6 +2007,9 @@ private struct ApplicationPromptEditorSheet: View {
                 Button("Save") { save() }
                     .buttonStyle(CadenceActionButtonStyle(role: .primary))
                     .controlSize(.small)
+                    .keyboardShortcut(.return, modifiers: .command)
+                    .help("Save app prompt (⌘Return)")
+                    .accessibilityHint("Command Return saves this app prompt")
                     .accessibilityIdentifier("settings-save-application-prompt")
             }
         }
@@ -2081,7 +2089,7 @@ private struct ApplicationPromptEditorSheet: View {
                                 .font(.system(size: 11, weight: .semibold))
                                 .frame(width: 26, height: 26)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .accessibilityLabel("Edit app prompt")
                         .accessibilityIdentifier("settings-application-prompt-pencil")
                     }
@@ -2092,7 +2100,15 @@ private struct ApplicationPromptEditorSheet: View {
                                 .font(.system(size: 12))
                                 .scrollContentBackground(.hidden)
                                 .padding(8)
+                                .focused($promptFocused)
+                                .accessibilityLabel("App prompt")
+                                .accessibilityHint("Command Return saves. Escape cancels.")
                                 .accessibilityIdentifier("settings-application-prompt-editor")
+                                .task {
+                                    await Task.yield()
+                                    guard !Task.isCancelled else { return }
+                                    promptFocused = true
+                                }
                         } else {
                             ScrollView {
                                 Text(promptText)
@@ -2434,7 +2450,7 @@ private struct FlowSegmentedControl<Option: Identifiable & Equatable>: View {
                 }
                 .contentShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
     }
 
     @ViewBuilder
@@ -2877,7 +2893,7 @@ private struct PersonalShortcutRow: View {
                         in: Circle()
                     )
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .help("Edit \(title)")
             .accessibilityLabel("Edit \(title)")
 
@@ -2889,7 +2905,7 @@ private struct PersonalShortcutRow: View {
                     .foregroundStyle(FlowTheme.textSecondary)
                     .frame(width: 24, height: 24)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .help("Delete \(title)")
             .accessibilityLabel("Delete \(title)")
         }
@@ -3062,15 +3078,19 @@ private struct WritingStyleProfileEditor: View {
                 Picker("Tone", selection: $draft.tone) {
                     ForEach(WritingTone.allCases) { Text($0.displayName).tag($0) }
                 }
+                .modifier(CadenceChoiceNavigation(selection: $draft.tone, choices: WritingTone.allCases))
                 Picker("Length", selection: $draft.length) {
                     ForEach(WritingLength.allCases) { Text($0.displayName).tag($0) }
                 }
+                .modifier(CadenceChoiceNavigation(selection: $draft.length, choices: WritingLength.allCases))
                 Picker("Punctuation", selection: $draft.punctuation) {
                     ForEach(WritingPunctuation.allCases) { Text($0.displayName).tag($0) }
                 }
+                .modifier(CadenceChoiceNavigation(selection: $draft.punctuation, choices: WritingPunctuation.allCases))
                 Picker("Formatting", selection: $draft.formatting) {
                     ForEach(WritingFormatting.allCases) { Text($0.displayName).tag($0) }
                 }
+                .modifier(CadenceChoiceNavigation(selection: $draft.formatting, choices: WritingFormatting.allCases))
                 CadenceToggle(title: "Preserve code exactly", isOn: $draft.preservesCodeLiterals)
             }
             .controlSize(.small)

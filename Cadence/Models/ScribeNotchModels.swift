@@ -72,6 +72,62 @@ struct ScribeSessionFactsReviewSource: Equatable, Identifiable, Sendable {
     var allowsRegeneration: Bool { providerAvailable && !facts.isEmpty && recordIDs.count == facts.count }
 }
 
+/// Only fixed text and counts may leave the review in an unsolicited
+/// announcement. Drafts, destinations, error details, instructions, selections,
+/// memory and exact values are read only on deliberate navigation.
+enum ScribeReviewSpeech {
+    static func literalCount(_ count: Int) -> String? {
+        guard count > 0 else { return nil }
+        return count == 1 ? "1 exact literal" : "\(count) exact literals"
+    }
+
+    static func message(
+        for state: ScribeSessionState,
+        updatedDraft: Bool = false,
+        transcriptOnly: Bool = false,
+        hasRecoveryWords: Bool = false,
+        literalCount: Int = 0,
+        uncertainInsertion: Bool = false,
+        emptySpeech: Bool = false
+    ) -> String? {
+        switch state {
+        case .idle, .listening, .transcribing, .generating, .inserting:
+            // Start and stop are announced by the actual recording indicator.
+            return nil
+        case .generatingSlow:
+            return "Still composing. You can keep waiting or cancel."
+        case .reviewing:
+            let title = transcriptOnly ? "Transcript ready." : (updatedDraft ? "Draft updated." : "Compose draft ready.")
+            let summary = Self.literalCount(literalCount).map { " \($0)." } ?? ""
+            return title + summary + " Review in Cadence with Shift Command R."
+        case .insertionRecovery:
+            return uncertainInsertion
+                ? "Insertion unconfirmed. Check the destination before copying your draft."
+                : "Could not insert. Your draft is still available in Cadence."
+        case .persistentMemoryProposal:
+            return "Review this fact before saving. Escape cancels."
+        case .persistentMemoryForgetProposal:
+            return "Review before forgetting facts. Escape keeps them."
+        case let .memoryNotice(notice):
+            return notice.isPausedDraft ? "A paused draft is available in Cadence." : "Review memory status in Cadence."
+        case .succeeded:
+            return "Insertion requested. Check the destination."
+        case .cancelled:
+            return "Compose cancelled."
+        case let .failed(_, error):
+            if emptySpeech { return "No speech detected. Try recording again." }
+            switch error {
+            case .offline: return "Compose is offline. Check your connection."
+            case .timedOut: return "Compose timed out. Review recovery options in Cadence."
+            default:
+                return hasRecoveryWords
+                    ? "Compose could not finish. Your original words are available in Cadence."
+                    : "Compose needs attention. Review the error in Cadence."
+            }
+        }
+    }
+}
+
 enum ScribeNotchContent: Equatable, Sendable {
     case hidden
     case transcribing
@@ -167,6 +223,23 @@ struct ScribeNotchPresentation: Equatable, Sendable {
     var isTranscriptOnly = false
     var literalFailureGeneration: Int?
     var literalReviewAttemptID: UUID?
+
+    /// A newly raised borderless panel otherwise announces only "dialog".
+    /// Never put user text in a window title or the system window list.
+    var windowTitle: String {
+        switch content {
+        case .hidden: "Cadence"
+        case .transcribing: "Transcribing"
+        case .typingTranscript(_, let slow): slow ? "Still composing" : "Composing"
+        case .replacing, .ready: isTranscriptOnly ? "Transcript ready" : "Compose draft ready"
+        case .insertionRecovery: "Check insertion"
+        case .inserting: "Inserting"
+        case .failure: "Compose needs attention"
+        case .persistentMemoryProposal: "Review fact before saving"
+        case .persistentMemoryForgetProposal: "Review before forgetting facts"
+        case .memoryNotice: "Memory status"
+        }
+    }
 
     var allowsReviewActions: Bool {
         switch content {

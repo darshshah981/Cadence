@@ -200,6 +200,10 @@ struct CadenceMenuBarMenu: View {
         }
         .keyboardShortcut("o")
 
+        if appModel.canFocusComposeReview {
+            Button("Focus Compose review") { appModel.focusComposeReview() }
+        }
+
         if let activity = appModel.recordingActivity { Text(activity) }
         if let id = appModel.endingCaptureID {
             if appModel.isRecordingEnding {

@@ -7,6 +7,63 @@ struct ScribeNotchPresentationTests {
     private let requestID = UUID()
 
     @Test
+    func panelTitleAndSpontaneousSpeechNeverReadContent() throws {
+        let secret = "Private-\(UUID())"
+        let result = ScribeResult(requestID: requestID, text: secret)
+        let states: [ScribeSessionState] = [
+            .generatingSlow(requestID: requestID), .reviewing(result), .insertionRecovery(result),
+            .failed(requestID: requestID, error: .invalidResult),
+            .persistentMemoryProposal(.init(requestID: requestID, proposalID: UUID(), fact: secret, replacingFact: secret)),
+            .persistentMemoryForgetProposal(.init(requestID: requestID, proposalID: UUID(), factCount: 1, selectedFact: secret)),
+            .memoryNotice(.init(requestID: requestID, title: secret, detail: secret))
+        ]
+        for state in states {
+            let panel = ScribeNotchPresentation.project(state: state, literalTranscript: secret, failureMessage: secret)
+            let message = try #require(ScribeReviewSpeech.message(for: state, hasRecoveryWords: true))
+            for text in [panel.windowTitle, message] {
+                #expect(!text.isEmpty)
+                #expect(!text.contains(secret))
+                #expect(!text.contains(requestID.uuidString))
+            }
+        }
+    }
+
+    @Test
+    func spokenReviewDistinguishesAnEditFromNewWordsAndUnconfirmedDelivery() throws {
+        let result = ScribeResult(requestID: requestID, text: "Local draft")
+        let review = ScribeSessionState.reviewing(result)
+        #expect(ScribeReviewSpeech.literalCount(0) == nil)
+        #expect(ScribeReviewSpeech.literalCount(1) == "1 exact literal")
+        #expect(ScribeReviewSpeech.literalCount(3) == "3 exact literals")
+        let first = try #require(ScribeReviewSpeech.message(for: review, literalCount: 1))
+        #expect(first.contains("1 exact literal"))
+        #expect(first.contains("Shift Command R"))
+        #expect(ScribeReviewSpeech.message(for: review, updatedDraft: true)?.hasPrefix("Draft updated") == true)
+        #expect(ScribeReviewSpeech.message(for: review, transcriptOnly: true)?.hasPrefix("Transcript ready") == true)
+        let uncertain = try #require(ScribeReviewSpeech.message(for: .insertionRecovery(result), uncertainInsertion: true))
+        #expect(uncertain.contains("unconfirmed"))
+        #expect(!uncertain.contains("try again"))
+        let sent = try #require(ScribeReviewSpeech.message(for: .succeeded(requestID: requestID)))
+        #expect(sent.contains("Check the destination"))
+        #expect(!sent.contains("Inserted"))
+    }
+
+    @Test
+    func recordingOwnsCaptureFeedbackAndRecoverableErrorsHaveDistinctMessages() throws {
+        let silent: [ScribeSessionState] = [.idle, .listening(requestID: requestID),
+            .transcribing(requestID: requestID), .generating(requestID: requestID), .inserting(requestID: requestID)]
+        for state in silent { #expect(ScribeReviewSpeech.message(for: state) == nil) }
+        let failure = ScribeSessionState.failed(requestID: requestID, error: .invalidResult)
+        #expect(ScribeReviewSpeech.message(for: failure, emptySpeech: true)?.contains("No speech") == true)
+        #expect(ScribeReviewSpeech.message(for: failure, hasRecoveryWords: true)?.contains("original words") == true)
+        #expect(ScribeReviewSpeech.message(for: failure)?.contains("original words") == false)
+        let timedOut = ScribeSessionState.failed(requestID: requestID, error: .timedOut)
+        #expect(ScribeReviewSpeech.message(for: timedOut)?.contains("timed out") == true)
+        let offline = ScribeSessionState.failed(requestID: requestID, error: .offline)
+        #expect(ScribeReviewSpeech.message(for: offline)?.contains("offline") == true)
+    }
+
+    @Test
     func savedFactReviewSourceIdentifiesDurableFactsAndOffersExplicitExclusion() {
         let source = ScribeSessionFactsReviewSource(
             id: requestID, facts: ["A saved project fact."], recordIDs: [UUID()], kind: .saved
@@ -995,6 +1052,19 @@ struct ScribeHUDProjectionTests {
 
 @MainActor
 struct ScribeNotchViewModelTests {
+    @Test
+    func literalSummaryOnlyDescribesTheCurrentDraftAndClearsOnDismissal() {
+        let model = ScribeNotchViewModel()
+        let literal = ScribeExactLiteral(id: 1, value: "Private.swift", source: .alreadyExact)
+        model.updateExactLiterals([literal])
+        #expect(model.exactLiteralSummary == "1 exact literal")
+        model.updateExactLiterals([])
+        #expect(model.exactLiteralSummary == nil)
+        model.updateExactLiterals([literal])
+        model.resetImmediately()
+        #expect(model.exactLiteralSummary == nil)
+    }
+
     @Test
     func recordingBadgesAndDismissalKeepTheReviewSurfaceUnmounted() {
         let model = ScribeNotchViewModel()

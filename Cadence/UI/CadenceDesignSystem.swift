@@ -359,6 +359,51 @@ enum CadenceControlSemantics {
     static let waveformSensitivity = CadenceControlSemantic(interaction: .continuousSlider, isAccessibilityAdjustable: true)
 }
 
+/// Arrow navigation is for reversible preferences. Keep actions such as a
+/// model download behind their explicit menu choice.
+struct CadenceChoiceNavigation<Choice: Hashable>: ViewModifier {
+    @Environment(\.isEnabled) private var enabled
+    @Binding var selection: Choice
+    let choices: [Choice]
+
+    func body(content: Content) -> some View {
+        content
+            .focusable(enabled)
+            .accessibilityHint("Use the up and down arrows to change selection")
+            .onKeyPress(keys: [.upArrow, .downArrow]) { key in
+                guard enabled, key.modifiers.isDisjoint(with: [.command, .option, .control, .shift]),
+                      let index = choices.firstIndex(of: selection) else { return .ignored }
+                let next = index + (key.key == .upArrow ? -1 : 1)
+                if choices.indices.contains(next) { selection = choices[next] }
+                return .handled
+            }
+    }
+}
+
+/// Open the native menu belonging to the key window. No system-wide AX
+/// lookup, synthetic click, or access to a different window is needed.
+struct CadenceMenuActivation: ViewModifier {
+    let identifier: String
+
+    func body(content: Content) -> some View {
+        content
+            .accessibilityIdentifier(identifier)
+            .modifier(CadenceButtonActivation {
+                guard let window = NSApp.keyWindow else { return }
+                // SwiftUI exposes some menu buttons through the optional
+                // accessibility methods without adopting the full protocol.
+                for item in [NSApp.accessibilityFocusedUIElement, window.accessibilityFocusedUIElement] {
+                    guard let view = item as? NSObject else { continue }
+                    let target: AnyObject = view
+                    guard target.accessibilityIdentifier?() == identifier,
+                          let role = target.accessibilityRole?(), role == .menuButton || role == .popUpButton,
+                          target.isAccessibilityEnabled?() == true else { continue }
+                    if target.accessibilityPerformPress?() == true { return }
+                }
+            })
+    }
+}
+
 struct CadenceDiscretePicker<SelectionValue: Hashable, Content: View>: View {
     let title: String
     @Binding var selection: SelectionValue
@@ -371,6 +416,26 @@ struct CadenceDiscretePicker<SelectionValue: Hashable, Content: View>: View {
     }
 }
 
+/// Preserve the native checkbox or switch, its mixed state and its AX value.
+/// Keyboard navigation can be off while a user still needs to review a draft.
+struct CadenceKeyboardToggleStyle<Base: ToggleStyle>: ToggleStyle {
+    let base: Base
+
+    func makeBody(configuration: Configuration) -> some View {
+        Toggle(configuration)
+            .toggleStyle(base)
+            .modifier(CadenceButtonActivation { configuration.isOn.toggle() })
+    }
+}
+
+extension ToggleStyle where Self == CadenceKeyboardToggleStyle<CheckboxToggleStyle> {
+    static var cadenceCheckbox: Self { .init(base: .checkbox) }
+}
+
+extension ToggleStyle where Self == CadenceKeyboardToggleStyle<SwitchToggleStyle> {
+    static var cadenceSwitch: Self { .init(base: .switch) }
+}
+
 struct CadenceToggle: View {
     let title: String
     @Binding var isOn: Bool
@@ -378,7 +443,7 @@ struct CadenceToggle: View {
 
     var body: some View {
         Toggle(title, isOn: $isOn)
-            .toggleStyle(.switch)
+            .toggleStyle(.cadenceSwitch)
             .controlSize(.small)
             .modifier(OptionalAccessibilityIdentifier(identifier: accessibilityIdentifier))
     }
@@ -426,8 +491,8 @@ struct CadenceSettingsPrimaryButton: View {
     var body: some View {
         Button(title, action: action)
             .buttonStyle(CadenceSettingsPrimaryButtonStyle(isHovered: isHovered, isFocused: isFocused))
+            .modifier(CadenceButtonActivation(activate: action))
             .disabled(!isEnabled)
-            .focusable(true)
             .focused($isFocused)
             .onHover { isHovered = $0 }
             .accessibilityIdentifier(accessibilityIdentifier)
@@ -439,6 +504,7 @@ struct CadenceDropdownRow<SelectionValue: Hashable, Content: View>: View {
     let detail: String?
     @Binding var selection: SelectionValue
     let accessibilityIdentifier: String
+    let keyboardChoices: [SelectionValue]
     @ViewBuilder let content: Content
 
     init(
@@ -446,11 +512,13 @@ struct CadenceDropdownRow<SelectionValue: Hashable, Content: View>: View {
         detail: String? = nil,
         selection: Binding<SelectionValue>,
         accessibilityIdentifier: String,
+        keyboardChoices: [SelectionValue],
         @ViewBuilder content: () -> Content
     ) {
         self.title = title
         self.detail = detail
         _selection = selection
+        self.keyboardChoices = keyboardChoices
         self.accessibilityIdentifier = accessibilityIdentifier
         self.content = content()
     }
@@ -466,12 +534,13 @@ struct CadenceDropdownRow<SelectionValue: Hashable, Content: View>: View {
                 }
             }
             Spacer(minLength: CadenceDesignMetrics.spacingM)
-            Picker(title, selection: $selection) { content }
+            let picker = Picker(title, selection: $selection) { content }
                 .labelsHidden()
                 .pickerStyle(.menu)
                 .controlSize(.small)
                 .accessibilityLabel(title)
                 .accessibilityIdentifier(accessibilityIdentifier)
+            picker.modifier(CadenceChoiceNavigation(selection: $selection, choices: keyboardChoices))
         }
         .frame(minHeight: CadenceDesignMetrics.rowMinimumHeight)
     }
@@ -753,7 +822,7 @@ struct CadenceDisclosureGroupStyle: DisclosureGroupStyle {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .accessibilityIdentifier(accessibilityIdentifier)
             .accessibilityValue(configuration.isExpanded ? "Expanded" : "Collapsed")
             .accessibilityHint(configuration.isExpanded ? "Collapse this section." : "Expand this section.")

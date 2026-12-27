@@ -142,6 +142,7 @@ struct MainWindowView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .background(FlowTheme.background)
+        .buttonStyle(.cadenceBordered)
         .preferredColorScheme(appModel.appearancePreference.colorScheme)
         .task {
             await appModel.refreshPermissions()
@@ -352,6 +353,19 @@ private struct StenoSidebar: View {
                     }
                 }
 
+                if appModel.canFocusComposeReview {
+                    StenoSidebarRow(
+                        title: "Focus Compose review",
+                        count: nil,
+                        systemImage: "text.cursor",
+                        isSelected: false,
+                        accessibilityIdentifier: "sidebar-compose-review",
+                        action: appModel.focusComposeReview
+                    )
+                    .keyboardShortcut("r", modifiers: [.command, .shift])
+                    .help("Move to the open review (⇧⌘R)")
+                }
+
                 StenoSidebarRow(
                     title: "Dictation history",
                     count: nil,
@@ -375,6 +389,7 @@ private struct StenoSidebar: View {
                 }
             }
             .padding(.horizontal, 8)
+            .focusSection()
 
             Spacer()
         }
@@ -422,8 +437,9 @@ private struct StenoSidebarRow: View {
                     .stroke(isSelected ? FlowTheme.border.opacity(0.8) : Color.clear, lineWidth: 1)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityIdentifier(accessibilityIdentifier)
     }
 
@@ -447,7 +463,7 @@ private struct StenoTopToolbar: View {
             } label: {
                 toolbarIconLabel(appModel.appearancePreference.toolbarSystemImage)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .help("Appearance: \(appModel.appearancePreference.displayName)")
             .accessibilityLabel("Appearance")
             .accessibilityValue(appModel.appearancePreference.displayName)
@@ -564,7 +580,7 @@ private struct StenoHomeContent: View {
                         .frame(width: 24, height: 24)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .disabled(appModel.isRefreshingCalendar)
                 .help("Refresh calendar")
                 .accessibilityLabel(
@@ -628,7 +644,7 @@ private struct StenoHomeContent: View {
                             .frame(height: 30)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .accessibilityLabel(
                             showsOtherTodayEvents
                                 ? "Collapse \(todayEvents.count - 1) other events today"
@@ -881,7 +897,7 @@ private struct StenoGlobalAskContent: View {
                     .foregroundStyle(canSubmit ? FlowTheme.background : FlowTheme.textTertiary)
                     .background(canSubmit ? FlowTheme.textPrimary : FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .disabled(!canSubmit)
             .accessibilityLabel("Ask notes")
             .accessibilityIdentifier("global-ask-submit-button")
@@ -918,7 +934,7 @@ private struct StenoGlobalAskContent: View {
                 .frame(height: 28)
                 .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
     }
 
     private func globalAnswerView(_ answer: GlobalAskAnswer) -> some View {
@@ -966,7 +982,7 @@ private struct StenoGlobalAskContent: View {
                                 }
                             }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                     }
                 }
             }
@@ -1078,7 +1094,7 @@ private struct DictationRemainderReview: View {
                                     }
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.cadencePlain)
                                 .accessibilityLabel("Match \(index + 1) of \(matches.count). \(match.before)\(ending). Following text: \(match.after)")
                                 .accessibilityAddTraits(selected == match.id ? .isSelected : [])
                                 .accessibilityIdentifier("dictation-remainder-match-\(index + 1)")
@@ -1258,6 +1274,8 @@ private struct InterruptedCopyEditor: View {
                     .autocorrectionDisabled()
                     .frame(minHeight: 72, idealHeight: 108, maxHeight: 160)
                     .accessibilityLabel("Edit a copy of the partial transcript")
+                    .help("Control Tab moves to the next control. Control Shift Tab goes back.")
+                    .accessibilityHint("Use Control Tab to move to the next control or Control Shift Tab to go back.")
                     .accessibilityIdentifier("interrupted-copy-editor")
                     .onChange(of: draft) { _, _ in copied = nil }
                 endingControls
@@ -1269,6 +1287,7 @@ private struct InterruptedCopyEditor: View {
                 }
                 HStack {
                     Button("Discard edits") { discard() }
+                        .accessibilityIdentifier("interrupted-discard-edits")
                     Spacer()
                     Button(copied == true ? "Copied" : "Copy edited text") { copied = copy(draft) }
                         .disabled(warning != nil || endingPending)
@@ -1566,7 +1585,7 @@ private struct StenoSpeechHistoryContent: View {
                             }
                         }
                         .fixedSize()
-                        .accessibilityIdentifier("dictation-history-export")
+                        .modifier(CadenceMenuActivation(identifier: "dictation-history-export"))
                         .padding(.top, 16)
                     }
                 }
@@ -1617,7 +1636,7 @@ private struct StenoSpeechHistoryContent: View {
                     .accessibilityIdentifier("dictation-history-search")
                 if !query.isEmpty {
                     Button { query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .accessibilityLabel("Clear search")
                 }
             }
@@ -1637,7 +1656,7 @@ private struct StenoSpeechHistoryContent: View {
             .fixedSize()
             .accessibilityLabel("Filter history")
             .accessibilityValue(scope.rawValue + (includesOriginals ? ", includes originals" : ", results only"))
-            .accessibilityIdentifier("dictation-history-filter")
+            .modifier(CadenceMenuActivation(identifier: "dictation-history-filter"))
         }
     }
 
@@ -1780,7 +1799,7 @@ private struct StenoUpcomingCard: View {
                 .fixedSize(horizontal: true, vertical: false)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .disabled(!canRecord)
             .help("Record with \(source.displayName) without opening a meeting link.")
             .accessibilityLabel("Record \(event.title) with \(source.displayName)")
@@ -1802,7 +1821,7 @@ private struct StenoUpcomingCard: View {
                     .frame(height: 28)
                     .background(FlowTheme.textPrimary, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .accessibilityLabel("Join \(provider.displayName) meeting \(event.title)")
                 .accessibilityIdentifier("calendar-event-join-\(accessibilityIdentifierSuffix(event.id))")
             } else {
@@ -1924,7 +1943,7 @@ private struct StenoTranscriptHistoryRow: View {
                 .accessibilityLabel(copyStatus.title(item.copyActionTitle))
                 .accessibilityIdentifier("speech-history-copy-\(item.id.uuidString)")
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .padding(.horizontal, 16)
         .padding(.vertical, 14)
         .overlay(alignment: .top) {
@@ -2023,7 +2042,7 @@ private struct StenoLatestTranscriptCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.cadencePlain)
             .accessibilityLabel(item.isComposeResult ? "Open Compose entry" : "Open latest saved dictation")
             .accessibilityValue(item.spokenSummary())
             .accessibilityIdentifier("speech-latest-open-button")
@@ -2068,9 +2087,10 @@ private struct TranscriptHistoryDetailView: View {
                         .foregroundStyle(FlowTheme.textSecondary)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .accessibilityLabel("Back to dictation history")
                 .accessibilityIdentifier("dictation-history-back")
+                .keyboardShortcut(.cancelAction)
                 Spacer()
                 Button {
                     pendingDeletion = item
@@ -2079,7 +2099,7 @@ private struct TranscriptHistoryDetailView: View {
                         .frame(width: 28, height: 28)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.cadencePlain)
                 .help("Delete from dictation history")
                 .accessibilityLabel("Delete from dictation history")
                 .accessibilityIdentifier("dictation-history-delete")
@@ -2247,7 +2267,7 @@ private struct StenoPreviousNoteRow: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .accessibilityLabel("Open note \(note.displayTitle)")
         .accessibilityValue(note.previewText)
         .accessibilityIdentifier("previous-note-row-\(note.id.uuidString)")
@@ -2792,7 +2812,7 @@ private struct RecentRow: View {
             }
             .padding(.vertical, 10)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
     }
 }
 

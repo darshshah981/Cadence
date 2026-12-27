@@ -1,4 +1,5 @@
 #if DEBUG
+import AppKit
 import Foundation
 import Security
 
@@ -23,6 +24,32 @@ enum ScribeLaunchFixture: String {
 }
 
 enum ScribeLaunchFixtures {
+    /// Exercise the actual staging and ownership checks without publishing
+    /// fixture text to the system clipboard or inspecting the user's copy.
+    @MainActor static let reviewPasteboard: (any PasteboardPublication)? = {
+        guard current != nil, ProcessInfo.processInfo.arguments.contains("--isolated-copy-review") else { return nil }
+        return ReviewPasteboard()
+    }()
+
+    @MainActor private final class ReviewPasteboard: PasteboardPublication {
+        private(set) var changeCount = 0
+        private var item: NSPasteboardItem?
+
+        func clearContents() -> Int {
+            item = nil
+            changeCount += 1
+            return changeCount
+        }
+
+        func writeObjects(_ objects: [any NSPasteboardWriting]) -> Bool {
+            guard objects.count == 1, let staged = objects.first as? NSPasteboardItem,
+                  staged.string(forType: .string)?.isEmpty == false else { return false }
+            item = staged
+            return true
+        }
+    }
+
+
     static let supportedPanelWidths: [CGFloat] = [420, 520, 559, 560, 720]
 
     static var current: ScribeLaunchFixture? {
@@ -159,19 +186,25 @@ enum ScribeLaunchFixtures {
 
     /// Inert local review data for the actual panel and notch renderers.
     /// Only a synthetic review fixture can select one of these screens.
-    static func reviewExample(id: UUID) -> (state: ScribeSessionState, facts: ScribeSessionFactsReviewSource?)? {
+    struct LocalReview {
+        let state: ScribeSessionState
+        var facts: ScribeSessionFactsReviewSource?
+        var selection: ScribeSelectedTextReviewSource?
+    }
+
+    static func reviewExample(id: UUID) -> LocalReview? {
         let args = ProcessInfo.processInfo.arguments
         guard current == .slackReview, let i = args.firstIndex(of: "--local-review"),
               args.indices.contains(i + 1) else { return nil }
         let deadline = Date.now.addingTimeInterval(90)
         switch args[i + 1] {
         case "save":
-            return (.persistentMemoryProposal(.init(requestID: id, proposalID: UUID(),
-                fact: "The design review is tentatively scheduled for Friday.", confirmationDeadline: deadline)), nil)
+            return LocalReview(state: .persistentMemoryProposal(.init(requestID: id, proposalID: UUID(),
+                fact: "The design review is tentatively scheduled for Friday.", confirmationDeadline: deadline)))
         case "forget":
-            return (.persistentMemoryForgetProposal(.init(requestID: id, proposalID: UUID(), factCount: 1,
+            return LocalReview(state: .persistentMemoryForgetProposal(.init(requestID: id, proposalID: UUID(), factCount: 1,
                 selectedFact: "The design review is tentatively scheduled for Friday.",
-                confirmationDeadline: deadline)), nil)
+                confirmationDeadline: deadline)))
         case "facts":
             let result = ScribeResult(requestID: id, text: "The workshop starts Friday. The review is confirmed for Monday.")
             let ids = [UUID(), UUID(), UUID()]
@@ -185,7 +218,14 @@ enum ScribeLaunchFixtures {
                     ids[2]: .init(kind: .session, expiresAt: deadline, corrected: false)
                 ]
             )
-            return (.reviewing(result), source)
+            return LocalReview(state: .reviewing(result), facts: source)
+        case "selection":
+            let words = "The workshop begins on Friday."
+            let source = ScribeSelectedTextReviewSource(
+                id: UUID(), text: words, includedUTF8Bytes: words.utf8.count, isExcluded: false
+            )
+            return LocalReview(state: .reviewing(.init(requestID: id, text: "The workshop starts Friday.")),
+                               selection: source)
         default: return nil
         }
     }
@@ -318,6 +358,38 @@ private actor VolatileScribeCredentialStore: ScribeSecurityItemExecuting {
 private struct OfflineFixtureTransport: ScribeHTTPTransporting {
     func send(_ request: URLRequest, deadline: Duration) async throws -> ScribeHTTPResponse {
         throw ScribeHTTPTransportError.url(.notConnectedToInternet)
+    }
+}
+
+/// Match the disclosure and invalidation behavior in both renderers without
+/// reading an editor, recording, or starting a provider in a static fixture.
+@MainActor
+protocol SelectionFixtureModel: AnyObject {
+    var selectedTextReviewSource: ScribeSelectedTextReviewSource? { get }
+    var onInspectSelectedTextSource: ((UUID) -> Bool)? { get set }
+    var onExcludeSelectedTextSource: ((UUID) -> Void)? { get set }
+    var onRecordWithoutSelectedSource: ((UUID) -> Void)? { get set }
+    var onRefreshSelectedTextSource: ((UUID) -> Void)? { get set }
+    var onPreviewSelectedTextSource: ComposeReviewPreviewAction? { get set }
+    func updateSelectedTextReviewSource(_ source: ScribeSelectedTextReviewSource?)
+}
+
+extension ScribeNotchViewModel: SelectionFixtureModel {}
+extension ScribePanelViewModel: SelectionFixtureModel {}
+
+extension SelectionFixtureModel {
+    func installFixtureSelection(_ source: ScribeSelectedTextReviewSource) {
+        onInspectSelectedTextSource = { $0 == source.id }
+        onRecordWithoutSelectedSource = nil
+        onRefreshSelectedTextSource = nil
+        onPreviewSelectedTextSource = nil
+        onExcludeSelectedTextSource = { [weak self] id in
+            guard id == source.id, self?.selectedTextReviewSource?.id == id else { return }
+            self?.updateSelectedTextReviewSource(.init(
+                id: id, text: source.text, includedUTF8Bytes: source.includedUTF8Bytes, isExcluded: true
+            ))
+        }
+        updateSelectedTextReviewSource(source)
     }
 }
 #endif

@@ -81,7 +81,8 @@ struct WritingEnvironmentsView: View {
                         get: { preference(for: id)?.selectedBehaviorID ?? definition.defaultBehaviorID },
                         set: { appModel.setWritingEnvironmentBehavior($0, for: id) }
                     ),
-                    accessibilityIdentifier: "scribe-environment-behavior-\(id.rawValue)"
+                    accessibilityIdentifier: "scribe-environment-behavior-\(id.rawValue)",
+                    keyboardChoices: definition.supportedBehaviorIDs
                 ) {
                     ForEach(definition.supportedBehaviorIDs) { behavior in
                         Text(behavior.displayName).tag(behavior)

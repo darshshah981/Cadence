@@ -214,6 +214,7 @@ struct ScribePanelView: View {
             header
             content
         }
+        .buttonStyle(.cadenceBordered)
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(FlowTheme.elevated)
@@ -361,7 +362,6 @@ struct ScribePanelView: View {
                         }
                             .accessibilityIdentifier("scribe-memory-save")
                             .memoryConfirmationDeadline(proposal.confirmationDeadline)
-                            .keyboardShortcut(.defaultAction)
                     }
                 }
             }
@@ -459,7 +459,7 @@ struct ScribePanelView: View {
                 if let retryID = model.refinementRetryID {
                     Button("Retry refinement") { model.onRetryRefinement?(retryID) }
                         .font(.system(size: 12, weight: .semibold))
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .foregroundStyle(FlowTheme.accent)
                         .help("Try the same instruction on this draft without recording again")
                         .accessibilityIdentifier("scribe-retry-refinement")
@@ -949,7 +949,7 @@ struct ScribeRevisionReview: View {
             Label(title, systemImage: expanded ? "chevron.down" : "chevron.right")
                 .font(.caption.weight(.semibold))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .help(transcript ? "Compare this draft with the original speech transcript"
                          : "Compare this draft with the previous accepted version")
         .accessibilityIdentifier(transcript ? "scribe-compare-transcript" : "scribe-compare-revisions")
@@ -982,7 +982,7 @@ struct ScribeRevisionReview: View {
                     } label: {
                         Label(referenceTitle(reference), systemImage: selected ? "checkmark.circle.fill" : "circle")
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .accessibilityHint(selected ? "Hide this comparison" : "Compare with the current draft")
                     .accessibilityIdentifier("scribe-compare-draft-\(reference.number)")
                 }
@@ -1013,7 +1013,7 @@ struct ScribeRevisionReview: View {
             if let active {
                 if case .revision = active.source {
                     Button("Hide comparison") { onToggle?(options.versionID, active.source) }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.cadencePlain)
                         .font(.caption.weight(.semibold))
                 }
                 if active.versionID == editableID, active.canRestoreFigures, let onReviewFigures {
@@ -1023,7 +1023,7 @@ struct ScribeRevisionReview: View {
                         Label("Review earlier numbers", systemImage: "number")
                             .font(.caption.weight(.semibold))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.accent)
                     .help("Preview this draft with the numbers from the compared draft. Other wording stays the same.")
                     .accessibilityHint("Opens a local preview. Save edit to keep the earlier numbers.")
@@ -1097,11 +1097,11 @@ private struct ScribeFigurePicker: View {
                         }
                         .fixedSize(horizontal: false, vertical: true)
                     }
-                    .toggleStyle(.checkbox)
+                    .toggleStyle(.cadenceCheckbox)
                     .accessibilityIdentifier("scribe-figure-choice-\(choice.id)")
                 }
                 Button("Review selected numbers") { review(selected) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.cadencePlain)
                     .foregroundStyle(FlowTheme.accent)
                     .disabled(selected.isEmpty)
                     .accessibilityHint("Opens an editable preview with the earlier numbers in selected sentences.")
