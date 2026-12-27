@@ -46,28 +46,31 @@ enum ComposeReadingSize: String, CaseIterable, Sendable {
 }
 
 enum FlowTheme {
-    static let background = Color(dynamicLight: 0xFAF9F5, dark: 0x1A1A18)
-    static let elevated = Color(dynamicLight: 0xFFFFFF, dark: 0x24241F)
-    static let subtle = Color(dynamicLight: 0xF5F3EC, dark: 0x14140F)
-    static let border = Color(dynamicLight: 0xECE8DD, dark: 0x2E2E28)
-    static let borderStrong = Color(dynamicLight: 0xC4C0B6, dark: 0x545048)
-    static let textPrimary = Color(dynamicLight: 0x1B1B19, dark: 0xEDEAE0)
-    static let brandText = Color(dynamicLight: 0x1B1B19, dark: 0xFFFFFF)
-    // Small captions carry meaningful status, timestamps and privacy details.
-    // Keep the quietest text legible even on tinted cards in either appearance.
-    static let textSecondary = Color(dynamicLight: 0x565650, dark: 0xB1AEA0)
-    static let textTertiary = Color(dynamicLight: 0x65655E, dark: 0x9F9B8F)
+    // The canvas is warm, the reading surface neutral. Keep the signal color
+    // separate from live audio, safety messages and the always-dark notch.
+    static let background = Color(dynamicLight: 0xFBF9F6, dark: 0x1D1C1E)
+    static let elevated = Color(dynamicLight: 0xFFFFFF, dark: 0x28272A)
+    static let subtle = Color(dynamicLight: 0xF3F0EB, dark: 0x171719)
+    static let border = Color(dynamicLight: 0xE6E1DC, dark: 0x3E3C3F)
+    static let borderStrong = Color(dynamicLight: 0xBCB4AB, dark: 0x666168)
+    static let textPrimary = Color(dynamicLight: 0x262320, dark: 0xF6F3EF)
+    static let brandText = Color(dynamicLight: 0x27211F, dark: 0xFFFAF6)
+    static let textSecondary = Color(dynamicLight: 0x57514C, dark: 0xC5BFBC)
+    static let textTertiary = Color(dynamicLight: 0x655F59, dark: 0xB3AEAB)
     static let placeholder = textTertiary
-    static let accent = Color(dynamicLight: 0x1B1B19, dark: 0xEDEAE0)
-    static let accentPressed = Color(dynamicLight: 0x3D3D39, dark: 0xFFFFFF)
-    static let accentSubtle = Color(dynamicLight: 0xEFEBE1, dark: 0x2E2E28)
-    static let accentBorder = Color(dynamicLight: 0xD6D4CB, dark: 0x5D5A52)
-    static let success = Color(dynamicLight: 0x426B4E, dark: 0x86AB92)
-    static let successSubtle = Color(dynamicLight: 0xE0EAE0, dark: 0x243328)
+    static let accent = Color(dynamicLight: 0x282524, dark: 0xF7F3F0)
+    static let accentSubtle = Color(dynamicLight: 0xF4F1ED, dark: 0x343336)
+    static let accentBorder = Color(dynamicLight: 0xD9D3CD, dark: 0x545155)
+    static let brand = Color(dynamicLight: 0xAD3C25, dark: 0xFFA487)
+    static let brandPressed = Color(dynamicLight: 0x8E2D19, dark: 0xFFBFA9)
+    static let brandWash = Color(dynamicLight: 0xFCEAE2, dark: 0x432D28)
+    static let coral = Color(dynamicLight: 0xE55E40, dark: 0xFF967B)
+    static let success = Color(dynamicLight: 0x336346, dark: 0x9CD5B9)
+    static let successSubtle = Color(dynamicLight: 0xE2EEE6, dark: 0x25372F)
     static let teal = success
-    static let tealSubtle = Color(dynamicLight: 0xE0EAE0, dark: 0x243328)
-    static let error = Color(dynamicLight: 0xA53F31, dark: 0xDE8571)
-    static let errorSubtle = Color(dynamicLight: 0xF5E3DE, dark: 0x33201C)
+    static let tealSubtle = successSubtle
+    static let error = Color(dynamicLight: 0xA02E36, dark: 0xFF9FA3)
+    static let errorSubtle = Color(dynamicLight: 0xF9E7E7, dark: 0x412629)
 }
 
 enum CadenceIconography {
@@ -238,11 +241,7 @@ struct FlowSectionCard<Content: View>: View {
             content
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 }
 
@@ -462,9 +461,7 @@ struct CadenceSettingsPrimaryButtonStyle: ButtonStyle {
             .padding(.horizontal, 12)
             .frame(minHeight: 28)
             .background(
-                configuration.isPressed
-                    ? FlowTheme.accentPressed
-                    : (isHovered ? FlowTheme.accent.opacity(0.86) : FlowTheme.accent),
+                (configuration.isPressed || isHovered) ? FlowTheme.brandPressed : FlowTheme.brand,
                 in: RoundedRectangle(cornerRadius: 7, style: .continuous)
             )
             .overlay(
@@ -475,7 +472,7 @@ struct CadenceSettingsPrimaryButtonStyle: ButtonStyle {
                     )
             )
             .opacity(isEnabled ? 1 : 0.45)
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
             .animation(FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceMotion), value: configuration.isPressed)
     }
 }

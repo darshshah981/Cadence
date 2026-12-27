@@ -84,12 +84,11 @@ private enum MainSidebarItem: Hashable {
 }
 
 private enum StenoLayout {
-    static let toolbarHeight: CGFloat = 48
-    static let contentMaxWidth: CGFloat = 720
-    static let contentTopPadding: CGFloat = 56
-    static let contentHorizontalPadding: CGFloat = 52
+    static let contentMaxWidth: CGFloat = 750
+    static let contentTopPadding: CGFloat = 32
+    static let contentHorizontalPadding: CGFloat = 38
     static let contentBottomPadding: CGFloat = 56
-    static let settingsTopPadding: CGFloat = 16
+    static let settingsTopPadding: CGFloat = 28
 }
 
 private func accessibilityIdentifierSuffix(_ rawValue: String) -> String {
@@ -120,26 +119,12 @@ struct MainWindowView: View {
                 .fill(FlowTheme.border.opacity(0.45))
                 .frame(width: 1)
 
-            ZStack(alignment: .topTrailing) {
-                detail
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        EndingCaptureControls(appModel: appModel)
-                    }
-                    .clipped()
-
-                if showsTopToolbar {
-                    StenoTopToolbar(
-                        appModel: appModel,
-                        showsNewNote: showsNewNoteInToolbar,
-                        onNewNote: createAndOpenNote
-                    )
-                    .padding(.top, 10)
-                    .padding(.trailing, 22)
-                    .frame(height: StenoLayout.toolbarHeight, alignment: .topTrailing)
-                    .background(FlowTheme.background.opacity(0.98))
+            detail
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    EndingCaptureControls(appModel: appModel)
                 }
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .clipped()
         }
         .background(FlowTheme.background)
         .buttonStyle(.cadenceBordered)
@@ -155,61 +140,7 @@ struct MainWindowView: View {
         ) {
             OnboardingView(appModel: appModel)
         }
-        .sheet(
-            isPresented: $appModel.isScribeProviderSetupPresented,
-            onDismiss: appModel.dismissScribeProviderSetup
-        ) {
-            ScribeProviderSetupView(
-                onDeviceUnavailableReason: appModel.onDeviceScribeUnavailableReason,
-                onSelectOnDevice: { try await appModel.selectOnDeviceScribeProvider() },
-                onConnectDeepSeek: { try await appModel.connectDeepSeekForScribe(credential: $0) },
-                onConnectOpenAI: { try await appModel.connectOpenAIForScribe(model: $0, credential: $1) },
-                onConnectOpenRouter: { try await appModel.connectOpenRouterForScribe(model: $0, credential: $1) },
-                onAcceptDisclosure: { provider, advancedBaseURL in
-                    try await appModel.acceptScribeProviderSetupDisclosure(
-                        for: provider,
-                        advancedBaseURL: advancedBaseURL
-                    )
-                },
-                onDiscoverModels: { provider, credential, accepted, query in
-                    await appModel.discoverScribeModels(
-                        for: provider,
-                        credential: credential,
-                        disclosureAccepted: accepted,
-                        matching: query
-                    )
-                },
-                onConnectAdvanced: {
-                    try await appModel.connectAdvancedScribeProvider(
-                        baseURL: $0,
-                        model: $1,
-                        credential: $2
-                    )
-                },
-                onGeneratePractice: { try await appModel.generateScribePracticeDraft() },
-                onSwitchProvider: appModel.switchScribeProviderSetup,
-                onDismiss: appModel.dismissScribeProviderSetup
-            )
-        }
-    }
-
-    private var showsTopToolbar: Bool {
-        switch selection {
-        case .meetingNote, .settings:
-            return false
-        case .dashboard, .meetings, .ask, .speechToText, .speechToTextItem:
-            return true
-        }
-    }
-
-    private var showsNewNoteInToolbar: Bool {
-        guard appModel.featureFlags.granolaEnabled else { return false }
-        switch selection {
-        case .speechToText, .speechToTextItem:
-            return false
-        case .dashboard, .meetings, .ask, .meetingNote, .settings:
-            return true
-        }
+        .modifier(CadenceProviderSetupSheet(appModel: appModel, inOnboarding: false))
     }
 
     @ViewBuilder
@@ -223,10 +154,14 @@ struct MainWindowView: View {
                 appModel.selectMeetingNote(id: note.id)
                 selection = .meetingNote(note.id)
                 activeSidebarItem = .allNotes
-            } onOpenSettings: {
+            } onOpenSettings: { category in
+                appModel.selectSettingsCategory(category)
                 openSettings()
             } onJoinCalendarEvent: { event in
                 appModel.joinCalendarEvent(event)
+            } onOpenHistory: {
+                selection = .speechToText
+                activeSidebarItem = .speechToText
             } onOpenTranscript: { item in
                 selection = .speechToTextItem(item.id)
                 activeSidebarItem = .speechToText
@@ -304,20 +239,11 @@ private struct StenoSidebar: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Cadence")
-                .font(.system(size: 18, weight: .regular, design: .serif))
-                .foregroundStyle(FlowTheme.brandText)
-            .padding(.top, 18)
-            .padding(.horizontal, 16)
-            .padding(.bottom, 14)
-
-            Rectangle()
-                .fill(FlowTheme.border.opacity(0.45))
-                .frame(height: 1)
-                .padding(.horizontal, 12)
-                .padding(.bottom, 10)
-
-            VStack(spacing: 1) {
+            CadenceWordmark()
+                .padding(.top, 29)
+                .padding(.horizontal, 21)
+                .padding(.bottom, 24)
+            VStack(spacing: 3) {
                 StenoSidebarRow(
                     title: "Today",
                     count: nil,
@@ -327,6 +253,17 @@ private struct StenoSidebar: View {
                 ) {
                     selection = .dashboard
                     activeItem = .home
+                }
+
+                StenoSidebarRow(
+                    title: "Dictation history",
+                    count: nil,
+                    systemImage: "clock.arrow.circlepath",
+                    isSelected: activeItem == .speechToText,
+                    accessibilityIdentifier: "sidebar-speech-to-text"
+                ) {
+                    selection = .speechToText
+                    activeItem = .speechToText
                 }
 
                 if appModel.featureFlags.granolaEnabled {
@@ -366,17 +303,25 @@ private struct StenoSidebar: View {
                     .help("Move to the open review (⇧⌘R)")
                 }
 
-                StenoSidebarRow(
-                    title: "Dictation history",
-                    count: nil,
-                    systemImage: "clock.arrow.circlepath",
-                    isSelected: activeItem == .speechToText,
-                    accessibilityIdentifier: "sidebar-speech-to-text"
-                ) {
-                    selection = .speechToText
-                    activeItem = .speechToText
+                if appModel.featureFlags.granolaEnabled {
+                    Button(action: onNewNote) {
+                        Label("New note", systemImage: "square.and.pencil")
+                            .frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                    .controlSize(.large)
+                    .accessibilityLabel("New note")
+                    .accessibilityIdentifier("toolbar-new-note")
+                    .padding(.top, 12)
                 }
+            }
+            .padding(.horizontal, 12)
+            .focusSection()
 
+            Spacer(minLength: 12)
+
+            Divider().padding(.horizontal, 18)
+            HStack(spacing: 4) {
                 StenoSidebarRow(
                     title: "Settings",
                     count: nil,
@@ -387,11 +332,22 @@ private struct StenoSidebar: View {
                     selection = .settings
                     activeItem = .settings
                 }
-            }
-            .padding(.horizontal, 8)
-            .focusSection()
 
-            Spacer()
+                Button { appModel.cycleAppearancePreference() } label: {
+                    Image(systemName: appModel.appearancePreference.toolbarSystemImage)
+                        .font(.system(size: 15, weight: .medium))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .frame(width: 32, height: 32)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.cadencePlain)
+                .help("Appearance: \(appModel.appearancePreference.displayName)")
+                .accessibilityLabel("Appearance")
+                .accessibilityValue(appModel.appearancePreference.displayName)
+                .accessibilityIdentifier("toolbar-appearance-toggle")
+            }
+            .padding(12)
+            .focusSection()
         }
         .background(FlowTheme.subtle)
     }
@@ -407,35 +363,7 @@ private struct StenoSidebarRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(isSelected ? FlowTheme.textPrimary : FlowTheme.textSecondary)
-                    .frame(width: 18)
-
-                Text(title)
-                    .font(.system(size: 13, weight: isSelected ? .semibold : .regular))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                    .lineLimit(1)
-
-                Spacer()
-
-                if let count {
-                    Text("\(count)")
-                        .font(.system(size: 12))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                        .monospacedDigit()
-                }
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 30)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .contentShape(Rectangle())
-            .background(isSelected ? FlowTheme.elevated : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(isSelected ? FlowTheme.border.opacity(0.8) : Color.clear, lineWidth: 1)
-            )
+            CadenceNavigationLabel(title: title, icon: .system(systemImage), selected: isSelected, count: count)
         }
         .buttonStyle(.cadencePlain)
         .accessibilityLabel(accessibilityLabel)
@@ -451,57 +379,15 @@ private struct StenoSidebarRow: View {
     }
 }
 
-private struct StenoTopToolbar: View {
-    @ObservedObject var appModel: AppModel
-    let showsNewNote: Bool
-    let onNewNote: () -> Void
-
-    var body: some View {
-        HStack(spacing: 8) {
-            Button {
-                appModel.cycleAppearancePreference()
-            } label: {
-                toolbarIconLabel(appModel.appearancePreference.toolbarSystemImage)
-            }
-            .buttonStyle(.cadencePlain)
-            .help("Appearance: \(appModel.appearancePreference.displayName)")
-            .accessibilityLabel("Appearance")
-            .accessibilityValue(appModel.appearancePreference.displayName)
-            .accessibilityIdentifier("toolbar-appearance-toggle")
-
-            if showsNewNote {
-                Button(action: onNewNote) {
-                    HStack(spacing: 8) {
-                        Image(systemName: "pencil")
-                            .font(.system(size: 13, weight: .medium))
-                        Text("New note")
-                    }
-                }
-                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-                .controlSize(.large)
-                .accessibilityLabel("New note")
-                .accessibilityIdentifier("toolbar-new-note")
-            }
-        }
-    }
-
-    private func toolbarIconLabel(_ systemImage: String) -> some View {
-        Image(systemName: systemImage)
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundStyle(FlowTheme.textSecondary)
-            .frame(width: 28, height: 28)
-            .background(Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-    }
-}
-
 private struct StenoHomeContent: View {
     @ObservedObject var appModel: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var showsOtherTodayEvents = false
     let onOpenAllNotes: () -> Void
     let onOpenNote: (MeetingNote) -> Void
-    let onOpenSettings: () -> Void
+    let onOpenSettings: (SettingsCategoryID) -> Void
     let onJoinCalendarEvent: (GoogleCalendarEvent) -> Void
+    let onOpenHistory: () -> Void
     let onOpenTranscript: (TranscriptHistoryItem) -> Void
 
     var body: some View {
@@ -513,17 +399,20 @@ private struct StenoHomeContent: View {
                         .padding(.bottom, 16)
                 }
                 #endif
-                Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
-                    .font(.system(size: 13))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                    .padding(.bottom, appModel.featureFlags.granolaEnabled ? 20 : 30)
+                HStack(alignment: .firstTextBaseline, spacing: 12) {
+                    CadencePageTitle(title: "Today")
+                    Text(Date.now.formatted(.dateTime.weekday(.wide).month(.wide).day()))
+                        .font(.system(size: 13))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                }
+                .padding(.bottom, 22)
+
+                CadenceVoiceGuide(appModel: appModel, openSettings: onOpenSettings)
+                    .padding(.bottom, 28)
 
                 if appModel.featureFlags.granolaEnabled {
-                    upcomingSectionHeader
-                        .padding(.bottom, 14)
-
-                    upcomingContent
-                        .padding(.bottom, 46)
+                    upcomingSectionHeader.padding(.bottom, 10)
+                    upcomingContent.padding(.bottom, 24)
 
                     if appModel.needsMeetingRecovery {
                         Button(action: onOpenAllNotes) {
@@ -534,21 +423,24 @@ private struct StenoHomeContent: View {
                         .padding(.bottom, 12)
                     }
 
-                    StenoSectionHeader(title: "Recent notes", count: appModel.meetingNotes.count)
-                        .padding(.bottom, 8)
-
-                    previousRows
                 }
 
-                StenoSectionHeader(title: "Recent dictations", count: appModel.transcriptHistory.count)
-                    .padding(.top, appModel.featureFlags.granolaEnabled ? 38 : 0)
-                    .padding(.bottom, 8)
-
+                StenoSectionHeader(title: "Recent dictations", count: appModel.transcriptHistory.count,
+                                   showAll: appModel.transcriptHistory.isEmpty ? nil : onOpenHistory)
+                    .padding(.bottom, 6)
                 if appModel.temporaryTranscriptID != nil {
                     TemporaryTranscriptControls(appModel: appModel).padding(.bottom, 12)
                 }
                 DictationOriginalReview(appModel: appModel)
                 recentDictationRows
+
+                if appModel.featureFlags.granolaEnabled {
+                    StenoSectionHeader(title: "Recent notes", count: appModel.meetingNotes.count,
+                                       showAll: appModel.meetingNotes.isEmpty ? nil : onOpenAllNotes)
+                        .padding(.top, 25)
+                        .padding(.bottom, 6)
+                    previousRows
+                }
             }
             .frame(maxWidth: StenoLayout.contentMaxWidth, alignment: .topLeading)
             .padding(.top, StenoLayout.contentTopPadding)
@@ -563,11 +455,14 @@ private struct StenoHomeContent: View {
     private var upcomingSectionHeader: some View {
         HStack(spacing: 10) {
             Text("Upcoming")
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(FlowTheme.textPrimary)
-            Text("\(upcomingEventCount)")
-                .font(.system(size: 13))
-                .foregroundStyle(FlowTheme.textTertiary)
+                .accessibilityAddTraits(.isHeader)
+            if upcomingEventCount > 0 {
+                Text(upcomingEventCount, format: .number)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(FlowTheme.textSecondary)
+            }
             Spacer()
 
             if appModel.googleCalendarConnectionState.isConnected {
@@ -589,12 +484,9 @@ private struct StenoHomeContent: View {
                 .accessibilityIdentifier("home-calendar-refresh-button")
             }
         }
-        .padding(.bottom, 14)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(FlowTheme.border.opacity(0.55))
-                .frame(height: 1)
-        }
+        .frame(minHeight: 24)
+        .padding(.bottom, 8)
+        .overlay(alignment: .bottom) { Divider() }
     }
 
     private var upcomingEventCount: Int {
@@ -686,7 +578,7 @@ private struct StenoHomeContent: View {
     private var previousRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             if appModel.meetingNotes.isEmpty {
-                StenoEmptyLine(text: "No notes yet")
+                CadenceEmptyState(icon: "note.text", title: "No notes yet", detail: "Choose New note to start a note or record a meeting.")
             } else {
                 ForEach(Array(appModel.meetingNotes.prefix(8).enumerated()), id: \.element.id) { index, note in
                     StenoPreviousNoteRow(note: note, showsTopSeparator: index > 0) {
@@ -700,7 +592,7 @@ private struct StenoHomeContent: View {
     private var recentDictationRows: some View {
         VStack(alignment: .leading, spacing: 0) {
             if appModel.transcriptHistory.isEmpty {
-                StenoEmptyLine(text: "No saved dictations")
+                DictationHistoryEmptyState(appModel: appModel)
             } else {
                 ForEach(
                     Array(appModel.transcriptHistory.prefix(6).enumerated()),
@@ -726,9 +618,7 @@ private struct StenoAllNotesContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                Text("All notes")
-                    .font(.system(size: 26, weight: .regular, design: .serif))
-                    .foregroundStyle(FlowTheme.textPrimary)
+                CadencePageTitle(title: "All notes")
                     .padding(.bottom, 6)
 
                 Text("Recordings, notes, and transcripts in one place.")
@@ -741,7 +631,8 @@ private struct StenoAllNotesContent: View {
                         .padding(.bottom, 18)
                 }
                 if appModel.meetingNotes.isEmpty {
-                    StenoEmptyLine(text: "No notes yet")
+                    CadenceEmptyState(icon: "note.text", title: "No notes yet",
+                                      detail: "Choose New note to start a note or record a meeting.")
                 } else {
                     ForEach(noteGroups) { group in
                         VStack(alignment: .leading, spacing: 0) {
@@ -814,10 +705,13 @@ private struct StenoGlobalAskContent: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
-                Text("Ask notes")
-                    .font(.system(size: 26, weight: .regular, design: .serif))
-                    .foregroundStyle(FlowTheme.textPrimary)
-
+                VStack(alignment: .leading, spacing: 6) {
+                    CadencePageTitle(title: "Ask notes")
+                    Text("Search titles, notes, and transcripts on this Mac. Open a result to see the source.")
+                        .font(.system(size: 13))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 askField
 
                 if isSearching {
@@ -829,9 +723,12 @@ private struct StenoGlobalAskContent: View {
                         .disabled(question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                 } else if let answer, answer.revision == appModel.meetingNotesRevision {
                     globalAnswerView(answer)
+                } else if appModel.meetingNotes.isEmpty {
+                    CadenceEmptyState(icon: "text.magnifyingglass", title: "No notes to search yet",
+                                      detail: "Choose New note to create your first searchable note.")
                 } else {
                     VStack(alignment: .leading, spacing: 10) {
-                        Text("\(appModel.meetingNotes.count) notes available on this Mac")
+                        Text(appModel.meetingNotes.count == 1 ? "Search 1 note" : "Search \(appModel.meetingNotes.count) notes")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(FlowTheme.textSecondary)
 
@@ -895,7 +792,7 @@ private struct StenoGlobalAskContent: View {
                     .font(.system(size: 13, weight: .bold))
                     .frame(width: 26, height: 26)
                     .foregroundStyle(canSubmit ? FlowTheme.background : FlowTheme.textTertiary)
-                    .background(canSubmit ? FlowTheme.textPrimary : FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(canSubmit ? FlowTheme.brand : FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
             }
             .buttonStyle(.cadencePlain)
             .disabled(!canSubmit)
@@ -904,15 +801,11 @@ private struct StenoGlobalAskContent: View {
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 
     private var canSubmit: Bool {
-        !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        !appModel.meetingNotes.isEmpty && !question.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     @ViewBuilder
@@ -928,13 +821,8 @@ private struct StenoGlobalAskContent: View {
             submit()
         } label: {
             Text(text)
-                .font(.system(size: 12.5, weight: .medium))
-                .foregroundStyle(FlowTheme.textPrimary)
-                .padding(.horizontal, 10)
-                .frame(height: 28)
-                .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
         }
-        .buttonStyle(.cadencePlain)
+        .buttonStyle(CadenceActionButtonStyle(role: .secondary))
     }
 
     private func globalAnswerView(_ answer: GlobalAskAnswer) -> some View {
@@ -1485,9 +1373,7 @@ private struct StenoSpeechHistoryContent: View {
         return VStack(alignment: .leading, spacing: 0) {
             VStack(alignment: .leading, spacing: 14) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    Text("Dictation history")
-                        .font(.system(size: 26, weight: .regular, design: .serif))
-                        .foregroundStyle(FlowTheme.textPrimary)
+                    CadencePageTitle(title: "Dictation history")
                     if let count, !appModel.transcriptHistory.isEmpty {
                         Text(request.isActive ? "\(count) of \(appModel.transcriptHistory.count)" : "\(count)")
                             .font(.system(size: 13, weight: .medium))
@@ -1519,8 +1405,9 @@ private struct StenoSpeechHistoryContent: View {
                         if completed != request {
                             StenoEmptyLine(text: "Searching history…")
                         } else if matches.isEmpty {
-                            StenoEmptyLine(text: "No matching entries")
-                            Button("Clear search and filters", action: resetSearch)
+                            CadenceEmptyState(icon: "magnifyingglass", title: "No matching entries",
+                                              detail: "Try fewer words or choose a different filter.")
+                            CadenceActionButton(title: "Clear search and filters", role: .secondary, action: resetSearch)
                         } else {
                             LazyVStack(alignment: .leading, spacing: 0) {
                                 ForEach(matches.prefix(limit)) { match in
@@ -1549,7 +1436,7 @@ private struct StenoSpeechHistoryContent: View {
                                 }
                             }
                         } else {
-                            StenoEmptyLine(text: "No saved dictations")
+                            DictationHistoryEmptyState(appModel: appModel)
                         }
                     }
                     if let count, count > limit {
@@ -1641,7 +1528,7 @@ private struct StenoSpeechHistoryContent: View {
                 }
             }
             .padding(10)
-            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8))
+            .cadenceSurface(radius: 9, border: FlowTheme.accentBorder)
             Menu {
                 Picker("Filter history", selection: $scope) {
                     ForEach(TranscriptHistorySearch.Scope.allCases, id: \.self) { value in
@@ -1669,23 +1556,79 @@ private struct StenoSpeechHistoryContent: View {
 private struct StenoSectionHeader: View {
     let title: String
     let count: Int
+    var showAll: (() -> Void)?
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
+                .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(FlowTheme.textPrimary)
-            Text("\(count)")
-                .font(.system(size: 13))
-                .foregroundStyle(FlowTheme.textTertiary)
+                .accessibilityAddTraits(.isHeader)
+            if count > 0 {
+                Text(count, format: .number)
+                    .font(.system(size: 12).monospacedDigit())
+                    .foregroundStyle(FlowTheme.textSecondary)
+            }
             Spacer()
+            if let showAll {
+                Button(action: showAll) {
+                    HStack(spacing: 4) {
+                        Text("Show all")
+                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold))
+                    }
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(FlowTheme.brand)
+                    .frame(minHeight: 24)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.cadencePlain)
+                .accessibilityLabel("Show all \(title.lowercased())")
+            }
         }
-        .padding(.bottom, 14)
-        .overlay(alignment: .bottom) {
-            Rectangle()
-                .fill(FlowTheme.border.opacity(0.55))
-                .frame(height: 1)
+        .frame(minHeight: 24)
+        .padding(.bottom, 8)
+        .overlay(alignment: .bottom) { Divider() }
+    }
+}
+
+private struct DictationHistoryEmptyState: View {
+    @ObservedObject var appModel: AppModel
+
+    var body: some View {
+        if appModel.historySavingUnavailable {
+            CadenceEmptyState(icon: "externaldrive.badge.exclamationmark", title: "History unavailable",
+                              detail: "Check local storage before saving another dictation.")
+        } else if !appModel.savesTranscriptHistory {
+            CadenceEmptyState(icon: "eye.slash", title: "History is off",
+                              detail: "To keep new dictations on this Mac, turn on history in Settings → Privacy.")
+        } else {
+            CadenceEmptyState(icon: "text.alignleft", title: "No saved dictations",
+                              detail: "Your next saved dictation will appear here to review or copy.")
         }
+    }
+}
+
+struct CadenceEmptyState: View {
+    let icon: String
+    let title: String
+    let detail: String
+
+    var body: some View {
+        HStack(spacing: 13) {
+            Image(systemName: icon)
+                .font(.system(size: 16, weight: .medium))
+                .foregroundStyle(FlowTheme.textSecondary)
+                .frame(width: 36, height: 36)
+                .background(FlowTheme.subtle, in: Circle())
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(FlowTheme.textPrimary)
+                Text(detail).font(.system(size: 12.5)).foregroundStyle(FlowTheme.textSecondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 15)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -1982,7 +1925,8 @@ private struct StenoTranscriptHistoryRow: View {
                         .foregroundStyle(FlowTheme.textSecondary)
                 }
                 Text(verbatim: match?.excerpt ?? item.text)
-                    .font(.system(size: 13.5, weight: .medium))
+                    .font(.system(size: 13.5))
+                    .lineSpacing(2)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .lineLimit(2)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -1997,10 +1941,12 @@ private struct StenoTranscriptHistoryRow: View {
     private var copyLabel: some View {
         Label(copyStatus.title("Copy"), systemImage: copyStatus.symbol)
             .font(.system(size: 12, weight: .medium))
-            .foregroundStyle(FlowTheme.textSecondary)
+            .foregroundStyle(copyStatus == .copied ? FlowTheme.success : copyStatus == .failed ? FlowTheme.error : FlowTheme.textSecondary)
             .fixedSize()
-            .padding(7)
-            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .padding(.horizontal, 9)
+            .frame(minHeight: 28)
+            .background(copyStatus == .copied ? FlowTheme.successSubtle : copyStatus == .failed ? FlowTheme.errorSubtle : FlowTheme.subtle,
+                        in: RoundedRectangle(cornerRadius: 7, style: .continuous))
     }
 }
 
@@ -2014,8 +1960,11 @@ private struct StenoLatestTranscriptCard: View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 10) {
+                    Text("Latest")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(FlowTheme.brand)
                     Text(item.createdAt.formatted(.dateTime.month(.abbreviated).day().hour().minute()))
-                        .font(.system(size: 12, weight: .medium))
+                        .font(.system(size: 12, weight: .medium).monospacedDigit())
                         .foregroundStyle(FlowTheme.textSecondary)
                     if item.isComposeResult {
                         CadenceComposeLabel()
@@ -2024,7 +1973,7 @@ private struct StenoLatestTranscriptCard: View {
                 Spacer()
                 CadenceActionButton(
                     title: copyStatus.title("Copy"),
-                    role: .quiet,
+                    role: .secondary,
                     accessibilityIdentifier: "speech-latest-copy-button",
                     action: onCopy
                 )
@@ -2048,16 +1997,13 @@ private struct StenoLatestTranscriptCard: View {
             .accessibilityIdentifier("speech-latest-open-button")
         }
         .padding(14)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 
     private var transcriptText: some View {
-        Text(item.text)
+        Text(verbatim: item.text)
             .font(.system(size: 14))
+            .lineSpacing(3)
             .foregroundStyle(FlowTheme.textPrimary)
             .lineLimit(4)
             .fixedSize(horizontal: false, vertical: true)
@@ -2132,14 +2078,12 @@ private struct TranscriptHistoryDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
                     HStack(spacing: 12) {
-                        if item.isComposeResult {
-                            CadenceComposeIcon(size: 22)
-                        } else {
-                            Image(systemName: "waveform").font(.title2)
-                        }
+                        CadenceFeatureIconView(icon: item.isComposeResult ? .compose : .system("waveform"), size: 25)
+                            .foregroundStyle(FlowTheme.brand)
+                            .frame(width: 44, height: 44)
+                            .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
                         VStack(alignment: .leading, spacing: 3) {
-                            Text(item.isComposeResult ? "Compose entry" : "Dictation")
-                                .font(.system(size: 26, weight: .regular, design: .serif))
+                            CadencePageTitle(title: item.isComposeResult ? "Compose entry" : "Dictation")
                             Text(item.createdAt.formatted(.dateTime.month(.wide).day().year().hour().minute()))
                                 .font(.system(size: 12))
                                 .foregroundStyle(FlowTheme.textSecondary)
@@ -2200,11 +2144,7 @@ private struct TranscriptHistoryDetailView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(18)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 
     private func markedText(_ section: TranscriptHistorySearch.Section) -> Text {
@@ -2818,13 +2758,16 @@ private struct RecentRow: View {
 
 #if DEBUG
 extension MainWindowView {
-    enum ReviewDestination { case home, notes, history, historyDetail, ask }
+    enum ReviewDestination { case home, notes, history, historyDetail, ask, settings }
 
     static func review(_ destination: ReviewDestination, model: AppModel) -> Self {
         precondition(ScribeLaunchFixtures.offscreenReview)
         var view = Self(appModel: model)
         switch destination {
         case .home: break
+        case .settings:
+            view._selection = State(initialValue: .settings)
+            view._activeSidebarItem = State(initialValue: .settings)
         case .notes:
             view._selection = State(initialValue: .meetings)
             view._activeSidebarItem = State(initialValue: .allNotes)

@@ -210,18 +210,15 @@ struct ScribePanelView: View {
     }
 
     private var panelBody: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             header
+            Divider()
             content
         }
         .buttonStyle(.cadenceBordered)
         .padding(18)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(FlowTheme.elevated)
-        .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
-                .stroke(FlowTheme.borderStrong, lineWidth: 1)
-        )
+        .cadenceSurface(radius: 14, fill: FlowTheme.background, border: FlowTheme.borderStrong)
         .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(model.fixtureIdentifier ?? "scribe-panel")
@@ -241,14 +238,19 @@ struct ScribePanelView: View {
     }
 
     private var header: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 10) {
+        HStack(alignment: .top, spacing: 11) {
+            CadenceComposeIcon(size: 21)
+                .foregroundStyle(FlowTheme.brand)
+                .frame(width: 35, height: 35)
+                .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
                 Text("Compose")
-                    .font(.headline)
+                    .font(.system(size: 16, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
                 Text(model.providerStatus)
-                    .font(.caption)
-                    .foregroundStyle(FlowTheme.textTertiary)
+                    .font(.system(size: 12))
+                    .foregroundStyle(FlowTheme.textSecondary)
                 if showsEnvironmentCue, let environmentCue = model.environmentCue {
                     Text(environmentCue)
                         .font(.caption.weight(.medium))
@@ -322,7 +324,7 @@ struct ScribePanelView: View {
         case .generatingSlow:
             cancellableStatus(
                 title: model.isRefining ? "Still refining…" : "Still drafting…",
-                detail: model.isRefining ? "Your previous draft is safe. You can keep waiting or cancel." : "The provider is taking longer than usual. You can keep waiting or cancel safely."
+                detail: model.isRefining ? "Cancel to keep your previous draft." : "The provider is taking longer than usual. You can wait or cancel."
             )
         case let .reviewing(result):
             ScrollView {
@@ -430,7 +432,7 @@ struct ScribePanelView: View {
             Text("Preparing dictation…")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(FlowTheme.textPrimary)
-            Text("Cadence will transcribe your dictation, then send only the processed dictation and writing behavior to your configured provider for review.")
+            Text("Cadence transcribes on this Mac. Your writing provider uses the text and your writing preferences to create a draft for review.")
                 .font(.body)
                 .foregroundStyle(FlowTheme.textSecondary)
         }
@@ -471,12 +473,15 @@ struct ScribePanelView: View {
                         .accessibilityIdentifier("scribe-refinement-instruction")
                 }
             }
-            Text(model.selectedTextReviewSource?.isUnchanged == true ? "No changes made" : "Draft ready")
-                .font(.headline)
-                .foregroundStyle(FlowTheme.textPrimary)
-            Text("Review the result before it affects the original app.")
-                .font(.caption)
-                .foregroundStyle(FlowTheme.textSecondary)
+            HStack(spacing: 7) {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(FlowTheme.success)
+                    .accessibilityHidden(true)
+                Text(model.selectedTextReviewSource?.isUnchanged == true ? "No changes made" : "Draft ready")
+                    .font(.headline)
+                    .foregroundStyle(FlowTheme.textPrimary)
+            }
+            .accessibilityHint("Review the draft before inserting it into the original app.")
             if let exactLiteralSummary = model.exactLiteralSummary {
                 Text(exactLiteralSummary)
                     .font(.system(.caption, design: .monospaced))
@@ -492,9 +497,10 @@ struct ScribePanelView: View {
                         ScribeRevisionReview(options: options, comparison: model.comparison,
                                              text: result.text, onToggle: model.onToggleComparison)
                     } else {
-                        Text(result.text)
+                        Text(verbatim: result.text)
                     }
                 }
+                    .lineSpacing(3)
                     .font(readingFont)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .textSelection(.enabled)
@@ -502,7 +508,7 @@ struct ScribePanelView: View {
                     .padding(12)
             }
             .frame(minHeight: 120, maxHeight: 220)
-            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .cadenceSurface()
 
             refinementActions
             actionGroup
@@ -522,7 +528,8 @@ struct ScribePanelView: View {
                     .disabled(model.isInspectingContext)
             }
             ScrollView {
-                Text(result.text)
+                Text(verbatim: result.text)
+                    .lineSpacing(3)
                     .font(readingFont)
                     .foregroundStyle(FlowTheme.textPrimary)
                     .textSelection(.enabled)
@@ -530,7 +537,7 @@ struct ScribePanelView: View {
                     .padding(12)
             }
             .frame(minHeight: 100, maxHeight: 200)
-            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .cadenceSurface()
 
             refinementActions
             actionGroup
@@ -574,6 +581,9 @@ struct ScribePanelView: View {
                 detail: detail,
                 accessibilityIdentifier: "scribe-loading-status"
             )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(16)
+            .cadenceSurface()
             if let attemptID = model.literalReviewAttemptID {
                 Button("Use my words") { model.onStopDrafting?(attemptID) }
                     .help("Stop waiting and review the transcript before inserting")

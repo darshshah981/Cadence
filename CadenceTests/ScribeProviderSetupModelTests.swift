@@ -58,6 +58,14 @@ struct ScribeProviderSetupModelTests {
     }
 
     @Test
+    func providerActionMatchesTheAvailableNextStep() {
+        #expect(ScribeProviderSetupPlacement.summary.actionTitle(readiness: .setupRequired) == "Set up")
+        #expect(ScribeProviderSetupPlacement.summary.actionTitle(readiness: .removed) == "Set up")
+        #expect(ScribeProviderSetupPlacement.summary.actionTitle(readiness: .needsAttention(.deepSeek)) == "Reconnect")
+        #expect(ScribeProviderSetupPlacement.management.actionTitle(readiness: .ready(.legacyLocal)) == "Replace")
+    }
+
+    @Test
     func providerChoiceStartsEmptyAndDisclosurePrecedesCredential() {
         let model = ScribeProviderSetupModel()
 

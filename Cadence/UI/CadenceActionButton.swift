@@ -150,6 +150,8 @@ private struct CadenceActionAppearance: ButtonStyle {
     @Environment(\.colorSchemeContrast) private var contrast
     @Environment(\.cadenceAccessibility) private var accessibility
 
+    @State private var hovered = false
+
     private var highContrast: Bool { contrast == .increased || accessibility.increasedContrast }
     private var reduceButtonMotion: Bool { reduceMotion || accessibility.reduceMotion }
 
@@ -158,6 +160,7 @@ private struct CadenceActionAppearance: ButtonStyle {
             .font(.system(size: fontSize, weight: .semibold))
             .foregroundStyle(foregroundColor)
             .padding(.horizontal, horizontalPadding)
+            .padding(.vertical, controlSize == .mini ? 2 : 4)
             .frame(minWidth: role == .icon ? minimumHeight : nil)
             .frame(minHeight: minimumHeight)
             .background(
@@ -171,7 +174,8 @@ private struct CadenceActionAppearance: ButtonStyle {
                 }
             }
             .contentShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-            .opacity(isEnabled ? 1 : (highContrast ? 0.72 : 0.45))
+            .onHover { hovered = $0 }
+            .opacity(isEnabled ? 1 : (highContrast ? 0.72 : 0.55))
             .scaleEffect(configuration.isPressed && !reduceButtonMotion ? 0.985 : 1)
             .animation(
                 FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceButtonMotion),
@@ -227,19 +231,19 @@ private struct CadenceActionAppearance: ButtonStyle {
     private func backgroundColor(isPressed: Bool) -> Color {
         switch role {
         case .primary:
-            isPressed ? FlowTheme.accentPressed : FlowTheme.accent
+            isPressed || (isEnabled && hovered) ? FlowTheme.brandPressed : FlowTheme.brand
         case .secondary, .navigation, .menu, .icon:
-            isPressed ? FlowTheme.accentSubtle.opacity(0.72) : FlowTheme.accentSubtle
+            isPressed ? FlowTheme.border : (isEnabled && hovered ? FlowTheme.accentSubtle : FlowTheme.elevated)
         case .destructive:
-            isPressed ? FlowTheme.errorSubtle.opacity(0.72) : FlowTheme.errorSubtle
+            isPressed || (isEnabled && hovered) ? FlowTheme.errorSubtle : .clear
         case .quiet:
-            isPressed ? FlowTheme.subtle : .clear
+            isPressed || (isEnabled && hovered) ? FlowTheme.accentSubtle : .clear
         }
     }
 
     private var showsBorder: Bool {
         switch role {
-        case .secondary, .navigation, .menu, .icon:
+        case .secondary, .navigation, .menu, .icon, .destructive:
             true
         default:
             false

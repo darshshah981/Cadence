@@ -16,13 +16,6 @@ enum ScribeNotchMotion {
     static let content = Animation.easeOut(duration: 0.12)
     static let replacement = Animation.easeInOut(duration: 0.16)
     static let feedback = Animation.easeOut(duration: 0.14)
-    static let insertEmphasis = Animation.timingCurve(
-        0.23,
-        1,
-        0.32,
-        1,
-        duration: 0.24
-    )
     static let sourceTypingMaximumDuration = 0.68
     static let typingMinimumDuration = 0.16
     static let typingSecondsPerCharacter = 0.006
@@ -77,7 +70,6 @@ final class ScribeNotchViewModel: ObservableObject {
     @Published private(set) var feedbackMessage = ""
     @Published private(set) var feedbackOpacity = 0.0
     @Published private(set) var completedSourceTypeOn = false
-    @Published private(set) var insertEmphasisRevision = 0
     @Published private(set) var canRefineReviewedDraft = false
     @Published private(set) var canUndoRefinement = false
     @Published private(set) var refinementUnavailableReason: String?
@@ -473,7 +465,6 @@ final class ScribeNotchViewModel: ObservableObject {
         feedbackMessage = ""
         feedbackOpacity = 0
         completedSourceTypeOn = false
-        insertEmphasisRevision = 0
         canRefineReviewedDraft = false
         canUndoRefinement = false
         revisionNavigation = nil
@@ -640,7 +631,6 @@ final class ScribeNotchViewModel: ObservableObject {
         onInteractionAvailabilityChanged?(true)
         guard completedResult != result else { return }
         completedResult = result
-        insertEmphasisRevision += 1
         onReplacementCompleted?()
     }
 
@@ -1147,7 +1137,7 @@ struct ScribeNotchView: View {
         HStack(spacing: 7) {
             phaseStatus
                 .id(model.statusText)
-                .transition(.opacity.combined(with: .scale(scale: 0.96)))
+                .transition(reduceMotion ? .identity : .opacity)
             Spacer(minLength: 8)
             if model.showsDraftActions, let version = model.editableDraft {
                 Button { model.beginEditing(version.id) } label: {
@@ -1251,9 +1241,9 @@ struct ScribeNotchView: View {
     @ViewBuilder
     private var phaseIcon: some View {
         if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
-            Image(systemName: "checkmark")
+            Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 10, weight: .bold))
-                .foregroundStyle(FlowTheme.textPrimary)
+                .foregroundStyle(FlowTheme.success)
         } else {
             switch model.presentation.content {
             case let .memoryNotice(notice):
@@ -1273,9 +1263,9 @@ struct ScribeNotchView: View {
     }
 
     private var phaseWarning: some View {
-        Image(systemName: "exclamationmark")
+        Image(systemName: "exclamationmark.triangle.fill")
             .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(FlowTheme.textSecondary)
+            .foregroundStyle(FlowTheme.brand)
     }
 
     private var textViewport: some View {
@@ -1534,13 +1524,18 @@ struct ScribeNotchView: View {
                     guard revision == model.reviewRevision else { return }
                     model.onDiscard?()
                 }
-                notchIconAction(
-                    systemName: "doc.on.doc",
-                    label: model.selectedTextReviewSource?.isExcluded == true ? "Copy previous draft" : "Copy",
-                    accessibilityIdentifier: "scribe-notch-copy"
-                ) {
+                let copyTitle = model.selectedTextReviewSource?.isExcluded == true ? "Copy previous draft" : "Copy"
+                let copyDraft = {
                     guard revision == model.reviewRevision else { return }
                     model.onCopy?()
+                }
+                let remainder: ScribeCoordinator.UnsentRecovery? = {
+                    guard case .insertionRecovery = model.presentation.content else { return nil }
+                    return model.unsentRecovery
+                }()
+                if model.cursorCopyReason == nil || remainder != nil {
+                    notchIconAction(systemName: "doc.on.doc", label: copyTitle,
+                                    accessibilityIdentifier: "scribe-notch-copy", action: copyDraft)
                 }
                 if model.showsRefinementActions, model.unsentRecovery == nil {
                     Button("Refine") { if revision == model.reviewRevision { model.onRefine?() } }
@@ -1569,23 +1564,32 @@ struct ScribeNotchView: View {
                     }
                 }
                 Spacer(minLength: 0)
-                if let recovery = model.unsentRecovery, case .insertionRecovery = model.presentation.content {
+                if let recovery = remainder {
                     ScribeCopyUnsentButton(recovery: recovery, onCopy: model.onCopyUnsent)
                 } else if let reason = model.cursorCopyReason {
-                    Text("Copy only")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                        .help(reason.message)
-                        .accessibilityLabel(reason.message)
+                    // Keep a single Copy control. It replaces the unavailable
+                    // Insert action without claiming the Return shortcut.
+                    Button(action: copyDraft) {
+                        ScribeReviewPrimaryLabel(title: "Copy", symbol: "doc.on.doc")
+                    }
+                    .buttonStyle(.cadencePlain)
+                    .help(reason.message)
+                    .accessibilityLabel(copyTitle)
+                    .accessibilityHint(reason.message)
+                    .accessibilityIdentifier("scribe-notch-copy")
                 } else {
-                    ScribeInsertActionButton(
-                        emphasisRevision: model.insertEmphasisRevision
-                    ) {
+                    Button {
                         guard revision == model.reviewRevision else { return }
                         model.onInsert?()
+                    } label: {
+                        ScribeReviewPrimaryLabel(title: "Insert", symbol: "return")
                     }
+                    .buttonStyle(.cadencePlain)
+                    .help("Insert into the original app (Return)")
+                    .accessibilityLabel("Insert")
+                    .accessibilityHint("Press Return to insert into the original app")
+                    .accessibilityIdentifier("scribe-notch-insert")
                     .disabled(!model.permitsReviewedInsertion)
-                    .opacity(model.permitsReviewedInsertion ? 1 : 0.4)
                 }
             }
         }
@@ -1676,78 +1680,31 @@ struct ScribeNotchView: View {
     }
 }
 
-private struct ScribeInsertActionButton: View {
-    let emphasisRevision: Int
-    let action: () -> Void
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var sparkleProgress: CGFloat = -0.2
-    @State private var sparkleOpacity = 0.0
-    @State private var isHighlighted = false
+/// Use the space already reserved for the primary action. The return
+/// symbol appears only when insertion is available for this review.
+private struct ScribeReviewPrimaryLabel: View {
+    let title: String
+    let symbol: String
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
 
     var body: some View {
-        Button(action: action) {
-            HStack(spacing: 5) {
-                Text("Insert")
-                Image(systemName: "return")
-                    .font(.system(size: 8, weight: .bold))
+        HStack(spacing: 5) {
+            Text(title)
+            if isEnabled {
+                Image(systemName: symbol)
+                    .font(.system(size: 9, weight: .bold))
+                    .accessibilityHidden(true)
             }
-            .font(.system(size: 11, weight: .semibold))
-            .foregroundStyle(FlowTheme.accent)
-            .frame(height: 28)
-            .padding(.horizontal, 9)
-            .background {
-                Capsule(style: .continuous)
-                    .fill(FlowTheme.accent.opacity(isHighlighted ? 0.11 : 0))
-                    .overlay {
-                        Capsule(style: .continuous)
-                            .stroke(
-                                FlowTheme.accent.opacity(isHighlighted ? 0.34 : 0),
-                                lineWidth: 0.75
-                            )
-                    }
-            }
-            .overlay {
-                GeometryReader { proxy in
-                    Image(systemName: "sparkle")
-                        .font(.system(size: 9, weight: .bold))
-                        .foregroundStyle(Color.white)
-                        .shadow(color: FlowTheme.accent.opacity(0.9), radius: 3)
-                        .opacity(sparkleOpacity)
-                        .offset(
-                            x: (proxy.size.width + 16) * sparkleProgress - 8,
-                            y: 9
-                        )
-                }
-                .allowsHitTesting(false)
-            }
-            .clipShape(Capsule(style: .continuous))
-            .contentShape(Capsule(style: .continuous))
         }
-        .buttonStyle(.cadencePlain)
-        .help("Insert into the original app (Return)")
-        .accessibilityLabel("Insert")
-        .accessibilityHint("Press Return to insert into the original app")
-        .accessibilityIdentifier("scribe-notch-insert")
-        .task(id: emphasisRevision) {
-            guard emphasisRevision > 0 else {
-                sparkleProgress = -0.2
-                sparkleOpacity = 0
-                isHighlighted = false
-                return
-            }
-            sparkleProgress = -0.2
-            sparkleOpacity = reduceMotion ? 0 : 1
-            isHighlighted = true
-            guard !reduceMotion else { return }
-            await Task.yield()
-            withAnimation(ScribeNotchMotion.insertEmphasis) {
-                sparkleProgress = 1.2
-            }
-            try? await Task.sleep(for: .milliseconds(240))
-            guard !Task.isCancelled else { return }
-            sparkleOpacity = 0
-        }
+        .font(.system(size: 11, weight: .semibold))
+        .foregroundStyle(isEnabled ? Color.black : FlowTheme.textSecondary)
+        .frame(height: 28)
+        .padding(.horizontal, 10)
+        .background(isEnabled ? (hovered ? FlowTheme.brandPressed : FlowTheme.brand) : FlowTheme.accentSubtle,
+                    in: Capsule(style: .continuous))
+        .contentShape(Capsule(style: .continuous))
+        .onHover { hovered = $0 }
     }
 }
 

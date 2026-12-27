@@ -33,9 +33,9 @@ struct CadenceControlSemanticsTests {
     @MainActor @Test
     func captionsAndStatusTextRemainLegibleInBothAppearances() {
         let text = [FlowTheme.textPrimary, FlowTheme.textSecondary, FlowTheme.textTertiary,
-                    FlowTheme.placeholder, FlowTheme.success, FlowTheme.error]
+                    FlowTheme.placeholder, FlowTheme.success, FlowTheme.error, FlowTheme.brand, FlowTheme.brandPressed]
         let surfaces = [FlowTheme.background, FlowTheme.elevated, FlowTheme.subtle,
-                        FlowTheme.accentSubtle, FlowTheme.successSubtle, FlowTheme.errorSubtle]
+                        FlowTheme.accentSubtle, FlowTheme.successSubtle, FlowTheme.errorSubtle, FlowTheme.brandWash]
         for scheme in [ColorScheme.light, .dark] {
             var environment = EnvironmentValues()
             environment.colorScheme = scheme
@@ -54,6 +54,27 @@ struct CadenceControlSemanticsTests {
                 }
             }
         }
+    }
+
+    @Test
+    func homeVoiceGuideDistinguishesSetupFromActivityAndDelivery() {
+        func status(_ activity: String? = nil, starting: Bool = false, session: DictationSessionState = .idle,
+                    permissions: Bool = true, model: ModelReadinessSummary.Tone = .ready,
+                    shortcut: Bool = true, conflict: Bool = false) -> CadenceVoiceStatus {
+            .resolve(activity: activity, starting: starting, session: session, permissionsGranted: permissions,
+                     model: model, hasShortcut: shortcut, hasConflict: conflict)
+        }
+        #expect(status() == .available)
+        #expect(status(permissions: false, model: .attention) == .permissions)
+        #expect(status(model: .working) == .model)
+        #expect(status(model: .attention, shortcut: false) == .model)
+        #expect(status(shortcut: false) == .shortcuts)
+        #expect(status(conflict: true) == .shortcuts)
+        #expect(status(starting: true) == .progress("Preparing audio"))
+        #expect(status(session: .listening) == .progress("Preparing audio"))
+        #expect(status("Recording dictation", starting: true, permissions: false) == .live("Recording dictation"))
+        #expect(status(session: .finalizing) == .progress("Transcribing on this Mac"))
+        #expect(status(session: .inserting) == .progress("Inserting text"))
     }
 
     @Test

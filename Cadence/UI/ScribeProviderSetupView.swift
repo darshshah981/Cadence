@@ -145,6 +145,58 @@ final class ScribeProviderSetupModel: ObservableObject {
     }
 }
 
+/// macOS presents a sheet from the frontmost window in a sheet stack.
+/// The workspace and onboarding share one request, one provider session,
+/// and one dismissal path. Only the current presenter may consume it.
+struct CadenceProviderSetupSheet: ViewModifier {
+    @ObservedObject var appModel: AppModel
+    let inOnboarding: Bool
+
+    func body(content: Content) -> some View {
+        let presented = Binding(
+            get: { appModel.isScribeProviderSetupPresented && appModel.isOnboardingPresented == inOnboarding },
+            set: { show in
+                if !show, appModel.isOnboardingPresented == inOnboarding {
+                    appModel.isScribeProviderSetupPresented = false
+                }
+            }
+        )
+        return content.sheet(isPresented: presented, onDismiss: appModel.dismissScribeProviderSetup) {
+            ScribeProviderSetupView(
+                onDeviceUnavailableReason: appModel.onDeviceScribeUnavailableReason,
+                onSelectOnDevice: { try await appModel.selectOnDeviceScribeProvider() },
+                onConnectDeepSeek: { try await appModel.connectDeepSeekForScribe(credential: $0) },
+                onConnectOpenAI: { try await appModel.connectOpenAIForScribe(model: $0, credential: $1) },
+                onConnectOpenRouter: { try await appModel.connectOpenRouterForScribe(model: $0, credential: $1) },
+                onAcceptDisclosure: { provider, advancedBaseURL in
+                    try await appModel.acceptScribeProviderSetupDisclosure(
+                        for: provider,
+                        advancedBaseURL: advancedBaseURL
+                    )
+                },
+                onDiscoverModels: { provider, credential, accepted, query in
+                    await appModel.discoverScribeModels(
+                        for: provider,
+                        credential: credential,
+                        disclosureAccepted: accepted,
+                        matching: query
+                    )
+                },
+                onConnectAdvanced: {
+                    try await appModel.connectAdvancedScribeProvider(
+                        baseURL: $0,
+                        model: $1,
+                        credential: $2
+                    )
+                },
+                onGeneratePractice: { try await appModel.generateScribePracticeDraft() },
+                onSwitchProvider: appModel.switchScribeProviderSetup,
+                onDismiss: appModel.dismissScribeProviderSetup
+            )
+        }
+    }
+}
+
 struct ScribeProviderSetupView: View {
     @StateObject var model = ScribeProviderSetupModel()
     @State private var validationTask: Task<Void, Never>?
@@ -204,13 +256,21 @@ struct ScribeProviderSetupView: View {
     }
 
     private var header: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.title2.weight(.semibold))
-                .foregroundStyle(FlowTheme.textPrimary)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(FlowTheme.textSecondary)
+        HStack(spacing: 13) {
+            CadenceComposeIcon(size: 23)
+                .foregroundStyle(FlowTheme.brand)
+                .frame(width: 42, height: 42)
+                .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 12))
+            VStack(alignment: .leading, spacing: 5) {
+                Text(title)
+                    .font(.system(size: 20, weight: .semibold))
+                    .foregroundStyle(FlowTheme.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(subtitle)
+                    .font(.system(size: 12))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
     }
 
@@ -237,11 +297,10 @@ struct ScribeProviderSetupView: View {
     }
 
     private var providerChoice: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Use Apple Intelligence on this Mac without an API key, or connect a cloud provider.")
-                .foregroundStyle(FlowTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 7) {
             providerCard(
                 title: "Apple Intelligence · Built in",
+                onDevice: true,
                 detail: onDeviceUnavailableReason ?? "No API key or account. Your draft stays on this Mac.",
                 action: selectOnDevice
             )
@@ -250,21 +309,21 @@ struct ScribeProviderSetupView: View {
             if let localFailure { setupError(localFailure) }
             providerCard(
                 title: "DeepSeek",
-                detail: "DeepSeek Flash at api.deepseek.com. Drafting sends text to DeepSeek.",
+                detail: "Draft with DeepSeek Flash at api.deepseek.com.",
                 action: {
                     onSwitchProvider(.deepSeek)
                     model.choose(.deepSeek)
                 }
             )
-            providerCard(title: "OpenAI Direct", detail: "Use your OpenAI API key and choose a compatible model after reviewing data use.") {
+            providerCard(title: "OpenAI Direct", detail: "Connect your OpenAI account with an API key.") {
                 onSwitchProvider(.openAIDirect); model.choose(.openAI)
             }
-            providerCard(title: "OpenRouter", detail: "Choose a model after reviewing routing and retention exceptions.") {
+            providerCard(title: "OpenRouter", detail: "Review routing and retention before choosing a model.") {
                 onSwitchProvider(.openRouter); model.choose(.openRouter)
             }
             providerCard(
                 title: "Advanced OpenAI-compatible",
-                detail: "One HTTPS, bearer-authenticated, non-streaming Chat Completions endpoint.",
+                detail: "Use a custom HTTPS Chat Completions endpoint.",
                 action: {
                     onSwitchProvider(.advanced)
                     model.choose(.advanced)
@@ -482,19 +541,30 @@ struct ScribeProviderSetupView: View {
         }
     }
 
-    private func providerCard(title: String, detail: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private func providerCard(title: String, onDevice: Bool = false, detail: String, action: @escaping () -> Void) -> some View {
+        let unavailable = onDevice && onDeviceUnavailableReason != nil
+        return Button(action: action) {
             HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title).font(.headline)
-                    Text(detail).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                Image(systemName: onDevice ? "laptopcomputer" : "cloud")
+                    .foregroundStyle(unavailable ? FlowTheme.textTertiary : FlowTheme.brand)
+                    .frame(width: 22)
+                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(title).font(.system(size: 13, weight: .semibold))
+                    Text(detail)
+                        .font(.system(size: 12))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
-                Spacer()
-                Image(systemName: "chevron.right")
+                Spacer(minLength: 4)
+                Image(systemName: unavailable ? "minus.circle" : "chevron.right")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(FlowTheme.textSecondary)
                     .accessibilityHidden(true)
             }
-            .padding(14)
-            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
+            .contentShape(Rectangle())
         }
         .buttonStyle(ProviderChoiceCardButtonStyle())
         .modifier(CadenceButtonActivation(activate: action))
@@ -653,10 +723,10 @@ struct ScribeProviderSetupView: View {
 
     private var subtitle: String {
         switch model.stage {
-        case .chooseProvider: return "On-device by default, cloud providers optional"
+        case .chooseProvider: return "Choose where to draft. Review data use before connecting."
         case .advancedConfiguration: return "No network request occurs on this step"
         case .disclosure: return "Review before any validation request"
-        case .credential: return "Candidate key is not saved before success"
+        case .credential: return "Cadence saves your key only after the connection succeeds."
         case .validating: return "Synthetic request only"
         case .ready: return "Provider configuration saved on this Mac"
         case .practicing: return "Synthetic request only · no insertion"
@@ -687,11 +757,16 @@ struct ScribeProviderSetupView: View {
 
 private struct ProviderChoiceCardButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.isEnabled) private var isEnabled
+    @State private var hovered = false
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .scaleEffect(configuration.isPressed ? 0.985 : 1)
-            .opacity(configuration.isPressed ? 0.88 : 1)
+            .foregroundStyle(isEnabled ? FlowTheme.textPrimary : FlowTheme.textSecondary)
+            .cadenceSurface(fill: isEnabled ? (configuration.isPressed ? FlowTheme.brandWash : FlowTheme.elevated) : FlowTheme.subtle,
+                            border: isEnabled && hovered ? FlowTheme.brand : FlowTheme.border)
+            .onHover { hovered = $0 }
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.985 : 1)
             .animation(
                 reduceMotion ? nil : .easeOut(duration: 0.12),
                 value: configuration.isPressed

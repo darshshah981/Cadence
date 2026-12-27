@@ -13,7 +13,7 @@ struct PermissionSetupCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack {
-                Text(next == nil ? "Your Mac is ready" : "Let’s set up your Mac")
+                Text(next == nil ? "Permissions granted" : "Mac permissions")
                     .font(.system(size: 15, weight: .semibold))
                 Spacer()
                 Text("\(completed) of 3 ready")
@@ -133,17 +133,11 @@ struct PermissionSetupCard: View {
                     Text("Already enabled, or can’t find the app?")
                         .font(.system(size: 11, weight: .medium))
                 }
-            } else {
-                Label("All three permissions are ready. You can dictate now.", systemImage: "checkmark.seal.fill")
-                    .font(.system(size: 12))
-                    .foregroundStyle(FlowTheme.success)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .foregroundStyle(FlowTheme.textPrimary)
         .padding(14)
-        .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).stroke(FlowTheme.border, lineWidth: 1))
+        .cadenceSurface()
         .task { await appModel.refreshPermissions(includeScreenRecording: false) }
         .onChange(of: next) { _, _ in showsHelp = false }
     }

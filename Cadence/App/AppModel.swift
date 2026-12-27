@@ -1651,11 +1651,16 @@ final class AppModel: ObservableObject {
             return ModelReadinessSummary(title: "Preparing speech model",
                                          detail: "Follow the download in Writing Style.", tone: .working)
         }
-        if backendDescription.hasPrefix("Set up ") {
-            return ModelReadinessSummary(title: "Speech model needed", detail: backendDescription, tone: .attention)
-        }
 
         let lowercasedSummary = backendDescription.lowercased()
+        if backendDescription.hasPrefix("Set up ") || lowercasedSummary.contains("speech model unavailable") {
+            let name = transcriptionConfiguration.model.recognitionModel.displayName
+            return ModelReadinessSummary(
+                title: "Set up \(name)",
+                detail: "Open Writing Style to check for model files or download them.",
+                tone: .attention
+            )
+        }
         let presetName = dictationQualityPreset.displayName
 
         if lowercasedSummary.contains("loading transcription backend") {
@@ -1668,10 +1673,6 @@ final class AppModel: ObservableObject {
                 detail: "The speech model is on this Mac. You can start dictating while it loads.",
                 tone: .working
             )
-        }
-
-        if lowercasedSummary.contains("speech model unavailable") {
-            return ModelReadinessSummary(title: "Speech model needed", detail: backendDescription, tone: .attention)
         }
 
         if lowercasedSummary.contains("unavailable") {
@@ -8058,6 +8059,19 @@ private final class MeetingAudioStopGate: @unchecked Sendable {
 
 #if DEBUG
 extension AppModel {
+    // Exercise the production voice guide with the isolated journey's own
+    // permission snapshot. No speech model, microphone or provider is opened.
+    func stageVoiceGuideReview(permissionGranted: Bool, needsModel: Bool = false) async {
+        precondition(ScribeLaunchFixtures.offscreenReview && hotkeyService.isIsolatedFromDesktop)
+        guard let recordingJourney, recordingJourney.meetingReview else { preconditionFailure() }
+        recordingJourney.setAccess(permissionGranted)
+        await refreshPermissions()
+        backendDescription = needsModel
+            ? "Speech model unavailable · Set up Base English in Settings"
+            : "WhisperKit Base English loaded"
+        scribeProviderReadiness = .ready(.legacyLocal)
+    }
+
     // Direct, in-memory presentation inputs. No sync, save, application
     // lookup, provider request or recording is needed for the layout pass.
     func stageInterfaceReview(history: [TranscriptHistoryItem], meetings: [MeetingNote],

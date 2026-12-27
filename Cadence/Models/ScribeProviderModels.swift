@@ -834,6 +834,14 @@ enum ScribeProviderSetupPlacement: Equatable, Sendable {
     case summary
     case management
 
+    func actionTitle(readiness: ScribeProviderReadiness) -> String {
+        if self == .management { return "Replace" }
+        switch readiness {
+        case .configurationInvalid, .needsAttention: return "Reconnect"
+        default: return "Set up"
+        }
+    }
+
     static func resolve(
         hasConfiguredProvider: Bool,
         readiness: ScribeProviderReadiness

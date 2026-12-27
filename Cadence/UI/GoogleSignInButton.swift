@@ -39,7 +39,7 @@ struct GoogleSignInButton: View {
             }
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.cadencePlain)
         .disabled(!isEnabled || isConnecting)
         .opacity(isEnabled ? 1 : 0.62)
         .accessibilityLabel(isConnecting ? "Opening Google sign-in" : "Sign in with Google")

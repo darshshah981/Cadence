@@ -131,6 +131,7 @@
 		62BB3C50263D2EE23D7BBE21 /* U5TestFixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32BF8E2A23E2D860E70D4FAE /* U5TestFixtures.swift */; };
 		6441E942D018DF9194C80446 /* PersonalizationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 92617578D8E7278F00452C6A /* PersonalizationTests.swift */; };
 		650039271D0987E90C2FA0E1 /* AdaptiveScribeContractTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 261AA12AB448A4E589D2B94F /* AdaptiveScribeContractTests.swift */; };
+		66439C81BD09FB36B731BF5D /* CadenceWorkspaceStyle.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1257CDB48377C661C4105BF /* CadenceWorkspaceStyle.swift */; };
 		665AC14592090262D5C80BFF /* ScribeNotchView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FF8EE95079506DB9E841BEB /* ScribeNotchView.swift */; };
 		6667621100BCD67C747ED70B /* FoundationModelsScribeRecoveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 04BAB7FFC900DC645E0206F3 /* FoundationModelsScribeRecoveryTests.swift */; };
 		67FD464C28A976DAE727586B /* WritingEnvironmentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F29D9D8149519E0197728D48 /* WritingEnvironmentTests.swift */; };
@@ -179,6 +180,7 @@
 		843C82C357FF1D426BCFDDF7 /* ScribeChatCompletionClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B270F4E9E0E1CB229615B73 /* ScribeChatCompletionClient.swift */; };
 		84606A36BC38DC9345BD93F9 /* ScribeDraftRevisionStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D27BF969CB94C9790F52ECA2 /* ScribeDraftRevisionStore.swift */; };
 		849587550D65089855C22B54 /* ReleaseFixtureIsolationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 11221647F46E10E7506D3EB2 /* ReleaseFixtureIsolationTests.swift */; };
+		85AB1FD57C1BBCFAF916D14F /* CadenceVoiceGuide.swift in Sources */ = {isa = PBXBuildFile; fileRef = 397CD75B41612439C1E0F855 /* CadenceVoiceGuide.swift */; };
 		8755451DF1561C3F086CAEBD /* ComposeGlobalWritingDefaultsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55F77F4F182239DF2074CDC1 /* ComposeGlobalWritingDefaultsView.swift */; };
 		878D21CBB261BD807AC20260 /* PermissionsService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37031AF8A914D482FABFFD6B /* PermissionsService.swift */; };
 		878FF14E1A0FAAF7A920D239 /* ComposeGroundedRequestModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6D3BF2867CA27285642C0DC /* ComposeGroundedRequestModels.swift */; };
@@ -442,6 +444,7 @@
 		391D64621013AA39CD12A09C /* openai-independent-2026-10-02-d.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "openai-independent-2026-10-02-d.json"; sourceTree = "<group>"; };
 		3930EEBEA410BBC0249A684C /* ComposeSessionMemoryPreferences.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeSessionMemoryPreferences.swift; sourceTree = "<group>"; };
 		393D34EA2315483D46C808AC /* OnboardingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingTests.swift; sourceTree = "<group>"; };
+		397CD75B41612439C1E0F855 /* CadenceVoiceGuide.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceVoiceGuide.swift; sourceTree = "<group>"; };
 		39921872B0825B8D27FAE3B1 /* meaning-independent-2026-09-30-j.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "meaning-independent-2026-09-30-j.json"; sourceTree = "<group>"; };
 		3A66E30E921DDEF50028694D /* ScribeProviderSetupSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeProviderSetupSession.swift; sourceTree = "<group>"; };
 		3BD8226A6E492745025CF418 /* AnalyticsService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnalyticsService.swift; sourceTree = "<group>"; };
@@ -606,6 +609,7 @@
 		AC6441168A6E582F67C15B17 /* RuntimeApplicationTargetModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RuntimeApplicationTargetModels.swift; sourceTree = "<group>"; };
 		AC670E24219D63E799455D24 /* ScribeSelectedTextSourceControl.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeSelectedTextSourceControl.swift; sourceTree = "<group>"; };
 		AF56CFEA109C013C618C5D17 /* GoogleSignInButton.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GoogleSignInButton.swift; sourceTree = "<group>"; };
+		B1257CDB48377C661C4105BF /* CadenceWorkspaceStyle.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceWorkspaceStyle.swift; sourceTree = "<group>"; };
 		B21123988A58C8DD34BE2C3E /* ComposeScreenTextDraftCompilerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeScreenTextDraftCompilerTests.swift; sourceTree = "<group>"; };
 		B22F4257BE0C060623ED2543 /* ScribeWritingDirectionParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScribeWritingDirectionParser.swift; sourceTree = "<group>"; };
 		B364B5F1AB388567DE48DB9C /* ComposeScreenWindowPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeScreenWindowPicker.swift; sourceTree = "<group>"; };
@@ -941,6 +945,8 @@
 			children = (
 				DA78B08EF90F4D0ABA0BC2BF /* CadenceActionButton.swift */,
 				E2E1C144AC56A7F8E16B86BB /* CadenceDesignSystem.swift */,
+				397CD75B41612439C1E0F855 /* CadenceVoiceGuide.swift */,
+				B1257CDB48377C661C4105BF /* CadenceWorkspaceStyle.swift */,
 				55F77F4F182239DF2074CDC1 /* ComposeGlobalWritingDefaultsView.swift */,
 				E480D90717259BBD4FFB1F2C /* ComposeTextEditWritingDefaultsView.swift */,
 				AF56CFEA109C013C618C5D17 /* GoogleSignInButton.swift */,
@@ -1363,6 +1369,8 @@
 				43A6653D967FC59ABC91624E /* CadenceApp.swift in Sources */,
 				10EEB44C40CAF4F8C6D1E749 /* CadenceDesignSystem.swift in Sources */,
 				F0FC8170069FBC7D919AE487 /* CadenceFeatureFlags.swift in Sources */,
+				85AB1FD57C1BBCFAF916D14F /* CadenceVoiceGuide.swift in Sources */,
+				66439C81BD09FB36B731BF5D /* CadenceWorkspaceStyle.swift in Sources */,
 				5E268FC2CD9E558B8CEAFCE0 /* CalendarEventCacheStore.swift in Sources */,
 				B30C9C8D4BDF7B89FF8D859A /* ComposeContentCaptureService.swift in Sources */,
 				6CC93B5299BA5AB9845FFDC0 /* ComposeContextCompiler.swift in Sources */,

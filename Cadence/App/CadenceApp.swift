@@ -158,7 +158,8 @@ struct CadenceApp: App {
         Settings {
             SettingsView(appModel: appModel)
                 .padding(18)
-                .frame(width: 420, height: 560)
+                .frame(minWidth: 420, idealWidth: 720, maxWidth: 980,
+                       minHeight: 480, idealHeight: 660, maxHeight: 960)
                 .background(FlowTheme.background)
                 .preferredColorScheme(appModel.appearancePreference.colorScheme)
         }
@@ -280,6 +281,11 @@ struct CadenceMenuBarMenu: View {
         transcriptMenu
 
         Divider()
+
+        SettingsLink {
+            Label("Settings…", systemImage: "gearshape")
+        }
+        .keyboardShortcut(",", modifiers: .command)
 
         Button("Quit Cadence") {
             NSApp.terminate(nil)

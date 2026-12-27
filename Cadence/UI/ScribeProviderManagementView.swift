@@ -98,9 +98,10 @@ struct ScribeProviderManagementView: View {
                 Text(statusTitle)
                     .font(.headline)
                     .accessibilityIdentifier("scribe-provider-status-title")
-                Text(appModel.scribeProviderStatus)
-                    .font(.caption)
+                Text(statusDetail)
+                    .font(.system(size: 12))
                     .foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer()
             if setupPlacement == .summary {
@@ -188,15 +189,15 @@ struct ScribeProviderManagementView: View {
 
     private var setupButton: some View {
         CadenceActionButton(
-            title: appModel.configuredScribeProviderKind == nil ? "Set up" : "Replace",
-            role: .secondary,
+            title: setupPlacement.actionTitle(readiness: appModel.scribeProviderReadiness),
+            role: setupPlacement == .summary ? .primary : .secondary,
             accessibilityIdentifier: "scribe-provider-setup"
         ) { appModel.presentScribeProviderSetup() }
     }
 
     private var setupPlacement: ScribeProviderSetupPlacement {
         ScribeProviderSetupPlacement.resolve(
-            hasConfiguredProvider: appModel.configuredScribeProviderKind != nil,
+            hasConfiguredProvider: appModel.savedScribeProviders.contains(where: \.isActive),
             readiness: appModel.scribeProviderReadiness
         )
     }
@@ -221,13 +222,29 @@ struct ScribeProviderManagementView: View {
         }
     }
 
+    private var statusDetail: String {
+        switch appModel.scribeProviderReadiness {
+        case .setupRequired, .removed:
+            return "Dictation works without a writing provider."
+        default: return appModel.scribeProviderStatus
+        }
+    }
+
     private var statusSymbol: String {
-        if case .validating = appModel.scribeProviderReadiness { return "clock.arrow.circlepath" }
-        return "exclamationmark.triangle.fill"
+        switch appModel.scribeProviderReadiness {
+        case .setupRequired, .removed: "plus.circle"
+        case .validating: "clock.arrow.circlepath"
+        case .disabled: "pause.circle"
+        default: "exclamationmark.triangle"
+        }
     }
 
     private var statusColor: Color {
-        if case .ready = appModel.scribeProviderReadiness { return FlowTheme.textPrimary }
-        return FlowTheme.textTertiary
+        switch appModel.scribeProviderReadiness {
+        case .ready: FlowTheme.success
+        case .setupRequired, .removed: FlowTheme.brand
+        case .configurationInvalid, .needsAttention, .deprecated: FlowTheme.error
+        default: FlowTheme.textSecondary
+        }
     }
 }

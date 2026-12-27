@@ -35,19 +35,21 @@ struct SettingsView: View {
             // GeometryReader that can lag one layout pass behind the outer frame.
             let measuredWidth = fixtureLayoutWidth ?? proxy.size.width
             let compact = measuredWidth < CadenceDesignMetrics.compactActionBreakpoint
-            Group {
-                if compact {
-                    VStack(alignment: .leading, spacing: 14) {
-                        categorySelector
-                        settingsContent
-                    }
-                } else {
-                    HStack(alignment: .top, spacing: 20) {
-                        settingsRail
-                        settingsContent
-                    }
+            VStack(alignment: .leading, spacing: 16) {
+                HStack(spacing: 12) {
+                    CadencePageTitle(title: "Settings")
+                    Spacer(minLength: 6)
+                    if compact { categorySelector }
                 }
+                if !compact { settingsRail }
+                settingsContent
+                    // A new category starts at the top even if the previous
+                    // category had a long list of profiles or shortcuts.
+                    .id(appModel.settingsPresentationState.selectedCategory)
             }
+            .tint(FlowTheme.brand)
+            .frame(maxWidth: 750, alignment: .topLeading)
+            .frame(maxWidth: .infinity, alignment: .top)
             .padding(contentPadding)
             .frame(maxWidth: maxContentWidth, alignment: .topLeading)
             .frame(width: fixtureLayoutWidth, alignment: .topLeading)
@@ -86,16 +88,18 @@ struct SettingsView: View {
     }
 
     private var categorySelector: some View {
-        CadenceDropdownRow(
-            title: "Settings category",
-            selection: Binding(get: { appModel.settingsPresentationState.selectedCategory }, set: selectCategory),
-            accessibilityIdentifier: "settings-category-selector",
-            keyboardChoices: visibleCategories
-        ) {
+        let selection = Binding(get: { appModel.settingsPresentationState.selectedCategory }, set: selectCategory)
+        return Picker("Settings category", selection: selection) {
             ForEach(visibleCategories, id: \.self) { category in
                 Text(category.title).tag(category)
             }
         }
+        .labelsHidden()
+        .pickerStyle(.menu)
+        .fixedSize()
+        .accessibilityLabel("Settings category")
+        .accessibilityIdentifier("settings-category-selector")
+        .modifier(CadenceChoiceNavigation(selection: selection, choices: visibleCategories))
     }
 
     private var visibleCategories: [SettingsCategoryID] {
@@ -106,40 +110,20 @@ struct SettingsView: View {
     }
 
     private var settingsRail: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("Settings").font(.title3.weight(.semibold)).padding(.bottom, 8)
+        HStack(spacing: 4) {
             ForEach(visibleCategories, id: \.self) { category in
-                Button {
-                    selectCategory(category)
-                } label: {
-                    HStack(spacing: 7) {
-                        CadenceFeatureIconView(icon: category.icon, size: 16)
-                        Text(category.title)
-                    }
-                    .font(.system(size: 12, weight: .medium))
+                let selected = appModel.settingsPresentationState.selectedCategory == category
+                Button { selectCategory(category) } label: {
+                    SettingsTabLabel(category: category, selected: selected)
                 }
-                    .buttonStyle(.cadencePlain)
-                    .accessibilityAddTraits(appModel.settingsPresentationState.selectedCategory == category ? .isSelected : [])
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(
-                        appModel.settingsPresentationState.selectedCategory == category
-                            ? FlowTheme.subtle
-                            : Color.clear,
-                        in: RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    )
-                    .foregroundStyle(
-                        appModel.settingsPresentationState.selectedCategory == category
-                            ? FlowTheme.textPrimary
-                            : FlowTheme.textSecondary
-                    )
-                    .accessibilityIdentifier("settings-category-\(category.rawValue)")
-                    .accessibilityLabel(category.title)
+                .buttonStyle(.cadencePlain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                .accessibilityIdentifier("settings-category-\(category.rawValue)")
+                .accessibilityLabel(category.title)
             }
-            Spacer(minLength: 0)
         }
-        .frame(width: 176, alignment: .topLeading)
+        .padding(4)
+        .cadenceSurface()
         .focusSection()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("settings-category-rail")
@@ -147,11 +131,7 @@ struct SettingsView: View {
 
     private var settingsContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 16) {
-                SettingsPageHeader(
-                    title: appModel.settingsPresentationState.selectedCategory.title,
-                    description: nil
-                )
+            VStack(alignment: .leading, spacing: 21) {
                 switch appModel.settingsPresentationState.selectedCategory {
                 case .general:
                     if !appModel.permissions.allRequiredGranted {
@@ -200,8 +180,10 @@ struct SettingsView: View {
                 versionFooter
             }
             .frame(maxWidth: .infinity, alignment: .topLeading)
-            .padding(.bottom, 2)
+            .padding(.horizontal, 2)
+            .padding(.bottom, 18)
         }
+        .accessibilityLabel(appModel.settingsPresentationState.selectedCategory.title)
         .accessibilityIdentifier("settings-category-content-\(appModel.settingsPresentationState.selectedCategory.rawValue)")
     }
 
@@ -415,8 +397,9 @@ struct SettingsView: View {
     ) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(FlowTheme.textSecondary)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(FlowTheme.textPrimary)
+                .accessibilityAddTraits(.isHeader)
                 .padding(.leading, 2)
             content()
         }
@@ -424,9 +407,7 @@ struct SettingsView: View {
 
     private var setupSection: some View {
         settingsSection(title: "Needs attention") {
-            FlowSectionCard {
-                PermissionSetupCard(appModel: appModel)
-            }
+            PermissionSetupCard(appModel: appModel)
         }
     }
 
@@ -434,20 +415,13 @@ struct SettingsView: View {
         Group {
             settingsSection(title: "Appearance") {
                 FlowSectionCard {
-                    HStack(alignment: .center, spacing: 16) {
-                        Text("Theme")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(FlowTheme.textPrimary)
-
-                        Spacer(minLength: 16)
-
+                    AdaptiveSettingsRow(title: "Theme", controlWidth: 248) {
                         AppearanceSlidingSelector(
                             selection: Binding(
                                 get: { appModel.appearancePreference },
                                 set: { appModel.setAppearancePreference($0) }
                             )
                         )
-                        .frame(width: 248)
                         .accessibilityIdentifier("settings-appearance-menu")
                     }
                     .padding(12)
@@ -493,19 +467,12 @@ struct SettingsView: View {
         Group {
             settingsSection(title: "Recording") {
                 FlowSectionCard {
-                    HStack(spacing: 16) {
-                        Text("Capture source")
-                            .font(.system(size: 13, weight: .medium))
-                            .foregroundStyle(FlowTheme.textPrimary)
-
-                        Spacer(minLength: 16)
-
+                    AdaptiveSettingsRow(title: "Capture source", controlWidth: 330) {
                         FlowSegmentedControl(
                             options: MeetingCaptureSource.allCases,
                             selection: meetingCaptureSourceBinding,
                             title: \.displayName
                         )
-                        .frame(width: 330)
                         .accessibilityIdentifier("settings-meeting-capture-source")
                     }
                     .padding(12)
@@ -541,7 +508,7 @@ struct SettingsView: View {
     }
 
     private var scribeSection: some View {
-        settingsSection(title: "Compose") {
+        settingsSection(title: "Shortcut and review") {
             FlowSectionCard {
                 ShortcutSettingRow(
                     title: "Shortcut",
@@ -825,7 +792,7 @@ struct SettingsView: View {
     }
 
     private var privacySection: some View {
-        settingsSection(title: "Privacy") {
+        settingsSection(title: "Data on this Mac") {
             FlowSectionCard {
                 privacyPromiseRow
                 insetDivider
@@ -871,13 +838,7 @@ struct SettingsView: View {
     }
 
     private var qualityControls: some View {
-        HStack(spacing: 16) {
-            Text("Quality")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(FlowTheme.textPrimary)
-
-            Spacer(minLength: 16)
-
+        AdaptiveSettingsRow(title: "Quality", controlWidth: 330) {
             FlowSegmentedControl(
                 options: DictationQualityPreset.allCases,
                 selection: Binding(
@@ -887,7 +848,6 @@ struct SettingsView: View {
                 title: \.displayName,
                 selectedStatus: qualityStatus
             )
-            .frame(width: 330)
             .accessibilityIdentifier("settings-quality-selector")
         }
         .padding(12)
@@ -921,7 +881,7 @@ struct SettingsView: View {
     }
 
     private var advancedSection: some View {
-        settingsSection(title: "Advanced") {
+        settingsSection(title: "Speech and audio") {
             FlowSectionCard {
                 DisclosureGroup(isExpanded: advancedExpandedBinding) {
                     VStack(alignment: .leading, spacing: 0) {
@@ -937,7 +897,7 @@ struct SettingsView: View {
                     .padding(.top, 10)
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 } label: {
-                    Text("Advanced settings")
+                    Text("Recognition and recording options")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(FlowTheme.textPrimary)
                 }
@@ -995,22 +955,15 @@ struct SettingsView: View {
 
             insetDivider
 
-            HStack(spacing: 16) {
-                Text("Search depth")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(FlowTheme.textPrimary)
-
-                Spacer(minLength: 16)
-
+            AdaptiveSettingsRow(title: "Search depth", controlWidth: 220) {
                 FlowSegmentedControl(
                     options: WhisperDecodingMode.allCases,
                     selection: Binding(
-                    get: { appModel.transcriptionConfiguration.decodingMode },
-                    set: { appModel.setDecodingMode($0) }
+                        get: { appModel.transcriptionConfiguration.decodingMode },
+                        set: { appModel.setDecodingMode($0) }
                     ),
                     title: \.productLabel
                 )
-                .frame(width: 220)
                 .accessibilityIdentifier("settings-search-depth-selector")
             }
             .padding(12)
@@ -1019,19 +972,12 @@ struct SettingsView: View {
     }
 
     private var fillerWordControls: some View {
-        HStack(spacing: 16) {
-            Text("Filler words")
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(FlowTheme.textPrimary)
-
-            Spacer(minLength: 16)
-
+        AdaptiveSettingsRow(title: "Filler words", controlWidth: 220) {
             FlowSegmentedControl(
                 options: FillerWordPolicy.allCases,
                 selection: fillerWordPolicyBinding,
                 title: \.displayName
             )
-            .frame(width: 220)
             .accessibilityIdentifier("settings-filler-words-selector")
         }
         .padding(12)
@@ -2257,25 +2203,60 @@ private extension SettingsCategoryID {
     }
 }
 
-private struct SettingsPageHeader: View {
+/// Compare the real title and control widths inside the card, including
+/// disclosure insets. A fixed-width selector must never squeeze its label
+/// out of the row or expand the entire settings window past its viewport.
+private struct AdaptiveSettingsRow<Control: View>: View {
     let title: String
-    let description: String?
+    let controlWidth: CGFloat
+    @ViewBuilder let control: Control
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.system(size: 24, weight: .semibold))
-                .foregroundStyle(FlowTheme.textPrimary)
-
-            if let description {
-                Text(description)
-                    .font(.system(size: 13))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 16) {
+                label.fixedSize()
+                Spacer(minLength: 0)
+                control.frame(width: controlWidth)
+            }
+            VStack(alignment: .leading, spacing: 8) {
+                label
+                control.frame(maxWidth: .infinity)
             }
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.bottom, 4)
+    }
+
+    private var label: some View {
+        Text(title)
+            .font(.system(size: 13, weight: .medium))
+            .foregroundStyle(FlowTheme.textPrimary)
+    }
+}
+
+private struct SettingsTabLabel: View {
+    let category: SettingsCategoryID
+    let selected: Bool
+    @State private var hovered = false
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cadenceAccessibility) private var accessibility
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 8, style: .continuous)
+        VStack(spacing: 4) {
+            CadenceFeatureIconView(icon: category.icon, size: 20)
+            Text(category.title)
+                .font(.system(size: 11.5, weight: selected ? .semibold : .medium))
+        }
+        .foregroundStyle(selected ? FlowTheme.brand : FlowTheme.textSecondary)
+        .padding(.vertical, 7)
+        .frame(maxWidth: .infinity)
+        .background(selected ? FlowTheme.brandWash : (hovered ? FlowTheme.subtle : Color.clear), in: shape)
+        .overlay {
+            if selected && (contrast == .increased || accessibility.increasedContrast || accessibility.differentiateWithoutColor) {
+                shape.strokeBorder(FlowTheme.brand, lineWidth: 1.5)
+            }
+        }
+        .contentShape(Rectangle())
+        .onHover { hovered = $0 }
     }
 }
 
@@ -2428,8 +2409,8 @@ private struct FlowSegmentedControl<Option: Identifiable & Equatable>: View {
         } label: {
             HStack(spacing: 6) {
                 Text(title(option))
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(isSelected ? FlowTheme.textPrimary : FlowTheme.textSecondary)
+                    .font(.system(size: 12, weight: isSelected ? .semibold : .medium))
+                    .foregroundStyle(isSelected ? FlowTheme.brand : FlowTheme.textSecondary)
 
                 if isSelected, let selectedStatus {
                     statusView(selectedStatus)

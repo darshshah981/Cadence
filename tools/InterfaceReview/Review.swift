@@ -58,7 +58,7 @@ private enum InterfaceReview {
                       journey.meetingDirectory.standardizedFileURL == meetingFolder.standardizedFileURL
                 else { throw Failure.isolation }
                 let enabled = ProcessInfo.processInfo.environment["CADENCE_GRANOLA_ENABLED"] == "1"
-                guard ["full", "settings", "smoke", "disabled"].contains(mode),
+                guard ["full", "settings", "smoke", "disabled", "workspace"].contains(mode),
                       model.featureFlags.granolaEnabled == enabled,
                       model.featureFlags.scribeEnabled == (mode != "disabled")
                 else { throw Failure.navigation }
@@ -89,6 +89,43 @@ private enum InterfaceReview {
         for (label, dark, large) in variants {
             let render = Renderer(label: label, dark: dark, large: large)
             model.stageInterfaceReview(history: [], meetings: [], events: [], shortcuts: [])
+            if mode == "workspace" {
+                // Stock configuration: Compose on, meeting features off. Use
+                // meaningful, synthetic examples as well as the long stress cases.
+                guard !model.featureFlags.granolaEnabled, model.featureFlags.scribeEnabled else {
+                    throw Failure.navigation
+                }
+                await model.stageVoiceGuideReview(permissionGranted: false)
+                try await render.capture("home-permissions", 980, 640, MainWindowView.review(.home, model: model))
+                try await render.capture("guide-permissions", 680, 246, CadenceVoiceGuide(appModel: model, openSettings: { _ in }))
+                await model.stageVoiceGuideReview(permissionGranted: true, needsModel: true)
+                try await render.capture("home-model", 980, 640, MainWindowView.review(.home, model: model))
+                try await render.capture("guide-model", 680, 246, CadenceVoiceGuide(appModel: model, openSettings: { _ in }))
+                await model.stageVoiceGuideReview(permissionGranted: true)
+                let examples = [
+                    "Can we move the design review to Thursday morning? I’ll send the updated sketches today.",
+                    "Thanks for the notes, Sam. I’ve added your examples to the introduction and shortened the closing section.",
+                    "Pick up coffee and oat milk on the way home.",
+                    "The next chapter opens with the first train arriving at the coast."
+                ]
+                let history = examples.enumerated().map { index, text in
+                    TranscriptHistoryItem(id: UUID(), text: text, createdAt: Date().addingTimeInterval(-Double(index * 780)),
+                                          composeOriginalText: index == 1 ? "Thank Sam for the notes and summarize my edits." : nil)
+                }
+                model.stageInterfaceReview(history: history, meetings: [], events: [], shortcuts: [])
+                try await render.capture("home-ready", 980, 640, MainWindowView.review(.home, model: model))
+                try await render.capture("guide-ready", 680, 246, CadenceVoiceGuide(appModel: model, openSettings: { _ in }))
+                try await render.capture("home-ready", 1228, 768, MainWindowView.review(.home, model: model))
+                try await render.capture("history-ready", 980, 640, MainWindowView.review(.history, model: model))
+                model.selectSettingsCategory(.general)
+                try await render.capture("workspace-general", 980, 640, MainWindowView.review(.settings, model: model))
+                model.selectSettingsCategory(.scribe)
+                try await render.capture("workspace-compose", 1228, 768, MainWindowView.review(.settings, model: model))
+                model.replayOnboarding()
+                try await render.capture("workspace-welcome", 820, 560, OnboardingView(appModel: model))
+                model.skipOnboarding()
+                continue
+            }
             if mode == "disabled" {
                 try await render.capture("home-disabled", 980, 640, MainWindowView.review(.home, model: model))
                 try await render.capture("disabled-menu", 340, 490, VStack(alignment: .leading, spacing: 8) {
@@ -167,7 +204,7 @@ private enum InterfaceReview {
                 model.stageInterfaceReview(history: history, meetings: meetings, events: events, shortcuts: shortcuts)
                 try await render.capture("calendar", 1228, 768, MainWindowView.review(.home, model: model))
             }
-            for width in sample ? [520] : [520, 720] {
+            for width in sample ? [520] : [384, 520, 560, 720] {
                 let categories: [SettingsCategoryID] = sample ? [.general, .dictation] :
                     SettingsCategoryID.visibleCategories(scribeEnabled: model.featureFlags.scribeEnabled,
                                                          granolaEnabled: model.featureFlags.granolaEnabled)
@@ -177,7 +214,9 @@ private enum InterfaceReview {
                     if category == .advanced { model.setAdvancedSettingsExpanded(true) }
                     try await render.capture("settings-" + category.rawValue, width, 560, SettingsView(appModel: model))
                 }
-                if mode != "settings" { try await render.panelStates(width: width, sample: sample) }
+                if mode != "settings" && [520, 720].contains(width) {
+                    try await render.panelStates(width: width, sample: sample)
+                }
             }
         }
     }
@@ -321,7 +360,12 @@ private enum InterfaceReview {
         // Never request the value of an editable field or follow another window.
         @MainActor func checkAccessibility(_ host: NSView, name: String, heading: String?) throws -> Int? {
             let calendar = name.hasPrefix("meeting-sidebar")
-            guard heading != nil || calendar || ["meeting-empty", "bar", "history", "history-detail"].contains(name) else { return nil }
+            // In a never-ordered panel, AppKit can return a scroll area with
+            // zero AX children. Check the workspace shell and mount the exact
+            // same guide separately to inspect its controls, never private text.
+            let home = ["home-ready", "home-model", "home-permissions"].contains(name)
+            let guide = ["guide-ready", "guide-model", "guide-permissions"].contains(name)
+            guard heading != nil || calendar || home || guide || ["meeting-empty", "bar", "history", "history-detail"].contains(name) else { return nil }
             var seen = Set<ObjectIdentifier>()
             var elements = [AnyObject]()
             func visit(_ node: AnyObject) throws {
@@ -360,9 +404,26 @@ private enum InterfaceReview {
                     try require(named("scribe-notch-memory-discard", "Discard") && named("scribe-notch-memory-save"))
                 } else if name.hasSuffix("-partial") {
                     try require(named("scribe-copy-unsent", "Copy unsent"))
+                    try require(!elements.contains { $0.accessibilityIdentifier?() == "scribe-notch-insert" })
+                } else if name.hasSuffix("-copy-only") {
+                    try require(named("scribe-notch-copy", "Copy"))
+                    try require(!elements.contains { $0.accessibilityIdentifier?() == "scribe-notch-insert" })
+                } else if ["notch", "notch-floating"].contains(name) {
+                    try require(named("scribe-notch-insert", "Insert"))
+                    try require(named("scribe-notch-copy", "Copy"))
                 } else if name.hasSuffix("-retry") {
                     try require(named("scribe-notch-retry", "Try again"))
                 }
+            } else if home {
+                try require(named("sidebar-home", "Today") && named("sidebar-settings", "Settings"))
+                try require(named("sidebar-speech-to-text", "Dictation history"))
+                try require(!named("sidebar-all-notes") && !named("toolbar-new-note"))
+                try require(elements.contains { $0.accessibilityRole?() == .scrollArea })
+            } else if guide {
+                try require(named("home-shortcuts-dictation", "Edit Dictation settings"))
+                try require(named("home-shortcuts-scribe", "Edit Compose settings"))
+                try require(named("home-setup-general", "Review permissions") == (name == "guide-permissions"))
+                try require(named("home-setup-dictation", "Speech model settings") == (name == "guide-model"))
             } else if calendar {
                 try require(named("meeting-notes-calendar-card"))
                 try require(named(name.hasSuffix("-empty") ? "calendar-sign-in-button" : "calendar-refresh-button"))
@@ -417,7 +478,20 @@ private enum InterfaceReview {
             }
             // History deliberately keeps the hidden list mounted behind
             // an open record. Only scroll the frontmost detail in that state.
-            let candidates = scrolls(host).filter { extent($0) > 0 }
+            let scrollViews = scrolls(host)
+            if name.hasPrefix("settings-") {
+                // A selector wider than the card can push every other control
+                // beyond the right edge, even when vertical scrolling works.
+                for scroll in scrollViews {
+                    let rect = scroll.convert(scroll.bounds, to: host)
+                    guard rect.minX >= -1, rect.maxX <= bounds.width + 1,
+                          (scroll.documentView?.bounds.width ?? 0) <= scroll.contentSize.width + 1 else {
+                        print("Settings overflow", label, name, width, rect, scroll.contentSize.width)
+                        throw Failure.missingScroll
+                    }
+                }
+            }
+            let candidates = scrollViews.filter { extent($0) > 0 }
             let scroll: NSScrollView?
             if name == "history-detail" {
                 scroll = candidates.last

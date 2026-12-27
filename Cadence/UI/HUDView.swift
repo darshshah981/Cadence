@@ -108,41 +108,22 @@ enum HUDRestingMicrophoneLayout {
     }
 }
 
-/// Keep the repeating animation inside the visible Compose border. Idle,
-/// expanded and ordinary dictation presentations never create its clock.
+/// The live waveform already communicates motion. A fixed outline keeps
+/// Compose distinct, even at rest, without an independent animation clock.
 private struct HUDComposeOutline: View {
     let shape: HUDAdaptiveShape
     let isSupplemental: Bool
-    @Environment(\.colorSchemeContrast) private var colorSchemeContrast
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var rotation = 0.0
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cadenceAccessibility) private var accessibility
 
     var body: some View {
+        let strong = contrast == .increased || accessibility.increasedContrast
         shape
-            .stroke(
-                AngularGradient(
-                    colors: [
-                        Color(red: 0.35, green: 0.84, blue: 1),
-                        Color(red: 0.66, green: 0.47, blue: 1),
-                        Color(red: 1, green: 0.45, blue: 0.74),
-                        Color(red: 1, green: 0.68, blue: 0.40),
-                        Color(red: 0.35, green: 0.84, blue: 1)
-                    ],
-                    center: .center,
-                    startAngle: .degrees(rotation),
-                    endAngle: .degrees(rotation + 360)
-                ),
-                lineWidth: colorSchemeContrast == .increased ? 2.25 : 1.7
-            )
+            .stroke(strong ? FlowTheme.brand : FlowTheme.coral.opacity(isSupplemental ? 0.58 : 0.85),
+                    lineWidth: strong ? 2 : 1.3)
             .padding(1)
             .accessibilityHidden(true)
-            .onChange(of: !isSupplemental && !reduceMotion, initial: true) { _, animate in
-                withAnimation(nil) { rotation = 0 }
-                guard animate else { return }
-                withAnimation(.linear(duration: 2.4).repeatForever(autoreverses: false)) {
-                    rotation = 360
-                }
-            }
+            .allowsHitTesting(false)
     }
 }
 

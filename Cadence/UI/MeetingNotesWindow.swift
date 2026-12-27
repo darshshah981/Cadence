@@ -77,7 +77,7 @@ struct MeetingNotesView: View {
                     Button {
                         appModel.createMeetingNote(openWindow: false)
                     } label: {
-                        Label("New Meeting Note", systemImage: "square.and.pencil")
+                        Label("New meeting note", systemImage: "square.and.pencil")
                     }
                     .accessibilityLabel("New meeting note")
                     .accessibilityIdentifier("meeting-notes-toolbar-new-note")
@@ -120,7 +120,7 @@ struct MeetingNotesView: View {
             .searchable(text: $searchText, placement: .sidebar)
             .accessibilityIdentifier("meeting-notes-list")
 
-            CadenceActionButton(title: "New Meeting Note", role: .primary, accessibilityIdentifier: "meeting-notes-new-note-button") {
+            CadenceActionButton(title: "New meeting note", role: .primary, accessibilityIdentifier: "meeting-notes-new-note-button") {
                 appModel.createMeetingNote(openWindow: false)
             }
             .controlSize(.large)
@@ -258,9 +258,9 @@ enum MeetingNotesPresentation: Equatable {
 }
 
 private enum MeetingLayout {
-    static let editorMaxWidth: CGFloat = 720
+    static let editorMaxWidth: CGFloat = 750
     static let editorTopPadding: CGFloat = 24
-    static let editorHorizontalPadding: CGFloat = 52
+    static let editorHorizontalPadding: CGFloat = 38
     static let editorBottomPadding: CGFloat = 56
     static let askDockBottomPadding: CGFloat = 118
 }
@@ -270,9 +270,11 @@ private struct EmptyMeetingSelectionView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(systemName: "doc.text.magnifyingglass")
-                .font(.system(size: 28, weight: .regular))
-                .foregroundStyle(FlowTheme.textTertiary)
+            Image(systemName: "note.text")
+                .font(.system(size: 25, weight: .medium))
+                .foregroundStyle(FlowTheme.brand)
+                .frame(width: 60, height: 60)
+                .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 19, style: .continuous))
                 .accessibilityHidden(true)
 
             VStack(spacing: 6) {
@@ -280,12 +282,12 @@ private struct EmptyMeetingSelectionView: View {
                     .font(.system(size: 20, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
 
-                Text("Create a note or choose one from Recent.")
+                Text("Choose a note or start a new one. Recording starts only when you ask.")
                     .font(.system(size: 13))
                     .foregroundStyle(FlowTheme.textSecondary)
             }
 
-            CadenceActionButton(title: "New Meeting Note", role: .primary, accessibilityIdentifier: "empty-meeting-new-note-button") {
+            CadenceActionButton(title: "New meeting note", role: .primary, accessibilityIdentifier: "empty-meeting-new-note-button") {
                 onCreate()
             }
             .controlSize(.large)
@@ -539,7 +541,7 @@ private struct GoogleCalendarConnectionCard: View {
             }
         }
         .padding(10)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .cadenceSurface()
         .accessibilityElement(children: .contain)
         .accessibilityLabel(stateTitle)
         .accessibilityValue(stateDetail)
@@ -551,7 +553,7 @@ private struct GoogleCalendarConnectionCard: View {
             return "Google Calendar connected"
         }
         if state.isConfigured {
-            return "Google Calendar ready"
+            return "Connect Google Calendar"
         }
         return "Google Sign-In unavailable"
     }
@@ -1056,9 +1058,10 @@ private struct MeetingNoteEditor: View {
             HStack(alignment: .top, spacing: 12) {
                 TextField("Meeting title", text: $title)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 26, weight: .regular, design: .serif))
+                    .font(.system(size: 25, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
                     .lineLimit(2)
+                    .help(title)
                     .accessibilityLabel("Meeting title")
                     .accessibilityIdentifier("meeting-note-title-field")
 
@@ -1203,7 +1206,6 @@ private struct MeetingNoteEditor: View {
             MeetingInlineButton(
                 title: visibleSummary == nil ? "Generate summary" : "Regenerate summary",
                 systemImage: "sparkles",
-                isPrimary: visibleSummary == nil,
                 isDisabled: !hasSummarySourceContent,
                 accessibilityIdentifier: "meeting-summary-generate-button"
             ) {
@@ -1256,7 +1258,7 @@ private struct MeetingNoteEditor: View {
 
     private var notesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            MeetingSectionTitle(title: "Notes", detail: "Write while Cadence captures the call in the background.")
+            MeetingSectionTitle(title: "Notes", detail: "Add context, decisions, and next steps. You can write without recording.")
 
             ZStack(alignment: .topLeading) {
                 TextEditor(text: $userNotes)
@@ -1271,20 +1273,17 @@ private struct MeetingNoteEditor: View {
                     .accessibilityIdentifier("meeting-notes-editor")
 
                 if userNotes.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-                    Text("Notes")
+                    Text("Start typing here…")
                         .font(.system(size: 14))
                         .foregroundStyle(FlowTheme.placeholder)
                         .padding(.horizontal, 15)
                         .padding(.vertical, 16)
                         .allowsHitTesting(false)
+                        .accessibilityHidden(true)
                 }
             }
             .frame(minHeight: 190)
-            .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(FlowTheme.border, lineWidth: 1)
-            )
+            .cadenceSurface()
         }
     }
 
@@ -1320,11 +1319,7 @@ private struct MeetingNoteEditor: View {
         }
         .font(.system(size: 12.5))
         .padding(12)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
         .accessibilityIdentifier("transcript-source-disclosure")
     }
 
@@ -1524,11 +1519,7 @@ private struct MeetingNoteEditor: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
-            .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(FlowTheme.border, lineWidth: 1)
-            )
+            .cadenceSurface()
 
             if collapsedTranscriptCount > 0 {
                 Text("\(collapsedTranscriptCount) repeated live fragments collapsed")
@@ -1736,11 +1727,7 @@ private struct MeetingNoteEditor: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)
-            .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .stroke(FlowTheme.border, lineWidth: 1)
-            )
+            .cadenceSurface()
         }
     }
 
@@ -1811,11 +1798,7 @@ private struct MeetingNoteEditor: View {
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
         .frame(maxWidth: 720)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
         .shadow(color: FlowTheme.textPrimary.opacity(0.08), radius: 18, x: 0, y: 10)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("meeting-ask-dock")
@@ -2184,6 +2167,9 @@ private struct MeetingModePill: View {
     let mode: MeetingWorkspaceMode
     let isSelected: Bool
     let action: () -> Void
+    @Environment(\.colorSchemeContrast) private var contrast
+    @Environment(\.cadenceAccessibility) private var accessibility
+    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
@@ -2193,16 +2179,21 @@ private struct MeetingModePill: View {
                 Text(mode.rawValue)
                     .font(.system(size: 12.5, weight: isSelected ? .semibold : .medium))
             }
-            .foregroundStyle(isSelected ? FlowTheme.textPrimary : FlowTheme.textSecondary)
+            .foregroundStyle(isSelected ? FlowTheme.brand : FlowTheme.textSecondary)
             .padding(.horizontal, 10)
-            .frame(height: 30)
-            .background(isSelected ? FlowTheme.elevated : Color.clear, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(isSelected ? FlowTheme.border.opacity(0.85) : Color.clear, lineWidth: 1)
-            )
+            .frame(minHeight: 32)
+            .background(isSelected ? FlowTheme.brandWash : hovered ? FlowTheme.subtle : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .overlay {
+                if isSelected && (contrast == .increased || accessibility.increasedContrast || accessibility.differentiateWithoutColor) {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(FlowTheme.brand, lineWidth: 1.5)
+                }
+            }
+            .contentShape(Rectangle())
         }
         .buttonStyle(.cadencePlain)
+        .onHover { hovered = $0 }
+        .accessibilityAddTraits(isSelected ? .isSelected : [])
         .accessibilityLabel(mode.rawValue)
         .accessibilityValue(isSelected ? "Selected" : "Not selected")
         .accessibilityIdentifier("meeting-tab-\(mode.rawValue.lowercased())")
@@ -2228,34 +2219,13 @@ private struct MeetingInlineButton: View {
                     .font(.system(size: 12.5, weight: .semibold))
                     .lineLimit(1)
             }
-            .foregroundStyle(foreground)
-            .padding(.horizontal, 10)
-            .frame(height: 28)
-            .background(background, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 6, style: .continuous)
-                    .stroke(isPrimary || isDisabled ? Color.clear : FlowTheme.border.opacity(0.85), lineWidth: 1)
-            )
         }
-        .buttonStyle(.cadencePlain)
+        .buttonStyle(CadenceActionButtonStyle(role: isPrimary ? .primary : .secondary))
         .disabled(isDisabled)
         .accessibilityLabel(title)
         .accessibilityIdentifier(accessibilityIdentifier ?? "meeting-inline-button-\(meetingAccessibilityIdentifierSuffix(title))")
     }
 
-    private var foreground: Color {
-        if isDisabled {
-            return FlowTheme.textTertiary
-        }
-        return isPrimary ? FlowTheme.background : FlowTheme.textPrimary
-    }
-
-    private var background: Color {
-        if isDisabled {
-            return FlowTheme.subtle
-        }
-        return isPrimary ? FlowTheme.textPrimary : FlowTheme.elevated
-    }
 }
 
 private struct MeetingMetaChip: View {
@@ -2267,9 +2237,8 @@ private struct MeetingMetaChip: View {
         Label(text, systemImage: systemImage)
             .font(.system(size: 11.5, weight: .medium))
             .foregroundStyle(tint)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(FlowTheme.subtle, in: Capsule())
+            .monospacedDigit()
+            .padding(.vertical, 3)
     }
 }
 
@@ -2347,11 +2316,7 @@ private struct EmptyWorkspaceState: View {
         }
         .frame(maxWidth: .infinity, minHeight: minHeight)
         .padding(18)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 }
 
@@ -2472,11 +2437,7 @@ private struct MeetingAskAnswerView: View {
             }
         }
         .padding(16)
-        .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 8, style: .continuous)
-                .stroke(FlowTheme.border, lineWidth: 1)
-        )
+        .cadenceSurface()
     }
 }
 

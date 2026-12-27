@@ -63,12 +63,15 @@ def checked_frames(directory):
     return data
 
 
-def check_accessibility(data):
+def check_accessibility(data, *, workspace=False):
     overlays = {prefix + state + "-356" for prefix in ("notch", "notch-floating") for state in
                 ("", "-versions", "-size", "-edit", "-copy-only", "-partial", "-save", "-replace",
                  "-forget", "-forget-all", "-paused", "-retry")}
     views = overlays | {"bar-209", "meeting-empty-759", "meeting-sidebar-empty-220", "meeting-sidebar-260",
                         "meeting-sidebar-recovery-220", "meeting-sidebar-message-220", "history-980", "history-detail-980"}
+    if workspace:
+        views = {"home-ready-980", "home-ready-1228", "home-model-980", "home-permissions-980",
+                 "guide-ready-680", "guide-model-680", "guide-permissions-680"}
     expected = {f"{appearance}-{view}-top.png" for appearance in ("light", "dark", "large") for view in views}
     checked = set()
     for row in data:
@@ -155,7 +158,7 @@ def run(derived, output):
                         "-I", product, "-F", product / "PackageFrameworks", "-Xcc", "-fmodule-map-file=" + str(module),
                         "-Xlinker", "-rpath", "-Xlinker", app, "-Xlinker", "-rpath", "-Xlinker",
                         product / "PackageFrameworks", SOURCE, library, "-o", tool], check=True)
-        for phase in ("full", "disabled"):
+        for phase in ("workspace", "full", "disabled"):
             with TemporaryDirectory(prefix="cadence-interface-", dir="/private/tmp") as folder:
                 root = Path(folder)
                 for d in ["tmp", "home", "frames"]:
@@ -175,7 +178,8 @@ def run(derived, output):
                 require(checked_frames(output / phase) == data[phase], "Copy changed")
     require(before == {p.name: digest(p) for p in sources}, "Inputs changed")
     gallery(data, output)
-    result = {"inputs": before, "accessibilityChecks": check_accessibility(data["full"]), "groups": {key: {
+    accessibility_checks = check_accessibility(data["full"]) + check_accessibility(data["workspace"], workspace=True)
+    result = {"inputs": before, "accessibilityChecks": accessibility_checks, "groups": {key: {
         "count": len(rows), "manifest": digest(output / key / "manifest.json"),
         "bottoms": sum(r["name"].endswith("-bottom.png") for r in rows),
         "views": sum(r["name"].endswith("-top.png") for r in rows)}

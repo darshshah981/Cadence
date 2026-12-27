@@ -13,26 +13,14 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 7) {
-                ForEach(Array(appModel.availableOnboardingSteps.enumerated()), id: \.element.id) { index, step in
-                    Capsule()
-                        .fill(index <= appModel.currentOnboardingVisibleIndex ? FlowTheme.accent : FlowTheme.border)
-                        .frame(height: 4)
-                        .accessibilityLabel(stepTitle(step))
-                        .accessibilityValue(index < appModel.currentOnboardingVisibleIndex ? "Complete" : index == appModel.currentOnboardingVisibleIndex ? "Current" : "Upcoming")
-                }
-            }
-            .padding(.horizontal, 28)
-            .padding(.top, 22)
-
             HStack(spacing: 0) {
                 onboardingRail
-                    .frame(width: 220)
+                    .frame(width: 218)
                 Divider()
                 stepContent
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
                     .id(appModel.currentOnboardingStep)
-                    .transition(reduceMotion ? .identity : .opacity.combined(with: .move(edge: .trailing)))
+                    .transition(reduceMotion ? .identity : .opacity)
             }
 
             Divider()
@@ -42,6 +30,7 @@ struct OnboardingView: View {
         .background(FlowTheme.background)
         .preferredColorScheme(appModel.appearancePreference.colorScheme)
         .interactiveDismissDisabled()
+        .modifier(CadenceProviderSetupSheet(appModel: appModel, inOnboarding: true))
         .animation(FlowMotion.enabled(FlowMotion.section, reduceMotion: reduceMotion), value: appModel.currentOnboardingVisibleIndex)
         .onChange(of: appModel.currentOnboardingStep) { _, step in
             if step != .microphone { microphoneMonitor.stop() }
@@ -52,66 +41,101 @@ struct OnboardingView: View {
     }
 
     private var onboardingRail: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            HStack(spacing: 9) {
-                cadenceAppIcon(size: 28)
-                Text("Cadence")
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textPrimary)
-            }
-
-            VStack(alignment: .leading, spacing: 10) {
-                Text("VOICE, WITH CONTROL")
-                    .font(.system(size: 10, weight: .semibold))
-                    .tracking(1.1)
-                    .foregroundStyle(FlowTheme.textTertiary)
-                Text("Dictate quickly. Draft deliberately. Keep the final say.")
-                    .font(.system(size: 20, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
-            Spacer()
-            Label("Audio and transcripts stay on this Mac.", systemImage: "lock.fill")
-                .font(.system(size: 11))
+        let current = appModel.currentOnboardingVisibleIndex
+        let steps = appModel.availableOnboardingSteps
+        return VStack(alignment: .leading, spacing: 0) {
+            CadenceWordmark().padding(.bottom, 28)
+            Text("Step \(current + 1) of \(steps.count)")
+                .font(.system(size: 12, weight: .medium).monospacedDigit())
                 .foregroundStyle(FlowTheme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
+                .padding(.bottom, 12)
+            ForEach(Array(steps.enumerated()), id: \.element.id) { index, step in
+                let active = index == current
+                HStack(spacing: 11) {
+                    ZStack {
+                        VStack(spacing: 0) {
+                            Rectangle().fill(index == 0 ? Color.clear : FlowTheme.borderStrong)
+                            Rectangle().fill(index + 1 == steps.count ? Color.clear : FlowTheme.borderStrong)
+                        }
+                        .frame(width: 1)
+                        Circle()
+                            .fill(active ? FlowTheme.brand : FlowTheme.subtle)
+                            .frame(width: 19, height: 19)
+                            .overlay {
+                                if active {
+                                    Circle().fill(FlowTheme.background).frame(width: 7, height: 7)
+                                } else {
+                                    Circle().strokeBorder(index < current ? FlowTheme.brand : FlowTheme.borderStrong,
+                                                          lineWidth: 1.5)
+                                        .frame(width: 10, height: 10)
+                                }
+                            }
+                    }
+                    .frame(width: 19)
+                    Text(stepName(step))
+                        .font(.system(size: 13, weight: active ? .semibold : .regular))
+                        .foregroundStyle(active ? FlowTheme.brand : FlowTheme.textSecondary)
+                }
+                .frame(height: 37)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel(stepName(step))
+                .accessibilityValue(active ? "Current" : index < current ? "Visited" : "Upcoming")
+                .accessibilityAddTraits(active ? .isSelected : [])
+            }
+            Spacer(minLength: 0)
         }
-        .padding(26)
-        .background(FlowTheme.subtle.opacity(0.55))
+        .padding(.horizontal, 25)
+        .padding(.vertical, 32)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(FlowTheme.subtle)
     }
 
-    @ViewBuilder
+    private func stepName(_ step: OnboardingStep) -> String {
+        switch step {
+        case .welcome: "Welcome"
+        case .privacy: "Privacy"
+        case .permissions: "Mac permissions"
+        case .microphone: "Microphone"
+        case .dictation: "Dictation"
+        case .scribe: "Compose"
+        case .personalization: "Personalization"
+        case .ready: "Review"
+        }
+    }
+
     private var stepContent: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                if appModel.currentOnboardingStep == .welcome {
-                    cadenceAppIcon(size: 52)
-                } else {
-                    CadenceFeatureIconView(
-                        icon: stepIcon(appModel.currentOnboardingStep),
-                        size: 32
-                    )
-                        .foregroundStyle(FlowTheme.accent)
-                        .frame(width: 52, height: 52)
-                        .background(
-                            FlowTheme.accent.opacity(0.12),
-                            in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                        )
+        let step = appModel.currentOnboardingStep
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 21) {
+                if step == .welcome {
+                    CadenceRibbon()
+                        .stroke(FlowTheme.coral, lineWidth: 1.1)
+                        .frame(height: 81)
+                        .mask(LinearGradient(colors: [.clear, .black, .black, .clear],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .accessibilityHidden(true)
                 }
-
-                Text(stepTitle(appModel.currentOnboardingStep))
-                    .font(.system(size: 28, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                Text(stepDetail(appModel.currentOnboardingStep))
-                    .font(.system(size: 14))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 12) {
+                        if step != .welcome {
+                            CadenceFeatureIconView(icon: stepIcon(step), size: 24)
+                                .foregroundStyle(FlowTheme.brand)
+                                .frame(width: 39, height: 39)
+                                .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 12))
+                        }
+                        CadencePageTitle(title: stepTitle(step))
+                    }
+                    Text(stepDetail(step))
+                        .font(.system(size: 14))
+                        .lineSpacing(2)
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 stepSpecificContent
-                Spacer(minLength: 0)
             }
-            .padding(38)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 36)
+            .padding(.vertical, 30)
         }
     }
 
@@ -125,10 +149,12 @@ struct OnboardingView: View {
         case .permissions:
             VStack(alignment: .leading, spacing: 12) {
                 PermissionSetupCard(appModel: appModel)
-                Text("You choose when to open each macOS permission screen. We confirm each grant before offering the next step.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(FlowTheme.textTertiary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if !appModel.permissions.allRequiredGranted {
+                    Text("Cadence checks access after you allow each permission. You can finish later in Settings.")
+                        .font(.system(size: 12))
+                        .foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if appModel.featureFlags.granolaEnabled {
                     Text("Screen Recording is requested later only if you capture system audio in a meeting.")
                         .font(.system(size: 11))
@@ -140,12 +166,13 @@ struct OnboardingView: View {
                 HStack(spacing: 4) {
                     ForEach(0..<12, id: \.self) { index in
                         Capsule()
-                            .fill(Double(index) / 12 < microphoneMonitor.level ? FlowTheme.accent : FlowTheme.border)
+                            .fill(Double(index) / 12 < microphoneMonitor.level ? FlowTheme.brand : FlowTheme.borderStrong)
                             .frame(width: 10, height: CGFloat(10 + index * 2))
                     }
                 }
                 .frame(height: 36, alignment: .bottom)
-                Text(microphoneMonitor.isListening ? "Listening only—nothing is saved or transcribed." : "Run a private level check before your first dictation.")
+                .accessibilityHidden(true)
+                Text(microphoneMonitor.isListening ? "Checking input levels…" : "Microphone check is off.")
                     .font(.system(size: 12))
                     .foregroundStyle(FlowTheme.textSecondary)
                 CadenceActionButton(
@@ -161,26 +188,48 @@ struct OnboardingView: View {
             }
         case .dictation:
             SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
+                .cadenceSurface()
             ForEach(Array(dictationShortcuts.enumerated()), id: \.offset) { _, shortcut in
                 shortcutCard(shortcut)
             }
         case .scribe:
             VStack(alignment: .leading, spacing: 12) {
                 shortcutCard(.compose(appModel.scribeBinding))
-                Text(appModel.scribeProviderStatus)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(FlowTheme.textTertiary)
-                if !appModel.scribeReadiness.canGenerate {
-                    CadenceActionButton(title: "Set up Compose provider", role: .primary) {
-                        appModel.presentScribeProviderSetup()
+                HStack(alignment: .center, spacing: 12) {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("Writing provider")
+                            .font(.system(size: 13, weight: .semibold))
+                        Text(appModel.scribeProviderReadiness == .setupRequired
+                             ? "Choose where to create drafts. You can keep using Dictation without a provider."
+                             : appModel.scribeProviderStatus)
+                            .font(.system(size: 12))
+                            .foregroundStyle(FlowTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 4)
+                    switch appModel.scribeProviderReadiness {
+                    case .ready:
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(FlowTheme.success)
+                            .accessibilityLabel("Provider connected")
+                    case .validating:
+                        ProgressView().controlSize(.small).accessibilityLabel("Checking provider")
+                    default:
+                        CadenceActionButton(title: "Set up", role: .secondary) {
+                            appModel.presentScribeProviderSetup()
+                        }
+                        .accessibilityLabel("Set up Compose provider")
+                        .accessibilityIdentifier("onboarding-provider-setup")
                     }
                 }
+                .padding(14)
+                .cadenceSurface()
             }
         case .personalization:
             featureRows(personalizationFeatures)
         case .ready:
             SpeechModelSetupRow(appModel: appModel, model: appModel.transcriptionConfiguration.model.recognitionModel)
-                .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .cadenceSurface()
             featureRows(readyFeatures)
         }
     }
@@ -190,21 +239,21 @@ struct OnboardingView: View {
             (
                 CadenceFeatureIcon.system(CadenceIconography.dictation),
                 "Dictation",
-                "Speak into any text field and insert the transcript."
+                "Speak where you would normally type. Cadence transcribes on this Mac."
             )
         ]
         if appModel.featureFlags.scribeEnabled {
             features.append((
                 .compose,
                 "Compose",
-                "Dictate a request, then review the polished result before insertion."
+                "Describe a message, review the draft, then decide whether to insert it."
             ))
         }
         if appModel.featureFlags.granolaEnabled {
             features.append((
                 .system("person.2.wave.2"),
                 "Meeting capture",
-                "Keep durable audio and recoverable transcripts for calls."
+                "Record a meeting with permission and revisit the transcript with your notes."
             ))
         }
         return features
@@ -223,7 +272,7 @@ struct OnboardingView: View {
                 (
                     .system("network"),
                     "Optional cloud drafting",
-                    "Compose sends current-session text only after you choose and validate a provider."
+                    "If you choose a cloud provider, Compose sends it text to draft your response. Review what it receives during setup."
                 ),
                 (
                     .system("checkmark.circle"),
@@ -235,7 +284,7 @@ struct OnboardingView: View {
             features.append((
                 .system("eye.slash"),
                 "Private by default",
-                "Dictation and meeting files stay on this Mac unless you choose to export or copy them."
+                "You decide whether to save dictation history on this Mac."
             ))
         }
         return features
@@ -312,24 +361,34 @@ struct OnboardingView: View {
                 appModel.advanceOnboarding()
             }
         }
+        .controlSize(.large)
         .padding(.horizontal, 24)
-        .padding(.vertical, 16)
+        .padding(.vertical, 14)
     }
 
     private func featureRows(_ rows: [(CadenceFeatureIcon, String, String)]) -> some View {
-        VStack(alignment: .leading, spacing: 10) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
-                HStack(alignment: .top, spacing: 12) {
-                    CadenceFeatureIconView(icon: row.0, size: 20)
-                        .foregroundStyle(FlowTheme.accent)
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(row.1).font(.system(size: 13, weight: .medium)).foregroundStyle(FlowTheme.textPrimary)
-                        Text(row.2).font(.system(size: 11)).foregroundStyle(FlowTheme.textSecondary)
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
+                if index > 0 { Divider().padding(.leading, 49) }
+                HStack(alignment: .top, spacing: 13) {
+                    CadenceFeatureIconView(icon: row.0, size: 21)
+                        .foregroundStyle(FlowTheme.brand)
+                        .frame(width: 36, height: 36)
+                        .background(FlowTheme.brandWash, in: RoundedRectangle(cornerRadius: 11, style: .continuous))
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(row.1)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundStyle(FlowTheme.textPrimary)
+                        Text(row.2)
+                            .font(.system(size: 12.5))
+                            .lineSpacing(2)
+                            .foregroundStyle(FlowTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                 }
-                .padding(12)
+                .padding(.vertical, 13)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .accessibilityElement(children: .combine)
             }
         }
     }
@@ -339,27 +398,13 @@ struct OnboardingView: View {
             HStack {
                 Text(shortcut.title).font(.system(size: 14, weight: .semibold))
                 Spacer()
-                Text(shortcut.keys)
-                    .accessibilityLabel(shortcut.spokenKeys)
-                    .font(.system(size: 13, weight: .medium, design: .rounded))
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 6)
-                    .background(FlowTheme.elevated, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
+                CadenceKeycap(shortcut: shortcut)
             }
             Text(shortcut.directions).font(.system(size: 12)).foregroundStyle(FlowTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(14)
-        .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-    }
-
-    private func cadenceAppIcon(size: CGFloat) -> some View {
-        Image(nsImage: NSApplication.shared.applicationIconImage)
-            .resizable()
-            .interpolation(.high)
-            .scaledToFit()
-            .frame(width: size, height: size)
-            .accessibilityHidden(true)
+        .cadenceSurface()
     }
 
     private func stepTitle(_ step: OnboardingStep) -> String {
@@ -378,24 +423,23 @@ struct OnboardingView: View {
     private func stepDetail(_ step: OnboardingStep) -> String {
         switch step {
         case .welcome:
-            if appModel.featureFlags.scribeEnabled, appModel.featureFlags.granolaEnabled {
-                return "Three focused workflows share one calm, native Mac experience."
-            }
-            if appModel.featureFlags.scribeEnabled {
-                return "Dictation and Compose share one calm, native Mac experience."
-            }
-            if appModel.featureFlags.granolaEnabled {
-                return "Dictation and meeting capture share one calm, native Mac experience."
-            }
-            return "Fast, private Dictation in one calm, native Mac experience."
-        case .privacy: return "Cadence minimizes what it reads, saves, and sends. You stay in control at every handoff."
-        case .permissions: return "Dictation needs microphone, Accessibility, and Input Monitoring. Each permission has one clear purpose."
-        case .microphone: return "See that Cadence can hear you without recording a transcript or saving audio."
-        case .dictation: return "Use push-to-talk for fast text insertion without opening a window."
-        case .scribe: return "Turn spoken intent into a reviewable draft, separate from fast Dictation."
-        case .personalization: return "Keep reusable language and writing preferences locally on this Mac."
+            return "Write with your voice. We’ll help you set up your microphone, shortcuts, and local speech model."
+        case .privacy:
+            return appModel.featureFlags.scribeEnabled
+                ? "See what stays on this Mac and when text can leave it."
+                : "Review how Cadence handles audio and dictation history."
+        case .permissions:
+            return "Allow microphone access to hear you, Accessibility to insert text, and Input Monitoring to recognize shortcuts."
+        case .microphone:
+            return "Speak at your normal volume and watch the meter. This check doesn’t save audio or create a transcript."
+        case .dictation:
+            return "Download a speech model, then try a shortcut in a text field."
+        case .scribe:
+            return "Say what you want to write. You can edit, copy, or insert the draft after you review it."
+        case .personalization:
+            return "Open Settings any time to add your own words and phrases."
         case .ready:
-            return "You can finish setup later in Settings. Recording needs a local speech model and microphone access."
+            return "Check your permissions, speech model, and shortcuts. You can finish any remaining steps in Settings."
         }
     }
 
