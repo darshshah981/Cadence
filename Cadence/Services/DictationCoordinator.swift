@@ -73,6 +73,9 @@ final class DictationCoordinator {
     }
 
     let timingBuffer = DictationTimingBuffer()
+    let destinations = DictationDestinationChooser()
+    private var waitingDestination: (session: String, words: String)?
+    private var leftStartingApp = false
     var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
     var onHUDChange: ((HUDState) -> Void)?
@@ -336,6 +339,7 @@ final class DictationCoordinator {
     }
 
     private func handleHotkeyPress(_ action: HotkeyAction, receipt: ShortcutReceipt?) async {
+        keepPendingDictation()
         if let startingMode, action != .scribe {
             if startingMode == .tapToStartStop {
                 stopPendingStart()
@@ -401,6 +405,7 @@ final class DictationCoordinator {
     }
 
     private func handleHotkeyDoublePress(_ action: HotkeyAction) async {
+        keepPendingDictation()
         if action == .scribe {
             onScribeDoublePressed?()
             return
@@ -447,6 +452,7 @@ final class DictationCoordinator {
     private func beginDictationIfPossible(
         triggerMode: DictationTriggerMode, receipt: ShortcutReceipt? = nil
     ) async {
+        keepPendingDictation()
         if state != .idle {
             guard case .error = state else {
                 return
@@ -682,6 +688,90 @@ final class DictationCoordinator {
         }
     }
 
+    func observedForeground(_ identity: FocusedApplicationIdentity?) {
+        destinations.foregroundChanged(to: identity?.process)
+        guard state == .listening || state == .finalizing, let original = activeTargetCapture else { return }
+        if identity?.process != original.process { leftStartingApp = true }
+    }
+
+    private func needsDestination(_ original: ApplicationTargetCapture, finishedElsewhere: Bool) -> Bool {
+        if finishedElsewhere || !targetAuthority.isFrontmostAtStop(original.process) { return true }
+        // No extra Accessibility round trip for uninterrupted dictation.
+        guard leftStartingApp else { return false }
+        return pinnedFieldIsCurrent?() != true || selectionPin?.isUnchanged == false
+    }
+
+    /// A pending choice owns no microphone. Superseding it preserves this
+    /// recording exactly once using its original history/privacy permit.
+    func keepPendingDictation() {
+        finishPendingDestination(copy: false)
+    }
+
+    private func finishPendingDestination(copy: Bool) {
+        guard let waiting = waitingDestination, waiting.session == activeSessionID else { return }
+        waitingDestination = nil
+        destinations.cancel()
+        let copied = copy && pasteboardWriter.replaceContents(
+            with: waiting.words, ifUnchangedSince: pasteboardWriter.changeCount,
+            authorized: { [self] in activeSessionID == waiting.session && !Task.isCancelled }
+        ) == .copied
+        onTranscript?(waiting.words, waiting.session, nil, copied ? .clipboardOnly : .notInserted)
+        activeSessionID = nil
+        activeTriggerMode = nil
+        activeTargetApplication = nil
+        isClipboardOnlySession = false
+        sessionStartedAt = nil
+        state = .idle
+        if copied { publishTerminalHUD(.copied) }
+        else if copy { publishError(CadenceError.clipboardWriteFailed.localizedDescription) }
+        else { transitionToLogoIdle() }
+    }
+
+    private func chooseDestination(
+        _ original: ApplicationTargetCapture, sessionID: String, words: String
+    ) async -> Bool {
+        let pin = pinnedFieldIsCurrent.map {
+            DictationInsertionTarget(capture: original, fieldIsCurrent: $0, selection: selectionPin)
+        }
+        waitingDestination = (sessionID, words)
+        releaseVoiceSessionLease()
+        onHUDChange?(.idle)
+        hudController.update(with: .idle)
+        let result = await destinations.choose(
+            original: original, pin: pin, authority: targetAuthority, capability: targetCapability
+        )
+        guard waitingDestination?.session == sessionID, activeSessionID == sessionID else { return false }
+        switch result {
+        case .keep:
+            keepPendingDictation()
+        case .copy:
+            finishPendingDestination(copy: true)
+        case let .insert(target):
+            guard !Task.isCancelled, permissionsService.snapshot().allRequiredGranted,
+                  targetAuthority.matchesCurrent(target.capture.process), target.unchanged,
+                  let lease = try? sessionArbiter.acquire(for: .dictation) else {
+                keepPendingDictation()
+                return false
+            }
+            waitingDestination = nil
+            voiceSessionLease = lease
+            if target.capture.id != original.id {
+                onTargetClear?(original.id)
+                activeTargetCapture = target.capture
+                activeTargetApplication = .init(bundleIdentifier: target.capture.process.bundleIdentifier,
+                                                displayName: target.capture.displayName ?? "Application")
+                onTargetPin?(target.capture, target.capture.displayName)
+                discardVocabulary()
+                shortcutPreparation = personalizationStore.prepareShortcuts(for: target.capture.process.bundleIdentifier)
+            }
+            pinnedFieldIsCurrent = target.fieldIsCurrent
+            selectionPin = target.selection
+            publishHUD(visualState: .inserting, subtitle: "", level: 0, waveformLevels: [], showsSubtitle: false)
+            return true
+        }
+        return false
+    }
+
     private func finishDictationIfNeeded(receipt: ShortcutReceipt? = nil) async {
         if startingMode != nil {
             stopPendingStart()
@@ -689,10 +779,13 @@ final class DictationCoordinator {
         }
         guard state == .listening, let sessionID = activeSessionID else { return }
         let stopped = DispatchTime.now().uptimeNanoseconds
+        let finishedElsewhere = activeTargetCapture.map { !targetAuthority.isFrontmostAtStop($0.process) } ?? false
+        var askedForDestination = false
         let clock = SystemScribePerformanceClock()
         var timing = DictationStopTiming()
         timing.stopShortcut = receipt?.timing(at: stopped)
-        defer { timingBuffer.record(timing) }
+        // A human decision is not speech-engine or typing latency.
+        defer { if !askedForDestination { timingBuffer.record(timing) } }
         activationFeedbackGate.handle(.stopped)
 
         let finalizeStartedAt = Date()
@@ -790,8 +883,19 @@ final class DictationCoordinator {
                 pendingTranscript = (words, nil)
                 throw CadenceError.partialDictation
             }
-            let editProse = await preparedVocabulary(for: sessionID)
+            var editProse = await preparedVocabulary(for: sessionID)
             guard activeSessionID == sessionID else { return }
+            if let original = activeTargetCapture, destinations.onChange != nil,
+               needsDestination(original, finishedElsewhere: finishedElsewhere) {
+                let words = transcript.cleanedText.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !words.isEmpty else { throw WhisperEngineError.noTranscript }
+                askedForDestination = true
+                guard await chooseDestination(original, sessionID: sessionID, words: words),
+                      activeSessionID == sessionID else { return }
+                // The chosen app owns spelling rules, snippets and spacing.
+                editProse = await preparedVocabulary(for: sessionID)
+                guard activeSessionID == sessionID else { return }
+            }
             // Only the transcript can authorize Return. Saved macros and
             // vocabulary corrections can produce arbitrary text, never commands.
             let commandInterpretation = DictationCommandInterpreter.interpret(
@@ -852,6 +956,11 @@ final class DictationCoordinator {
                 guard assessment.reason != .accessibilityUnavailable else {
                     throw CadenceError.accessibilityPermissionMissing
                 }
+                // A chosen field becoming read-only is not permission to
+                // replace the clipboard or to fall through to another field.
+                if askedForDestination && !assessment.allowsChosenInsertion {
+                    throw ApplicationTargetAuthorityError.targetChanged
+                }
                 targetAssessment = assessment
                 copiesToClipboard = assessment.isDefinitelyNotEditable
                 dictationLogger.info(
@@ -859,6 +968,10 @@ final class DictationCoordinator {
                 )
             }
             if commandOnly {
+                if askedForDestination {
+                    pendingTranscript = (transcript.cleanedText, nil)
+                    throw CadenceError.returnSkipped
+                }
                 // An empty clipboard backup is destructive, and an unpinned
                 // command cannot be delivered to a known, unchanged cursor.
                 guard !copiesToClipboard, targetAssessment?.supportsCommandReturn == true,
@@ -901,7 +1014,8 @@ final class DictationCoordinator {
                     try Task.checkCancellation()
                 }
                 try verifyStartingField()
-                if !insertionText.isEmpty && (copiesToClipboard || targetAssessment?.needsClipboardBackup == true) {
+                if !insertionText.isEmpty && (copiesToClipboard ||
+                    (!askedForDestination && targetAssessment?.needsClipboardBackup == true)) {
                     // No suspension between checking ownership and requesting the write.
                     // Explicit Copy Last remains available from transcript history.
                     guard let clipboardGenerationAtStart else { throw CadenceError.clipboardChanged }
@@ -971,7 +1085,7 @@ final class DictationCoordinator {
                             }
                         }
                     }
-                    let wantsReturn = commandInterpretation.shouldPressReturn
+                    let wantsReturn = !askedForDestination && commandInterpretation.shouldPressReturn
                         && targetAssessment?.supportsCommandReturn == true
                     if let selectionPin, !insertionText.isEmpty {
                         guard let pinnedFieldIsCurrent,
@@ -1061,39 +1175,41 @@ final class DictationCoordinator {
             }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
-            let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
-            let totalElapsed = Date().timeIntervalSince(finalizeStartedAt)
-            let sessionElapsed = sessionStartedAt.map { Date().timeIntervalSince($0) } ?? metrics.duration
-            dictationLogger.info(
-                "Cadence timing finalize complete total=\(Self.formatSeconds(totalElapsed), privacy: .public)s insert=\(Self.formatSeconds(insertionElapsed), privacy: .public)s chars=\(finalText.count, privacy: .public)"
-            )
-            analytics.track(
-                "dictation_completed",
-                properties: [
-                    "sessionID": .string(activeSessionID ?? "unknown"),
-                    "durationBucket": .string(Self.durationBucket(metrics.duration)),
-                    "speechBucket": .string(Self.durationBucket(speechDuration)),
-                    "durationSeconds": .double(metrics.duration),
-                    "speechSeconds": .double(speechDuration),
-                    "finalTranscriptLatencyMs": .int(Self.analyticsMilliseconds(finalTranscriptLatency)),
-                    "insertionLatencyMs": .int(Self.analyticsMilliseconds(insertionElapsed)),
-                    "deliveryEvidence": .string(copiesToClipboard ? "clipboard" : (selectionPin == nil ? "events" : "caret")),
-                    "totalSessionLatencyMs": .int(Self.analyticsMilliseconds(sessionElapsed)),
-                    "charactersBucket": .string(Self.countBucket(finalText.count)),
-                    "characterCount": .int(finalText.count),
-                    "wordsBucket": .string(Self.countBucket(wordCount)),
-                    "wordCount": .int(wordCount),
-                    "wordsPerMinute": .double(Self.wordsPerMinute(wordCount: wordCount, speechSeconds: speechDuration)),
-                    "trigger": .string(activeTriggerMode?.rawValue ?? "unknown"),
-                    "model": .string(transcriptionConfiguration.model.rawValue),
-                    "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
-                    "preset": .string(DictationQualityPreset.matching(transcriptionConfiguration).rawValue),
-                    "previewUsedAsFinal": .bool(transcript.reusedPreview),
-                    "livePreviewEnabled": .bool(transcriptionConfiguration.livePreviewEnabled),
-                    "appAwarePolishingEnabled": .bool(transcriptionConfiguration.appAwarePolishingEnabled),
-                    "appAwarePolishProfile": .string(polishResult.profile.rawValue)
-                ]
-            )
+            if !askedForDestination {
+                let insertionElapsed = Date().timeIntervalSince(insertionStartedAt)
+                let totalElapsed = Date().timeIntervalSince(finalizeStartedAt)
+                let sessionElapsed = sessionStartedAt.map { Date().timeIntervalSince($0) } ?? metrics.duration
+                dictationLogger.info(
+                    "Cadence timing finalize complete total=\(Self.formatSeconds(totalElapsed), privacy: .public)s insert=\(Self.formatSeconds(insertionElapsed), privacy: .public)s chars=\(finalText.count, privacy: .public)"
+                )
+                analytics.track(
+                    "dictation_completed",
+                    properties: [
+                        "sessionID": .string(activeSessionID ?? "unknown"),
+                        "durationBucket": .string(Self.durationBucket(metrics.duration)),
+                        "speechBucket": .string(Self.durationBucket(speechDuration)),
+                        "durationSeconds": .double(metrics.duration),
+                        "speechSeconds": .double(speechDuration),
+                        "finalTranscriptLatencyMs": .int(Self.analyticsMilliseconds(finalTranscriptLatency)),
+                        "insertionLatencyMs": .int(Self.analyticsMilliseconds(insertionElapsed)),
+                        "deliveryEvidence": .string(copiesToClipboard ? "clipboard" : (selectionPin == nil ? "events" : "caret")),
+                        "totalSessionLatencyMs": .int(Self.analyticsMilliseconds(sessionElapsed)),
+                        "charactersBucket": .string(Self.countBucket(finalText.count)),
+                        "characterCount": .int(finalText.count),
+                        "wordsBucket": .string(Self.countBucket(wordCount)),
+                        "wordCount": .int(wordCount),
+                        "wordsPerMinute": .double(Self.wordsPerMinute(wordCount: wordCount, speechSeconds: speechDuration)),
+                        "trigger": .string(activeTriggerMode?.rawValue ?? "unknown"),
+                        "model": .string(transcriptionConfiguration.model.rawValue),
+                        "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
+                        "preset": .string(DictationQualityPreset.matching(transcriptionConfiguration).rawValue),
+                        "previewUsedAsFinal": .bool(transcript.reusedPreview),
+                        "livePreviewEnabled": .bool(transcriptionConfiguration.livePreviewEnabled),
+                        "appAwarePolishingEnabled": .bool(transcriptionConfiguration.appAwarePolishingEnabled),
+                        "appAwarePolishProfile": .string(polishResult.profile.rawValue)
+                    ]
+                )
+            }
             lastSuccessfulCompletionAt = Date()
 
             activeTriggerMode = nil
@@ -1347,8 +1463,8 @@ final class DictationCoordinator {
         vocabularyTask = nil
     }
 
-    /// Capture first. Build one immutable matcher for this recording only,
-    /// using the original application's identity even if focus moves later.
+    /// Capture first. Only an explicit destination choice can replace
+    /// the application's matcher after recording has started.
     private func prepareVocabularyIfNeeded() {
         guard activeSessionID != nil, vocabularyTask == nil else { return }
         let settings = transcriptionConfiguration
@@ -1489,6 +1605,10 @@ final class DictationCoordinator {
             stopPendingStart()
             return nil
         }
+        if waitingDestination != nil {
+            keepPendingDictation()
+            return nil
+        }
         let listening = state == .listening
         activeSessionID = nil
         state = .finalizing
@@ -1533,6 +1653,7 @@ final class DictationCoordinator {
     }
 
     private func clearActiveTargetCapture() {
+        leftStartingApp = false
         pinnedFieldIsCurrent = nil
         selectionPin = nil
         returnPhraseAtStart = nil

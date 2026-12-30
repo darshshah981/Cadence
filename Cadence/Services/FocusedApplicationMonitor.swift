@@ -213,6 +213,14 @@ final class FocusedApplicationMonitor {
         return currentExternal.process
     }
 
+    /// Only for deciding whether to ask at key-up. A queued workspace
+    /// notification must not turn a quick trip away and back into a prompt.
+    /// This sample alone never authorizes a write.
+    func isFrontmostAtStop(_ identity: ApplicationProcessIdentity) -> Bool {
+        if let live = source as? any LiveForegroundChecking { return live.isFrontmost(identity) }
+        return matchesForeground(identity)
+    }
+
     func matchesForeground(_ identity: ApplicationProcessIdentity) -> Bool {
         guard isCurrentAuthoritative, currentExternal?.process == identity else { return false }
         guard let live = source as? any LiveForegroundChecking else { return true }
@@ -365,6 +373,11 @@ protocol ApplicationTargetAuthorizing: AnyObject {
     func enrich(processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationProcessIdentity?
     func enrichCapture(id: UUID, processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationTargetCapture?
     func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool
+    func isFrontmostAtStop(_ identity: ApplicationProcessIdentity) -> Bool
+}
+
+extension ApplicationTargetAuthorizing {
+    func isFrontmostAtStop(_ identity: ApplicationProcessIdentity) -> Bool { matchesCurrent(identity) }
 }
 
 @MainActor
@@ -410,5 +423,9 @@ final class ApplicationTargetAuthority: ApplicationTargetAuthorizing {
 
     func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool {
         monitor.matchesForeground(identity)
+    }
+
+    func isFrontmostAtStop(_ identity: ApplicationProcessIdentity) -> Bool {
+        monitor.isFrontmostAtStop(identity)
     }
 }

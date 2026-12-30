@@ -306,6 +306,22 @@ treats the role as unknown rather than definitely non-editable. It does not read
 the field's text, bypass target verification, or grant confirmed editability.
 Ordinary buttons without that hint remain copy-only. Secure fields are rejected before automatic clipboard fallback. A superseded foreground sample cannot authorize another app. Without a cursor, the final ownership check still leaves delivery unverified.
 
+`DictationDestinationChooser` runs before delivery if the user stops in another
+app, switches away during finalization, or returns from an app switch to a
+different field or cursor. An unchanged return before stopping needs no prompt.
+The stop-time process sample only decides whether to ask. It grants no write
+access. The nonactivating panel and menu share a single expiring choice. A
+foreground change refreshes both labels and invalidates the previous actions.
+
+Choosing the original app can activate that exact process. Automatic placement
+then requires the original field and an unchanged, empty selection range.
+Otherwise the user places the cursor and confirms it. Choosing the current
+app captures a fresh field and rechecks the displayed process. The chosen app
+supplies spelling rules, shortcuts and polishing. The regular insertion guards
+still apply. A redirected dictation never posts Return, makes an automatic
+clipboard backup or opens another chooser after typing begins. Waiting for a
+choice holds no microphone lease and is excluded from delivery timings.
+
 For ordinary dictation into the system TextEdit text area, the coordinator
 can select a 64-unit UTF-16 event after verifying an unchanged empty caret.
 Each half of a larger event is checked against the input before dispatch.

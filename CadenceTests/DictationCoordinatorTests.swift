@@ -2853,6 +2853,9 @@ private final class DictationCoordinatorFixture {
 private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
     var target: ApplicationTargetCapture?
     var verifyError: ApplicationTargetAuthorityError?
+    var foregroundChecked = false
+    var onActivate: ((ApplicationTargetCapture) -> Bool)?
+    private(set) var activations: [UUID] = []
     var suspendThenThrow = false
     private var captureSuspended = false
     private var captureContinuation: CheckedContinuation<Void, Never>?
@@ -2875,11 +2878,17 @@ private final class DictationTargetAuthorityFake: ApplicationTargetAuthorizing {
         onVerify?(verifyCount)
         if suspendVerify { await withCheckedContinuation { verifyContinuation = $0 } }
         if let verifyError { throw verifyError }
+        if foregroundChecked && !matchesCurrent(capture.process) { throw ApplicationTargetAuthorityError.targetChanged }
     }
-    func activate(_ capture: ApplicationTargetCapture) -> Bool { true }
+    func activate(_ capture: ApplicationTargetCapture) -> Bool {
+        activations.append(capture.id)
+        return onActivate?(capture) ?? true
+    }
     func enrich(processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationProcessIdentity? { nil }
     func enrichCapture(id: UUID, processIdentifier: Int32, bundleIdentifier: String?) -> ApplicationTargetCapture? { nil }
-    func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool { true }
+    func matchesCurrent(_ identity: ApplicationProcessIdentity) -> Bool {
+        !foregroundChecked || target?.process == identity
+    }
     func waitUntilCaptureSuspends() async {
         while !captureSuspended { await Task.yield() }
     }
@@ -2895,6 +2904,13 @@ private final class DictationInsertionFake: TextInsertionServing {
         case pressReturn
     }
 
+    @MainActor private(set) var processes: [ApplicationProcessIdentity] = []
+    @MainActor
+    func insert(_ text: String, into capture: ApplicationTargetCapture, mode: UnicodeDeliveryMode,
+                checkingContinuation: @MainActor (_ postedUTF16Count: Int) async throws -> Void) async throws {
+        processes.append(capture.process)
+        try await insert(text)
+    }
     private(set) var values: [String] = []
     private(set) var events: [Event] = []
     var afterInsert: (@MainActor () -> Void)?
@@ -2954,6 +2970,362 @@ private final class DictationPasteboardFake: DictationPasteboardWriting {
         changeCount += 1
         value = text
         return true
+    }
+}
+
+/// These cases have no desktop, microphone, provider or system clipboard access.
+@MainActor
+struct DictationDestinationTests {
+    private static func app(_ pid: Int32, name: String = "Notes") -> ApplicationTargetCapture {
+        .init(process: .init(processIdentifier: pid, bundleIdentifier: "com.example.\(name)",
+                             bundleURL: URL(fileURLWithPath: "/Applications/\(name).app"),
+                             incarnation: UUID(), launchDate: Date(timeIntervalSince1970: Double(pid))),
+              identityRevision: Int(pid), captureRevision: Int(pid), source: .dictation, displayName: name)
+    }
+
+    @MainActor
+    private final class Trip {
+        let original = app(10)
+        let other = app(20, name: "Mail")
+        let initialField = UUID()
+        let otherField = UUID()
+        let fixture: DictationCoordinatorFixture
+        var questions: [DictationDestinationPrompt] = []
+        var notices: [DictationDeliveryNotice] = []
+        var transcripts: [String] = []
+        var response: ((DictationDestinationPrompt) -> Void)?
+        var coordinator: DictationCoordinator { fixture.coordinator }
+
+        init(_ words: String = "Meet on Friday") {
+            fixture = DictationCoordinatorFixture(target: original, transcript: words)
+            fixture.authority.foregroundChecked = true
+            fixture.targetCapability.fieldID = initialField
+            fixture.targetCapability.selection = NSRange(location: 4, length: 0)
+            fixture.insertion.afterInsert = { [weak self] in
+                guard let self, let text = fixture.insertion.values.last,
+                      let range = fixture.targetCapability.selection else { return }
+                fixture.targetCapability.selection = NSRange(location: range.location + text.utf16.count, length: 0)
+            }
+            fixture.authority.onActivate = { [weak self] capture in
+                guard let self, capture == original else { return false }
+                focus(original, field: initialField, cursor: 4)
+                return true
+            }
+            coordinator.destinations.onChange = { [weak self] question in
+                guard let self, let question else { return }
+                questions.append(question)
+                if questions.count > 4 { answer(.dismiss, question); return }
+                response?(question)
+            }
+            coordinator.onTranscript = { [weak self] text, _, _, notice in
+                self?.transcripts.append(text)
+                if let notice { self?.notices.append(notice) }
+            }
+            coordinator.onDeliveryNotice = { [weak self] _, notice, _ in self?.notices.append(notice) }
+        }
+
+        func focus(_ capture: ApplicationTargetCapture, field: UUID?, cursor: Int?) {
+            fixture.authority.target = capture
+            fixture.targetCapability.fieldID = field
+            fixture.targetCapability.selection = cursor.map { NSRange(location: $0, length: 0) }
+            coordinator.observedForeground(.init(process: capture.process, displayName: capture.displayName,
+                                                 identityRevision: capture.identityRevision,
+                                                 presentationRevision: capture.captureRevision, observedAt: Date()))
+        }
+
+        func goElsewhere() { focus(other, field: otherField, cursor: 12) }
+        func answer(_ action: DictationDestinationPrompt.Action, _ question: DictationDestinationPrompt) {
+            coordinator.destinations.respond(action, to: question.id)
+        }
+    }
+
+    @Test(arguments: [false, true])
+    func stayingOrReturningToOriginalCursorIsAutomatic(detour: Bool) async {
+        let trip = Trip()
+        trip.response = { [weak trip] question in trip?.answer(.dismiss, question) }
+        await trip.coordinator.startDictation()
+        if detour {
+            trip.goElsewhere()
+            trip.focus(trip.original, field: trip.initialField, cursor: 4)
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.isEmpty)
+        #expect(trip.fixture.insertion.processes == [trip.original.process])
+        #expect(trip.notices == [.checkEditor, .cursorAdvanced])
+        #expect(trip.fixture.pasteboard.changeCount == 0)
+        #expect(trip.coordinator.timingBuffer.samples.count == 1)
+    }
+
+    @Test(arguments: [DictationDestinationPrompt.Action.current, .original, .copy, .dismiss])
+    func otherAppWaitsForOneExplicitChoice(action: DictationDestinationPrompt.Action) async throws {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.response = { [weak trip] q in
+            guard let trip else { return }
+            #expect(trip.fixture.audio.stopCount == 1 && trip.fixture.arbiter.activeKind == nil)
+            #expect(trip.fixture.insertion.events.isEmpty && trip.fixture.pasteboard.changeCount == 0)
+            #expect(q.originalName == "Notes" && q.currentName == "Mail" && q.canRestoreCursor)
+            trip.answer(action, q)
+            trip.answer(.current, q)
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 1 && trip.transcripts.count == 1)
+        #expect(trip.fixture.arbiter.activeKind == nil && trip.coordinator.cancellableSessionID == nil)
+        #expect(trip.fixture.authority.activations == (action == .original ? [trip.original.id] : []))
+        #expect(trip.coordinator.timingBuffer.samples.isEmpty)
+        let destination = action == .original ? trip.original : trip.other
+        if action == .current || action == .original {
+            #expect(trip.fixture.insertion.processes == [destination.process])
+            #expect(trip.notices.last == .cursorAdvanced)
+        } else {
+            #expect(trip.fixture.insertion.events.isEmpty)
+            #expect(trip.notices == (action == .copy ? [.clipboardOnly] : [.notInserted]))
+        }
+        #expect(trip.fixture.pasteboard.changeCount == (action == .copy ? 1 : 0))
+    }
+
+    @Test(arguments: ["otherWindow", "movedCursor", "unreadableOriginal", "relaunch", "selection"])
+    func originalChoiceCannotMoveTheCursorOrOverwriteASelection(scenario: String) async {
+        let trip = Trip()
+        if scenario == "unreadableOriginal" { trip.fixture.targetCapability.selection = nil }
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.fixture.authority.onActivate = { [weak trip] _ in
+            guard let trip, scenario != "relaunch" else { return false }
+            trip.focus(trip.original, field: scenario == "otherWindow" ? UUID() : trip.initialField,
+                       cursor: scenario == "movedCursor" ? 18 : 4)
+            if scenario == "selection" { trip.fixture.targetCapability.selection = .init(location: 4, length: 6) }
+            return true
+        }
+        trip.response = { [weak trip] q in
+            guard let trip else { return }
+            trip.answer(trip.questions.count == 1 ? .original : .dismiss, q)
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 2)
+        #expect(trip.questions.last?.guidance != nil)
+        #expect(trip.fixture.insertion.events.isEmpty && trip.fixture.pasteboard.changeCount == 0)
+        #expect(trip.notices == [.notInserted])
+    }
+
+    @Test(arguments: ["secure", "selection", "unknown", "button", "missing", "replacedProcess", "focusLost"])
+    func currentChoiceRequiresAnEligibleAndStableField(scenario: String) async {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.response = { [weak trip] q in
+            guard let trip else { return }
+            if trip.questions.count > 1 {
+                trip.answer(.copy, trip.questions[0]) // stale menu
+                trip.answer(.dismiss, q)
+                return
+            }
+            let field = trip.fixture.targetCapability
+            switch scenario {
+            case "secure": field.assessment = .notEditable(.secureTextRole)
+            case "selection": field.selection = .init(location: 9, length: 6)
+            case "unknown": field.assessment = .unknown(.unrecognizedRole)
+            case "button": field.assessment = .notEditable(.nonTextRole)
+            case "missing": field.fieldID = nil
+            case "replacedProcess": trip.fixture.authority.target = Self.app(20, name: "Mail")
+            case "focusLost": field.fieldStillCurrent = { false }
+            default: break
+            }
+            trip.answer(.current, q)
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 2)
+        #expect(trip.fixture.insertion.events.isEmpty && trip.fixture.pasteboard.changeCount == 0)
+        #expect(trip.transcripts == ["Meet on Friday"] && trip.notices == [.notInserted])
+    }
+
+    @Test(arguments: [true, false])
+    func chosenAppOwnsItsOwnVocabularyButNeverReceivesReturn(original: Bool) async throws {
+        let trip = Trip("Use sea shell press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        config.vocabularyText = "[app=com.example.Notes] BlueShell: sea shell\n[app=com.example.Mail] GreenShell: sea shell"
+        _ = try await trip.coordinator.updateTranscriptionConfiguration(config)
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.response = { [weak trip] q in trip?.answer(original ? .original : .current, q) }
+        await trip.coordinator.finishDictation()
+        #expect(trip.fixture.insertion.events == [.insert(original ? "Use BlueShell" : "Use GreenShell")])
+        #expect(trip.transcripts == (original ? ["Use BlueShell"] : ["Use GreenShell"]))
+    }
+
+    @Test(arguments: ["release", "decode", "movedAfterReturn"])
+    func switchDuringDecodingAndChangedReturnNeedConfirmation(stage: String) async throws {
+        let trip = Trip()
+        trip.fixture.engine.suspendFinish = true
+        trip.response = { [weak trip] q in trip?.answer(.dismiss, q) }
+        await trip.coordinator.startDictation()
+        if stage == "release" { trip.goElsewhere() }
+        let finish = Task { await trip.coordinator.finishDictation() }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while trip.fixture.engine.finishContinuation == nil && ContinuousClock.now < deadline { await Task.yield() }
+        let suspended = try #require(trip.fixture.engine.finishContinuation)
+        if stage != "release" { trip.goElsewhere() }
+        if stage != "decode" {
+            trip.focus(trip.original, field: trip.initialField, cursor: stage == "movedAfterReturn" ? 10 : 4)
+        }
+        suspended.resume()
+        await finish.value
+        #expect(trip.questions.count == 1 && trip.transcripts.count == 1)
+        #expect(trip.fixture.insertion.events.isEmpty && trip.fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func missingForegroundOffersNoBlindInsertionAndRefreshesOnFocus() async {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.fixture.authority.target = nil
+        trip.coordinator.observedForeground(nil)
+        trip.response = { [weak trip] question in
+            guard let trip else { return }
+            if trip.questions.count == 1 {
+                #expect(question.currentTitle == nil && question.guidance != nil)
+                trip.answer(.current, question)
+                #expect(trip.coordinator.destinations.prompt?.id == question.id)
+                trip.goElsewhere()
+            } else {
+                #expect(question.currentTitle == "Insert in Mail")
+                trip.answer(.current, question)
+            }
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 2)
+        #expect(trip.fixture.insertion.processes == [trip.other.process])
+        #expect(trip.fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func movingAgainRefreshesTheLabelAndRejectsTheOldChoice() async {
+        let trip = Trip()
+        let third = Self.app(30, name: "Drafts")
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.response = { [weak trip] q in
+            guard let trip else { return }
+            if trip.questions.count == 1 {
+                trip.focus(third, field: UUID(), cursor: 8)
+                trip.answer(.current, q)
+            } else {
+                #expect(q.currentName == "Drafts")
+                trip.answer(.copy, trip.questions[0])
+                trip.answer(.current, q)
+            }
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 2)
+        #expect(trip.fixture.insertion.processes == [third.process])
+        #expect(trip.fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func originalWithNoRangeReturnsFirstThenWaitsForTheNewCursor() async {
+        let trip = Trip()
+        trip.fixture.targetCapability.selection = nil
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.response = { [weak trip] q in
+            guard let trip else { return }
+            #expect(trip.fixture.insertion.values.isEmpty)
+            if trip.questions.count == 1 {
+                #expect(!q.canRestoreCursor)
+                trip.answer(.original, q)
+            } else {
+                #expect(q.currentName == "Notes" && q.originalName == nil)
+                trip.focus(trip.original, field: UUID(), cursor: 13)
+                trip.answer(.current, q)
+            }
+        }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 2)
+        #expect(trip.fixture.insertion.processes == [trip.original.process])
+        #expect(trip.notices.last == .cursorAdvanced)
+    }
+
+    @Test(arguments: ["noRange", "webHint", "readOnlyAfterChoice", "clipboardChanged", "secureAfterChoice"])
+    func onlyAnExplicitCopyMayTouchTheClipboardAfterASwitch(scenario: String) async {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        let field = trip.fixture.targetCapability
+        field.selection = nil
+        if scenario == "webHint" { field.assessment = .unknown(.webTextCursorHint) }
+        if scenario == "clipboardChanged" { trip.fixture.pasteboard.externalCopy("New clipboard") }
+        trip.fixture.authority.onVerify = { _ in
+            if scenario == "readOnlyAfterChoice" { field.assessment = .notEditable(.nonTextRole) }
+            if scenario == "secureAfterChoice" { field.assessment = .notEditable(.secureTextRole) }
+        }
+        trip.response = { [weak trip] q in trip?.answer(.current, q) }
+        await trip.coordinator.finishDictation()
+        let blocked = scenario == "readOnlyAfterChoice" || scenario == "secureAfterChoice"
+        #expect(trip.questions.count == 1)
+        #expect(trip.fixture.insertion.processes == (blocked ? [] : [trip.other.process]))
+        #expect(trip.notices.last == (blocked ? .notInserted : .eventsPosted))
+        #expect(trip.fixture.pasteboard.changeCount == (scenario == "clipboardChanged" ? 1 : 0))
+        #expect(trip.fixture.pasteboard.value == (scenario == "clipboardChanged" ? "New clipboard" : nil))
+    }
+
+    @Test
+    func failedOrPartialTypingNeverPresentsAnotherDestination() async {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.fixture.insertion.afterInsert = { [weak trip] in
+            guard let trip else { return }
+            trip.focus(trip.original, field: trip.initialField, cursor: 4)
+        }
+        trip.response = { [weak trip] q in trip?.answer(.current, q) }
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == 1)
+        #expect(trip.transcripts.count == 1 && trip.notices.last == .checkEditor)
+        #expect(trip.fixture.insertion.processes == [trip.other.process])
+        #expect(trip.fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func unansweredChoiceExpiresAndCannotBeRevived() async {
+        let trip = Trip()
+        trip.goElsewhere()
+        let chooser = DictationDestinationChooser(lifetime: .milliseconds(40))
+        var offered: DictationDestinationPrompt?
+        chooser.onChange = { if let question = $0 { offered = question } }
+        let answer = await chooser.choose(original: trip.original, pin: nil, authority: trip.fixture.authority,
+                                          capability: trip.fixture.targetCapability)
+        if case .keep = answer {} else { Issue.record("Expired offer was accepted") }
+        if let offered { chooser.respond(.original, to: offered.id) }
+        #expect(offered != nil && chooser.prompt == nil)
+        #expect(trip.fixture.authority.activations.isEmpty)
+    }
+
+    @Test(arguments: ["newRecording", "lock", "cancel"])
+    func pendingChoiceCannotOutliveItsRecording(stop: String) async throws {
+        let trip = Trip()
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        let finish = Task { await trip.coordinator.finishDictation() }
+        let deadline = ContinuousClock.now + .seconds(2)
+        while trip.questions.isEmpty && ContinuousClock.now < deadline { await Task.yield() }
+        let stale = try #require(trip.questions.first)
+        if stop == "newRecording" { await trip.coordinator.startDictation() }
+        else if stop == "cancel" { finish.cancel() }
+        else { trip.coordinator.keepPendingDictation() }
+        await finish.value
+        trip.answer(.current, stale)
+        trip.answer(.copy, stale)
+        #expect(trip.transcripts == ["Meet on Friday"] && trip.notices == [.notInserted])
+        #expect(trip.fixture.insertion.events.isEmpty && trip.fixture.pasteboard.changeCount == 0)
+        #expect(trip.coordinator.destinations.prompt == nil)
+        if stop == "newRecording" {
+            #expect(trip.fixture.audio.startCount == 2 && trip.fixture.arbiter.activeKind == .dictation)
+            let id = try #require(trip.coordinator.cancellableSessionID)
+            await trip.coordinator.cancelDictation(sessionID: id)?.value
+        }
+        #expect(trip.fixture.arbiter.activeKind == nil)
     }
 }
 

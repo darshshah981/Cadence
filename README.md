@@ -2,7 +2,9 @@
 
 Fast local dictation for macOS.
 
-Cadence is a small menu bar app for push-to-talk dictation. Hold a shortcut, speak, release, and Cadence inserts the text into the app you were already using. Optional Compose mode can refine a transcript with a model provider you configure before you insert, copy, or discard it.
+Cadence is a menu bar app for push-to-talk dictation. Hold a shortcut, speak, and release to insert your words at the cursor. Optional Compose mode can refine a transcript with a model provider you configure before you insert, copy, or discard it.
+
+You can check another app while speaking. Return to the same cursor before releasing the shortcut and dictation continues as usual. Finish in another app and Cadence asks **Where should this go?** Choose the original app, the current cursor, or **Copy text**. If you see **Return to** instead of **Insert in**, place your cursor after switching back and confirm the insertion.
 
 ## Development status
 

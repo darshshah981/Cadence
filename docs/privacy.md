@@ -111,6 +111,21 @@ Compose recognizes document memory commands and their facts from the original tr
 
 A dictionary line beginning with `[app=com.apple.dt.Xcode]` applies to ordinary dictation for that exact captured app identifier. Cadence uses the destination it already captured. This feature does not read adjacent text or enumerate running apps. The dictionary stays in local preferences. Scoped entries are excluded from Compose vocabulary processing and general recognition hints. The finished dictation can contain the chosen spelling, including when delivery fails and you use Copy Last. App scope controls substitution, not access to history.
 
+## Switching apps while dictating
+
+If you finish in another app, Cadence waits for you to choose a destination.
+The floating panel and the menu show app names and actions. They omit your
+dictation, window titles and field contents. Only choosing the original app
+can bring it forward. If Cadence cannot confirm the original cursor, place
+your cursor in a text field and confirm the insertion.
+
+The microphone has stopped by the time the question appears. Cadence holds
+the words in memory while you decide. **Copy text** writes the recognized
+words to the clipboard. **Dismiss** or 90 seconds without a choice leaves
+the clipboard alone and keeps the words available through the usual History
+and Copy Last settings. A new recording also closes the question. Choosing
+a destination never sends a spoken Return command to that app.
+
 ## Checking dictation delivery
 
 Cadence checks the original field and cursor when an editor shares its selection range. In the Mac’s built-in TextEdit document area, ordinary dictation at an empty, confirmed cursor can send up to 64 UTF-16 units in a single keyboard event. Some characters, including emoji, take multiple units. The larger event is addressed to the verified instance of TextEdit. Selected text, commands that press Return and Compose keep their previous limits.

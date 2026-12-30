@@ -269,6 +269,7 @@ final class AppModel: ObservableObject {
     @Published private(set) var writingEnvironmentPreferenceState: WritingEnvironmentPreferenceLoadResult = .absent
     @Published var isScribeProviderSetupPresented = false
     @Published private(set) var hudState = HUDState.idle
+    @Published private(set) var dictationDestination: DictationDestinationPrompt?
     @Published private var historyRetention: TranscriptHistoryRetention
     private var dictationPermit: (session: String, permit: UUID?)?
     private var temporaryExpiry: Task<Void, Never>?
@@ -1178,7 +1179,8 @@ final class AppModel: ObservableObject {
         }
         #endif
 
-        focusedApplicationMonitor.onChange = { identity in
+        focusedApplicationMonitor.onChange = { [weak self] identity in
+            self?.coordinator.observedForeground(identity)
             applicationPresentationArbiter.updateLive(identity)
         }
         focusedApplicationMonitor.onLaunch = { processIdentifier, bundleURL in
@@ -1244,7 +1246,8 @@ final class AppModel: ObservableObject {
             #endif
             self?.showMainWindow()
         }
-        AppDelegate.shutdownApplicationServices = {
+        AppDelegate.shutdownApplicationServices = { [weak self] in
+            self?.coordinator.keepPendingDictation()
             installedApplicationLifecycleSource.stop()
             focusedApplicationMonitor.stop()
             applicationPresentationArbiter.stop()
@@ -1873,6 +1876,10 @@ final class AppModel: ObservableObject {
     }
 
     var cancellableDictationID: String? { coordinator.cancellableSessionID }
+
+    func chooseDictationDestination(_ action: DictationDestinationPrompt.Action, for id: UUID) {
+        coordinator.destinations.respond(action, to: id)
+    }
 
     func cancelDictation(sessionID: String) {
         coordinator.cancelDictation(sessionID: sessionID)
@@ -3753,6 +3760,13 @@ final class AppModel: ObservableObject {
     }
 
     private func bindCoordinator() {
+        coordinator.destinations.onChange = { [weak self] question in
+            guard let self else { return }
+            self.dictationDestination = question
+            self.hudController.showDestination(question) { [weak self] action, id in
+                self?.chooseDictationDestination(action, for: id)
+            }
+        }
         coordinator.onStartupChange = { [weak self] id in
             guard let self else { return }
             if let id { self.dictationPermit = (id, self.historyRetention.permit) }
@@ -3904,6 +3918,7 @@ final class AppModel: ObservableObject {
     private func bindPermissionRefresh() {
         DesktopSessionEvents.observe(suspend: { [weak self] _ in
             self?.hotkeyService.suspendForDesktopSession()
+            self?.coordinator.keepPendingDictation()
             self?.activeEndingCapture?.discard()
             self?.meetingExcerptPlayer.suspend()
             self?.scribeScreenDraftReviewController.cancel()
@@ -5212,6 +5227,7 @@ final class AppModel: ObservableObject {
         guard mode != .writing || revalidateAdaptiveScribeReaders() else { return }
         guard mode != .savedMemory || scribePersistentMemoryAvailable else { return }
 
+        coordinator.keepPendingDictation()
         let startupID = UUID()
         let historyPermit = historyRetention.permit
         scribePerformanceRecorder.begin(actionID: startupID)

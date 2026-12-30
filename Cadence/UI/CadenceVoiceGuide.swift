@@ -34,6 +34,9 @@ struct CadenceVoiceGuide: View {
     @State private var hoveredCategory: SettingsCategoryID?
 
     private var status: CadenceVoiceStatus {
+        if appModel.dictationDestination != nil, appModel.recordingActivity == nil {
+            return .progress("Choose where to insert your dictation")
+        }
         let bindings = [appModel.holdToTalkBinding, appModel.tapToStartStopBinding]
         return .resolve(
             activity: appModel.recordingActivity, starting: appModel.startingDictationID != nil,

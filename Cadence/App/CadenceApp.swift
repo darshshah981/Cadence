@@ -212,7 +212,18 @@ struct CadenceMenuBarMenu: View {
             }
             Button("Cancel ending recording") { appModel.cancelEndingCapture(id: id) }
         }
-        if let id = appModel.cancellableDictationID {
+        if let question = appModel.dictationDestination {
+            Section("Where should this dictation go?") {
+                if question.originalName != nil {
+                    Button(question.originalTitle) { appModel.chooseDictationDestination(.original, for: question.id) }
+                }
+                if let title = question.currentTitle {
+                    Button(title) { appModel.chooseDictationDestination(.current, for: question.id) }
+                }
+                Button("Copy text") { appModel.chooseDictationDestination(.copy, for: question.id) }
+                Button("Dismiss") { appModel.chooseDictationDestination(.dismiss, for: question.id) }
+            }
+        } else if let id = appModel.cancellableDictationID {
             Button("Cancel dictation", role: .destructive) { appModel.cancelDictation(sessionID: id) }
         }
 

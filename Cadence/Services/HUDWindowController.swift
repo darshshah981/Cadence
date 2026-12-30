@@ -638,6 +638,7 @@ final class HUDWindowController {
     private var subtitlePanel: NSPanel?
     private var overlayPanel: NSPanel?
     private var tooltipPanel: NSPanel?
+    private var destinationPanel: DictationDestinationPanel?
     private var pillHostingView: NSHostingView<HUDView>?
     private var lockIndicatorHostingView: NSHostingView<HUDLockIndicatorView>?
     private var subtitleHostingView: NSHostingView<HUDSubtitleView>?
@@ -710,6 +711,9 @@ final class HUDWindowController {
     }
 
     private func handleScreenParametersChanged() {
+        if let destinationPanel, let screen = targetScreen() {
+            destinationPanel.place(at: persistedPosition(), on: screen)
+        }
         guard let pillPanel, pillPanel.isVisible else { return }
         let current = persistedPosition()
         guard HUDScreenChangePolicy.shouldReposition(current) else { return }
@@ -738,6 +742,21 @@ final class HUDWindowController {
 
     func update(with state: HUDState) {
         if let next = recordingOverlay.submit(state) { submitPresentation(next) }
+    }
+
+    func showDestination(
+        _ question: DictationDestinationPrompt?,
+        respond: @escaping (DictationDestinationPrompt.Action, UUID) -> Void
+    ) {
+        guard let question, let screen = targetScreen() else {
+            destinationPanel?.orderOut(nil)
+            destinationPanel = nil
+            return
+        }
+        let panel = destinationPanel ?? DictationDestinationPanel()
+        destinationPanel = panel
+        panel.appearance = resolvedAppearance
+        panel.present(question, at: persistedPosition(), on: screen, respond: respond)
     }
 
     func setSupplementalRecording(_ indicator: RecordingIndicator?) {
@@ -978,6 +997,7 @@ final class HUDWindowController {
         subtitlePanel?.appearance = appearance
         overlayPanel?.appearance = appearance
         tooltipPanel?.appearance = appearance
+        destinationPanel?.appearance = appearance
     }
 
     private func pillSize(for state: HUDState) -> NSSize {
