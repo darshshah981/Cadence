@@ -313,7 +313,11 @@ Dictation takes the first valid numeric selection from the pinned field. The sin
 
 The same field can briefly report a different empty caret during layout. Ordinary text fields and custom controls with an unrecognized role and a pinned cursor can settle only at the original position on two consecutive checks. All clipboard ownership and post-event checks remain in force. Fully posted but unobserved keyboard events show **Keys sent** in Dictation and Compose. They retain `eventsPosted` in History and stay outside confirmed-cursor timing. A partial post uses the recovery path.
 
-`DictationDestinationChooser` runs before delivery if the user stops in another
+When an editable field stops returning a known empty cursor before posting, `DictationSelectionPin` distinguishes no value and timeout from a rejected or ambiguous response. Only a temporary gap can trigger up to three additional reads with a 180 ms deadline for accepting evidence. Two consecutive checks must find the original position and ownership. The normal path has no extra wait. The log records only the failure category and whether the cursor returned.
+
+If those reads fail or a required starting position is still missing, `DictationDestinationChooser` can offer **Insert here** for 30 seconds. The transcript already has its final formatting and one History or temporary record. Only the same process may receive it. The user chooses a fresh field with one verified empty cursor. There is no implicit clipboard write, app activation, Return or replay after the first event. Deleting or forgetting that session revokes the offer. A new recording invalidates the old actions.
+
+`DictationDestinationChooser` also runs before delivery if the user stops in another
 app, switches away during finalization, or returns from an app switch to a
 different field or cursor. An unchanged return before stopping needs no prompt.
 The stop-time process sample only decides whether to ask. It grants no write

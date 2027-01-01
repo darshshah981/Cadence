@@ -1,12 +1,14 @@
 # Cadence Completion Checklist
 
-**GitHub main · Build 728 installed locally · Release withheld**
+**GitHub main · Release withheld**
 
-The [installation and matching measurements](../../cadence-local-followup.md#build-728-on-the-mac) identify the running app, the signed development host and the [public documentation](../../cadence-verification.md#item-165). The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
+The [build 728 installation record](../../cadence-local-followup.md#build-728-on-the-mac) identifies the app and signed development host used for those measurements. The [public documentation review](../../cadence-verification.md#item-165) covers that revision. The [earlier release decision](../../cadence-candidate-review.md) applies to its named disk image.
 
 **The next milestone is one complete, trustworthy workflow on a signed Mac.** Speak an update, see which saved fact helped, shorten it, undo, and insert exactly once into the correct document. Repeat while changing documents and going offline. No message gets sent.
 
 ## Current open work
+
+[Review 175](../../cadence-product-ledger.md#review-175) covers recovery when an editor briefly stops reporting a cursor before the first keystroke. Simulated delivery and an isolated native text view passed. External editor coverage remains open under 156.
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.
 

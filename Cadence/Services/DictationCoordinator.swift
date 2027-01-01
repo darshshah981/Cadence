@@ -74,7 +74,7 @@ final class DictationCoordinator {
 
     let timingBuffer = DictationTimingBuffer()
     let destinations = DictationDestinationChooser()
-    private var waitingDestination: (session: String, words: String)?
+    private var waitingDestination: (session: String, words: String, purpose: DictationDestinationPrompt.Purpose)?
     private var leftStartingApp = false
     var onStartupChange: ((String?) -> Void)?
     var onStateChange: ((DictationSessionState) -> Void)?
@@ -713,7 +713,8 @@ final class DictationCoordinator {
 
     func observedForeground(_ identity: FocusedApplicationIdentity?) {
         destinations.foregroundChanged(to: identity?.process)
-        guard state == .listening || state == .finalizing, let original = activeTargetCapture else { return }
+        guard state == .listening || state == .finalizing || state == .inserting,
+              let original = activeTargetCapture else { return }
         if identity?.process != original.process { leftStartingApp = true }
     }
 
@@ -732,6 +733,14 @@ final class DictationCoordinator {
         finishPendingDestination(copy: false)
     }
 
+    /// Forgetting a saved or temporary recording also revokes its open
+    /// insertion and copy actions. Deleting an unrelated entry changes nothing.
+    func dismissRecovery(for session: String?) {
+        guard let session, let waiting = waitingDestination,
+              waiting.purpose == .cursorRecovery, waiting.session == session else { return }
+        keepPendingDictation()
+    }
+
     private func finishPendingDestination(copy: Bool) {
         guard let waiting = waitingDestination, waiting.session == activeSessionID else { return }
         waitingDestination = nil
@@ -740,7 +749,13 @@ final class DictationCoordinator {
             with: waiting.words, ifUnchangedSince: pasteboardWriter.changeCount,
             authorized: { [self] in activeSessionID == waiting.session && !Task.isCancelled }
         ) == .copied
-        onTranscript?(waiting.words, waiting.session, nil, copied ? .clipboardOnly : .notInserted)
+        // Cursor recovery has already saved the formatted transcript. Never
+        // append it twice or resurrect an entry deleted during the choice.
+        if waiting.purpose == .cursorRecovery {
+            if copied { onDeliveryNotice?(waiting.session, .clipboardOnly, nil) }
+        } else {
+            onTranscript?(waiting.words, waiting.session, nil, copied ? .clipboardOnly : .notInserted)
+        }
         activeSessionID = nil
         activeTriggerMode = nil
         activeTargetApplication = nil
@@ -753,17 +768,18 @@ final class DictationCoordinator {
     }
 
     private func chooseDestination(
-        _ original: ApplicationTargetCapture, sessionID: String, words: String
+        _ original: ApplicationTargetCapture, sessionID: String, words: String,
+        purpose: DictationDestinationPrompt.Purpose = .appSwitch
     ) async -> Bool {
         let pin = pinnedFieldIsCurrent.map {
             DictationInsertionTarget(capture: original, fieldIsCurrent: $0, selection: selectionPin)
         }
-        waitingDestination = (sessionID, words)
+        waitingDestination = (sessionID, words, purpose)
         releaseVoiceSessionLease()
         onHUDChange?(.idle)
         hudController.update(with: .idle)
         let result = await destinations.choose(
-            original: original, pin: pin, authority: targetAuthority, capability: targetCapability
+            original: original, pin: pin, authority: targetAuthority, capability: targetCapability, purpose: purpose
         )
         guard waitingDestination?.session == sessionID, activeSessionID == sessionID else { return false }
         switch result {
@@ -787,7 +803,9 @@ final class DictationCoordinator {
                                                 displayName: target.capture.displayName ?? "Application")
                 onTargetPin?(target.capture, target.capture.displayName)
                 discardVocabulary()
-                shortcutPreparation = personalizationStore.prepareShortcuts(for: target.capture.process.bundleIdentifier)
+                if purpose == .appSwitch {
+                    shortcutPreparation = personalizationStore.prepareShortcuts(for: target.capture.process.bundleIdentifier)
+                }
             }
             pinnedFieldIsCurrent = target.fieldIsCurrent
             selectionPin = target.selection
@@ -796,6 +814,34 @@ final class DictationCoordinator {
             return true
         }
         return false
+    }
+
+    /// A missing reply is not a new insertion point. Allow one more gap,
+    /// then require two consecutive full checks of the immutable original
+    /// cursor. No delay or extra read on a successful first check.
+    private func confirmOriginalCursor(
+        after firstGap: DictationCursorReadError, check: @MainActor () throws -> Void
+    ) async throws {
+        let end = ContinuousClock.now + .milliseconds(180)
+        var lastGap = firstGap
+        var confirmedOnce = false
+        for delay in [16, 24, 32] {
+            guard ContinuousClock.now < end else { break }
+            try await Task.sleep(for: .milliseconds(delay))
+            guard ContinuousClock.now < end else { break }
+            guard !leftStartingApp else { throw ApplicationTargetAuthorityError.targetChanged }
+            do { try check() }
+            catch let gap as DictationCursorReadError where gap != .invalid {
+                lastGap = gap
+                confirmedOnce = false
+                continue
+            }
+            guard !leftStartingApp else { throw ApplicationTargetAuthorityError.targetChanged }
+            guard ContinuousClock.now < end else { break }
+            if confirmedOnce { return }
+            confirmedOnce = true
+        }
+        throw lastGap
     }
 
     private func finishDictationIfNeeded(receipt: ShortcutReceipt? = nil) async {
@@ -1043,16 +1089,6 @@ final class DictationCoordinator {
             let insertionStartedAt = Date()
             var typingPin = selectionPin
             do {
-                // A missing initial cursor never grants new authority. The
-                // observer can only add checks to an otherwise permitted post.
-                if typingPin == nil, let caretRecovery, !copiesToClipboard,
-                   !askedForDestination, !commandOnly {
-                    guard pinnedFieldIsCurrent?() == true else { throw ApplicationTargetAuthorityError.targetChanged }
-                    if leftStartingApp || finishedElsewhere {
-                        guard caretRecovery.matchesAfterAppSwitch else { throw CadenceError.fieldVerificationFailed }
-                    }
-                    typingPin = try caretRecovery.pinForTyping()
-                }
                 @discardableResult
                 func verifyStartingField(allowCaretRecheck: Bool = false) throws -> Bool {
                     guard activeSessionID == sessionID else { throw CancellationError() }
@@ -1069,32 +1105,78 @@ final class DictationCoordinator {
                     } else if !isClipboardOnlySession {
                         throw ApplicationTargetAuthorityError.noExternalTarget
                     }
-                    let position = try typingPin?.startingPosition() ?? .unchanged
+                    let position = typingPin?.startingPosition() ?? .unchanged
                     if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
                     try Task.checkCancellation()
                     switch position {
                     case .unchanged: return true
+                    case .unreadable(let error): throw error
                     case .differentCaret where allowCaretRecheck: return false
                     case .differentCaret, .differentSelection:
                         throw commandOnly ? CadenceError.returnSkipped : CadenceError.selectionMoved
                     }
                 }
-                // A custom editor can briefly report a different empty caret
-                // during layout. Only the original caret can authorize typing.
-                // Require two full, stable checks before the first side effect.
-                // Never settle a replacement, a command or a chosen destination.
-                // Custom web text controls can report a generic group role
-                // while still exposing a precise cursor. Wait out one layout
-                // change before touching either the clipboard or the editor.
-                let mayRecheck = !askedForDestination && !leftStartingApp && !finishedElsewhere
+                // Resolve uncertainty only before the first effect. After a
+                // clipboard write or any keyboard event, never replay text.
+                let ordinary = !askedForDestination && !leftStartingApp && !finishedElsewhere
                     && !commandInterpretation.shouldPressReturn && !copiesToClipboard
-                    && (targetAssessment?.needsClipboardBackup == false || targetAssessment == .unknown(.unrecognizedRole))
-                    && selectionPin?.original.length == 0
-                if try !verifyStartingField(allowCaretRecheck: mayRecheck) {
-                    for _ in 0..<2 {
-                        try await Task.sleep(for: .milliseconds(16))
-                        try verifyStartingField()
+                let canRecover = ordinary && targetAssessment?.needsClipboardBackup == false
+                    && targetAssessment?.allowsChosenInsertion == true && (selectionPin?.original.length ?? 0) == 0
+                do {
+                    // A missing initial cursor never grants new authority. An
+                    // early observation can only constrain ordinary typing.
+                    if typingPin == nil, let caretRecovery, !copiesToClipboard,
+                       !askedForDestination, !commandOnly {
+                        guard pinnedFieldIsCurrent?() == true else { throw ApplicationTargetAuthorityError.targetChanged }
+                        if leftStartingApp || finishedElsewhere {
+                            guard caretRecovery.matchesAfterAppSwitch else { throw CadenceError.fieldVerificationFailed }
+                        }
+                        typingPin = try caretRecovery.pinForTyping()
                     }
+                    let mayRecheck = ordinary && selectionPin?.original.length == 0
+                        && (targetAssessment?.needsClipboardBackup == false || targetAssessment == .unknown(.unrecognizedRole))
+                    let unchanged: Bool
+                    do { unchanged = try verifyStartingField(allowCaretRecheck: mayRecheck) }
+                    catch let gap as DictationCursorReadError where gap != .invalid && canRecover && typingPin?.original.length == 0 {
+                        dictationLogger.info("Cadence cursor preflight gap=\(gap.rawValue, privacy: .public)")
+                        try await confirmOriginalCursor(after: gap) { try verifyStartingField() }
+                        dictationLogger.info("Cadence cursor preflight restored")
+                        unchanged = true
+                    }
+                    if !unchanged {
+                        // A different empty caret has its own stricter rule.
+                        // Neither subsequent read may be missing or different.
+                        for _ in 0..<2 {
+                            try await Task.sleep(for: .milliseconds(16))
+                            guard !leftStartingApp else { throw ApplicationTargetAuthorityError.targetChanged }
+                            try verifyStartingField()
+                        }
+                    }
+                } catch let gap as DictationCursorReadError {
+                    dictationLogger.info("Cadence cursor preflight stopped=\(gap.rawValue, privacy: .public)")
+                    guard gap != .invalid, canRecover, !leftStartingApp, !Task.isCancelled,
+                          destinations.onChange != nil, let original = activeTargetCapture,
+                          activeSessionID == sessionID, pinnedFieldIsCurrent?() == true,
+                          targetAuthority.matchesCurrent(original.process),
+                          targetCapability.assessFocusedElement(for: original).allowsChosenInsertion
+                    else { throw CadenceError.fieldVerificationFailed }
+
+                    askedForDestination = true
+                    onDeliveryNotice?(sessionID, .notInserted, nil)
+                    state = .finalizing
+                    guard await chooseDestination(original, sessionID: sessionID, words: finalText, purpose: .cursorRecovery),
+                          activeSessionID == sessionID else { return }
+                    guard let chosen = activeTargetCapture, chosen.process == original.process,
+                          let selectionPin, selectionPin.original.length == 0 else {
+                        throw CadenceError.fieldVerificationFailed
+                    }
+                    let assessment = targetCapability.assessFocusedElement(for: chosen)
+                    guard assessment.allowsChosenInsertion else { throw CadenceError.fieldVerificationFailed }
+                    targetAssessment = assessment
+                    typingPin = selectionPin
+                    state = .inserting
+                    onDeliveryNotice?(sessionID, .checkEditor, nil)
+                    try verifyStartingField()
                 }
                 if !insertionText.isEmpty && (copiesToClipboard ||
                     (!askedForDestination && targetAssessment?.needsClipboardBackup == true)) {
@@ -1242,6 +1324,7 @@ final class DictationCoordinator {
                         "reason": .string(Self.analyticsErrorReason(for: error))
                     ]
                 )
+                if error is DictationCursorReadError { throw CadenceError.fieldVerificationFailed }
                 throw error
             }
             let delivery: HUDVisualState

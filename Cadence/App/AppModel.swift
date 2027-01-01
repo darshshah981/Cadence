@@ -3461,6 +3461,7 @@ final class AppModel: ObservableObject {
         historyArchive = next
         unsavedHistoryIDs.remove(snapshot.id)
         historyRetention.removed(snapshot.id, wasLatest: wasLatest)
+        if !snapshot.isComposeResult { coordinator.dismissRecovery(for: snapshot.analyticsSessionID) }
         activeEndingCapture?.discardIfSourceExpired()
         if temporaryTranscriptID == nil {
             temporaryExpiry?.cancel()
@@ -3538,6 +3539,7 @@ final class AppModel: ObservableObject {
         guard temporaryTranscriptID == id else { return }
         temporaryExpiry?.cancel()
         temporaryExpiry = nil
+        coordinator.dismissRecovery(for: historyRetention.temporary?.dictationSession)
         historyRetention.forget(id)
         activeEndingCapture?.discardIfSourceExpired()
         refreshHUDCanCopyLast()

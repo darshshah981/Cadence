@@ -85,12 +85,14 @@ struct InsertionCaretProgress {
     }
 }
 
-/// The first observed range is immutable. Once pinned, a missing range
-/// fails the check, including any read that fails during delivery.
+/// The original range is immutable. Only preflight distinguishes a temporary
+/// gap from a rejected read. After any write, both fail the progress check.
 @MainActor
 struct DictationSelectionPin {
     let original: NSRange
-    let readRange: @MainActor () -> NSRange?
+    private let read: @MainActor () throws -> NSRange?
+
+    private func readRange() -> NSRange? { try? read() }
 
     private static func isValid(_ range: NSRange) -> Bool {
         range.location >= 0 && range.location != NSNotFound && range.length >= 0
@@ -102,17 +104,17 @@ struct DictationSelectionPin {
         self.init(original: range, readRange: readRange)
     }
 
-    private init?(original range: NSRange, readRange: @escaping @MainActor () -> NSRange?) {
+    private init?(original range: NSRange, readRange: @escaping @MainActor () throws -> NSRange?) {
         guard Self.isValid(range) else { return nil }
         self.original = range
-        self.readRange = readRange
+        self.read = readRange
     }
 
     /// An editor can omit a range. A malformed or ambiguous selection must
     /// never be treated as permission to fall back to unobserved typing.
     static func capture(_ read: @escaping @MainActor () throws -> NSRange?) throws -> Self? {
         guard let range = try read() else { return nil }
-        guard let pin = Self(original: range, readRange: { try? read() }) else {
+        guard let pin = Self(original: range, readRange: read) else {
             throw CadenceError.fieldVerificationFailed
         }
         return pin
@@ -120,14 +122,20 @@ struct DictationSelectionPin {
 
     var isUnchanged: Bool { readRange() == original }
 
-    enum StartingPosition { case unchanged, differentCaret, differentSelection }
+    enum StartingPosition {
+        case unchanged, differentCaret, differentSelection
+        case unreadable(DictationCursorReadError)
+    }
 
-    /// A disappearing range is a failed field check. Keep an empty caret
-    /// distinct from a selection so a replacement can never be retried.
-    func startingPosition() throws -> StartingPosition {
-        guard let current = readRange(), Self.isValid(current) else {
-            throw CadenceError.fieldVerificationFailed
-        }
+    /// Report the observation without throwing past the caller's field and
+    /// cancellation checks. An unreadable cursor never authorizes a post.
+    func startingPosition() -> StartingPosition {
+        let range: NSRange?
+        do { range = try read() }
+        catch let error as DictationCursorReadError { return .unreadable(error) }
+        catch { return .unreadable(.invalid) }
+        guard let current = range else { return .unreadable(.unavailable) }
+        guard Self.isValid(current) else { return .unreadable(.invalid) }
         if current == original { return .unchanged }
         return original.length == 0 && current.length == 0 ? .differentCaret : .differentSelection
     }
@@ -179,7 +187,10 @@ struct DictationSelectionPin {
     }
 }
 
-enum DictationCursorReadError: Error { case timedOut }
+/// Fixed, content-free categories for the pre-delivery decision and local log.
+enum DictationCursorReadError: String, Error {
+    case timedOut, unavailable, invalid
+}
 
 /// Used only when the shortcut had no readable range. A later empty
 /// position can constrain ordinary typing but cannot authorize a replacement,
@@ -210,9 +221,10 @@ struct DictationCaretRecovery {
     func pinForTyping() throws -> DictationSelectionPin? {
         let pin: DictationSelectionPin?
         do { pin = try firstObservation?.get() ?? DictationSelectionPin.capture(readRange) }
-        catch { throw CadenceError.fieldVerificationFailed }
+        catch let error as DictationCursorReadError { throw error }
+        catch { throw DictationCursorReadError.invalid }
         guard let pin else {
-            guard !requiresRange else { throw CadenceError.fieldVerificationFailed }
+            guard !requiresRange else { throw DictationCursorReadError.unavailable }
             return nil
         }
         guard pin.original.length == 0 else { throw CadenceError.selectionMoved }

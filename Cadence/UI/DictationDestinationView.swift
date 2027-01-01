@@ -10,7 +10,7 @@ struct DictationDestinationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("Where should this go?")
+            Text(prompt.heading)
                 .font(.system(size: 15, weight: .semibold))
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 10)
@@ -30,7 +30,7 @@ struct DictationDestinationView: View {
                             action: .original, id: "original")
             }
             if let title = prompt.currentTitle {
-                destination(title, icon: "text.cursor", detail: "Current cursor",
+                destination(title, icon: "text.cursor", detail: prompt.currentDetail,
                             action: .current, id: "current")
             }
 
@@ -90,6 +90,7 @@ struct DictationDestinationView: View {
                     Text(title).font(.system(size: 13, weight: .semibold))
                         .lineLimit(2).truncationMode(.middle)
                     Text(detail).font(.system(size: 12)).foregroundStyle(FlowTheme.textSecondary)
+                        .lineLimit(2).truncationMode(.middle)
                 }
                 Spacer(minLength: 2)
                 Image(systemName: "chevron.right").font(.system(size: 11, weight: .medium))

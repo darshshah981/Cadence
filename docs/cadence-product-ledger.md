@@ -1069,3 +1069,7 @@ The [keyboard review](cadence-local-followup.md#keyboard-only-review) confirmed 
 ## Review 174
 
 **077, 078, 081 and 118.** The [Dictation to Compose microphone check](cadence-development-evidence.md#microphone-handoff-from-dictation-to-compose) reproduced a stopped engine blocking the next capture and the three-channel converter returning silence. Both Compose starts received signal after the repair. This check covers the built-in mic and leaves the physical key-to-insertion trace open.
+
+## Review 175
+
+**011, 069, 072 and 156.** [Recovery before the first keystroke](cadence-development-evidence.md#recovery-before-the-first-keystroke) reproduced a lost cursor response in a writable field. Automatic recovery needs two confirmations of the original cursor. An explicit insertion requires a fresh empty cursor in the original app. Isolated native checks covered both paths and stopped a partial write without replay. Live editor coverage and the numbered acceptance states remain unchanged.

@@ -640,7 +640,7 @@ struct TranscriptHistoryRetention {
         let deadline: ContinuousClock.Instant
         fileprivate let text: String
         fileprivate let sourceID: UUID?
-        fileprivate let dictationSession: String?
+        let dictationSession: String?
         fileprivate(set) var notice: DictationDeliveryNotice?
         fileprivate var stoppedAfterUTF16: Int?
     }

@@ -4,7 +4,9 @@ import Foundation
 /// selected text, window titles or Accessibility objects belong in a view.
 struct DictationDestinationPrompt: Equatable, Sendable, Identifiable {
     enum Action: Equatable, Sendable { case original, current, copy, dismiss }
+    enum Purpose: Equatable, Sendable { case appSwitch, cursorRecovery }
     let id = UUID()
+    let purpose: Purpose
     let originalName: String?
     let canRestoreCursor: Bool
     let currentName: String?
@@ -13,7 +15,17 @@ struct DictationDestinationPrompt: Equatable, Sendable, Identifiable {
     var originalTitle: String {
         (canRestoreCursor ? "Insert in " : "Return to ") + (originalName ?? "original app")
     }
-    var currentTitle: String? { currentName.map { "Insert in " + $0 } }
+    var heading: String { purpose == .cursorRecovery ? "Your text is ready" : "Where should this go?" }
+    var currentTitle: String? {
+        currentName.map { purpose == .cursorRecovery ? "Insert here" : "Insert in " + $0 }
+    }
+    var currentMenuTitle: String? {
+        currentName.map { (purpose == .cursorRecovery ? "Insert at cursor in " : "Insert in ") + $0 }
+    }
+    var currentDetail: String {
+        if purpose == .cursorRecovery, let currentName { return "At the cursor in " + currentName }
+        return "Current cursor"
+    }
 }
 
 @MainActor
@@ -60,7 +72,7 @@ final class DictationDestinationChooser {
     func respond(_ action: Action, to id: UUID) {
         guard let prompt, prompt.id == id,
               action != .original || prompt.originalName != nil,
-              action != .current || displayedProcess != nil else { return }
+              action != .current || (prompt.currentName != nil && displayedProcess != nil) else { return }
         resume(current ? action : .dismiss)
     }
 
@@ -114,11 +126,13 @@ final class DictationDestinationChooser {
         original: ApplicationTargetCapture,
         pin: DictationInsertionTarget?,
         authority: any ApplicationTargetAuthorizing,
-        capability: any DictationTargetCapabilityServing
+        capability: any DictationTargetCapabilityServing,
+        purpose: DictationDestinationPrompt.Purpose = .appSwitch
     ) async -> Result {
         guard owner == nil, onChange != nil else { return .keep }
         let token = UUID()
-        let end = ContinuousClock.now + lifetime
+        let recovering = purpose == .cursorRecovery
+        let end = ContinuousClock.now + (recovering ? min(lifetime, .seconds(30)) : lifetime)
         owner = token
         deadline = end
         expiry = Task { [weak self] in
@@ -127,22 +141,29 @@ final class DictationDestinationChooser {
         }
         defer { if owner == token { cancel() } }
         var message: String?
-        var mayReturn = true
-        let canRestore = pin?.selection?.original.length == 0
+        var mayReturn = !recovering
+        let canRestore = !recovering && pin?.selection?.original.length == 0
         while owner == token, current {
             let shown = try? await authority.capture(source: .dictation)
             guard owner == token, current else { return .keep }
             let away = shown?.process != original.process
             let guidance: String?
-            if shown == nil {
+            if recovering {
+                // These words already have the original app's formatting and
+                // shortcuts. Never redirect them or activate another app.
+                guidance = away
+                    ? "Return to " + (original.displayName ?? "the original app") + " to insert, or copy your text."
+                    : message ?? "Cadence couldn’t confirm the cursor. Click where you want the text."
+            } else if shown == nil {
                 guidance = "Click a text field in the app you want to use."
             } else {
                 guidance = message ?? (away ? nil : "Place the cursor where you want your words.")
             }
             let question = DictationDestinationPrompt(
+                purpose: purpose,
                 originalName: away && mayReturn ? original.displayName ?? "original app" : nil,
                 canRestoreCursor: canRestore,
-                currentName: shown.map { $0.displayName ?? "current app" },
+                currentName: recovering && away ? nil : shown.map { $0.displayName ?? "current app" },
                 guidance: guidance
             )
             guard let action = await ask(question, token: token, shown: shown?.process) else {
@@ -184,6 +205,7 @@ final class DictationDestinationChooser {
                 // field only on demand, after the user has placed the cursor.
                 guard let shown, let target = try? await authority.capture(source: .dictation),
                       owner == token, current, shown.process == target.process,
+                      !recovering || target.process == original.process,
                       authority.matchesCurrent(target.process) else {
                     message = "The active app changed. Confirm the destination."
                     continue
@@ -197,6 +219,10 @@ final class DictationDestinationChooser {
                 do { selection = try DictationSelectionPin.capture(read) }
                 catch {
                     message = "Place a single cursor in the field and try again."
+                    continue
+                }
+                if recovering && selection == nil {
+                    message = "The app still isn’t sharing a cursor. Click in a text field or copy your text."
                     continue
                 }
                 let selected = DictationInsertionTarget(capture: target, fieldIsCurrent: check, selection: selection)

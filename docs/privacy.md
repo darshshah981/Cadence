@@ -146,7 +146,11 @@ The sparkle beside the app name means cleanup or drafting may change the text. W
 
 An editor can draw a blinking cursor without sharing its position with macOS. Cadence asks for the selection range, or one range from the editor’s list if the usual answer is missing. If the position is unavailable at the start of dictation, Cadence can check the same field again once the microphone is running and before typing. A later position must be empty and stable. It cannot authorize replacing selected text or pressing Return. A timeout requires a readable position before typing. These checks never read the editor’s words.
 
-**Not inserted** means Cadence stopped before typing. An editor can briefly report a different position while laying out text. For an empty cursor in an unchanged editor, Cadence can check twice more, 16 ms apart. Both checks must find the original cursor, field, window and app before any clipboard backup or typing. A changed selection, lost position, app switch or spoken Return command rules out this retry.
+**Not inserted** means Cadence stopped before typing. An editor can briefly report a different cursor while laying out text. Cadence can check twice more, 16 ms apart. If an editable field temporarily stops reporting a known empty cursor, Cadence can also check for it up to three times. Both paths require two consecutive confirmations of the original cursor, field, window and app. Selected text, an app switch or a spoken Return command rules out this automatic recovery.
+
+If the cursor is still unavailable before any typing, **Your text is ready** can appear for up to 30 seconds. Click a text field in the original app, then choose **Insert here**. Cadence checks for a single empty cursor at the new location. The panel shows no transcript and cannot take keyboard focus. **Copy text** puts this recording on the clipboard. **Dismiss** keeps the clipboard unchanged. Your usual History settings apply. Starting another recording or deleting this one closes the offer.
+
+Cadence never uses this retry after typing has started. A local diagnostic can distinguish a missing reply, a timeout and an invalid reply. It contains no cursor position, app name or text.
 
 When the last dictation was not inserted, open the Cadence menu and choose **Copy dictation that wasn’t inserted**, then paste where you want it. The command uses the current Copy Last result and respects History and expiry settings. If the result changes while the menu is open, the old command cannot copy a different recording.
 

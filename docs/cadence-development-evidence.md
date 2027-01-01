@@ -1,5 +1,15 @@
 # Cadence development evidence
 
+## Recovery before the first keystroke
+
+An editable field can temporarily stop answering cursor queries. Earlier versions treated a missing reply, timeout and invalid response alike. A synthetic editor reproduced the missed insertion even when the original position returned on the next read. All three new recovery tests failed before the change. The other 14 destination tests passed.
+
+Ordinary dictation can now wait briefly for two confirmations of the original empty cursor. A persistent gap can offer **Insert here** in the original app or **Copy text**. The prompt never retries a partial post. It expires after 30 seconds and can be dismissed or superseded. Deleting the source recording revokes the actions. The original app-switch choice retains its own 90-second window.
+
+The signed Debug run passed 644 tests with three unrelated opt-in cases skipped and no failures. The privacy canary scan passed. Across 32 new cases the checks covered temporary gaps, timeouts, stale choices, conflicting selections, field or app changes and recovery after a user choice. An isolated AppKit text view received intercepted Unicode events from the production insertion service. Automatic and user-directed recovery preserved the exact bytes, adjacent text and final cursor. A simulated loss after the first batch stopped delivery without replay.
+
+An offscreen review checked the action labels and nonactivating panel in 15 combinations of content and appearance. No test typed into another application or used the system clipboard. These checks do not establish which reply a particular external editor returned or measure real-world failure rates.
+
 ## Microphone handoff from Dictation to Compose
 
 On build 752, macOS reported a nine-channel voice-processed input for Dictation followed by a three-channel ordinary input for both Compose attempts. Both shortcuts started and stopped an audio engine. Those logs establish the input formats but contain no recording of the failed turns.
