@@ -5,6 +5,7 @@ enum TranscriptionAudioPreprocessor {
     private static let silenceWindowSize = 160
     private static let silenceThreshold: Float = 0.008
     private static let trimPaddingSamples = 2_400
+    private static let shortSpokenCapture = 24_000 // 1.5 seconds at the 16 kHz input rate.
 
     /// Incremental scheduling hints for append-only 16 kHz PCM. Fixed
     /// 10 ms windows span callbacks. Only offsets survive this scan.
@@ -50,7 +51,11 @@ enum TranscriptionAudioPreprocessor {
         // Keep the same leading context as the live microphone, without adding
         // trailing latency or changing alignment in saved meetings.
         let padding = preserveOpening ? 12_800 : trimPaddingSamples
-        let range = configuration.trimSilence ? retainedRange(in: samples, leadingPadding: padding) : samples.indices
+        // A key strike can be the only sound above the trim threshold.
+        // On a short utterance, trimming its tail can remove the entire word
+        // before normalization. Keep these already speech-gated clips intact.
+        let trim = configuration.trimSilence && !(preserveOpening && samples.count <= shortSpokenCapture)
+        let range = trim ? retainedRange(in: samples, leadingPadding: padding) : samples.indices
         let retained = samples[range]
         if configuration.normalizeAudio, let amplified = amplifiedAudio(retained) {
             return (amplified, range.lowerBound)

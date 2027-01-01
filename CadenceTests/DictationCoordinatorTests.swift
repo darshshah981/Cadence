@@ -3875,9 +3875,45 @@ struct SpokenInputRegressionTests {
     }
 
     @Test(arguments: [false, true])
+    func aLoudPressCannotTrimAwayASoftReplyBeforeNormalization(compose: Bool) async throws {
+        let press = tone(810, 0.2, frames: 480) + Array(repeating: Float.zero, count: 1_920)
+        let reply = tone(174, 0.004, frames: 8_000)
+        let samples = press + reply
+        let captured = capture(samples, block: 1_600)
+        #expect(captured.detected && captured.audio == samples)
+        let configuration = TranscriptionConfiguration(trimSilence: true, normalizeAudio: true)
+        // Keep the original saved-meeting behavior and a meaningful fixture.
+        #expect(TranscriptionAudioPreprocessor.preprocess(samples, configuration: configuration).count < samples.count)
+        let engine = WhisperKitTranscriptionEngine(
+            isComposeEngine: compose, startup: compose ? .standard : .dictation
+        ) { audio in
+            audio.count == samples.count && audio.suffix(1_600).contains { abs($0) > 0.01 } ? "Yes." : ""
+        }
+        try await engine.updateConfiguration(configuration)
+        try await engine.startSession()
+        await engine.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
+        let result = try await engine.finishSession(metrics: .init(
+            duration: 0.65, frameCount: samples.count, sampleRate: 16_000,
+            speechDetected: true, speechFrameCount: reply.count, peakLevel: 0.5
+        ))
+        #expect(result.cleanedText == "Yes.")
+    }
+
+    @Test
+    func shortReplyProtectionStillTrimsSilenceOnLongerSpeech() {
+        let signal = tone(180, 0.1, frames: 16_000)
+        let samples = signal + Array(repeating: Float.zero, count: 16_000)
+        let result = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            samples, configuration: .init(trimSilence: true, normalizeAudio: false), preserveOpening: true
+        )
+        #expect(result.leadingFrames == 0)
+        #expect(result.samples.starts(with: signal) && result.samples.count < samples.count)
+    }
+
+    @Test(arguments: [false, true])
     func spokenDecoderKeepsTheQuietOpeningWord(compose: Bool) async throws {
         let first = tone(175, 0.006, frames: 4_800) + [Float](repeating: 0, count: 1_600)
-        let samples = first + tone(260, 0.08, frames: 6_400)
+        let samples = first + tone(260, 0.08, frames: 22_400)
         let engine = WhisperKitTranscriptionEngine(isComposeEngine: compose, startup: compose ? .standard : .dictation) { audio in
             audio.count >= samples.count ? "Please send it" : "Send it"
         }
@@ -3885,7 +3921,7 @@ struct SpokenInputRegressionTests {
         try await engine.startSession()
         await engine.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
         let transcript = try await engine.finishSession(metrics: .init(
-            duration: 0.8, frameCount: samples.count, sampleRate: 16_000, speechDetected: true,
+            duration: 1.8, frameCount: samples.count, sampleRate: 16_000, speechDetected: true,
             speechFrameCount: samples.count, peakLevel: 0.5))
         #expect(transcript.cleanedText == "Please send it")
     }
