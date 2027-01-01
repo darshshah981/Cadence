@@ -72,7 +72,8 @@ final class DictationEngineFake: TranscriptionEngine {
     var failure: WhisperEngineError?
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {}
     func isPrepared() async -> Bool { true }
-    func prepare() async throws {}
+    private(set) var prepareCount = 0
+    func prepare() async throws { prepareCount += 1 }
     var suspendFinish = false
     var finishContinuation: CheckedContinuation<Void, Never>?
     var suspendStart = false

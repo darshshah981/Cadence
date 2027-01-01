@@ -796,7 +796,9 @@ struct HUDView: View {
 
     @ViewBuilder
     private func statusActivity(icon: StatusIcon, text: String, checkmarkScale: Double = 1) -> some View {
-        let isNoSpeech = icon == .error && HUDContentSizing.compactErrorText(for: text) == "No speech"
+        let label = icon == .error ? HUDContentSizing.compactErrorText(for: text) : text
+        let isNoSpeech = icon == .error && label == "No speech"
+        let showsMark = icon == .error && HUDContentSizing.showsErrorMark(for: text)
         Group {
             if icon == .spinner, text == "Transcribing" {
                 ScribeTranscribingStatusView(
@@ -809,7 +811,7 @@ struct HUDView: View {
                     case .spinner:
                         HUDSpinnerView()
                     case .error:
-                        if !isNoSpeech {
+                        if showsMark {
                             Image(systemName: "exclamationmark")
                                 .font(.system(size: 12, weight: .semibold))
                                 .foregroundStyle(FlowTheme.error)
@@ -829,10 +831,12 @@ struct HUDView: View {
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
 
-                    Text(icon == .error ? HUDContentSizing.compactErrorText(for: text) : text)
+                    Text(label)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundStyle(icon == .error && !isNoSpeech ? FlowTheme.error : FlowTheme.textSecondary)
                         .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                        .help(text)
                 }
             }
         }

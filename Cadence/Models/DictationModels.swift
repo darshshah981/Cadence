@@ -636,6 +636,12 @@ struct AudioCaptureSessionMetrics: Sendable {
     let peakLevel: Double
     var firstAudioUptime: UInt64?
     var firstSignalUptime: UInt64?
+
+    /// A quick release can be intentional. Never drop a short spoken word
+    /// or hide a device interruption merely because the capture was brief.
+    func isSilentTap(interrupted: Bool) -> Bool {
+        !speechDetected && !interrupted && duration < 0.8
+    }
 }
 
 /// Offsets refer to cleaned transcript text. No parallel copy of the transcript
@@ -1316,6 +1322,19 @@ enum HUDContentSizing {
     static let applicationNameMaximumWidth: CGFloat = 84
     static let statusTextMaximumWidth: CGFloat = 120
 
+    /// Give longer recovery reasons the full activity slot. The accessible
+    /// description still includes the specific next step.
+    static func showsErrorMark(for message: String) -> Bool {
+        switch message {
+        case CadenceError.selectionMoved.localizedDescription,
+             CadenceError.clipboardChanged.localizedDescription,
+             CadenceError.partialDictation.localizedDescription:
+            return false
+        default:
+            return compactErrorText(for: message) != "No speech"
+        }
+    }
+
     static func compactErrorText(for message: String) -> String {
         switch message {
         case "No speech",
@@ -1343,7 +1362,7 @@ enum HUDContentSizing {
         case CadenceError.partialDictation.localizedDescription:
             return "Audio interrupted"
         case CadenceError.fieldVerificationFailed.localizedDescription:
-            return "Check the field"
+            return "Check field"
         case CadenceError.secureDictationTarget.localizedDescription:
             return "Secure field"
         case "Draft not inserted":

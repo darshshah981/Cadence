@@ -92,14 +92,27 @@ struct DictationSelectionPin {
     let original: NSRange
     let readRange: @MainActor () -> NSRange?
 
+    private static func isValid(_ range: NSRange) -> Bool {
+        range.location >= 0 && range.location != NSNotFound && range.length >= 0
+            && range.length <= Int.max - range.location
+    }
+
     init?(readRange: @escaping @MainActor () -> NSRange?) {
-        guard let range = readRange(), range.location >= 0, range.location != NSNotFound,
-              range.length >= 0, range.length <= Int.max - range.location else { return nil }
+        guard let range = readRange(), Self.isValid(range) else { return nil }
         self.original = range
         self.readRange = readRange
     }
 
     var isUnchanged: Bool { readRange() == original }
+
+    /// A disappearing Accessibility range is not evidence of a user action.
+    /// Both conditions still stop delivery before any keystroke is posted.
+    func verifyStartingSelection() throws {
+        guard let current = readRange(), Self.isValid(current) else {
+            throw CadenceError.fieldVerificationFailed
+        }
+        guard current == original else { throw CadenceError.selectionMoved }
+    }
 
     private func expectedCaret(afterUTF16Count length: Int) -> Int? {
         guard length >= 0 else { return nil }

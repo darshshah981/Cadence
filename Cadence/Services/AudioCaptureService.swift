@@ -22,7 +22,9 @@ private struct SpeechActivity {
     private var energy: Float = 0
     private var differences: Float = 0
     private var maximum: Float = 0
-    private var recent: UInt16 = 0
+    /// A bounded 240 ms envelope in capture order. Unvoiced frames carry zero.
+    private var recent = [Float](repeating: 0, count: 24)
+    private var next = 0
     private(set) var detected = false
     private(set) var frames = 0
 
@@ -42,14 +44,48 @@ private struct SpeechActivity {
             // and pauses, is preserved. This is never a per-word audio filter.
             let voiced = energy > 0.000_057_6 && maximum < energy * 0.32
                 && differences > energy * 0.000_85 && differences < energy * 1.1
-            recent = (recent << 1) | (voiced ? 1 : 0)
             if voiced { frames += count }
-            if !detected && recent.nonzeroBitCount >= 6 { detected = true }
+            if !detected {
+                recent[next] = voiced ? energy : 0
+                next = (next + 1) % recent.count
+                if voiced { detected = hasSpeechEnvelope() }
+            }
             count = 0
             energy = 0
             differences = 0
             maximum = 0
         }
+    }
+
+    /// A fan or a sustained note can pass the frequency check. Look for
+    /// movement in the 30 ms envelope, and count only windows within 14 dB
+    /// of the recent peak so that one loud key and its decay cannot qualify.
+    private func hasSpeechEnvelope() -> Bool {
+        let floor = (recent.max() ?? 0) * 0.04
+        var supported = 0
+        var quiet = Float.greatestFiniteMagnitude
+        var loud: Float = 0
+        var older: Float = 0
+        var previous: Float = 0
+        for offset in recent.indices {
+            let current = recent[(next + offset) % recent.count]
+            guard current > 0 else {
+                older = 0
+                previous = 0
+                continue
+            }
+            // A quiet opening syllable can establish a change in level
+            // without counting as one of the six strong windows.
+            if current > floor { supported += 1 }
+            if older > 0 {
+                let sum = older + previous + current
+                quiet = min(quiet, sum)
+                loud = max(loud, sum)
+            }
+            older = previous
+            previous = current
+        }
+        return supported >= 6 && loud > 1.65 * quiet
     }
 }
 
@@ -110,7 +146,6 @@ final class SpeechOnsetGate {
         emit(chunk, level)
     }
 }
-
 
 /// A built-in speaker can feed its own playback back into the microphone.
 /// Query route flags only. No screen recording, audio loopback or inspection

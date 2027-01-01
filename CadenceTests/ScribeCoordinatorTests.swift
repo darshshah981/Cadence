@@ -5605,6 +5605,34 @@ struct ScribeCoordinatorTests {
         #expect(fixture.arbiter.activeKind == nil)
     }
 
+    @Test(arguments: [true, false])
+    func silentShortcutNeverDraftsAndSilentRefinementKeepsTheCurrentVersion(refine: Bool) async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
+        let fixture = ScribeCoordinatorFixture(
+            provider: provider, engine: RefinementSequenceEngine(texts: ["Tell Maya the preview is ready.", "Unwanted text."])
+        )
+        let coordinator = fixture.coordinator
+        try await coordinator.beginDirectDictation()
+        if refine {
+            await coordinator.finishRecording()
+            try await coordinator.beginRefinement()
+        }
+        var processing = false
+        coordinator.onStateChange = { if case .transcribing = $0 { processing = true } }
+        fixture.audio.silentTap = true
+        await coordinator.finishRecording()
+        #expect(!processing && !fixture.audio.isCapturing && fixture.arbiter.activeKind == nil)
+        #expect(fixture.audio.stopCount == (refine ? 2 : 1))
+        #expect(await provider.requests.count == (refine ? 1 : 0))
+        #expect(coordinator.cloudRefinementPreview == nil && coordinator.failure == nil)
+        if refine {
+            #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+            #expect(coordinator.canRefineReviewedDraft)
+        } else {
+            #expect(coordinator.state == .idle && coordinator.reviewedResult == nil)
+        }
+    }
+
     @Test
     func silentRefinementRestoresPreviousDraftWithoutProviderCall() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Original accepted draft"])
@@ -7990,6 +8018,8 @@ private final class StubAudioCaptureService: AudioCaptureServing, CaptureInterru
     }
 
     var chunkCount = 1
+    var silentTap = false
+    private(set) var stopCount = 0
     private(set) var isCapturing = false
     private(set) var startCount = 0
 
@@ -8003,6 +8033,11 @@ private final class StubAudioCaptureService: AudioCaptureServing, CaptureInterru
 
     func stopCapture() -> AudioCaptureSessionMetrics {
         isCapturing = false
+        stopCount += 1
+        if silentTap {
+            return .init(duration: 0.25, frameCount: 4_000, sampleRate: 16_000,
+                         speechDetected: false, speechFrameCount: 0, peakLevel: 0.06)
+        }
         return AudioCaptureSessionMetrics(
             duration: 1,
             frameCount: 16_000,

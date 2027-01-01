@@ -46,7 +46,7 @@ enum CadenceError: LocalizedError {
         case .returnSkipped:
             return "Return skipped — check the original field"
         case .fieldVerificationFailed:
-            return "Couldn’t verify the field — focus it and try again"
+            return "Couldn’t verify the field — check it before pasting"
         case .secureDictationTarget:
             return "Dictation stopped at a secure field"
         case .clipboardWriteFailed:
@@ -583,6 +583,10 @@ final class DictationCoordinator {
                 let mode = self.activeTriggerMode ?? triggerMode
                 if self.startup?.meter == nil {
                     self.startup?.meter = DispatchTime.now().uptimeNanoseconds
+                    // The first live meter update follows the speech gate.
+                    // A key tap alone must never start loading the decoder or
+                    // post a late “Transcribing” status during cancellation.
+                    self.warmBackendForCurrentSession()
                 }
                 self.publishHUD(
                     visualState: .recording(triggerMode: mode, showsHint: self.shouldShowHoldHint(for: mode)),
@@ -651,7 +655,6 @@ final class DictationCoordinator {
             analytics.track("shortcut_used", properties: ["sessionID": .string(sessionID), "mode": .string(triggerMode.rawValue)])
             analytics.track("dictation_started", properties: sessionAnalyticsProperties(triggerMode: recordingMode))
 
-            warmBackendForCurrentSession()
             prepareVocabularyIfNeeded()
             shortcutPreparation = personalizationStore.prepareShortcuts(for: activeTargetApplication?.bundleIdentifier)
         } catch {
@@ -671,13 +674,13 @@ final class DictationCoordinator {
     }
 
     private func warmBackendForCurrentSession() {
-        let owner = activeSessionID
+        guard let owner = activeSessionID else { return }
         Task { [weak self] in
-            guard let self else { return }
+            guard let self, self.activeSessionID == owner else { return }
 
             do {
                 _ = try await self.prewarmBackend()
-                guard let owner, self.activeSessionID == owner, self.state == .finalizing else { return }
+                guard self.activeSessionID == owner, self.state == .finalizing else { return }
                 self.publishHUD(visualState: .transcribing, subtitle: "", level: 0.35,
                                 waveformLevels: self.latestWaveformLevels, showsSubtitle: false)
             } catch {
@@ -790,14 +793,6 @@ final class DictationCoordinator {
 
         let finalizeStartedAt = Date()
         state = .finalizing
-        publishHUD(
-            visualState: .transcribing,
-            subtitle: "",
-            level: 0.3,
-            waveformLevels: latestWaveformLevels,
-            showsSubtitle: false
-        )
-
         let metrics = audioCaptureService.stopCapture()
         if let startup {
             timing.startShortcut = startup.shortcut
@@ -820,6 +815,16 @@ final class DictationCoordinator {
         let ingestion = audioStream?.close(cancel: false)
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
+        let silentTap = metrics.isSilentTap(interrupted: interrupted)
+        if !silentTap {
+            publishHUD(
+                visualState: .transcribing,
+                subtitle: "",
+                level: 0.3,
+                waveformLevels: latestWaveformLevels,
+                showsSubtitle: false
+            )
+        }
         do {
             finalizingIngestion = ingestion
             let complete = await ingestion?.value
@@ -833,7 +838,7 @@ final class DictationCoordinator {
             timing.drained = clock.nowNanoseconds()
             // A brief press with no speech is a no-op. Do not warm a model,
             // change the clipboard, or replace the last recoverable result.
-            if !metrics.speechDetected && !interrupted && metrics.duration < 0.8 {
+            if silentTap {
                 await transcriptionEngine.cancelSession()
                 guard activeSessionID == sessionID else { return }
                 activeTriggerMode = nil
@@ -1024,7 +1029,7 @@ final class DictationCoordinator {
                     } else if !isClipboardOnlySession {
                         throw ApplicationTargetAuthorityError.noExternalTarget
                     }
-                    if selectionPin?.isUnchanged == false { throw CadenceError.selectionMoved }
+                    try selectionPin?.verifyStartingSelection()
                     if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
                     try Task.checkCancellation()
                 }

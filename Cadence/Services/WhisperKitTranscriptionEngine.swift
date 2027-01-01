@@ -503,7 +503,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     static func spokenText(_ text: String) -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard let first = trimmed.first, "[(♪♫".contains(first) else { return trimmed }
-        let marker = #"(?:blank[_ ]audio|no[_ ]speech|silence|inaudible|music(?: playing)?|background noise|noise|applause|laughter|water splashing)"#
+        let marker = #"(?:blank[_ ]audio|no[_ ]speech|silence|inaudible|music(?: playing)?|background noise|noise|static|buzzing|humming|chimes?|chiming|sighs?|applause|laughter|water (?:splashing|running))"#
         let pattern = #"^(?:(?:\["# + marker + #"\]|\("# + marker + #"\)|[♪♫])[\s.!]*)+$"#
         return trimmed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil ? "" : trimmed
     }

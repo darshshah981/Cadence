@@ -330,7 +330,7 @@ final class ScribeCoordinator {
               let session = draftRevisionSession, session.origin.providerActionIdentity == action.actionIdentity,
               let request = activeRequest, request.intent == .compose, request.id == session.origin.actionID,
               request.context == nil, !isTranscriptOnly, !isPersistentMemoryCommandAction,
-              !isSelectedTextRewriteAction, !usesProjectStyle, !usesSelectedTextContext,
+              !isSelectedTextRewriteAction, !usesSelectedTextContext,
               activePersistentDraftFacts == nil, activeMemoryDraftFacts == nil,
               session.versions.first?.source != .originalTranscript else { return false }
         return true
@@ -940,6 +940,7 @@ final class ScribeCoordinator {
     }
 
     func finishRecording() async {
+        guard retiringRecording == nil else { return }
         if isRefining {
             await finishRefinementRecording()
             return
@@ -951,10 +952,16 @@ final class ScribeCoordinator {
         let runGeneration = generation
         defer { if runGeneration == generation { shortcutPreparation = nil } }
         performanceRecorder?.mark(.stopRequested, actionID: requestID)
-        state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
         performanceRecorder?.recordCapture(metrics, actionID: requestID)
         let endingStream = audioStream
+        if metrics.isSilentTap(interrupted: endingStream?.wasInterrupted == true),
+           reviewedResult == nil, literalTranscript?.isEmpty != false {
+            startRecordingRetirement(captureAlreadyStopped: true)
+            await dismissPanel()
+            return
+        }
+        state = .transcribing(requestID: requestID)
         let complete = await finishAudioIngestion(cancel: false)
         guard runGeneration == generation else { return }
 
@@ -2131,9 +2138,14 @@ final class ScribeCoordinator {
         guard case .listening = state, let action = refinementAction else { return }
         let expectedGeneration = generation
         let requestID = action.session.origin.actionID
-        state = .transcribing(requestID: requestID)
         let metrics = audioCaptureService.stopCapture()
         let endingStream = audioStream
+        if metrics.isSilentTap(interrupted: endingStream?.wasInterrupted == true) {
+            startRecordingRetirement(captureAlreadyStopped: true)
+            await cancelRefinement()
+            return
+        }
+        state = .transcribing(requestID: requestID)
         let complete = await finishAudioIngestion(cancel: false)
         guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
         do {
@@ -3364,11 +3376,11 @@ final class ScribeCoordinator {
     private var drainingAudio: (id: UUID, task: Task<Bool, Never>)?
 
     @discardableResult
-    private func startRecordingRetirement() -> Task<Void, Never>? {
+    private func startRecordingRetirement(captureAlreadyStopped: Bool = false) -> Task<Void, Never>? {
         if let retiringRecording { return retiringRecording }
         guard let lease = voiceLease else { return nil }
         voiceLease = nil
-        if case .listening = state { _ = audioCaptureService.stopCapture() }
+        if !captureAlreadyStopped, case .listening = state { _ = audioCaptureService.stopCapture() }
         let ingestion = audioStream?.close(cancel: true) ?? drainingAudio?.task
         audioStream = nil
         drainingAudio = nil

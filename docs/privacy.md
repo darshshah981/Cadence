@@ -140,7 +140,7 @@ After each event of grouped text, or up to 16 individual Unicode scalars in a cu
 | **Not inserted** | Cadence did not type this entry. | Review the destination before copying and pasting. |
 | **Copied to clipboard only** | The clipboard accepted a copy. Cadence did not type into a field. | Choose where to paste. |
 
-The floating bar uses **Check text** when the result needs review. Posting a Return key alone does not establish that anything was submitted. Cadence never automatically repeats an uncertain insertion. When analytics are enabled, the delivery category distinguishes clipboard writes, keyboard events and cursor observations without including positions or text.
+The floating bar shows **Done** when the cursor advances as expected and **Check text** when Cadence cannot confirm the result. **Copied** means the clipboard already holds the text. **Copy Last** is an action you can choose to retrieve a result. **Selection changed** means the field reported a different cursor or selection before typing. **Check field** means Cadence could no longer verify the field or cursor. **Clipboard changed** means Cadence preserved newer clipboard content. **Audio interrupted** means the transcript may be incomplete. Check the editor before pasting to avoid duplicates. Posting a Return key alone does not establish that anything was submitted. Cadence never automatically repeats an uncertain insertion. When analytics are enabled, the delivery category distinguishes clipboard writes, keyboard events and cursor observations without including positions or text.
 
 In the expanded idle bar, a warning triangle replaces Copy Last when
 delivery is uncertain or Return was skipped. Check the original field
@@ -245,6 +245,8 @@ Cadence holds one changed original in memory for up to two minutes. Forget remov
 ## Audio
 
 Cadence records audio only while you are using Dictation, Compose voice capture, or meeting capture. Audio is processed locally for transcription. Cadence does not send audio to a Compose provider or analytics.
+
+Dictation and Compose keep up to about 800 ms of opening sound in memory after recording starts, so a quiet first word can reach the recognizer. A quick release with no detected speech leaves the editor, clipboard and History alone. If the built-in speakers are already playing through the built-in audio route when capture starts, Cadence requests macOS voice processing to reduce playback reaching the built-in microphone. It falls back to ordinary capture if unavailable. This does not activate screen or system-audio recording and cannot isolate every competing voice.
 
 ## Transcripts
 

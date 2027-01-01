@@ -251,6 +251,13 @@ struct HUDVisualGeometryTests {
             "Cadence needs permission to continue",
             "Nothing was captured. Check your microphone and try again.",
             "Draft not inserted",
+            CadenceError.selectionMoved.localizedDescription,
+            CadenceError.clipboardChanged.localizedDescription,
+            CadenceError.partialDictation.localizedDescription,
+            CadenceError.fieldVerificationFailed.localizedDescription,
+            CadenceError.secureDictationTarget.localizedDescription,
+            CadenceError.insertionInterrupted.localizedDescription,
+            CadenceError.returnSkipped.localizedDescription,
             "Couldn’t finish that — try again"
         ]
 
@@ -259,7 +266,8 @@ struct HUDVisualGeometryTests {
             let textWidth = (displayText as NSString).size(
                 withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)]
             ).width
-            #expect(textWidth + 16 + HUDContentSizing.contentGap <= HUDMetrics.waveformWidth)
+            let markWidth = HUDContentSizing.showsErrorMark(for: message) ? 16 + HUDContentSizing.contentGap : 0
+            #expect(textWidth + markWidth <= HUDMetrics.waveformWidth)
         }
         #expect(HUDContentSizing.compactErrorText(
             for: "No voice detected — try again"

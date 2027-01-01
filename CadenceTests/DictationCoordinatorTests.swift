@@ -18,8 +18,10 @@ struct DictationCoordinatorTests {
         await fixture.coordinator.startDictation()
         await fixture.coordinator.finishDictation()
         #expect(fixture.engine.cancelCount == 1 && fixture.arbiter.activeKind == nil)
+        #expect(fixture.engine.prepareCount == 0)
         #expect(published == 0 && fixture.insertion.events.isEmpty)
         #expect(fixture.pasteboard.changeCount == 0)
+        #expect(!outcomes.contains(.transcribing) && !outcomes.contains(.preparingModel))
         #expect(!outcomes.contains(.success) && outcomes.last == HUDState.logoIdle.visualState)
     }
 
@@ -601,6 +603,7 @@ struct DictationCoordinatorTests {
             try await Task.sleep(for: .milliseconds(5))
         }
         #expect(levels == [0.65])
+        #expect(fixture.engine.prepareCount == 1)
         #expect(gate.speechFrames == 7)
         await fixture.coordinator.finishDictation()
         #expect(fixture.engine.finishedSamples == [3, 4, 5, 6, 7, 8, 9])
@@ -1318,6 +1321,25 @@ struct DictationCoordinatorTests {
             #expect(fixture.insertion.events == [.insert(payload), .pressReturn])
             #expect(fixture.feedback.completionCount == 1)
         }
+    }
+
+    @Test(arguments: ["missing", "invalid", "moved"])
+    func selectionFailureReportsOnlyWhatTheEditorActuallyConfirmed(_ condition: String) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.targetCapability.selection = NSRange(location: 9, length: 0)
+        var states: [HUDVisualState] = []
+        fixture.coordinator.onHUDChange = { states.append($0.visualState) }
+        await fixture.coordinator.startDictation()
+        switch condition {
+        case "missing": fixture.targetCapability.selection = nil
+        case "invalid": fixture.targetCapability.selection = NSRange(location: NSNotFound, length: 0)
+        default: fixture.targetCapability.selection = NSRange(location: 14, length: 0)
+        }
+        await fixture.coordinator.finishDictation()
+        let reason: CadenceError = condition == "moved" ? .selectionMoved : .fieldVerificationFailed
+        #expect(states.contains(.error(message: reason.localizedDescription)))
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
     }
 
     @Test
@@ -3740,8 +3762,21 @@ struct SpokenInputRegressionTests {
             seed = seed &* 1_664_525 &+ 1_013_904_223
             return (Float(seed) / Float(UInt32.max) - 0.5) * 0.024
         }
-        for audio in [Array(repeating: Float.zero, count: 4_800), click,
-                      tone(60, 0.012, frames: 16_000), hiss] {
+        let fan = (0..<16_000).map { i -> Float in
+            let phase = Double(i) * 2 * .pi / 16_000
+            return Float(0.005 * sin(120 * phase) + 0.003 * sin(60 * phase)) + hiss[i] * 0.12
+        }
+        let sustained = (0..<16_000).map { i -> Float in
+            Float(0.015 * sin(Double(i) * 2 * .pi * 455 / 16_000))
+        }
+        var key = [Float](repeating: 0, count: 4_800)
+        for i in 0..<3_600 {
+            let phase = Double(i) * 2 * .pi / 16_000
+            let overtones = 0.3 * sin(1_728 * phase) + 0.34 * sin(542 * phase) + 0.16 * sin(208 * phase)
+            key[800 + i] = Float(0.15 * overtones * exp(-Double(i) / 207))
+        }
+        for audio in [Array(repeating: Float.zero, count: 4_800), click, key,
+                      tone(60, 0.012, frames: 16_000), hiss, fan, sustained] {
             let result = capture(audio, block: block)
             #expect(!result.detected)
             #expect(result.audio.isEmpty)
@@ -3760,6 +3795,15 @@ struct SpokenInputRegressionTests {
         #expect(capture(short, block: block).audio == short)
     }
 
+    @Test
+    func separatedSoftOpeningIsRetainedEvenWhenTheNextSyllableIsMuchLouder() {
+        let opening = (0..<4_800).map { Float(0.006 * sin(Double($0) * 2 * .pi * 175 / 16_000)) }
+        let next = (0..<6_400).map { Float(0.085 * sin(Double($0) * 2 * .pi * 265 / 16_000)) }
+        let audio = opening + [Float](repeating: 0, count: 1_600) + next
+        let result = capture(audio, block: 320)
+        #expect(result.detected && result.audio == audio)
+    }
+
     @Test(arguments: [false, true])
     func spokenDecoderKeepsTheQuietOpeningWord(compose: Bool) async throws {
         let first = tone(175, 0.006, frames: 4_800) + [Float](repeating: 0, count: 1_600)
@@ -3776,7 +3820,8 @@ struct SpokenInputRegressionTests {
         #expect(transcript.cleanedText == "Please send it")
     }
 
-    @Test(arguments: ["[BLANK_AUDIO]", "[blank audio]", " (music) ", "[silence] [Music]", "♪ ♪"])
+    @Test(arguments: ["[BLANK_AUDIO]", "[blank audio]", " (music) ", "[silence] [Music]", "♪ ♪",
+                      "(static)", "(sighs)", "(chiming)", "(chimes)", "(buzzing)"])
     func aSoundDescriptionIsNotADictatedMessage(marker: String) async throws {
         let pcm = tone(167, 0.1, frames: 8_000)
         let engine = WhisperKitTranscriptionEngine(startup: .dictation) { _ in marker }
