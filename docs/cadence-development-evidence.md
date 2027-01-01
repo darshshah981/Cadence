@@ -1,5 +1,57 @@
 # Cadence development evidence
 
+## One prepared speech model and current vocabulary
+
+Dictation and Compose can reuse one prepared Base English model. Each recording still owns its audio, cancellation, draft and destination. Fast and Accurate change how much work the selected recognizer can do. They no longer change the selected model. A [built-in vocabulary](cadence-speech-vocabulary.md) adds 2,511 preferred spellings and 603 alternatives. Base English can use the public spellings to finish a partly decoded name. A separate formatter applies the spelling to ordinary prose, after command detection. Personal dictionary entries take priority. The switch in Settings → Dictation → Dictionary controls both stages. Meetings stay separate.
+
+### Company and product names in real speech
+
+The [public comparison](../tools/DictationPauseProbe/README.md#public-ai-terms-comparison) checked exact case and spelling, with counts capped at the reference occurrences in each clip. The longest matching name is counted first. The two comparisons answer different questions.
+
+**What did the vocabulary contribute on its own?** The production speech engine replayed each digital clip twice on one already prepared compact Base English model. Only the built-in vocabulary setting changed. Order alternated by clip. Of the 66 extra correctly spelled mentions, ten came before formatting and 56 more came from spelling correction. These counts describe an initial comparison before the last guarded aliases and overlap fix. The preferred spellings sent to the decoder stayed identical.
+
+| Public recordings | Mentions | Vocabulary off | Hints only | Hints and spelling |
+| --- | ---: | ---: | ---: | ---: |
+| Earnings25, first batch | 508 | 393 | 394 | 429 |
+| Earnings25, second batch | 312 | 240 | 247 | 266 |
+| AI-Terms | 64 | 35 | 37 | 39 |
+| All 681 clips | 884 | 668 | 678 | 734 |
+
+**What changed across the whole update?** The following comparison includes the audio and compute changes. Unlike the switch-only check, it ran the audio through the simulated microphone conversion and speech gate first. The two runs have different baselines.
+
+A paired replay scored 625 of 820 company, product and technical mentions correctly before the change, 638 in the new raw recognition and 690 after spelling correction. Word errors across all 16,227 reference words fell from 1,447 to 1,423. Exact mentions improved in 63 clips and regressed in four. In the second batch alone, the score rose from 240 to 265 of 312. For example, OpenAI rose from 16 to 21 of 25, CrowdStrike rose from 36 to 41 of 51 and Qualcomm fell from eight to seven of nine. A stricter context rule left “cohere health” lowercase and cost one exact match. The public AI-news passages went from 36 of 64 to 38 raw and 40 after spelling correction.
+
+[Earnings25](https://arxiv.org/abs/2607.23813) supplied 669 excerpts across 21 public calls, selected for 95 technology names. One batch informed Copilot spellings. The other 275 excerpts were held apart from that tuning. [Trelis AI-Terms](https://huggingface.co/datasets/Trelis/ai-terms-public) supplied 12 passages from one speaker. See the [extraction recipe and attribution](../tools/DictationPauseProbe/README.md#optional-company-and-product-names) for both. These are deliberately name-heavy samples. They do not measure everyday dictation, every listed name or the user's own accent.
+
+### Recognition time and ordinary speech
+
+The offline paired replay used Accurate settings, alternated order per clip and kept model loading out of the warm samples. Each path used the production conversion, speech gate and trimming rules. The reported time covers processing of the prepared audio, recognition and spelling. It excludes key handling, microphone startup, visible feedback and editor delivery. Applying the final spelling rules to saved decoder outputs changed eleven generated examples and one public excerpt out of 2,012 candidate texts. The word metric counts insertions, deletions and substitutions while ignoring case and most punctuation.
+
+| Replay | Words | Previous errors | New errors | Previous median | New median |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 438 original recordings | 4,995 | 435 | 435 | 139 ms | 119 ms |
+| Same 438 with added background | 4,995 | 770 | 749 | 140 ms | 119 ms |
+| All 876 replays | 9,990 | 1,205 | 1,184 | 140 ms | 119 ms |
+| Subset of 270 replays with at most seven words | 1,570 | 301 | 304 | 100 ms | 86 ms |
+
+The 95th percentile fell from 212 to 186 ms over the 876 replays. There were 49 clips with fewer errors and 36 with more. The additional 292 replays of previously unseen utterances from the same speakers went from 365 to 367 errors. Noise processing ran on 249 mixtures and no originals. The overall gain does not establish an accuracy improvement for short phrases, competing voices or every background.
+
+The originals came from the clean and other test sets of [LibriSpeech](https://www.openslr.org/12/) by Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Six recordings per speaker across 73 speakers were replayed unchanged and with generated interference or another public voice. The first group used steady and tonal backgrounds at 6–15 dB. The second included changing music-like chords, competing speech and occasional impacts at 7–16 dB. No recordings or transcripts are included here.
+
+A further 91 generated speech cases went from 20 to 18 word errors out of 697. All ten silence, key, tone and noise controls stopped at the speech gate. In 264 synthesized name and vocabulary clips, exact mentions rose from 202 to 331 out of 392. That includes 64 to 122 of 136 product mentions. Phrases involving people went from 40 to 68 of 100. The speech examples informed the spelling rules, including paired tools such as Codex and Claude Code, so these figures describe the development set. Three of 100 ordinary-language controls produced different text, one a case change. None gained a spurious brand. Synthesized speech is a regression check, with no claim of human accuracy.
+
+### Why only the decoder is smaller
+
+A Neon engineering review in Antigravity informed local experiments with compute placement, conservative audio processing and decoder compression. No agent or second recognizer is involved at runtime. On a short generated calibration set, compressing the encoder as well slowed the median from about 91 to 107 ms with the same CPU mel transform. Compressing only the decoder took about 82 ms in that experiment. The measured production-style timings above use a separate, larger set.
+
+The [optional local cache](../tools/DictationPauseProbe/README.md#optional-base-english-decoder-cache) reduces the active weight files from 138.9 to 89.6 MiB. Keeping the original model for startup and recovery uses about 50 MiB of additional disk space for the cache. Resident memory was not measured. A new tokenizer over the same two verified files reused the immutable vocabulary index in under 0.01 ms after an initial 348 ms preparation in a local Debug probe. Preparation runs outside the audio callback. The app never needs the training data or a network request to build these hints.
+
+### Integration checks
+
+A separate offline run used the production coordinator, a nine-channel conversion fixture, the real speech gate and an isolated simulated editor. All 251 generated and public cases reached one insertion each with no clipboard change. Median time from finish to the transcript was 103 ms. The simulated editor confirmed a write at 103 ms median and 187 ms at the 95th percentile. The test checks delivery count and timing. It does not establish whether each inserted transcript was correct. Compose borrowed the same accelerated model, recognized “once I speak” and released its reference without unloading the Dictation model.
+
+The signed Debug run passed 800 tests across 29 selected suites with three opt-in tests skipped and no failures. The skipped cases covered a signed reopen and two local writing-model checks. The privacy canary scan passed. The offscreen interface review produced 678 frames, 117 accessibility checks and zero visible windows. The new dictionary setting was inspected in light, dark and larger layouts. This run used no microphone, general clipboard, live editor or writing provider. It did not exercise the physical shortcut, the user's voice or an end-to-end desktop UI test.
+
 ## Short replies and the recording meter
 
 A synthetic key strike followed by a quiet “yes,” “no” or “once I speak” exposed a second cause of missed speech. Trimming retained only 167 ms of each recording and Whisper Base English returned no transcript in all three cases. The speech gate had accepted them. Dictation, Compose and spoken refinement now preserve the full recording through 1.5 seconds before applying the configured gain. Longer recordings still trim silence, and meeting trimming is unchanged. With trimming enabled, offline replay through the microphone converter, speech gate and Base English recovered all three replies. All ten silence, key, tone and noise controls still produced no transcript.

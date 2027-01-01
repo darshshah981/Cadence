@@ -2,6 +2,68 @@
 
 With a warm local WhisperKit model, enable **Transcribe during pauses** in Settings. Dictate “Please schedule the project review for Thursday afternoon.” Pause for a second, then release. Repeat and say “Actually, make that Friday morning” before releasing. The final transcription must retain the correction. Disable the switch to restore one pass at release.
 
+## Public AI-Terms comparison
+
+The optional [public speech probe](PublicTerms.swift) compares **Built-in vocabulary** off and on using the exact same prepared Base English model. It calls the production speech engine and prose formatter with a fresh configuration. It alternates the order and reports case-sensitive whole-term matches, capped at the reference count in each clip, before and after formatting. It never opens the microphone or an editor, reads saved dictation, calls a writing provider or prints a transcript.
+
+The input is Ronan McGovern's [AI-Terms public split, Trelis Research (2026)](https://huggingface.co/datasets/Trelis/ai-terms-public), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). One speaker reads twelve AI-news passages containing 64 annotated mentions. The probe decodes them to mono 16 kHz PCM in a private temporary folder. This local exact-match measure differs from the benchmark's character error metric. It gives no estimate of accuracy across accents.
+
+Start with a recent Debug build and the installed Base English model. The wrapper requires Python 3.11 or later with PyArrow, plus FFmpeg. It accepts only the published file at the pinned revision. The initial package and dataset downloads require a connection. The speech comparison itself runs with outbound IP connections denied.
+
+```sh
+scratch="$(mktemp -d)"
+python3.11 -m venv "$scratch/env"
+"$scratch/env/bin/python" -m pip install pyarrow
+curl --fail --location --output "$scratch/test.parquet" \
+  'https://huggingface.co/datasets/Trelis/ai-terms-public/resolve/915efc056342fe4566e07b88b909b17acb9bb479/data/test-00000-of-00001.parquet'
+PATH="$scratch/env/bin:$PATH" CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData \
+  bash tools/DictationPauseProbe/public-terms.sh --run "$scratch/test.parquet"
+```
+
+For an Apple Development signed app, also set `CADENCE_PROBE_DEVELOPMENT_SIGNING=1`. The two settings must use the same model identity. An empty dictionary, unsupported input, missing model or incomplete warmup fails the run. Discard the scratch environment and public download when finished. Do not use private recordings as replacements.
+
+### Optional company and product names
+
+For a broader check, the same command accepts two additional files from [Earnings25](https://huggingface.co/datasets/florencejiang/earnings25). The two shards have many references to technology brands. The selection is intentionally enriched for those names. Scores cannot be generalized to ordinary dictation or to the entire benchmark.
+
+```sh
+base='https://huggingface.co/datasets/florencejiang/earnings25/resolve/b4864bf8f0cd1e3b153e502d45bb29cd46993f21/full'
+curl --fail --location --output "$scratch/earnings6.parquet" "$base/test-00006-of-00024.parquet"
+curl --fail --location --output "$scratch/earnings19.parquet" "$base/test-00019-of-00024.parquet"
+PATH="$scratch/env/bin:$PATH" CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData \
+  bash tools/DictationPauseProbe/public-terms.sh --run "$scratch/test.parquet" \
+  "$scratch/earnings6.parquet" "$scratch/earnings19.parquet"
+```
+
+The downloads total about 812 MiB for the two additional files. [Fixture preparation](prepare-public-terms.py) verifies the file hashes, groups adjacent same-speaker phrases into short excerpts and adds 175 ms of audio at each available edge. It selects complete phrases using a fixed inventory of 95 brand, product and related technical spellings. The 669 resulting excerpts contain 820 reference mentions. Neither the reference labels nor the name inventory used for scoring are passed to the recognizer. The count uses the longest non-overlapping match from each clip’s labels, so a single “Apple Watch” cannot also satisfy a separate “Apple” label in the same clip. The audio stays in the temporary folder. Each run removes its decoded files when it exits.
+
+Credit goes to Denglin Jiang, Haoran Zhou, Anshul Wadhawan, Brendan Fahy, Vinay Ramesh, David Weisberg, Dmitriy Derkachevskiy, Helen Sheehan, Srivas Prasad and Michele Franceschini, Bloomberg, [Earnings25, Interspeech 2026](https://arxiv.org/abs/2607.23813). The [original dataset](https://doi.org/10.5281/zenodo.18762167) includes transcript annotations and metadata under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and audio of publicly disclosed corporate calls. This repository contains the extraction procedure and aggregate results only.
+
+
+## Optional Base English decoder cache
+
+On Apple silicon, Cadence keeps the selected Base English audio encoder and mel transform at their original precision. The CPU computes the mel transform. Core ML can use the Neural Engine for the encoder and the decoder. The original local model can handle recordings while the optimized pipeline warms up. The app adopts the new pipeline when idle. Dictation and Compose share the prepared model when their selections match, with one prediction at a time and separate recording state.
+
+The developer tool [compact-base.py](compact-base.py) creates a local representation of the original decoder using [Core ML per-channel symmetric INT8 weight quantization](https://apple.github.io/coremltools/docs-guides/source/opt-quantization-api.html). It touches only weight tensors meeting the 16,384-element threshold. It needs Xcode command-line tools, Python 3.11, the supported Base English download and a compatible version of the Apple compiler. Use a disposable environment.
+
+```sh
+scratch="$(mktemp -d)"
+python3.11 -m venv "$scratch/tools"
+"$scratch/tools/bin/python" -m pip install 'coremltools==9.0' 'numpy<2.4'
+"$scratch/tools/bin/python" -I tools/DictationPauseProbe/compact-base.py --stage "$scratch/candidate"
+```
+
+Staging creates an isolated folder outside the live store. Inspect and compare the candidate before enabling it. To opt in locally, run
+
+```sh
+"$scratch/tools/bin/python" -I tools/DictationPauseProbe/compact-base.py --install
+```
+
+The installed cache lives in `~/Library/Application Support/Cadence/WhisperKit/Optimizations/base.en-int8-v1`. Neither mode overwrites a previous destination. The producer and loader check the original decoder and generated model program and weights against pinned fingerprints. Compiler output may vary across systems. If the fingerprints differ, stop and requalify that combination before changing pins. Cadence retains the installed model when the optional cache is missing, stale, inconsistent or cannot load. It never downloads a replacement as part of acceleration.
+
+The optimized pipeline references about 89.6 MiB of weight files, compared with 138.9 MiB in the original. Retaining the original for startup and rollback adds about 50 MiB on disk for the cache, plus any system-managed Core ML compilation data. These figures do not measure resident memory. To revert, quit Cadence, move just the optional cache folder outside the model store and reopen Cadence. Keep the original download and tokenizer in place.
+
+
 ## Reproduce the engine comparison
 
 Build the Debug app with testability enabled and install Base English through Cadence. From the repository root on macOS, run

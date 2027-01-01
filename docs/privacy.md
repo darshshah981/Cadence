@@ -41,7 +41,9 @@ grant permission to retain context or authorize sending it to a model.
 
 The unreleased candidate offers a Download action during onboarding and in Settings → Dictation → Writing Style. WhisperKit requests model and tokenizer files from Hugging Face. The host can observe the requested model and ordinary network metadata. The setup action takes no microphone audio. Cancelling can leave files on this Mac and cannot recall a request already sent.
 
-Cadence requests local weights during ordinary preparation and checks the tokenizer before loading. WhisperKit can independently fall back to the network when tokenizer parsing fails. A file could change between the two reads. Offline operation and the absence of unexpected network requests still need independent observation.
+Ordinary preparation uses the model already on this Mac. Cadence loads the local tokenizer directly, checks the file identities across parsing and stops if the selected files are invalid. This path avoids WhisperKit’s automatic network retry for a missing tokenizer. The optional compact decoder is derived locally from a supported Base English download.
+
+The [built-in vocabulary](cadence-speech-vocabulary.md) ships with the app. It uses public terms for recognition hints and nearby words in the current transcript for spelling. It does not collect names from contacts, documents, other windows, personal dictionary entries or history. You can turn it off in Settings → Dictation → Dictionary. Your own spelling rules still apply. If you choose a cloud writing provider for Compose, corrected text can be part of the writing request.
 
 ## Meeting playback and recovered files
 

@@ -73,6 +73,8 @@ On first launch, Cadence asks for the permissions macOS requires for dictation:
 
 In the current development source, choose **Download** during onboarding or under **Settings → Dictation → Writing Style** if the speech model is missing. Check the model name and estimated size. Meetings use Base English separately when another model is selected for Dictation. Existing installations may still use an earlier setup flow.
 
+Dictation and Compose can share one prepared speech model. **Fast** and **Accurate** change the recognition effort while keeping that selection. For newer words, people and product names, see the [built-in vocabulary](docs/cadence-speech-vocabulary.md). You can turn it off under **Settings → Dictation → Dictionary** and keep your own spellings.
+
 Cadence may ask you to restart the app after granting permissions because macOS sometimes requires a relaunch before new trust settings take effect.
 
 Cadence uses [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow) to open the correct System Settings pane and present a draggable Cadence app card when macOS requires the app to be added manually.
