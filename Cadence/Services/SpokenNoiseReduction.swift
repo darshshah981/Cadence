@@ -3,7 +3,7 @@ import Foundation
 
 /// Attenuate a persistent background on short 16 kHz spoken clips. No
 /// microphone access, extra model, learned noise profile or cross-clip state.
-/// A nil result means use the exact original input.
+/// Noise reduction and decoder-only leading context are mutually exclusive.
 enum SpokenNoiseReduction {
     private static let hop = 160
     private static let length = 400
@@ -11,6 +11,31 @@ enum SpokenNoiseReduction {
     private static let half = size / 2
     private static let window: [Float] = (0..<length).map { i in
         0.5 * (1 - cos(2 * Float.pi * Float(i) / Float(length - 1)))
+    }
+
+    /// Only the decoder sees this array. Keep the original frames for the
+    /// speech gate, preview matching, durations and any recording metadata.
+    static func decoderInput(_ input: [Float]) -> [Float] {
+        if let filtered = reduced(input) { return filtered }
+        guard (16_001...32_000).contains(input.count), !Task.isCancelled,
+              vDSP.sumOfMagnitudes(input).isFinite, vDSP.maximumMagnitude(input) <= 1 else { return input }
+
+        // A quick key-down can leave almost no lead-in to a first syllable.
+        // Estimate a quiet floor and a typical speech level in 10 ms windows.
+        // Exclude the last window at the release boundary.
+        let levels = stride(from: 0, to: input.count - hop, by: hop).map { start in
+            vDSP.rootMeanSquare(input[start..<(start + hop)])
+        }
+        let ranked = levels.sorted()
+        let quietCount = ranked.count * 15 / 100
+        let floor = ranked.prefix(quietCount).reduce(0, +) / Float(quietCount)
+        let speech = ranked[(ranked.count - 1) * 9 / 10]
+        guard speech >= 0.01, speech > 4 * floor,
+              levels.prefix(17).contains(where: { $0 > max(2 * floor, 0.2 * speech) }) else { return input }
+
+        // The onset is within 160 ms of the start. Supply 320 ms of quiet
+        // context immediately, with no extra capture time or second prediction.
+        return [Float](repeating: 0, count: 32 * hop) + input
     }
 
     static func reduced(_ input: [Float]) -> [Float]? {

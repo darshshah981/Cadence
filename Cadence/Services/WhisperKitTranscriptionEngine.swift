@@ -711,9 +711,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         let baseSpeech = spokenInput && settings.model == .baseEnglish
         let useVocabulary = baseSpeech && settings.currentVocabularyEnabled
-        // Keep the original clip for trim/preview identity and for meetings.
-        // The filter has no state and never changes the number of samples.
-        let input = baseSpeech && settings.normalizeAudio ? SpokenNoiseReduction.reduced(audio) ?? audio : audio
+        // Meeting timestamps and preview identity always use the original
+        // clip. Only a normalized spoken turn may need decoder lead-in.
+        let input = baseSpeech && !savedMeeting && settings.normalizeAudio
+            ? SpokenNoiseReduction.decoderInput(audio) : audio
         let results: [TranscriptionResult]
         do {
             results = try await pipeline.transcribe(

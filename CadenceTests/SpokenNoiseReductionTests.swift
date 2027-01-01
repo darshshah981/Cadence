@@ -89,12 +89,40 @@ struct SpokenNoiseReductionTests {
     }
 
     @Test
-    func onePredictionUsesTheFilterOnlyForNormalizedBaseSpeech() async throws {
+    func onlyClearEarlySpeechGetsDecoderContextWithoutLosingAnySamples() {
+        func burst(_ count: Int, start: Int, level: Float = 0.12) -> [Float] {
+            (0..<count).map { frame in
+                guard frame >= start, frame < start + 9_600 else { return 0 }
+                return level * sin(2 * Float.pi * Float(frame) * 380 / 16_000)
+            }
+        }
+        for count in [16_001, 24_000, 32_000] {
+            let input = burst(count, start: 16 * 160)
+            let prepared = SpokenNoiseReduction.decoderInput(input)
+            #expect(prepared.count == input.count + 5_120)
+            #expect(prepared.prefix(5_120).allSatisfy { $0 == 0 })
+            #expect(prepared.dropFirst(5_120).elementsEqual(input))
+        }
+        for input in [
+            [], burst(16_000, start: 0), burst(32_001, start: 0),
+            burst(20_000, start: 17 * 160), burst(20_000, start: 0, level: 0.001),
+            [Float](repeating: 0, count: 22_000), [Float](repeating: 0.02, count: 22_000)
+        ] {
+            #expect(SpokenNoiseReduction.decoderInput(input) == input)
+        }
+        var malformed = burst(20_000, start: 0)
+        malformed[32] = .nan
+        let unchanged = SpokenNoiseReduction.decoderInput(malformed)
+        #expect(unchanged.count == malformed.count && unchanged[32].isNaN)
+    }
+
+    @Test(arguments: [false, true])
+    func onePredictionAdaptsOnlyNormalizedBaseSpeech(early: Bool) async throws {
         actor Predictions {
             private(set) var count = 0
             func record() { count += 1 }
         }
-        let audio = signal(hum: 0.018)
+        let audio = early ? Array(signal(hum: 0).prefix(22_000)) : signal(hum: 0.018)
         typealias Startup = WhisperKitTranscriptionEngine.Startup
         let cases: [(startup: Startup, compose: Bool, model: WhisperModelOption, normalize: Bool, filter: Bool)] = [
             (.dictation, false, .baseEnglish, true, true),
@@ -110,7 +138,9 @@ struct SpokenNoiseReductionTests {
             )
             let prepared = TranscriptionAudioPreprocessor.preprocess(audio, configuration: settings)
             let expected: [Float]
-            if item.filter {
+            if item.filter && early {
+                expected = [Float](repeating: 0, count: 5_120) + prepared
+            } else if item.filter {
                 expected = try #require(SpokenNoiseReduction.reduced(prepared))
                 #expect(expected != prepared)
             } else {

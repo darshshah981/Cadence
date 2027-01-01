@@ -62,6 +62,23 @@ Each of the 686 short replays was then run twice per filter, with decoder order 
 
 The regression suite measures the first 20 ms of a quiet sound at the start and after a pause, separately from steady background energy. A second test checks the exact audio and number of calls delivered to an injected decoder with preview off. It covers normalized Base English Dictation and Compose, normalization off, another model and both meeting paths. Across six signed Debug suites, 393 tests passed, none failed and three opt-in tests were skipped (a signed reopen and two writing-model checks). The privacy canary scan passed. The public replays do not measure a particular user’s microphone, shortcut timing or editor insertion.
 
+### Short turns that start immediately
+
+Build 749 is the reference for this follow-up. Adding silence to every short recording helped some speakers and hurt others. Across 427 public replays of up to two seconds, 13 improved and 13 worsened. Disabling normalization also caused regressions. Both settings remain unchanged for ordinary speech.
+
+The decoder now gets 320 ms of leading silence only for normalized Base English Dictation and Compose clips longer than one second and no longer than two seconds, with a clear signal beginning within 160 ms. This supplies context in memory at prediction time. No microphone time, transcription pass or second model is added. Other clips, noise-filtered speech and meetings bypass the change. Preview matching, saved audio and timing still use the original frames.
+
+The paired comparison used [LibriSpeech](https://www.openslr.org/12/) and the compact decoder with the same vocabulary and Accurate settings. For the quick-start simulation, only the initial quiet portion was shortened, retaining about 80 ms before the estimated sound. The final comparison replayed the same inputs through each path in alternating order.
+
+| Replays that met the conditions | Replays | Words | Earlier word errors | Revised word errors |
+| --- | ---: | ---: | ---: | ---: |
+| Simulated quick starts, initial set | 580 | 3,098 | 472 | 458 |
+| Simulated quick starts, additional utterances | 100 | 635 | 104 | 94 |
+| Original timing, including noise mixes | 27 | 104 | 18 | 19 |
+| Combined | 707 | 3,837 | 594 | 571 |
+
+The 707 replays represent 699 source utterances from 122 speakers. Errors fell on 49 replays, rose on 32 and tied on the rest. Exact matches rose from 422 to 424 and first-word mismatches fell from 102 to 100. Median processing time went from 81.65 to 81.11 ms and the 95th percentile from 105.82 to 102.43 ms. These warm measurements include input preparation and spelling corrections. They exclude model startup, recording and insertion. Most results use simulated starts. The original-timing subset was small and lost one word, so these figures cannot establish an improvement for every voice or editor.
+
 ### Why only the decoder is smaller
 
 A Neon engineering review in Antigravity informed local experiments with compute placement, conservative audio processing and decoder compression. No agent or second recognizer is involved at runtime. On a short generated calibration set, compressing the encoder as well slowed the median from about 91 to 107 ms with the same CPU mel transform. Compressing only the decoder took about 82 ms in that experiment. The measured production-style timings above use a separate, larger set.

@@ -3750,7 +3750,16 @@ struct DictationEarlyDecodeTests {
         let original = try await dictation.finishSession(metrics: metrics)
         #expect(original.reusedPreview)
         #expect(original.cleanedText == "Early draft")
-        #expect(await spy.sampleCounts == [speech.samples.count, 2 * speech.samples.count])
+        // The two-second Compose turn alone receives the decoder lead-in.
+        // Verify every sample so one session cannot borrow another's audio.
+        let first = TranscriptionAudioPreprocessor.preprocess(speech.samples, configuration: settings)
+        let second = TranscriptionAudioPreprocessor.preprocess(speech.samples + speech.samples, configuration: settings)
+        let inputs = await spy.inputs
+        try #require(inputs.count == 2)
+        #expect(inputs[0].elementsEqual(first))
+        #expect(inputs[1].count == 5_120 + second.count)
+        #expect(inputs[1].prefix(5_120).allSatisfy { $0 == 0 })
+        #expect(inputs[1].dropFirst(5_120).elementsEqual(second))
     }
 
     @Test
@@ -3857,12 +3866,13 @@ struct DictationEarlyDecodeTests {
     }
 
     private actor DecodeSpy {
-        private(set) var sampleCounts: [Int] = []
+        private(set) var inputs: [[Float]] = []
+        var sampleCounts: [Int] { inputs.map(\.count) }
         private(set) var count = 0
         let failFirst: Bool
         init(failFirst: Bool = false) { self.failFirst = failFirst }
         func decode(_ samples: [Float]) throws -> String {
-            sampleCounts.append(samples.count)
+            inputs.append(samples)
             count += 1
             if failFirst && count == 1 { throw WhisperEngineError.noTranscript }
             return count == 1 ? "Early draft" : "Final correction"
