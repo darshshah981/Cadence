@@ -1,5 +1,17 @@
 # Cadence development evidence
 
+## Short replies and the recording meter
+
+A synthetic key strike followed by a quiet “yes,” “no” or “once I speak” exposed a second cause of missed speech. Trimming retained only 167 ms of each recording and Whisper Base English returned no transcript in all three cases. The speech gate had accepted them. Dictation, Compose and spoken refinement now preserve the full recording through 1.5 seconds before applying the configured gain. Longer recordings still trim silence, and meeting trimming is unchanged. With trimming enabled, offline replay through the microphone converter, speech gate and Base English recovered all three replies. All ten silence, key, tone and noise controls still produced no transcript.
+
+In a separate comparison with three synthetic voices, all three models recognized “once I speak” in each clean recording. In the noisy versions, Base English got the phrase in two of three, Small English in one and Large v3 in all three. Only Large v3 recognized “Codex” in a separate prompt. Over the six clean and noisy clips, median time inside the prepared engine’s finalization call was 209 ms for Base English and 2,240 ms for Large v3 on this Mac. These are small, local Debug samples. They exclude model loading, live capture and editor delivery. The comparison made no change to the configured model.
+
+The recording pill now derives an energy envelope from each microphone buffer, at roughly 120 samples a second. The leading bar reacts immediately and the other bars move through that history on the display clock. A delayed frame advances the audio timeline while limiting the visible jump. The meter stores only levels and timing. Reduce Motion still uses direct level updates. The eye beside “Check text” means the editor did not confirm the result. A magnifying glass beside “Check editor” indicates a possible partial write. Recovery and status controls use contextual symbols in place of the exclamation mark.
+
+A signed offscreen probe drove the native meter with 100 ms packets of synthetic speech. On a 120 Hz display it updated on all 288 callbacks in the measured 2.4 seconds. The 95th percentile interval was 8.33 ms, with 0.79 ms for the two meter updates and one bitmap draw. This measures display callbacks and offscreen work. It does not establish physical presentation of every frame under load. Focused tests also exercise 60 Hz, a delayed frame, stalled input, both recording modes and Reduce Motion.
+
+The signed Debug run selected 756 tests. 753 passed, none failed and three optional checks were skipped (signed correction reopening and two on-device model pilots). These results do not change unrelated acceptance criteria.
+
 ## Microphone input and the transition to Done
 
 Build 740 could receive sound on the built-in voice-processing input and still deliver silence to the recognizer. In a short, local signal-only comparison, ordinary mono input retained signal in 22 of 22 buffers. The nine-channel path received signal in 22 of 22 buffers and retained it in zero after automatic mono conversion. With the first microphone channel mapped explicitly, 22 of 22 converted buffers contained signal across two starts. The check discarded samples and did no transcription or playback. Ordinary capture and meetings keep their existing channel mapping.

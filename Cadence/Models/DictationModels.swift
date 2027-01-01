@@ -1435,6 +1435,108 @@ struct HUDMotionTuning: Equatable, Sendable {
     var waveformFadeInDuration: TimeInterval
 }
 
+/// A short, display-only envelope. Retain numbers for the meter, never the
+/// microphone buffer. The recognizer and its speech gate keep their own input.
+struct HUDWaveformEnvelope: Equatable, Sendable {
+    let levels: [Double]
+    let duration: TimeInterval
+    let liveLevel: Double
+
+    init?(chunk: AudioChunk, level: Double) {
+        guard !chunk.isPreroll, !chunk.samples.isEmpty, chunk.sampleRate.isFinite,
+              chunk.sampleRate > 0, level.isFinite else { return nil }
+        let span = Double(chunk.samples.count) / chunk.sampleRate
+        guard span.isFinite, span > 0, span <= 0.25 else { return nil }
+        // A tap on a 48 kHz Mac can cover 100 ms even when we request a
+        // smaller buffer. Extract its changes in energy before discarding it.
+        let count = max(1, min(chunk.samples.count, Int((span * 120).rounded())))
+        var powers = [Double]()
+        powers.reserveCapacity(count)
+        var total = 0.0
+        for window in 0..<count {
+            let start = window * chunk.samples.count / count
+            let end = (window + 1) * chunk.samples.count / count
+            var power = 0.0
+            for index in start..<end {
+                let value = Double(chunk.samples[index])
+                if value.isFinite { power += value * value }
+            }
+            total += power
+            powers.append(power / Double(end - start))
+        }
+        let mean = total / Double(chunk.samples.count)
+        let gain = mean > 0 ? max(0, min(1, level)) : 0
+        // Keep the user's sensitivity and the existing immediate attack. A
+        // fourth root puts sub-window power on the meter's amplitude scale.
+        levels = mean > 0 ? powers.map { min(1, gain * sqrt(sqrt($0 / mean))) } : powers
+        duration = span
+        liveLevel = gain
+    }
+}
+
+/// The front bar responds to the newest tap immediately. Time flows through
+/// the other fifteen bars on the display clock, independent of callback size.
+/// There is only one active interval, so delayed callbacks never queue a replay.
+struct HUDWaveformHistory {
+    private struct Point {
+        var time: TimeInterval
+        let level: Double
+    }
+
+    private static let spacing: TimeInterval = 0.05
+    private var points = [Point]()
+    private var duration: TimeInterval = 0
+    private var elapsed: TimeInterval = 0
+    private var liveLevel = 0.0
+    private(set) var isActive = false
+
+    mutating func receive(_ envelope: HUDWaveformEnvelope) {
+        // Move the origin to this tap to keep precision even in a long session.
+        // The extra point at the left edge supports interpolation.
+        let shift = duration
+        if shift > 0 {
+            let cutoff = shift - 16 * Self.spacing
+            points.removeFirst(points.prefix { $0.time < cutoff }.count)
+            for i in points.indices { points[i].time -= shift }
+        }
+        duration = envelope.duration
+        elapsed = 0
+        liveLevel = envelope.liveLevel
+        let step = duration / Double(envelope.levels.count)
+        for (i, level) in envelope.levels.enumerated() {
+            points.append(Point(time: Double(i + 1) * step, level: level))
+        }
+        // Also bound the history for unusually small hardware callbacks.
+        if points.count > 160 { points.removeFirst(points.count - 160) }
+        isActive = points.contains { $0.level > 0 }
+    }
+
+    mutating func advance(by delta: TimeInterval) {
+        guard isActive, delta.isFinite, delta > 0 else { return }
+        elapsed += delta
+        // A stalled device must never leave the last utterance moving.
+        if elapsed >= duration + 0.12 { self = Self() }
+    }
+
+    var bars: [Double] {
+        var values = [Double](repeating: 0, count: 16)
+        guard isActive else { return values }
+        let now = min(elapsed, duration)
+        var next = 0
+        for bar in 0..<15 {
+            let time = now - Double(15 - bar) * Self.spacing
+            while next < points.count && points[next].time < time { next += 1 }
+            guard next < points.count else { break }
+            let right = points[next]
+            let left = next > 0 ? points[next - 1] : Point(time: right.time - 1.0 / 120, level: 0)
+            let t = max(0, min(1, (time - left.time) / max(0.000_001, right.time - left.time)))
+            values[bar] = left.level + (right.level - left.level) * t
+        }
+        values[15] = liveLevel
+        return values
+    }
+}
+
 enum HUDMotion {
     static let waveformAttackRate = -log(0.6) * 60
     // Settle promptly after speech, while keeping a slightly softer fall than rise.
@@ -1800,6 +1902,7 @@ struct HUDState: Equatable {
     let showsSubtitle: Bool
     var dictationPreview: PreviewTranscript? = nil
     var waveformDrawing: LiveWaveformDrawing? = nil
+    var waveformEnvelope: HUDWaveformEnvelope? = nil
     var recordingIndicator: RecordingIndicator? = nil
 
     var showsControls: Bool {

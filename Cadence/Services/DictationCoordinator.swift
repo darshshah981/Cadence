@@ -593,7 +593,8 @@ final class DictationCoordinator {
                     subtitle: self.latestPreview.composedText,
                     level: level,
                     waveformLevels: self.latestWaveformLevels,
-                    showsSubtitle: !self.latestPreview.composedText.isEmpty
+                    showsSubtitle: !self.latestPreview.composedText.isEmpty,
+                    envelope: HUDWaveformEnvelope(chunk: chunk, level: self.latestWaveformLevels.last ?? 0)
                 )
             }
             audioStream = audio
@@ -1298,7 +1299,8 @@ final class DictationCoordinator {
         subtitle: String,
         level: Double,
         waveformLevels: [Double],
-        showsSubtitle: Bool
+        showsSubtitle: Bool,
+        envelope: HUDWaveformEnvelope? = nil
     ) {
         var hudState = HUDState(
             visualState: visualState,
@@ -1308,6 +1310,7 @@ final class DictationCoordinator {
             isVisible: true,
             showsSubtitle: showsSubtitle
         )
+        hudState.waveformEnvelope = envelope
         if case .recording = visualState, let start = startup, start.recordingRequest == nil {
             let now = DispatchTime.now().uptimeNanoseconds
             if now >= start.accepted { startup?.recordingRequest = now - start.accepted }

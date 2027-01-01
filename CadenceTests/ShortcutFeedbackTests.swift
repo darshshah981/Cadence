@@ -791,6 +791,113 @@ struct ShortcutFeedbackTests {
         #expect(model.displayBars.allSatisfy { $0 == 0 })
     }
 
+    private func envelope(_ samples: [Float], level: Double = 0.68) throws -> HUDWaveformEnvelope {
+        try #require(HUDWaveformEnvelope(
+            chunk: AudioChunk(samples: samples, frameCount: samples.count, sampleRate: 16_000),
+            level: level
+        ))
+    }
+
+    @Test
+    func waveformUsesOnlyFiniteLiveEnergyWithoutKeepingTheMicrophoneBuffer() throws {
+        var chunk = AudioChunk(samples: [0.4, 0.2], frameCount: 2, sampleRate: 16_000)
+        chunk.isPreroll = true
+        #expect(HUDWaveformEnvelope(chunk: chunk, level: 0.4) == nil)
+        chunk.isPreroll = false
+        #expect(HUDWaveformEnvelope(chunk: chunk, level: .nan) == nil)
+        let empty = AudioChunk(samples: [], frameCount: 0, sampleRate: 16_000)
+        #expect(HUDWaveformEnvelope(chunk: empty, level: 1) == nil)
+        let quiet = try envelope(Array(repeating: 0, count: 800) + Array(repeating: .infinity, count: 800))
+        #expect(quiet.liveLevel == 0 && quiet.levels.allSatisfy { $0 == 0 })
+        let pulse = try envelope(Array(repeating: 0, count: 800) + Array(repeating: 0.4, count: 800))
+        #expect(pulse.duration == 0.1 && pulse.levels.count == 12)
+        #expect(pulse.levels.prefix(6).allSatisfy { $0 == 0 })
+        #expect(pulse.levels.suffix(6).allSatisfy { $0 > 0.68 && $0 <= 1 })
+    }
+
+    @Test(arguments: [60, 120])
+    func displayClockMovesTheHistoryBetweenHundredMillisecondTaps(refreshRate: Int) throws {
+        let voiced = try envelope((0..<1600).map { i -> Float in
+            let phase = 2 * Double.pi * Double(i) / 16_000
+            return Float((0.55 + 0.45 * sin(10 * phase)) * sin(180 * phase))
+        })
+        var history = HUDWaveformHistory()
+        let ticks = refreshRate / 10
+        for _ in 0..<9 {
+            history.receive(voiced)
+            for _ in 0..<ticks { history.advance(by: 1 / Double(refreshRate)) }
+        }
+        history.receive(voiced)
+        let start = history.bars
+        #expect(start.count == 16 && start.last == voiced.liveLevel)
+        var previous = start
+        for _ in 0..<ticks {
+            history.advance(by: 1 / Double(refreshRate))
+            let current = history.bars
+            #expect(current != previous)
+            #expect(current.allSatisfy { $0.isFinite && $0 >= 0 && $0 <= 1 })
+            previous = current
+        }
+        #expect(zip(start, previous).allSatisfy { abs($0 - $1) < 0.000_001 })
+        history.advance(by: 0.13)
+        #expect(!history.isActive && history.bars.allSatisfy { $0 == 0 })
+    }
+
+    @Test(arguments: [HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), .scribeRecording])
+    func theLiveMeterMovesBetweenCallbacksWithoutChangingTheRestOfThePill(_ state: HUDVisualState) throws {
+        let model = makeModel(state)
+        var current = recording(state, level: 0.7)
+        let samples = (0..<1_600).map { Float(0.025 + 0.2 * Double($0) / 1_600) }
+        current.waveformEnvelope = try envelope(samples, level: 0.7)
+        model.apply(current)
+        #expect(model.displayBars.last ?? 0 > 0)
+        var invalidations = 0
+        let token = model.objectWillChange.sink { invalidations += 1 }
+        defer { token.cancel() }
+        var changes = 0
+        for _ in 0..<10 {
+            model.apply(current)
+            for _ in 0..<12 {
+                let before = model.displayBars
+                #expect(model.advanceWaveform(deltaTime: 1 / 120))
+                if before != model.displayBars { changes += 1 }
+            }
+        }
+        #expect(changes == 120 && invalidations == 0)
+        model.retireCaptureIfNeeded(before: recording(.transcribing, level: 0))
+        for _ in 0..<100 { _ = model.advanceWaveform(deltaTime: 1 / 120) }
+        #expect(model.displayBars.allSatisfy { $0 == 0 } && !model.hasPendingWaveformAnimation)
+        model.apply(recording(state, level: 0))
+        #expect(model.displayBars.allSatisfy { $0 == 0 })
+        model.setReducedMotion(true)
+        model.apply(current)
+        #expect(model.displayBars == HUDMotion.characterizedWaveformLevels(current.waveformLevels))
+        #expect(!model.hasPendingWaveformAnimation && !model.advanceWaveform(deltaTime: 1 / 120))
+    }
+
+    @Test
+    func aLateFrameCatchesUpToLiveAudioWithoutJumpingToFullHeight() throws {
+        let state = HUDVisualState.scribeRecording
+        let model = makeModel(state)
+        let samples = Array(repeating: Float(0.1), count: 1_600)
+        var quiet = recording(state, level: 0.01)
+        quiet.waveformEnvelope = try envelope(samples, level: 0.01)
+        model.apply(quiet)
+        for _ in 0..<12 { _ = model.advanceWaveform(deltaTime: 1.0 / 120) }
+        let before = try #require(model.displayBars.last)
+        var loud = recording(state, level: 1)
+        loud.waveformEnvelope = try envelope(samples, level: 1)
+        model.apply(loud)
+        #expect(model.advanceWaveform(deltaTime: 1.0 / 15))
+        let after = try #require(model.displayBars.last)
+        #expect(after - before > 0.1 && after - before < 0.45)
+        // Over 50 ms has passed, so the prior bar must already have new
+        // audio. Limiting the playhead instead of the visual step would lag.
+        #expect(model.displayBars[14] > 0.1)
+        #expect(model.advanceWaveform(deltaTime: 1.0 / 120))
+        #expect(model.displayBars.last ?? 0 > after)
+    }
+
     private func makeModel(_ state: HUDVisualState) -> HUDViewModel {
         let model = HUDViewModel()
         model.reduceMotionProvider = { false }

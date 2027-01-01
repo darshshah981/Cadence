@@ -121,7 +121,7 @@ final class ScribeCoordinator {
     nonisolated static let defaultGenerationTimeout: Duration = .seconds(30)
 
     var onStateChange: ((ScribeSessionState) -> Void)?
-    var onAudioLevel: ((Double) -> Void)?
+    var onAudioLevel: ((Double, HUDWaveformEnvelope?) -> Void)?
 
     // One request can publish many review versions, including an Undo to
     // identical text. Queue UI actions against a publication, never its text.
@@ -879,13 +879,13 @@ final class ScribeCoordinator {
                 throw ScribeRecordingPermissionChanged(message: message)
             }
             var awaitingFirstFrame = true
-            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
+            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] chunk, level in
                 guard let self, self.activeRequestID == requestID, self.generation == beginGeneration else { return }
                 if awaitingFirstFrame {
                     awaitingFirstFrame = false
                     self.performanceRecorder?.mark(.firstAudioFrame, actionID: requestID)
                 }
-                self.onAudioLevel?(level)
+                self.onAudioLevel?(level, HUDWaveformEnvelope(chunk: chunk, level: level))
             }
             audioStream = audio
             try audio.start(audioCaptureService) { [weak self] stream in
@@ -2040,10 +2040,10 @@ final class ScribeCoordinator {
                 throw ScribeRecordingPermissionChanged(message: "Allow microphone access in Cadence settings to refine this draft.")
             }
             let refinementID = action.id
-            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] _, level in
+            let audio = SpeechAudioStream(engine: transcriptionEngine) { [weak self] chunk, level in
                 guard let self, self.generation == expectedGeneration,
                       self.refinementAction?.id == refinementID else { return }
-                self.onAudioLevel?(level)
+                self.onAudioLevel?(level, HUDWaveformEnvelope(chunk: chunk, level: level))
             }
             audioStream = audio
             try audio.start(audioCaptureService) { [weak self] stream in

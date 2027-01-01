@@ -176,9 +176,10 @@ final class HUDDisplayLinkClock: NSObject {
         frameRequested = true
         guard let displayLink else { return }
         let maximumFPS = view?.window?.screen?.maximumFramesPerSecond ?? 60
-        displayLink.preferredFrameRateRange = HUDDisplayRefreshPolicy.preferredRange(
-            maximumFramesPerSecond: maximumFPS
-        )
+        let range = HUDDisplayRefreshPolicy.preferredRange(maximumFramesPerSecond: maximumFPS)
+        if displayLink.preferredFrameRateRange != range {
+            displayLink.preferredFrameRateRange = range
+        }
         // Audio updates request frames repeatedly during the same transition.
         // Preserve the running clock so those requests cannot disturb its cadence.
         guard displayLink.isPaused else { return }
@@ -1635,6 +1636,7 @@ final class HUDViewModel: ObservableObject {
     func retireCaptureIfNeeded(before next: HUDState) {
         guard isRecordingState, !next.isVisible || !next.visualState.representsCapture else { return }
         captureEnded = true
+        waveformHistory = HUDWaveformHistory()
         liveSource = nil
         activationSweepElapsed = nil
         targetBars = Array(repeating: 0, count: displayBars.count)
@@ -1745,6 +1747,7 @@ final class HUDViewModel: ObservableObject {
     var onMoveRequested: ((HUDPosition) -> Void)?
 
     private var targetBars = Array(repeating: 0.0, count: 16)
+    private var waveformHistory = HUDWaveformHistory()
     private var liveSource: LiveWaveformDrawing?
 
     var liveWaveformDrawing: LiveWaveformDrawing? {
@@ -1771,6 +1774,8 @@ final class HUDViewModel: ObservableObject {
 
         if reducedMotion {
             activationSweepElapsed = nil
+            waveformHistory = HUDWaveformHistory()
+            targetBars = normalizedBars(from: isRecordingState ? state.waveformLevels : [])
             noteLiveSource()
             displayBars = targetBars
         }
@@ -1905,11 +1910,19 @@ final class HUDViewModel: ObservableObject {
     }
 
     private var needsWaveformFrame: Bool {
-        activationSweepElapsed != nil || !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars)
+        activationSweepElapsed != nil || waveformHistory.isActive ||
+            !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars)
     }
 
     func advanceWaveform(deltaTime: TimeInterval) -> Bool {
         guard !isReducedMotionEnabled, state.isVisible else { return false }
+        if waveformHistory.isActive {
+            // Skip elapsed audio when a frame was missed, but don't squeeze
+            // several attack steps into the first frame back on screen.
+            waveformHistory.advance(by: deltaTime)
+            targetBars = normalizedBars(from: waveformHistory.bars)
+            return animateWaveform(deltaTime: min(deltaTime, 1.0 / 60))
+        }
         return animateWaveform(deltaTime: deltaTime)
     }
 
@@ -1946,8 +1959,8 @@ final class HUDViewModel: ObservableObject {
         // The entrance sweep and outgoing bars have no live source.
         noteLiveSource()
         guard !HUDWaveformSmoother.isStable(current: displayBars, target: targetBars) else {
-            displayBars = targetBars
-            return false
+            if displayBars != targetBars { displayBars = targetBars }
+            return waveformHistory.isActive
         }
         let nextBars = zip(displayBars, targetBars).enumerated().map { index, pair in
             HUDWaveformSmoother.step(
@@ -1959,13 +1972,14 @@ final class HUDViewModel: ObservableObject {
         }
         if HUDWaveformSmoother.isStable(current: nextBars, target: targetBars) {
             displayBars = targetBars
-            return false
+            return waveformHistory.isActive
         }
         displayBars = nextBars
         return true
     }
 
     func apply(_ state: HUDState) {
+        let wasRecording = isRecordingState
         if captureEnded { captureEnded = false }
         if state.visualState != .idle { clearCopyFeedback() }
         let wasIdle = self.state.visualState == .idle
@@ -1975,7 +1989,18 @@ final class HUDViewModel: ObservableObject {
         }
         // Processing updates can carry the last audio snapshot. Replaying it
         // would make the stopped meter jump back to speech during the handoff.
-        targetBars = normalizedBars(from: isRecordingState ? state.waveformLevels : [])
+        let reduced = isReducedMotionEnabled
+        if !isRecordingState || !wasRecording || reduced || !state.isVisible {
+            waveformHistory = HUDWaveformHistory()
+        }
+        if !reduced, isRecordingState, state.isVisible, let envelope = state.waveformEnvelope {
+            waveformHistory.receive(envelope)
+        }
+        if waveformHistory.isActive || (!reduced && state.waveformEnvelope != nil) {
+            targetBars = normalizedBars(from: waveformHistory.bars)
+        } else {
+            targetBars = normalizedBars(from: isRecordingState ? state.waveformLevels : [])
+        }
         if !isRecordingState || liveSource !== state.waveformDrawing { liveSource = nil }
 
         guard state.isVisible else {
@@ -1985,7 +2010,7 @@ final class HUDViewModel: ObservableObject {
             return
         }
 
-        if isReducedMotionEnabled {
+        if reduced {
             noteLiveSource()
             displayBars = targetBars
             return

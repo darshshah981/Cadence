@@ -5942,7 +5942,8 @@ final class AppModel: ObservableObject {
 
     private func updateScribeHUD(
         for state: ScribeSessionState,
-        failureMessage: String? = nil
+        failureMessage: String? = nil,
+        envelope: HUDWaveformEnvelope? = nil
     ) {
         guard interruptedScribeRefinement == nil, coordinator.canYieldPresentation else { return }
         // The approval card owns this decision. Do not show a second
@@ -5992,6 +5993,7 @@ final class AppModel: ObservableObject {
             showsSubtitle: !localLabel.isEmpty,
             recordingIndicator: visualState == .scribeRecording ? recordingIndicator : nil
         )
+        hud.waveformEnvelope = envelope
         if case .listening(let id) = state, !scribeCoordinator.isRefining,
            scribeWaveformLevels.contains(where: { $0 > 0 }) {
             hud.waveformDrawing = scribePerformanceRecorder.drawing(for: id)
@@ -5999,18 +6001,19 @@ final class AppModel: ObservableObject {
         hudController.update(with: hud)
     }
 
-    private func updateScribeAudioLevel(_ level: Double) {
+    private func updateScribeAudioLevel(_ level: Double, envelope: HUDWaveformEnvelope?) {
         guard case let .listening(id) = scribeState, level.isFinite else { return }
         let normalized = max(0, min(1, level))
         // Skip a redraw only once the entire visible waveform is unchanged.
         // Never impose a fixed frame rate on a high-refresh display.
-        guard normalized != scribeAudioLevel || scribeWaveformLevels.contains(where: { $0 != normalized }) else { return }
+        guard normalized != scribeAudioLevel || (envelope?.liveLevel ?? 0) > 0
+                || scribeWaveformLevels.contains(where: { $0 != normalized }) else { return }
         scribeAudioLevel = normalized
         if !scribeWaveformLevels.isEmpty {
             scribeWaveformLevels.removeFirst()
         }
         scribeWaveformLevels.append(normalized)
-        updateScribeHUD(for: scribeState)
+        updateScribeHUD(for: scribeState, envelope: envelope)
         if awaitingScribeWaveform {
             awaitingScribeWaveform = false
             scribePerformanceRecorder.mark(.firstWaveformUpdate, actionID: id)
@@ -6104,8 +6107,8 @@ final class AppModel: ObservableObject {
                 await self.scribeDiagnosticsService.record(event)
             }
         }
-        scribeCoordinator.onAudioLevel = { [weak self] level in
-            self?.updateScribeAudioLevel(level)
+        scribeCoordinator.onAudioLevel = { [weak self] level, envelope in
+            self?.updateScribeAudioLevel(level, envelope: envelope)
         }
 
         let viewModel = scribePanelWindowController.viewModel
