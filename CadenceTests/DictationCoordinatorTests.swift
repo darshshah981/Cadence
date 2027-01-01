@@ -1,10 +1,28 @@
 import AppKit
+import CoreAudio
 import Foundation
 import Testing
 @testable import Cadence
 
 @MainActor
 struct DictationCoordinatorTests {
+    @Test
+    func silentReleaseSkipsModelAndKeepsHistoryClipboardAndEditorUntouched() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Unwanted word")
+        fixture.audio.duration = 0.307
+        fixture.audio.speechDetected = false
+        var outcomes: [HUDVisualState] = []
+        var published = 0
+        fixture.coordinator.onHUDChange = { outcomes.append($0.visualState) }
+        fixture.coordinator.onTranscript = { _, _, _, _ in published += 1 }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.cancelCount == 1 && fixture.arbiter.activeKind == nil)
+        #expect(published == 0 && fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(!outcomes.contains(.success) && outcomes.last == HUDState.logoIdle.visualState)
+    }
+
     @Test(arguments: ["starting", "recording", "processing"])
     func lostMicrophoneGrantCannotPublishAnEnding(stage: String) async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Withdrawn take")
@@ -554,7 +572,9 @@ struct DictationCoordinatorTests {
     func compactDeliveryWarningsDoNotEncourageBlindRetries() {
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check text")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.returnSkipped.localizedDescription) == "No Return")
-        #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Copy Last")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Selection changed")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.clipboardChanged.localizedDescription) == "Clipboard changed")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.partialDictation.localizedDescription) == "Audio interrupted")
         #expect(HUDVisualState.unverified.accessibilityLabel.contains("could not verify"))
     }
 
@@ -3666,5 +3686,111 @@ private final class DictationRecordingPoster: UnicodeScalarEventPosting {
     func post(_ scalar: Unicode.Scalar) throws {
         posted.unicodeScalars.append(scalar)
         onPost?(posted)
+    }
+}
+
+struct SpokenInputRegressionTests {
+    @Test
+    func onlyPlayingBuiltInSpeakersUseEchoCancellation() {
+        let builtIn = kAudioDeviceTransportTypeBuiltIn
+        let headset = kAudioDeviceTransportTypeBluetooth
+        #expect(SpokenInputRoute.usesEchoCancellation(input: builtIn, output: builtIn, playing: 1))
+        #expect(!SpokenInputRoute.usesEchoCancellation(input: builtIn, output: builtIn, playing: 0))
+        #expect(!SpokenInputRoute.usesEchoCancellation(input: builtIn, output: headset, playing: 1))
+        #expect(!SpokenInputRoute.usesEchoCancellation(input: headset, output: builtIn, playing: 1))
+        #expect(!SpokenInputRoute.usesEchoCancellation(input: nil, output: nil, playing: nil))
+    }
+
+    @Test
+    func actualWordsAndQuotedSoundReferencesSurvive() {
+        for phrase in ["you", "Yes.", "Play the music", "The caption was [BLANK_AUDIO].", "(music) followed by a voice"] {
+            #expect(WhisperKitTranscriptionEngine.spokenText(phrase) == phrase)
+        }
+    }
+
+    private func tone(_ hz: Double, _ gain: Double, frames: Int) -> [Float] {
+        (0..<frames).map { i in
+            let phase = Double(i) * 2 * .pi / 16_000
+            return Float(gain * sin(hz * phase) * (0.74 + 0.26 * cos(9 * phase)))
+        }
+    }
+
+    private func capture(_ samples: [Float], block: Int) -> (audio: [Float], detected: Bool) {
+        let gate = SpeechOnsetGate(spokenInput: true)
+        var received = [Float]()
+        for i in stride(from: 0, to: samples.count, by: block) {
+            let chunk = Array(samples[i..<min(samples.count, i + block)])
+            let energy = chunk.reduce(Float(0)) { $0 + $1 * $1 }
+            let level = min(1.0, Double(sqrt(energy / Float(chunk.count))) * 8)
+            gate.accept(.init(samples: chunk, frameCount: chunk.count, sampleRate: 16_000),
+                        level: level) { value, _ in received += value.samples }
+        }
+        gate.discardPreroll()
+        return (received, gate.firstSignalUptime != nil)
+    }
+
+    @Test(arguments: [160, 341, 1_600])
+    func aSilentPressKeyNoiseAndRoomNoiseDoNotOpenRecognition(block: Int) {
+        var click = [Float](repeating: 0, count: 3_200)
+        for i in 0..<105 {
+            click[1_450+i] = Float(0.096 * exp(-Double(i) / 24) * sin(Double(i) * 1.1))
+        }
+        var seed: UInt32 = 47
+        let hiss = (0..<16_000).map { _ -> Float in
+            seed = seed &* 1_664_525 &+ 1_013_904_223
+            return (Float(seed) / Float(UInt32.max) - 0.5) * 0.024
+        }
+        for audio in [Array(repeating: Float.zero, count: 4_800), click,
+                      tone(60, 0.012, frames: 16_000), hiss] {
+            let result = capture(audio, block: block)
+            #expect(!result.detected)
+            #expect(result.audio.isEmpty)
+        }
+    }
+
+    @Test(arguments: [160, 341, 1_600])
+    func preserveQuietOnsetAndShortWordsAcrossCallbackSizes(block: Int) {
+        let quiet = tone(175, 0.001, frames: 5_600)
+        let louder = tone(265, 0.08, frames: 6_400)
+        let result = capture(quiet + louder, block: block)
+        #expect(result.detected)
+        #expect(result.audio.count == quiet.count + louder.count)
+        #expect(result.audio.prefix(quiet.count).elementsEqual(quiet))
+        let short = tone(181, 0.012, frames: 2_320)
+        #expect(capture(short, block: block).audio == short)
+    }
+
+    @Test(arguments: [false, true])
+    func spokenDecoderKeepsTheQuietOpeningWord(compose: Bool) async throws {
+        let first = tone(175, 0.006, frames: 4_800) + [Float](repeating: 0, count: 1_600)
+        let samples = first + tone(260, 0.08, frames: 6_400)
+        let engine = WhisperKitTranscriptionEngine(isComposeEngine: compose, startup: compose ? .standard : .dictation) { audio in
+            audio.count >= samples.count ? "Please send it" : "Send it"
+        }
+        try await engine.updateConfiguration(.init(trimSilence: true, normalizeAudio: true))
+        try await engine.startSession()
+        await engine.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
+        let transcript = try await engine.finishSession(metrics: .init(
+            duration: 0.8, frameCount: samples.count, sampleRate: 16_000, speechDetected: true,
+            speechFrameCount: samples.count, peakLevel: 0.5))
+        #expect(transcript.cleanedText == "Please send it")
+    }
+
+    @Test(arguments: ["[BLANK_AUDIO]", "[blank audio]", " (music) ", "[silence] [Music]", "♪ ♪"])
+    func aSoundDescriptionIsNotADictatedMessage(marker: String) async throws {
+        let pcm = tone(167, 0.1, frames: 8_000)
+        let engine = WhisperKitTranscriptionEngine(startup: .dictation) { _ in marker }
+        try await engine.startSession()
+        await engine.appendAudio(.init(samples: pcm, frameCount: pcm.count, sampleRate: 16_000))
+        await #expect(throws: WhisperEngineError.noTranscript) {
+            try await engine.finishSession(metrics: .init(duration: 0.5, frameCount: pcm.count, sampleRate: 16_000,
+                                                           speechDetected: true, speechFrameCount: pcm.count, peakLevel: 0.32))
+        }
+    }
+
+    @Test
+    func successDoesNotClaimThatTheUserMovedTheCursor() {
+        #expect(!HUDVisualState.success.accessibilityLabel.lowercased().contains("moved"))
+        #expect(!DictationDeliveryNotice.cursorAdvanced.title.lowercased().contains("moved"))
     }
 }

@@ -831,6 +831,21 @@ final class DictationCoordinator {
             }
 
             timing.drained = clock.nowNanoseconds()
+            // A brief press with no speech is a no-op. Do not warm a model,
+            // change the clipboard, or replace the last recoverable result.
+            if !metrics.speechDetected && !interrupted && metrics.duration < 0.8 {
+                await transcriptionEngine.cancelSession()
+                guard activeSessionID == sessionID else { return }
+                activeTriggerMode = nil
+                activeTargetApplication = nil
+                isClipboardOnlySession = false
+                sessionStartedAt = nil
+                activeSessionID = nil
+                releaseVoiceSessionLease()
+                state = .idle
+                transitionToLogoIdle()
+                return
+            }
             let transcriptReadyStartedAt = Date()
             // Preview text is provisional. Only the engine can verify that
             // its decoded audio includes every sample accepted through stop.

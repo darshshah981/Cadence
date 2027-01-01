@@ -44,9 +44,13 @@ enum TranscriptionAudioPreprocessor {
     }
 
     static func preprocessWithOffset(
-        _ samples: [Float], configuration: TranscriptionConfiguration
+        _ samples: [Float], configuration: TranscriptionConfiguration, preserveOpening: Bool = false
     ) -> (samples: [Float], leadingFrames: Int) {
-        let range = configuration.trimSilence ? retainedRange(in: samples) : samples.indices
+        // The first stressed syllable can be much louder than an opening word.
+        // Keep the same leading context as the live microphone, without adding
+        // trailing latency or changing alignment in saved meetings.
+        let padding = preserveOpening ? 12_800 : trimPaddingSamples
+        let range = configuration.trimSilence ? retainedRange(in: samples, leadingPadding: padding) : samples.indices
         let retained = samples[range]
         if configuration.normalizeAudio, let amplified = amplifiedAudio(retained) {
             return (amplified, range.lowerBound)
@@ -72,7 +76,7 @@ enum TranscriptionAudioPreprocessor {
         return paddedEnd(in: samples, minimumWindow: priorWindow) == retainedEnd
     }
 
-    private static func retainedRange(in samples: [Float]) -> Range<Int> {
+    private static func retainedRange(in samples: [Float], leadingPadding: Int) -> Range<Int> {
         guard samples.count > silenceWindowSize else { return samples.indices }
 
         var startIndex = 0
@@ -82,7 +86,7 @@ enum TranscriptionAudioPreprocessor {
         while index + silenceWindowSize <= samples.count {
             let average = leadingWindowSum / Float(silenceWindowSize)
             if average >= silenceThreshold {
-                startIndex = max(0, index - trimPaddingSamples)
+                startIndex = max(0, index - leadingPadding)
                 break
             }
 

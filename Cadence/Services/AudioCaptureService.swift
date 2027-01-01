@@ -1,4 +1,5 @@
 import AVFoundation
+import CoreAudio
 import Foundation
 
 protocol AudioCaptureServing: AnyObject {
@@ -11,40 +12,131 @@ protocol CaptureInterruptionObserving: AnyObject {
     func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void)
 }
 
+/// Evidence from successive 10 ms windows of the original 16 kHz input.
+/// A click can be loud in one window. Broadband hiss has much more energy
+/// in adjacent-sample differences than a voiced sound. Neither should
+/// authorize recognition by itself, even after automatic gain.
+private struct SpeechActivity {
+    private var previous: Float = 0
+    private var count = 0
+    private var energy: Float = 0
+    private var differences: Float = 0
+    private var maximum: Float = 0
+    private var recent: UInt16 = 0
+    private(set) var detected = false
+    private(set) var frames = 0
+
+    mutating func observe(_ samples: [Float]) {
+        for sample in samples {
+            let value = sample.isFinite ? sample : 0
+            let square = value * value
+            let difference = value - previous
+            previous = value
+            energy += square
+            differences += difference * difference
+            maximum = max(maximum, square)
+            count += 1
+            guard count == 160 else { continue }
+            // Reject DC, low mains hum, isolated spikes and uncorrelated noise.
+            // Once speech is established the full stream, including fricatives
+            // and pauses, is preserved. This is never a per-word audio filter.
+            let voiced = energy > 0.000_057_6 && maximum < energy * 0.32
+                && differences > energy * 0.000_85 && differences < energy * 1.1
+            recent = (recent << 1) | (voiced ? 1 : 0)
+            if voiced { frames += count }
+            if !detected && recent.nonzeroBitCount >= 6 { detected = true }
+            count = 0
+            energy = 0
+            differences = 0
+            maximum = 0
+        }
+    }
+}
+
 /// One gate per capture. Buffered audio protects the start of a word,
 /// but only live frames should drive the meter and preview pause timer.
 final class SpeechOnsetGate {
     private static let threshold = 0.008
-    private static let capacity = 6
+    private static let leadingFrames = 12_800 // 800 ms at the converter's 16 kHz output.
     private var pending: [(AudioChunk, Double)] = []
+    private var bufferedFrames = 0
+    private let spokenInput: Bool
+    private var activity = SpeechActivity()
     private(set) var firstAudioUptime: UInt64?
     private(set) var firstSignalUptime: UInt64?
     private(set) var speechFrames = 0
 
-    init() { pending.reserveCapacity(Self.capacity) }
+    init(spokenInput: Bool = false) {
+        self.spokenInput = spokenInput
+        pending.reserveCapacity(spokenInput ? 48 : 6)
+    }
 
-    func discardPreroll() { pending.removeAll() }
+    func discardPreroll() {
+        pending.removeAll(keepingCapacity: true)
+        bufferedFrames = 0
+    }
 
     func accept(_ chunk: AudioChunk, level: Double, emit: (AudioChunk, Double) -> Void) {
         guard chunk.frameCount > 0 else { return }
+        if firstAudioUptime == nil { firstAudioUptime = DispatchTime.now().uptimeNanoseconds }
+        if spokenInput {
+            activity.observe(chunk.samples)
+            speechFrames = activity.detected ? activity.frames : 0
+        }
         if firstSignalUptime == nil {
-            if firstAudioUptime == nil { firstAudioUptime = DispatchTime.now().uptimeNanoseconds }
-            guard level >= Self.threshold else {
+            guard spokenInput ? activity.detected : level >= Self.threshold else {
                 var buffered = chunk
                 buffered.isPreroll = true
-                if pending.count == Self.capacity { pending.removeFirst() }
                 pending.append((buffered, level))
+                bufferedFrames += chunk.frameCount
+                // Taps can be much shorter than requested. Keep a duration
+                // instead of assuming six callbacks always span the first word.
+                while let first = pending.first,
+                      spokenInput ? (bufferedFrames - first.0.frameCount >= Self.leadingFrames || pending.count > 128)
+                                  : pending.count > 6 {
+                    bufferedFrames -= first.0.frameCount
+                    pending.removeFirst()
+                }
                 return
             }
             firstSignalUptime = DispatchTime.now().uptimeNanoseconds
             for (prior, priorLevel) in pending {
-                speechFrames += prior.frameCount
+                if !spokenInput { speechFrames += prior.frameCount }
                 emit(prior, priorLevel)
             }
-            pending.removeAll(keepingCapacity: true)
+            discardPreroll()
         }
-        if level >= Self.threshold { speechFrames += chunk.frameCount }
+        if !spokenInput && level >= Self.threshold { speechFrames += chunk.frameCount }
         emit(chunk, level)
+    }
+}
+
+
+/// A built-in speaker can feed its own playback back into the microphone.
+/// Query route flags only. No screen recording, audio loopback or inspection
+/// of other processes is needed to choose the microphone path.
+enum SpokenInputRoute {
+    static func usesEchoCancellation(input: UInt32?, output: UInt32?, playing: UInt32?) -> Bool {
+        input == kAudioDeviceTransportTypeBuiltIn && output == kAudioDeviceTransportTypeBuiltIn && playing == 1
+    }
+
+    static func speakerPlaybackIsActive() -> Bool {
+        func property(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
+            var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
+                                                     mElement: kAudioObjectPropertyElementMain)
+            var size = UInt32(MemoryLayout<UInt32>.size)
+            var value: UInt32 = 0
+            guard AudioObjectGetPropertyData(object, &address, 0, nil, &size, &value) == noErr,
+                  size == MemoryLayout<UInt32>.size else { return nil }
+            return value
+        }
+
+        let system = AudioObjectID(kAudioObjectSystemObject)
+        guard let output = property(system, kAudioHardwarePropertyDefaultOutputDevice),
+              let input = property(system, kAudioHardwarePropertyDefaultInputDevice) else { return false }
+        return usesEchoCancellation(input: property(input, kAudioDevicePropertyTransportType),
+                                    output: property(output, kAudioDevicePropertyTransportType),
+                                    playing: property(output, kAudioDevicePropertyDeviceIsRunningSomewhere))
     }
 }
 
@@ -56,7 +148,7 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         private let lock = NSLock()
         private let converter: AVAudioConverter
         private let format: AVAudioFormat
-        private let onset = SpeechOnsetGate()
+        private let onset: SpeechOnsetGate
         private let started = DispatchTime.now().uptimeNanoseconds
         private var totalFrames = 0
         private var peakLevel = 0.0
@@ -64,7 +156,8 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         private var interrupted = false
         private var interruption: (@Sendable () -> Void)?
 
-        init(converter: AVAudioConverter, format: AVAudioFormat) {
+        init(converter: AVAudioConverter, format: AVAudioFormat, spokenInput: Bool) {
+            onset = SpeechOnsetGate(spokenInput: spokenInput)
             self.converter = converter
             self.format = format
         }
@@ -130,9 +223,16 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         }
     }
 
+    // Meetings, rehearsal and raw audio diagnostics keep their existing input path.
+    private let spokenInput: Bool
+
+    init(spokenInput: Bool = false) {
+        self.spokenInput = spokenInput
+    }
+
     private var configurationObserver: NSObjectProtocol?
     private var active: Capture?
-    private let engine = AVAudioEngine()
+    private var engine = AVAudioEngine()
     private let targetFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false
     )!
@@ -153,20 +253,53 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
 
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
         guard active == nil else { throw CadenceError.dictationAlreadyRunning }
+        let suppressPlayback = spokenInput && SpokenInputRoute.speakerPlaybackIsActive()
+        if engine.inputNode.isVoiceProcessingEnabled != suppressPlayback {
+            // Changing IO modes invalidates formats and taps. Configure a stopped
+            // engine before reading its format or installing the recording tap.
+            engine = AVAudioEngine()
+            if suppressPlayback {
+                do {
+                    try engine.inputNode.setVoiceProcessingEnabled(true)
+                    engine.inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(
+                        enableAdvancedDucking: false, duckingLevel: .min
+                    )
+                    engine.inputNode.isVoiceProcessingAGCEnabled = false
+                } catch {
+                    engine = AVAudioEngine()
+                }
+            }
+        }
+        do {
+            try startEngine(chunkHandler: chunkHandler)
+        } catch {
+            // A device may announce support but refuse to start the duplex
+            // engine. Only fall back before a single input buffer was received.
+            guard engine.inputNode.isVoiceProcessingEnabled, active == nil,
+                  !receivedAudioBeforeFailure else { throw error }
+            engine = AVAudioEngine()
+            try startEngine(chunkHandler: chunkHandler)
+        }
+    }
+
+    private var receivedAudioBeforeFailure = false
+
+    private func startEngine(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+        receivedAudioBeforeFailure = false
         let inputNode = engine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
         guard inputFormat.sampleRate.isFinite, inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
               let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
             throw CadenceError.audioInputUnavailable
         }
-        let capture = Capture(converter: converter, format: targetFormat)
+        let capture = Capture(converter: converter, format: targetFormat, spokenInput: spokenInput)
         active = capture
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
             capture.process(buffer, emit: chunkHandler)
         }
         engine.prepare()
         do { try engine.start() } catch {
-            _ = stopCapture()
+            receivedAudioBeforeFailure = stopCapture().frameCount > 0
             throw error
         }
     }

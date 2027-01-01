@@ -767,8 +767,8 @@ final class AppModel: ObservableObject {
         let transcriptionEngine = WhisperKitTranscriptionEngine(startup: .dictation)
         self.speechModelEngine = transcriptionEngine
         let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true)
-        let audioCaptureService = AudioCaptureService()
-        let scribeAudioCaptureService = AudioCaptureService()
+        let audioCaptureService = AudioCaptureService(spokenInput: true)
+        let scribeAudioCaptureService = AudioCaptureService(spokenInput: true)
         let scribeProvider = Self.makeScribeProvider()
         let legacyScribeProvider: (any ScribeProvider)?
         #if DEBUG

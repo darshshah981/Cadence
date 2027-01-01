@@ -41,6 +41,7 @@ final class DictationAudioFake: AudioCaptureServing, CaptureInterruptionObservin
     var firstAudioUptime: UInt64?
     var firstSignalUptime: UInt64?
     var duration: TimeInterval = 1
+    var speechDetected = true
     var interrupt: (@Sendable () -> Void)?
     func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
         interrupt = handler
@@ -59,8 +60,8 @@ final class DictationAudioFake: AudioCaptureServing, CaptureInterruptionObservin
     func stopCapture() -> AudioCaptureSessionMetrics {
         stopCount += 1
         let frames = Int(duration * 16_000)
-        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: true,
-                     speechFrameCount: frames, peakLevel: 0.5, firstAudioUptime: firstAudioUptime,
+        return .init(duration: duration, frameCount: frames, sampleRate: 16_000, speechDetected: speechDetected,
+                     speechFrameCount: speechDetected ? frames : 0, peakLevel: speechDetected ? 0.5 : 0, firstAudioUptime: firstAudioUptime,
                      firstSignalUptime: firstSignalUptime)
     }
 }

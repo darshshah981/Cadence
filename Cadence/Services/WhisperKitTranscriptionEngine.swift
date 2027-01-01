@@ -106,6 +106,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     // Dictation schedules its own visible previews. Compose can start the
     // same decode without publishing partial instructions or provider input.
     private let isComposeEngine: Bool
+    private var spokenInput: Bool { !includeAudioWindows && (startup == .dictation || isComposeEngine) }
     private var pauses = TranscriptionAudioPreprocessor.PauseTracker()
     private var lastPauseAttempt: Int?
     private var lastExcerptEnd: Int?
@@ -473,7 +474,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
            samples.count - existing.inputCount < rate * 5 { return nil }
         if let existing = earlyDecode, existing.covers(samples, settings: configuration) { return existing }
         let (audio, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
-            samples, configuration: configuration
+            samples, configuration: configuration, preserveOpening: spokenInput
         )
         guard !audio.isEmpty else { return nil }
         let candidate: EarlyDecode
@@ -497,6 +498,16 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return candidate
     }
 
+    /// Drop only complete decoder annotations. Preserve actual words like
+    /// "you", "music" and "silence", and any literal embedded in a sentence.
+    static func spokenText(_ text: String) -> String {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard let first = trimmed.first, "[(♪♫".contains(first) else { return trimmed }
+        let marker = #"(?:blank[_ ]audio|no[_ ]speech|silence|inaudible|music(?: playing)?|background noise|noise|applause|laughter|water splashing)"#
+        let pattern = #"^(?:(?:\["# + marker + #"\]|\("# + marker + #"\)|[♪♫])[\s.!]*)+$"#
+        return trimmed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil ? "" : trimmed
+    }
+
     private func decode(
         _ audio: [Float], settings: TranscriptionConfiguration, savedMeeting: Bool = false
     ) async throws -> DecodeResult {
@@ -518,7 +529,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
-        if let injectedDecode { return DecodeResult(text: try await injectedDecode(audio)) }
+        if let injectedDecode {
+            let text = try await injectedDecode(audio)
+            return DecodeResult(text: spokenInput ? Self.spokenText(text) : text)
+        }
         guard let pipeline, loadedModelName == Self.modelName(for: settings.model) else {
             throw WhisperEngineError.contextInitializationFailed
         }
@@ -537,7 +551,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
-        let text = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let decodedText = results.map(\.text).joined(separator: " ").trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = spokenInput ? Self.spokenText(decodedText) : decodedText
         guard includeAudioWindows, results.count > 1 || options.wordTimestamps else { return DecodeResult(text: text) }
         var chunks = [(text: String, seek: Double?)]()
         for (index, result) in results.enumerated() {
@@ -609,7 +624,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         } else {
             unchangedInput = false
             (processedSamples, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
-                samples, configuration: configuration
+                samples, configuration: configuration, preserveOpening: spokenInput
             )
         }
         let preprocessElapsed = Date().timeIntervalSince(preprocessStartedAt)
