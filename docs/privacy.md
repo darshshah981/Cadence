@@ -134,7 +134,7 @@ After each event of grouped text, or up to 16 individual Unicode scalars in a cu
 
 | What you see | What Cadence observed | What to do |
 | --- | --- | --- |
-| **Cursor moved** | The cursor reached the expected position in the same field. Another string of the same length could give the same signal. | Read the result before sending. |
+| **Typing finished** | The cursor reached the expected position in the same field. Another string of the same length could give the same signal. | Read the result before sending. |
 | **Typing attempted** | Cadence posted keystrokes but had no cursor evidence. | Check the original field for missing or repeated text before pasting. |
 | **Insertion uncertain** | The attempt may have stopped partway, or the final status was never saved. | Compare the entry with the editor. Copy only what is missing. |
 | **Not inserted** | Cadence did not type this entry. | Review the destination before copying and pasting. |

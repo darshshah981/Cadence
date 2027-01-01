@@ -347,7 +347,7 @@ struct HUDView: View {
         case .success:
             statusPill(
                 icon: .success,
-                text: "Cursor moved",
+                text: "Done",
                 targetWidth: model.targetWidth(for: presentation),
                 renderedWidth: renderedWidth,
                 hidesApplicationMark: hidesApplicationMark
@@ -786,7 +786,7 @@ struct HUDView: View {
         case .unverified:
             return StatusDescriptor(icon: .review, text: "Check text")
         case .success:
-            return StatusDescriptor(icon: .success, text: "Cursor moved")
+            return StatusDescriptor(icon: .success, text: "Done")
         case .cancelled:
             return StatusDescriptor(icon: .cancelled, text: "Cancelled")
         case .error(let message):

@@ -858,7 +858,7 @@ enum DictationDeliveryNotice: String, Codable, Sendable {
         case .interrupted: return "Recording interrupted · Review partial transcript"
         case .notInserted: return "Not inserted · Review before copying"
         case .eventsPosted: return "Typing attempted · Check the original field"
-        case .cursorAdvanced: return "Cursor moved · Text not verified"
+        case .cursorAdvanced: return "Typing finished · Text not verified"
         case .checkEditor: return "Insertion uncertain · Check before pasting"
         case .clipboardOnly: return "Copied to clipboard only"
         case .returnSkipped: return "Return skipped · Check the original field"
@@ -1261,7 +1261,7 @@ enum HUDVisualState: Equatable {
         case .unverified:
             return "Check the original field. Cadence could not verify the result."
         case .success:
-            return "The cursor moved. Check the text in the original field."
+            return "Dictation finished. Check the text in the original field."
         case .cancelled:
             return "Dictation cancelled"
         case .error(let message):
@@ -1336,10 +1336,16 @@ enum HUDContentSizing {
             return "Check text"
         case CadenceError.returnSkipped.localizedDescription:
             return "No Return"
-        case CadenceError.selectionMoved.localizedDescription,
-             CadenceError.clipboardChanged.localizedDescription,
-             CadenceError.partialDictation.localizedDescription:
-            return "Copy Last"
+        case CadenceError.selectionMoved.localizedDescription:
+            return "Selection changed"
+        case CadenceError.clipboardChanged.localizedDescription:
+            return "Clipboard changed"
+        case CadenceError.partialDictation.localizedDescription:
+            return "Audio interrupted"
+        case CadenceError.fieldVerificationFailed.localizedDescription:
+            return "Check the field"
+        case CadenceError.secureDictationTarget.localizedDescription:
+            return "Secure field"
         case "Draft not inserted":
             return "Not inserted"
         default:

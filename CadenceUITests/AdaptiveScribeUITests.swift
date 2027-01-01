@@ -637,7 +637,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         sidebar.click()
 
         let cases = [
-            ("cursorAdvanced", "Cursor moved · Text not verified", false),
+            ("cursorAdvanced", "Typing finished · Text not verified", false),
             ("eventsPosted", "Typing attempted · Check the original field", true),
             ("checkEditor", "Insertion uncertain · Check before pasting", true),
             ("notInserted", "Not inserted · Review before copying", false),
