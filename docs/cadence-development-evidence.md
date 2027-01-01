@@ -40,6 +40,28 @@ The originals came from the clean and other test sets of [LibriSpeech](https://w
 
 A further 91 generated speech cases went from 20 to 18 word errors out of 697. All ten silence, key, tone and noise controls stopped at the speech gate. In 264 synthesized name and vocabulary clips, exact mentions rose from 202 to 331 out of 392. That includes 64 to 122 of 136 product mentions. Phrases involving people went from 40 to 68 of 100. The speech examples informed the spelling rules, including paired tools such as Codex and Claude Code, so these figures describe the development set. Three of 100 ordinary-language controls produced different text, one a case change. None gained a spurious brand. Synthesized speech is a regression check, with no claim of human accuracy.
 
+### Short replies after the noise filter adjustment
+
+The original 270 short replays went from 301 to 304 word errors in the first comparison. Replaying them with the compact model and vocabulary intact but with noise reduction disabled restored the count to 301. Extra leading silence did not resolve the regression. The fix changes how quickly the filter responds to a new sound. For eligible clips up to four seconds, each 10 ms frame contributes 32% of the signal estimate instead of 8%. The existing noise checks, 6 dB attenuation limit and sample count stay intact. Clips of 1.5 seconds or less still bypass the filter. Decisions use audio duration and energy alone.
+
+The following comparison held the compact model, vocabulary, format and Accurate setting constant. A short replay contains up to seven reference words. A source recording and its noise mix are correlated, so the replay count is twice the number of original utterances.
+
+| Short speech | Replays | Reference words | Build 748 errors | Revised errors |
+| --- | ---: | ---: | ---: | ---: |
+| Original short subset | 270 | 1,570 | 304 | 300 |
+| Independent speakers | 416 | 2,174 | 432 | 430 |
+| Combined | 686 | 3,744 | 736 | 730 |
+| Unmixed recordings from both groups | 343 | 1,872 | 297 | 297 |
+| The same recordings with added noise | 343 | 1,872 | 439 | 433 |
+
+The filter setting was selected using the original subset and 246 additional calibration replays. Independent evaluation used 208 other utterances from 72 speakers in the [LibriSpeech development sets](https://www.openslr.org/12/), with no matching speakers or reference sentences in the original study. Backgrounds included low tones, filtered noise, changing chords and impacts at 7–16 dB signal-to-noise ratios. The source and license are given above. Eight short replays improved, four worsened and 674 tied on error count. First-word mismatches went from 103 to 102. The observed short-speech error rate fell from 19.66% to 19.50%. Resampling by speaker puts the 95% interval for this change at −0.39 to +0.06 percentage points. The small observed improvement may vary by voice.
+
+Across the original 876 replays of all lengths, the comparison produced 1,182 and 1,181 errors. On the 54 longer sentences where the audio actually changed, the count fell from 93 to 92. Across all 606 longer sentences it rose from 878 to 881 because repeated recognition of identical input can vary during the Accurate setting’s fallback. The old uncompressed configuration likewise produced 304 errors on the original short subset in this run and 301 in the first study. The compact paths agreed on all short inputs outside the filter change.
+
+Each of the 686 short replays was then run twice per filter, with decoder order reversed on the second run. Both rounds gave the same aggregate error counts. The warm medians were 85.73 ms before and 85.72 ms after, with 95th percentiles of 115.50 and 115.83 ms. The median per-clip timing difference after balancing order was +0.04 ms (95% bootstrap interval −0.09 to +0.14 ms). Part of the first round overlapped another model process. A separate isolated run of the original 270 clips in both orders repeated the 304-to-300 change. Median recognition went from 86.28 to 85.98 ms and the 95th percentile from 111.14 to 113.57 ms. The uncompressed configuration in the three-way replay took 97.27 ms at the median and 128.86 ms at the 95th percentile for the same subset.
+
+The regression suite measures the first 20 ms of a quiet sound at the start and after a pause, separately from steady background energy. A second test checks the exact audio and number of calls delivered to an injected decoder with preview off. It covers normalized Base English Dictation and Compose, normalization off, another model and both meeting paths. Across six signed Debug suites, 393 tests passed, none failed and three opt-in tests were skipped (a signed reopen and two writing-model checks). The privacy canary scan passed. The public replays do not measure a particular user’s microphone, shortcut timing or editor insertion.
+
 ### Why only the decoder is smaller
 
 A Neon engineering review in Antigravity informed local experiments with compute placement, conservative audio processing and decoder compression. No agent or second recognizer is involved at runtime. On a short generated calibration set, compressing the encoder as well slowed the median from about 91 to 107 ms with the same CPU mel transform. Compressing only the decoder took about 82 ms in that experiment. The measured production-style timings above use a separate, larger set.

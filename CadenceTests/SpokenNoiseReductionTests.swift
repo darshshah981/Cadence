@@ -50,4 +50,86 @@ struct SpokenNoiseReductionTests {
         #expect(energy(output, last) > 0.55 * energy(source, last))
         #expect(SpokenNoiseReduction.reduced(source) == output)
     }
+
+    @Test
+    func briefRepliesRecoverQuietStartsWithoutOpeningTheFilterDuringPauses() throws {
+        // The first 20 ms of each weak burst overlap a steady tone at the
+        // same frequency. Total energy alone would count the hum as speech.
+        func tone(_ i: Int, _ hz: Float) -> Float {
+            sin(2 * Float.pi * Float(i) / 16_000 * hz)
+        }
+        let samples = (0..<64_001).map { i -> Float in
+            let steady = 0.018 * tone(i, 290) + 0.008 * tone(i, 1_260)
+            if i < 600 || (21_600..<22_200).contains(i) { return steady + 0.02 * tone(i, 1_260) }
+            if i > 6_000 && i % 8_000 < 4_500 { return steady + 0.08 * tone(i, 800) + 0.025 * tone(i, 1_260) }
+            return steady
+        }
+        // Measure the speech-band component independently of the lower tone.
+        func amplitude(_ input: [Float], _ range: Range<Int>) -> Float {
+            var real: Float = 0
+            var imaginary: Float = 0
+            for i in range {
+                let phase = Float(i) * 2 * Float.pi * 1_260 / 16_000
+                real += input[i] * cos(phase)
+                imaginary += input[i] * sin(phase)
+            }
+            return sqrt(real * real + imaginary * imaginary)
+        }
+        let short = try #require(SpokenNoiseReduction.reduced(Array(samples.dropLast())))
+        let long = try #require(SpokenNoiseReduction.reduced(samples))
+        try #require(short.count == 64_000 && long.count == samples.count)
+        for burst in [0..<320, 21_600..<21_920] {
+            #expect(amplitude(short, burst) > 0.75 * amplitude(samples, burst))
+            #expect(amplitude(long, burst) > 0.6 * amplitude(samples, burst))
+        }
+        let pause = 1_900..<3_800
+        for output in [short, long] {
+            #expect(amplitude(output, pause) < 0.6 * amplitude(samples, pause))
+        }
+    }
+
+    @Test
+    func onePredictionUsesTheFilterOnlyForNormalizedBaseSpeech() async throws {
+        actor Predictions {
+            private(set) var count = 0
+            func record() { count += 1 }
+        }
+        let audio = signal(hum: 0.018)
+        typealias Startup = WhisperKitTranscriptionEngine.Startup
+        let cases: [(startup: Startup, compose: Bool, model: WhisperModelOption, normalize: Bool, filter: Bool)] = [
+            (.dictation, false, .baseEnglish, true, true),
+            (.standard, true, .baseEnglish, true, true),
+            (.dictation, false, .baseEnglish, false, false),
+            (.dictation, false, .smallEnglish, true, false),
+            (.liveMeeting, false, .baseEnglish, true, false),
+            (.savedMeeting, false, .baseEnglish, true, false)
+        ]
+        for item in cases {
+            let settings = TranscriptionConfiguration(
+                model: item.model, trimSilence: false, normalizeAudio: item.normalize, livePreviewEnabled: false
+            )
+            let prepared = TranscriptionAudioPreprocessor.preprocess(audio, configuration: settings)
+            let expected: [Float]
+            if item.filter {
+                expected = try #require(SpokenNoiseReduction.reduced(prepared))
+                #expect(expected != prepared)
+            } else {
+                expected = prepared
+            }
+            let predictions = Predictions()
+            let engine = WhisperKitTranscriptionEngine(isComposeEngine: item.compose, startup: item.startup) { samples in
+                await predictions.record()
+                return samples == expected ? "Right input" : "Unexpected input"
+            }
+            try await engine.updateConfiguration(settings)
+            try await engine.startSession()
+            await engine.appendAudio(.init(samples: audio, frameCount: audio.count, sampleRate: 16_000))
+            let result = try await engine.finishSession(metrics: .init(
+                duration: Double(audio.count) / 16_000, frameCount: audio.count, sampleRate: 16_000,
+                speechDetected: true, speechFrameCount: audio.count, peakLevel: 0.7
+            ))
+            #expect(result.cleanedText == "Right input")
+            #expect(await predictions.count == 1)
+        }
+    }
 }

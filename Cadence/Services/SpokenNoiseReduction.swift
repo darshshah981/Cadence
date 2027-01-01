@@ -34,7 +34,10 @@ enum SpokenNoiseReduction {
         var output = [Float](repeating: 0, count: filtered.count + 2 * hop + length)
         var normalization = [Float](repeating: 0, count: output.count)
         let last = (filtered.count + 2 * hop - length + hop - 1) / hop
-        let alpha: Float = 0.92
+        // Each hop is 10 ms. On brief replies give the current frame 32%
+        // of the estimate so a consonant after a pause can open the filter
+        // quickly. Longer speech keeps the smoother 8% update.
+        let alpha: Float = input.count <= 4 * 16_000 ? 0.68 : 0.92
         for index in 0...last {
             guard !Task.isCancelled else { return nil }
             let start = index * hop
