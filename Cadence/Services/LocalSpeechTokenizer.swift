@@ -10,7 +10,9 @@ final class LocalSpeechTokenizer: WhisperTokenizer {
     let specialTokens: SpecialTokens
     let allLanguageTokens: Set<Int>
 
-    private struct Revision: Equatable {
+    let sourceRevision: [Revision]
+
+    struct Revision: Equatable, Sendable {
         let device: dev_t
         let inode: ino_t
         let size: off_t
@@ -39,10 +41,11 @@ final class LocalSpeechTokenizer: WhisperTokenizer {
         let vocabulary = try await AutoTokenizer.from(modelFolder: folder)
         try Task.checkCancellation()
         guard try files.map(Revision.init) == expected else { throw SpeechModelSetupError(model: model) }
-        return try LocalSpeechTokenizer(vocabulary, model: model)
+        return try LocalSpeechTokenizer(vocabulary, model: model, sourceRevision: expected)
     }
 
-    private init(_ vocabulary: any Tokenizer, model: WhisperModelOption) throws {
+    private init(_ vocabulary: any Tokenizer, model: WhisperModelOption, sourceRevision: [Revision]) throws {
+        self.sourceRevision = sourceRevision
         self.vocabulary = vocabulary
         func identifier(_ name: String) throws -> Int {
             let token = "<|\(name)|>"

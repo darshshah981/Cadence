@@ -53,7 +53,7 @@ struct SettingsView: View {
             .padding(contentPadding)
             .frame(maxWidth: maxContentWidth, alignment: .topLeading)
             .frame(width: fixtureLayoutWidth, alignment: .topLeading)
-            .animation(FlowMotion.enabled(FlowMotion.control, reduceMotion: reduceMotion), value: appModel.dictationQualityPreset)
+            .animation(FlowMotion.enabled(FlowMotion.control, reduceMotion: reduceMotion), value: appModel.transcriptionConfiguration.decodingMode)
             .sheet(item: $editingStyleProfile) { profile in
                 WritingStyleProfileEditor(profile: profile) { draft in
                     let original = profile.name.isEmpty ? nil : profile
@@ -615,6 +615,17 @@ struct SettingsView: View {
     private var dictionarySection: some View {
         settingsSection(title: "Dictionary") {
             FlowSectionCard {
+                SettingsToggleRow(
+                    title: "Built-in vocabulary",
+                    description: "Recognize names like Mercor, Claude Code and ChatGPT, plus newer everyday terms. Your spellings take priority.",
+                    isOn: Binding(
+                        get: { appModel.transcriptionConfiguration.currentVocabularyEnabled },
+                        set: { appModel.setCurrentVocabularyEnabled($0) }
+                    ),
+                    accessibilityIdentifier: "settings-current-vocabulary"
+                )
+                .padding(12)
+                insetDivider
                 DictionarySpellingForm(appModel: appModel)
                 insetDivider
                 DictionaryScopeEditor(appModel: appModel)
@@ -838,17 +849,18 @@ struct SettingsView: View {
     }
 
     private var qualityControls: some View {
-        AdaptiveSettingsRow(title: "Quality", controlWidth: 330) {
+        AdaptiveSettingsRow(title: "Quality", controlWidth: 220) {
             FlowSegmentedControl(
-                options: DictationQualityPreset.allCases,
+                options: WhisperDecodingMode.allCases,
                 selection: Binding(
-                    get: { appModel.dictationQualityPreset },
-                    set: { appModel.setDictationQualityPreset($0) }
+                    get: { appModel.transcriptionConfiguration.decodingMode },
+                    set: { appModel.setDecodingMode($0) }
                 ),
-                title: \.displayName,
+                title: \.productLabel,
                 selectedStatus: qualityStatus
             )
             .accessibilityIdentifier("settings-quality-selector")
+            .help("Both use the same speech model. Accurate can retry uncertain words and may take longer.")
         }
         .padding(12)
     }
@@ -952,22 +964,6 @@ struct SettingsView: View {
             }
             .padding(12)
             .help("Choose the local transcription model.")
-
-            insetDivider
-
-            AdaptiveSettingsRow(title: "Search depth", controlWidth: 220) {
-                FlowSegmentedControl(
-                    options: WhisperDecodingMode.allCases,
-                    selection: Binding(
-                        get: { appModel.transcriptionConfiguration.decodingMode },
-                        set: { appModel.setDecodingMode($0) }
-                    ),
-                    title: \.productLabel
-                )
-                .accessibilityIdentifier("settings-search-depth-selector")
-            }
-            .padding(12)
-            .help("Fast responds sooner; Accurate works harder on difficult audio.")
         }
     }
 
@@ -998,7 +994,7 @@ struct SettingsView: View {
                 description: nil,
                 isOn: normalizeAudioBinding
             )
-            .help("Keep quiet and loud recordings in a steadier range.")
+            .help("Level quiet recordings. Base English can also soften steady background noise in Dictation and Compose.")
             insetDivider
             SettingsToggleRow(
                 title: "Transcribe during pauses",

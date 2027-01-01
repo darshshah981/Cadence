@@ -500,6 +500,11 @@ final class AdaptiveScribeUITests: XCTestCase {
         selectSettingsCategory("dictation", in: app)
         let qualitySelector = app.descendants(matching: .any)["settings-quality-selector"]
         XCTAssertTrue(qualitySelector.waitForExistence(timeout: 3))
+        XCTAssertTrue(app.buttons["Fast"].exists)
+        XCTAssertTrue(app.buttons["Accurate"].exists)
+        let builtIns = app.descendants(matching: .any)["settings-current-vocabulary"]
+        scrollToExistence(builtIns, in: app)
+        XCTAssertTrue(builtIns.waitForExistence(timeout: 3))
         selectSettingsCategory("scribe", in: app)
         let adaptationToggle = app.descendants(matching: .any)["scribe-adaptation-toggle"]
         scrollToExistence(adaptationToggle, in: app)
@@ -514,7 +519,7 @@ final class AdaptiveScribeUITests: XCTestCase {
         disclosure.click()
         XCTAssertEqual(disclosureState.value as? String, "Expanded")
         XCTAssertTrue(app.descendants(matching: .any)["settings-recognition-model-menu"].exists)
-        XCTAssertTrue(app.descendants(matching: .any)["settings-search-depth-selector"].exists)
+        XCTAssertFalse(app.descendants(matching: .any)["settings-search-depth-selector"].exists)
         let slider = app.sliders["settings-waveform-sensitivity-slider"]
         XCTAssertTrue(slider.exists)
         app.activate()

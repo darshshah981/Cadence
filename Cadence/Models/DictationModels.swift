@@ -208,6 +208,10 @@ enum WhisperDecodingMode: String, CaseIterable, Identifiable, Sendable {
         }
     }
 
+    // Retain the existing coarse analytics values. A quality choice only
+    // changes the decoder's search effort, never the user's selected model.
+    var qualityEventValue: String { self == .beamSearch ? "mostAccurate" : "fast" }
+
     var productLabel: String {
         switch self {
         case .greedy:
@@ -215,66 +219,6 @@ enum WhisperDecodingMode: String, CaseIterable, Identifiable, Sendable {
         case .beamSearch:
             return "Accurate"
         }
-    }
-}
-
-enum DictationQualityPreset: String, CaseIterable, Identifiable, Sendable {
-    case fast
-    case everyday = "balanced"
-    case bestAccuracy = "mostAccurate"
-
-    var id: String { rawValue }
-
-    var displayName: String {
-        switch self {
-        case .fast:
-            return "Fast"
-        case .everyday:
-            return "Everyday"
-        case .bestAccuracy:
-            return "Best accuracy"
-        }
-    }
-
-    var description: String {
-        switch self {
-        case .fast:
-            return "For quick notes and short bursts."
-        case .everyday:
-            return "Recommended for everyday dictation."
-        case .bestAccuracy:
-            return "Best when accuracy matters more than speed."
-        }
-    }
-
-    var model: WhisperModelOption {
-        switch self {
-        case .fast:
-            return .baseEnglish
-        case .everyday, .bestAccuracy:
-            return .largeV3
-        }
-    }
-
-    var decodingMode: WhisperDecodingMode {
-        switch self {
-        case .fast, .everyday:
-            return .greedy
-        case .bestAccuracy:
-            return .beamSearch
-        }
-    }
-
-    static func matching(_ configuration: TranscriptionConfiguration) -> DictationQualityPreset {
-        if configuration.model == .largeV3, configuration.decodingMode == .beamSearch {
-            return .bestAccuracy
-        }
-
-        if configuration.model == .largeV3 {
-            return .everyday
-        }
-
-        return .fast
     }
 }
 
@@ -317,6 +261,7 @@ struct TranscriptionConfiguration: Equatable, Sendable {
     var pressEnterCommandEnabled: Bool = false
     var pressEnterCommandPhrase: String = DictationCommandPhrase.defaultValue
     var vocabularyText: String = ""
+    var currentVocabularyEnabled = true
 
     var summary: String {
         "\(model.shortLabel) • \(decodingMode.shortLabel) • " +
@@ -1139,11 +1084,12 @@ struct VocabularyPostProcessor {
         configuration: TranscriptionConfiguration, bundleIdentifier: String? = nil
     ) -> Editor? {
         let entries = VocabularyEntry.parseList(from: configuration.vocabularyText, bundleIdentifier: bundleIdentifier)
-        guard !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return nil }
+        let current = configuration.currentVocabularyEnabled ? CurrentSpeechVocabulary.shared : nil
+        guard current != nil || !entries.isEmpty || configuration.fillerWordPolicy == .remove else { return nil }
         let vocabulary = VocabularyMatcher(entries)
         let fillerPolicy = configuration.fillerWordPolicy
         return { prose in
-            vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: fillerPolicy))
+            vocabulary.replace(in: applyFillerWordPolicy(to: prose, policy: fillerPolicy), current: current)
         }
     }
 
@@ -1183,17 +1129,25 @@ struct VocabularyPostProcessor {
             }
         }
 
-        func replace(in text: String) -> String {
-            guard expression != nil else { return text }
-            var output = ""
-            var cursor = text.startIndex
-            forEachReplacement(in: text, within: NSRange(text.startIndex..., in: text)) { range, name in
-                output += text[cursor..<range.lowerBound]
-                output += name
-                cursor = range.upperBound
+        func replace(in text: String, current: CurrentSpeechVocabulary? = nil) -> String {
+            guard let expression else { return current?.format(text) ?? text }
+            // Match personal forms against the original words. Neither a
+            // saved replacement nor an ambiguous personal alias can be
+            // reinterpreted by the built-in vocabulary, even in a longer name.
+            let matches = expression.matches(in: text, range: NSRange(text.startIndex..., in: text))
+            guard !matches.isEmpty else { return current?.format(text) ?? text }
+            var ranges: [NSRange] = []
+            var replacements: [NSRange: String] = [:]
+            for match in matches {
+                guard let range = Range(match.range, in: text) else { continue }
+                ranges.append(match.range)
+                if let choices = names[text[range].lowercased()], choices.count == 1 {
+                    replacements[match.range] = choices.first
+                }
             }
-            output += text[cursor...]
-            return output
+            return SpokenLiteralSpans.transformProse(
+                in: text, protectedRanges: ranges, replacements: replacements
+            ) { part in current?.format(part) ?? part }
         }
     }
 

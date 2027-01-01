@@ -487,6 +487,25 @@ struct ScribeCoordinatorTests {
         await fixture.coordinator.cancel()
     }
 
+    @Test(arguments: [true, false])
+    func composeUsesOnlySpokenNamesAndGlobalSpellings(enabled: Bool) async throws {
+        let provider = CapturingScribeProvider(resultText: "The team will review it tomorrow.")
+        let speech = "Tell the team to compare chat gpt and open ai with quick tool."
+        let fixture = ScribeCoordinatorFixture(provider: provider, engine: StubScribeTranscriptionEngine(text: speech))
+        fixture.coordinator.updateLocalTextConfiguration(.init(
+            vocabularyText: "ProjectOne: quick tool\n[app=com.example.Editor] UnrelatedLocalName: open ai",
+            currentVocabularyEnabled: enabled
+        ))
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        let message = try #require(await provider.requests.first?.input.userMessage)
+        #expect(message.contains(enabled ? "ChatGPT and OpenAI" : "chat gpt and open ai"))
+        #expect(message.contains("ProjectOne"))
+        #expect(!message.contains("UnrelatedLocalName") && !message.contains("Jensen Huang"))
+        #expect(fixture.context.insertedTexts.isEmpty)
+        await fixture.coordinator.cancel()
+    }
+
     @Test
     func quotingAShortcutDoesNotDiscloseItsExpansionToTheWritingProvider() async throws {
         let suite = "ShortcutLiteral." + UUID().uuidString

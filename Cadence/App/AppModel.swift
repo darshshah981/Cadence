@@ -109,6 +109,7 @@ final class AppModel: ObservableObject {
         static let pressEnterCommandEnabled = "Cadence.pressEnterCommandEnabled"
         static let pressEnterCommandPhrase = "Cadence.pressEnterCommandPhrase"
         static let vocabularyText = "FlowState.vocabularyText"
+        static let currentVocabularyEnabled = "Cadence.currentVocabularyEnabled"
         static let analyticsEnabled = "Cadence.analyticsEnabled"
         static let googleOAuthClientID = "Cadence.googleOAuthClientID"
         static let googleOAuthClientSecret = "Cadence.googleOAuthClientSecret"
@@ -766,7 +767,7 @@ final class AppModel: ObservableObject {
         self.applicationPresentationArbiter = applicationPresentationArbiter
         let transcriptionEngine = WhisperKitTranscriptionEngine(startup: .dictation)
         self.speechModelEngine = transcriptionEngine
-        let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true)
+        let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: transcriptionEngine)
         let audioCaptureService = AudioCaptureService(spokenInput: true)
         let scribeAudioCaptureService = AudioCaptureService(spokenInput: true)
         let scribeProvider = Self.makeScribeProvider()
@@ -1613,10 +1614,6 @@ final class AppModel: ObservableObject {
         return .holdToTalk
     }
 
-    var dictationQualityPreset: DictationQualityPreset {
-        DictationQualityPreset.matching(transcriptionConfiguration)
-    }
-
     var hotkeyConflictMessage: String? {
         let enabled = currentHotkeyBindings.filter(\.isEnabled)
         for index in enabled.indices {
@@ -1667,7 +1664,7 @@ final class AppModel: ObservableObject {
                 tone: .attention
             )
         }
-        let presetName = dictationQualityPreset.displayName
+        let modelName = transcriptionConfiguration.model.recognitionModel.displayName
 
         if lowercasedSummary.contains("loading transcription backend") {
             return ModelReadinessSummary(title: "Checking speech model", detail: "Looking for files on this Mac.", tone: .working)
@@ -1691,15 +1688,15 @@ final class AppModel: ObservableObject {
 
         if lowercasedSummary.contains("download") || lowercasedSummary.contains("prepare") {
             return ModelReadinessSummary(
-                title: "Preparing \(presetName.lowercased())",
+                title: "Preparing \(modelName)",
                 detail: "Cadence may need a moment to finish local model setup.",
                 tone: .working
             )
         }
 
         return ModelReadinessSummary(
-            title: "\(presetName) is ready",
-            detail: "Using \(transcriptionConfiguration.model.recognitionModel.shortLabel) for \(primaryTriggerMode.shortDescription.lowercased())",
+            title: "\(modelName) is ready",
+            detail: "\(transcriptionConfiguration.decodingMode.productLabel) recognition · \(primaryTriggerMode.shortDescription)",
             tone: .ready
         )
     }
@@ -3079,6 +3076,7 @@ final class AppModel: ObservableObject {
     }
 
     func setDecodingMode(_ decodingMode: WhisperDecodingMode) {
+        guard transcriptionConfiguration.decodingMode != decodingMode else { return }
         analytics.track("setting_changed", properties: ["setting": "decoding", "value": decodingMode.rawValue])
         updateTranscriptionConfiguration { $0.decodingMode = decodingMode }
     }
@@ -3270,6 +3268,10 @@ final class AppModel: ObservableObject {
         }
     }
 
+    func setCurrentVocabularyEnabled(_ enabled: Bool) {
+        updateTranscriptionConfiguration { $0.currentVocabularyEnabled = enabled }
+    }
+
     func setVocabularyText(_ vocabularyText: String) {
         clearVocabularyUndo()
         analytics.track(
@@ -3282,22 +3284,9 @@ final class AppModel: ObservableObject {
         updateTranscriptionConfiguration { $0.vocabularyText = vocabularyText }
     }
 
-    func setDictationQualityPreset(_ preset: DictationQualityPreset) {
-        guard dictationQualityPreset != preset else { return }
-        analytics.track("setting_changed", properties: ["setting": "qualityPreset", "value": preset.rawValue])
-        updateTranscriptionConfiguration {
-            $0.model = preset.model
-            $0.decodingMode = preset.decodingMode
-        }
-    }
-
     func resetToRecommendedPreset() {
         analytics.track("recommended_preset_reset")
-        let recommended = TranscriptionConfiguration()
-        updateTranscriptionConfiguration {
-            $0.model = recommended.model
-            $0.decodingMode = recommended.decodingMode
-        }
+        setDecodingMode(TranscriptionConfiguration().decodingMode)
     }
 
     func setHoldToTalkEnabled(_ isEnabled: Bool) {
@@ -7521,7 +7510,7 @@ final class AppModel: ObservableObject {
             "backend": .string("whisperkit"),
             "model": .string(transcriptionConfiguration.model.rawValue),
             "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
-            "preset": .string(dictationQualityPreset.rawValue)
+            "preset": .string(transcriptionConfiguration.decodingMode.qualityEventValue)
         ]
     }
 
@@ -7666,6 +7655,7 @@ final class AppModel: ObservableObject {
         meetingConfiguration.model = .baseEnglish
         meetingConfiguration.decodingMode = .greedy
         meetingConfiguration.keepContext = false
+        meetingConfiguration.currentVocabularyEnabled = false
         // A meeting is a source of speech, never an authorization to act in
         // the foreground editor. Do not carry the user's custom command.
         meetingConfiguration.pressEnterCommandEnabled = false
@@ -7715,6 +7705,9 @@ final class AppModel: ObservableObject {
         }
         if configuration.pressEnterCommandPhrase != previous.pressEnterCommandPhrase {
             defaults.set(configuration.pressEnterCommandPhrase, forKey: PreferenceKey.pressEnterCommandPhrase)
+        }
+        if configuration.currentVocabularyEnabled != previous.currentVocabularyEnabled {
+            defaults.set(configuration.currentVocabularyEnabled, forKey: PreferenceKey.currentVocabularyEnabled)
         }
         if !configuration.vocabularyText.utf8.elementsEqual(previous.vocabularyText.utf8) {
             defaults.set(configuration.vocabularyText, forKey: PreferenceKey.vocabularyText)
@@ -7840,6 +7833,9 @@ final class AppModel: ObservableObject {
             )
         }
 
+        if defaults.object(forKey: PreferenceKey.currentVocabularyEnabled) != nil {
+            configuration.currentVocabularyEnabled = defaults.bool(forKey: PreferenceKey.currentVocabularyEnabled)
+        }
         if let vocabularyText = defaults.string(forKey: PreferenceKey.vocabularyText) {
             configuration.vocabularyText = vocabularyText
         }

@@ -1,0 +1,2526 @@
+[AI labs and models]
+OpenAI|Open AI|Open A I|Open-AI
+ChatGPT|Chat GPT|Chat G P T|?Chuck GPT|Chat-GPT
+ChatGPT Pro|Chat GPT Pro|Chat G P T Pro
+ChatGPT Plus|Chat GPT Plus|Chat G P T Plus
+ChatGPT Enterprise|Chat GPT Enterprise
+ChatGPT Atlas|Chat GPT Atlas
+?Codex|?codecs|?code x|?code ex
+Codex CLI|?codecs CLI|?codecs C L I
+GPT|G P T
+GPTs|G P Ts
+GPT-3.5|GPT 3.5
+GPT-4|GPT 4|GPT four
+GPT-4o|GPT 4o|GPT four o|GPT 4 o
+GPT-4.1|GPT 4.1
+GPT-5|GPT 5|GPT five
+GPT-5.1|GPT 5.1
+GPT-5.2|GPT 5.2
+GPT-5.3|GPT 5.3
+GPT-5.4|GPT 5.4
+GPT-5.5|GPT 5.5
+DALL·E|Dall E|Dall-E
+?Sora
+Anthropic|?Anthropik|?Anthropick
+Claude|?clawed
+Claude Code|?Cloud Code|?Clawed Code
+Claude Cowork|Claude Co Work|?Cloud Cowork
+Claude Desktop|?Cloud Desktop
+Claude Opus|?Cloud Opus
+Claude Sonnet|?Cloud Sonnet
+Claude Haiku|?Cloud Haiku
+Claude Pro
+Claude Max
+Claude AI|Claude A I
+Google DeepMind|Google Deep Mind|Google Deep-Mind
+DeepMind|?Deep Mind
+Google Gemini
+?Gemini
+Gemini Pro
+Gemini Flash
+Gemini CLI
+Gemini Live
+Gemini Nano
+Gemini Advanced
+Google AI Studio|Google A I Studio
+Google Antigravity|Google Anti Gravity|Google Anti-Gravity
+?Antigravity|?Anti Gravity|?Anti-Gravity
+NotebookLM|Notebook LM|Notebook L M|Note Book LM
+?Gemma
+Google Veo
+?Veo
+Imagen
+Google Lyria
+Nano Banana
+Project Astra
+AlphaFold|?Alpha Fold
+AlphaGo|Alpha Go
+AlphaCode|?Alpha Code
+AlphaEvolve|Alpha Evolve
+Isomorphic Labs
+Meta AI|Meta A I
+?Llama
+Llama 3
+Llama 4
+Meta Llama
+Code Llama
+LlamaIndex|Llama Index
+Llama Guard
+Mistral AI|Mistral A I
+?Mistral
+Mixtral
+Le Chat
+DeepSeek|Deep Seek|DeepSeq|Deep-Seek
+DeepSeek R1|Deep Seek R1
+DeepSeek V3|Deep Seek V3
+Qwen
+Qwen Coder
+?Grok
+xAI|X AI|X A I
+?Perplexity
+Perplexity AI|Perplexity A I
+Perplexity Pro
+Perplexity Comet
+?Cohere
+Midjourney|?Mid Journey|?Mid-Journey
+Stable Diffusion
+Stability AI
+DreamBooth|Dream Booth
+?Runway
+Runway ML
+Suno
+Udio
+?Pika
+Kling AI
+?Kling
+ElevenLabs|Eleven Labs|11 Labs
+ElevenReader|Eleven Reader
+Hugging Face|HuggingFace|?Hugging Phase|?Hugging-Face
+Replicate AI
+Groq
+Cerebras
+?Together AI
+Fireworks AI
+?Anysphere
+?Adept
+?Scale AI
+Safe Superintelligence
+Thinking Machines Lab
+?Sakana AI
+?Kimi
+Moonshot AI
+?Manus
+Character.AI|Character AI
+?Inflection AI
+OpenRouter|?Open Router|Open-Router
+Ollama|?Oh llama|?Olama
+LM Studio|L M Studio
+?Whisper
+WhisperKit|Whisper Kit
+WhisperX
+Wispr Flow|WisprFlow|Whisper Flow|Whispr Flow
+?Granola
+?Neon
+?Astra
+?Hermes
+ChatGPT Team|Chat GPT Team
+ChatGPT Search|Chat GPT Search
+ChatGPT Voice|Chat GPT Voice
+ChatGPT Go|Chat GPT Go
+OpenAI API|Open AI API
+OpenAI Codex|Open AI Codex|?Open AI codecs
+ChatGPT Codex|Chat GPT Codex
+Codex app|?codecs app
+OpenAI Playground
+Whisper API
+GPT Store
+Custom GPTs
+Claude for Chrome
+Claude for Excel
+Claude for Work
+Claude Enterprise
+Claude Connectors
+Gemini Code Assist
+Gemini Deep Research
+Gemini Robotics
+Gemini Live API
+Google AI Mode
+Google AI Overviews
+Vertex AI Studio
+?Jules
+?Stitch
+?Flow
+AlphaGeometry|Alpha Geometry
+AlphaProof|Alpha Proof
+MusicLM|Music LM
+MusicFX
+Mistral Large
+Mistral Small
+?Codestral
+?Pixtral
+?Grok Imagine
+DeepSeek Coder
+?Seedance
+ByteDance|Byte Dance
+MiniMax
+?Zhipu AI
+?GLM
+?Hunyuan
+Alibaba Cloud
+?Baidu
+?Tencent
+?Veo 3
+Luma Dream Machine
+?Dream Machine
+?Runway Gen-3
+?BFL
+Black Forest Labs
+?FLUX
+?Ideogram
+?Recraft
+?Krea
+?Hailuo
+?Poe
+?Phind
+?You.com
+?Tavily
+Khanmigo
+?Replika
+?Dola
+?Pi AI
+?Pika Labs
+HuggingChat|Hugging Chat
+Open WebUI|Open Web UI
+?Chatbot Arena
+?LMArena|LM Arena
+Hugging Face Hub
+OpenAI Realtime API
+OpenAI Agents SDK
+ChatGPT Work|Chat GPT Work
+ChatGPT Business|Chat GPT Business
+ChatGPT Edu|Chat GPT Edu
+ChatGPT Images|Chat GPT Images
+OpenAI Frontier|Open AI Frontier
+?Responses API
+?Realtime API
+GPT-5.6|GPT 5.6
+GPT Image
+gpt-oss|GPT OSS
+Codex SDK|?codecs SDK
+Claude Design|?Cloud Design
+Claude Agent SDK|Claude Agent S D K
+Claude Code SDK
+Claude Code CLI
+Claude Code Security
+Claude for PowerPoint
+Claude for Slack
+Claude in Chrome
+Claude in Excel
+Claude Team
+Claude Fable
+Claude Opus 4.6
+Claude Opus 5
+Claude Sonnet 4.6
+Claude Sonnet 5
+Claude Haiku 5.5
+?Sonnet
+?Opus
+?Haiku
+Google AI Pro
+Google AI Ultra
+Gemini Notebook
+Gemini API
+Gemini Enterprise
+Gemini in Chrome
+Gemini 2.5
+Gemini 3
+Gemini 3.5
+Gemini 3.5 Flash
+Antigravity CLI|Anti Gravity CLI|Anti-Gravity CLI
+Antigravity SDK|Anti Gravity SDK|Anti-Gravity SDK
+Google Stitch
+Google Flow
+Google Vids
+Google Opal
+Nano Banana Pro
+DeepMind Lab
+Gemini Deep Think
+Project Mariner
+Meta AI Studio
+Meta Superintelligence Labs
+Mistral Le Chat
+Mistral Medium
+Qwen3|Qwen 3
+Kimi K2
+?Fireworks
+OpenAI Whisper|Open AI Whisper
+Microsoft Foundry
+Azure OpenAI|Azure Open AI
+Azure AI Foundry
+Microsoft 365|Microsoft three sixty five
+Copilot Studio|Co Pilot Studio|Co-Pilot Studio
+GitHub Copilot Chat|Git Hub Copilot Chat|GitHub Co-Pilot Chat
+GitHub Copilot CLI|Git Hub Copilot CLI|GitHub Co Pilot CLI
+Copilot Chat|Co Pilot Chat|Co-Pilot Chat
+Amazon Nova
+Amazon Q Developer
+AWS Trainium
+AWS Inferentia
+Amazon Alexa
+Alexa+|Alexa Plus
+?Alexa
+?Bixby
+whisper.cpp|Whisper CPP
+llama.cpp|Llama CPP
+MLX LM
+MLX Swift
+Superwhisper|?Super Whisper
+MacWhisper|Mac Whisper
+VoiceInk|?Voice Ink
+Aqua Voice
+Wispr
+Otter.ai|Otter AI|Otter dot AI
+Fireflies.ai|Fireflies AI|Fireflies dot AI
+?Krisp
+Deepgram|?Deep Gram
+AssemblyAI|Assembly AI
+?Speechmatics
+?Resemble AI
+?Hume AI
+?Cartesia
+SynthID|Synth ID
+?Genspark|?Gen Spark
+?Napkin AI
+QuillBot|Quill Bot
+?Grammarly
+DeepL|?Deep L
+?Photoroom
+?Remini
+?Krea AI
+?Leonardo AI
+?Twelve Labs
+?Sora 2
+?Gamma AI
+?Suno Studio
+?Runway Gen-4
+OpenAI Academy
+Claude.ai|Claude dot AI
+Kimi K2.5
+?Gemini 3 Pro
+?Gemini 3 Flash
+ChatGPT Health
+ChatGPT Desktop|Chat GPT Desktop
+ChatGPT Canvas|Chat GPT Canvas
+OpenAI ChatGPT|Open AI Chat GPT
+Codex IDE
+Antigravity IDE|Anti Gravity IDE
+Whisper Base English
+?Neon Medium
+?Nano Banana 2
+
+[AI and computing terms]
+AI|?A I
+?AIs
+AGI|A G I
+?ASI
+generative AI|generative A I
+AI agent|A I agent
+AI agents|A I agents
+agentic AI|agentic A I
+agentic
+agentic coding
+agentic workflows
+AI assistant|A I assistant
+AI slop|A I slop
+LLM|L L M
+LLMs|L L Ms
+?SLM
+?VLM
+?RAG
+RLHF|R L H F
+?RLVR
+?DPO
+?LoRA
+QLoRA|Q LoRA
+?MoE
+?CoT
+MCP|M C P
+MCP server|M C P server
+Model Context Protocol
+Agent2Agent
+?A2A
+KV cache|K V cache
+GPU|G P U
+GPUs|G P Us
+TPU|T P U
+NPU|N P U
+MLX|M L X
+Core ML|CoreML|Core M L
+CUDA
+PyTorch|Py Torch
+TensorFlow|Tensor Flow
+?JAX
+?ONNX
+vLLM|V L L M
+?GGUF
+?FP16
+INT8
+INT4
+?BF16
+TFLOPS
+?H100
+?H200
+?B200
+?Blackwell
+?Hopper
+?Rubin
+?DGX
+pretraining|pre training
+fine-tuning|fine tuning
+fine-tune|fine tune
+fine-tuned|fine tuned
+distillation
+quantization
+tokenization
+tokenizer
+embeddings
+multimodal|multi modal
+multi-agent|multi agent
+on-device AI|on device AI
+text-to-image|text to image
+text-to-video|text to video
+retrieval-augmented generation|retrieval augmented generation
+context window
+context engineering
+prompt engineering
+prompt injection
+system prompt
+prompt caching
+reasoning model
+foundation model
+world model
+inference time
+test-time compute|test time compute
+speculative decoding
+mixture of experts
+chain of thought
+function calling
+tool calling
+tool use
+computer use
+vibe coding|vibe-coding|vibecoding
+vibe coder|vibecoder
+vibe coded|vibecoded
+chatbot|chat bot
+chatbots|chat bots
+deepfake|deep fake
+deepfakes|deep fakes
+ASR|A S R
+TTS
+STT
+?VAD
+OCR
+?NER
+API|A P I
+APIs|A P Is
+SDK|S D K
+CLI|C L I
+IDE|I D E
+?LLMOps
+MLOps|ML Ops
+AI coding agent
+AI coding assistant
+AI search
+AI safety
+AI alignment
+AI inference
+AI infrastructure
+AI tools
+AI startup
+AI startups
+AI model
+AI models
+AI lab
+AI labs
+large language model
+large language models
+small language model
+vision language model
+language model
+frontier model
+open weights
+agent harness
+agent loop
+agent skills
+prompt template
+vector database
+vector search
+semantic search
+hybrid search
+?reranker|re ranker
+?reranking|re ranking
+?guardrails
+context length
+long context
+context caching
+knowledge cutoff
+?multimodality|multi modality
+self-supervised learning|self supervised learning
+synthetic data
+model distillation
+?few-shot learning|few shot learning
+?zero-shot learning|zero shot learning
+prompt chaining
+in-context learning|in context learning
+?MTEB
+?SWE-bench|SWE bench
+HumanEval|Human Eval
+?MMLU
+?ARC-AGI
+FlashAttention|Flash Attention
+?RoPE
+?ONNX Runtime
+?safetensors|safe tensors
+?Neural Engine
+Apple Neural Engine
+?ANE
+?evals
+?AI-native
+?AI-first
+?agent-to-agent
+?computer-use agent
+?vector embeddings
+?vector store
+?data center
+?data centers
+agentic search
+agentic commerce
+agentic browser
+coding agent
+voice agent
+voice agents
+subagent|sub-agent
+subagents|sub-agents
+AI assistants
+AI video
+AI art
+AI search engine
+AI data center
+AI governance
+AI watermark
+AI hallucination
+AI hallucinations
+AI companion
+AI companions
+AI coding tools
+AI engineer
+AI engineers
+applied AI
+generative search
+text-to-audio|text to audio
+image-to-video|image to video
+voice cloning
+speech recognition
+speech synthesis
+speaker diarization
+voice activity detection
+noise suppression
+wake word
+push-to-talk|?push to talk
+on-device inference|on device inference
+edge AI
+local LLM
+small language models
+vision-language models|vision language models
+mixture-of-experts model|mixture of experts model
+test-time scaling|test time scaling
+inference scaling
+post-training|post training
+weight quantization
+token budget
+tokens per second
+context compaction
+agent orchestration
+?LoRA adapters
+?PEFT
+?GRPO
+?FP8
+?FP32
+?VRAM
+?TPUs
+?NPUs
+SWE-bench Verified|?SWE Bench Verified
+SWE-bench Pro|?SWE Bench Pro
+?ARC-AGI-2|?ARC AGI 2
+LiveBench
+?GPQA
+?MMLU-Pro
+BrowseComp
+?OSWorld
+WebArena
+?TAU-bench
+?MLPerf
+AlphaZero
+AlphaStar
+automatic speech recognition
+artificial general intelligence
+artificial superintelligence
+large multimodal model
+open-weight model|open weight model
+open-weight models|open weight models
+chain-of-thought reasoning|chain of thought reasoning
+multi-agent systems|multi agent systems
+AI-native app|AI native app
+voice-first
+AI coding
+contextual biasing
+AI pair programmer
+multimodal model
+?GQA
+?RMSNorm
+?Metal Performance Shaders
+?RAG pipeline
+?LoRA fine-tuning
+?ImageNet
+?LibriSpeech|Libri Speech
+?PyTorch Lightning
+?BERT
+
+[Developer tools and products]
+GitHub|Git Hub|Git-Hub
+GitHub Copilot|Git Hub Copilot|Git Hub Co Pilot|GitHub Co-Pilot|Git Hub Co-Pilot|GitHub Co Pilot
+GitHub Actions|Git Hub Actions
+GitHub Desktop|Git Hub Desktop
+GitHub Codespaces
+GitLab|Git Lab
+Bitbucket|?Bit Bucket
+?Copilot|?co pilot|?co-pilot
+Microsoft Copilot|Microsoft Co Pilot|Microsoft Co-Pilot
+Microsoft 365 Copilot|Microsoft 365 Co Pilot|Microsoft 365 Co-Pilot
+Microsoft Teams
+VS Code|VSCode|V S Code
+Visual Studio Code
+?Cursor
+Cursor AI
+?Windsurf
+?Codeium
+Replit
+?Lovable
+?Bolt
+Bolt.new|Bolt dot new
+?Devin
+Cognition AI
+?Cognition
+CodeRabbit|?Code Rabbit
+?Sourcegraph
+JetBrains|Jet Brains
+IntelliJ IDEA
+Xcode|X code
+SwiftUI|Swift UI|Swift U I
+SwiftData|Swift Data
+Swift Playgrounds
+AppKit|?App Kit
+UIKit|UI Kit
+?Metal
+TestFlight|?Test Flight
+App Store Connect
+?Homebrew
+MacBook|Mac Book
+MacBook Pro|Mac Book Pro
+MacBook Air|Mac Book Air
+Mac mini
+Mac Studio
+iMac
+iPhone|?I phone
+iPad|?I pad
+AirPods|Air Pods
+AirPods Pro|Air Pods Pro
+Apple Watch
+Apple silicon
+Apple Intelligence
+Apple Vision Pro
+Vision Pro
+visionOS|vision OS
+watchOS|watch OS
+macOS|Mac OS|Mac O S
+iOS|i OS|i O S
+iPadOS|iPad OS
+Siri
+AirDrop
+AirPlay|?Air Play
+FaceTime|?Face Time
+iMessage|?I message
+iCloud|?I cloud
+?Safari
+?Android
+Google Pixel
+?Chrome
+Google Chrome
+Chromebook|?Chrome Book
+ChromeOS|Chrome OS
+?Chromium
+Firefox|Fire Fox
+?Brave
+Arc Browser
+Raycast
+?Obsidian
+?Warp
+?Zed
+?Terminal
+?Vim
+Neovim|Neo Vim
+TypeScript|?Type Script
+JavaScript|Java Script
+WebAssembly|Web Assembly
+?Wasm
+WebGPU|Web GPU
+Node.js|Node JS|Node J S
+Next.js|Next JS|Next J S
+Vue.js|Vue JS
+React Native
+?React
+Tailwind CSS|Tail Wind CSS
+?shadcn
+?Svelte
+?Nuxt
+?Vite
+?Rust
+?Python
+FastAPI|Fast API
+?Django
+?Flask
+?Golang
+?Kotlin
+?Flutter
+NumPy|Num Py
+OpenCV|?Open CV
+Jupyter
+Docker
+Kubernetes
+?Terraform
+?Pulumi
+GraphQL|Graph Q L
+?Postman
+Postgres|Post gres
+PostgreSQL|Postgres Q L
+SQLite|S Q Lite
+MySQL|My SQL
+MongoDB|Mongo DB
+Redis
+?Pinecone
+Weaviate
+ChromaDB
+ClickHouse|?Click House
+DuckDB|Duck DB
+BigQuery|?Big Query
+Supabase|Supa Base|?Superbase|?Super Base
+Firebase|?Fire Base
+?Convex
+?Prisma
+Vercel|?Versel|?Versal|?Vercell
+?v0
+Netlify
+?Render
+?Railway
+?Fly.io
+Cloudflare|?Cloud Flare
+Cloudflare Workers
+Amazon Web Services
+AWS|A W S
+Google Cloud
+GCP
+Microsoft Azure
+?Azure
+Vertex AI
+Amazon Bedrock
+Amazon SageMaker
+Amazon Q
+Datadog|?Data Dog
+?Sentry
+PostHog|Post Hog
+?Grafana
+?Snowflake
+Databricks|Data Bricks
+Airtable|?Air Table
+LangChain|Lang Chain|?Lang Shane|Lang-Chain
+LangGraph|Lang Graph
+LangSmith|Lang Smith
+AutoGPT|Auto GPT
+OpenClaw|?Open Claw
+?Clawdbot
+Langfuse
+?Dify
+?n8n
+Zapier
+Webflow|?Web Flow
+?Framer
+Figma
+FigJam|?Fig Jam
+?Linear
+?Notion
+Notion AI
+?Asana
+?Slack
+Jira
+?Confluence
+Trello
+?Miro
+?Zoom
+Google Meet
+Google Docs
+Google Sheets
+Google Drive
+Google Workspace
+Gmail|G mail
+DocuSign|Docu Sign
+Dropbox|?Drop Box
+?Box
+Canva
+?Loom
+?Descript
+CapCut|Cap Cut
+Final Cut Pro
+Premiere Pro
+Adobe Firefly
+Photoshop|?Photo Shop
+?Lightroom
+?Blender
+?Unity
+?Godot
+?Roblox
+?Discord
+WhatsApp|Whats App
+?Telegram
+?Signal
+WeChat|?We Chat
+YouTube|You Tube
+YouTube Shorts
+TikTok|Tik Tok|?Tick Tock
+Instagram
+Instagram Reels
+Snapchat|Snap Chat
+Reddit
+Substack|Sub Stack
+Bluesky|Blue Sky Social
+?Threads
+LinkedIn|?Linked In
+?X Premium
+Twitter
+?Twitch
+Spotify
+Netflix
+?Hulu
+Disney+|Disney Plus
+Prime Video
+?Kindle
+Kindle Scribe
+?KOReader
+FlutterFlow
+?Deno
+?Bun
+?Expo
+WebKit|?Web Kit
+?Serverless Framework
+?Graphite
+?Linear Asks
+Notion Calendar
+Notion Mail
+Slack Connect
+Microsoft Office
+?Office 365
+PowerPoint|?Power Point
+SharePoint|Share Point
+OneDrive|?One Drive
+OneNote|?One Note
+?Outlook
+Canva Pro
+Google Maps
+Google Photos
+Google Calendar
+Google Search
+Android Studio
+Apple TV
+Apple Music
+Apple Pay
+Apple Card
+Apple Podcasts
+Apple News
+Apple Arcade
+Apple Podcasts Connect
+iOS 18
+USB-C|USB C
+PlayStation
+Nintendo Switch
+Xbox
+Meta Quest
+?Quest Pro
+?Ray-Ban Meta|Ray Ban Meta
+WhatsApp Business
+TikTok Shop|Tik Tok Shop
+YouTube Music
+Instagram Stories
+?Substack Notes
+Figma Make
+Adobe Creative Cloud
+DaVinci Resolve|Da Vinci Resolve
+?After Effects
+?FL Studio|F L Studio
+?Ableton Live
+?Logic Pro
+?Pro Tools
+GarageBand|?Garage Band
+?Perplexity Pages
+?Pydantic
+?Dart
+Jupyter Notebook
+?Streamlit
+?Gradio
+?Scikit-learn|Scikit Learn
+Hugging Face Transformers
+?Pandas
+?Keras
+?Matplotlib
+?PyPI
+?npm
+?pnpm
+?Yarn
+?Turborepo|Turbo Repo
+?ESLint|ES Lint
+?Prettier
+?Playwright
+?Puppeteer
+?Vitest
+?Storybook
+?Tailwind
+?Supabase Studio
+Amazon S3
+DynamoDB|Dynamo DB
+?Redshift
+?Snowpark
+?Apache Spark
+?Kafka
+?Apache Kafka
+?NGINX
+?Cloud Run
+?Cloud Build
+?Cloud Functions
+GitHub Enterprise
+GitHub Issues
+GitHub Pages
+GitHub Sponsors
+GitHub Models
+AWS Lambda
+AWS Bedrock
+AWS S3
+AWS EC2
+?S3
+?EC2
+?CI/CD|CI CD
+DevOps|Dev Ops
+WebSocket|Web Socket
+WebRTC|Web RTC
+JSON
+?YAML
+?Markdown
+?OAuth|O Auth
+?OAuth 2
+OpenID|?Open ID
+?SSO
+?SAML
+?JWT
+?HTTPS
+HTML
+CSS
+?SQL
+?URL
+VPN
+?DNS
+?SRE
+?UX
+?UI
+?AR
+?VR
+?GPU cluster
+?OpenCode|?Open Code
+?OpenHands|?Open Hands
+?Aider
+?Cline
+?Roo Code
+Cursor Tab
+Cursor Agent
+Cursor IDE
+Cursor Teams
+Windsurf Editor
+Replit Agent
+CodeSandbox|?Code Sandbox
+StackBlitz|Stack Blitz
+Stack Overflow|StackOverflow
+GitHub CLI|Git Hub CLI
+GitHub Gist
+CircleCI|Circle CI
+?Bitrise
+?Buildkite
+?Jenkins
+?Argo CD
+VS Code Insiders
+Visual Studio
+Xcode Cloud
+?XCTest
+Swift Testing
+Swift Package Manager
+?App Intents
+Swift Charts
+Swift Assist
+?Core Audio
+?Core Data
+?Core Graphics
+?Core Animation
+?AVFoundation|AV Foundation
+HomeKit|?Home Kit
+HealthKit|?Health Kit
+CloudKit|?Cloud Kit
+StoreKit|?Store Kit
+SceneKit|?Scene Kit
+RealityKit|?Reality Kit
+?ARKit|AR Kit
+WidgetKit|Widget Kit
+?VoiceOver|?Voice Over
+Apple Watch Ultra
+Apple Pencil
+?App Store
+Mac App Store
+iCloud Drive
+?Liquid Glass
+macOS Sequoia
+macOS Tahoe
+HomePod
+AirPods Max
+CarPlay
+MagSafe
+?Face ID
+?Touch ID
+?Spotlight
+?Quick Look
+QuickTime
+?TextEdit|?Text Edit
+iTerm2|iTerm 2
+?Ghostty
+WezTerm
+?Alacritty
+?tmux
+?Windows
+Microsoft Excel
+?Bing
+Google Play
+Google Play Store
+Google Assistant
+Google Cloud Platform
+Google Cloud Run
+Google Kubernetes Engine
+Google Colab
+?Colab
+Google Trends
+Google Translate
+Google Analytics
+Google Ads
+Google Slides
+Google Lens
+Google Keep
+Google Chat
+Google Pay
+Android XR
+Pixel Watch
+Pixel Buds
+Galaxy AI
+?Snapdragon|?Snap Dragon|?Snap-Dragon
+Snapdragon X Elite
+GeForce
+GeForce RTX
+AMD Ryzen
+AMD Instinct
+Intel Core
+?Linux
+?Ubuntu
+?Debian
+?Chrome DevTools
+DuckDuckGo|Duck Duck Go
+?Brave Search
+?Dia
+?Tailscale
+1Password|?One Password
+Bitwarden
+?Dashlane
+YubiKey
+?OAuth 2.0
+?Git
+?Git LFS
+?Rustup
+?Ruby on Rails
+?CMake
+GoLand
+React Router
+Material UI
+TanStack
+NextAuth
+Auth0
+?Clerk
+?Drizzle
+?Prisma ORM
+?VitePress
+?Preact
+?Electron
+?Tauri
+Node Package Manager
+?Node-RED
+WebGL
+?GSAP
+?Remotion
+?FFmpeg|FF MPEG
+?Procreate
+?Affinity Designer
+Adobe Acrobat
+Adobe Premiere Pro
+Final Cut Camera
+Blackmagic Design
+?Framer Motion
+Notion Sites
+?Miro AI
+Slack Canvas
+Slack AI
+Zoom Workplace
+Zoom AI Companion
+?Obsidian Sync
+?Roam Research
+?Todoist
+?TickTick|?Tick Tick
+?Things 3
+?Evernote
+?OmniFocus
+?Superhuman Mail
+ClickUp|?Click Up
+?Basecamp|?Base Camp
+?Monday.com|Monday dot com
+Discord Nitro
+YouTube Premium
+YouTube TV
+TikTok Live
+Facebook Marketplace
+Reddit Pro
+?Snap Map
+Nintendo Switch 2
+Steam Deck
+Epic Games Store
+Unreal Engine 5
+?Unity Engine
+GitHub Spark
+Amazon Prime
+Amazon Prime Video
+Kindle Paperwhite
+Kindle Unlimited
+?Fire TV
+?Echo Dot
+OpenTelemetry
+?dbt
+?Snowflake Cortex
+MongoDB Atlas
+?Neon Postgres
+?Vercel AI SDK
+?Vercel v0
+Docker Desktop
+Docker Hub
+Docker Compose
+AWS Amplify
+Amazon DynamoDB
+Amazon CloudFront
+Amazon Redshift
+Amazon RDS
+Cloudflare R2
+Cloudflare D1
+CockroachDB
+?Pinecone Assistant
+?Weaviate Cloud
+?Apache Airflow
+?Apache Iceberg
+?Hadoop
+?dbt Cloud
+?Dockerfile
+NoSQL
+?JSON Schema
+?REST API
+TypeScript SDK
+?OpenAPI|?Open API
+OpenAPI Specification
+Apple Developer
+Apple Developer Program
+Apple Wallet
+Apple TV+|Apple TV Plus
+iCloud+|iCloud Plus
+Windows 11
+?Windows Server
+Microsoft Edge
+Microsoft PowerPoint
+Microsoft Outlook
+Microsoft Word
+Microsoft 365 Copilot Chat
+Google Wallet
+Google Forms
+Samsung Galaxy
+Android Auto
+?XcodeGen|Xcode Gen
+?Mac Pro
+?MacBook Neo
+?Three.js|Three JS
+?PowerShell|?Power Shell
+?Copilot Pro
+Azure DevOps
+Azure AI
+Google Cloud Storage
+Google Search Console
+?Firebase Studio
+AWS re:Invent|AWS reinvent
+Adobe Illustrator
+Adobe InDesign
+?System Settings
+?Core ML Tools|CoreML Tools
+React Server Components
+Docker Engine
+?Cloudflare Pages
+?OpenTofu
+?HackerRank
+?Stack Exchange
+Android SDK
+NVIDIA RTX
+NVIDIA DGX
+NVIDIA Blackwell
+NVIDIA Rubin
+NVIDIA CUDA
+Facebook Messenger
+Meta Quest 3
+?Xbox Game Pass
+?PlayStation 5
+?Fortnite
+?Pokémon Go|Pokemon Go
+?Minecraft
+?Uber Eats
+WhatsApp Web
+?LinkedIn Premium
+?YouTube Studio
+?Lumen
+?Nanite|?Nanight
+Unreal Engine|UnrealEngine
+?Cadence
+
+[Companies and startups]
+Mercor|?Merkur|?Merka|?Mer core|?Mer cor|?Merkor|?Mercohr
+?Apple
+Google
+?Meta
+Meta Connect
+Microsoft
+?Amazon
+?Alphabet
+?Tesla
+NVIDIA|?Envidia|?Nvidea
+AMD
+?Intel
+TSMC
+?Broadcom
+Qualcomm
+?Arm
+ASML
+?Samsung
+?Oracle
+IBM
+?HP
+?Dell
+?Adobe
+Salesforce|?Sales Force
+Atlassian
+Twilio
+Shopify
+?Stripe
+?Plaid
+?Ramp
+?Brex
+?Rippling
+?Deel
+?Gusto
+?Carta
+AngelList|?Angel List
+?Crunchbase|Crunch Base
+PitchBook|?Pitch Book
+Coinbase|?Coin Base
+?Robinhood|?Robin Hood
+?Block
+?Square
+?Cash App
+PayPal|?Pay Pal
+?Venmo
+?Affirm
+?Klarna
+?Revolut
+?Wise
+?Chime
+SoFi
+Instacart|?Insta Cart
+DoorDash|?Door Dash
+Airbnb|Air BnB|Air B and B
+Uber
+Lyft
+Waymo
+?Cruise
+?Rivian
+?Lucid
+?Zoox
+SpaceX|Space X
+Starlink|?Star Link
+Neuralink|Neura Link
+Anduril
+?Palantir
+?Skydio
+?Flock Safety
+Boston Dynamics
+Figure AI
+?Physical Intelligence
+?Nuro
+?Zipline
+RunPod|?Run Pod
+CoreWeave|?Core Weave
+?Lambda
+SambaNova
+?Tenstorrent
+?Crusoe
+?Nebius
+?Modal
+?Replicate
+?Glean
+?Harvey
+?Abridge
+?Sierra
+?Decagon
+?Clay
+?Gong
+?Intercom
+?Retool
+?Browserbase|Browser Base
+?Browser Use
+?Vapi
+?Retell AI
+?Synthesia
+HeyGen|?Hey Gen
+?Luma AI
+?Runway AI
+?Higgsfield
+?Captions
+?Gamma
+?Tome
+?Superhuman
+?Readwise
+Duolingo
+Coursera
+?Oura
+Oura Ring
+?WHOOP
+Strava
+?Hevy
+?Peloton
+OpenSea|?Open Sea
+OpenTable|?Open Table
+?Airwallex
+?Mercury
+?Wealthfront
+?Betterment
+?Venmo Business
+ServiceNow|?Service Now
+?Workday
+?Okta
+?Snowplow
+CrowdStrike|Crowd Strike
+Palo Alto Networks
+?Wiz
+?Zscaler
+SentinelOne|Sentinel One
+HashiCorp|Hashi Corp
+DigitalOcean|?Digital Ocean
+?Akamai
+?Fastly
+?Elastic
+?Splunk
+?Confluent
+?Cockroach Labs
+?dbt Labs
+?Dagster
+?Temporal
+?Notable
+?Weights & Biases|?Weights and Biases
+Hugging Face Spaces
+?Runhouse
+?Anaconda
+?Perplexity Computer
+?Lovable Cloud
+?Turing
+?Handshake
+?Outlier AI
+?Surge AI
+?Labelbox|?Label Box
+?Invisible Technologies
+MicroStrategy
+?Scale Venture Partners
+SpaceX Starship
+Blue Origin
+?Rocket Lab
+?Relativity Space
+?Varda
+?Astranis
+?Shield AI
+?Applied Intuition
+?Aurora Innovation
+?Wayve
+?Skydance
+?Lattice
+?Amplitude
+?Mixpanel|?Mix Panel
+?Segment
+HubSpot|Hub Spot
+?Mailchimp|Mail Chimp
+?Klaviyo
+?Calendly
+?Typeform|?Type Form
+?Toast
+?Instabase
+?Headspace|?Head Space
+?Calm
+?Hims & Hers|?Hims and Hers
+?Hinge Health
+?Airbyte|Air Byte
+?Faire
+?Whatnot|?What Not
+?Flexport|Flex Port
+Gopuff
+Pinterest
+?Snap Inc
+BeReal
+?Letterboxd
+?Beehiiv
+?Patreon
+?Linktree|?Link Tree
+?Kickstarter
+?OnlyFans
+?SoundCloud|?Sound Cloud
+?Bandcamp|?Band Camp
+?Tidal
+?Audible
+?Garmin
+Fitbit|?Fit Bit
+?Eight Sleep
+?Zwift
+?Hinge
+?Bumble
+?Tinder
+?Grindr
+?Deliveroo
+?Zomato
+?Swiggy
+?Zepto
+?Blinkit
+?Razorpay|Razor Pay
+?Paytm|Pay TM
+PhonePe|Phone Pe
+?Flipkart|Flip Kart
+?Zerodha
+?Freshworks|Fresh Works
+?Zoho
+?Ola
+?Sarvam AI
+?Krutrim
+eBay|?E Bay|E-Bay
+?Cisco
+Cisco Systems
+?Qualtrics
+?SAP
+?Siemens
+?Panasonic
+?Lenovo
+MediaTek
+Epic Games
+?Automattic
+?WordPress|?Word Press
+?Squarespace
+?Wix
+GoDaddy
+?Zendesk
+Box AI
+WorkOS
+PlanetScale|?Planet Scale
+?Turso
+?Kong
+PagerDuty|?Pager Duty
+?Snyk
+?Chainguard
+GitGuardian
+HackerOne
+?Rubrik
+?Vanta
+?Drata
+?Personio
+?Ashby
+?Upwork|?Up Work
+?Toptal
+SuperAnnotate
+?Appen
+?Toloka
+?Handshake AI
+micro1
+?Contextual AI
+SambaNova Systems
+?Lambda Labs
+?Baseten
+LanceDB
+?Liquid AI
+?Reflection AI
+?Poolside
+?Essential AI
+?Skild AI
+?Covariant
+?Unitree
+?Agility Robotics
+?Sanctuary AI
+?1X Technologies
+Tesla Optimus
+?Waymo One
+?Kodiak Robotics
+?Joby Aviation
+?Archer Aviation
+?Planet Labs
+?Impulse Space
+?Helsing
+Anduril Industries
+?Redwood Materials
+?Form Energy
+?Commonwealth Fusion Systems
+?Helion Energy
+?Oklo
+?Crusoe Energy
+?Palo Alto Research Center
+?Oculus
+?Carbon Health
+?Oscar Health
+?Airbnb Experiences
+?Grubhub
+?Postmates
+?Expedia
+?Tripadvisor
+?Resy
+?Shop Pay
+Stripe Atlas
+Stripe Connect
+Stripe Checkout
+Stripe Billing
+?Payoneer
+?Adyen
+?Coinbase Wallet
+?Binance
+?Ripple
+?Chainlink
+?Solana Labs
+?Phantom Wallet
+?Uniswap
+?Morning Brew
+?Vox Media
+?Bloomberg
+?Bloomberg Terminal
+?Financial Times
+VentureBeat
+LeetCode|?Leet Code
+?Farcaster
+?Bluesky Social
+?Wikipedia
+?Wikimedia
+?Quora
+?Tumblr
+?Vimeo
+?Deezer
+?Jio
+JioCinema
+JioHotstar
+?Hotstar
+?Meesho
+?Myntra
+?Nykaa
+?CRED
+?Groww
+?OYO
+?Ola Electric
+?Delhivery
+?Tata Consultancy Services
+?Infosys
+?Wipro
+?HCLTech
+?Reliance Industries
+?Tata Motors
+?Aadhaar
+DigiLocker
+Dream11
+?Freshdesk
+InMobi
+?Sony
+?World Labs
+?Red Hat
+?Electronic Arts
+?VMware
+?ServiceTitan
+?Gumroad
+?Fiverr
+?BrowserStack
+?Airtel
+?The Browser Company
+?The Boring Company
+?The Verge
+?Ars Technica
+?Business Insider
+?Axios
+?Silicon Valley Bank
+?Worldcoin
+?Palantir Technologies
+?CrowdStrike Falcon
+?Hewlett Packard Enterprise
+?Proton Mail
+
+[Investors and institutions]
+Y Combinator|Why Combinator|YCombinator|?Why Combinater
+YC|Y C
+Andreessen Horowitz|Andreessen Horowits|Andreesen Horowitz|Andreessen Horovitz
+a16z|A sixteen Z|A 16 Z
+Sequoia Capital
+?Sequoia
+Founders Fund
+General Catalyst
+Lightspeed Venture Partners
+?Lightspeed
+?Accel
+Kleiner Perkins
+?Benchmark
+Greylock Partners
+?Greylock
+Khosla Ventures
+Bessemer Venture Partners
+Index Ventures
+Thrive Capital
+?NEA
+?IVP
+?GV
+CapitalG
+?Insight Partners
+?Tiger Global
+SoftBank|?Soft Bank
+?Vision Fund
+?Coatue
+Menlo Ventures
+Initialized Capital
+First Round Capital
+?Felicis
+Union Square Ventures
+Spark Capital
+New Enterprise Associates
+?SV Angel
+TechCrunch|Tech Crunch
+TechCrunch Disrupt|Tech Crunch Disrupt
+Hacker News
+Product Hunt
+?Demo Day
+SaaS|S A A S
+B2B
+B2C
+?PLG
+?ARR
+?MRR
+?GTM
+IPO
+?SPAC
+?ESOP
+?RSU
+?RSUs
+VC
+VCs
+?PMF
+?OKRs
+Stanford University
+Stanford AI Lab
+UC Berkeley|U C Berkeley
+Berkeley AI Research
+Carnegie Mellon
+?MIT
+?Caltech
+NeurIPS
+ICML
+?ICLR
+CVPR
+WWDC
+?GTC
+Google I/O|Google IO|Google I O
+?CES
+?AI Grant
+Accel Partners
+?NFX
+?Lightspeed India
+Peak XV Partners
+?General Atlantic
+Battery Ventures
+Redpoint Ventures
+?Social Capital
+Bain Capital Ventures
+?Andreessen Horowitz Crypto
+Google Ventures
+Salesforce Ventures
+?StartX
+South Park Commons
+?HF0
+?Techstars
+?500 Global
+?AI2
+?Allen Institute for AI
+MIT Media Lab
+Stanford HAI
+Stanford Research Park
+Berkeley SkyDeck
+MIT CSAIL
+Stanford GSB
+Stanford Medicine
+?Open Source Initiative
+?Linux Foundation
+?CNCF
+?IEEE
+?ACM
+?TEDx
+?SXSW
+?Web Summit
+?Dreamforce
+Microsoft Build
+Google Cloud Next
+OpenAI DevDay|Open AI Dev Day
+Apple WWDC
+?SIGGRAPH
+?product-market fit|product market fit
+?go-to-market|?go to market
+?seed round
+?Series A
+?Series B
+?Series C
+?Series D
+?decacorn
+?founder mode
+?build in public
+OpenAI Startup Fund
+Y Combinator Demo Day|YCombinator Demo Day
+?SaaStr
+AWS Summit
+?PyCon
+?KubeCon
+Google for Startups
+Microsoft for Startups
+Breakthrough Energy
+?Series E
+angel investing
+?pre-seed round|?pre seed round
+?seed funding
+?product-led growth|product led growth
+?go-to-market strategy|go to market strategy
+?enterprise SaaS
+?B2B SaaS
+
+[People]
+Sam Altman|?Sam Altmann|?Sam Aldman
+Greg Brockman
+Ilya Sutskever|?Ilya Sutskiver|?Ilia Sutskever|?Ilya Sutskover
+Mira Murati
+John Schulman
+Wojciech Zaremba
+Jakub Pachocki
+Mark Chen
+Kevin Weil
+Fidji Simo
+Bret Taylor
+Dario Amodei|?Dario Amodey|?Dario Amode|?Dario Amade
+Daniela Amodei|?Daniela Amodey
+Chris Olah
+Jack Clark
+Amanda Askell
+Jared Kaplan
+Boris Cherny
+Mike Krieger
+Demis Hassabis|?Demis Hasabis|?Demis Hasabas
+Shane Legg
+Mustafa Suleyman
+Sundar Pichai
+Jeff Dean
+Noam Shazeer
+Aidan Gomez
+Ashish Vaswani
+Andrej Karpathy|?Andrey Karpathy|?Andrei Karpathy|?Andrej Carpathy|?Andrei Carpathy|?Andrey Carpathy|?Andrei Kapathy|?Andrej Kapathy|?Andrei Carpathi|?Andrzej Kapathi
+Geoffrey Hinton|?Jeffrey Hinton
+Yann LeCun|?Yan LeCun|?Yann Lecon|?Jan Lecon|Yann Le Cun
+Yoshua Bengio
+Fei-Fei Li|?Fei Fei Lee|?Fei-Fei Lee|?Fei Fei Leigh|?Fay Fay Lee|?Fei-Fei Leigh|Fei Fei Li
+Andrew Ng
+Richard Sutton
+François Chollet|?Francois Chollet
+Jim Fan
+Yannic Kilcher
+Andreas Klinger
+Dylan Patel
+Simon Willison
+Ethan Mollick
+Lex Fridman|?Lex Friedman
+Dwarkesh Patel
+Jensen Huang|?Jensen Hwang|?Jen Sen Huang|?Jensen Hlang
+Lisa Su
+Satya Nadella|?Satya Nadela|?Sajya Nadella
+Bill Gates
+Steve Ballmer
+Steve Jobs
+Steve Wozniak
+Tim Cook
+Craig Federighi
+Jony Ive
+John Ternus
+Phil Schiller
+Mark Zuckerberg
+Priscilla Chan
+Sheryl Sandberg
+Andrew Bosworth
+Elon Musk
+Larry Page
+Sergey Brin
+Eric Schmidt
+Jeff Bezos
+Andy Jassy
+Larry Ellison
+Marc Benioff
+Jack Dorsey
+Reid Hoffman
+Peter Thiel
+Max Levchin
+David Sacks
+Chamath Palihapitiya
+Jason Calacanis
+David Friedberg
+Paul Graham
+Jessica Livingston
+Garry Tan|?Gary Tan
+Michael Seibel
+Dalton Caldwell
+Jared Friedman
+Paul Buchheit
+Alexis Ohanian
+Steve Huffman
+Patrick Collison
+John Collison
+Brian Chesky
+Joe Gebbia
+Nathan Blecharczyk
+Drew Houston
+Dylan Field
+Melanie Perkins
+Tobi Lütke|?Tobi Lutke
+Daniel Ek
+Dara Khosrowshahi
+Travis Kalanick
+Garrett Camp
+Tony Xu
+Eric Yuan
+Alexandr Wang
+Lucy Guo
+Brendan Foody
+Adarsh Hiremath
+Surya Midha
+Michael Truell
+Aman Sanger
+Sualeh Asif
+Arvid Lunnemark
+Guillermo Rauch
+Harrison Chase
+Clément Delangue|?Clement Delangue
+Aravind Srinivas
+Amjad Masad
+Anton Osika
+Scott Wu
+Liang Wenfeng
+Palmer Luckey
+Alex Karp
+Brian Armstrong
+Vitalik Buterin
+Naval Ravikant
+Paul Davison
+Ben Thompson
+Kara Swisher|?Cara Swisher
+Casey Newton
+Kevin Roose
+Marc Andreessen|?Mark Andreessen|?Marc Andreesen|?Mark Andreesen
+Ben Horowitz
+Vinod Khosla|?Vinod Kosla
+John Doerr
+Roelof Botha
+Alfred Lin
+Michael Moritz
+Doug Leone
+Bill Gurley
+Mary Meeker
+Elad Gil
+Ron Conway
+Nat Friedman
+Daniel Gross
+Sarah Guo
+Sonya Huang
+Shantanu Narayen
+Nikesh Arora
+Arvind Krishna
+Michael Dell
+Whitney Wolfe Herd
+Brian Acton
+Jan Koum
+Kevin Systrom
+Evan Spiegel
+Evan Williams
+Biz Stone
+Stewart Butterfield
+Cal Henderson
+Chris Lattner
+John Carmack
+Tim Sweeney
+Linus Torvalds
+Guido van Rossum
+Brendan Eich
+Ryan Dahl
+Dan Abramov
+Evan You
+Tom Preston-Werner|Tom Preston Werner
+Chris Wanstrath
+Thomas Dohmke
+Mitchell Hashimoto
+David Heinemeier Hansson
+Dustin Moskovitz
+Aaron Levie
+Parker Conrad
+Josh Kushner
+Marc Lore
+Brian Singerman
+Peter Fenton
+Aileen Lee
+Ann Miura-Ko|Ann Miura Ko
+Kirsten Green
+Keith Rabois
+Apoorva Mehta
+Ritesh Agarwal
+Vijay Shekhar Sharma
+Nithin Kamath
+Nikhil Kamath
+Deepinder Goyal
+Bhavish Aggarwal
+Cliff Obrecht
+Shou Zi Chew
+Zhang Yiming
+Sam Bankman-Fried|Sam Bankman Fried
+Changpeng Zhao
+Balaji Srinivasan
+Sal Khan
+Marques Brownlee
+Jason Fried
+Reed Hastings
+Ted Sarandos
+Susan Wojcicki
+Marissa Mayer
+Ginni Rometty
+Warren Buffett|?Warren Buffet
+?MrBeast|?Mr Beast
+Jimmy Donaldson
+Satoshi Nakamoto
+Kevin Scott
+Scott Guthrie
+Amy Hood
+Brad Smith
+Lenny Rachitsky
+Gokul Rajaram
+Shreyas Doshi
+Andrew Chen
+Colette Kress
+Barret Zoph
+Jan Leike
+Noam Brown
+Cat Wu
+Jerry Liu
+Jeremy Howard
+Rachel Thomas
+Sebastian Raschka
+Chip Huyen
+Lilian Weng
+Hamel Husain
+Hugo Larochelle
+Thomas Wolf
+Julien Chaumond
+Daniel Levy
+David Silver
+David Ha
+Nick Frosst
+Ivan Zhang
+Richard Socher
+Ali Ghodsi
+Arvind Jain
+Clay Bavor
+Mati Staniszewski
+Piotr Dabkowski
+Ankur Nagpal
+Arjun Sethi
+Sahil Lavingia
+Patrick McKenzie
+Cristóbal Valenzuela
+Eren Bali
+Emad Mostaque
+Niki Parmar
+Illia Polosukhin
+Sanjay Ghemawat
+John Hennessy
+David Patterson
+Rohit Prasad
+Marc Randolph
+Aaron Swartz
+Sean Parker
+Ev Williams
+Sam Lessin
+Tracy Young
+Tristan Harris
+Aza Raskin
+Michelle Zatlyn
+Matthew Prince
+Dave McJannet
+Jeff Lawson
+Brian Halligan
+Dharmesh Shah
+Kevin Hale
+Harj Taggar
+Chris Dixon
+Connie Chan
+Katherine Boyle
+Alex Rampell
+David Ulevitch
+Martin Casado
+Pat Grady
+Jess Lee
+Babak Nivi
+Harry Stebbings
+Jason Lemkin
+Sarah Tavel
+Ravi Gupta
+Arjun Kharpal
+Bill Gross
+Fred Wilson
+Brad Feld
+Brad Gerstner
+Jim Keller
+Pat Gelsinger
+Lip-Bu Tan
+David Baker
+Daphne Koller
+Timnit Gebru
+Margaret Mitchell
+Joy Buolamwini
+Kate Crawford
+Stuart Russell
+Anima Anandkumar
+Regina Barzilay
+Ian Goodfellow
+Jeffrey Ullman
+Nadia Asparouhova
+John Resig
+Bjarne Stroustrup
+Anders Hejlsberg
+Dennis Ritchie
+Brian Kernighan
+Ken Thompson
+Rob Pike
+Donald Knuth
+Kent Beck
+Martin Fowler
+Tim Berners-Lee
+Vint Cerf
+Grace Hopper
+Alan Turing
+Ada Lovelace
+Margaret Hamilton
+Radia Perlman
+Ajay Banga
+Sanjay Mehrotra
+Harshil Mathur
+Shashank Kumar
+Kunal Shah
+Sridhar Vembu
+Nandan Nilekani
+Azim Premji
+Sachin Bansal
+Binny Bansal
+Falguni Nayar
+Ghazal Alagh
+Vineeta Singh
+Kiran Mazumdar-Shaw
+Derek Sivers
+Matt Mullenweg
+Kevin Rose
+Walt Mossberg
+Nilay Patel
+Joanna Stern
+Mike Masnick
+John Gruber
+Brett Adcock
+Sriram Krishnan
+Varun Mohan
+Peter Steinberger
+Steven Sinofsky
+Bret Victor
+Mitchell Baker
+Ray Kurzweil
+Ryan Roslansky
+Sridhar Ramaswamy
+George Hotz
+Lukas Biewald
+Ben Silbermann
+Chad Hurley
+Steve Chen
+Ruchi Sanghvi
+Masayoshi Son
+Jerry Yang
+David Filo
+Hadi Partovi
+Kelsey Hightower
+Pieter Levels
+Mike Bostock
+Sindre Sorhus
+Shradha Sharma
+Rohan Seth
+Aarthi Ramamurthy
+Neal Mohan
+Tracy Chou
+
+[Bay Area]
+Silicon Valley
+Bay Area
+San Francisco
+South San Francisco
+San Jose
+San Mateo
+San Carlos
+Palo Alto
+East Palo Alto
+Menlo Park
+?Mountain View
+Los Altos
+Los Altos Hills
+Los Gatos
+Redwood City
+Redwood Shores
+Cupertino
+Sunnyvale
+Santa Clara
+Santa Cruz
+San Bruno
+Foster City
+Burlingame
+Emeryville
+Oakland
+?Berkeley
+Stanford
+Atherton
+Milpitas
+?Fremont
+Sausalito
+?Marin County
+Santa Clara County
+Sand Hill Road|Sandhill Road
+Castro Street
+Mission Bay
+Mission District
+?SoMa
+?South of Market
+Hayes Valley
+Hacker Way
+?Dogpatch
+?Presidio
+Moscone Center
+Salesforce Tower
+Apple Park
+Googleplex|Google Plex
+Golden Gate Bridge
+Caltrain|Cal Train
+?BART
+?SFO
+?SJC
+San Francisco Bay Area
+San Francisco Peninsula
+?Marina District
+?Financial District
+?Union Square
+Mission Dolores
+?Mission Street
+Valencia Street
+Potrero Hill
+Russian Hill
+Bernal Heights
+Noe Valley
+Dolores Park
+Golden Gate Park
+Pacific Heights
+Salesforce Park
+?Embarcadero
+?Market Street
+Ferry Building
+?Oracle Park
+?Chase Center
+Shoreline Amphitheatre
+?University Avenue
+Page Mill Road
+?Sand Hill
+El Camino Real
+Stevens Creek Boulevard
+San Leandro
+Half Moon Bay
+Walnut Creek
+?Hayward
+?Alameda
+?Bay Bridge
+Bay Area Rapid Transit
+?Muni
+San Francisco International Airport
+San Jose International Airport
+?East Bay
+?South Bay
+?North Bay
+?Outer Sunset
+?Inner Sunset
+Haight-Ashbury
+Nob Hill
+?Mission Creek
+Yerba Buena
+San Rafael
+Pleasanton
+San Ramon
+Daly City
+San Francisco State University
+San Jose State University
+
+[Everyday vocabulary]
+brain rot|brainrot
+rage bait|ragebait
+rage baiting|ragebaiting
+doomscrolling|doom scrolling
+doomscroll|doom scroll
+doomscrolled|doom scrolled
+doomspending|doom spending
+enshittification
+parasocial|para social
+deinfluencing|de-influencing
+deinfluencer|de-influencer
+influencer
+content creator
+creator economy
+situationship|situation ship
+delulu
+rizz
+rizzler
+skibidi
+looksmaxxing|looksmaxing
+bussin
+slopaganda
+nepo baby
+nepo babies
+quiet quitting
+quiet luxury
+quiet firing
+loud budgeting
+coffee badging
+bare minimum Monday
+return to office
+work from anywhere
+polycrisis
+permacrisis
+climate anxiety
+heat dome
+extreme heat
+overtourism|over tourism
+underconsumption core
+shrinkflation|shrink flation
+greedflation
+debanking
+finfluencer
+deplatforming
+prompt hacking
+sharenting
+bed rotting
+touch grass
+girl dinner
+girl math
+goblin mode
+main character energy
+beige flag
+green flag
+ick
+core memory
+dopamine detox
+glass skin
+skin cycling
+dupe culture
+get ready with me
+BookTok|Book Tok
+FOMO
+?JOMO
+GRWM
+Gen Z
+Gen Alpha
+Gen Beta
+Barbenheimer
+?Brat summer
+?Eras Tour
+pickleball|pickle ball
+padel
+matcha
+air fryer
+smashburger|smash burger
+bubble tea
+?Dubai chocolate
+GLP-1|GLP 1|G L P 1
+?Ozempic
+?Wegovy
+?Mounjaro
+?Zepbound
+semaglutide
+tirzepatide
+?mpox
+long COVID
+?Paxlovid
+COVID-19|COVID 19
+eSIM|e sim
+passkey|pass key
+passkeys|pass keys
+AirTag|Air Tag
+Wi-Fi 7|WiFi 7
+?5G
+Wi-Fi 6E|WiFi 6E
+?Matter
+?Qi2
+spatial computing
+mixed reality
+digital twin
+text-to-speech
+speech-to-text
+?Web3|Web 3
+stablecoin|stable coin
+stablecoins|stable coins
+Ethereum
+Solana
+Bitcoin
+?Dogecoin
+NFT
+NFTs
+?DeFi
+blockchain
+crypto wallet
+spot Bitcoin ETF
+carbon removal
+direct air capture
+heat pump
+?EVs
+?e-bike|e bike
+?e-scooter|e scooter
+robotaxi|robo taxi
+robotaxis|robo taxis
+?Cybertruck|Cyber Truck
+?Supercharger
+megapack
+AI-generated|AI generated|A I generated
+AI-powered|AI powered|A I powered
+polywork
+digitally native
+creator fund
+attention economy
+brain fog
+corecore
+doxxing
+swatting
+finsta
+?FYP
+?POV
+?IRL
+?ICYMI
+?IYKYK
+?TLDR
+?DMs
+doom loop
+deep work
+ghosting
+de-influence
+digitization
+workation
+staycation
+digital nomad
+hybrid work
+remote-first
+solopreneur
+bootstrapped
+microplastics
+nanoplastics
+plant-based
+ultraprocessed|ultra processed
+decarbonization
+greenwashing|green washing
+climate tech
+health tech
+fintech|fin tech
+edtech|ed tech
+biotech|bio tech
+deep tech
+robotics
+roboticist
+autonomous vehicle
+wearable tech
+?BNPL
+buy now pay later
+smart ring
+smart glasses
+mixed-reality headset
+fast charging
+social commerce
+drop shipping
+livestream|live stream
+livestreaming|live streaming
+podcasting
+podcaster
+girlboss
+demure
+unhinged
+stan culture
+main character syndrome
+quiet vacationing
+metaverse
+phishing
+smishing
+vishing
+sextortion
+quishing
+cryptocurrency
+crypto exchange
+meme coin
+memecoin
+meme stock
+decentralized finance
+smart contract
+tokenomics
+maxxing
+aura farming
+aura points
+aura loss
+romantasy
+situationships
+subtweet
+fandom
+stan account
+BookTube
+FilmTok
+clean girl aesthetic
+Sunday scaries
+doomscrolling fatigue
+dopamine menu
+screen time
+digital detox
+social battery
+people pleasing
+microinfluencer
+non-player character
+disinformation
+misinfo
+deepfake video
+AI influencer
+AI-generated content|AI generated content|A I generated content
+AI-generated images|AI generated images|A I generated images
+AI-generated video|AI generated video|A I generated video
+AI-powered search|AI powered search|A I powered search
+workslop
+dead internet theory
+media literacy
+trust and safety
+climate resilience
+extreme weather
+climate migration
+climate crisis
+climate action
+range anxiety
+battery swapping
+battery storage
+smart home
+e-bikes
+e-scooters
+foldable phone
+open-ear earbuds
+sleepmaxxing
+recommerce
+tipping fatigue
+sober curious
+quiet hiring
+return-to-office mandate
+workfluencer
+side hustle
+overemployed
+overemployment
+job hopping
+job stacking
+pay transparency
+resenteeism
+quiet promotion
+unretirement
+flex work
+digital nomads
+solopreneurs
+bootstrapping
+cashless payments
+contactless payments
+quick commerce
+instant delivery
+two-factor authentication|two factor authentication
+passwordless
+juice jacking
+deepfake scam
+voice clone
+smartwatch
+spatial video
+immersive video
+neuroinclusive
+body doubling
+ultra-processed food
+gut health
+GLP-1s|GLP 1s
+?Ozempic face
+protein goals
+protein maxxing
+biometric data
+AI-generated music|AI generated music
+AI-powered tools|AI powered tools
+AI-generated art|AI generated art
+AI detector
+voice typing
+noise cancellation
+deepfake detection
+digital wallet
+aura maxxing
+soft launch
+hard launch
+brain dump
+work from home
+WFH
+?RTO
+biometric authentication
+group chat
+news fatigue
+social media detox
+neurodiversity
+neurodivergent
+neurotypical
+synthetic media
+text-to-music|text to music
+virtual influencer
+cozy gaming

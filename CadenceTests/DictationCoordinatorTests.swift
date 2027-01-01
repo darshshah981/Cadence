@@ -1135,6 +1135,22 @@ struct DictationCoordinatorTests {
         #expect(VocabularyEntry.promptHint(from: config.vocabularyText) == "seashell, sea shell")
     }
 
+    @Test(arguments: [true, false])
+    func builtInSpellingsApplyToTheEditorWhilePreservingTheOriginal(enabled: Bool) async throws {
+        let words = "Ask codecs to check the git hub repository."
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: words)
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(.init(currentVocabularyEnabled: enabled))
+        var originals: [String?] = []
+        fixture.coordinator.onTranscript = { _, _, original, _ in originals.append(original) }
+        fixture.simulateCursorProgress()
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        let written = fixture.insertion.values.first?.trimmingCharacters(in: .whitespaces)
+        #expect(written == (enabled ? "Ask Codex to check the GitHub repository." : words))
+        #expect(originals == [words])
+        #expect(fixture.pasteboard.changeCount == 0)
+    }
+
     @Test(arguments: [false, true])
     func originalWordsSurviveExpansionAndFailedDelivery(targetChanges: Bool) async throws {
         let spoken = "Quick note, send now!"
@@ -1824,21 +1840,22 @@ struct DictationCoordinatorTests {
         #expect(try empty.capture() == nil)
         #expect(throws: SelectionCaptureError.unavailable) { try failed.capture() }
         #expect(throws: SelectionCaptureError.unavailable) { try failed.capture(from: .currentApp) }
+        // This app-only spelling must be distinct from the public lexicon.
         struct AppReader: AccessibilitySelectionReading {
             func selectedText() throws -> String? { throw SelectionCaptureError.unavailable }
             func scopedSelection() throws -> (text: String?, applicationID: String) {
-                ("  SwiftUI  ", "com.example.Editor")
+                ("  CedarPaneKit  ", "com.example.Editor")
             }
         }
         let scoped = SelectionCaptureService(accessibilityReader: AppReader(), clipboardReader: clipboard)
         let capture = try #require(try scoped.capture(from: .currentApp))
         let updated = try #require(VocabularyTextAppender.appending(capture.text, to: "Existing",
                                                                       applicationID: capture.applicationID))
-        #expect(updated == "Existing\n[app=com.example.Editor] SwiftUI")
+        #expect(updated == "Existing\n[app=com.example.Editor] CedarPaneKit")
         let settings = TranscriptionConfiguration(vocabularyText: updated)
-        #expect(VocabularyPostProcessor.apply(to: "swiftui", configuration: settings,
-                                              bundleIdentifier: "com.example.Editor") == "SwiftUI")
-        #expect(VocabularyPostProcessor.apply(to: "swiftui", configuration: settings) == "swiftui")
+        #expect(VocabularyPostProcessor.apply(to: "cedarpanekit", configuration: settings,
+                                              bundleIdentifier: "com.example.Editor") == "CedarPaneKit")
+        #expect(VocabularyPostProcessor.apply(to: "cedarpanekit", configuration: settings) == "cedarpanekit")
         #expect(VocabularyTextAppender.appending("First\nSecond", to: updated) == nil)
         #expect(VocabularyTextAppender.appending("Alias: extra", to: updated) == nil)
         #expect(VocabularyTextAppender.appending("[app=com.example.Editor] Other", to: updated) == nil)
@@ -3704,7 +3721,121 @@ struct DictationEarlyDecodeTests {
         await #expect(throws: CancellationError.self) { try await first.value }
     }
 
+    @Test
+    func composeUsesTheWarmDictationModelButOwnsItsAudioAndPreview() async throws {
+        let spy = DecodeSpy()
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+        let settings = TranscriptionConfiguration(trimSilence: false, livePreviewEnabled: true)
+        try await dictation.updateConfiguration(settings)
+        try await compose.updateConfiguration(settings)
+        try await dictation.startSession()
+        await dictation.appendAudio(speech)
+        #expect(await dictation.previewTranscript()?.composedText == "Early draft")
+
+        try await compose.startSession()
+        #expect(await compose.isPrepared())
+        #if DEBUG
+        let warmed = await dictation.preparedModelID
+        #expect(warmed != nil)
+        #expect(await compose.preparedModelID == warmed)
+        #endif
+        await compose.appendAudio(speech)
+        await compose.appendAudio(speech)
+        let draft = try await compose.finishSession(metrics: metrics)
+        #expect(draft.cleanedText == "Final correction")
+        #expect(!draft.reusedPreview)
+        #expect(!(await compose.isPrepared()))
+        #expect(await dictation.isPrepared())
+        let original = try await dictation.finishSession(metrics: metrics)
+        #expect(original.reusedPreview)
+        #expect(original.cleanedText == "Early draft")
+        #expect(await spy.sampleCounts == [speech.samples.count, 2 * speech.samples.count])
+    }
+
+    @Test
+    func switchingShortcutsDrainsOnePredictionBeforeStartingTheNext() async throws {
+        let spy = SlowDecoder()
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+        try await compose.startSession()
+        await compose.appendAudio(speech)
+        let discarded = Task { try await compose.finishSession(metrics: metrics) }
+        while await spy.started == 0 { await Task.yield() }
+        await compose.cancelSession()
+        #expect(!(await compose.isPrepared()))
+        try await dictation.startSession()
+        await dictation.appendAudio(speech)
+        let result = try await dictation.finishSession(metrics: metrics)
+        #expect(result.cleanedText == "Second")
+        #expect(await spy.maximum == 1)
+        await #expect(throws: CancellationError.self) { try await discarded.value }
+    }
+
+    @Test
+    func composeReleasesItsBorrowOnFailureAndCanUseTheSameModelAgain() async throws {
+        let spy = DecodeSpy(failFirst: true)
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+        try await compose.startSession()
+        await compose.appendAudio(speech)
+        await #expect(throws: WhisperEngineError.noTranscript) { try await compose.finishSession(metrics: metrics) }
+        #expect(!(await compose.isPrepared()))
+        try await compose.startSession()
+        await compose.appendAudio(speech)
+        let result = try await compose.finishSession(metrics: metrics)
+        #expect(result.cleanedText == "Final correction")
+        #expect(await spy.count == 2)
+    }
+
+    @Test
+    func aChangedModelRevokesTheBorrowWithoutReconfiguringDictation() async throws {
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { _ in "Dictated" }
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+        try await compose.startSession()
+        #expect(await compose.isPrepared())
+        try await compose.updateConfiguration(.init(model: .smallEnglish))
+        #expect(!(await compose.isPrepared()))
+        #expect(await dictation.isPrepared())
+        await compose.cancelSession()
+        try await compose.updateConfiguration(.init(model: .baseEnglish))
+        try await compose.startSession()
+        await compose.appendAudio(speech)
+        let restored = try await compose.finishSession(metrics: metrics)
+        #expect(restored.cleanedText == "Dictated")
+    }
+
+    #if DEBUG
+    @Test
+    func retiringAQueuedRecordingSkipsItsModelCall() async throws {
+        let release = AsyncStream.makeStream(of: Void.self)
+        defer { release.continuation.finish() }
+        let spy = SlowDecoder(holdFirst: release.stream)
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+        try await dictation.startSession()
+        await dictation.appendAudio(speech)
+        let first = Task { try await dictation.finishSession(metrics: metrics) }
+        while await spy.started == 0 { await Task.yield() }
+        try await compose.startSession()
+        await compose.appendAudio(speech)
+        let queued = Task { try await compose.finishSession(metrics: metrics) }
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while !(await compose.hasPendingPrediction), ContinuousClock.now < deadline { await Task.yield() }
+        #expect(await compose.hasPendingPrediction)
+        await compose.cancelSession()
+        release.continuation.finish()
+        let original = try await first.value
+        #expect(original.cleanedText == "First")
+        await #expect(throws: CancellationError.self) { try await queued.value }
+        #expect(await spy.started == 1)
+    }
+    #endif
+
     private actor SlowDecoder {
+        let holdFirst: AsyncStream<Void>?
+        init(holdFirst: AsyncStream<Void>? = nil) { self.holdFirst = holdFirst }
+
         var started = 0
         var maximum = 0
         var active = 0
@@ -3714,7 +3845,11 @@ struct DictationEarlyDecodeTests {
             defer { active -= 1 }
             maximum = max(maximum, active)
             if started == 1 {
-                try await Task.sleep(for: .milliseconds(150))
+                if let holdFirst {
+                    for await _ in holdFirst { break }
+                } else {
+                    try await Task.sleep(for: .milliseconds(150))
+                }
                 return "First"
             }
             return "Second"

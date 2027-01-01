@@ -52,15 +52,86 @@ private final class CachedSpeechPipeline: WhisperKit {
     }
 }
 
+// Only the loaded model crosses between Dictation and Compose. Audio queues,
+// partial text, trim decisions and cancellation belong to the recording engine.
+// An actor alone can re-enter during a prediction. Serialize calls even when
+// a cancelled preview is draining while the other shortcut starts.
+private actor PreparedSpeechModel {
+    private enum Backend {
+        case local(WhisperKit)
+        case fixture(@Sendable ([Float]) async throws -> String)
+    }
+    private let backend: Backend
+    private let vocabulary: SpeechVocabularyHints?
+    private var predicting = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    nonisolated let state: String
+    nonisolated let usesCompactDecoder: Bool
+
+    init(_ pipeline: WhisperKit, compact: Bool = false, spokenBase: Bool) {
+        backend = .local(pipeline)
+        // Compile the public spellings as part of background model setup,
+        // never in the audio callback or after the user releases a shortcut.
+        if spokenBase, let tokenizer = pipeline.tokenizer {
+            vocabulary = SpeechVocabularyHints.forBaseEnglish(tokenizer)
+        } else {
+            vocabulary = nil
+        }
+        usesCompactDecoder = compact
+        state = pipeline.modelState.description.lowercased()
+    }
+
+    init(decode: @escaping @Sendable ([Float]) async throws -> String) {
+        backend = .fixture(decode)
+        vocabulary = nil
+        usesCompactDecoder = false
+        state = "loaded"
+    }
+
+    func transcribe(
+        _ audio: [Float], options: DecodingOptions, useVocabulary: Bool,
+        stillCurrent: @Sendable () async -> Bool
+    ) async throws -> [TranscriptionResult] {
+        if predicting {
+            await withCheckedContinuation { waiting.append($0) }
+        } else {
+            predicting = true
+        }
+        defer {
+            if waiting.isEmpty { predicting = false }
+            else { waiting.removeFirst().resume() }
+        }
+        try Task.checkCancellation()
+        guard await stillCurrent() else { throw CancellationError() }
+        try Task.checkCancellation()
+        switch backend {
+        case let .local(pipeline):
+            guard useVocabulary, let vocabulary else {
+                return try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+            }
+            // The same pipeline can serve consecutive sessions with different
+            // preferences. Restore the decoder even on cancellation or failure.
+            let previous = pipeline.textDecoder.logitsFilters
+            pipeline.textDecoder.logitsFilters = (previous ?? []) + [vocabulary]
+            defer { pipeline.textDecoder.logitsFilters = previous }
+            return try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+        case let .fixture(decode):
+            return [TranscriptionResult(text: try await decode(audio), segments: [],
+                                        language: "en", timings: TranscriptionTimings())]
+        }
+    }
+}
+
 final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private static let modelStoreDirectoryName = "WhisperKit"
     private static let fastTokenLimit = 192
 
     private var configuration = TranscriptionConfiguration()
-    private var pipeline: WhisperKit?
+    private var pipeline: PreparedSpeechModel?
+    private let dictationSource: WhisperKitTranscriptionEngine?
     private var loadedModelName: String?
     private var captureLoad: Task<Void, Never>?
-    private var prepareTask: Task<WhisperKit, Error>?
+    private var prepareTask: Task<PreparedSpeechModel, Error>?
     private var preparationID = UUID()
     private var preparingModelName: String?
     enum Startup: Sendable {
@@ -78,7 +149,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     private let startup: Startup
     nonisolated var supportsMeetingHandoff: Bool { startup == .liveMeeting }
     private var accelerationTask: Task<Void, Never>?
-    private var pendingAcceleration: WhisperKit?
+    private var pendingAcceleration: PreparedSpeechModel?
     private var samples = [Float]()
     private var sessionID = UUID()
     // Close input before the first suspension of finish or cancellation.
@@ -99,9 +170,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
     }
     private var earlyDecode: EarlyDecode?
-    private var decoderBusy = false
-    private var decoderWaiters: [CheckedContinuation<Void, Never>] = []
-    private let injectedDecode: (@Sendable ([Float]) async throws -> String)?
+    private var pendingDecodes = 0
+    private var decoderBusy: Bool { pendingDecodes > 0 }
+    private let injectedModel: PreparedSpeechModel?
 
     // Dictation schedules its own visible previews. Compose can start the
     // same decode without publishing partial instructions or provider input.
@@ -118,13 +189,16 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     init(includeAudioWindows: Bool = false, isComposeEngine: Bool = false, startup: Startup = .standard,
-         modelStoreOverride: URL? = nil,
+         modelStoreOverride: URL? = nil, dictationSource: WhisperKitTranscriptionEngine? = nil,
          decode: (@Sendable ([Float]) async throws -> String)? = nil) {
         self.isComposeEngine = isComposeEngine
         self.startup = startup
         self.includeAudioWindows = includeAudioWindows || startup == .liveMeeting || startup == .savedMeeting
         self.modelStoreOverride = modelStoreOverride
-        injectedDecode = decode
+        let canShare = isComposeEngine && startup == .standard && !includeAudioWindows
+            && modelStoreOverride == nil && decode == nil
+        self.dictationSource = canShare ? dictationSource : nil
+        injectedModel = decode.map { PreparedSpeechModel(decode: $0) }
     }
 
     deinit {
@@ -134,9 +208,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     #if DEBUG
-    // The offline first-use probe holds a recording across compilation. It
-    // observes the swap boundary without exposing a model or captured audio.
+    // Offline probes compare identity and lifecycle without reading audio or model data.
     var hasDeferredAcceleration: Bool { pendingAcceleration != nil }
+    var preparedModelID: ObjectIdentifier? { (injectedModel ?? pipeline).map(ObjectIdentifier.init) }
+    var hasPendingPrediction: Bool { decoderBusy }
+    var usesCompactDecoder: Bool { pipeline?.usesCompactDecoder == true }
     #endif
 
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
@@ -168,16 +244,18 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             decodingMode: configuration.decodingMode,
             trimSilence: configuration.trimSilence,
             normalizeAudio: configuration.normalizeAudio,
-            livePreviewEnabled: configuration.livePreviewEnabled
+            livePreviewEnabled: configuration.livePreviewEnabled,
+            currentVocabularyEnabled: spokenInput ? configuration.currentVocabularyEnabled : true
         )
     }
 
     func isPrepared() async -> Bool {
-        injectedDecode != nil || (pipeline != nil && loadedModelName == Self.modelName(for: configuration.model))
+        injectedModel != nil || (pipeline != nil && loadedModelName == Self.modelName(for: configuration.model))
     }
 
     private static func load(_ modelName: String, base downloadBase: URL, folder: URL?,
-                             compute: ModelComputeOptions = ModelComputeOptions()) async throws -> WhisperKit {
+                             compute: ModelComputeOptions, spokenBase: Bool,
+                             compact: Bool = false) async throws -> PreparedSpeechModel {
         try Task.checkCancellation()
         let config = WhisperKitConfig(
             model: modelName,
@@ -191,8 +269,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             download: folder == nil,
             useBackgroundDownloadSession: false
         )
-        if folder != nil { return try await CachedSpeechPipeline(config) }
-        return try await WhisperKit(config)
+        if folder != nil {
+            let pipeline = try await CachedSpeechPipeline(config)
+            try Task.checkCancellation()
+            return PreparedSpeechModel(pipeline, compact: compact, spokenBase: spokenBase)
+        }
+        return PreparedSpeechModel(try await WhisperKit(config), spokenBase: spokenBase)
     }
 
     // Core ML serializes specialization inside the process. Racing another
@@ -210,15 +292,28 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         #endif
     }
 
+    // On Apple silicon the small Base English mel transform is faster on
+    // CPU. The encoder and decoder still use Core ML's Neural Engine path.
+    nonisolated static func warmCompute(for model: WhisperModelOption, spoken: Bool) -> ModelComputeOptions {
+        #if arch(arm64)
+        if spoken, model == .baseEnglish { return ModelComputeOptions(melCompute: .cpuOnly) }
+        #endif
+        return ModelComputeOptions()
+    }
+
     private func optimizeWhenUseful(_ name: String, owner: UUID, base: URL, folder: URL) {
         #if arch(arm64)
         guard let delay = startup.optimizationDelay, accelerationTask == nil else { return }
         // A failed optimization leaves the working recognizer intact. No
         // second copy is retained after the next recording boundary.
+        let compute = Self.warmCompute(for: configuration.model, spoken: spokenInput)
+        let allowCompact = spokenInput && configuration.model == .baseEnglish
         accelerationTask = Task.detached(priority: .utility) { [weak self] in
             do {
                 try await Task.sleep(for: delay)
-                let model = try await Self.load(name, base: base, folder: folder)
+                let model = try await Self.loadAccelerated(
+                    name, base: base, original: folder, compute: compute, allowCompact: allowCompact
+                )
                 try Task.checkCancellation()
                 await self?.acceptOptimization(model, owner: owner, name: name)
             } catch {
@@ -228,7 +323,25 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         #endif
     }
 
-    private func acceptOptimization(_ model: WhisperKit, owner: UUID, name: String) {
+    private static func loadAccelerated(
+        _ name: String, base: URL, original: URL, compute: ModelComputeOptions, allowCompact: Bool
+    ) async throws -> PreparedSpeechModel {
+        if allowCompact, let cache = BaseEnglishDecoderCache.verifiedFolder(in: base, original: original) {
+            do {
+                return try await load(name, base: base, folder: cache, compute: compute,
+                                      spokenBase: true, compact: true)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                // A Core ML or OS incompatibility must not take away the
+                // installed model. No audio has been submitted at this point.
+                try Task.checkCancellation()
+            }
+        }
+        return try await load(name, base: base, folder: original, compute: compute, spokenBase: allowCompact)
+    }
+
+    private func acceptOptimization(_ model: PreparedSpeechModel, owner: UUID, name: String) {
         guard preparationID == owner, loadedModelName == name else { return }
         accelerationTask = nil
         pendingAcceleration = model
@@ -239,6 +352,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard let pendingAcceleration, !acceptingAudio, !decoderBusy, samples.isEmpty else { return }
         pipeline = pendingAcceleration
         self.pendingAcceleration = nil
+        if spokenInput {
+            let terms = configuration.model == .baseEnglish && configuration.currentVocabularyEnabled
+                ? CurrentSpeechVocabulary.shared.terms.count : 0
+            whisperKitLogger.info("Speech acceleration active compactDecoder=\(pendingAcceleration.usesCompactDecoder, privacy: .public) builtIns=\(terms, privacy: .public)")
+        }
     }
 
     /// Only the explicit Download action passes a nil folder to WhisperKit.
@@ -247,7 +365,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         try Task.checkCancellation()
         let base = try Self.modelStoreDirectory(override: modelStoreOverride)
         let name = Self.modelName(for: model)
-        let installed = try await Self.load(name, base: base, folder: nil)
+        let installed = try await Self.load(name, base: base, folder: nil,
+                                           compute: Self.warmCompute(for: model, spoken: spokenInput),
+                                           spokenBase: spokenInput && model == .baseEnglish)
         try Task.checkCancellation()
         guard Self.localSpeechFolder(for: model, in: base) != nil else {
             throw SpeechModelSetupError(model: model)
@@ -263,22 +383,69 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return localSpeechFolder(for: model, in: base) != nil
     }
 
+    // Never change a selection to satisfy a borrower. A new recording
+    // pins its model until finish/cancel, even if acceleration completes.
+    private func modelForCompose(_ model: WhisperModelOption, warm: Bool) async throws -> PreparedSpeechModel? {
+        guard startup == .dictation, !includeAudioWindows,
+              configuration.model == model else { return nil }
+        if warm { try await prepare() }
+        try Task.checkCancellation()
+        guard configuration.model == model else { throw CancellationError() }
+        if let injectedModel { return injectedModel }
+        return loadedModelName == Self.modelName(for: model) ? pipeline : nil
+    }
+
+    private func borrowForCompose(warm: Bool) async throws -> Bool {
+        guard let dictationSource else { return false }
+        try Task.checkCancellation()
+        let owner = sessionID
+        let model = configuration.model
+        let prepared = try await dictationSource.modelForCompose(model, warm: warm)
+        try Task.checkCancellation()
+        guard owner == sessionID, model == configuration.model else { throw CancellationError() }
+        if pipeline != nil { return true }
+        guard let prepared else { return false }
+        pipeline = prepared
+        loadedModelName = Self.modelName(for: model)
+        return true
+    }
+
+    private func releaseComposeModel() {
+        // A model change can briefly leave Compose with an independent
+        // load. Never pin it across recordings once Dictation catches up.
+        guard dictationSource != nil else { return }
+        if prepareTask != nil {
+            preparationID = UUID()
+            prepareTask?.cancel()
+            prepareTask = nil
+            preparingModelName = nil
+        }
+        pipeline = nil
+        loadedModelName = nil
+    }
+
     /// Capture can only warm an existing local model.
     private func beginCaptureLoad() {
-        guard isComposeEngine, !includeAudioWindows, injectedDecode == nil,
+        guard isComposeEngine, !includeAudioWindows, injectedModel == nil,
               pipeline == nil, prepareTask == nil, captureLoad == nil else { return }
         let model = configuration.model
         let owner = sessionID
+        let compute = Self.warmCompute(for: model, spoken: spokenInput)
         captureLoad = Task.detached(priority: .utility) { [weak self, modelStoreOverride] in
+            do {
+                try Task.checkCancellation()
+                if try await self?.borrowForCompose(warm: true) == true { return }
+            } catch { return }
             guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false, override: modelStoreOverride),
                   let folder = Self.localSpeechFolder(for: model, in: base),
-                  let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder),
+                  let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder,
+                                                    compute: compute, spokenBase: model == .baseEnglish),
                   !Task.isCancelled else { return }
             await self?.acceptCaptureLoad(loaded, model: model, owner: owner)
         }
     }
 
-    private func acceptCaptureLoad(_ loaded: WhisperKit, model: WhisperModelOption, owner: UUID) {
+    private func acceptCaptureLoad(_ loaded: PreparedSpeechModel, model: WhisperModelOption, owner: UUID) {
         guard !Task.isCancelled, sessionID == owner, pipeline == nil,
               Self.modelName(for: model) == Self.modelName(for: configuration.model) else { return }
         pipeline = loaded
@@ -291,7 +458,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func prepare() async throws {
-        guard injectedDecode == nil else { return }
+        guard injectedModel == nil else { return }
         if let captureLoad {
             let owner = sessionID
             let model = configuration.model
@@ -302,6 +469,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         if pipeline != nil, loadedModelName == modelName {
             return
         }
+
+        if dictationSource != nil, try await borrowForCompose(warm: true) { return }
 
         if let prepareTask, preparingModelName == modelName {
             let owner = preparationID
@@ -322,10 +491,13 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
         let owner = UUID()
         preparationID = owner
-        let compute = startup == .standard ? ModelComputeOptions() : Self.initialCompute(for: model)
+        let compute = startup == .standard
+            ? Self.warmCompute(for: model, spoken: spokenInput) : Self.initialCompute(for: model)
+        let spokenBase = spokenInput && model == .baseEnglish
         let task = Task {
             do {
-                return try await Self.load(modelName, base: downloadBase, folder: local, compute: compute)
+                return try await Self.load(modelName, base: downloadBase, folder: local,
+                                           compute: compute, spokenBase: spokenBase)
             } catch is CancellationError { throw CancellationError() }
             catch { throw SpeechModelSetupError(model: model) }
         }
@@ -375,7 +547,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         _ = await previous?.result
         try Task.checkCancellation()
         guard owner == sessionID else { throw CancellationError() }
-        if injectedDecode == nil, pipeline == nil {
+        if dictationSource != nil, pipeline == nil { _ = try await borrowForCompose(warm: false) }
+        if injectedModel == nil, pipeline == nil {
             let base = try Self.modelStoreDirectory(create: false, override: modelStoreOverride)
             guard Self.localSpeechFolder(for: configuration.model, in: base) != nil else {
                 throw SpeechModelSetupError(model: configuration.model)
@@ -411,7 +584,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let rate = Int(WhisperKit.sampleRate)
         guard isComposeEngine, configuration.livePreviewEnabled, configuration.trimSilence,
               !includeAudioWindows, samples.count <= rate * 30,
-              injectedDecode != nil || pipeline != nil else { return }
+              injectedModel != nil || pipeline != nil else { return }
         pauses.advance(in: samples)
         // Schedule at most once per captured pause and keep the five-second
         // work budget. A backlog may already contain resumed speech.
@@ -439,7 +612,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     /// preceding audio was quiet. Finalization always has the full buffer.
     private func previewRecentSpeech() async -> PreviewTranscript? {
         guard configuration.livePreviewEnabled, !isComposeEngine, !includeAudioWindows,
-              !decoderBusy, !Task.isCancelled, injectedDecode != nil || pipeline != nil else { return nil }
+              !decoderBusy, !Task.isCancelled, injectedModel != nil || pipeline != nil else { return nil }
         let rate = Int(WhisperKit.sampleRate)
         let end = samples.count
         if let prior = lastExcerptEnd ?? earlyDecode?.inputCount, end - prior < rate * 5 { return nil }
@@ -466,7 +639,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let rate = Int(WhisperKit.sampleRate)
         guard configuration.livePreviewEnabled, !includeAudioWindows,
               (rate / 2...rate * 30).contains(samples.count),
-              injectedDecode != nil || pipeline != nil, !Task.isCancelled else { return nil }
+              injectedModel != nil || pipeline != nil, !Task.isCancelled else { return nil }
         // Beyond twelve seconds, allow at most one pass per five seconds
         // of new audio. Never substitute a tail-only decode for the full clip.
         if samples.count > rate * 12, let existing = earlyDecode,
@@ -508,46 +681,51 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         return trimmed.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil ? "" : trimmed
     }
 
+    private func ownsDecode(_ owner: UUID, settings: TranscriptionConfiguration) -> Bool {
+        sessionID == owner && settings == configuration
+    }
+
     private func decode(
         _ audio: [Float], settings: TranscriptionConfiguration, savedMeeting: Bool = false
     ) async throws -> DecodeResult {
-        // Actors can accept a new session while the previous model call is
-        // suspended. Only one pass may touch the mutable decoder at a time.
+        // Prediction serialization lives with the model. Hold the local
+        // acceleration boundary until all of this engine's calls drain.
         let owner = sessionID
-        if decoderBusy {
-            await withCheckedContinuation { decoderWaiters.append($0) }
-        } else {
-            decoderBusy = true
-        }
+        pendingDecodes += 1
         defer {
-            if decoderWaiters.isEmpty {
-                decoderBusy = false
-                adoptOptimizationIfIdle()
-            } else {
-                decoderWaiters.removeFirst().resume()
-            }
+            pendingDecodes -= 1
+            adoptOptimizationIfIdle()
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
-        if let injectedDecode {
-            let text = try await injectedDecode(audio)
-            return DecodeResult(text: spokenInput ? Self.spokenText(text) : text)
-        }
-        guard let pipeline, loadedModelName == Self.modelName(for: settings.model) else {
+        guard let pipeline = injectedModel ?? pipeline,
+              injectedModel != nil || loadedModelName == Self.modelName(for: settings.model) else {
             throw WhisperEngineError.contextInitializationFailed
         }
         var options = Self.decodeOptions(for: settings, sampleCount: audio.count)
         // Keep the original token sequence. Alignment is optional metadata
         // for the saved CAF only. Live rolling windows never pay this cost.
         options.wordTimestamps = savedMeeting && includeAudioWindows && audio.count >= 8 * WhisperKit.sampleRate
+        let stillCurrent: @Sendable () async -> Bool = { [weak self] in
+            await self?.ownsDecode(owner, settings: settings) == true
+        }
+        let baseSpeech = spokenInput && settings.model == .baseEnglish
+        let useVocabulary = baseSpeech && settings.currentVocabularyEnabled
+        // Keep the original clip for trim/preview identity and for meetings.
+        // The filter has no state and never changes the number of samples.
+        let input = baseSpeech && settings.normalizeAudio ? SpokenNoiseReduction.reduced(audio) ?? audio : audio
         let results: [TranscriptionResult]
         do {
-            results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+            results = try await pipeline.transcribe(
+                input, options: options, useVocabulary: useVocabulary, stillCurrent: stillCurrent
+            )
         } catch WhisperError.segmentingFailed where options.wordTimestamps {
             try Task.checkCancellation()
             guard owner == sessionID, settings == configuration else { throw CancellationError() }
             options.wordTimestamps = false
-            results = try await pipeline.transcribe(audioArray: audio, decodeOptions: options)
+            results = try await pipeline.transcribe(
+                input, options: options, useVocabulary: useVocabulary, stillCurrent: stillCurrent
+            )
         }
         try Task.checkCancellation()
         guard owner == sessionID, settings == configuration else { throw CancellationError() }
@@ -588,9 +766,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // Keep the task reachable from cancelSession while awaiting it.
         defer {
             if sessionID == owner {
+                cancelCaptureLoad()
                 earlyDecode?.task.cancel()
                 earlyDecode = nil
                 samples.removeAll(keepingCapacity: true)
+                releaseComposeModel()
                 adoptOptimizationIfIdle()
             }
         }
@@ -691,6 +871,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         earlyDecode = nil
         previous?.cancel()
         samples.removeAll(keepingCapacity: true)
+        releaseComposeModel()
         adoptOptimizationIfIdle()
         return previous
     }
@@ -698,7 +879,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     func statusSummary() async -> String {
         let modelName = Self.modelName(for: configuration.model)
         if let pipeline {
-            return "WhisperKit \(Self.displayModelName(for: configuration.model)) \(pipeline.modelState.description.lowercased())"
+            return "WhisperKit \(Self.displayModelName(for: configuration.model)) \(pipeline.state)"
         }
 
         if let base = try? Self.modelStoreDirectory(create: false, override: modelStoreOverride),

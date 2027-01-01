@@ -394,6 +394,74 @@ struct ShortcutFeedbackTests {
         #expect(HUDApplicationCueTransition.usesStableStatusContainer(current: .success, previous: nil))
     }
 
+    @Test
+    func speechQualityRestoresSearchEffortIndependentlyOfTheModel() throws {
+        let suite = "CadenceSpeechQuality.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        for model in WhisperModelOption.allCases {
+            defaults.set(model.rawValue, forKey: "FlowState.whisperModel")
+            for depth in WhisperDecodingMode.allCases {
+                defaults.set(depth.rawValue, forKey: "FlowState.decodingMode")
+                let settings = AppModel.loadConfiguration(defaults: defaults)
+                #expect(settings.model == model)
+                #expect(settings.decodingMode.productLabel == (depth == .beamSearch ? "Accurate" : "Fast"))
+                let options = WhisperKitTranscriptionEngine.decodeOptions(for: settings, sampleCount: 24_000)
+                #expect(options.temperature == 0)
+                #expect(options.temperatureFallbackCount == (depth == .beamSearch ? 2 : 0))
+                #expect(defaults.string(forKey: "FlowState.whisperModel") == model.rawValue)
+            }
+        }
+    }
+
+    @Test
+    func optimizedMelIsLimitedToSpokenBaseEnglish() {
+        for model in WhisperModelOption.allCases {
+            let spoken = WhisperKitTranscriptionEngine.warmCompute(for: model, spoken: true)
+            let meeting = WhisperKitTranscriptionEngine.warmCompute(for: model, spoken: false)
+            #if arch(arm64)
+            if model == .baseEnglish {
+                #expect(spoken.melCompute == .cpuOnly)
+            } else {
+                #expect(spoken.melCompute == meeting.melCompute)
+            }
+            #else
+            #expect(spoken.melCompute == meeting.melCompute)
+            #endif
+            #expect(spoken.audioEncoderCompute == meeting.audioEncoderCompute)
+            #expect(spoken.textDecoderCompute == meeting.textDecoderCompute)
+        }
+    }
+
+    @Test
+    func aPartialOrRedirectedCacheCannotReplaceTheDownload() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let original = root.appendingPathComponent("openai_whisper-base.en")
+        let candidate = root.appendingPathComponent(BaseEnglishDecoderCache.relativePath)
+        try fm.createDirectory(at: original, withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        func selected() -> URL? { BaseEnglishDecoderCache.verifiedFolder(in: root, original: original) }
+        #expect(selected() == nil)
+        let decoder = candidate.appendingPathComponent("TextDecoder.mlmodelc")
+        try fm.createDirectory(at: decoder.appendingPathComponent("weights"), withIntermediateDirectories: true)
+        for component in ["AudioEncoder.mlmodelc", "MelSpectrogram.mlmodelc", "config.json", "generation_config.json"] {
+            let item = original.appendingPathComponent(component)
+            try Data([1]).write(to: item)
+            try fm.createSymbolicLink(at: candidate.appendingPathComponent(component), withDestinationURL: item)
+        }
+        for path in ["coremldata.bin", "model.mil", "weights/weight.bin"] {
+            try Data([1]).write(to: decoder.appendingPathComponent(path))
+        }
+        #expect(selected() == nil)
+        let linked = candidate.appendingPathComponent("AudioEncoder.mlmodelc")
+        try fm.removeItem(at: linked)
+        try fm.createSymbolicLink(at: linked, withDestinationURL: original.appendingPathComponent("config.json"))
+        #expect(selected() == nil)
+        #expect(try Data(contentsOf: original.appendingPathComponent("AudioEncoder.mlmodelc")) == Data([1]))
+    }
+
+
     @Test(arguments: [160, 3_096, 4_712, 6_328, 7_849, 15_999, 16_000])
     func shortAudioReachesTheWhisperDecoder(_ sampleCount: Int) {
         let options = WhisperKitTranscriptionEngine.decodeOptions(

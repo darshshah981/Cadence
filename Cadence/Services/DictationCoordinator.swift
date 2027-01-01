@@ -282,7 +282,8 @@ final class DictationCoordinator {
         updateReturnCommand(configuration)
         configurationRevision &+= 1
         let revision = configurationRevision
-        let editorChanged = transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
+        let editorChanged = transcriptionConfiguration.currentVocabularyEnabled != configuration.currentVocabularyEnabled ||
+            transcriptionConfiguration.fillerWordPolicy != configuration.fillerWordPolicy ||
             !transcriptionConfiguration.vocabularyText.utf8.elementsEqual(configuration.vocabularyText.utf8)
         if editorChanged {
             // Avoid compiling every keystroke in the dictionary editor. The
@@ -1228,7 +1229,7 @@ final class DictationCoordinator {
                         "trigger": .string(activeTriggerMode?.rawValue ?? "unknown"),
                         "model": .string(transcriptionConfiguration.model.rawValue),
                         "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
-                        "preset": .string(DictationQualityPreset.matching(transcriptionConfiguration).rawValue),
+                        "preset": .string(transcriptionConfiguration.decodingMode.qualityEventValue),
                         "previewUsedAsFinal": .bool(transcript.reusedPreview),
                         "livePreviewEnabled": .bool(transcriptionConfiguration.livePreviewEnabled),
                         "appAwarePolishingEnabled": .bool(transcriptionConfiguration.appAwarePolishingEnabled),
@@ -1496,7 +1497,8 @@ final class DictationCoordinator {
     private func prepareVocabularyIfNeeded() {
         guard activeSessionID != nil, vocabularyTask == nil else { return }
         let settings = transcriptionConfiguration
-        guard !settings.vocabularyText.isEmpty || settings.fillerWordPolicy == .remove else { return }
+        guard settings.currentVocabularyEnabled || !settings.vocabularyText.isEmpty ||
+              settings.fillerWordPolicy == .remove else { return }
         let appID = activeTargetApplication?.bundleIdentifier
         vocabularyTask = Task.detached(priority: .utility) {
             guard !Task.isCancelled else { return nil }
@@ -1672,7 +1674,7 @@ final class DictationCoordinator {
             "trigger": .string(triggerMode.rawValue),
             "model": .string(transcriptionConfiguration.model.rawValue),
             "decoding": .string(transcriptionConfiguration.decodingMode.rawValue),
-            "preset": .string(DictationQualityPreset.matching(transcriptionConfiguration).rawValue),
+            "preset": .string(transcriptionConfiguration.decodingMode.qualityEventValue),
             "livePreviewEnabled": .bool(transcriptionConfiguration.livePreviewEnabled),
             "tapStopsOnNextKeyPress": .bool(transcriptionConfiguration.tapStopsOnNextKeyPress),
             "appAwarePolishingEnabled": .bool(transcriptionConfiguration.appAwarePolishingEnabled),

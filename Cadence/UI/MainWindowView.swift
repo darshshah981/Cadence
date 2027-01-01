@@ -2439,7 +2439,7 @@ private struct DictationPanel: View {
                 VStack(alignment: .leading, spacing: 8) {
                     MetricRow(title: "Mode", value: appModel.primaryTriggerMode.displayName)
                     MetricRow(title: "Shortcut", value: appModel.activeShortcutSummary.isEmpty ? "Off" : appModel.activeShortcutSummary)
-                    MetricRow(title: "Quality", value: appModel.dictationQualityPreset.displayName)
+                    MetricRow(title: "Quality", value: appModel.transcriptionConfiguration.decodingMode.productLabel)
                 }
 
                 if !appModel.permissions.allRequiredGranted {
