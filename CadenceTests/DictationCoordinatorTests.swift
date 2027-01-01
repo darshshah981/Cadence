@@ -606,8 +606,8 @@ struct DictationCoordinatorTests {
 
     @Test
     func compactDeliveryWarningsDoNotEncourageBlindRetries() {
-        #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check text")
-        #expect(HUDContentSizing.compactErrorText(for: CadenceError.returnSkipped.localizedDescription) == "No Return")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check editor")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.returnSkipped.localizedDescription) == "Return skipped")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Selection changed")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.clipboardChanged.localizedDescription) == "Clipboard changed")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.partialDictation.localizedDescription) == "Audio interrupted")

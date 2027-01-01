@@ -1330,56 +1330,59 @@ enum HUDContentSizing {
     static let applicationNameMaximumWidth: CGFloat = 84
     static let statusTextMaximumWidth: CGFloat = 120
 
-    /// Give longer recovery reasons the full activity slot. The accessible
-    /// description still includes the specific next step.
-    static func showsErrorMark(for message: String) -> Bool {
-        switch message {
-        case CadenceError.selectionMoved.localizedDescription,
-             CadenceError.clipboardChanged.localizedDescription,
-             CadenceError.partialDictation.localizedDescription:
-            return false
-        default:
-            return compactErrorText(for: message) != "No speech"
-        }
+    /// One symbol and a short label share a fixed slot. Only the longest
+    /// labels use the condensed system face, so the destination never shifts.
+    struct Feedback: Equatable {
+        let label: String
+        let symbol: String
+        var condensed = false
+        var needsReview = false
     }
 
-    static func compactErrorText(for message: String) -> String {
+    static let feedbackSymbolWidth: CGFloat = 13
+    static let feedbackGap: CGFloat = 5
+
+    static func feedback(for message: String) -> Feedback {
         switch message {
         case "No speech",
              "No voice detected — try again",
              "Nothing was captured. Check your microphone and try again.":
-            return "No speech"
+            return Feedback(label: "No speech", symbol: "waveform")
         case "Getting speech recognition ready…":
-            return "Getting ready"
+            return Feedback(label: "Getting ready", symbol: "hourglass")
         case "Microphone access is needed":
-            return "Mic access"
+            return Feedback(label: "Mic access", symbol: "mic")
         case CadenceError.audioInputUnavailable.localizedDescription:
-            return "No mic signal"
+            return Feedback(label: "No mic signal", symbol: "mic.slash", needsReview: true)
         case "Couldn’t copy that — try again":
-            return "Copy failed"
+            return Feedback(label: "Copy failed", symbol: "doc.on.doc", needsReview: true)
         case "The destination changed — try again":
-            return "App changed"
+            return Feedback(label: "App changed", symbol: "macwindow.on.rectangle")
         case "Cadence needs permission to continue":
-            return "Permission"
-        case CadenceError.insertionInterrupted.localizedDescription:
-            return "Check text"
+            return Feedback(label: "Permission", symbol: "key")
+        case CadenceError.insertionInterrupted.localizedDescription, "Check insertion":
+            return Feedback(label: "Check editor", symbol: "text.magnifyingglass", needsReview: true)
         case CadenceError.returnSkipped.localizedDescription:
-            return "No Return"
+            return Feedback(label: "Return skipped", symbol: "return")
         case CadenceError.selectionMoved.localizedDescription:
-            return "Selection changed"
+            return Feedback(label: "Selection changed", symbol: "character.cursor.ibeam", condensed: true)
         case CadenceError.clipboardChanged.localizedDescription:
-            return "Clipboard changed"
-        case CadenceError.partialDictation.localizedDescription:
-            return "Audio interrupted"
+            return Feedback(label: "Clipboard changed", symbol: "clipboard", condensed: true)
+        case CadenceError.partialDictation.localizedDescription, "Audio was interrupted — record again":
+            return Feedback(label: "Audio interrupted", symbol: "waveform.slash", condensed: true, needsReview: true)
         case CadenceError.fieldVerificationFailed.localizedDescription:
-            return "Check field"
+            return Feedback(label: "Check field", symbol: "cursorarrow.click")
         case CadenceError.secureDictationTarget.localizedDescription:
-            return "Secure field"
+            return Feedback(label: "Secure field", symbol: "lock")
         case "Draft not inserted":
-            return "Not inserted"
+            return Feedback(label: "Not inserted", symbol: "doc.text")
         default:
-            return "Try again"
+            return Feedback(label: "Try again", symbol: "arrow.clockwise")
         }
+    }
+
+    static func compactErrorText(for message: String) -> String {
+        feedback(for: message).label
     }
 
     static func applicationNameWidth(_ name: String) -> CGFloat {
@@ -2434,7 +2437,7 @@ struct TranscriptCopyFeedback {
             switch self {
             case .idle: "doc.on.doc"
             case .copied: "checkmark"
-            case .failed: "exclamationmark.circle"
+            case .failed: "arrow.clockwise"
             }
         }
     }

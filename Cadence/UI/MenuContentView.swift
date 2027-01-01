@@ -380,9 +380,10 @@ private struct StatusPillView: View {
                     .tint(FlowTheme.textSecondary)
                     .scaleEffect(0.7)
             case .error:
-                Image(systemName: "exclamationmark.triangle.fill")
+                Image(systemName: HUDContentSizing.feedback(for: model.text).symbol)
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(FlowTheme.error)
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .accessibilityHidden(true)
             }
 
             Text(model.text)

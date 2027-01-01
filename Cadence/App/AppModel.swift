@@ -1310,8 +1310,8 @@ final class AppModel: ObservableObject {
             return "ellipsis.message.fill"
         case .inserting:
             return "keyboard.fill"
-        case .error:
-            return "exclamationmark.triangle.fill"
+        case .error(let message):
+            return HUDContentSizing.feedback(for: message).symbol
         }
     }
 

@@ -1271,18 +1271,21 @@ struct ScribeNotchView: View {
                 Image(systemName: "questionmark.circle")
                     .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
-            case .failure, .insertionRecovery:
-                phaseWarning
+            case .insertionRecovery:
+                phaseNotice("text.magnifyingglass")
+            case .failure:
+                phaseNotice("info.circle")
             default:
-                if model.reviewNotice != nil { phaseWarning } else { HUDSpinnerView() }
+                if model.reviewNotice != nil { phaseNotice("doc.text") } else { HUDSpinnerView() }
             }
         }
     }
 
-    private var phaseWarning: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .font(.system(size: 10, weight: .bold))
-            .foregroundStyle(FlowTheme.brand)
+    private func phaseNotice(_ symbol: String) -> some View {
+        Image(systemName: symbol)
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(FlowTheme.textSecondary)
+            .accessibilityHidden(true)
     }
 
     private var textViewport: some View {

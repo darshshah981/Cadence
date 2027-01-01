@@ -543,7 +543,7 @@ struct ScribePanelView: View {
         VStack(alignment: .leading, spacing: 12) {
             if let failureMessage = model.failureMessage {
                 statusView(
-                    icon: "exclamationmark.triangle",
+                    icon: "doc.text",
                     title: "Previous draft kept",
                     detail: failureMessage
                 )
@@ -637,7 +637,7 @@ struct ScribePanelView: View {
     private var failureView: some View {
         VStack(alignment: .leading, spacing: 12) {
             statusView(
-                icon: "exclamationmark.triangle",
+                icon: "info.circle",
                 title: "Compose needs attention",
                 detail: model.failureMessage ?? "Compose could not finish this request."
             )

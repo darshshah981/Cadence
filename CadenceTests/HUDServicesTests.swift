@@ -252,6 +252,8 @@ struct HUDVisualGeometryTests {
             "Cadence needs permission to continue",
             "Nothing was captured. Check your microphone and try again.",
             "Draft not inserted",
+            "Check insertion",
+            "Audio was interrupted — record again",
             CadenceError.selectionMoved.localizedDescription,
             CadenceError.clipboardChanged.localizedDescription,
             CadenceError.partialDictation.localizedDescription,
@@ -263,12 +265,14 @@ struct HUDVisualGeometryTests {
         ]
 
         for message in messages {
-            let displayText = HUDContentSizing.compactErrorText(for: message)
-            let textWidth = (displayText as NSString).size(
-                withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium)]
-            ).width
-            let markWidth = HUDContentSizing.showsErrorMark(for: message) ? 16 + HUDContentSizing.contentGap : 0
-            #expect(textWidth + markWidth <= HUDMetrics.waveformWidth)
+            let feedback = HUDContentSizing.feedback(for: message)
+            #expect(!feedback.symbol.contains("exclamationmark"))
+            #expect(NSImage(systemSymbolName: feedback.symbol, accessibilityDescription: nil) != nil)
+            let font = NSFont.systemFont(ofSize: 12, weight: .medium,
+                                         width: feedback.condensed ? .condensed : .standard)
+            let textWidth = (feedback.label as NSString).size(withAttributes: [.font: font]).width
+            let symbolWidth = HUDContentSizing.feedbackSymbolWidth + HUDContentSizing.feedbackGap
+            #expect(ceil(textWidth) + symbolWidth <= HUDMetrics.waveformWidth)
         }
         #expect(HUDContentSizing.compactErrorText(
             for: "No voice detected — try again"

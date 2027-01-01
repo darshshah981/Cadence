@@ -50,7 +50,7 @@ struct IdleExpandedTray: View {
             }
         } label: {
             Image(systemName: model.copyFeedback == .failed ? "xmark.circle" :
-                    (model.showCopyConfirmation ? "checkmark" : "exclamationmark.triangle"))
+                    (model.showCopyConfirmation ? "checkmark" : "doc.text.magnifyingglass"))
                 .font(.system(size: 13, weight: .medium))
                 .foregroundStyle(model.copyFeedback == .failed ? FlowTheme.error :
                     (model.showCopyConfirmation ? FlowTheme.success : FlowTheme.accent))

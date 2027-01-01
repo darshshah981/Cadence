@@ -807,9 +807,7 @@ struct HUDView: View {
 
     @ViewBuilder
     private func statusActivity(icon: StatusIcon, text: String, checkmarkScale: Double = 1) -> some View {
-        let label = icon == .error ? HUDContentSizing.compactErrorText(for: text) : text
-        let isNoSpeech = icon == .error && label == "No speech"
-        let showsMark = icon == .error && HUDContentSizing.showsErrorMark(for: text)
+        let feedback = icon == .error ? HUDContentSizing.feedback(for: text) : nil
         Group {
             if icon == .spinner, text == "Transcribing" {
                 ScribeTranscribingStatusView(
@@ -817,7 +815,7 @@ struct HUDView: View {
                     spacing: HUDContentSizing.contentGap
                 )
             } else {
-                HStack(spacing: HUDContentSizing.contentGap) {
+                HStack(spacing: feedback == nil ? HUDContentSizing.contentGap : HUDContentSizing.feedbackGap) {
                     switch icon {
                     case .retiredMeter:
                         HUDWaveformView(model: model, revealed: false)
@@ -826,10 +824,13 @@ struct HUDView: View {
                     case .spinner:
                         HUDSpinnerView()
                     case .error:
-                        if showsMark {
-                            Image(systemName: "exclamationmark")
-                                .font(.system(size: 12, weight: .semibold))
-                                .foregroundStyle(FlowTheme.error)
+                        if let feedback {
+                            Image(systemName: feedback.symbol)
+                                .resizable()
+                                .scaledToFit()
+                                .frame(width: HUDContentSizing.feedbackSymbolWidth, height: 13)
+                                .foregroundStyle(feedback.needsReview ? FlowTheme.error : FlowTheme.textSecondary)
+                                .accessibilityHidden(true)
                         }
                     case .review:
                         Image(systemName: "eye")
@@ -847,9 +848,10 @@ struct HUDView: View {
                     }
 
                     if icon != .retiredMeter {
-                        Text(label)
+                        Text(feedback?.label ?? text)
                             .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(icon == .error && !isNoSpeech ? FlowTheme.error : FlowTheme.textSecondary)
+                            .fontWidth(feedback?.condensed == true ? .condensed : .standard)
+                            .foregroundStyle(FlowTheme.textSecondary)
                             .lineLimit(1)
                             .minimumScaleFactor(0.9)
                             .help(text)
