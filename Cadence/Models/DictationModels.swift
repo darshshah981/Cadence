@@ -1518,14 +1518,23 @@ enum HUDMotion {
     }
 }
 
-/// Keep status replacements continuous instead of dimming between labels.
+/// The two lines travel as one strip, clipped to the activity slot. Their
+/// baselines stay apart even when both are visible on the same display tick.
 enum HUDStatusContentTransition {
+    static func offsets(elapsed: TimeInterval, retiringMeter: Bool) -> (outgoing: CGFloat, incoming: CGFloat) {
+        let spacing: CGFloat = retiringMeter ? 22 : 18
+        let outgoing = -spacing * CGFloat(incomingOpacity(elapsed: elapsed))
+        return (outgoing, outgoing + spacing)
+    }
+
     static func outgoingOpacity(elapsed: TimeInterval) -> Double {
         1 - incomingOpacity(elapsed: elapsed)
     }
 
     static func incomingOpacity(elapsed: TimeInterval) -> Double {
-        HUDActiveContentTransition.incomingOpacity(elapsed: elapsed)
+        let t = min(1, max(0, elapsed / HUDActiveContentTransition.duration))
+        // A short line change needs less acceleration than opening the pill.
+        return t * t * (3 - 2 * t)
     }
 
     static func checkmarkScale(elapsed: TimeInterval) -> Double {
@@ -1534,7 +1543,7 @@ enum HUDStatusContentTransition {
 }
 
 enum HUDActiveContentTransition {
-    static let duration: TimeInterval = 0.14
+    static let duration: TimeInterval = 0.18
 
     static func outgoingOpacity(elapsed: TimeInterval) -> Double {
         // Keep the old content visible while its replacement arrives. Separate
@@ -1576,14 +1585,16 @@ enum HUDApplicationCueTransition {
         current: HUDVisualState,
         previous: HUDVisualState?
     ) -> Bool {
-        isStatus(current) && (previous.map(isStatus) ?? true)
+        // A stopped recording leaves only a settling meter in the same slot.
+        // Keep its destination in place as the first status arrives, too.
+        isStatus(current) && previous != .idle
     }
 
     static func keepsCueStable(
         from previous: HUDVisualState,
         to current: HUDVisualState
     ) -> Bool {
-        isStatus(previous) && isStatus(current)
+        usesStableStatusContainer(current: current, previous: previous)
     }
 
     private static func isStatus(_ state: HUDVisualState) -> Bool {

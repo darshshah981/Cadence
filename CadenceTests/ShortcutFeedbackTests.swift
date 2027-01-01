@@ -301,14 +301,55 @@ struct ShortcutFeedbackTests {
 
     @Test
     func statusReplacementNeverDipsBetweenLabels() {
-        for step in 0...140 {
-            let elapsed = Double(step) / 1_000
+        let duration = HUDActiveContentTransition.duration
+        for elapsed in stride(from: 0.0, through: duration, by: 0.001) {
             let outgoing = HUDStatusContentTransition.outgoingOpacity(elapsed: elapsed)
             let incoming = HUDStatusContentTransition.incomingOpacity(elapsed: elapsed)
             #expect(abs(outgoing + incoming - 1) < 0.000_001)
         }
         #expect(HUDStatusContentTransition.incomingOpacity(elapsed: 0) == 0)
-        #expect(HUDStatusContentTransition.incomingOpacity(elapsed: 0.14) == 1)
+        #expect(HUDStatusContentTransition.incomingOpacity(elapsed: duration) == 1)
+    }
+
+    @Test(arguments: [60, 120])
+    func statusLinesNeverOverprintOrReverseDirection(refreshRate: Int) {
+        let duration = HUDActiveContentTransition.duration
+        for retiringMeter in [false, true] {
+            var previous: CGFloat = 0
+            let count = Int(ceil(duration * Double(refreshRate)))
+            for frame in 0...count {
+                let pair = HUDStatusContentTransition.offsets(
+                    elapsed: Double(frame) / Double(refreshRate), retiringMeter: retiringMeter
+                )
+                #expect(pair.outgoing <= previous && pair.incoming >= 0)
+                #expect(pair.incoming - pair.outgoing >= (retiringMeter ? 21.99 : 17.99))
+                #expect(previous - pair.outgoing < (retiringMeter ? 3.2 : 2.6))
+                if frame == 0 { #expect(pair.outgoing == 0) }
+                if frame == count { #expect(pair.incoming == 0) }
+                previous = pair.outgoing
+            }
+        }
+    }
+
+    @Test
+    func retiredMeterSettlesWithoutReplayingTheLastSpeechOrHidingItsDestination() {
+        let active = HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false)
+        let model = makeModel(active)
+        model.apply(recording(active, level: 0.85))
+        for _ in 0..<20 { _ = model.advanceWaveform(deltaTime: 1 / 60) }
+        let captured = model.displayBars
+        #expect(captured.contains { $0 > 0.5 })
+        let next = recording(.transcribing, level: 0.85)
+        model.retireCaptureIfNeeded(before: next)
+        #expect(model.liveWaveformDrawing == nil)
+        for _ in 0..<6 { _ = model.advanceWaveform(deltaTime: 1 / 60) }
+        let settled = model.displayBars
+        #expect(zip(settled, captured).allSatisfy { $0 < $1 })
+        model.apply(next)
+        for _ in 0..<48 { _ = model.advanceWaveform(deltaTime: 1 / 60) }
+        #expect(model.displayBars.allSatisfy { $0 == 0 })
+        #expect(!model.hasPendingWaveformAnimation)
+        #expect(HUDApplicationCueTransition.usesStableStatusContainer(current: .transcribing, previous: active))
     }
 
     @Test
@@ -349,7 +390,7 @@ struct ShortcutFeedbackTests {
     func statusContainerPreservesRecordingAndRestingMicrophoneHandoffs() {
         #expect(!HUDApplicationCueTransition.usesStableStatusContainer(current: .idle, previous: .success))
         #expect(!HUDApplicationCueTransition.usesStableStatusContainer(current: .transcribing, previous: .idle))
-        #expect(!HUDApplicationCueTransition.usesStableStatusContainer(current: .transcribing, previous: .scribeRecording))
+        #expect(HUDApplicationCueTransition.usesStableStatusContainer(current: .transcribing, previous: .scribeRecording))
         #expect(HUDApplicationCueTransition.usesStableStatusContainer(current: .success, previous: nil))
     }
 

@@ -602,10 +602,12 @@ struct HUDVisualGeometryTests {
     func activeContentCrossfadeNeverHasABlankInterval() {
         #expect(HUDActiveContentTransition.outgoingOpacity(elapsed: 0) == 1)
         #expect(HUDActiveContentTransition.incomingOpacity(elapsed: 0) == 0)
-        #expect(HUDActiveContentTransition.outgoingOpacity(elapsed: 0.14) == 0)
-        #expect(HUDActiveContentTransition.incomingOpacity(elapsed: 0.14) == 1)
+        let duration = HUDActiveContentTransition.duration
+        #expect((0.14...0.2).contains(duration))
+        #expect(HUDActiveContentTransition.outgoingOpacity(elapsed: duration) == 0)
+        #expect(HUDActiveContentTransition.incomingOpacity(elapsed: duration) == 1)
 
-        for elapsed in stride(from: 0.0, through: 0.14, by: 0.001) {
+        for elapsed in stride(from: 0.0, through: duration, by: 0.001) {
             let combined = HUDActiveContentTransition.outgoingOpacity(elapsed: elapsed)
                 + HUDActiveContentTransition.incomingOpacity(elapsed: elapsed)
             #expect(abs(combined - 1) < 0.000_001)
@@ -1113,6 +1115,21 @@ struct HUDVisualGeometryTests {
 
 struct HUDAnimationClockTests {
     @Test
+    @MainActor
+    func aReplacementRequestedOnTheLastFrameKeepsTheClockAlive() {
+        let clock = HUDDisplayLinkClock()
+        var frames = 0
+        clock.onFrame = { [weak clock] _ in
+            frames += 1
+            if frames == 1 { clock?.requestFrames() }
+            return false
+        }
+        #expect(clock.advanceFrame(deltaTime: 1 / 120))
+        #expect(!clock.advanceFrame(deltaTime: 1 / 120))
+        #expect(frames == 2)
+    }
+
+    @Test
     func darkChromeUsesStableGraphiteAndAccessibilityFallbacks() {
         let standard = HUDChromeStyle.resolve(
             isDark: true,
@@ -1408,7 +1425,7 @@ struct HUDAnimationClockTests {
     }
 
     @Test
-    func appCueStaysPersistentOnlyAcrossStatusToStatusReplacement() {
+    func appCueStaysPersistentFromReleaseThroughDelivery() {
         #expect(HUDApplicationCueTransition.keepsCueStable(
             from: .transcribing,
             to: .success
@@ -1417,7 +1434,7 @@ struct HUDAnimationClockTests {
             from: .transcribing,
             to: .copied
         ))
-        #expect(!HUDApplicationCueTransition.keepsCueStable(
+        #expect(HUDApplicationCueTransition.keepsCueStable(
             from: .recording(triggerMode: .holdToTalk, showsHint: false),
             to: .transcribing
         ))

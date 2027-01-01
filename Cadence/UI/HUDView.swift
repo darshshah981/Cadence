@@ -243,10 +243,12 @@ struct HUDView: View {
         case .idle:
             if presentation.isExpanded { IdleExpandedTray(model: model) }
         case let state where state.representsCapture && (model.captureEnded || !model.state.visualState.representsCapture):
-            Image(systemName: "stop.fill")
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(FlowTheme.textSecondary)
-                .frame(width: renderedWidth, height: HUDMetrics.panelHeight)
+            statusPill(
+                icon: .retiredMeter, text: "",
+                targetWidth: model.targetWidth(for: presentation),
+                renderedWidth: renderedWidth,
+                hidesApplicationMark: hidesApplicationMark
+            )
         case .recording(let triggerMode, let showsHint):
             recordingPill(
                 triggerMode: triggerMode,
@@ -736,39 +738,48 @@ struct HUDView: View {
         outgoing: StatusDescriptor?,
         incoming: StatusDescriptor
     ) -> some View {
-        ZStack {
-            if let outgoing {
+        let animate = outgoing != nil && outgoing != incoming && !reduceMotion
+        let elapsed = model.morphElapsed
+        let offsets = HUDStatusContentTransition.offsets(
+            elapsed: elapsed, retiringMeter: outgoing?.icon == .retiredMeter
+        )
+        return ZStack {
+            if animate, let outgoing {
                 statusActivity(icon: outgoing.icon, text: outgoing.text)
-                    .opacity(HUDStatusContentTransition.outgoingOpacity(
-                        elapsed: model.morphElapsed
-                    ))
-                    .blendMode(.plusLighter)
+                    .offset(y: offsets.outgoing)
+                    .opacity(HUDStatusContentTransition.outgoingOpacity(elapsed: elapsed))
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
             }
             statusActivity(
                 icon: incoming.icon,
                 text: incoming.text,
-                checkmarkScale: outgoing == nil || reduceMotion ? 1 :
-                    HUDStatusContentTransition.checkmarkScale(elapsed: model.morphElapsed)
+                checkmarkScale: animate ? HUDStatusContentTransition.checkmarkScale(elapsed: elapsed) : 1
             )
-                .opacity(outgoing == nil ? 1 : HUDStatusContentTransition.incomingOpacity(
-                    elapsed: model.morphElapsed
-                ))
-                .blendMode(.plusLighter)
+            .offset(y: animate ? offsets.incoming : 0)
+            .opacity(animate ? HUDStatusContentTransition.incomingOpacity(elapsed: elapsed) : 1)
         }
-        // Add the complementary layers within an isolated transparent group.
-        // Ordinary source-over blending darkens overlapping glyphs mid-fade.
-        .compositingGroup()
-        .frame(
-            width: HUDMetrics.waveformWidth,
-            height: HUDMetrics.waveformHeight,
-            alignment: .center
-        )
+        .frame(width: HUDMetrics.waveformWidth, height: HUDMetrics.pillHeight)
+        // Taper the first and last few pixels instead of cutting through a
+        // letter at the edge of the activity slot.
+        .mask {
+            if animate {
+                LinearGradient(stops: [
+                    .init(color: .clear, location: 0), .init(color: .black, location: 0.17),
+                    .init(color: .black, location: 0.83), .init(color: .clear, location: 1)
+                ], startPoint: .top, endPoint: .bottom)
+            } else {
+                Color.black
+            }
+        }
     }
 
     private func statusDescriptor(for state: HUDVisualState) -> StatusDescriptor? {
         switch state {
-        case .idle, .recording, .scribeRecording:
+        case .idle:
             return nil
+        case .recording, .scribeRecording:
+            return StatusDescriptor(icon: .retiredMeter, text: "")
         case .preparingModel:
             return StatusDescriptor(icon: .spinner, text: HUDContentSizing.preparingStatusText)
         case .transcribing:
@@ -808,6 +819,10 @@ struct HUDView: View {
             } else {
                 HStack(spacing: HUDContentSizing.contentGap) {
                     switch icon {
+                    case .retiredMeter:
+                        HUDWaveformView(model: model, revealed: false)
+                            .frame(width: HUDMetrics.waveformWidth, height: HUDMetrics.waveformHeight)
+                            .accessibilityHidden(true)
                     case .spinner:
                         HUDSpinnerView()
                     case .error:
@@ -831,12 +846,14 @@ struct HUDView: View {
                             .foregroundStyle(FlowTheme.textSecondary)
                     }
 
-                    Text(label)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(icon == .error && !isNoSpeech ? FlowTheme.error : FlowTheme.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.9)
-                        .help(text)
+                    if icon != .retiredMeter {
+                        Text(label)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(icon == .error && !isNoSpeech ? FlowTheme.error : FlowTheme.textSecondary)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.9)
+                            .help(text)
+                    }
                 }
             }
         }
@@ -875,6 +892,7 @@ struct HUDView: View {
     }
 
     private enum StatusIcon {
+        case retiredMeter
         case review
         case spinner
         case error
@@ -882,7 +900,7 @@ struct HUDView: View {
         case cancelled
     }
 
-    private struct StatusDescriptor {
+    private struct StatusDescriptor: Equatable {
         let icon: StatusIcon
         let text: String
     }
@@ -1145,7 +1163,7 @@ struct HUDSpinnerView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1 / 60, paused: reduceMotion)) { context in
+        TimelineView(.animation(paused: reduceMotion)) { context in
             Image(systemName: "arrow.triangle.2.circlepath")
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundStyle(FlowTheme.accent)

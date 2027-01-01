@@ -152,6 +152,7 @@ final class HUDDisplayLinkClock: NSObject {
     private weak var view: NSView?
     private var displayLink: CADisplayLink?
     private var previousTimestamp: TimeInterval?
+    private var frameRequested = false
     private lazy var callbackTarget = HUDDisplayLinkCallbackTarget(owner: self)
 #if DEBUG
     private let diagnostics = ProcessInfo.processInfo.environment["CADENCE_HUD_FRAME_DIAGNOSTICS"] == "1"
@@ -172,6 +173,7 @@ final class HUDDisplayLinkClock: NSObject {
     }
 
     func requestFrames() {
+        frameRequested = true
         guard let displayLink else { return }
         let maximumFPS = view?.window?.screen?.maximumFramesPerSecond ?? 60
         displayLink.preferredFrameRateRange = HUDDisplayRefreshPolicy.preferredRange(
@@ -197,6 +199,14 @@ final class HUDDisplayLinkClock: NSObject {
         displayLink?.invalidate()
     }
 
+    func advanceFrame(deltaTime: TimeInterval) -> Bool {
+        // Completing one morph can synchronously request its successor while
+        // the display link is still running. Don't pause over that request.
+        frameRequested = false
+        let continues = onFrame?(deltaTime) == true
+        return continues || frameRequested
+    }
+
     fileprivate func displayLinkDidFire(_ link: CADisplayLink) {
         let deltaTime: TimeInterval
         if let previousTimestamp {
@@ -208,7 +218,7 @@ final class HUDDisplayLinkClock: NSObject {
 #if DEBUG
         diagnostics?.record(deltaTime: deltaTime)
 #endif
-        if onFrame?(deltaTime) != true {
+        if !advanceFrame(deltaTime: deltaTime) {
 #if DEBUG
             if let summary = diagnostics?.summary() {
                 hudLogger.debug(
@@ -1417,7 +1427,6 @@ final class HUDWindowController {
 
     private func advanceAnimations(deltaTime: TimeInterval) -> Bool {
         let waveformNeedsFrames = viewModel.advanceWaveform(deltaTime: deltaTime)
-        var morphNeedsFrames = false
         if var transition = morphTransition {
             transition.elapsed += deltaTime
             let duration = transition.duration
@@ -1447,10 +1456,9 @@ final class HUDWindowController {
                 presentPendingActiveReplacementIfNeeded()
             } else {
                 morphTransition = transition
-                morphNeedsFrames = true
             }
         }
-        return waveformNeedsFrames || morphNeedsFrames
+        return waveformNeedsFrames || morphTransition != nil
     }
 
     private func finishMorphImmediately() {
@@ -1468,7 +1476,9 @@ final class HUDWindowController {
     private func presentPendingActiveReplacementIfNeeded() {
         guard let pendingActiveReplacementState else { return }
         self.pendingActiveReplacementState = nil
-        update(with: pendingActiveReplacementState)
+        // This state already passed the recording overlay and the progress
+        // deadline. Re-submitting it could cancel a newer pending status.
+        applyUpdate(with: pendingActiveReplacementState)
     }
 
     private func revealPendingLockIndicatorIfNeeded() {
@@ -1626,6 +1636,13 @@ final class HUDViewModel: ObservableObject {
         guard isRecordingState, !next.isVisible || !next.visualState.representsCapture else { return }
         captureEnded = true
         liveSource = nil
+        activationSweepElapsed = nil
+        targetBars = Array(repeating: 0, count: displayBars.count)
+        if isReducedMotionEnabled {
+            displayBars = targetBars
+        } else if needsWaveformFrame {
+            onAnimationRequested?()
+        }
     }
     // A display tick changes only the bars. Deliver after mutation so the
     // renderer sees the samples and the owning recording in the same turn.
@@ -1956,8 +1973,10 @@ final class HUDViewModel: ObservableObject {
         if state.visualState != .idle, wasIdle, isExpanded {
             isExpanded = false
         }
-        targetBars = normalizedBars(from: state.waveformLevels)
-        if liveSource !== state.waveformDrawing { liveSource = nil }
+        // Processing updates can carry the last audio snapshot. Replaying it
+        // would make the stopped meter jump back to speech during the handoff.
+        targetBars = normalizedBars(from: isRecordingState ? state.waveformLevels : [])
+        if !isRecordingState || liveSource !== state.waveformDrawing { liveSource = nil }
 
         guard state.isVisible else {
             displayBars = Array(repeating: 0.0, count: 16)
