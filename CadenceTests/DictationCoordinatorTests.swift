@@ -643,7 +643,7 @@ struct DictationCoordinatorTests {
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Not inserted")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.clipboardChanged.localizedDescription) == "Clipboard changed")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.partialDictation.localizedDescription) == "Audio interrupted")
-        #expect(HUDVisualState.unverified.accessibilityLabel.contains("could not verify"))
+        #expect(HUDVisualState.returnSent.accessibilityLabel.contains("Submission unconfirmed"))
     }
 
     @Test
@@ -1454,6 +1454,45 @@ struct DictationCoordinatorTests {
             if ["newSelection", "hadSelection", "returnCommand", "clipboardBackup"].contains(situation) {
                 #expect(reads == 1)
             }
+        }
+    }
+
+    @Test(arguments: ["restored", "changedAgain", "clipboardChanged", "otherField"])
+    func genericEditorMustRestoreTheSameCursorBeforeClipboardBackup(_ scenario: String) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), targetAssessment: .unknown(.unrecognizedRole))
+        let field = fixture.targetCapability
+        let original = NSRange(location: 7, length: 0)
+        field.selection = original
+        await fixture.coordinator.startDictation()
+        field.selection = NSRange(location: 15, length: 0)
+        var reads = 0
+        field.onRangeRead = { [weak field, weak fixture] in
+            reads += 1
+            if reads <= 3 { #expect(fixture?.insertion.events.isEmpty == true) }
+            if reads == 1 { field?.selection = original }
+            if reads == 2 {
+                switch scenario {
+                case "changedAgain": field?.selection = NSRange(location: 20, length: 0)
+                case "clipboardChanged": fixture?.pasteboard.externalCopy("Newer copy")
+                case "otherField": field?.fieldID = UUID()
+                default: break
+                }
+            }
+        }
+        fixture.insertion.afterInsert = { [weak fixture] in
+            guard let text = fixture?.insertion.values.last else { return }
+            field.onRangeRead = nil
+            field.selection = NSRange(location: original.location + text.utf16.count, length: 0)
+        }
+        await fixture.coordinator.finishDictation()
+        if scenario == "restored" {
+            #expect(reads >= 3)
+            #expect(fixture.insertion.events.count == 1)
+            #expect(fixture.pasteboard.value == fixture.insertion.values.first)
+            #expect(fixture.coordinator.timingBuffer.samples.last?.outcome == .cursorConfirmed)
+        } else {
+            #expect(fixture.insertion.events.isEmpty)
+            #expect(fixture.pasteboard.value == (scenario == "clipboardChanged" ? "Newer copy" : nil))
         }
     }
 
@@ -2330,10 +2369,130 @@ struct DictationCoordinatorTests {
         await fixture.coordinator.finishDictation()
 
         #expect(visualStates.contains(.transcribing))
-        #expect(visualStates.contains(.unverified))
+        #expect(visualStates.last == .keysSent)
+        #expect(!visualStates.contains(.returnSent))
         #expect(!visualStates.contains(.success))
         #expect(!visualStates.contains(.inserting))
         #expect(fixture.coordinator.timingBuffer.samples.map(\.outcome) == [.unverified])
+    }
+
+    @Test(arguments: ["listening", "beforeTyping", "missingFieldAtShortcut", "stalled", "vanishedAfterTyping"])
+    func lateCursorEvidenceOnlyConfirmsObservedProgress(_ situation: String) async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Speak 👋 once")
+        let field = fixture.targetCapability
+        let cursor = NSRange(location: 17, length: 0)
+        var states: [HUDVisualState] = []
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onHUDChange = { states.append($0.visualState) }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        if situation == "missingFieldAtShortcut" {
+            field.fieldID = nil
+            fixture.engine.suspendStart = true
+            let starting = Task { await fixture.coordinator.startDictation() }
+            while fixture.engine.startContinuation == nil { await Task.yield() }
+            field.fieldID = UUID()
+            field.selection = cursor
+            fixture.engine.startContinuation?.resume()
+            await starting.value
+        } else {
+            if situation == "listening" {
+                field.onRangeRead = { [weak field] in
+                    field?.onRangeRead = nil
+                    field?.selection = cursor
+                }
+            }
+            await fixture.coordinator.startDictation()
+            field.selection = cursor
+        }
+        fixture.insertion.afterInsert = { [weak fixture] in
+            guard let text = fixture?.insertion.values.last else { return }
+            if situation == "vanishedAfterTyping" { field.selection = nil }
+            else if situation != "stalled" {
+                field.selection = NSRange(location: cursor.location + text.utf16.count, length: 0)
+            }
+        }
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events.count == 1)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(!states.contains(.keysSent))
+        if situation == "stalled" || situation == "vanishedAfterTyping" {
+            #expect(notices == [.checkEditor])
+            #expect(states.last == .error(message: CadenceError.insertionInterrupted.localizedDescription))
+        } else {
+            #expect(states.last == .success)
+            #expect(notices == [.cursorAdvanced])
+            #expect(fixture.coordinator.timingBuffer.samples.map(\.outcome) == [.cursorConfirmed])
+        }
+    }
+
+    @Test(arguments: ["selection", "lost", "moved", "changesOnRead", "otherField", "secure"])
+    func recoveringACursorNeverRedirectsOrOverwrites(_ situation: String) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        let field = fixture.targetCapability
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        if ["lost", "moved"].contains(situation) {
+            field.onRangeRead = { [weak field] in
+                field?.onRangeRead = nil
+                field?.selection = NSRange(location: 12, length: 0)
+            }
+        }
+        await fixture.coordinator.startDictation()
+        switch situation {
+        case "selection": field.selection = NSRange(location: 5, length: 3)
+        case "lost": field.selection = nil
+        case "moved": field.selection = NSRange(location: 16, length: 0)
+        case "changesOnRead":
+            field.selection = NSRange(location: 3, length: 0)
+            field.onRangeRead = { [weak field] in field?.selection = NSRange(location: 9, length: 0) }
+        case "otherField": field.fieldID = UUID()
+        default: field.assessment = .notEditable(.secureTextRole)
+        }
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events.isEmpty)
+        #expect(fixture.pasteboard.changeCount == 0)
+        #expect(!notices.contains(.cursorAdvanced) && !notices.contains(.eventsPosted))
+    }
+
+    @Test(arguments: [true, false])
+    func firstCursorTimeoutDoesNotLoseSpeechOrPermitBlindTyping(recovers: Bool) async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        fixture.targetCapability.cursorTimeouts = 1
+        var notices: [DictationDeliveryNotice] = []
+        var transcripts = 0
+        fixture.coordinator.onTranscript = { _, _, _, _ in transcripts += 1 }
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        await fixture.coordinator.startDictation()
+        #expect(fixture.audio.startCount == 1)
+        if recovers { fixture.simulateCursorProgress() }
+        await fixture.coordinator.finishDictation()
+        #expect(transcripts == 1)
+        #expect(fixture.insertion.events.count == (recovers ? 1 : 0))
+        #expect(notices == (recovers ? [.cursorAdvanced] : [.notInserted]))
+    }
+
+    @Test
+    func composeKeyEventsHaveTheSameNeutralStatusAsDictation() {
+        let fixture = DictationCoordinatorFixture(target: Self.capture())
+        var states: [HUDVisualState] = []
+        fixture.coordinator.onHUDChange = { states.append($0.visualState) }
+        fixture.coordinator.presentComposeDeliveryNotice()
+        #expect(states == [.keysSent])
+    }
+
+    @Test
+    func aLaterCursorCannotAuthorizeSpokenReturn() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Review this press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        await fixture.coordinator.startDictation()
+        fixture.simulateCursorProgress()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.insert("Review this")])
+        #expect(notices == [.returnSkipped])
     }
 
     @Test
@@ -2722,7 +2881,8 @@ struct DictationCoordinatorTests {
         #expect(fixture.pasteboard.value == "Keep this transcript")
         #expect(fixture.insertion.values == ["Keep this transcript"])
         #expect(!fixture.insertion.events.contains(.pressReturn))
-        #expect(states.contains(.unverified))
+        #expect(states.contains(.keysSent))
+        #expect(!states.contains(.returnSent))
         #expect(!states.contains(.success))
         #expect(!states.contains(.copied))
     }
@@ -2763,6 +2923,22 @@ struct DictationCoordinatorTests {
         #expect(updates == 1)
         #expect(saved?.text == snapshot.text)
         #expect(fixture.insertion.events.count == 1)
+    }
+
+    @Test
+    func standaloneCommandReportsOnlyTheReturnKey() async throws {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Press enter")
+        var config = TranscriptionConfiguration()
+        config.pressEnterCommandEnabled = true
+        _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        fixture.targetCapability.selection = NSRange(location: 8, length: 0)
+        var states: [HUDVisualState] = []
+        fixture.coordinator.onHUDChange = { states.append($0.visualState) }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.insertion.events == [.pressReturn])
+        #expect(states.last == .returnSent)
+        #expect(fixture.coordinator.timingBuffer.samples.last?.outcome == .command)
     }
 
     @Test
@@ -3108,6 +3284,7 @@ private final class DictationTargetCapabilityFake: DictationTargetCapabilityServ
     var assessment: DictationTargetCapabilityAssessment
     var fieldID: UUID? = UUID()
     var selection: NSRange?
+    var cursorTimeouts = 0
     var onRangeRead: (() -> Void)?
     var fieldStillCurrent: () -> Bool = { true }
 
@@ -3121,6 +3298,10 @@ private final class DictationTargetCapabilityFake: DictationTargetCapabilityServ
         return .pinned(isCurrent: { [weak self] in
             self?.fieldID == fieldID && self?.fieldStillCurrent() == true
         }, readRange: { [weak self] in
+            if let self, self.cursorTimeouts > 0 {
+                self.cursorTimeouts -= 1
+                throw DictationCursorReadError.timedOut
+            }
             let snapshot = self?.selection
             self?.onRangeRead?()
             return snapshot
@@ -3231,6 +3412,28 @@ struct DictationDestinationTests {
         #expect(trip.notices == [.checkEditor, .cursorAdvanced])
         #expect(trip.fixture.pasteboard.changeCount == 0)
         #expect(trip.coordinator.timingBuffer.samples.count == 1)
+    }
+
+    @Test(arguments: ["same", "moved", "noEarlyObservation", "otherField"])
+    func returningToALateCursorNeedsTheSamePositionAndField(_ scenario: String) async {
+        let trip = Trip()
+        let field = trip.fixture.targetCapability
+        field.selection = nil
+        if scenario != "noEarlyObservation" {
+            field.onRangeRead = { [weak field] in
+                field?.onRangeRead = nil
+                field?.selection = NSRange(location: 4, length: 0)
+            }
+        }
+        trip.response = { [weak trip] question in trip?.answer(.dismiss, question) }
+        await trip.coordinator.startDictation()
+        trip.goElsewhere()
+        trip.focus(trip.original, field: scenario == "otherField" ? UUID() : trip.initialField,
+                   cursor: scenario == "moved" ? 7 : 4)
+        await trip.coordinator.finishDictation()
+        #expect(trip.questions.count == (scenario == "same" ? 0 : 1))
+        #expect(trip.fixture.insertion.events.count == (scenario == "same" ? 1 : 0))
+        #expect(trip.fixture.pasteboard.changeCount == 0)
     }
 
     @Test(arguments: [DictationDestinationPrompt.Action.current, .original, .copy, .dismiss])

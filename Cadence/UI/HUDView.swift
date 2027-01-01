@@ -62,12 +62,25 @@ enum HUDForegroundMaskLayout {
     static func frame(
         position: HUDPosition,
         targetWidth: CGFloat,
-        renderedWidth: CGFloat
+        renderedWidth: CGFloat,
+        protectsMovingMark: Bool = false
     ) -> CGRect {
         let visibleWidth = max(0, min(targetWidth, renderedWidth))
         let remainingTravel = max(0, targetWidth - visibleWidth)
-        let insidePadding = min(HUDContentSizing.horizontalPadding, remainingTravel)
-        let paddedWidth = max(0, visibleWidth - insidePadding)
+        let insidePadding: CGFloat
+        if protectsMovingMark {
+            // Keep the content wipe behind the icon's actual inner edge,
+            // including after a resize interrupts an earlier animation.
+            let markInset = HUDRestingMicrophoneLayout.movingMarkInset(
+                targetWidth: targetWidth, renderedWidth: visibleWidth
+            )
+            insidePadding = min(visibleWidth, markInset + HUDContentSizing.iconSize / 2 + HUDContentSizing.iconNameGap)
+        } else {
+            insidePadding = min(HUDContentSizing.horizontalPadding, remainingTravel)
+        }
+        let leftInset = position == .bottomCenter && protectsMovingMark
+            ? min(HUDContentSizing.horizontalPadding, remainingTravel, visibleWidth - insidePadding) : 0
+        let paddedWidth = max(0, visibleWidth - insidePadding - leftInset)
         let visibleOriginX: CGFloat
         switch position {
         case .topLeft, .bottomLeft:
@@ -81,7 +94,7 @@ enum HUDForegroundMaskLayout {
         let x: CGFloat
         switch position {
         case .topLeft, .bottomLeft, .bottomCenter:
-            x = visibleOriginX
+            x = visibleOriginX + leftInset
         case .topRight, .bottomRight:
             x = visibleOriginX + insidePadding
         }
@@ -96,6 +109,47 @@ enum HUDForegroundMaskLayout {
 }
 
 enum HUDRestingMicrophoneLayout {
+    static func movingMarkInset(targetWidth: CGFloat, renderedWidth: CGFloat) -> CGFloat {
+        let rest = HUDMetrics.idleHitSize.width
+        let travel = max(1, targetWidth - rest)
+        let progress = Double((renderedWidth - rest) / travel)
+        return HUDMotion.interpolateWidth(
+            from: rest / 2, to: HUDContentSizing.horizontalPadding + HUDContentSizing.iconSize / 2, progress: progress
+        )
+    }
+
+    static func movingMarkX(position: HUDPosition, targetWidth: CGFloat, renderedWidth: CGFloat) -> CGFloat {
+        let width = min(targetWidth, max(0, renderedWidth))
+        let inset = movingMarkInset(targetWidth: targetWidth, renderedWidth: width)
+        switch position {
+        case .topLeft, .bottomLeft: return width - inset
+        case .topRight, .bottomRight: return targetWidth - width + inset
+        case .bottomCenter: return (targetWidth + width) / 2 - inset
+        }
+    }
+
+    // Keep the label attached to the sliding icon. Fade each complete item
+    // into its own available space instead of wiping through the letters.
+    struct LabelMotion {
+        let offset: CGFloat
+
+        var nameOpacity: Double {
+            let space = HUDContentSizing.writingCueExtent + HUDContentSizing.contentGap - abs(offset)
+            return max(0, min(1, Double((space - HUDContentSizing.iconNameGap) / HUDContentSizing.writingCueExtent)))
+        }
+
+        var sparkleOpacity: Double {
+            max(0, min(1, 1 - Double(abs(offset) / HUDContentSizing.contentGap)))
+        }
+    }
+
+    static func labelMotion(position: HUDPosition, targetWidth: CGFloat, renderedWidth: CGFloat,
+                            foregroundOffset: CGFloat) -> LabelMotion {
+        let current = movingMarkX(position: position, targetWidth: targetWidth, renderedWidth: renderedWidth)
+        let end = movingMarkX(position: position, targetWidth: targetWidth, renderedWidth: targetWidth)
+        return LabelMotion(offset: current - end - foregroundOffset)
+    }
+
     static func centerX(position: HUDPosition, containerWidth: CGFloat) -> CGFloat {
         switch position {
         case .topLeft, .bottomLeft:
@@ -283,94 +337,16 @@ struct HUDView: View {
                 hidesApplicationMark: hidesApplicationMark,
                 renderedWidth: renderedWidth
             )
-        case .preparingModel:
-            statusPill(
-                icon: .spinner,
-                text: HUDContentSizing.preparingStatusText,
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .transcribing:
-            statusPill(
-                icon: .spinner,
-                text: "Transcribing",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .scribeTranscribing:
-            statusPill(
-                icon: .spinner,
-                text: "Transcribing",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .scribed:
-            statusPill(
-                icon: .success,
-                text: "Composed",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .inserting:
-            statusPill(
-                icon: .spinner,
-                text: "Inserting…",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .copying:
-            statusPill(
-                icon: .spinner,
-                text: "Copying…",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .copied:
-            statusPill(
-                icon: .success,
-                text: "Copied",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .unverified:
-            statusPill(
-                icon: .review,
-                text: "Check text",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .success:
-            statusPill(
-                icon: .success,
-                text: presentation.completionText,
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .cancelled:
-            statusPill(
-                icon: .cancelled,
-                text: "Cancelled",
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
-        case .error(let message):
-            statusPill(
-                icon: .error,
-                text: message,
-                targetWidth: model.targetWidth(for: presentation),
-                renderedWidth: renderedWidth,
-                hidesApplicationMark: hidesApplicationMark
-            )
+        default:
+            if let status = statusDescriptor(for: presentation) {
+                statusPill(
+                    icon: status.icon,
+                    text: status.text,
+                    targetWidth: model.targetWidth(for: presentation),
+                    renderedWidth: renderedWidth,
+                    hidesApplicationMark: hidesApplicationMark
+                )
+            }
         }
     }
 
@@ -454,19 +430,6 @@ struct HUDView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(HUDAdaptiveShape(position: model.position))
-        .overlay(alignment: usesTrailingAttachment ? .bottomLeading : .bottomTrailing) {
-            if let cue = model.state.writingCue {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 10, weight: .semibold))
-                    .foregroundStyle(FlowTheme.elevated)
-                    .frame(width: 14, height: 14)
-                    .background(FlowTheme.brand, in: Circle())
-                    .offset(x: usesTrailingAttachment ? -6 : 6, y: 5)
-                    .help(cue.explanation)
-                    .accessibilityHidden(true)
-                    .allowsHitTesting(false)
-            }
-        }
     }
 
     private var attachment: HUDContentAttachment {
@@ -592,14 +555,15 @@ struct HUDView: View {
         let frame = HUDForegroundMaskLayout.frame(
             position: model.position,
             targetWidth: targetWidth,
-            renderedWidth: renderedWidth
+            renderedWidth: renderedWidth,
+            protectsMovingMark: model.shouldMorphApplicationMark || model.isCollapsingToRestingMic
         )
         return ZStack(alignment: .topLeading) {
             Rectangle()
                 .frame(width: frame.width, height: frame.height)
                 .offset(x: frame.minX, y: frame.minY)
         }
-        .frame(width: targetWidth, height: HUDMetrics.panelHeight)
+        .frame(width: targetWidth, height: HUDMetrics.panelHeight, alignment: .topLeading)
     }
 
     private func morphingApplicationMark(
@@ -607,22 +571,9 @@ struct HUDView: View {
         renderedWidth: CGFloat
     ) -> some View {
         let progress = model.morphProgress
-        let edgeIconCenter = HUDContentSizing.horizontalPadding
-            + HUDContentSizing.iconSize / 2
-        let startX: CGFloat
-        let endX: CGFloat
-        switch model.position {
-        case .topRight, .bottomRight:
-            startX = targetWidth - HUDMetrics.idleHitSize.width / 2
-            endX = edgeIconCenter
-        case .topLeft, .bottomLeft:
-            startX = HUDMetrics.idleHitSize.width / 2
-            endX = targetWidth - edgeIconCenter
-        case .bottomCenter:
-            startX = targetWidth / 2
-            endX = edgeIconCenter
-        }
-        let iconX = HUDMotion.interpolateWidth(from: startX, to: endX, progress: progress)
+        let iconX = HUDRestingMicrophoneLayout.movingMarkX(
+            position: model.position, targetWidth: targetWidth, renderedWidth: renderedWidth
+        )
 
         return ZStack(alignment: .topLeading) {
             applicationMark(size: NSSize(width: 16, height: 16))
@@ -641,27 +592,13 @@ struct HUDView: View {
         sourceWidth: CGFloat,
         renderedWidth: CGFloat
     ) -> some View {
-        let progress = model.morphProgress
         let micProgress = HUDMotion.smoothProgress(
             elapsed: model.morphElapsed,
             duration: min(0.22, model.motionTuning.pillResponse * 0.72)
         )
-        let edgeIconCenter = HUDContentSizing.horizontalPadding
-            + HUDContentSizing.iconSize / 2
-        let startX: CGFloat
-        let endX = HUDRestingMicrophoneLayout.centerX(
-            position: model.position,
-            containerWidth: sourceWidth
+        let iconX = HUDRestingMicrophoneLayout.movingMarkX(
+            position: model.position, targetWidth: sourceWidth, renderedWidth: renderedWidth
         )
-        switch model.position {
-        case .topRight, .bottomRight:
-            startX = edgeIconCenter
-        case .topLeft, .bottomLeft:
-            startX = sourceWidth - edgeIconCenter
-        case .bottomCenter:
-            startX = sourceWidth - edgeIconCenter
-        }
-        let iconX = HUDMotion.interpolateWidth(from: startX, to: endX, progress: progress)
 
         return ZStack(alignment: .topLeading) {
             ZStack {
@@ -808,8 +745,10 @@ struct HUDView: View {
             return StatusDescriptor(icon: .spinner, text: "Copying…")
         case .copied:
             return StatusDescriptor(icon: .success, text: "Copied")
-        case .unverified:
-            return StatusDescriptor(icon: .review, text: "Check text")
+        case .keysSent:
+            return StatusDescriptor(icon: .keyboard, text: "Keys sent")
+        case .returnSent:
+            return StatusDescriptor(icon: .returnKey, text: "Return sent")
         case .success:
             return StatusDescriptor(icon: .success, text: presentation.completionText)
         case .cancelled:
@@ -846,8 +785,12 @@ struct HUDView: View {
                                 .foregroundStyle(feedback.needsReview ? FlowTheme.error : FlowTheme.textSecondary)
                                 .accessibilityHidden(true)
                         }
-                    case .review:
-                        Image(systemName: "eye")
+                    case .keyboard:
+                        Image(systemName: "keyboard")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundStyle(FlowTheme.textSecondary)
+                    case .returnKey:
+                        Image(systemName: "return")
                             .font(.system(size: 12, weight: .medium))
                             .foregroundStyle(FlowTheme.textSecondary)
                     case .success:
@@ -909,7 +852,8 @@ struct HUDView: View {
 
     private enum StatusIcon {
         case retiredMeter
-        case review
+        case keyboard
+        case returnKey
         case spinner
         case error
         case success
@@ -922,18 +866,45 @@ struct HUDView: View {
     }
 
     private func applicationCue(hidesIcon: Bool = false) -> some View {
-        HStack(spacing: HUDContentSizing.iconNameGap) {
+        let motion = hidesIcon ? movingLabel : HUDRestingMicrophoneLayout.LabelMotion(offset: 0)
+        return HStack(spacing: HUDContentSizing.iconNameGap) {
             if usesTrailingAttachment {
                 applicationMark(size: NSSize(width: 16, height: 16))
                     .opacity(hidesIcon ? 0 : 1)
-                applicationName
+                applicationName.opacity(motion.nameOpacity)
+                writingCue.opacity(motion.sparkleOpacity)
             } else {
-                applicationName
+                writingCue.opacity(motion.sparkleOpacity)
+                applicationName.opacity(motion.nameOpacity)
                 applicationMark(size: NSSize(width: 16, height: 16))
                     .opacity(hidesIcon ? 0 : 1)
             }
         }
+        .offset(x: motion.offset)
         .accessibilityHidden(true)
+    }
+
+    private var movingLabel: HUDRestingMicrophoneLayout.LabelMotion {
+        let source = model.isCollapsingToRestingMic ? model.previousPresentation : nil
+        return HUDRestingMicrophoneLayout.labelMotion(
+            position: model.position, targetWidth: model.targetWidth(for: source ?? model.presentation),
+            renderedWidth: morphWidth, foregroundOffset: foregroundTravelOffset(revealsContent: model.shouldMorphApplicationMark)
+        )
+    }
+
+    private var writingCue: some View {
+        let size = HUDContentSizing.writingCueSize
+        return Color.clear.frame(width: size, height: size)
+            .overlay {
+                if let cue = model.presentation.writingCue {
+                    Image(systemName: "sparkles")
+                        .resizable()
+                        .scaledToFit()
+                        .foregroundStyle(FlowTheme.brand)
+                        .help(cue.explanation)
+                }
+            }
+            .allowsHitTesting(false)
     }
 
     private var applicationName: some View {

@@ -181,6 +181,7 @@ final class DictationCoordinator {
     private var activeTargetCapture: ApplicationTargetCapture?
     private var pinnedFieldIsCurrent: (@MainActor () -> Bool)?
     private var selectionPin: DictationSelectionPin?
+    private var caretRecovery: DictationCaretRecovery?
     private var returnPhraseAtStart: String?
     private var clipboardGenerationAtStart: Int?
     private var isClipboardOnlySession = false
@@ -512,7 +513,14 @@ final class DictationCoordinator {
                 case .verificationFailed: throw CadenceError.fieldVerificationFailed
                 case let .pinned(check, readRange):
                     pinnedFieldIsCurrent = check
-                    selectionPin = DictationSelectionPin(readRange: readRange)
+                    do {
+                        selectionPin = try DictationSelectionPin.capture(readRange)
+                        if selectionPin == nil { caretRecovery = DictationCaretRecovery(readRange: readRange) }
+                    } catch DictationCursorReadError.timedOut {
+                        // Preserve the recording, but require a real position
+                        // before any typing if the editor failed to answer.
+                        caretRecovery = DictationCaretRecovery(readRange: readRange, requiresRange: true)
+                    }
                 case .unavailable: break
                 }
                 activeTargetCapture = targetCapture
@@ -547,6 +555,11 @@ final class DictationCoordinator {
                     switch targetCapability.inspectField(for: capture) {
                     case .secure: throw CadenceError.secureDictationTarget
                     case .verificationFailed: throw CadenceError.fieldVerificationFailed
+                    case let .pinned(check, readRange) where pinnedFieldIsCurrent == nil:
+                        // The app had no focused field at shortcut-down but a
+                        // field is available before recording. Lock it now.
+                        pinnedFieldIsCurrent = check
+                        caretRecovery = DictationCaretRecovery(readRange: readRange)
                     case .pinned, .unavailable: break
                     }
                     guard pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
@@ -641,6 +654,11 @@ final class DictationCoordinator {
                 showsSubtitle: false
             )
             activationFeedbackGate.handle(.listeningStarted)
+            // Never hold up the microphone to retry a missing range. Use the
+            // original reader, still bound to the same element and window.
+            if caretRecovery != nil, pinnedFieldIsCurrent?() == true {
+                caretRecovery?.observeWhenListening()
+            }
             let repeatedWithinTenSeconds = lastSuccessfulCompletionAt.map {
                 Date().timeIntervalSince($0) <= 10
             } ?? false
@@ -703,7 +721,9 @@ final class DictationCoordinator {
         if finishedElsewhere || !targetAuthority.isFrontmostAtStop(original.process) { return true }
         // No extra Accessibility round trip for uninterrupted dictation.
         guard leftStartingApp else { return false }
-        return pinnedFieldIsCurrent?() != true || selectionPin?.isUnchanged == false
+        guard pinnedFieldIsCurrent?() == true else { return true }
+        if let selectionPin { return !selectionPin.isUnchanged }
+        return caretRecovery?.matchesAfterAppSwitch != true
     }
 
     /// A pending choice owns no microphone. Superseding it preserves this
@@ -771,6 +791,7 @@ final class DictationCoordinator {
             }
             pinnedFieldIsCurrent = target.fieldIsCurrent
             selectionPin = target.selection
+            caretRecovery = nil
             publishHUD(visualState: .inserting, subtitle: "", level: 0, waveformLevels: [], showsSubtitle: false)
             return true
         }
@@ -1020,7 +1041,18 @@ final class DictationCoordinator {
 
             timing.deliveryStart = clock.nowNanoseconds()
             let insertionStartedAt = Date()
+            var typingPin = selectionPin
             do {
+                // A missing initial cursor never grants new authority. The
+                // observer can only add checks to an otherwise permitted post.
+                if typingPin == nil, let caretRecovery, !copiesToClipboard,
+                   !askedForDestination, !commandOnly {
+                    guard pinnedFieldIsCurrent?() == true else { throw ApplicationTargetAuthorityError.targetChanged }
+                    if leftStartingApp || finishedElsewhere {
+                        guard caretRecovery.matchesAfterAppSwitch else { throw CadenceError.fieldVerificationFailed }
+                    }
+                    typingPin = try caretRecovery.pinForTyping()
+                }
                 @discardableResult
                 func verifyStartingField(allowCaretRecheck: Bool = false) throws -> Bool {
                     guard activeSessionID == sessionID else { throw CancellationError() }
@@ -1037,7 +1069,7 @@ final class DictationCoordinator {
                     } else if !isClipboardOnlySession {
                         throw ApplicationTargetAuthorityError.noExternalTarget
                     }
-                    let position = try selectionPin?.startingPosition() ?? .unchanged
+                    let position = try typingPin?.startingPosition() ?? .unchanged
                     if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
                     try Task.checkCancellation()
                     switch position {
@@ -1051,9 +1083,13 @@ final class DictationCoordinator {
                 // during layout. Only the original caret can authorize typing.
                 // Require two full, stable checks before the first side effect.
                 // Never settle a replacement, a command or a chosen destination.
+                // Custom web text controls can report a generic group role
+                // while still exposing a precise cursor. Wait out one layout
+                // change before touching either the clipboard or the editor.
                 let mayRecheck = !askedForDestination && !leftStartingApp && !finishedElsewhere
                     && !commandInterpretation.shouldPressReturn && !copiesToClipboard
-                    && targetAssessment?.needsClipboardBackup == false && selectionPin?.original.length == 0
+                    && (targetAssessment?.needsClipboardBackup == false || targetAssessment == .unknown(.unrecognizedRole))
+                    && selectionPin?.original.length == 0
                 if try !verifyStartingField(allowCaretRecheck: mayRecheck) {
                     for _ in 0..<2 {
                         try await Task.sleep(for: .milliseconds(16))
@@ -1099,9 +1135,9 @@ final class DictationCoordinator {
                             guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
-                            if let selectionPin {
+                            if let typingPin {
                                 guard let pinnedFieldIsCurrent,
-                                      await selectionPin.awaitProgress(
+                                      await typingPin.awaitProgress(
                                         postedUTF16Count: posted, acknowledged: acknowledged,
                                         fieldIsCurrent: pinnedFieldIsCurrent
                                       ) else { throw CadenceError.insertionInterrupted }
@@ -1112,7 +1148,7 @@ final class DictationCoordinator {
                             // Waiting for cursor progress can suspend. Sample capability
                             // afterwards, immediately before releasing the next batch.
                             guard targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
-                                  selectionPin?.matchesProgress(postedUTF16Count: posted) != false,
+                                  typingPin?.matchesProgress(postedUTF16Count: posted) != false,
                                   pinnedFieldIsCurrent?() != false, targetAuthority.matchesCurrent(capture.process) else {
                                 throw ApplicationTargetAuthorityError.targetChanged
                             }
@@ -1122,7 +1158,7 @@ final class DictationCoordinator {
                         // A short post never reaches a between-batch check.
                         // Without a range we can still detect lost ownership,
                         // but cannot promote the result to confirmed delivery.
-                        if selectionPin == nil {
+                        if typingPin == nil {
                             try await targetAuthority.verify(capture)
                             guard activeSessionID == sessionID, activeTargetCapture?.id == capture.id,
                                   targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
@@ -1133,9 +1169,9 @@ final class DictationCoordinator {
                     }
                     let wantsReturn = !askedForDestination && commandInterpretation.shouldPressReturn
                         && targetAssessment?.supportsCommandReturn == true
-                    if let selectionPin, !insertionText.isEmpty {
+                    if let typingPin, !insertionText.isEmpty {
                         guard let pinnedFieldIsCurrent,
-                              await selectionPin.awaitProgress(
+                              await typingPin.awaitProgress(
                                 postedUTF16Count: insertionText.utf16.count, acknowledged: acknowledged,
                                 fieldIsCurrent: pinnedFieldIsCurrent
                               )
@@ -1143,13 +1179,13 @@ final class DictationCoordinator {
                             throw wantsReturn ? CadenceError.returnSkipped : CadenceError.insertionInterrupted
                         }
                     }
-                    if selectionPin != nil, !insertionText.isEmpty {
+                    if typingPin != nil, !insertionText.isEmpty {
                         timing.cursorObserved = clock.nowNanoseconds()
                     }
-                    if !wantsReturn, selectionPin != nil, !insertionText.isEmpty {
+                    if !wantsReturn, typingPin != nil, !insertionText.isEmpty {
                         guard let capture = activeTargetCapture, let targetAssessment,
                               targetCapability.assessFocusedElement(for: capture).permitsContinuation(from: targetAssessment),
-                              selectionPin?.matchesInsertion(of: insertionText) == true,
+                              typingPin?.matchesInsertion(of: insertionText) == true,
                               pinnedFieldIsCurrent?() == true, targetAuthority.matchesCurrent(capture.process) else {
                             throw CadenceError.insertionInterrupted
                         }
@@ -1182,7 +1218,7 @@ final class DictationCoordinator {
                 timing.delivered = clock.nowNanoseconds()
                 if copiesToClipboard { timing.outcome = .clipboard }
                 else if insertionText.isEmpty { timing.outcome = .command }
-                else { timing.outcome = selectionPin == nil ? .unverified : .cursorConfirmed }
+                else { timing.outcome = typingPin == nil ? .unverified : .cursorConfirmed }
                 feedbackService.playCompletionSound()
             } catch {
                 guard activeSessionID == sessionID else { return }
@@ -1214,10 +1250,10 @@ final class DictationCoordinator {
                 onDeliveryNotice?(sessionID, .clipboardOnly, nil)
             } else if insertionText.isEmpty {
                 // A Return event alone says nothing about a cursor or a submission.
-                delivery = .unverified
+                delivery = .returnSent
             } else {
-                delivery = selectionPin == nil ? .unverified : .success
-                onDeliveryNotice?(sessionID, selectionPin == nil ? .eventsPosted : .cursorAdvanced, nil)
+                delivery = typingPin == nil ? .keysSent : .success
+                onDeliveryNotice?(sessionID, typingPin == nil ? .eventsPosted : .cursorAdvanced, nil)
             }
             incrementSuccessfulRecordingCount()
             checkAndShowDragTooltip()
@@ -1238,7 +1274,7 @@ final class DictationCoordinator {
                         "speechSeconds": .double(speechDuration),
                         "finalTranscriptLatencyMs": .int(Self.analyticsMilliseconds(finalTranscriptLatency)),
                         "insertionLatencyMs": .int(Self.analyticsMilliseconds(insertionElapsed)),
-                        "deliveryEvidence": .string(copiesToClipboard ? "clipboard" : (selectionPin == nil ? "events" : "caret")),
+                        "deliveryEvidence": .string(copiesToClipboard ? "clipboard" : (typingPin == nil ? "events" : "caret")),
                         "totalSessionLatencyMs": .int(Self.analyticsMilliseconds(sessionElapsed)),
                         "charactersBucket": .string(Self.countBucket(finalText.count)),
                         "characterCount": .int(finalText.count),
@@ -1394,7 +1430,9 @@ final class DictationCoordinator {
 
     func presentComposeDeliveryNotice() {
         guard claimPresentationForCompose() else { return }
-        publishTerminalHUD(.unverified)
+        // The Compose caller reaches here only after all key events have
+        // been posted. Failed and partial drafts stay in the recovery panel.
+        publishTerminalHUD(.keysSent)
     }
 
     private func invalidateTerminalHUD() {
@@ -1716,6 +1754,7 @@ final class DictationCoordinator {
         leftStartingApp = false
         pinnedFieldIsCurrent = nil
         selectionPin = nil
+        caretRecovery = nil
         returnPhraseAtStart = nil
         clipboardGenerationAtStart = nil
         guard let capture = activeTargetCapture else { return }

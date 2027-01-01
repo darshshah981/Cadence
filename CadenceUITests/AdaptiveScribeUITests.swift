@@ -643,7 +643,7 @@ final class AdaptiveScribeUITests: XCTestCase {
 
         let cases = [
             ("cursorAdvanced", "Typing finished · Text not verified", false),
-            ("eventsPosted", "Typing attempted · Check the original field", true),
+            ("eventsPosted", "Keys sent · Cursor position unavailable", true),
             ("checkEditor", "Insertion uncertain · Check before pasting", true),
             ("notInserted", "Not inserted · Review before copying", false),
             ("clipboardOnly", "Copied to clipboard only", false)

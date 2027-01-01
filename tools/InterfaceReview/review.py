@@ -67,7 +67,7 @@ def check_accessibility(data, *, workspace=False):
     overlays = {prefix + state + "-356" for prefix in ("notch", "notch-floating") for state in
                 ("", "-versions", "-size", "-edit", "-copy-only", "-partial", "-save", "-replace",
                  "-forget", "-forget-all", "-paused", "-retry")}
-    views = overlays | {"bar-209", "meeting-empty-759", "meeting-sidebar-empty-220", "meeting-sidebar-260",
+    views = overlays | {"bar-280", "meeting-empty-759", "meeting-sidebar-empty-220", "meeting-sidebar-260",
                         "meeting-sidebar-recovery-220", "meeting-sidebar-message-220", "history-980", "history-detail-980"}
     if workspace:
         views = {"home-ready-980", "home-ready-1228", "home-model-980", "home-permissions-980",

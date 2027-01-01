@@ -193,9 +193,13 @@ final class DictationDestinationChooser {
                     message = "Click an editable text field or copy your text."
                     continue
                 }
-                let selected = DictationInsertionTarget(
-                    capture: target, fieldIsCurrent: check, selection: DictationSelectionPin(readRange: read)
-                )
+                let selection: DictationSelectionPin?
+                do { selection = try DictationSelectionPin.capture(read) }
+                catch {
+                    message = "Place a single cursor in the field and try again."
+                    continue
+                }
+                let selected = DictationInsertionTarget(capture: target, fieldIsCurrent: check, selection: selection)
                 guard (selected.selection?.original.length ?? 0) == 0 else {
                     message = "Place the cursor without selecting text to avoid replacing it."
                     continue

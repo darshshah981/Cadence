@@ -92,9 +92,15 @@ The switches beside apps control Compose only. An enabled saved rule takes prior
 
 **Apple TextEdit only** groups options specific to Apple’s TextEdit app. A **project style** is a tone and length you choose from the menu bar for one recording. Opening a folder or workspace never selects it. Archived writing profiles are kept for reference.
 
-The sparkle on the recording pill means Cadence may clean up the transcript or draft a message. **Polished** means the output differs from the recognized words. Delivery notices such as **Copied** or **Check text** take priority. For a local transcript you can review first, choose **Record words only…** from the menu bar.
+The sparkle beside the app name means Cadence may clean up the transcript or draft a message. **Polished** means the output differs from the recognized words. For a local transcript you can review first, choose **Record words only…** from the menu bar.
 
-If the pill says **Not inserted**, Cadence stopped before typing. Open the Cadence menu and choose **Copy dictation that wasn’t inserted**, then paste in the intended field. If it says **Check text**, check the editor first to avoid inserting the same words twice.
+| After dictating | What to do |
+| --- | --- |
+| **Done** or **Polished** | The cursor advanced as expected. Read the result before sending. |
+| **Keys sent** | Cadence sent all the keystrokes, but the editor didn't report a cursor position. If your words are there, you're done. |
+| **Check editor** | Typing may have stopped partway. Compare the result with History and copy only the missing words. |
+| **Not inserted** | Cadence stopped before typing. Choose **Copy dictation that wasn’t inserted** from the Cadence menu and paste in the intended field. |
+| **Copied** | Your words are on the clipboard. Paste them where you want them. |
 
 ## Privacy
 

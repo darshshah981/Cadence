@@ -12,6 +12,62 @@ private final class RecordingTextEventPoster: UnicodeTextEventPosting {
 
 struct TextInsertionCapabilityTests {
     @Test @MainActor
+    func cursorReadPrefersTheSingleRangeAndCanUseOneAlternative() throws {
+        typealias Service = SystemDictationTargetCapabilityService
+        var raw = CFRange(location: 11, length: 0)
+        let caret = try #require(AXValueCreate(.cfRange, &raw))
+        let expected = NSRange(location: 11, length: 0)
+        var calls = [String]()
+        let direct = try Service.selectionRange { key in
+            calls.append(key as String)
+            return (.success, caret)
+        }
+        #expect(direct == expected)
+        #expect(calls == ["AXSelectedTextRange"])
+        for missing in [AXError.noValue, .attributeUnsupported, .notImplemented] {
+            calls = []
+            let fallback = try Service.selectionRange { key in
+                calls.append(key as String)
+                return key as String == "AXSelectedTextRange" ? (missing, nil) : (.success, [caret] as NSArray)
+            }
+            #expect(fallback == expected)
+            #expect(calls == ["AXSelectedTextRange", "AXSelectedTextRanges"])
+            let absent = try Service.selectionRange { _ in (missing, nil) }
+            #expect(absent == nil)
+        }
+    }
+
+    @Test @MainActor
+    func ambiguousMalformedAndFailedCursorReadsNeverBecomeUnobservedTyping() throws {
+        typealias Service = SystemDictationTargetCapabilityService
+        var raw = CFRange(location: 7, length: 0)
+        let caret = try #require(AXValueCreate(.cfRange, &raw))
+        var invalid = CFRange(location: NSNotFound, length: 1)
+        let bad = try #require(AXValueCreate(.cfRange, &invalid))
+        for alternative: CFTypeRef in [[caret, caret] as NSArray, [bad] as NSArray, ["invalid"] as NSArray, caret] {
+            #expect(throws: CadenceError.self) {
+                _ = try Service.selectionRange { key in
+                    key as String == "AXSelectedTextRange" ? (.noValue, nil) : (.success, alternative)
+                }
+            }
+        }
+        #expect(throws: DictationCursorReadError.self) {
+            _ = try Service.selectionRange { _ in (.cannotComplete, nil) }
+        }
+        for status in [AXError.invalidUIElement, .success] {
+            var attemptedAlternative = false
+            #expect(throws: CadenceError.self) {
+                _ = try Service.selectionRange { key in
+                    if key as String == "AXSelectedTextRange" { return (status, nil) }
+                    attemptedAlternative = true
+                    return (.success, [caret] as NSArray)
+                }
+            }
+            #expect(!attemptedAlternative)
+        }
+    }
+
+    @Test @MainActor
     func bulkMetadataPreservesPositionsAndRejectsTransportErrors() throws {
         typealias Capability = SystemDictationTargetCapabilityService
         func encoded(_ error: AXError) throws -> AXValue {

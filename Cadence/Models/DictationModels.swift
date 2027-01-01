@@ -816,7 +816,7 @@ enum DictationDeliveryNotice: String, Codable, Sendable {
         switch self {
         case .interrupted: return "Recording interrupted · Review partial transcript"
         case .notInserted: return "Not inserted · Review before copying"
-        case .eventsPosted: return "Typing attempted · Check the original field"
+        case .eventsPosted: return "Keys sent · Cursor position unavailable"
         case .cursorAdvanced: return "Typing finished · Text not verified"
         case .checkEditor: return "Insertion uncertain · Check before pasting"
         case .clipboardOnly: return "Copied to clipboard only"
@@ -1192,7 +1192,8 @@ enum HUDVisualState: Equatable {
     case inserting
     case copying
     case copied
-    case unverified
+    case keysSent
+    case returnSent
     case success
     case cancelled
     case error(message: String)
@@ -1226,10 +1227,12 @@ enum HUDVisualState: Equatable {
             return "Copying dictation"
         case .copied:
             return "Dictation copied"
-        case .unverified:
-            return "Check the original field. Cadence could not verify the result."
+        case .keysSent:
+            return "Keystrokes sent. Cursor position unavailable."
+        case .returnSent:
+            return "Return key sent. Submission unconfirmed."
         case .success:
-            return "Dictation finished. Check the text in the original field."
+            return "Dictation finished"
         case .cancelled:
             return "Dictation cancelled"
         case .error(let message):
@@ -1278,6 +1281,10 @@ enum HUDContentSizing {
     static let horizontalPadding: CGFloat = 12
     static let iconSize: CGFloat = 16
     static let iconNameGap: CGFloat = 4
+    // Reserve a separate slot on the activity side of the name. Finishing
+    // without edits must not move the app icon or resize the listening pill.
+    static let writingCueSize: CGFloat = 12
+    static let writingCueExtent = writingCueSize + iconNameGap
     static let contentGap: CGFloat = 8
     static let applicationNameCharacterLimit = 14
     static let applicationNameMinimumWidth: CGFloat = 28
@@ -1358,7 +1365,8 @@ enum HUDContentSizing {
         }
         // All processing, feedback and completion states retain the recording
         // footprint. Only the hold-to-talk instruction needs additional room.
-        let active = horizontalPadding * 2 + iconSize + iconNameGap + nameWidth + contentGap + HUDMetrics.waveformWidth
+        let destination = iconSize + iconNameGap + nameWidth + writingCueExtent
+        let active = horizontalPadding * 2 + destination + contentGap + HUDMetrics.waveformWidth
         if case .recording(triggerMode: .holdToTalk, showsHint: true) = presentation.visualState {
             return ceil(active + contentGap + holdHintWidth)
         }
@@ -1498,6 +1506,7 @@ enum HUDMotion {
     static let stableTolerance = 0.001
     static let activationSweepDuration: TimeInterval = 0.42
     static let foregroundTravelDistance: CGFloat = 10
+
     private static let waveformCharacter = [
         0.76, 1.00, 0.68, 0.91, 0.61, 0.84, 0.72, 0.96,
         0.65, 0.88, 0.74, 0.98, 0.63, 0.82, 0.70, 0.93
@@ -1672,7 +1681,7 @@ enum HUDApplicationCueTransition {
             return false
         case .preparingModel, .transcribing, .scribeTranscribing, .scribed,
              .inserting, .copying,
-             .copied, .unverified, .success, .cancelled, .error:
+             .copied, .keysSent, .returnSent, .success, .cancelled, .error:
             return true
         }
     }
@@ -1680,7 +1689,6 @@ enum HUDApplicationCueTransition {
 
 enum HUDTerminalTiming {
     static func displayMilliseconds(for visualState: HUDVisualState) -> Int {
-        if visualState == .unverified { return 2_500 }
         guard case .error(let message) = visualState else { return 900 }
         return min(6_000, max(1_500, 650 + message.count * 55))
     }

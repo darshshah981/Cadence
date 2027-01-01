@@ -138,7 +138,7 @@ The [latest ledger entries](../../cadence-product-ledger.md#eighth-review) trace
 
 - **027, 038, 051, 062, 065–066, 072, 077** — Idle refreshes now wait for startup, cancellation and delivery feedback. Compose retires the prior notice when taking over the status bar. Still observe focus, capture identity, actual text and key-to-waveform timing during overlapping actions.
 
-- **038, 051, 062, 067, 072, 108, 124, 134** — Compose now displays “Check text” for event-only delivery. The insertion owner passes eligible History content to storage once, and the original recovery guidance survives the caller’s return. Check announcements, preservation of each draft and exclusion of contextual content with History on and off.
+- **038, 051, 062, 067, 072, 108, 124, 134** — Compose and Dictation display “Keys sent” when all keyboard events were posted without cursor confirmation. The insertion owner passes eligible History content to storage once, and the original recovery guidance survives the caller’s return. Check announcements, preservation of each draft and exclusion of contextual content with History on and off.
 
 - **004, 038, 115, 117, 123–125** — Both meeting searches, marked reports and recaps use the same collapsed block times, speaker checks and line references. Interrupted searches can stop during extraction. Global results retire on a note publication, including byte-only edits. Check cancellation speed, source accuracy, speaker changes, question punctuation, narrow layouts and accessible retry.
 

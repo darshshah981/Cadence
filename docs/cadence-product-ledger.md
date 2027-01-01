@@ -188,6 +188,8 @@ DictationCoordinator reserves presentation through suspended startup and cancell
 
 ## Review 19
 
+**Current feedback.** [Cursor recovery and delivery feedback](cadence-development-evidence.md#cursor-recovery-and-delivery-feedback) supersedes the original wording below. Dictation and Compose briefly show **Keys sent** for a completed event stream without a reported cursor. Uncertain or partial writes retain their recovery paths.
+
 **038, 051, 062, 067, 072, 108, 124, 134.** An event-only Compose insert silently dismissed the status bar. A returning button task could replace detailed recovery instructions with a generic error and owned a second, delayed path to save the draft.
 
 The same insertion that passes the last ownership check now hands one eligible draft and its evidence to the existing retention policy. Selected and memory-derived results remain excluded. Both versions share a revision-bound action. Event-only delivery gets a 2.5-second “Check text” notice with the existing accessibility description, even when History is unavailable. The recovery state owns all context-specific wording. Cursor movement still cannot establish exact editor contents. Verify delivery, announcements and History eligibility later. The new source examples have not run.

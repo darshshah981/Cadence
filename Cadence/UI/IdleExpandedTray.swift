@@ -38,6 +38,7 @@ struct IdleExpandedTray: View {
         let warning: String = switch target.notice {
         case .interrupted: "Recording stopped early. Check for missing words before pasting."
         case .returnSkipped: "Return skipped. Check the original field before pasting."
+        case .eventsPosted: "Keys sent. If the words are already there, no paste is needed."
         default: "Typing may be incomplete. Check the editor before pasting."
         }
         return Menu {

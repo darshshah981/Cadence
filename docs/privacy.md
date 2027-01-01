@@ -137,20 +137,22 @@ After each event of grouped text, or up to 16 individual Unicode scalars in a cu
 | What you see | What Cadence observed | What to do |
 | --- | --- | --- |
 | **Typing finished** | The cursor reached the expected position in the same field. Another string of the same length could give the same signal. | Read the result before sending. |
-| **Typing attempted** | Cadence posted keystrokes but had no cursor evidence. | Check the original field for missing or repeated text before pasting. |
+| **Keys sent** | Cadence sent all the keystrokes but couldn't see the cursor position. | If your words appeared, you're done. Check before pasting to avoid duplicates. |
 | **Insertion uncertain** | The attempt may have stopped partway, or the final status was never saved. | Compare the entry with the editor. Copy only what is missing. |
 | **Not inserted** | Cadence did not type this entry. | Review the destination before copying and pasting. |
 | **Copied to clipboard only** | The clipboard accepted a copy. Cadence did not type into a field. | Choose where to paste. |
 
-The sparkle on the recording bar means cleanup or drafting may change the text. When the cursor advances as expected, **Polished** means formatting or spelling changed the recognized words and **Done** means no such change was observed. A final space alone does not count. **Check text** means Cadence could not confirm the result. **Copied** means the clipboard already holds the text.
+The sparkle beside the app name means cleanup or drafting may change the text. When the cursor advances as expected, **Polished** means formatting or spelling changed the recognized words and **Done** means no such change was observed. A final space alone does not count. **Copied** means the clipboard already holds the text.
 
-**Not inserted** means Cadence stopped before typing. For example, an editor can report a different cursor position even when you have not clicked anywhere. If only an empty cursor moved in the same editable field, Cadence can check twice more, 16 ms apart, before it sends anything. Both checks must find the original cursor, field, window and app. Selected text, missing ranges, app switches, clipboard backups and spoken Return commands cannot use this exception. The checks never read the editor’s text.
+An editor can draw a blinking cursor without sharing its position with macOS. Cadence asks for the selection range, or one range from the editor’s list if the usual answer is missing. If the position is unavailable at the start of dictation, Cadence can check the same field again once the microphone is running and before typing. A later position must be empty and stable. It cannot authorize replacing selected text or pressing Return. A timeout requires a readable position before typing. These checks never read the editor’s words.
+
+**Not inserted** means Cadence stopped before typing. An editor can briefly report a different position while laying out text. For an empty cursor in an unchanged editor, Cadence can check twice more, 16 ms apart. Both checks must find the original cursor, field, window and app before any clipboard backup or typing. A changed selection, lost position, app switch or spoken Return command rules out this retry.
 
 When the last dictation was not inserted, open the Cadence menu and choose **Copy dictation that wasn’t inserted**, then paste where you want it. The command uses the current Copy Last result and respects History and expiry settings. If the result changes while the menu is open, the old command cannot copy a different recording.
 
-**Check field** means Cadence could no longer verify the field or cursor. **Clipboard changed** means Cadence preserved newer clipboard content. **Audio interrupted** means the transcript may be incomplete. Check the editor before pasting to avoid duplicates. Posting a Return key alone does not establish that anything was submitted. Cadence never automatically repeats an uncertain insertion. When analytics are enabled, the delivery category distinguishes clipboard writes, keyboard events and cursor observations without including positions or text.
+**Check editor** means a write may have stopped partway or lost confirmation. **Check field** means Cadence could no longer verify the field or cursor. **Clipboard changed** means Cadence preserved newer clipboard content. **Audio interrupted** means the transcript may be incomplete. **Return sent** means Cadence sent the Return key but cannot tell whether the editor submitted anything. Cadence never automatically repeats an uncertain insertion. When analytics are enabled, the delivery category distinguishes clipboard writes, keyboard events and cursor observations without including positions or text.
 
-In the expanded idle bar, a warning triangle replaces Copy Last when
+In the expanded idle bar, a review menu replaces Copy Last when
 delivery is uncertain or Return was skipped. Check the original field
 before pasting. **Copy full transcript** copies everything. **Copy unsent
 text** appears only when Cadence knows where it stopped typing. Neither

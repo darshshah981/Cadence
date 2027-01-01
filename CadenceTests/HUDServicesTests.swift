@@ -234,7 +234,7 @@ struct HUDVisualGeometryTests {
     func onlyComposeStatesCreateTheAnimatedBorder() {
         let visible: [HUDVisualState] = [.scribeRecording, .scribeTranscribing, .scribed]
         let hidden: [HUDVisualState] = [.idle, .recording(triggerMode: .tapToStartStop, showsHint: false),
-            .preparingModel, .transcribing, .inserting, .copying, .copied, .unverified, .success,
+            .preparingModel, .transcribing, .inserting, .copying, .copied, .keysSent, .returnSent, .success,
             .cancelled, .error(message: "Unavailable")]
         #expect(visible.allSatisfy { $0.showsComposeOutline })
         #expect(hidden.allSatisfy { !$0.showsComposeOutline })
@@ -386,6 +386,7 @@ struct HUDVisualGeometryTests {
             .inserting,
             .copying,
             .copied,
+            .keysSent,
             .success,
             .cancelled,
             .error(message: "Nothing captured")
@@ -397,6 +398,69 @@ struct HUDVisualGeometryTests {
                 for: presentation,
                 applicationName: applicationName
             ).width == expectedWidth)
+        }
+    }
+
+    @Test
+    func writingCueHasItsOwnSlotAndStaysClearOfTheMovingApplicationMark() {
+        let cue = HUDContentSizing.writingCueSize
+        let icon = HUDContentSizing.iconSize
+        let padding = HUDContentSizing.horizontalPadding
+        let gap = HUDContentSizing.iconNameGap
+        for name in ["A", "ChatGPT", "An unusually long application name"] {
+            let nameWidth = HUDContentSizing.applicationNameWidth(name)
+            let recording = HUDPresentation(visualState: .recording(triggerMode: .holdToTalk, showsHint: true),
+                                            isExpanded: false, writingCue: .cleanupEnabled)
+            let width = HUDContentSizing.width(for: recording, nameWidth: nameWidth)
+            let delivered = HUDPresentation(visualState: .keysSent, isExpanded: false, writingCue: .polished)
+            let expected = 2 * padding + icon + 2 * gap + nameWidth + cue
+                + HUDContentSizing.contentGap + HUDMetrics.waveformWidth
+            #expect(HUDContentSizing.width(for: delivered, nameWidth: nameWidth) == expected)
+            #expect(width > expected)
+        }
+        #expect(HUDTerminalTiming.displayMilliseconds(for: .keysSent) == 900)
+        #expect(HUDTerminalTiming.displayMilliseconds(for: .returnSent) == 900)
+        #expect(HUDVisualState.keysSent.accessibilityLabel.contains("Cursor position unavailable"))
+    }
+
+    @Test
+    func movingIconAndContentHaveDisjointBoundsForEveryAttachmentAndWidth() {
+        for position in HUDPosition.allCases {
+            let rest = HUDMetrics.idleHitSize.width
+            let width: CGFloat = 271
+            let glyphInset = HUDContentSizing.iconSize / 2 + HUDContentSizing.iconNameGap
+            for step in 0...120 {
+                let visible = rest + (width - rest) * CGFloat(step) / 120
+                let mark = HUDRestingMicrophoneLayout.movingMarkX(
+                    position: position, targetWidth: width, renderedWidth: visible
+                )
+                let mask = HUDForegroundMaskLayout.frame(
+                    position: position, targetWidth: width, renderedWidth: visible, protectsMovingMark: true
+                )
+                let motion = HUDRestingMicrophoneLayout.labelMotion(
+                    position: position, targetWidth: width, renderedWidth: visible, foregroundOffset: 0
+                )
+                if motion.sparkleOpacity > 0 {
+                    #expect(abs(motion.offset) < HUDContentSizing.contentGap)
+                }
+                if motion.nameOpacity > 0 {
+                    #expect(abs(motion.offset) < HUDContentSizing.contentGap + HUDContentSizing.writingCueExtent)
+                }
+                if position == .topRight || position == .bottomRight {
+                    #expect(mask.minX >= mark + glyphInset - 0.001)
+                } else {
+                    #expect(mask.maxX <= mark - glyphInset + 0.001)
+                }
+                if step == 0 {
+                    #expect(motion.nameOpacity == 0 && motion.sparkleOpacity == 0)
+                    #expect(mark == HUDRestingMicrophoneLayout.centerX(position: position, containerWidth: width))
+                }
+                if step == 120 {
+                    #expect(motion.nameOpacity == 1 && motion.sparkleOpacity == 1)
+                    let inset = HUDContentSizing.horizontalPadding + HUDContentSizing.iconSize / 2
+                    #expect(mark == (position == .topRight || position == .bottomRight ? inset : width - inset))
+                }
+            }
         }
     }
 

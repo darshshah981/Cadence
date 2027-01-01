@@ -43,7 +43,7 @@ extension TextInsertionServing {
 enum DictationFieldInspection {
     case secure, verificationFailed
     case unavailable
-    case pinned(isCurrent: @MainActor () -> Bool, readRange: @MainActor () -> NSRange?)
+    case pinned(isCurrent: @MainActor () -> Bool, readRange: @MainActor () throws -> NSRange?)
 }
 
 /// Both insertion paths observe only UTF-16 range metadata after posting.
@@ -85,8 +85,8 @@ struct InsertionCaretProgress {
     }
 }
 
-/// Only use a range if the editor exposed it when recording started.
-/// Once pinned, a missing range is a failed check, not a weaker fallback.
+/// The first observed range is immutable. Once pinned, a missing range
+/// fails the check, including any read that fails during delivery.
 @MainActor
 struct DictationSelectionPin {
     let original: NSRange
@@ -98,9 +98,24 @@ struct DictationSelectionPin {
     }
 
     init?(readRange: @escaping @MainActor () -> NSRange?) {
-        guard let range = readRange(), Self.isValid(range) else { return nil }
+        guard let range = readRange() else { return nil }
+        self.init(original: range, readRange: readRange)
+    }
+
+    private init?(original range: NSRange, readRange: @escaping @MainActor () -> NSRange?) {
+        guard Self.isValid(range) else { return nil }
         self.original = range
         self.readRange = readRange
+    }
+
+    /// An editor can omit a range. A malformed or ambiguous selection must
+    /// never be treated as permission to fall back to unobserved typing.
+    static func capture(_ read: @escaping @MainActor () throws -> NSRange?) throws -> Self? {
+        guard let range = try read() else { return nil }
+        guard let pin = Self(original: range, readRange: { try? read() }) else {
+            throw CadenceError.fieldVerificationFailed
+        }
+        return pin
     }
 
     var isUnchanged: Bool { readRange() == original }
@@ -161,6 +176,47 @@ struct DictationSelectionPin {
             catch { return false }
         }
         return false
+    }
+}
+
+enum DictationCursorReadError: Error { case timedOut }
+
+/// Used only when the shortcut had no readable range. A later empty
+/// position can constrain ordinary typing but cannot authorize a replacement,
+/// an automatic Return, a destination change or larger keyboard events.
+@MainActor
+struct DictationCaretRecovery {
+    private let readRange: @MainActor () throws -> NSRange?
+    private var firstObservation: Result<DictationSelectionPin?, Error>?
+    private var requiresRange: Bool
+
+    init(readRange: @escaping @MainActor () throws -> NSRange?, requiresRange: Bool = false) {
+        self.readRange = readRange
+        self.requiresRange = requiresRange
+    }
+
+    mutating func observeWhenListening() {
+        guard firstObservation == nil else { return }
+        do { firstObservation = .success(try DictationSelectionPin.capture(readRange)) }
+        catch DictationCursorReadError.timedOut { requiresRange = true }
+        catch { firstObservation = .failure(error) }
+    }
+
+    var matchesAfterAppSwitch: Bool {
+        guard case .success(let pin?) = firstObservation else { return false }
+        return pin.original.length == 0 && pin.isUnchanged
+    }
+
+    func pinForTyping() throws -> DictationSelectionPin? {
+        let pin: DictationSelectionPin?
+        do { pin = try firstObservation?.get() ?? DictationSelectionPin.capture(readRange) }
+        catch { throw CadenceError.fieldVerificationFailed }
+        guard let pin else {
+            guard !requiresRange else { throw CadenceError.fieldVerificationFailed }
+            return nil
+        }
+        guard pin.original.length == 0 else { throw CadenceError.selectionMoved }
+        return pin
     }
 }
 
@@ -448,19 +504,63 @@ final class SystemDictationTargetCapabilityService: DictationTargetCapabilitySer
                   CFEqual(currentWindow, window) else { return false }
             return NSWorkspace.shared.frontmostApplication?.processIdentifier == pid
         }, readRange: {
-            Self.cursorRange(in: field)
+            try Self.dictationCursorRange(in: field)
         })
+    }
+
+    private static func dictationCursorRange(in field: AXUIElement) throws -> NSRange? {
+        guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, Self.pinnedReadTimeout) == .success
+        else { throw CadenceError.fieldVerificationFailed }
+        return try selectionRange { name in
+            var raw: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(field, name, &raw)
+            return (status, raw)
+        }
+    }
+
+    /// Try the plural attribute only when the editor omits the ordinary range.
+    /// Never choose one of several carets or mask an AX transport failure.
+    static func selectionRange(read: (CFString) -> (AXError, CFTypeRef?)) throws -> NSRange? {
+        func value(_ name: CFString) throws -> CFTypeRef? {
+            let (status, raw) = read(name)
+            switch status {
+            case .cannotComplete: throw DictationCursorReadError.timedOut
+            case .noValue, .attributeUnsupported, .notImplemented: return nil
+            case .success:
+                guard let raw else { throw CadenceError.fieldVerificationFailed }
+                return raw
+            default: throw CadenceError.fieldVerificationFailed
+            }
+        }
+        let candidate: CFTypeRef
+        if let primary = try value(kAXSelectedTextRangeAttribute as CFString) {
+            candidate = primary
+        } else {
+            guard let raw = try value(kAXSelectedTextRangesAttribute as CFString) else { return nil }
+            guard let ranges = raw as? NSArray else { throw CadenceError.fieldVerificationFailed }
+            guard ranges.count > 0 else { return nil }
+            guard ranges.count == 1 else { throw CadenceError.fieldVerificationFailed }
+            candidate = ranges[0] as CFTypeRef
+        }
+        guard let range = decodedRange(candidate) else { throw CadenceError.fieldVerificationFailed }
+        return range
     }
 
     static func cursorRange(in field: AXUIElement) -> NSRange? {
         guard AXIsProcessTrusted(), AXUIElementSetMessagingTimeout(field, Self.pinnedReadTimeout) == .success else { return nil }
         var raw: CFTypeRef?
         guard AXUIElementCopyAttributeValue(field, kAXSelectedTextRangeAttribute as CFString, &raw) == .success,
-              let raw, CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
+              let raw else { return nil }
+        return decodedRange(raw)
+    }
+
+    private static func decodedRange(_ raw: CFTypeRef) -> NSRange? {
+        guard CFGetTypeID(raw) == AXValueGetTypeID() else { return nil }
         let value = unsafeDowncast(raw, to: AXValue.self)
         var range = CFRange()
         guard AXValueGetType(value) == .cfRange, AXValueGetValue(value, .cfRange, &range),
-              range.location >= 0, range.length >= 0 else { return nil }
+              range.location >= 0, range.location != NSNotFound, range.length >= 0,
+              range.length <= Int.max - range.location else { return nil }
         return NSRange(location: range.location, length: range.length)
     }
 

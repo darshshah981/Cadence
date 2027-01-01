@@ -254,11 +254,16 @@ private enum InterfaceReview {
             for (name, visual, cue) in [
                 ("listening", HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), HUDWritingCue.cleanupEnabled),
                 ("polished", .success, .polished),
-                ("check", .unverified, .polished)
+                ("keys-sent", .keysSent, .polished),
+                ("compose", .scribeRecording, .composing)
             ] {
                 let hud = HUDViewModel()
                 hud.setReducedMotion(true)
-                hud.position = name == "check" ? .bottomRight : .bottomCenter
+                hud.position = name == "keys-sent" ? .bottomRight : .bottomCenter
+                hud.applyApplicationPresentation(.init(
+                    identity: nil, displayName: "Editor", icon: NSImage(named: "AppIcon"), iconSource: nil,
+                    kind: .knownApplication, presentationRevision: 1, pinID: nil
+                ))
                 hud.apply(.init(visualState: visual, subtitle: "", level: 0.42, waveformLevels: [0.1, 0.7, 0.9, 0.46],
                                 isVisible: true, showsSubtitle: false, writingCue: cue))
                 hud.finishMorph()
@@ -359,7 +364,7 @@ private enum InterfaceReview {
             hud.position = .bottomRight
             guard let state = overlay.set(.meeting(.microphoneAndSystemAudio)) else { throw Failure.navigation }
             hud.apply(state)
-            try await capture("bar", 209, 44, HUDView(model: hud))
+            try await capture("bar", Int(HUDMetrics.compactWidth), 44, HUDView(model: hud))
         }
 
         @MainActor func providerSetup() async throws {

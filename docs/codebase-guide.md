@@ -308,6 +308,10 @@ treats the role as unknown rather than definitely non-editable. It does not read
 the field's text, bypass target verification, or grant confirmed editability.
 Ordinary buttons without that hint remain copy-only. Secure fields are rejected before automatic clipboard fallback. A superseded foreground sample cannot authorize another app. Without a cursor, the final ownership check still leaves delivery unverified.
 
+Dictation takes the first valid numeric selection from the pinned field. The single-range attribute has priority. If absent, exactly one entry in the range list is usable. An ambiguous list or malformed reply blocks typing. When the first range is missing, `DictationCaretRecovery` can observe the same field after capture starts and before posting. A timeout requires a later valid position. An observed position is never replaced. Late evidence constrains ordinary typing and cannot grant larger events, automatic Return or selection replacement. After switching away and back, automatic typing requires a match with the earlier observation.
+
+The same field can briefly report a different empty caret during layout. Ordinary text fields and custom controls with an unrecognized role and a pinned cursor can settle only at the original position on two consecutive checks. All clipboard ownership and post-event checks remain in force. Fully posted but unobserved keyboard events show **Keys sent** in Dictation and Compose. They retain `eventsPosted` in History and stay outside confirmed-cursor timing. A partial post uses the recovery path.
+
 `DictationDestinationChooser` runs before delivery if the user stops in another
 app, switches away during finalization, or returns from an app switch to a
 different field or cursor. An unchanged return before stopping needs no prompt.
