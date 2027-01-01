@@ -1,5 +1,73 @@
 import Foundation
 
+/// A spoken destination is a direction to the writer. Match it only at
+/// the edges of a request. A codec in the task body stays a codec.
+struct ScribeAgentPrompt {
+    let body: String
+
+    private static let target = #"(?:codex|codecs|claude(?:\s+code)?|cursor|copilot|chatgpt|(?:the\s+|an?\s+)?(?:coding|ai)\s+(?:agent|assistant))(?:\s+or\s+(?:similar|related)\s+(?:systems|tools|agents))?"#
+    private static let article = #"(?:(?:a|an|the)\s+)?(?:(?:clear|short|concise|technical|structured|detailed|actionable|better|strong|coding)\s+){0,3}prompt\s+for\s+"#
+    private static let command = #"(?:(?:can|could|would)\s+you\s+)?(?:please\s+)?(?:write|make|draft|prepare|create|generate|format|turn|rewrite|phrase|compose|convert)"#
+    private static let prefix = try! NSRegularExpression(
+        pattern: #"^\s*"# + command + #"\s+(?:me\s+|(?:this|that|it|the\s+request)\s+(?:as|into)\s+)?"# + article + target
+            + #"(?:\s+(?:to|that\s+asks\s+(?:it|them)\s+to)\s+|\s*[:,.]\s+)([\s\S]+)$"#,
+        options: .caseInsensitive
+    )
+    private static let suffix = try! NSRegularExpression(
+        pattern: #"(?:^|[.?!,;]\s+|\s+)(?:(?:"# + command
+            + #"\s+(?:(?:this|that|it|the\s+(?:above|request))\s+)?(?:as\s+|into\s+)?)|(?:as|into)\s+)"#
+            + article + target + #"[.!?]*\s*$"#, options: .caseInsensitive
+    )
+
+    static func parse(_ speech: String) -> Self? {
+        guard speech.localizedCaseInsensitiveContains("prompt") else { return nil }
+        let source = speech as NSString
+        let range = NSRange(location: 0, length: source.length)
+        let body: String
+        if let match = prefix.firstMatch(in: speech, range: range) {
+            body = source.substring(with: match.range(at: 1))
+        } else if let match = suffix.firstMatch(in: speech, range: range), match.range.location > 0 {
+            let leading = source.substring(to: match.range.location)
+            // Preserve literal dictation and messages addressed to a person.
+            guard leading.range(of: #"(?i)^\s*(?:please\s+)?(?:tell|ask|message|text|email|reply|send\s+(?:him|her|them)|write\s+(?:exactly|literally|to))\b"#,
+                                options: .regularExpression) == nil,
+                  leading.filter({ $0 == "\"" || $0 == "\u{201c}" || $0 == "\u{201d}" || $0 == "\u{0060}" }).count.isMultiple(of: 2)
+            else { return nil }
+            body = leading
+        } else { return nil }
+        let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return nil }
+        return Self(body: trimmed)
+    }
+
+    /// This is an assignment for another agent, even when the subject is
+    /// itself a question about software or the prompt-writing process.
+    static let instructions = """
+    Return only a ready-to-paste prompt addressed directly to the coding agent. Start with the requested task. Remove the spoken framing about writing a prompt. Do not answer the question, explain how a product works, or describe how you wrote the prompt.
+    For explanations and investigations, ask the agent to trace what actually happens, cite relevant evidence, and separate verified behavior from unknowns. Keep a request for explanation read-only. Never invent how the system is implemented.
+    For changes, give the intended outcome, relevant context and constraints. Ask the agent to check its work unless the speaker ruled that out. Preserve limits on testing, editing, publishing and other actions. Leave unknown details open for the agent to inspect.
+    """
+
+    var directPrompt: String {
+        let task = body
+        let terminated = task.last.map { ".?!".contains($0) } == true ? task : task + "."
+        guard task.range(of: #"(?i)^(?:explain|trace|show me|walk me through|describe|how|what|why|provide more information|help me understand)\b"#,
+                         options: .regularExpression) != nil else { return terminated }
+        return terminated + "\n\nTrace the relevant steps in the implementation. Cite the evidence for each step and flag anything you cannot verify."
+    }
+
+    func accepts(_ output: String) -> Bool {
+        let text = output.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard Self.parse(text) == nil else { return false }
+        // Avoid substituting an invented product explanation for a prompt.
+        // Only reject a frame that was absent from the actual assignment.
+        let inventedAnswer = #"(?i)(?:^|\n+|[.!?])\s*(?:when\s+(?:you|a user)\b[^\n]{0,180},\s*(?:our|the|your|it|we)\b|(?:our|the|this)\s+(?:system|platform|pipeline)\s+(?:uses|works|processes|receives|takes|will|automatically)\b|here['’]s\s+(?:how|what|a prompt)\b|as an ai\b)"#
+        return text.range(of: inventedAnswer, options: .regularExpression) == nil
+            || body.range(of: inventedAnswer, options: .regularExpression) != nil
+    }
+}
+
+
 enum ScribeRequestPolicy {
     private static let missingContextBoundary =
         "You have only this request: no screen, selected text, conversation history, or previous draft."
@@ -19,10 +87,7 @@ enum ScribeRequestPolicy {
         in spokenRequest: String,
         existing: [ScribeExactLiteral]
     ) -> [ScribeExactLiteral] {
-        guard explicitCodingRequest.firstMatch(
-            in: spokenRequest,
-            range: NSRange(spokenRequest.startIndex..., in: spokenRequest)
-        ) != nil else { return existing }
+        guard isExplicitCodingRequest(spokenRequest) else { return existing }
 
         let paths = ScribeWrittenRelativeFilePolicy.values(in: spokenRequest)
         let flags = writtenFlags(in: spokenRequest)
@@ -37,6 +102,7 @@ enum ScribeRequestPolicy {
 
     private static func isExplicitCodingRequest(_ speech: String) -> Bool {
         explicitCodingRequest.firstMatch(in: speech, range: NSRange(speech.startIndex..., in: speech)) != nil
+            || ScribeAgentPrompt.parse(speech) != nil
     }
 
     private static func namedCodingTask(in speech: String, writing: ScribeWritingDirectionParser.Result) -> (name: String, body: String)? {
@@ -157,6 +223,14 @@ enum ScribeRequestPolicy {
         }
         if !memoryFacts.isEmpty {
             return try localMemoryInput(for: request, facts: memoryFacts)
+        }
+        if let prompt = ScribeAgentPrompt.parse(request.spokenTranscript) {
+            let user = [behaviorInstructions(for: request, parsedDirections: nil),
+                        "Task to turn into a prompt\n" + prompt.body].joined(separator: "\n\n")
+            return ProviderSafeScribeInput(
+                systemMessage: writingPrinciples + "\n" + ScribeAgentPrompt.instructions,
+                userMessage: user
+            )
         }
         var preparedDraft: String?
         var parsedDirections: [ScribeWritingDirection]?
@@ -668,6 +742,7 @@ enum ScribeRequestPolicy {
     /// Retain only the narrow binding needed for review, never the fact list.
     struct DirectDraftReview {
         private let speech: String
+        private let agentPrompt: ScribeAgentPrompt?
         private let literals: [ScribeExactLiteral]
         private let binding: TentativeUpdateBinding?
         private let requiresHedge: Bool
@@ -676,6 +751,7 @@ enum ScribeRequestPolicy {
 
         init(request: ScribeRequest, facts: [String]) {
             speech = request.spokenTranscript
+            agentPrompt = facts.isEmpty ? ScribeAgentPrompt.parse(request.spokenTranscript) : nil
             literals = request.exactLiterals
             // This narrow cleanup applies to a new message only. Keep source
             // text, approved memory, code, protected text and requested names
@@ -696,7 +772,18 @@ enum ScribeRequestPolicy {
                 && ScribeRequestPolicy.hasNoNamedSubject(request.spokenTranscript)
         }
 
+        /// Rejecting an explanation should still leave a usable assignment.
+        /// Only the speaker’s own task is used. Apply the ordinary literal,
+        /// scope and correction checks to the recovered prompt as well.
+        func draftForReview(_ candidate: String) throws -> String {
+            if let agentPrompt, !agentPrompt.accepts(candidate) {
+                return try validate(agentPrompt.directPrompt)
+            }
+            return try validate(candidate)
+        }
+
         func validate(_ candidate: String) throws -> String {
+            guard agentPrompt?.accepts(candidate) != false else { throw ScribeProviderError.invalidResult }
             let message = canRemoveAssistantClosing
                 ? ScribeRequestPolicy.removingGeneratedClosing(candidate, allowAssistantName: true)
                 : candidate

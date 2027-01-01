@@ -3060,7 +3060,7 @@ final class ScribeCoordinator {
                     try ScribeRequestPolicy.validateBulletShape(validatedText, directions: directions)
                 } else {
                     guard let directReview else { throw ScribeProviderError.invalidResult }
-                    validatedText = try directReview.validate(result.text)
+                    validatedText = try directReview.draftForReview(result.text)
                 }
                 if isSlackTarget {
                     try ScribeRequestPolicy.validateSlackOutput(validatedText, sources: [request.spokenTranscript])

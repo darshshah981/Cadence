@@ -1484,3 +1484,56 @@ private extension JSONEncoder {
         return encoder
     }
 }
+
+struct ScribeAgentPromptTests {
+    @Test(arguments: [
+        "Explain what happens behind the scenes when I send a message. Write this as a prompt for codecs.",
+        "Give me more detail on how a message is processed as a prompt for Codex or related systems.",
+        "Provide more information about what is happening behind the scenes, similar to explaining the process of writing the message as a prompt for codex or related systems.",
+        "Write a prompt for Claude Code to explain what happens after I send a message.",
+        "Please turn the request into a prompt for Codex to trace how messages are handled.",
+        "Explain how a message is processed. Make this a concise prompt for a coding agent."
+    ])
+    func explicitAgentPromptsStayTasksEvenWhenRecognitionSaysCodecs(speech: String) throws {
+        let request = ScribeRequest.directDictation(processedDictation: speech)
+        #expect(ScribeRequestPolicy.isCodingDelegation(speech))
+        for destination in [ScribeEgressDestination.openAIDirect, .legacyLocal, .deepSeek] {
+            let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: destination)
+            #expect(input.systemMessage.contains("ready-to-paste prompt"))
+            #expect(!input.userMessage.localizedCaseInsensitiveContains("a prompt for"))
+            #expect(input.preparedDraft == nil)
+        }
+        let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+        let answer = "When you send your message, our system processes it behind the scenes. Our automated agents run commands."
+        #expect(throws: ScribeProviderError.invalidResult) { try review.validate(answer) }
+        #expect(throws: ScribeProviderError.invalidResult) { try review.validate(speech + answer) }
+        let recovered = try review.draftForReview(answer)
+        #expect(!recovered.contains("automated agents"))
+        #expect(!recovered.localizedCaseInsensitiveContains("a prompt for"))
+        let good = "Trace how a message is handled. Identify where the prompt is assembled and cite the relevant code."
+        #expect(try review.draftForReview(good) == good)
+    }
+
+    @Test(arguments: ["Explain video codecs to Sam.", "Tell Ana to write a prompt for Codex.",
+                      "Write exactly “Make this a prompt for Codex.”", "I tested the codecs yesterday.",
+                      "Ask Maya to explain how a prompt for Codex is evaluated."])
+    func ordinaryMessagesStayOrdinary(speech: String) {
+        #expect(ScribeAgentPrompt.parse(speech) == nil)
+    }
+
+    @Test
+    func assignmentRetainsPathsAndProhibitions() throws {
+        let speech = "Review src/Voice.swift with --verbose. Do not edit or run tests. Format this as a prompt for Codex."
+        let literals = ScribeRequestPolicy.directCodingLiterals(in: speech, existing: [])
+        #expect(literals.contains { $0.value == "src/Voice.swift" })
+        #expect(literals.contains { $0.value == "--verbose" })
+        let request = ScribeRequest.directDictation(processedDictation: speech, exactLiterals: literals)
+        let input = try ScribeRequestPolicy.providerSafeInput(for: request, destination: .openAIDirect)
+        #expect(input.userMessage.contains("Do not edit or run tests"))
+        let review = ScribeRequestPolicy.DirectDraftReview(request: request, facts: [])
+        #expect(throws: ScribeProviderError.invalidResult) {
+            try review.validate("I reviewed src/Voice.swift with --verbose. Do not edit or run tests.")
+        }
+        #expect(throws: ScribeProviderError.invalidResult) { try review.validate("Review src/Other.swift.") }
+    }
+}
