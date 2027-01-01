@@ -739,7 +739,9 @@ final class AdaptiveScribeUITests: XCTestCase {
                                "--scribe-fixture-width", "720"]
         app.launch()
         openSettings(in: app)
-        selectSettingsCategory("scribe", in: app)
+        let byApp = app.buttons["settings-writing-by-app"]
+        XCTAssertTrue(byApp.waitForExistence(timeout: 3))
+        byApp.click()
         let builtin = app.buttons["settings-edit-application-AAAAAAAA-AAAA-AAAA-AAAA-AAAAAAAAAAAA"]
         scrollToExistence(builtin, in: app)
         XCTAssertTrue(builtin.waitForExistence(timeout: 3))
@@ -752,6 +754,9 @@ final class AdaptiveScribeUITests: XCTestCase {
         }
         builtin.click()
         expectState("Built-in instructions")
+        XCTAssertTrue(app.staticTexts["Compose only"].waitForExistence(timeout: 3))
+        XCTAssertTrue(app.descendants(matching: .any)["settings-application-dictation-summary"].exists)
+        XCTAssertTrue(app.descendants(matching: .any)["settings-application-example"].exists)
         cancel.click()
         XCTAssertTrue(waitForNonexistence(cancel))
 

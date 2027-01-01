@@ -563,6 +563,7 @@ final class ScribeNotchWindowController {
 
         let hostingView = NSHostingView(
             rootView: ScribeNotchView(model: viewModel)
+                .cadenceFocusAppearance()
                 .environment(\.colorScheme, .dark)
         )
         hostingView.sizingOptions = []

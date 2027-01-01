@@ -13,7 +13,7 @@ struct ScribeSelectedTextContextSettingsView: View {
     var body: some View {
         VStack(spacing: 0) {
             SettingsToggleRow(
-                title: "Use selected text",
+                title: "Use selected text · Preview",
                 description: nil,
                 isOn: Binding(
                     get: { appModel.scribeSelectedTextContextPreferences.isEnabled },
@@ -38,7 +38,7 @@ struct ScribeSelectedTextContextSettingsView: View {
 
             SettingsToggleRow(
                 title: "Allow TextEdit",
-                description: "Preview support; Accessibility compatibility is still being verified.",
+                description: "Requires Accessibility access and a supported TextEdit field.",
                 isOn: Binding(
                     get: { appModel.scribeSelectedTextContextPreferences.textEditAllowed },
                     set: { appModel.setScribeSelectedTextTextEditAllowed($0) }

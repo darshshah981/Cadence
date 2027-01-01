@@ -55,6 +55,7 @@ struct DictationDestinationView: View {
             .padding(.horizontal, 10)
         }
         .buttonStyle(.plain)
+        .cadenceFocusAppearance()
         .padding(9)
         .frame(width: 316, alignment: .leading)
         .foregroundStyle(FlowTheme.textPrimary)

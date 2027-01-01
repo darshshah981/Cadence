@@ -19,6 +19,7 @@ final class ScribePanelViewModel: ObservableObject {
     @Published private(set) var state = ScribeSessionState.idle
     @Published private(set) var failureMessage: String?
     @Published private(set) var literalTranscript: String?
+    @Published var draftLabel: ScribeDraftLabel?
     @Published private(set) var providerStatus = "Private preview"
     @Published private(set) var environmentCue: String?
     @Published private(set) var targetDisplayName = "original app"
@@ -313,6 +314,7 @@ struct ScribePanelView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier(model.fixtureIdentifier ?? "scribe-panel")
         .cadenceAccessibilityPreferences()
+        .cadenceFocusAppearance()
         .onChange(of: model.closeRequestRevision) { _, _ in requestClose() }
         .onChange(of: showsDiscardConfirmation) { _, isPresented in
             model.setDiscardAlertPresented(isPresented)
@@ -570,6 +572,11 @@ struct ScribePanelView: View {
                 Text(model.selectedTextReviewSource?.isUnchanged == true ? "No changes made" : "Draft ready")
                     .font(.headline)
                     .foregroundStyle(FlowTheme.textPrimary)
+                if let label = model.draftLabel, model.selectedTextReviewSource?.isUnchanged != true {
+                    Label(label.title, systemImage: label.symbol)
+                        .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                        .accessibilityIdentifier("scribe-draft-label")
+                }
             }
             .accessibilityHint("Review the draft before inserting it into the original app.")
             if let exactLiteralSummary = model.exactLiteralSummary {

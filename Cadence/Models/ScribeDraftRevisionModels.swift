@@ -18,6 +18,38 @@ struct ScribeCloudRefinementPreview: Equatable, Identifiable, Sendable {
     let input: ProviderSafeScribeInput
 }
 
+/// Only the classification crosses into the two review views. Do not infer
+/// a rewrite from the provider being enabled or the draft merely existing.
+enum ScribeDraftLabel: Equatable, Sendable {
+    case polished, yourWords, edited
+
+    var title: String {
+        switch self {
+        case .polished: "Polished"
+        case .yourWords: "Your words"
+        case .edited: "Edited by you"
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .polished: "sparkles"
+        case .yourWords: "quote.bubble"
+        case .edited: "pencil"
+        }
+    }
+
+    static func resolve(
+        source: ScribeDraftRevisionSource?, spoken: String?, written: String, wordsOnly: Bool
+    ) -> Self? {
+        guard !written.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        if source == .manualEdit { return .edited }
+        if wordsOnly || source == .originalTranscript { return .yourWords }
+        guard let spoken, !spoken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+        return HUDWritingCue.result(spoken: spoken, written: written) == .polished ? .polished : .yourWords
+    }
+}
+
 enum ScribeDraftRevisionSource: Equatable, Sendable {
     case originalTranscript
     case originalGeneration

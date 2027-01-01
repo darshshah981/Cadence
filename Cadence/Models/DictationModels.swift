@@ -1319,7 +1319,7 @@ enum HUDContentSizing {
         case CadenceError.returnSkipped.localizedDescription:
             return Feedback(label: "Return skipped", symbol: "return")
         case CadenceError.selectionMoved.localizedDescription:
-            return Feedback(label: "Selection changed", symbol: "character.cursor.ibeam", condensed: true)
+            return Feedback(label: "Not inserted", symbol: "character.cursor.ibeam")
         case CadenceError.clipboardChanged.localizedDescription:
             return Feedback(label: "Clipboard changed", symbol: "clipboard", condensed: true)
         case CadenceError.partialDictation.localizedDescription, "Audio was interrupted — record again":
@@ -1847,6 +1847,37 @@ enum RecordingIndicator: Equatable, Sendable {
     }
 }
 
+/// A possibility while speaking and an observed change after formatting are
+/// distinct. Neither the audio nor another copy of the transcript is retained.
+enum HUDWritingCue: Equatable, Sendable {
+    case cleanupEnabled
+    case composing
+    case polished
+
+    var explanation: String {
+        switch self {
+        case .cleanupEnabled: "Cleanup is on. Cadence may adjust spelling, punctuation or wording."
+        case .composing: "Compose will draft text for review."
+        case .polished: "Cadence polished the recognized text."
+        }
+    }
+
+    static func dictation(_ configuration: TranscriptionConfiguration, hasShortcuts: Bool) -> Self? {
+        configuration.appAwarePolishingEnabled || configuration.resolveSpokenCorrections
+            || configuration.fillerWordPolicy == .remove || !configuration.vocabularyText.isEmpty
+            || configuration.currentVocabularyEnabled || hasShortcuts ? .cleanupEnabled : nil
+    }
+
+    static func result(spoken: String, written: String) -> Self? {
+        guard spoken != written else { return nil }
+        let result = written.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !result.isEmpty, result != spoken.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return nil
+        }
+        return .polished
+    }
+}
+
 struct HUDState: Equatable {
     let visualState: HUDVisualState
     let subtitle: String
@@ -1858,6 +1889,7 @@ struct HUDState: Equatable {
     var waveformDrawing: LiveWaveformDrawing? = nil
     var waveformEnvelope: HUDWaveformEnvelope? = nil
     var recordingIndicator: RecordingIndicator? = nil
+    var writingCue: HUDWritingCue? = nil
 
     var showsControls: Bool {
         return false

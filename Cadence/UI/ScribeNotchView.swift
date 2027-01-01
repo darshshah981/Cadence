@@ -239,9 +239,10 @@ final class ScribeNotchViewModel: ObservableObject {
 
     private var readyStatusText: String {
         if cloudRefinementPreview != nil { return "Review before sending" }
-        if presentation.isTranscriptOnly { return "Your words" }
         if selectedTextReviewSource?.isUnchanged == true { return "No changes made" }
-        return reviewNotice == nil ? "Composed" : "Draft kept"
+        if reviewNotice != nil { return "Draft kept" }
+        if let label = presentation.draftLabel { return label.title }
+        return presentation.isTranscriptOnly ? "Your words" : "Composed"
     }
 
     var refinementHelp: String {
@@ -1257,7 +1258,11 @@ struct ScribeNotchView: View {
     // otherwise sounds like a selection, and some symbols speak their names.
     @ViewBuilder
     private var phaseIcon: some View {
-        if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
+        if let label = model.presentation.draftLabel, model.statusText == label.title {
+            Image(systemName: label.symbol)
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(label == .polished ? FlowTheme.accent : FlowTheme.textSecondary)
+        } else if model.statusText == "Composed" || model.presentation.isTranscriptOnly {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 10, weight: .bold))
                 .foregroundStyle(FlowTheme.success)

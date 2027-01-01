@@ -4,6 +4,22 @@ import Testing
 @testable import Cadence
 
 struct CadenceControlSemanticsTests {
+    @Test @MainActor
+    func clickFocusIsQuietAndTabNavigationRestoresTheFocusRing() {
+        let appearance = CadenceFocusAppearance()
+        #expect(!appearance.showsKeyboardFocus)
+        for pointer in [NSEvent.EventType.leftMouseDown, .otherMouseDown, .rightMouseDown] {
+            appearance.receive(.keyDown, keyCode: 48)
+            #expect(appearance.showsKeyboardFocus)
+            appearance.receive(pointer)
+            #expect(!appearance.showsKeyboardFocus)
+            appearance.receive(.keyDown, keyCode: 0)
+            #expect(!appearance.showsKeyboardFocus)
+            appearance.receive(.keyDown, keyCode: 124)
+            #expect(appearance.showsKeyboardFocus)
+        }
+    }
+
     @Test
     func composeReadingSizeRespectsLocalAndAccessibilityMinimums() throws {
         let domain = "cadence-reading-test-\(UUID().uuidString)"

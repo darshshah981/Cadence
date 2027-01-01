@@ -28,7 +28,8 @@ actor ApplicationConfigurationWriter {
         presetSelection: ScribePresetSelection = .familyDefault,
         customGuidance: ScribeCustomGuidance? = nil,
         promptOverride: ScribeCustomGuidance? = nil,
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        createOnly: Bool = false
     ) throws -> ApplicationConfiguration {
         guard application.isInstalled,
               application.bundleURL.isFileURL,
@@ -55,6 +56,11 @@ actor ApplicationConfigurationWriter {
         let url = application.bundleURL.standardizedFileURL
         let existingIndex = library.configurations.firstIndex {
             $0.application.lastKnownBundleURL.standardizedFileURL == url
+        }
+        // A settings sheet can stay open while another window creates a rule.
+        // Validate inside the same actor operation as the write.
+        guard !createOnly || existingIndex == nil else {
+            throw ApplicationConfigurationWriterError.staleSnapshot
         }
         let existing = existingIndex.map { library.configurations[$0] }
         let reference = ApplicationReference(

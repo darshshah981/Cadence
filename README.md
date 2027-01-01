@@ -71,13 +71,30 @@ On first launch, Cadence asks for the permissions macOS requires for dictation:
 - **Accessibility** to insert text into the focused app.
 - **Input Monitoring** so global shortcuts work outside Cadence.
 
-In the current development source, choose **Download** during onboarding or under **Settings → Dictation → Writing Style** if the speech model is missing. Check the model name and estimated size. Meetings use Base English separately when another model is selected for Dictation. Existing installations may still use an earlier setup flow.
+In the current development source, choose **Download** during onboarding or under **Settings → Dictation → Speech and cleanup** if the speech model is missing. Check the model name and estimated size. Meetings use Base English separately when another model is selected for Dictation. Existing installations may still use an earlier setup flow.
 
 Dictation and Compose can share one prepared speech model. **Fast** and **Accurate** change the recognition effort while keeping that selection. For newer words, people and product names, see the [built-in vocabulary](docs/cadence-speech-vocabulary.md). You can turn it off under **Settings → Dictation → Dictionary** and keep your own spellings.
 
 Cadence may ask you to restart the app after granting permissions because macOS sometimes requires a relaunch before new trust settings take effect.
 
 Cadence uses [PermissionFlow](https://github.com/jaywcjlove/PermissionFlow) to open the correct System Settings pane and present a draggable Cadence app card when macOS requires the app to be added manually.
+
+## What will Cadence write in this app?
+
+Open **Settings → By app** to compare the two shortcuts. Choose **View or add an app** to look up another editor. You can preview a rule and cancel without saving it.
+
+| Shortcut | What happens | Where to change it |
+| --- | --- | --- |
+| **Dictation** | Types your words. Cleanup can adjust spelling, punctuation and spacing. For example, Slack skips the final space when app cleanup is enabled. | **Settings → Dictation** |
+| **Compose** | Drafts text for review using the app where you started. Slack can get a short message and Codex a coding prompt. | **Settings → By app → Edit** |
+
+The switches beside apps control Compose only. An enabled saved rule takes priority over your default Compose style. Choose **Extra instructions for Compose** for a preference such as “Use one paragraph.” Open **Full instructions** only to view or replace the underlying prompt.
+
+**Apple TextEdit only** groups options specific to Apple’s TextEdit app. A **project style** is a tone and length you choose from the menu bar for one recording. Opening a folder or workspace never selects it. Archived writing profiles are kept for reference.
+
+The sparkle on the recording pill means Cadence may clean up the transcript or draft a message. **Polished** means the output differs from the recognized words. Delivery notices such as **Copied** or **Check text** take priority. For a local transcript you can review first, choose **Record words only…** from the menu bar.
+
+If the pill says **Not inserted**, Cadence stopped before typing. Open the Cadence menu and choose **Copy dictation that wasn’t inserted**, then paste in the intended field. If it says **Check text**, check the editor first to avoid inserting the same words twice.
 
 ## Privacy
 

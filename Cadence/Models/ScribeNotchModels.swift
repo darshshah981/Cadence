@@ -223,6 +223,7 @@ struct ScribeNotchPresentation: Equatable, Sendable {
     let content: ScribeNotchContent
     let pill: ScribePillPresentation
     var isTranscriptOnly = false
+    var draftLabel: ScribeDraftLabel?
     var literalFailureGeneration: Int?
     var literalReviewAttemptID: UUID?
 

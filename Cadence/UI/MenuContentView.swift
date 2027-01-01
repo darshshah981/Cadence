@@ -121,6 +121,7 @@ struct MenuContentView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(FlowTheme.background)
+        .cadenceFocusAppearance()
         .animation(FlowMotion.enabled(FlowMotion.quick, reduceMotion: reduceMotion), value: statusModel?.text)
         .animation(FlowMotion.enabled(FlowMotion.section, reduceMotion: reduceMotion), value: appModel.showsShortcutDock)
         .animation(FlowMotion.enabled(FlowMotion.page, reduceMotion: reduceMotion), value: appModel.menuScreen)

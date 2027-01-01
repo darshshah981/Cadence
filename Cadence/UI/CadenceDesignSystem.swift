@@ -1,4 +1,55 @@
+import AppKit
 import SwiftUI
+
+/// Keep focus and activation independent from focus-ring visibility. A click
+/// can still focus a control. Tab or an arrow restores the keyboard cue before
+/// the event reaches that control. This monitor only sees Cadence's own events.
+@MainActor
+final class CadenceFocusAppearance: ObservableObject {
+    static let shared = CadenceFocusAppearance()
+    @Published private(set) var showsKeyboardFocus = false
+    private var monitor: Any?
+
+    func startIfNeeded() {
+        guard monitor == nil else { return }
+        monitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown, .keyDown]
+        ) { [weak self] event in
+            MainActor.assumeIsolated {
+                self?.receive(event.type, keyCode: event.type == .keyDown ? event.keyCode : nil)
+            }
+            return event
+        }
+    }
+
+    func receive(_ type: NSEvent.EventType, keyCode: UInt16? = nil) {
+        switch type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown:
+            if showsKeyboardFocus { showsKeyboardFocus = false }
+        case .keyDown:
+            // Tab (including Shift-Tab), arrows, Home, End, Page Up and Page Down.
+            guard let keyCode, [48, 115, 116, 119, 121, 123, 124, 125, 126].contains(keyCode) else { return }
+            if !showsKeyboardFocus { showsKeyboardFocus = true }
+        default:
+            break
+        }
+    }
+}
+
+private struct CadenceFocusAppearanceModifier: ViewModifier {
+    @ObservedObject private var focus = CadenceFocusAppearance.shared
+
+    func body(content: Content) -> some View {
+        content
+            .focusEffectDisabled(!focus.showsKeyboardFocus)
+            .onAppear { focus.startIfNeeded() }
+    }
+}
+
+extension View {
+    func cadenceFocusAppearance() -> some View { modifier(CadenceFocusAppearanceModifier()) }
+}
+
 
 /// The Compose card has a fixed action strip and a scrolling reading area.
 /// A local preference can enlarge the draft even on macOS versions that
@@ -484,10 +535,11 @@ struct CadenceSettingsPrimaryButton: View {
     let action: () -> Void
     @State private var isHovered = false
     @FocusState private var isFocused: Bool
+    @ObservedObject private var focus = CadenceFocusAppearance.shared
 
     var body: some View {
         Button(title, action: action)
-            .buttonStyle(CadenceSettingsPrimaryButtonStyle(isHovered: isHovered, isFocused: isFocused))
+            .buttonStyle(CadenceSettingsPrimaryButtonStyle(isHovered: isHovered, isFocused: isFocused && focus.showsKeyboardFocus))
             .modifier(CadenceButtonActivation(activate: action))
             .disabled(!isEnabled)
             .focused($isFocused)

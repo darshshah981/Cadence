@@ -201,6 +201,12 @@ struct CadenceMenuBarMenu: View {
         }
         .keyboardShortcut("o")
 
+        if let missed = appModel.missedDictation {
+            Button("Copy dictation that wasn’t inserted") { appModel.copyMissedDictation(missed) }
+                .help("Copy the last dictation, then paste it into the field you want.")
+                .accessibilityIdentifier("copy-missed-dictation")
+        }
+
         if appModel.canFocusComposeReview {
             Button("Focus Compose review") { appModel.focusComposeReview() }
         }

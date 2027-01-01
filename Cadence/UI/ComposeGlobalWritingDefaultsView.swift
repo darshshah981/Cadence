@@ -11,7 +11,7 @@ struct ComposeGlobalWritingDefaultsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Toggle("Use my writing defaults", isOn: $draft.isEnabled)
+            Toggle("Use these defaults for Compose", isOn: $draft.isEnabled)
                 .toggleStyle(.cadenceCheckbox)
                 .disabled(appModel.scribeGlobalWritingDefaultsUnavailable)
                 .accessibilityIdentifier("compose-global-defaults-enabled")
@@ -26,7 +26,7 @@ struct ComposeGlobalWritingDefaultsView: View {
             Toggle("Prefer concise drafts", isOn: $draft.preferConcise)
                 .toggleStyle(.cadenceCheckbox)
                 .disabled(!draft.isEnabled || appModel.scribeGlobalWritingDefaultsUnavailable).accessibilityIdentifier("compose-global-defaults-concise")
-            Text("Applies to new Compose recordings. Your saved app profiles take priority. Spoken directions override conflicting defaults for that request. Cadence does not learn these choices from your drafts.")
+            Text("Use this tone and length when an app has no active Compose rule. Your spoken directions take priority for that draft. Dictation stays the same.")
                 .font(.caption).foregroundStyle(FlowTheme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
             if appModel.scribeGlobalWritingDefaultsUnavailable {
@@ -83,8 +83,15 @@ struct ComposeProjectStylesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Choose “Compose with project style” in the menu bar for one recording. Your spoken directions take priority. This skips app and global styles, selection and memory. Your writing provider and History settings still apply.")
+            Text("A project style is a reusable choice of tone and length, like “Client update”. Cadence doesn’t connect it to a folder or workspace.")
                 .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Label("Choose “Compose with project style” in the menu bar for one recording. After that, your usual settings return.", systemImage: "menubar.rectangle")
+                .font(.callout).fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("compose-project-style-scope")
+            Text("This skips app rules, defaults, selected text and memory. Spoken directions, your writing provider and History settings still apply.")
+                .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             if appModel.projectStylesUnavailable {
                 Text("Saved styles could not be read. They have been left untouched.")
                 Button("Reload styles") { reload() }
@@ -105,8 +112,8 @@ struct ComposeProjectStylesView: View {
                     }
                 }
                 Divider()
-                TextField("Project name (saved on this Mac)", text: $draft.name)
-                Picker("Project tone", selection: $draft.tone) {
+                TextField("Style name, such as Client update", text: $draft.name)
+                Picker("Tone", selection: $draft.tone) {
                     ForEach(ComposeGlobalWritingDefaults.Tone.allCases, id: \.self) { tone in
                         Text(tone == .automatic ? "No preferred tone" : tone.title).tag(tone)
                     }

@@ -8,6 +8,38 @@ import Testing
 @MainActor
 struct DictationCoordinatorTests {
     @Test
+    func cleanupCueDistinguishesPossibleEditsFromActualPayloadChanges() async throws {
+        var off = TranscriptionConfiguration()
+        off.appAwarePolishingEnabled = false
+        off.currentVocabularyEnabled = false
+        #expect(HUDWritingCue.dictation(off, hasShortcuts: false) == nil)
+        #expect(HUDWritingCue.dictation(off, hasShortcuts: true) == .cleanupEnabled)
+        #expect(HUDWritingCue.result(spoken: "  Hello ", written: "Hello") == nil)
+        #expect(HUDWritingCue.result(spoken: "Return", written: "") == nil)
+        #expect(HUDWritingCue.result(spoken: "Here is the note", written: "Here is the note.") == .polished)
+        for targeted in [false, true] {
+            for enabled in [false, true] {
+                let spoken = "Meet Thursday, actually Friday."
+                let fixture = DictationCoordinatorFixture(target: targeted ? Self.capture() : nil, transcript: spoken)
+                var setup = off
+                setup.resolveSpokenCorrections = enabled
+                _ = try await fixture.coordinator.updateTranscriptionConfiguration(setup)
+                var states: [HUDState] = []
+                fixture.coordinator.onHUDChange = { states.append($0) }
+                await fixture.coordinator.startDictation()
+                await fixture.coordinator.finishDictation()
+                let preparation = try #require(states.first(where: { $0.visualState.representsCapture }))
+                #expect(preparation.writingCue == (enabled ? .cleanupEnabled : nil))
+                let delivery = try #require(states.last)
+                #expect(delivery.writingCue == (enabled ? .polished : nil))
+                if !targeted { #expect(delivery.visualState == .copied) }
+                let actual = targeted ? fixture.insertion.values.first : fixture.pasteboard.value
+                #expect(actual?.trimmingCharacters(in: .whitespaces) == (enabled ? "Meet Friday." : spoken))
+            }
+        }
+    }
+
+    @Test
     func silentReleaseSkipsModelAndKeepsHistoryClipboardAndEditorUntouched() async {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Unwanted word")
         fixture.audio.duration = 0.307
@@ -608,7 +640,7 @@ struct DictationCoordinatorTests {
     func compactDeliveryWarningsDoNotEncourageBlindRetries() {
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.insertionInterrupted.localizedDescription) == "Check editor")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.returnSkipped.localizedDescription) == "Return skipped")
-        #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Selection changed")
+        #expect(HUDContentSizing.compactErrorText(for: CadenceError.selectionMoved.localizedDescription) == "Not inserted")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.clipboardChanged.localizedDescription) == "Clipboard changed")
         #expect(HUDContentSizing.compactErrorText(for: CadenceError.partialDictation.localizedDescription) == "Audio interrupted")
         #expect(HUDVisualState.unverified.accessibilityLabel.contains("could not verify"))
@@ -1370,6 +1402,58 @@ struct DictationCoordinatorTests {
         } else {
             #expect(fixture.insertion.events == [.insert(payload), .pressReturn])
             #expect(fixture.feedback.completionCount == 1)
+        }
+    }
+
+    @Test(arguments: ["returns", "movesAgain", "newSelection", "hadSelection", "otherField",
+                      "missing", "returnCommand", "clipboardBackup"])
+    func transientCaretNeedsTwoStableOriginalReadingsBeforeAnyWrite(_ situation: String) async throws {
+        let command = situation == "returnCommand"
+        let fixture = DictationCoordinatorFixture(
+            target: Self.capture(), transcript: command ? "Ready press enter" : "Ready",
+            targetAssessment: situation == "clipboardBackup" ? .unknown(.roleUnavailable) : .editable(.standardTextRole)
+        )
+        if command {
+            var config = TranscriptionConfiguration()
+            config.pressEnterCommandEnabled = true
+            _ = try await fixture.coordinator.updateTranscriptionConfiguration(config)
+        }
+        let field = fixture.targetCapability
+        let original = NSRange(location: 7, length: situation == "hadSelection" ? 2 : 0)
+        field.selection = original
+        var notices: [DictationDeliveryNotice] = []
+        fixture.coordinator.onDeliveryNotice = { _, notice, _ in notices.append(notice) }
+        await fixture.coordinator.startDictation()
+        field.selection = NSRange(location: 15, length: situation == "newSelection" ? 3 : 0)
+        var reads = 0
+        field.onRangeRead = { [weak field] in
+            reads += 1
+            if reads == 1 { field?.selection = original }
+            if reads == 2 {
+                if situation == "movesAgain" { field?.selection = NSRange(location: 19, length: 0) }
+                if situation == "otherField" { field?.fieldID = UUID() }
+                if situation == "missing" { field?.selection = nil }
+            }
+        }
+        var readsAtInsertion: Int?
+        fixture.insertion.afterInsert = { [weak fixture] in
+            readsAtInsertion = reads
+            guard let text = fixture?.insertion.values.last else { return }
+            field.onRangeRead = nil
+            field.selection = NSRange(location: original.location + text.utf16.count, length: 0)
+        }
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.pasteboard.changeCount == 0)
+        if situation == "returns" {
+            #expect(readsAtInsertion == 3)
+            #expect(fixture.insertion.values.count == 1)
+            #expect(notices == [.cursorAdvanced])
+        } else {
+            #expect(fixture.insertion.events.isEmpty)
+            #expect(notices == [.notInserted])
+            if ["newSelection", "hadSelection", "returnCommand", "clipboardBackup"].contains(situation) {
+                #expect(reads == 1)
+            }
         }
     }
 

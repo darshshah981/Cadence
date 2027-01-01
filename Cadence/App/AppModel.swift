@@ -253,6 +253,19 @@ final class AppModel: ObservableObject {
     @Published private(set) var scribeGlobalWritingDefaultsUnavailable = false
     @Published private(set) var scribeTextEditWritingDefaults = ComposeTextEditWritingDefaults()
     @Published private(set) var scribeTextEditWritingDefaultsUnavailable = false
+    private var appRuleLibrary: ApplicationConfigurationLoadResult = .absent
+    private var appRulePresets: ScribePresetCatalogStateLoadResult = .absent
+
+    var appWritingSettings: AppWritingSettingsSnapshot {
+        AppWritingSettingsSnapshot(
+            adaptsCompose: scribeAppAdaptationEnabled,
+            cleansDictation: transcriptionConfiguration.appAwarePolishingEnabled,
+            library: appRuleLibrary, presets: appRulePresets,
+            global: scribeGlobalWritingDefaultsUnavailable ? .init() : scribeGlobalWritingDefaults,
+            textEdit: scribeTextEditWritingDefaultsUnavailable ? .init() : scribeTextEditWritingDefaults
+        )
+    }
+
     var scribeTextEditWritingDefaultsSupersededByProfile: Bool {
         let application = InstalledApplicationDescriptor(
             bundleURL: URL(fileURLWithPath: "/System/Applications/TextEdit.app"),
@@ -892,7 +905,10 @@ final class AppModel: ObservableObject {
         self.settingsPresentationState = settingsPresentationState
         self.applicationConfigurationStore = applicationConfigurationStore
         self.applicationConfigurationWriter = applicationConfigurationWriter
-        if case let .valid(library) = applicationConfigurationStore.load() {
+        let appRules = applicationConfigurationStore.load()
+        self.appRuleLibrary = appRules
+        self.appRulePresets = ScribePresetCatalogStateStore(defaults: defaults).load()
+        if case let .valid(library) = appRules {
             self.applicationConfigurations = library.configurations
         }
         self.installedApplicationSnapshotStore = installedApplicationSnapshotStore
@@ -3620,6 +3636,16 @@ final class AppModel: ObservableObject {
         return false
     }
 
+    var missedDictation: HUDViewModel.CopyTarget? {
+        guard canRefreshIdleLogo, voiceSessionArbiter.activeKind == nil else { return nil }
+        return hudController.viewModel.missedDictation
+    }
+
+    func copyMissedDictation(_ displayed: HUDViewModel.CopyTarget) {
+        guard missedDictation?.revision == displayed.revision else { return }
+        hudController.viewModel.requestCopy(.full, from: displayed)
+    }
+
     private func refreshHUDCanCopyLast() {
         let model = hudController.viewModel
         if historyRetention.usesArchive {
@@ -4724,7 +4750,8 @@ final class AppModel: ObservableObject {
         presetSelection: ScribePresetSelection = .familyDefault,
         customGuidance: ScribeCustomGuidance? = nil,
         promptOverride: ScribeCustomGuidance? = nil,
-        isEnabled: Bool = true
+        isEnabled: Bool = true,
+        createOnly: Bool = false
     ) async throws -> ApplicationConfiguration {
         let configuration = try await applicationConfigurationWriter.upsert(
             application: application,
@@ -4732,7 +4759,8 @@ final class AppModel: ObservableObject {
             presetSelection: presetSelection,
             customGuidance: customGuidance,
             promptOverride: promptOverride,
-            isEnabled: isEnabled
+            isEnabled: isEnabled,
+            createOnly: createOnly
         )
         refreshApplicationConfigurationState()
         if case let .valid(library) = applicationConfigurationStore.load() {
@@ -4765,11 +4793,15 @@ final class AppModel: ObservableObject {
         familyID: ScribeEnvironmentFamilyID,
         presetSelection: ScribePresetSelection,
         customGuidance: ScribeCustomGuidance?,
-        promptOverride: ScribeCustomGuidance? = nil
+        promptOverride: ScribeCustomGuidance? = nil,
+        replacing expected: ApplicationConfiguration? = nil
     ) async throws -> ApplicationConfiguration {
         guard case let .valid(library) = applicationConfigurationStore.load(),
               let current = library.configurations.first(where: { $0.id == id }) else {
             throw ApplicationConfigurationWriterError.missingConfiguration
+        }
+        guard expected == nil || current == expected else {
+            throw ApplicationConfigurationWriterError.staleSnapshot
         }
         return try await updateApplicationConfiguration(
             current,
@@ -4873,6 +4905,7 @@ final class AppModel: ObservableObject {
                     id,
                     writer: self.applicationConfigurationWriter
                 )
+                self.refreshApplicationConfigurationState()
                 self.adaptiveScribeV2Availability = self.adaptiveScribeLiveReaderService.load().scribeAvailability
             } catch {
                 self.lastError = "Cadence could not reset this application setting."
@@ -4890,6 +4923,7 @@ final class AppModel: ObservableObject {
                     personalizationStore: self.personalizationStore
                 )
                 self.scribeAppAdaptationEnabled = true
+                self.refreshApplicationConfigurationState()
                 self.adaptiveScribeV2Availability = self.adaptiveScribeLiveReaderService.load().scribeAvailability
                 self.lastError = nil
             } catch {
@@ -4912,6 +4946,7 @@ final class AppModel: ObservableObject {
     }
 
     func refreshInstalledApplications() {
+        refreshApplicationConfigurationState()
         Task { await installedApplicationCatalogService.pageAppeared() }
     }
 
@@ -4929,10 +4964,16 @@ final class AppModel: ObservableObject {
     }
 
     private func refreshApplicationConfigurationState() {
-        applicationConfigurations = {
-            guard case let .valid(library) = applicationConfigurationStore.load() else { return [] }
-            return library.configurations
-        }()
+        let updated = applicationConfigurationStore.load()
+        let presets = ScribePresetCatalogStateStore(defaults: defaults).load()
+        guard updated != appRuleLibrary || presets != appRulePresets else { return }
+        appRuleLibrary = updated
+        appRulePresets = presets
+        if case let .valid(library) = updated {
+            applicationConfigurations = library.configurations
+        } else {
+            applicationConfigurations = []
+        }
     }
 
     private func handleInstalledApplicationSnapshot(_ snapshot: InstalledApplicationCatalogSnapshot) {
@@ -5891,7 +5932,7 @@ final class AppModel: ObservableObject {
         if recovery == .retryGeneration && !scribeCoordinator.canRetryGeneration {
             recovery = ScribeNotchFailureRecovery.none
         }
-        let presentation = ScribeNotchPresentation.project(
+        var presentation = ScribeNotchPresentation.project(
             state: state,
             literalTranscript: presentationTranscript,
             failureMessage: resolvedFailureMessage,
@@ -5901,6 +5942,8 @@ final class AppModel: ObservableObject {
             literalFailureGeneration: scribeCoordinator.literalFailureGeneration,
             literalReviewAttemptID: scribeCoordinator.literalReviewAttemptID
         )
+        presentation.draftLabel = scribeCoordinator.reviewLabel
+        scribePanelWindowController.viewModel.draftLabel = presentation.draftLabel
         scribePanelWindowController.viewModel.literalReviewAttemptID = presentation.literalReviewAttemptID
         scribeNotchWindowController.viewModel.updateExactLiterals(scribeCoordinator.exactLiterals)
 
@@ -5983,6 +6026,16 @@ final class AppModel: ObservableObject {
             recordingIndicator: visualState == .scribeRecording ? recordingIndicator : nil
         )
         hud.waveformEnvelope = envelope
+        switch visualState {
+        case .scribeRecording, .scribeTranscribing:
+            if !scribeCoordinator.isTranscriptOnly && !scribeCoordinator.isRecordingMemoryCommand {
+                hud.writingCue = .composing
+            }
+        case .scribed:
+            if scribeCoordinator.reviewLabel == .polished { hud.writingCue = .polished }
+        default:
+            break
+        }
         if case .listening(let id) = state, !scribeCoordinator.isRefining,
            scribeWaveformLevels.contains(where: { $0 > 0 }) {
             hud.waveformDrawing = scribePerformanceRecorder.drawing(for: id)

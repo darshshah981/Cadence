@@ -334,8 +334,8 @@ struct OnboardingView: View {
         if appModel.featureFlags.scribeEnabled {
             features.append((
                 .system("textformat"),
-                "Writing profiles",
-                "Set tone, length, punctuation, and formatting globally or per app."
+                "Writing by app",
+                "See Dictation cleanup and choose how Compose drafts in each app."
             ))
         }
         features.append((

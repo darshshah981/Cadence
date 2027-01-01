@@ -11,6 +11,8 @@ Each of the three processes gets a temporary home, an isolated meeting journey, 
 
 The workspace group renders the default configuration with Compose enabled and meetings off. It includes Today at 980 and 1228 points, permission and model setup, history with example dictations, Settings and onboarding. The full group enables meetings and Compose. The disabled group hides both. The provider and model states in these examples are simulated.
 
+The workspace group also captures the expanded TextEdit options, Slack and Codex Compose examples, advanced instructions and the recording pill during listening, successful polishing and uncertain insertion. The editor uses synthetic instructions with saving disabled.
+
 Settings runs at 384, 520, 560 and 720 points. The smallest width is the content area of the 420-point Settings window after padding. The native category picker switches to tabs at 560 points. Each Settings capture checks the scroll view bounds and rejects content that requires horizontal scrolling.
 
 Open `index.html` locally to compare light, dark and high-contrast Aqua. The third column requests a larger SwiftUI type size, reduced motion, reduced transparency and differentiation without color. Fixed fonts may stay the same size. Preferences on the Mac are unchanged. Select an image for the full-size view. The receipt includes the binary, source, resource and manifest hashes. Each manifest includes the PNG hashes, point dimensions, scroll extent and actual offset. The renderer moves the underlying scroll view and checks each reached offset before saving. It separately visits the long calendar message, the meeting list and the frontmost History detail.

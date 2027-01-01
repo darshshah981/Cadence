@@ -802,7 +802,8 @@ final class HUDWindowController {
         applyAppearanceToPanels()
         let requestedPresentation = HUDPresentation(
             visualState: state.visualState,
-            isExpanded: viewModel.isExpanded
+            isExpanded: viewModel.isExpanded,
+            writingCue: state.writingCue
         )
         if HUDActiveContentTransition.shouldDefer(
             current: viewModel.presentation,
@@ -1607,7 +1608,8 @@ enum DictionaryFeedback: Equatable {
 extension HUDState {
     func canUpdateMeterInPlace(with next: HUDState) -> Bool {
         isVisible && next.isVisible && visualState.representsCapture &&
-            visualState == next.visualState && recordingIndicator == nil && next.recordingIndicator == nil &&
+            visualState == next.visualState && writingCue == next.writingCue &&
+            recordingIndicator == nil && next.recordingIndicator == nil &&
             !showsSubtitle && !next.showsSubtitle && subtitle.isEmpty && next.subtitle.isEmpty &&
             dictationPreview == nil && next.dictationPreview == nil
     }
@@ -1616,6 +1618,9 @@ extension HUDState {
 struct HUDPresentation: Equatable {
     let visualState: HUDVisualState
     let isExpanded: Bool
+    var writingCue: HUDWritingCue? = nil
+
+    var completionText: String { writingCue == .polished ? "Polished" : "Done" }
 
     var exposesInteractiveChildren: Bool {
         visualState == .idle && isExpanded
@@ -1678,6 +1683,14 @@ final class HUDViewModel: ObservableObject {
     @Published private(set) var copyTarget: CopyTarget?
     var canCopyLast: Bool { copyTarget != nil }
     var onCopyRecovery: ((CopyTarget, RecoveryCopy) -> Void)?
+
+    /// Only offer the one-click recovery when no text was typed. Uncertain
+    /// or partial deliveries retain their existing review choices.
+    var missedDictation: CopyTarget? {
+        guard let target = copyTarget, target.notice == .notInserted, !target.requiresReview,
+              canCopy(.full, from: target) else { return nil }
+        return target
+    }
 
     func updateCopyTarget(id: UUID?, hasUnsentText: Bool, notice: DictationDeliveryNotice? = nil) {
         clearCopyFeedback()
@@ -1830,7 +1843,7 @@ final class HUDViewModel: ObservableObject {
     }
 
     var presentation: HUDPresentation {
-        HUDPresentation(visualState: state.visualState, isExpanded: isExpanded)
+        HUDPresentation(visualState: state.visualState, isExpanded: isExpanded, writingCue: state.writingCue)
     }
 
     var shouldMorphApplicationMark: Bool {

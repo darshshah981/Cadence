@@ -23,6 +23,13 @@ struct SettingsView: View {
     @ObservedObject var appModel: AppModel
     var maxContentWidth: CGFloat?
     var contentPadding = EdgeInsets()
+    private static let appsAnchor = "writing-by-app"
+    @State private var revealApps = false
+    @State private var textEditExpanded = false
+    @State private var newApplication: InstalledApplicationDescriptor?
+    @State private var appRuleError: String?
+    @State private var pendingApplicationEditor: ApplicationConfiguration?
+    @State private var writingCounts = AppWritingCounts()
     @State private var isApplicationPickerPresented = false
     @State private var editingApplicationConfiguration: ApplicationConfiguration?
     @State private var shortcutDraft: PersonalShortcut?
@@ -39,15 +46,37 @@ struct SettingsView: View {
                 HStack(spacing: 12) {
                     CadencePageTitle(title: "Settings")
                     Spacer(minLength: 6)
+                    if appModel.featureFlags.scribeEnabled {
+                        Button {
+                            selectCategory(.scribe)
+                            revealApps = true
+                        } label: {
+                            Label("By app", systemImage: "square.grid.2x2")
+                                .fixedSize()
+                        }
+                        .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                        .controlSize(.small)
+                        .help("Compare Dictation and Compose in each app")
+                        .accessibilityLabel("Writing by app")
+                        .accessibilityIdentifier("settings-writing-by-app")
+                    }
                     if compact { categorySelector }
                 }
                 if !compact { settingsRail }
-                settingsContent
-                    // A new category starts at the top even if the previous
-                    // category had a long list of profiles or shortcuts.
-                    .id(appModel.settingsPresentationState.selectedCategory)
+                ScrollViewReader { scroll in
+                    settingsContent
+                        .id(appModel.settingsPresentationState.selectedCategory)
+                        .task(id: revealApps) {
+                            guard revealApps, appModel.settingsPresentationState.selectedCategory == .scribe else { return }
+                            await Task.yield()
+                            guard !Task.isCancelled else { return }
+                            scroll.scrollTo(Self.appsAnchor, anchor: .top)
+                            revealApps = false
+                        }
+                }
             }
             .tint(FlowTheme.brand)
+            .cadenceFocusAppearance()
             .frame(maxWidth: 750, alignment: .topLeading)
             .frame(maxWidth: .infinity, alignment: .top)
             .padding(contentPadding)
@@ -60,17 +89,24 @@ struct SettingsView: View {
                     return appModel.saveWritingStyleProfile(draft, replacing: original) ? nil : appModel.personalizationSaveWarning
                 }
             }
-            .sheet(isPresented: $isApplicationPickerPresented) {
+            .sheet(isPresented: $isApplicationPickerPresented, onDismiss: {
+                guard let editor = pendingApplicationEditor else { return }
+                pendingApplicationEditor = nil
+                editingApplicationConfiguration = editor
+            }) {
                 InstalledApplicationPickerSheet(
                     applications: appModel.installedApplications,
                     configurations: appModel.applicationConfigurations,
                     onRefresh: appModel.refreshInstalledApplications,
-                    onSelect: addApplication
+                    onSelect: addApplication,
+                    snapshot: writingSnapshot
                 )
             }
             .sheet(item: $editingApplicationConfiguration) { configuration in
                 ApplicationPromptEditorSheet(
                     configuration: configuration,
+                    adaptsCompose: appModel.scribeAppAdaptationEnabled,
+                    cleanup: appModel.transcriptionConfiguration.appAwarePolishingEnabled,
                     onSave: saveApplicationPromptConfiguration
                 )
             }
@@ -148,6 +184,7 @@ struct SettingsView: View {
                 case .scribe:
                     if appModel.featureFlags.scribeEnabled {
                         scribeSection
+                        appsSection
                         scribeIntegrationsSection
                     }
                 case .meetings:
@@ -194,79 +231,171 @@ struct SettingsView: View {
                     ScribeProviderManagementView(appModel: appModel)
                 }
             }
-            if appModel.featureFlags.composeContextEnabled {
-                settingsSection(title: "Selected text (preview)") {
-                    FlowSectionCard {
-                        ScribeSelectedTextContextSettingsView(appModel: appModel)
-                    }
-                }
-            }
-            if appModel.featureFlags.composeMemoryEnabled && appModel.featureFlags.composeAdaptersEnabled {
-                settingsSection(title: "TextEdit session memory (preview)") {
-                    FlowSectionCard {
-                        ScribeSessionMemorySettingsView(appModel: appModel)
-                    }
-                }
-            }
-            if appModel.featureFlags.composePersistentMemoryEnabled
-                || appModel.scribePersistentMemoryPreferences.acceptedDisclosureRevision > 0 {
-                settingsSection(title: "Saved memory (preview)") {
-                    FlowSectionCard {
-                        ScribePersistentMemorySettingsView(appModel: appModel)
-                    }
-                }
-            }
-            settingsSection(title: "My writing defaults") {
+            settingsSection(title: "Default Compose style") {
                 FlowSectionCard { ComposeGlobalWritingDefaultsView(appModel: appModel) }
             }
-            settingsSection(title: "Project styles") {
+            settingsSection(title: "Project styles for one recording") {
                 FlowSectionCard { ComposeProjectStylesView(appModel: appModel) }
             }
-            settingsSection(title: "TextEdit writing defaults") {
-                FlowSectionCard { ComposeTextEditWritingDefaultsView(appModel: appModel) }
+            textEditOptions
+        }
+    }
+
+    private var textEditOptions: some View {
+        let showsMemory = appModel.featureFlags.composeMemoryEnabled && appModel.featureFlags.composeAdaptersEnabled
+        let saved = appModel.scribeTextEditWritingDefaults.summary
+        let memory = showsMemory && appModel.scribeSessionMemoryPreferences.permitsTextEditUse
+        let showsSavedFacts = appModel.featureFlags.composePersistentMemoryEnabled
+            || appModel.scribePersistentMemoryPreferences.acceptedDisclosureRevision > 0
+        let selected = appModel.featureFlags.composeContextEnabled
+            && appModel.scribeSelectedTextContextPreferences.permitsTextEditCapture
+        return FlowSectionCard {
+            DisclosureGroup(isExpanded: $textEditExpanded) {
+                ComposeTextEditWritingDefaultsView(appModel: appModel)
+                if appModel.featureFlags.composeContextEnabled {
+                    insetDivider
+                    ScribeSelectedTextContextSettingsView(appModel: appModel)
+                }
+                if showsMemory {
+                    insetDivider
+                    Text("Session memory · Preview").font(.headline).padding([.top, .horizontal], 12)
+                    ScribeSessionMemorySettingsView(appModel: appModel)
+                }
+                if showsSavedFacts {
+                    insetDivider
+                    ScribePersistentMemorySettingsView(appModel: appModel)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Apple TextEdit only")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                    Text("Optional Compose settings for Apple’s TextEdit app. Other editors and Dictation are unaffected.")
+                        .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if appModel.scribeTextEditWritingDefaultsUnavailable {
+                        Text("Saved preferences unavailable").font(.caption).foregroundStyle(FlowTheme.error)
+                    } else if !saved.isEmpty {
+                        Text(appModel.scribeTextEditWritingDefaultsSupersededByProfile
+                             ? "Saved but paused by the TextEdit rule · \(saved)"
+                             : "Saved for TextEdit · \(saved)")
+                            .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                    if selected {
+                        Text("Selected text enabled for Apple Intelligence")
+                            .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                    if memory {
+                        Text("Document recognition enabled").font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                    if showsSavedFacts && appModel.scribePersistentMemoryPreferences.permitsTextEditRetention {
+                        Text("Saved memory enabled · Manage or forget facts here")
+                            .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    }
+                }
             }
-            appsSection
+            .disclosureGroupStyle(CadenceDisclosureGroupStyle(accessibilityIdentifier: "settings-textedit-only"))
+            .padding(12)
+        }
+    }
+
+    private var writingSnapshot: AppWritingSettingsSnapshot {
+        var snapshot = appModel.appWritingSettings
+        snapshot.scoped = writingCounts
+        return snapshot
+    }
+
+    private func refreshWritingCounts() {
+        writingCounts = AppWritingCounts(
+            vocabulary: appModel.transcriptionConfiguration.vocabularyText,
+            activeShortcuts: appModel.spokenShortcutsEnabled ? appModel.personalizationLibrary.shortcuts : []
+        )
+    }
+
+    private var writingProviderNotice: String? {
+        switch appModel.scribeProviderReadiness {
+        case .ready: nil
+        case .setupRequired, .removed: "Choose a writing provider below to use these Compose styles."
+        case .disabled: "Your writing provider is off. Your Compose styles are saved."
+        case .validating: "Checking the writing provider for Compose…"
+        case .temporarilyUnavailable: "Your writing provider is temporarily unavailable. Your Compose styles are saved."
+        case .configurationInvalid, .deprecated, .needsAttention: "Check your writing provider below before using Compose."
         }
     }
 
     private var appsSection: some View {
-        settingsSection(title: "App profiles") {
+        let snapshot = writingSnapshot
+        let saved = appModel.applicationConfigurations.sorted {
+            $0.application.lastKnownDisplayName.localizedStandardCompare($1.application.lastKnownDisplayName) == .orderedAscending
+        }
+        let suggestedApps = appModel.installedApplications.filter { application in
+            guard application.isInstalled, application.isUserFacing,
+                  snapshot.showsInOverview(application) else { return false }
+            return ApplicationSettingsConfigurationState.resolve(
+                application: application, configurations: saved
+            ) == .unconfigured
+        }
+        return settingsSection(title: "Writing by app") {
             FlowSectionCard {
+                VStack(alignment: .leading, spacing: 8) {
+                    Label("Dictation types what you say. Compose drafts a message or prompt.", systemImage: "text.bubble")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(FlowTheme.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Text(snapshot.cleansDictation
+                         ? "Dictation adjusts spacing and punctuation at insertion. Compose uses the app where you start speaking."
+                         : "App cleanup is off in Dictation. Compose uses the app where you start speaking.")
+                        .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
+                insetDivider
                 SettingsToggleRow(
                     title: "Adapt Compose to the app",
-                    description: nil,
+                    description: snapshot.adaptsCompose
+                        ? "An enabled app rule takes priority over your usual Compose style. The switches below affect Compose only."
+                        : "App rules are paused. Your saved rules stay here until you turn this back on.",
                     isOn: scribeAppAdaptationBinding,
                     accessibilityIdentifier: "scribe-adaptation-toggle"
                 )
-                .help("Use the enabled profile for the app where a Compose recording begins.")
-                insetDivider
-
-                if appModel.applicationConfigurations.isEmpty {
-                    Text("No app profiles yet.")
-                        .font(.system(size: 12))
-                        .foregroundStyle(FlowTheme.textSecondary)
+                if let writingProviderNotice {
+                    Text(writingProviderNotice)
+                        .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding([.horizontal, .bottom], 12)
+                }
+                ForEach(saved) { rule in
+                    insetDivider
+                    configuredApplicationRow(rule, snapshot: snapshot)
+                }
+                ForEach(suggestedApps) { app in
+                    insetDivider
+                    HStack(spacing: 10) {
+                        applicationSummary(app, snapshot: snapshot)
+                        Button("Customize") { addApplication(app) }
+                            .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                            .controlSize(.small)
+                            .accessibilityLabel("Customize Compose in \(app.writingDisplayName)")
+                    }
+                    .padding(12)
+                }
+                if saved.isEmpty && suggestedApps.isEmpty {
+                    insetDivider
+                    Text("Choose an app below to see how it handles your words. Saving a rule is optional.")
+                        .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(12)
-                } else {
-                    ForEach(Array(appModel.applicationConfigurations.enumerated()), id: \.element.id) { index, configuration in
-                        if index > 0 { insetDivider }
-                        configuredApplicationRow(configuration)
-                    }
                 }
-
-                if !appModel.applicationConfigurations.isEmpty {
-                    insetDivider
-                }
+                insetDivider
                 Button {
                     appModel.refreshInstalledApplications()
                     isApplicationPickerPresented = true
                 } label: {
                     HStack(spacing: 9) {
-                        Image(systemName: "plus")
-                            .font(.system(size: 11, weight: .semibold))
-                            .frame(width: 20)
-                        Text("Add app")
-                            .font(.system(size: 12, weight: .medium))
+                        Image(systemName: "plus").frame(width: 20)
+                        Text("View or add an app").font(.system(size: 12, weight: .medium))
                         Spacer()
                     }
                     .foregroundStyle(FlowTheme.textPrimary)
@@ -275,100 +404,162 @@ struct SettingsView: View {
                 }
                 .buttonStyle(.cadencePlain)
                 .accessibilityIdentifier("settings-add-application")
+                if let appRuleError {
+                    Text(appRuleError).font(.callout).foregroundStyle(FlowTheme.error)
+                        .fixedSize(horizontal: false, vertical: true).padding(12)
+                }
             }
         }
-        .onAppear { appModel.refreshInstalledApplications() }
+        .id(Self.appsAnchor)
+        .onAppear {
+            refreshWritingCounts()
+            appModel.refreshInstalledApplications()
+        }
+        .onChange(of: appModel.transcriptionConfiguration.vocabularyText) { _, _ in refreshWritingCounts() }
+        .onChange(of: appModel.personalizationLibrary.shortcuts) { _, _ in refreshWritingCounts() }
+        .onChange(of: appModel.spokenShortcutsEnabled) { _, _ in refreshWritingCounts() }
+    }
+
+    private func applicationSummary(
+        _ app: InstalledApplicationDescriptor, snapshot: AppWritingSettingsSnapshot
+    ) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(nsImage: InstalledApplicationPickerIconCache.shared.icon(for: app.bundleURL))
+                .resizable().scaledToFit().frame(width: 28, height: 28)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 5) {
+                Text(verbatim: app.writingDisplayName)
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(FlowTheme.textPrimary)
+                    .lineLimit(2)
+                AppWritingSummaryLines(summary: snapshot.summary(for: app))
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
     }
 
     private func configuredApplicationRow(
-        _ configuration: ApplicationConfiguration
+        _ configuration: ApplicationConfiguration, snapshot: AppWritingSettingsSnapshot
     ) -> some View {
-        HStack(spacing: 10) {
-            Image(nsImage: InstalledApplicationPickerIconCache.shared.icon(
-                for: configuration.application.lastKnownBundleURL
-            ))
-            .resizable()
-            .scaledToFit()
-            .frame(width: 28, height: 28)
-            .accessibilityHidden(true)
-
-            Text(configuration.application.lastKnownDisplayName)
-                .font(.system(size: 13, weight: .medium))
-                .foregroundStyle(FlowTheme.textPrimary)
-                .lineLimit(1)
-
-            Spacer(minLength: 12)
-
-            Button {
+        let reference = configuration.application
+        let app = appModel.installedApplications.first {
+            $0.bundleIdentifier == reference.bundleIdentifier && $0.bundleURL.standardizedFileURL == reference.lastKnownBundleURL.standardizedFileURL
+        } ?? InstalledApplicationDescriptor(
+            bundleURL: reference.lastKnownBundleURL, bundleIdentifier: reference.bundleIdentifier,
+            displayName: reference.lastKnownDisplayName, version: nil, build: nil,
+            isInstalled: appModel.installedApplications.isEmpty, isRunning: false
+        )
+        return HStack(spacing: 10) {
+            applicationSummary(app, snapshot: snapshot)
+            Button("Edit") {
+                newApplication = nil
                 editingApplicationConfiguration = configuration
-            } label: {
-                Image(systemName: "pencil")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                    .frame(width: 26, height: 26)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.cadencePlain)
-            .accessibilityLabel("Edit \(configuration.application.lastKnownDisplayName) prompt")
-            .accessibilityIdentifier("settings-edit-application-\(configuration.id.uuidString)")
-
-            CadenceToggle(
-                title: "Enable \(configuration.application.lastKnownDisplayName)",
-                isOn: Binding(
-                    get: { configuration.isEnabled },
-                    set: { enabled in
-                        Task {
-                            try? await appModel.setApplicationConfigurationEnabled(
-                                configuration.id,
-                                enabled: enabled
-                            )
-                        }
-                    }
-                )
-            )
-            .labelsHidden()
+            .buttonStyle(CadenceActionButtonStyle(role: .secondary))
             .controlSize(.small)
+            .accessibilityLabel("Edit Compose instructions for \(app.writingDisplayName)")
+            .accessibilityIdentifier("settings-edit-application-\(configuration.id.uuidString)")
+            VStack(spacing: 3) {
+                ruleSwitch(configuration, name: app.writingDisplayName)
+                    .disabled(!snapshot.adaptsCompose)
+                Text(ruleStatus(configuration, in: app, adaptsCompose: snapshot.adaptsCompose))
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .accessibilityHidden(true)
+            }
+            .frame(minWidth: 44)
         }
         .padding(12)
         .accessibilityElement(children: .contain)
     }
 
+    private func ruleStatus(
+        _ configuration: ApplicationConfiguration, in app: InstalledApplicationDescriptor, adaptsCompose: Bool
+    ) -> String {
+        guard adaptsCompose else { return "Paused" }
+        guard configuration.isEnabled else { return "Off" }
+        return app.isInstalled ? "On" : "Saved"
+    }
+
+    private func ruleSwitch(_ configuration: ApplicationConfiguration, name: String) -> some View {
+        CadenceToggle(
+            title: "Use Compose rule for \(name)",
+            isOn: Binding(
+                get: { configuration.isEnabled },
+                set: { enabled in
+                    Task { @MainActor in
+                        do {
+                            _ = try await appModel.setApplicationConfigurationEnabled(configuration.id, enabled: enabled)
+                            appRuleError = nil
+                        } catch {
+                            appRuleError = "Couldn’t change this rule. Your previous setting is still saved."
+                        }
+                    }
+                }
+            )
+        )
+            .labelsHidden()
+            .controlSize(.small)
+            .help("Use this rule for Compose only. Dictation keeps its own settings.")
+    }
+
     private func addApplication(_ application: InstalledApplicationDescriptor) {
-        Task { @MainActor in
-            let configuration: ApplicationConfiguration
-            if case let .configured(existing) = ApplicationSettingsConfigurationState.resolve(
-                application: application,
-                configurations: appModel.applicationConfigurations
-            ) {
-                configuration = existing
-            } else {
-                guard let created = try? await appModel.upsertApplicationConfiguration(
-                    for: application,
-                    familyID: .general
-                ) else { return }
-                configuration = created
+        let selection = ApplicationSettingsConfigurationState.resolve(
+            application: application, configurations: appModel.applicationConfigurations
+        )
+        let configuration: ApplicationConfiguration
+        switch selection {
+        case .configured(let existing):
+            newApplication = nil
+            configuration = existing
+        case .unconfigured:
+            // Looking up an app or cancelling the editor must not install a
+            // generic rule over a built-in Slack or coding preset.
+            let reference = ApplicationReference(
+                bundleIdentifier: application.bundleIdentifier, lastKnownBundleURL: application.bundleURL,
+                lastKnownDisplayName: application.displayName
+            )
+            guard let draft = try? ApplicationConfiguration(
+                application: reference, isEnabled: true,
+                familyID: ScribeGuidanceResolver.builtInFamily(for: application.bundleIdentifier) ?? .general,
+                presetSelection: .familyDefault, customGuidance: nil, revision: 0
+            ) else {
+                appRuleError = "Couldn’t open this app. Refresh the list and try again."
+                return
             }
+            configuration = draft
+            newApplication = application
+        }
+        appRuleError = nil
+        if isApplicationPickerPresented {
+            pendingApplicationEditor = configuration
             isApplicationPickerPresented = false
-            await Task.yield()
+        } else {
             editingApplicationConfiguration = configuration
         }
     }
 
     private func saveApplicationPromptConfiguration(
-        _ configuration: ApplicationConfiguration,
-        familyID: ScribeEnvironmentFamilyID,
-        promptOverride: ScribeCustomGuidance?
-    ) {
-        Task {
-            _ = try? await appModel.updateApplicationConfiguration(
-                configuration.id,
-                isEnabled: configuration.isEnabled,
-                familyID: familyID,
-                presetSelection: .familyDefault,
-                customGuidance: configuration.customGuidance,
-                promptOverride: promptOverride
+        _ configuration: ApplicationConfiguration, familyID: ScribeEnvironmentFamilyID,
+        preset: ScribePresetSelection, notes: ScribeCustomGuidance?, override: ScribeCustomGuidance?
+    ) async throws {
+        if let newApplication {
+            guard ApplicationSettingsConfigurationState.resolve(
+                application: newApplication, configurations: appModel.applicationConfigurations
+            ) == .unconfigured else { throw ApplicationConfigurationWriterError.staleSnapshot }
+            _ = try await appModel.upsertApplicationConfiguration(
+                for: newApplication, familyID: familyID, presetSelection: preset,
+                customGuidance: notes, promptOverride: override, createOnly: true
+            )
+        } else {
+            _ = try await appModel.updateApplicationConfiguration(
+                configuration.id, isEnabled: configuration.isEnabled, familyID: familyID,
+                presetSelection: preset, customGuidance: notes, promptOverride: override,
+                replacing: configuration
             )
         }
+        appRuleError = nil
     }
 
     private func selectCategory(_ category: SettingsCategoryID) {
@@ -550,7 +741,7 @@ struct SettingsView: View {
     }
 
     private var writingStyleSection: some View {
-        settingsSection(title: "Writing Style") {
+        settingsSection(title: "Speech and cleanup") {
             FlowSectionCard {
                 qualityControls
                     .disabled(appModel.installingSpeechModel != nil)
@@ -568,11 +759,26 @@ struct SettingsView: View {
                 }
                 insetDivider
                 SettingsToggleRow(
-                    title: "Clean up text for each app",
-                    description: nil,
+                    title: "Adapt punctuation and spacing",
+                    description: "Dictation only. Add punctuation in writing apps and skip the final space in chat and code. Compose instructions never rewrite your dictation.",
                     isOn: appAwarePolishingBinding
                 )
-                .help("Adapt punctuation and spacing for chat, writing, code, and terminal apps.")
+                .accessibilityIdentifier("dictation-app-punctuation")
+                insetDivider
+                Label {
+                    VStack(alignment: .leading, spacing: 5) {
+                        Text("A sparkle means cleanup or spelling rules may apply. “Polished” means Cadence changed the recognized text.")
+                        if appModel.featureFlags.scribeEnabled {
+                            Text("To review a transcript before inserting it, choose “Record words only…” from the Cadence menu bar icon.")
+                        }
+                    }
+                } icon: {
+                    Image(systemName: "sparkles").foregroundStyle(FlowTheme.brand)
+                }
+                .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(12)
             }
         }
     }
@@ -663,9 +869,12 @@ struct SettingsView: View {
             }
             FlowSectionCard {
                 HStack(spacing: 12) {
-                    Text("Spoken shortcuts")
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundStyle(FlowTheme.textPrimary)
+                    SettingsLabelRow(
+                        title: "Spoken shortcuts",
+                        description: appModel.featureFlags.scribeEnabled
+                            ? "Expand a phrase in Dictation or Compose."
+                            : "Expand a phrase during Dictation."
+                    )
                     Spacer()
                     CadenceToggle(
                         title: "Enable spoken shortcuts",
@@ -746,52 +955,29 @@ struct SettingsView: View {
                     .transition(.opacity.combined(with: .move(edge: .top)))
                 }
 
-                if appModel.featureFlags.scribeEnabled {
+                if appModel.featureFlags.scribeEnabled && !appModel.personalizationLibrary.styleProfiles.isEmpty {
                     insetDivider
-                    personalizationHeader(
-                        title: "Writing profiles",
-                        description: "Choose tone and formatting globally or for one app.",
-                        buttonTitle: "Add profile"
-                    ) {
-                        editingStyleProfile = WritingStyleProfile(name: "")
-                    }
-
-                    if appModel.personalizationLibrary.styleProfiles.isEmpty {
-                        personalizationEmptyRow("No writing profiles yet.")
-                    } else {
+                    DisclosureGroup {
+                        Text("Saved for reference. These older profiles don’t affect Dictation or Compose. Use By app for current rules.")
+                            .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         ForEach(appModel.personalizationLibrary.styleProfiles) { profile in
                             insetDivider
                             PersonalizationItemRow(
                                 title: profile.name,
-                                detail: profile.appBundleIdentifier.map { "App: \($0)" } ?? "All apps",
-                                isEnabled: Binding(
-                                    get: { profile.isEnabled },
-                                    set: { appModel.setWritingStyleProfileEnabled(id: profile.id, enabled: $0) }
-                                ),
+                                detail: profile.appBundleIdentifier ?? "All apps",
                                 onEdit: { editingStyleProfile = profile },
                                 onDelete: { appModel.deleteWritingStyleProfile(id: profile.id) }
                             )
                         }
+                    } label: {
+                        Text("Older writing profiles · Inactive")
                     }
+                    .disclosureGroupStyle(CadenceDisclosureGroupStyle(accessibilityIdentifier: "settings-archived-profiles"))
+                    .padding(12)
                 }
             }
         }
-    }
-
-    private func personalizationHeader(
-        title: String,
-        description: String,
-        buttonTitle: String,
-        action: @escaping () -> Void
-    ) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            SettingsLabelRow(title: title, description: description)
-            Spacer()
-            Button(buttonTitle, action: action)
-                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-                .controlSize(.small)
-        }
-        .padding(12)
     }
 
     private func personalizationEmptyRow(_ message: String) -> some View {
@@ -1753,12 +1939,19 @@ struct DictionarySpellingForm: View {
     }
 }
 
-private struct InstalledApplicationPickerSheet: View {
+private extension InstalledApplicationDescriptor {
+    var writingDisplayName: String {
+        AppWritingSummary.displayName(displayName, bundleIdentifier: bundleIdentifier)
+    }
+}
+
+struct InstalledApplicationPickerSheet: View {
     let applications: [InstalledApplicationDescriptor]
     let configurations: [ApplicationConfiguration]
     let onRefresh: () -> Void
     let onSelect: (InstalledApplicationDescriptor) -> Void
     var forDictionary = false
+    var snapshot: AppWritingSettingsSnapshot? = nil
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
@@ -1774,7 +1967,7 @@ private struct InstalledApplicationPickerSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Text(forDictionary ? "Choose a dictation app" : "Add app")
+                Text(forDictionary ? "Choose a dictation app" : "Writing by app")
                     .font(.system(size: 18, weight: .semibold))
                     .foregroundStyle(FlowTheme.textPrimary)
                 Spacer()
@@ -1826,6 +2019,7 @@ private struct InstalledApplicationPickerSheet: View {
         .frame(width: 500, height: 540)
         .background(FlowTheme.background)
         .onAppear(perform: onRefresh)
+        .cadenceFocusAppearance()
         .accessibilityIdentifier("settings-installed-application-picker")
     }
 
@@ -1842,6 +2036,7 @@ private struct InstalledApplicationPickerSheet: View {
             isConfigured = false
         }
 
+        let summary = snapshot?.summary(for: application)
         return Button {
             onSelect(application)
         } label: {
@@ -1855,294 +2050,349 @@ private struct InstalledApplicationPickerSheet: View {
                 .accessibilityHidden(true)
 
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(application.displayName)
+                    Text(verbatim: application.writingDisplayName)
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(FlowTheme.textPrimary)
                     if forDictionary {
                         Text(application.bundleIdentifier).font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                            .lineLimit(1)
+                    } else if let summary {
+                        AppWritingSummaryLines(summary: summary)
                     }
                 }
-                .lineLimit(1)
 
                 Spacer()
 
                 if isConfigured {
-                    Text("Added")
+                    Text("Edit")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundStyle(FlowTheme.textSecondary)
                 } else {
-                    Image(systemName: forDictionary ? "chevron.right" : "plus")
+                    Image(systemName: "chevron.right")
                         .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(FlowTheme.textSecondary)
                 }
             }
             .padding(.horizontal, 16)
-            .frame(height: 52)
+            .padding(.vertical, forDictionary ? 0 : 10)
+            .frame(minHeight: 52)
             .contentShape(Rectangle())
         }
         .buttonStyle(.cadencePlain)
         .accessibilityLabel(
-            forDictionary ? "Choose \(application.displayName), \(application.bundleIdentifier)"
-                : (isConfigured ? "Edit \(application.displayName)" : "Add \(application.displayName)")
+            forDictionary ? "Choose \(application.writingDisplayName), \(application.bundleIdentifier)"
+                : (isConfigured ? "Edit \(application.writingDisplayName)" : "View \(application.writingDisplayName)")
         )
+        .accessibilityValue(summary.map { value in
+            "Dictation, \(value.dictation). Compose, \(value.compose)." + (value.shared.map { " Both, \($0)." } ?? "")
+        } ?? "")
     }
 }
 
-private struct ApplicationPromptEditorSheet: View {
-    let configuration: ApplicationConfiguration
-    let onSave: (
-        ApplicationConfiguration,
-        ScribeEnvironmentFamilyID,
-        ScribeCustomGuidance?
-    ) -> Void
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var familyID: ScribeEnvironmentFamilyID
-    @State private var promptText: String
-    @State private var isEditing = false
-    @FocusState private var promptFocused: Bool
-    @State private var showsInstructions = false
-    @State private var didResetStyle = false
-    @State private var validationMessage: String?
-
-    init(
-        configuration: ApplicationConfiguration,
-        onSave: @escaping (
-            ApplicationConfiguration,
-            ScribeEnvironmentFamilyID,
-            ScribeCustomGuidance?
-        ) -> Void
-    ) {
-        self.configuration = configuration
-        self.onSave = onSave
-        _familyID = State(initialValue: configuration.familyID)
-        _promptText = State(initialValue: ApplicationPromptProjection.effectiveInstructions(
-            for: configuration
-        ))
-    }
+private struct AppWritingSummaryLines: View {
+    let summary: AppWritingSummary
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            ScrollView {
-                editorContent
-            }
-            .frame(height: showsInstructions ? 480 : 350)
-
-            HStack {
-                Button("Restore preset") {
-                    promptText = presetInstructions(for: familyID)
-                    didResetStyle = true
-                    isEditing = false
-                    validationMessage = nil
-                }
-                .buttonStyle(CadenceActionButtonStyle(role: .quiet))
-                .controlSize(.small)
-                .accessibilityIdentifier("settings-restore-application-prompt")
-
-                Spacer()
-
-                Button("Cancel") { dismiss() }
-                    .buttonStyle(CadenceActionButtonStyle(role: .secondary))
-                    .controlSize(.small)
-                    .keyboardShortcut(.cancelAction)
-                    .accessibilityIdentifier("settings-cancel-application-prompt")
-                Button("Save") { save() }
-                    .buttonStyle(CadenceActionButtonStyle(role: .primary))
-                    .controlSize(.small)
-                    .keyboardShortcut(.return, modifiers: .command)
-                    .help("Save app prompt (⌘Return)")
-                    .accessibilityHint("Command Return saves this app prompt")
-                    .accessibilityIdentifier("settings-save-application-prompt")
-            }
-        }
-        .padding(18)
-        .frame(width: 520)
-        .background(FlowTheme.background)
-        .onChange(of: familyID) { _, newFamily in
-            promptText = presetInstructions(for: newFamily)
-            didResetStyle = true
-            isEditing = false
-            validationMessage = nil
-        }
-    }
-
-    private var editorContent: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 12) {
-                Image(nsImage: InstalledApplicationPickerIconCache.shared.icon(
-                    for: configuration.application.lastKnownBundleURL
-                ))
-                .resizable()
-                .scaledToFit()
-                .frame(width: 36, height: 36)
-                .accessibilityHidden(true)
-
-                Text(configuration.application.lastKnownDisplayName)
-                    .font(.system(size: 18, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textPrimary)
-
-                Spacer()
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text("Writing style")
-                    .font(.system(size: 12, weight: .medium))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                FlowSegmentedControl(
-                    options: ScribeEnvironmentFamilyID.allCases,
-                    selection: $familyID,
-                    title: \.settingsDisplayName
-                )
-            }
-
-            VStack(alignment: .leading, spacing: 8) {
-                Text(stylePresentation.description)
-                    .font(.system(size: 13))
-                    .foregroundStyle(FlowTheme.textPrimary)
-                Text(isCustomized ? "Customized instructions" : "Built-in instructions")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                    .accessibilityIdentifier("settings-style-customization-state")
-                Text(isCustomized
-                     ? "Illustrative preset example · Your custom instructions may produce different results."
-                     : "Illustrative preset example")
-                    .font(.system(size: 11))
-                    .foregroundStyle(FlowTheme.textSecondary)
-                exampleText("Before", text: stylePresentation.before)
-                exampleText("After", text: stylePresentation.after)
-                if didResetStyle {
-                    Text("This draft now uses the selected preset. Save to apply it, or Cancel to keep your saved instructions.")
-                        .font(.system(size: 11))
-                        .foregroundStyle(FlowTheme.textSecondary)
-                }
-            }
-
-            DisclosureGroup(isExpanded: $showsInstructions) {
-                VStack(alignment: .leading, spacing: 8) {
-                    HStack {
-                        Text("Effective instructions")
-                            .font(.system(size: 12, weight: .medium))
-                            .foregroundStyle(FlowTheme.textSecondary)
-                        Spacer()
-                        Button {
-                            isEditing.toggle()
-                        } label: {
-                            Image(systemName: "pencil")
-                                .font(.system(size: 11, weight: .semibold))
-                                .frame(width: 26, height: 26)
-                        }
-                        .buttonStyle(.cadencePlain)
-                        .accessibilityLabel("Edit app prompt")
-                        .accessibilityIdentifier("settings-application-prompt-pencil")
-                    }
-
-                    Group {
-                        if isEditing {
-                            TextEditor(text: $promptText)
-                                .font(.system(size: 12))
-                                .scrollContentBackground(.hidden)
-                                .padding(8)
-                                .focused($promptFocused)
-                                .accessibilityLabel("App prompt")
-                                .accessibilityHint("Command Return saves. Escape cancels.")
-                                .accessibilityIdentifier("settings-application-prompt-editor")
-                                .task {
-                                    await Task.yield()
-                                    guard !Task.isCancelled else { return }
-                                    promptFocused = true
-                                }
-                        } else {
-                            ScrollView {
-                                Text(promptText)
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(FlowTheme.textPrimary)
-                                    .frame(maxWidth: .infinity, alignment: .topLeading)
-                                    .textSelection(.enabled)
-                                    .padding(10)
-                            }
-                            .accessibilityIdentifier("settings-application-prompt-preview")
-                        }
-                    }
-                    .frame(height: 190)
-                    .background(
-                        FlowTheme.subtle,
-                        in: RoundedRectangle(cornerRadius: 9, style: .continuous)
-                    )
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 9, style: .continuous)
-                            .stroke(
-                                isEditing ? FlowTheme.accent.opacity(0.7) : FlowTheme.border,
-                                lineWidth: 1
-                            )
-                    }
-
-                }
-                .padding(.top, 8)
-            } label: {
-                Text("Customize instructions")
-            }
-            .disclosureGroupStyle(CadenceDisclosureGroupStyle(
-                accessibilityIdentifier: "settings-customize-instructions"
-            ))
-
-            if let validationMessage {
-                Text(validationMessage)
-                    .font(.system(size: 11))
-                    .foregroundStyle(FlowTheme.error)
-            }
-
-        }
-        .fixedSize(horizontal: false, vertical: true)
-    }
-
-    private var stylePresentation: WritingStylePresentation {
-        WritingStylePresentation.forFamily(familyID)
-    }
-
-    private var isCustomized: Bool {
-        promptText != presetInstructions(for: familyID)
-    }
-
-    private func exampleText(_ label: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(label)
-                .font(.system(size: 11, weight: .semibold))
+            line("Dictation", summary.dictation)
+            line("Compose", summary.compose)
+            if let shared = summary.shared { line("Both", shared) }
+        }
+    }
+
+    private func line(_ title: String, _ detail: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 7) {
+            Text(title)
+                .font(.system(size: 11.5, weight: .medium))
                 .foregroundStyle(FlowTheme.textSecondary)
-            Text(text)
+                .frame(width: 56, alignment: .leading)
+            Text(verbatim: detail)
                 .font(.system(size: 12))
                 .foregroundStyle(FlowTheme.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+/// A draft stays local until Save. Changing the example style never discards
+/// a handwritten replacement, extra instructions or a saved explicit preset.
+struct ApplicationPromptEditorSheet: View {
+    typealias Save = (
+        ApplicationConfiguration, ScribeEnvironmentFamilyID,
+        ScribePresetSelection, ScribeCustomGuidance?, ScribeCustomGuidance?
+    ) async throws -> Void
+
+    let configuration: ApplicationConfiguration
+    let adaptsCompose: Bool
+    let cleanup: Bool
+    let onSave: Save
+
+    @Environment(\.dismiss) private var dismiss
+    @State private var draft: AppInstructionDraft
+    @State private var isEditing = false
+    @FocusState private var promptFocused: Bool
+    @State private var showsInstructions = false
+    @State private var didResetStyle = false
+    @State private var saving = false
+    @State private var validationMessage: String?
+
+    init(configuration: ApplicationConfiguration, adaptsCompose: Bool, cleanup: Bool, onSave: @escaping Save) {
+        self.configuration = configuration
+        self.adaptsCompose = adaptsCompose
+        self.cleanup = cleanup
+        self.onSave = onSave
+        _draft = State(initialValue: AppInstructionDraft(configuration))
     }
 
-    private func presetInstructions(
-        for familyID: ScribeEnvironmentFamilyID
-    ) -> String {
-        guard let family = ScribeGuidanceCatalog.releaseOne.family(familyID),
-              let preset = ScribeGuidanceCatalog.releaseOne.preset(
-                family.defaultPresetID,
-                in: familyID
-              ) else {
-            return ""
+    private var appName: String {
+        AppWritingSummary.displayName(configuration.application.lastKnownDisplayName,
+                                      bundleIdentifier: configuration.application.bundleIdentifier)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 13) {
+            HStack(spacing: 11) {
+                Image(nsImage: InstalledApplicationPickerIconCache.shared.icon(
+                    for: configuration.application.lastKnownBundleURL
+                ))
+                .resizable().scaledToFit().frame(width: 34, height: 34)
+                .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(verbatim: appName).font(.system(size: 18, weight: .semibold)).lineLimit(2)
+                    Text("Compose only").font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(FlowTheme.accent)
+                }
+                Spacer()
+                Text(draft.isCustomized ? "Customized instructions" : "Built-in instructions")
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .accessibilityIdentifier("settings-style-customization-state")
+            }
+            HStack(alignment: .firstTextBaseline, spacing: 7) {
+                Text("Dictation").fontWeight(.medium)
+                Text(AppWritingSummary.dictation(for: configuration.application.bundleIdentifier, cleanup: cleanup))
+                Text("· Unchanged here")
+            }
+            .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("settings-application-dictation-summary")
+            if !adaptsCompose || !configuration.isEnabled {
+                Label(adaptsCompose
+                    ? "This rule is off. Turn it on in By app to use your changes."
+                    : "App rules are paused. Turn on “Adapt Compose to the app” to use your changes.",
+                      systemImage: "pause.circle")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
+            Divider()
+            ScrollViewReader { proxy in
+                ScrollView {
+                    editorContent
+                        .padding(.trailing, 6)
+                        .padding(.vertical, 3)
+                }
+                .onChange(of: showsInstructions) { _, expanded in
+                    if expanded { scrollToInstructions(proxy) }
+                }
+                .onChange(of: isEditing) { _, editing in
+                    if editing { scrollToInstructions(proxy) }
+                }
+            }
+            .frame(height: showsInstructions ? 365 : (draft.replacesPreset ? 238 : 315))
+            if let validationMessage {
+                Text(validationMessage).font(.callout).foregroundStyle(FlowTheme.error)
+                    .fixedSize(horizontal: false, vertical: true)
+            } else if didResetStyle {
+                Text("Save to apply the preset. Cancel keeps your saved instructions.")
+                    .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+            }
+            Divider()
+            footer
         }
-        return preset.compiledInstructions
+        .disabled(saving)
+        .interactiveDismissDisabled(saving)
+        .cadenceFocusAppearance()
+        .padding(18)
+        .frame(width: 522)
+        .background(FlowTheme.background)
+        .foregroundStyle(FlowTheme.textPrimary)
+        .tint(FlowTheme.brand)
+    }
+
+    private var footer: some View {
+        HStack {
+            Button("Restore preset") {
+                draft.restorePreset()
+                didResetStyle = true
+                isEditing = false
+                showsInstructions = false
+                validationMessage = nil
+            }
+            .buttonStyle(CadenceActionButtonStyle(role: .quiet))
+            .controlSize(.small)
+            .accessibilityIdentifier("settings-restore-application-prompt")
+            Spacer()
+            Button("Cancel") { dismiss() }
+                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                .controlSize(.small)
+                .keyboardShortcut(.cancelAction)
+                .accessibilityIdentifier("settings-cancel-application-prompt")
+            Button(saving ? "Saving…" : "Save") { save() }
+                .buttonStyle(CadenceActionButtonStyle(role: .primary))
+                .controlSize(.small)
+                .keyboardShortcut(.return, modifiers: .command)
+                .help("Save Compose rule (⌘Return)")
+                .accessibilityIdentifier("settings-save-application-prompt")
+        }
+    }
+
+    private var editorContent: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            FlowSegmentedControl(
+                options: ScribeEnvironmentFamilyID.allCases,
+                selection: $draft.familyID,
+                title: \.settingsDisplayName
+            )
+            .accessibilityLabel("Compose style")
+            if draft.replacesPreset {
+                Text("Your own instructions replace the preset. Open Full instructions to edit them. Restore preset clears both fields when you save.")
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            } else {
+                example
+            }
+            VStack(alignment: .leading, spacing: 5) {
+                Text("Extra instructions for Compose").font(.system(size: 12, weight: .medium))
+                TextField(draft.exampleNote, text: $draft.notes, axis: .vertical)
+                    .lineLimit(2...5)
+                    .textFieldStyle(.plain)
+                    .padding(.vertical, 6)
+                    .cadenceSettingsFieldChrome()
+                    .accessibilityLabel("Extra instructions for Compose in \(appName)")
+                    .accessibilityIdentifier("settings-application-notes")
+                Text("Your writing provider receives these instructions when Compose uses this rule.")
+                    .font(.caption).foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            DisclosureGroup(isExpanded: $showsInstructions) {
+                fullInstructions.id("instructions-body")
+            } label: {
+                Text("Full instructions · Advanced").font(.system(size: 12, weight: .medium))
+            }
+            .disclosureGroupStyle(CadenceDisclosureGroupStyle(
+                accessibilityIdentifier: "settings-customize-instructions"
+            ))
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var example: some View {
+        let style = WritingStylePresentation.forFamily(draft.familyID)
+        return VStack(alignment: .leading, spacing: 8) {
+            if case let .explicit(preset) = draft.preset {
+                Text(AppWritingSummary.style(for: draft.familyID, presetID: preset.rawValue))
+                    .font(.system(size: 12, weight: .semibold))
+            }
+            Text(style.description).font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            VStack(alignment: .leading, spacing: 6) {
+                exampleLine("You say", style.before)
+                exampleLine("Example draft", style.after)
+            }
+            .padding(10)
+            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 9))
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("settings-application-example")
+        }
+    }
+
+    private func exampleLine(_ label: String, _ text: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 10) {
+            Text(label).font(.system(size: 11, weight: .medium)).foregroundStyle(FlowTheme.textSecondary)
+                .frame(width: 80, alignment: .leading)
+            Text(verbatim: text).font(.system(size: 12))
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    private var fullInstructions: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text("Editing this text replaces the preset. Extra instructions still apply.")
+                    .font(.callout).foregroundStyle(FlowTheme.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                Spacer()
+                Button(isEditing ? "Preview" : "Edit") {
+                    isEditing.toggle()
+                }
+                .buttonStyle(CadenceActionButtonStyle(role: .secondary))
+                .controlSize(.small)
+                .accessibilityIdentifier("settings-application-prompt-pencil")
+            }
+            Group {
+                if isEditing {
+                    TextEditor(text: $draft.fullText)
+                        .font(.system(size: 12))
+                        .scrollContentBackground(.hidden)
+                        .padding(8)
+                        .focused($promptFocused)
+                        .accessibilityLabel("Full Compose instructions")
+                        .accessibilityHint("Command Return saves. Escape cancels.")
+                        .accessibilityIdentifier("settings-application-prompt-editor")
+                        .task {
+                            await Task.yield()
+                            guard !Task.isCancelled else { return }
+                            promptFocused = true
+                        }
+                } else {
+                    ScrollView {
+                        Text(verbatim: draft.fullText)
+                            .font(.system(size: 12))
+                            .frame(maxWidth: .infinity, alignment: .topLeading)
+                            .textSelection(.enabled)
+                            .padding(10)
+                    }
+                    .accessibilityIdentifier("settings-application-prompt-preview")
+                }
+            }
+            .frame(height: 160)
+            .background(FlowTheme.subtle, in: RoundedRectangle(cornerRadius: 9))
+            .overlay {
+                RoundedRectangle(cornerRadius: 9)
+                    .stroke(isEditing ? FlowTheme.accent.opacity(0.7) : FlowTheme.border, lineWidth: 1)
+            }
+        }
+    }
+
+    private func scrollToInstructions(_ proxy: ScrollViewProxy) {
+        Task { @MainActor in
+            await Task.yield()
+            if showsInstructions { proxy.scrollTo("instructions-body", anchor: .bottom) }
+        }
     }
 
     private func save() {
-        do {
-            let normalized = try ScribeCustomGuidance(promptText)
-            let preset = presetInstructions(for: familyID)
-            let promptOverride = normalized.rawValue == preset ? nil : normalized
-            onSave(configuration, familyID, promptOverride)
-            dismiss()
-        } catch ApplicationConfigurationValidationError.guidanceTooLarge {
-            validationMessage = "Keep the prompt under 2,000 bytes."
-        } catch {
-            validationMessage = "Remove unsupported control characters."
+        guard !saving else { return }
+        saving = true
+        Task { @MainActor in
+            defer { saving = false }
+            do {
+                let fields = try draft.validated()
+                try await onSave(configuration, draft.familyID, draft.preset, fields.notes, fields.replacement)
+                dismiss()
+            } catch ApplicationConfigurationValidationError.guidanceTooLarge {
+                validationMessage = "Each field can hold up to 2,000 bytes. Shorten the instructions and try again."
+            } catch is ApplicationConfigurationValidationError {
+                validationMessage = "Remove unsupported control characters and try again."
+            } catch ApplicationConfigurationWriterError.staleSnapshot, ApplicationConfigurationWriterError.missingConfiguration,
+                    ApplicationConfigurationWriterError.concurrentMutation {
+                validationMessage = "This rule changed elsewhere. Copy your edits before reopening it. Nothing was overwritten."
+            } catch {
+                validationMessage = "Couldn’t save this Compose rule. Your edits are still here. Try again."
+            }
         }
     }
 }
+
 
 private extension ScribeEnvironmentFamilyID {
     var settingsDisplayName: String {
@@ -2531,6 +2781,26 @@ private struct WaveformSensitivityRow: View {
 }
 
 #if DEBUG
+extension SettingsView {
+    static func reviewTextEdit(_ model: AppModel) -> Self {
+        precondition(ScribeLaunchFixtures.offscreenReview)
+        var view = Self(appModel: model)
+        view._textEditExpanded = State(initialValue: true)
+        return view
+    }
+}
+
+extension ApplicationPromptEditorSheet {
+    static func review(_ configuration: ApplicationConfiguration, expanded: Bool) -> Self {
+        precondition(ScribeLaunchFixtures.offscreenReview)
+        var view = Self(configuration: configuration, adaptsCompose: true, cleanup: true) { _, _, _, _, _ in
+            preconditionFailure("Offscreen review cannot save an app rule")
+        }
+        view._showsInstructions = State(initialValue: expanded)
+        return view
+    }
+}
+
 private struct HUDMotionSlider: View {
     let title: String
     @Binding var value: Double
@@ -2916,16 +3186,12 @@ private struct PersonalShortcutRow: View {
 private struct PersonalizationItemRow: View {
     let title: String
     let detail: String
-    @Binding var isEnabled: Bool
     let onEdit: () -> Void
     let onDelete: () -> Void
     @State private var confirmsDeletion = false
 
     var body: some View {
         HStack(alignment: .top, spacing: 12) {
-            CadenceToggle(title: "Enable \(title)", isOn: $isEnabled)
-                .labelsHidden()
-                .controlSize(.small)
             VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.system(size: 12, weight: .medium))
@@ -3057,7 +3323,7 @@ private struct WritingStyleProfileEditor: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text(isNew ? "Add writing profile" : "Edit writing profile")
+            Text(isNew ? "Add writing profile" : "Edit archived profile")
                 .font(.title2.weight(.semibold))
             if let warning {
                 Label(warning, systemImage: "exclamationmark.triangle")

@@ -4,6 +4,133 @@ import Testing
 
 struct ApplicationConfigurationTests {
     @Test
+    func summaryUsesRealAppIdentityAndKeepsComposeSeparateFromDictation() throws {
+        let fixture = try ApplicationStoreFixture()
+        defer { fixture.cleanUp() }
+        let rule = try fixture.configuration().normalized()
+        let app = InstalledApplicationDescriptor(
+            bundleURL: rule.application.lastKnownBundleURL, bundleIdentifier: rule.application.bundleIdentifier,
+            displayName: "Slack", version: nil, build: nil, isInstalled: true, isRunning: true
+        )
+        let catalog = ApplicationConfigurationLoadResult.valid(.init(revision: 1, configurations: [rule]))
+        func snapshot(_ state: ApplicationConfigurationLoadResult, adapt: Bool = true,
+                      cleanup: Bool = true) -> AppWritingSettingsSnapshot {
+            .init(adaptsCompose: adapt, cleansDictation: cleanup, library: state, presets: .absent,
+                  global: .init(isEnabled: true, tone: .warm, preferConcise: true),
+                  textEdit: .init(tone: .formal, preferConcise: false))
+        }
+        let resolved = snapshot(catalog).summary(for: app)
+        #expect(resolved.dictation.contains("No space at the end"))
+        #expect(resolved.compose == "Formal messages + your instructions")
+        #expect(!resolved.compose.contains("British"))
+        #expect(!resolved.compose.contains("Warm"))
+        let paused = snapshot(catalog, adapt: false).summary(for: app)
+        #expect(paused.dictation == resolved.dictation)
+        #expect(paused.compose.contains("Warm · Concise"))
+        #expect(paused.compose.contains("app rules off"))
+        let basic = snapshot(catalog, cleanup: false).summary(for: app)
+        #expect(basic.dictation.contains("app cleanup off"))
+        #expect(basic.compose == resolved.compose)
+        #expect(snapshot(.rejected(.malformed)).summary(for: app).compose.contains("unavailable"))
+
+        func installed(_ id: String, _ path: String) -> InstalledApplicationDescriptor {
+            .init(bundleURL: URL(fileURLWithPath: path), bundleIdentifier: id, displayName: "Editor",
+                  version: nil, build: nil, isInstalled: true, isRunning: false)
+        }
+        let otherSlack = installed(app.bundleIdentifier, "/Other/Slack.app")
+        #expect(snapshot(catalog).summary(for: otherSlack).compose.contains("Conversational messages"))
+        let codex = installed("com.openai.codex", "/Applications/Codex.app")
+        #expect(snapshot(.absent).summary(for: codex).compose.contains("Coding prompts"))
+        let textEdit = installed("com.apple.TextEdit", "/System/Applications/TextEdit.app")
+        let duplicate = installed("com.apple.TextEdit", "/Other/TextEdit.app")
+        #expect(snapshot(.absent).summary(for: textEdit).compose.contains("Formal · Concise"))
+        #expect(snapshot(.absent).summary(for: duplicate).compose.contains("Warm · Concise"))
+        #expect(!snapshot(.absent).summary(for: duplicate).compose.contains("TextEdit"))
+        #expect(snapshot(.absent).summary(for: textEdit).dictation.contains("sentence punctuation"))
+    }
+
+    @Test
+    func byAppIncludesScopedSpellingsAndActiveShortcutsWithoutDisclosingTheirContents() {
+        let id = "com.example.Writer"
+        let writer = InstalledApplicationDescriptor(
+            bundleURL: URL(fileURLWithPath: "/Applications/Example.app"), bundleIdentifier: id,
+            displayName: "Writer", version: nil, build: nil, isInstalled: true, isRunning: false
+        )
+        var view = AppWritingSettingsSnapshot(adaptsCompose: true, cleansDictation: true, library: .absent,
+                                              presets: .absent, global: .init(), textEdit: .init())
+        #expect(!view.showsInOverview(writer))
+        view.scoped = AppWritingCounts(
+            vocabulary: "Jo: joe\n[app=com.example.Writer] Mayra: myra\n[app=other.app] Mira: myra",
+            activeShortcuts: [.init(trigger: "signed", template: "Private expansion", scope: .application(id)),
+                              .init(trigger: "other", template: "Example", isEnabled: false, scope: .application(id)),
+                              .init(trigger: "global", template: "Global")]
+        )
+        let summary = view.summary(for: writer)
+        #expect(view.showsInOverview(writer))
+        #expect(summary.dictation.contains("1 app spelling"))
+        #expect(!summary.dictation.contains("Mayra"))
+        #expect(!summary.compose.contains("spelling"))
+        #expect(summary.shared == "1 app shortcut")
+        #expect(AppWritingSummary.displayName("ChatGPT", bundleIdentifier: "com.openai.codex") == "ChatGPT (Codex)")
+        #expect(AppWritingSummary.displayName("ChatGPT", bundleIdentifier: id) == "ChatGPT")
+    }
+
+    @Test
+    func instructionsKeepNotesPresetAndReplacementIndependentUntilExplicitRestore() throws {
+        let fixture = try ApplicationStoreFixture()
+        defer { fixture.cleanUp() }
+        let prior = try fixture.configuration()
+        let rule = try ApplicationConfiguration(
+            application: prior.application, isEnabled: false, familyID: prior.familyID,
+            presetSelection: prior.presetSelection, customGuidance: prior.customGuidance,
+            promptOverride: ScribeCustomGuidance("Keep all references."), revision: 3
+        )
+        var draft = AppInstructionDraft(rule)
+        #expect(draft.isCustomized)
+        #expect(draft.fullText == "Keep all references.")
+        let unchanged = try draft.validated()
+        #expect(unchanged.notes == rule.customGuidance)
+        #expect(unchanged.replacement == rule.promptOverride)
+        draft.familyID = .coding
+        #expect(draft.preset == .familyDefault)
+        #expect(draft.fullText == "Keep all references.")
+        draft.familyID = .messaging
+        #expect(draft.preset == prior.presetSelection)
+        draft.notes = String(repeating: "é", count: 1_001)
+        #expect(throws: ApplicationConfigurationValidationError.guidanceTooLarge) { try draft.validated() }
+        draft.restorePreset()
+        #expect(!draft.isCustomized)
+        #expect(draft.preset == .familyDefault)
+        let reset = try draft.validated()
+        #expect(reset.notes == nil && reset.replacement == nil)
+        draft.notes = "  Be brief.  "
+        let extra = try draft.validated()
+        #expect(extra.notes?.rawValue == "Be brief.")
+        #expect(extra.replacement == nil)
+        #expect(!draft.fullText.contains("Be brief."))
+        #expect(rule.promptOverride?.rawValue == "Keep all references.")
+    }
+
+    @Test
+    func aNewRuleCannotReplaceAnAppThatChangedWhileTheEditorWasOpen() async throws {
+        let fixture = try ApplicationStoreFixture()
+        defer { fixture.cleanUp() }
+        let writer = ApplicationConfigurationWriter(store: fixture.store)
+        let app = InstalledApplicationDescriptor(
+            bundleURL: URL(fileURLWithPath: "/Applications/Slack.app"),
+            bundleIdentifier: "com.tinyspeck.slackmacgap", displayName: "Slack",
+            version: nil, build: nil, isInstalled: true, isRunning: false
+        )
+        _ = try await writer.upsert(application: app, familyID: .messaging, createOnly: true)
+        let saved = fixture.store.load()
+        await #expect(throws: ApplicationConfigurationWriterError.staleSnapshot) {
+            try await writer.upsert(application: app, familyID: .general, createOnly: true)
+        }
+        #expect(fixture.store.load() == saved)
+    }
+
+
+    @Test
     func styleEducationLeavesCustomAndLegacyGuidanceUntouched() throws {
         let fixture = try ApplicationStoreFixture()
         defer { fixture.cleanUp() }

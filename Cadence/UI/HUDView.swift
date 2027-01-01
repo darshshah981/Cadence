@@ -166,10 +166,10 @@ struct HUDView: View {
             if HUDApplicationCueTransition.usesStableStatusContainer(
                 current: model.presentation.visualState,
                 previous: model.previousPresentation?.visualState
-            ), let incoming = statusDescriptor(for: model.presentation.visualState) {
+            ), let incoming = statusDescriptor(for: model.presentation) {
                 stableStatusPill(
                     incoming: incoming,
-                    outgoing: model.previousPresentation.flatMap { statusDescriptor(for: $0.visualState) },
+                    outgoing: model.previousPresentation.flatMap { statusDescriptor(for: $0) },
                     renderedWidth: morphWidth
                 )
             } else {
@@ -227,6 +227,7 @@ struct HUDView: View {
             model: model
         ))
         .onAppear { model.setReducedMotion(reduceMotion) }
+        .cadenceFocusAppearance()
         .onChange(of: reduceMotion) { _, reduced in
             model.setReducedMotion(reduced)
         }
@@ -349,7 +350,7 @@ struct HUDView: View {
         case .success:
             statusPill(
                 icon: .success,
-                text: "Done",
+                text: presentation.completionText,
                 targetWidth: model.targetWidth(for: presentation),
                 renderedWidth: renderedWidth,
                 hidesApplicationMark: hidesApplicationMark
@@ -453,6 +454,19 @@ struct HUDView: View {
         }
         .frame(width: size.width, height: size.height)
         .clipShape(HUDAdaptiveShape(position: model.position))
+        .overlay(alignment: usesTrailingAttachment ? .bottomLeading : .bottomTrailing) {
+            if let cue = model.state.writingCue {
+                Image(systemName: "sparkles")
+                    .font(.system(size: 10, weight: .semibold))
+                    .foregroundStyle(FlowTheme.elevated)
+                    .frame(width: 14, height: 14)
+                    .background(FlowTheme.brand, in: Circle())
+                    .offset(x: usesTrailingAttachment ? -6 : 6, y: 5)
+                    .help(cue.explanation)
+                    .accessibilityHidden(true)
+                    .allowsHitTesting(false)
+            }
+        }
     }
 
     private var attachment: HUDContentAttachment {
@@ -774,8 +788,8 @@ struct HUDView: View {
         }
     }
 
-    private func statusDescriptor(for state: HUDVisualState) -> StatusDescriptor? {
-        switch state {
+    private func statusDescriptor(for presentation: HUDPresentation) -> StatusDescriptor? {
+        switch presentation.visualState {
         case .idle:
             return nil
         case .recording, .scribeRecording:
@@ -797,7 +811,7 @@ struct HUDView: View {
         case .unverified:
             return StatusDescriptor(icon: .review, text: "Check text")
         case .success:
-            return StatusDescriptor(icon: .success, text: "Done")
+            return StatusDescriptor(icon: .success, text: presentation.completionText)
         case .cancelled:
             return StatusDescriptor(icon: .cancelled, text: "Cancelled")
         case .error(let message):
@@ -1078,6 +1092,7 @@ private struct HUDRootAccessibilityModifier: ViewModifier {
                     visualState: presentation.visualState,
                     application: application
                 ))
+                .accessibilityValue(captureEnded ? "" : presentation.writingCue?.explanation ?? "")
                 .accessibilityHint(captureEnded ? "" : indicator?.controlHint ?? presentation.visualState.accessibilityHint ?? "")
                 .accessibilityIdentifier("cadence-floating-bar")
                 .accessibilityAction(named: "Move to top left") { model.requestMove(to: .topLeft) }

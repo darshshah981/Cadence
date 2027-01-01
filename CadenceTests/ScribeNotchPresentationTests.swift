@@ -4,6 +4,30 @@ import Testing
 @testable import Cadence
 
 struct ScribeNotchPresentationTests {
+    @Test @MainActor
+    func reviewedTextLabelsNeverCallManualEditsOrOriginalWordsPolished() {
+        let result = ScribeResult(requestID: UUID(), text: "Please send the invoice.")
+        let model = ScribeNotchViewModel()
+        model.setReducedMotion(true)
+        let original = "ask for the invoice"
+        #expect(ScribeDraftLabel.resolve(source: nil, spoken: nil, written: result.text, wordsOnly: false) == nil)
+        #expect(ScribeDraftLabel.resolve(source: .originalGeneration, spoken: result.text + " ",
+                                         written: result.text, wordsOnly: false) == .yourWords)
+        for source in [ScribeDraftRevisionSource.originalGeneration, .manualEdit, .originalTranscript, .voiceRefinement] {
+            let label = ScribeDraftLabel.resolve(source: source, spoken: original, written: result.text, wordsOnly: false)
+            let expected: ScribeDraftLabel = source == .manualEdit ? .edited : source == .originalTranscript ? .yourWords : .polished
+            #expect(label == expected)
+            var review = ScribeNotchPresentation.project(state: .reviewing(result), literalTranscript: original, failureMessage: nil)
+            review.draftLabel = label
+            model.apply(review)
+            #expect(model.statusText == expected.title)
+            #expect(model.displayedResult == result.text)
+            #expect(model.showsDraftActions)
+        }
+        #expect(ScribeDraftLabel.resolve(source: .originalGeneration, spoken: original,
+                                         written: result.text, wordsOnly: true) == .yourWords)
+    }
+
     private let requestID = UUID()
 
     @Test

@@ -2067,6 +2067,19 @@ final class ScribeCoordinator {
         }
     }
 
+    var reviewLabel: ScribeDraftLabel? {
+        guard case let .reviewing(result) = state, result == reviewedResult,
+              !isRefining, !insertionOutcomeUncertain, !isPersistentMemoryCommandAction else { return nil }
+        if usesSelectedTextContext {
+            guard let source = selectedTextReviewSource, !source.isUnchanged, !source.isExcluded else { return nil }
+            return .polished
+        }
+        return ScribeDraftLabel.resolve(
+            source: editableDraft?.source, spoken: literalRecoveryTranscript,
+            written: result.text, wordsOnly: isTranscriptOnly
+        )
+    }
+
     var editableDraft: ScribeDraftVersion? {
         guard case .reviewing(let result) = state, result == reviewedResult,
               !isStarting, !isRefining, !insertionOutcomeUncertain,

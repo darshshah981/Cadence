@@ -121,6 +121,7 @@ private enum InterfaceReview {
                 try await render.capture("workspace-general", 980, 640, MainWindowView.review(.settings, model: model))
                 model.selectSettingsCategory(.scribe)
                 try await render.capture("workspace-compose", 1228, 768, MainWindowView.review(.settings, model: model))
+                try await render.writingSettings(model)
                 model.replayOnboarding()
                 try await render.capture("workspace-welcome", 820, 560, OnboardingView(appModel: model))
                 model.skipOnboarding()
@@ -225,6 +226,45 @@ private enum InterfaceReview {
         let label: String
         let dark: Bool
         let large: Bool
+
+        @MainActor func writingSettings(_ model: AppModel) async throws {
+            // Only synthetic app references and instructions enter the gallery.
+            try await capture("writing-textedit", 520, 560, SettingsView.reviewTextEdit(model))
+            for (name, identifier, family) in [
+                ("Slack", "com.tinyspeck.slackmacgap", ScribeEnvironmentFamilyID.messaging),
+                ("ChatGPT", "com.openai.codex", .coding)
+            ] {
+                let isCustom = family == .messaging
+                let config = try ApplicationConfiguration(
+                    application: ApplicationReference(
+                        bundleIdentifier: identifier, lastKnownBundleURL: URL(fileURLWithPath: "/Applications/" + name + ".app"),
+                        lastKnownDisplayName: name
+                    ),
+                    isEnabled: true, familyID: family, presetSelection: .familyDefault,
+                    customGuidance: isCustom ? try ScribeCustomGuidance("Use one short paragraph.") : nil,
+                    revision: 1
+                )
+                try await capture("writing-" + family.rawValue, 522, 496,
+                                  ApplicationPromptEditorSheet.review(config, expanded: false))
+                if isCustom {
+                    try await capture("writing-advanced", 522, 560,
+                                      ApplicationPromptEditorSheet.review(config, expanded: true))
+                }
+            }
+            for (name, visual, cue) in [
+                ("listening", HUDVisualState.recording(triggerMode: .holdToTalk, showsHint: false), HUDWritingCue.cleanupEnabled),
+                ("polished", .success, .polished),
+                ("check", .unverified, .polished)
+            ] {
+                let hud = HUDViewModel()
+                hud.setReducedMotion(true)
+                hud.position = name == "check" ? .bottomRight : .bottomCenter
+                hud.apply(.init(visualState: visual, subtitle: "", level: 0.42, waveformLevels: [0.1, 0.7, 0.9, 0.46],
+                                isVisible: true, showsSubtitle: false, writingCue: cue))
+                hud.finishMorph()
+                try await capture("writing-" + name, 308, 50, HUDView(model: hud))
+            }
+        }
 
         @MainActor func panelStates(width: Int, sample: Bool) async throws {
             let setup = ScribeProviderSetupView(onDeviceUnavailableReason: "Local writing is unavailable on this Mac.",

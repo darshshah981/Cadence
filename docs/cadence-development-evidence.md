@@ -1,5 +1,15 @@
 # Cadence development evidence
 
+## Writing by app and missed dictation
+
+**Settings → By app** compares Dictation and Compose using the app identity and rules used at recording time. App switches edit Compose guidance only. The summary lists app-scoped spellings, shared shortcuts and the effective style. The editor separates a short preference from a full prompt override. Preview and Cancel preserve existing settings. Apple TextEdit options are grouped together, project styles apply to one recording and archived profiles are labelled inactive.
+
+Pointer clicks suppress focus outlines inside Cadence. Keyboard navigation restores the focus cue. A sparkle signals possible cleanup while recording. Final feedback distinguishes text that changed, unchanged words, manual edits, clipboard delivery and uncertain insertion. This comparison creates no additional transcript store.
+
+If an ordinary editable field briefly reports a different empty cursor, two fresh checks must confirm the original location before any write. The normal path has no extra wait. A lasting mismatch stops insertion. **Not inserted** replaces the ambiguous selection warning. The menu can copy the exact missed revision on request. Partial and uncertain deliveries retain their separate review flow.
+
+The signed Debug run reported 925 passing checks, no failures and four opt-in skips covering a signed document reopen, two local writing-model exercises and foreground keyboard focus. The privacy scan passed. Native offscreen review captured 185 settings, editor, pill and draft frames and six recovery frames in light, dark and larger high-contrast variants. Activating **By app** at 384 and 720 points scrolled to the correct section in each appearance. A synthetic copy handler accepted one current result and rejected a stale one without touching the clipboard. These checks did not reproduce the user’s editor session or verify the appearance of every system focus ring on a physical screen.
+
 ## One prepared speech model and current vocabulary
 
 Dictation and Compose can reuse one prepared Base English model. Each recording still owns its audio, cancellation, draft and destination. Fast and Accurate change how much work the selected recognizer can do. They no longer change the selected model. A [built-in vocabulary](cadence-speech-vocabulary.md) adds 2,511 preferred spellings and 603 alternatives. Base English can use the public spellings to finish a partly decoded name. A separate formatter applies the spelling to ordinary prose, after command detection. Personal dictionary entries take priority. The switch in Settings → Dictation → Dictionary controls both stages. Meetings stay separate.

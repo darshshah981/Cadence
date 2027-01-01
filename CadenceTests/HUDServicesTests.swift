@@ -1479,6 +1479,23 @@ struct HUDAnimationClockTests {
 
 struct HUDReleaseHardeningTests {
     @Test
+    func aChangedWritingCueRefreshesThePillWithoutChangingItsWidth() {
+        var listening = HUDState(visualState: .recording(triggerMode: .tapToStartStop, showsHint: false),
+                                 subtitle: "", level: 0.4, waveformLevels: [], isVisible: true, showsSubtitle: false)
+        var updated = listening
+        updated.writingCue = .cleanupEnabled
+        #expect(!listening.canUpdateMeterInPlace(with: updated))
+        listening.writingCue = .cleanupEnabled
+        #expect(listening.canUpdateMeterInPlace(with: updated))
+        let standard = HUDPresentation(visualState: .success, isExpanded: false)
+        let polished = HUDPresentation(visualState: .success, isExpanded: false, writingCue: .polished)
+        #expect(standard.completionText == "Done")
+        #expect(polished.completionText == "Polished")
+        #expect(HUDContentSizing.width(for: standard, nameWidth: 32) == HUDContentSizing.width(for: polished, nameWidth: 32))
+        #expect(HUDState.idle.writingCue == nil && HUDState.logoIdle.writingCue == nil)
+    }
+
+    @Test
     @MainActor
     func activationFeedbackFiresOncePerListeningSessionOnly() {
         let service = HardeningCapturingFeedbackService()
@@ -1649,6 +1666,37 @@ struct HUDReleaseHardeningTests {
         #expect(!copied)
         #expect(pasteboard.replaceCount == 1)
         #expect(savedDrafts == 0 && successFeedback == 0 && failureFeedback == 1)
+    }
+
+    @Test
+    @MainActor
+    func missedDictationRecoveryOnlyUsesTheDisplayedUnsentRevisionWhileIdle() throws {
+        let model = HUDViewModel()
+        model.apply(.logoIdle)
+        let id = UUID()
+        var copies = [UUID]()
+        model.onCopyRecovery = { target, _ in copies.append(target.revision) }
+        for notice in [DictationDeliveryNotice.cursorAdvanced, .checkEditor, .eventsPosted, .interrupted,
+                       .clipboardOnly, .returnSkipped] {
+            model.updateCopyTarget(id: id, hasUnsentText: false, notice: notice)
+            #expect(model.missedDictation == nil)
+        }
+        model.updateCopyTarget(id: id, hasUnsentText: true, notice: .notInserted)
+        #expect(model.missedDictation == nil)
+        model.updateCopyTarget(id: id, hasUnsentText: false, notice: .notInserted)
+        let first = try #require(model.missedDictation)
+        model.requestCopy(.full, from: first)
+        model.updateCopyTarget(id: id, hasUnsentText: false, notice: .notInserted)
+        model.requestCopy(.full, from: first)
+        let next = try #require(model.missedDictation)
+        model.apply(.init(visualState: .transcribing, subtitle: "", level: 0, waveformLevels: [],
+                          isVisible: true, showsSubtitle: false))
+        #expect(model.missedDictation == nil)
+        model.requestCopy(.full, from: next)
+        #expect(copies == [first.revision])
+        model.apply(.logoIdle)
+        model.updateCopyTarget(id: nil, hasUnsentText: false)
+        #expect(model.missedDictation == nil)
     }
 
     @Test

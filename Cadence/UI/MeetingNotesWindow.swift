@@ -71,6 +71,7 @@ struct MeetingNotesView: View {
         }
         .frame(minWidth: 720, minHeight: 500)
         .background(FlowTheme.background)
+        .cadenceFocusAppearance()
         .toolbar {
             if presentation == .standalone {
                 ToolbarItem(placement: .primaryAction) {

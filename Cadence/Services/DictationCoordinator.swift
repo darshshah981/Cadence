@@ -38,7 +38,7 @@ enum CadenceError: LocalizedError {
         case .clipboardChanged:
             return "Clipboard changed — use Copy Last"
         case .selectionMoved:
-            return "Cursor or selection changed — use Copy Last"
+            return "Not inserted. The editor reported a different cursor or selection. Open the Cadence menu to copy your dictation."
         case .partialDictation:
             return "Recording interrupted — use Copy Last to review"
         case .insertionInterrupted:
@@ -1021,7 +1021,8 @@ final class DictationCoordinator {
             timing.deliveryStart = clock.nowNanoseconds()
             let insertionStartedAt = Date()
             do {
-                func verifyStartingField() throws {
+                @discardableResult
+                func verifyStartingField(allowCaretRecheck: Bool = false) throws -> Bool {
                     guard activeSessionID == sessionID else { throw CancellationError() }
                     if let capture = activeTargetCapture {
                         guard targetAuthority.matchesCurrent(capture.process) else {
@@ -1036,11 +1037,29 @@ final class DictationCoordinator {
                     } else if !isClipboardOnlySession {
                         throw ApplicationTargetAuthorityError.noExternalTarget
                     }
-                    try selectionPin?.verifyStartingSelection()
+                    let position = try selectionPin?.startingPosition() ?? .unchanged
                     if pinnedFieldIsCurrent?() == false { throw ApplicationTargetAuthorityError.targetChanged }
                     try Task.checkCancellation()
+                    switch position {
+                    case .unchanged: return true
+                    case .differentCaret where allowCaretRecheck: return false
+                    case .differentCaret, .differentSelection:
+                        throw commandOnly ? CadenceError.returnSkipped : CadenceError.selectionMoved
+                    }
                 }
-                try verifyStartingField()
+                // A custom editor can briefly report a different empty caret
+                // during layout. Only the original caret can authorize typing.
+                // Require two full, stable checks before the first side effect.
+                // Never settle a replacement, a command or a chosen destination.
+                let mayRecheck = !askedForDestination && !leftStartingApp && !finishedElsewhere
+                    && !commandInterpretation.shouldPressReturn && !copiesToClipboard
+                    && targetAssessment?.needsClipboardBackup == false && selectionPin?.original.length == 0
+                if try !verifyStartingField(allowCaretRecheck: mayRecheck) {
+                    for _ in 0..<2 {
+                        try await Task.sleep(for: .milliseconds(16))
+                        try verifyStartingField()
+                    }
+                }
                 if !insertionText.isEmpty && (copiesToClipboard ||
                     (!askedForDestination && targetAssessment?.needsClipboardBackup == true)) {
                     // No suspension between checking ownership and requesting the write.
@@ -1048,7 +1067,7 @@ final class DictationCoordinator {
                     guard let clipboardGenerationAtStart else { throw CadenceError.clipboardChanged }
                     let outcome = pasteboardWriter.replaceContents(
                         with: insertionText, ifUnchangedSince: clipboardGenerationAtStart,
-                        authorized: { (try? verifyStartingField()) != nil }
+                        authorized: { (try? verifyStartingField()) == true }
                     )
                     switch outcome {
                     case .copied: break
@@ -1246,7 +1265,10 @@ final class DictationCoordinator {
             activeSessionID = nil
             releaseVoiceSessionLease()
             state = .idle
-            publishTerminalHUD(delivery)
+            // Compare the payload after removing any requested Return. A
+            // separator for the next insertion is not a change to the words.
+            let cue = HUDWritingCue.result(spoken: commandInterpretation.text, written: finalText)
+            publishTerminalHUD(delivery, writingCue: cue)
         } catch {
             guard activeSessionID == sessionID else { return }
             timing.outcome = .failed
@@ -1301,7 +1323,8 @@ final class DictationCoordinator {
         level: Double,
         waveformLevels: [Double],
         showsSubtitle: Bool,
-        envelope: HUDWaveformEnvelope? = nil
+        envelope: HUDWaveformEnvelope? = nil,
+        writingCue: HUDWritingCue? = nil
     ) {
         var hudState = HUDState(
             visualState: visualState,
@@ -1312,6 +1335,12 @@ final class DictationCoordinator {
             showsSubtitle: showsSubtitle
         )
         hudState.waveformEnvelope = envelope
+        switch visualState {
+        case .recording, .transcribing, .preparingModel:
+            hudState.writingCue = .dictation(transcriptionConfiguration, hasShortcuts: shortcutPreparation != nil)
+        default:
+            hudState.writingCue = writingCue
+        }
         if case .recording = visualState, let start = startup, start.recordingRequest == nil {
             let now = DispatchTime.now().uptimeNanoseconds
             if now >= start.accepted { startup?.recordingRequest = now - start.accepted }
@@ -1374,7 +1403,7 @@ final class DictationCoordinator {
         terminalHUDTask = nil
     }
 
-    private func publishTerminalHUD(_ visualState: HUDVisualState) {
+    private func publishTerminalHUD(_ visualState: HUDVisualState, writingCue: HUDWritingCue? = nil) {
         invalidateTerminalHUD()
         let generation = hudPresentationGeneration
         publishHUD(
@@ -1382,7 +1411,8 @@ final class DictationCoordinator {
             subtitle: "",
             level: 0,
             waveformLevels: Array(repeating: 0, count: 16),
-            showsSubtitle: false
+            showsSubtitle: false,
+            writingCue: writingCue
         )
         let displayMilliseconds = HUDTerminalTiming.displayMilliseconds(for: visualState)
         terminalHUDTask = Task { [weak self] in

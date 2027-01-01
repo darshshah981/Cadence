@@ -105,13 +105,16 @@ struct DictationSelectionPin {
 
     var isUnchanged: Bool { readRange() == original }
 
-    /// A disappearing Accessibility range is not evidence of a user action.
-    /// Both conditions still stop delivery before any keystroke is posted.
-    func verifyStartingSelection() throws {
+    enum StartingPosition { case unchanged, differentCaret, differentSelection }
+
+    /// A disappearing range is a failed field check. Keep an empty caret
+    /// distinct from a selection so a replacement can never be retried.
+    func startingPosition() throws -> StartingPosition {
         guard let current = readRange(), Self.isValid(current) else {
             throw CadenceError.fieldVerificationFailed
         }
-        guard current == original else { throw CadenceError.selectionMoved }
+        if current == original { return .unchanged }
+        return original.length == 0 && current.length == 0 ? .differentCaret : .differentSelection
     }
 
     private func expectedCaret(afterUTF16Count length: Int) -> Int? {

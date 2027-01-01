@@ -141,6 +141,7 @@ struct MainWindowView: View {
             OnboardingView(appModel: appModel)
         }
         .modifier(CadenceProviderSetupSheet(appModel: appModel, inOnboarding: false))
+        .cadenceFocusAppearance()
     }
 
     @ViewBuilder

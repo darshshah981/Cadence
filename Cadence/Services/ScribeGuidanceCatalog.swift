@@ -156,6 +156,10 @@ enum ScribeGuidanceResolver {
         "com.todesktop.230313mzl4w4u92": .coding
     ]
 
+    static func builtInFamily(for bundleIdentifier: String) -> ScribeEnvironmentFamilyID? {
+        builtIns[bundleIdentifier]
+    }
+
     static func resolve(
         application: ResolvedApplicationSelection,
         adaptationEnabled: Bool,
@@ -213,7 +217,7 @@ enum ScribeGuidanceResolver {
             break
         }
 
-        if let familyID = builtIns[descriptor.bundleIdentifier],
+        if let familyID = builtInFamily(for: descriptor.bundleIdentifier),
            let family = catalog.family(familyID),
            let preset = catalog.preset(family.defaultPresetID, in: familyID) {
             return resolved(preset: preset, custom: nil, source: .bundledDefault)
@@ -292,6 +296,51 @@ enum ScribeGuidanceResolver {
             literalCapabilities: preset.familyID == .coding
                 ? [.automaticTechnicalLiteralNormalization]
                 : []
+        )
+    }
+}
+
+/// Resolve the list and picker exactly as a new recording would, without
+/// looking at an editor, reading a document or running a writing provider.
+struct AppWritingSettingsSnapshot {
+    let adaptsCompose: Bool
+    let cleansDictation: Bool
+    let library: ApplicationConfigurationLoadResult
+    let presets: ScribePresetCatalogStateLoadResult
+    let global: ComposeGlobalWritingDefaults
+    let textEdit: ComposeTextEditWritingDefaults
+    var scoped = AppWritingCounts()
+
+    func showsInOverview(_ app: InstalledApplicationDescriptor) -> Bool {
+        let id = app.bundleIdentifier
+        return ScribeGuidanceResolver.builtInFamily(for: id) != nil || scoped.hasCustomizations(for: id)
+            || id == CertifiedApplicationGuidanceCatalog.releaseOne.claudeDesktopBundleIdentifier
+            || (isSystemTextEdit(app) && !textEdit.values.isEmpty)
+    }
+
+    private func isSystemTextEdit(_ app: InstalledApplicationDescriptor) -> Bool {
+        app.bundleIdentifier == ComposeTextEditApplicationIdentity.bundleIdentifier
+            && app.bundleURL.standardizedFileURL == ComposeTextEditApplicationIdentity.bundleURL
+            && app.isInstalled
+    }
+
+    func summary(for application: InstalledApplicationDescriptor) -> AppWritingSummary {
+        let guidance = ScribeGuidanceResolver.resolve(
+            application: application.isInstalled || application.isRunning ? .exact(application) : .missing,
+            adaptationEnabled: adaptsCompose, configurationLoadResult: library, presetState: presets
+        )
+        var hasOverride = false
+        if case let .valid(records) = library,
+           case let .configured(rule) = ApplicationSettingsConfigurationState.resolve(
+                application: application, configurations: records.configurations
+           ) {
+            hasOverride = rule.promptOverride != nil
+        }
+        return AppWritingSummary(
+            bundleIdentifier: application.bundleIdentifier, cleanup: cleansDictation,
+            guidance: guidance, global: global,
+            textEdit: isSystemTextEdit(application) ? textEdit : nil,
+            hasOverride: hasOverride, scoped: scoped
         )
     }
 }
