@@ -243,6 +243,7 @@ struct HUDVisualGeometryTests {
     @Test @MainActor
     func errorStatusesStayReadableInsideTheFixedActivitySlot() {
         let messages = [
+            CadenceError.audioInputUnavailable.localizedDescription,
             "No voice detected — try again",
             "Getting speech recognition ready…",
             "Microphone access is needed",

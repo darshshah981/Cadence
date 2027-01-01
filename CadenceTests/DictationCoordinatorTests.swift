@@ -26,6 +26,39 @@ struct DictationCoordinatorTests {
         #expect(!outcomes.contains(.success) && outcomes.last == HUDState.logoIdle.visualState)
     }
 
+    @Test
+    func flatMicrophoneInputIsDistinctFromUnrecognizedSpeech() async {
+        let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Unwanted word")
+        fixture.audio.duration = 8.824
+        fixture.audio.speechDetected = false
+        var outcomes: [HUDVisualState] = []
+        var published = 0
+        fixture.coordinator.onHUDChange = { outcomes.append($0.visualState) }
+        fixture.coordinator.onTranscript = { _, _, _, _ in published += 1 }
+        await fixture.coordinator.startDictation()
+        await fixture.coordinator.finishDictation()
+        #expect(fixture.engine.cancelCount == 1 && fixture.arbiter.activeKind == nil)
+        #expect(!outcomes.contains(.transcribing) && !outcomes.contains(.preparingModel))
+        #expect(outcomes.last == .error(message: CadenceError.audioInputUnavailable.localizedDescription))
+        #expect(HUDContentSizing.compactErrorText(
+            for: CadenceError.audioInputUnavailable.localizedDescription
+        ) == "No mic signal")
+        #expect(published == 0 && fixture.insertion.events.isEmpty && fixture.pasteboard.changeCount == 0)
+    }
+
+    @Test
+    func aQuietSignalIsNeverDiagnosedAsFlatInput() {
+        func metrics(_ peak: Double, _ duration: Double) -> AudioCaptureSessionMetrics {
+            .init(duration: duration, frameCount: Int(duration * 16_000), sampleRate: 16_000,
+                  speechDetected: false, speechFrameCount: 0, peakLevel: peak)
+        }
+        #expect(!metrics(0.000_001, 8).hasNoInputSignal(interrupted: false))
+        #expect(!metrics(0, 8).hasNoInputSignal(interrupted: true))
+        #expect(!metrics(0, 0.799).hasNoInputSignal(interrupted: false))
+        #expect(metrics(0, 0.8).hasNoInputSignal(interrupted: false))
+        #expect(!metrics(0, 0.8).isSilentTap(interrupted: false))
+    }
+
     @Test(arguments: ["starting", "recording", "processing"])
     func lostMicrophoneGrantCannotPublishAnEnding(stage: String) async throws {
         let fixture = DictationCoordinatorFixture(target: Self.capture(), transcript: "Withdrawn take")

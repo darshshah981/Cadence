@@ -1,5 +1,17 @@
 # Cadence development evidence
 
+## Microphone input and the transition to Done
+
+Build 740 could receive sound on the built-in voice-processing input and still deliver silence to the recognizer. In a short, local signal-only comparison, ordinary mono input retained signal in 22 of 22 buffers. The nine-channel path received signal in 22 of 22 buffers and retained it in zero after automatic mono conversion. With the first microphone channel mapped explicitly, 22 of 22 converted buffers contained signal across two starts. The check discarded samples and did no transcription or playback. Ordinary capture and meetings keep their existing channel mapping.
+
+A separate offline replay used 26 synthetic clips. The corrected nine-channel conversion matched mono sample for sample and excluded a signal placed only on another channel. All ten nonspeech cases were rejected. The opening phrase was correct in three clean voices and two of three noisy mixes. One mix still changed “speak” to “see.” This does not measure recognition of a particular speaker or isolation during real playback.
+
+The microphone and speech outcomes now have different labels. A quick silent release remains quiet. A longer, exactly flat input produces “No mic signal” and skips recognition. “No speech” covers unsuccessful recognition. A failed spoken refinement keeps the accepted draft.
+
+Offscreen renders showed the old stop square at release and overlapping status text during the handoff to Done. The new frames keep the app cue in place, settle the meter and move the labels on separate lines. Tests cover a pending result on the last animation tick, simulated 60 and 120 Hz steps and Reduce Motion. These checks do not measure physical display cadence.
+
+The focused signed Debug pass selected 750 tests. 747 passed, none failed and three optional checks were skipped (signed correction reopening and two on-device model pilots). Cloud revision checks used synthetic requests without a live provider call.
+
 ## Follow-up on the last 41 rows
 
 [Release 728 is installed](cadence-local-followup.md#build-728-on-the-mac) from `62d816d3` with the high-refresh waveform, TextEdit and meeting selection contrast fixes. The running process and backup passed [identity checks](evidence/installed-62d816d3.json).

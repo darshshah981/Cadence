@@ -816,7 +816,8 @@ final class DictationCoordinator {
         let interrupted = audioStream?.wasInterrupted == true
         audioStream = nil
         let silentTap = metrics.isSilentTap(interrupted: interrupted)
-        if !silentTap {
+        let noSignal = metrics.hasNoInputSignal(interrupted: interrupted)
+        if !silentTap && !noSignal {
             publishHUD(
                 visualState: .transcribing,
                 subtitle: "",
@@ -836,6 +837,10 @@ final class DictationCoordinator {
             }
 
             timing.drained = clock.nowNanoseconds()
+            if noSignal {
+                await transcriptionEngine.cancelSession()
+                throw CadenceError.audioInputUnavailable
+            }
             // A brief press with no speech is a no-op. Do not warm a model,
             // change the clipboard, or replace the last recoverable result.
             if silentTap {

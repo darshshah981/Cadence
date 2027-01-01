@@ -88,7 +88,8 @@ enum ScribeReviewSpeech {
         hasRecoveryWords: Bool = false,
         literalCount: Int = 0,
         uncertainInsertion: Bool = false,
-        emptySpeech: Bool = false
+        emptySpeech: Bool = false,
+        noMicrophoneSignal: Bool = false
     ) -> String? {
         switch state {
         case .idle, .listening, .transcribing, .generating, .inserting:
@@ -115,6 +116,7 @@ enum ScribeReviewSpeech {
         case .cancelled:
             return "Compose cancelled."
         case let .failed(_, error):
+            if noMicrophoneSignal { return "No microphone signal. Check the input device and mute setting." }
             if emptySpeech { return "No speech detected. Try recording again." }
             switch error {
             case .offline: return "Compose is offline. Check your connection."

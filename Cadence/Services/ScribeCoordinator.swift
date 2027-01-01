@@ -87,6 +87,7 @@ enum ScribeSessionFailure: Equatable, Sendable {
     case context(ScribeContextError)
     case voiceSessionBusy(VoiceSessionKind)
     case transcriptionEmpty
+    case noMicrophoneSignal
     case captureInterrupted
     case transcription
     case literalRepair
@@ -970,6 +971,14 @@ final class ScribeCoordinator {
                 await transcriptionEngine.cancelSession()
                 throw SpeechAudioStream.Failure.overflow
             }
+            if metrics.hasNoInputSignal(interrupted: endingStream?.wasInterrupted == true) {
+                await transcriptionEngine.cancelSession()
+                guard generation == runGeneration, activeRequestID == requestID else { return }
+                releaseVoiceLease()
+                await finishEmptyRecording(requestID: requestID, expectedGeneration: runGeneration,
+                                           reason: .noMicrophoneSignal)
+                return
+            }
             let transcript = try await transcriptionEngine.finishSession(metrics: metrics)
                 .cleanedText
                 .trimmingCharacters(in: .whitespacesAndNewlines)
@@ -1592,17 +1601,19 @@ final class ScribeCoordinator {
         state = .failed(requestID: requestID, error: .unavailable)
     }
 
-    private func finishEmptyRecording(requestID: UUID, expectedGeneration: Int) async {
+    private func finishEmptyRecording(
+        requestID: UUID, expectedGeneration: Int, reason: ScribeSessionFailure = .transcriptionEmpty
+    ) async {
         // A retained draft still needs explicit recovery; an empty recording does not.
         guard reviewedResult == nil, literalTranscript?.isEmpty != false else {
-            retainReviewedDraftOrFail(.transcriptionEmpty, requestID: requestID)
+            retainReviewedDraftOrFail(reason, requestID: requestID)
             return
         }
-        failure = .transcriptionEmpty
+        failure = reason
         state = .failed(requestID: requestID, error: .emptyResult)
         do { try await Task.sleep(for: noSpeechFeedbackDuration) } catch { return }
         guard generation == expectedGeneration, activeRequestID == requestID,
-              failure == .transcriptionEmpty,
+              failure == reason,
               state == .failed(requestID: requestID, error: .emptyResult) else { return }
         resetTransientState()
         state = .idle
@@ -2158,6 +2169,13 @@ final class ScribeCoordinator {
                 guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
                 releaseVoiceLease()
                 finishRefinement(failure: .captureInterrupted)
+                return
+            }
+            if metrics.hasNoInputSignal(interrupted: false) {
+                await transcriptionEngine.cancelSession()
+                guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
+                releaseVoiceLease()
+                finishRefinement(failure: .noMicrophoneSignal)
                 return
             }
             let instruction = try await transcriptionEngine.finishSession(metrics: metrics)

@@ -1364,7 +1364,8 @@ final class AppModel: ObservableObject {
             hasRecoveryWords: scribeCoordinator.literalRecoveryTranscript?.isEmpty == false,
             literalCount: scribeCoordinator.exactLiterals.count,
             uncertainInsertion: scribeCoordinator.insertionOutcomeUncertain,
-            emptySpeech: scribeCoordinator.failure == .transcriptionEmpty
+            emptySpeech: scribeCoordinator.failure == .transcriptionEmpty,
+            noMicrophoneSignal: scribeCoordinator.failure == .noMicrophoneSignal
         ) else { return }
         // Let the recording-stop cue and window handoff finish. A newer state
         // retires this announcement without retaining either session snapshot.
@@ -5722,6 +5723,8 @@ final class AppModel: ObservableObject {
             return "Stop the active \(kind.displayName) session before starting Compose."
         case .captureInterrupted:
             return "Recording interrupted. Check for missing words or record again."
+        case .noMicrophoneSignal:
+            return "No microphone signal. Check the input device and mute setting, then try again."
         case .transcriptionEmpty:
             return "Cadence did not hear a request. Record the request again or use Dictation."
         case .transcription:
@@ -5787,12 +5790,14 @@ final class AppModel: ObservableObject {
             if interruptedScribeRefinement != nil { return }
         }
         if case .failed = state,
-           scribeCoordinator.failure == .transcriptionEmpty,
+           scribeCoordinator.failure == .transcriptionEmpty || scribeCoordinator.failure == .noMicrophoneSignal,
            scribeCoordinator.reviewedResult == nil,
            scribeCoordinator.literalTranscript?.isEmpty != false {
             scribePanelWindowController.close()
             scribeNotchWindowController.close()
-            updateScribeHUD(for: state, failureMessage: "No speech")
+            let message = scribeCoordinator.failure == .noMicrophoneSignal
+                ? CadenceError.audioInputUnavailable.localizedDescription : "No speech"
+            updateScribeHUD(for: state, failureMessage: message)
             return
         }
         switch state {
@@ -6543,7 +6548,7 @@ final class AppModel: ObservableObject {
         }
         switch fallback {
         case .transcriptionEmpty: return .transcriptionEmpty
-        case .transcription, .captureInterrupted: return .transcriptionFailed
+        case .transcription, .captureInterrupted, .noMicrophoneSignal: return .transcriptionFailed
         case .context(.targetChanged): return .targetChanged
         case .context: return .insertionFailed
         case .provider(.offline): return .transportUnavailable

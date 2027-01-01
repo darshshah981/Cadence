@@ -637,10 +637,18 @@ struct AudioCaptureSessionMetrics: Sendable {
     var firstAudioUptime: UInt64?
     var firstSignalUptime: UInt64?
 
+    /// Report an exactly flat input separately from a quiet room. Never
+    /// infer a device fault from a low level or a recognition failure.
+    func hasNoInputSignal(interrupted: Bool) -> Bool {
+        !interrupted && !speechDetected && peakLevel == 0 && duration >= Self.shortPress
+    }
+
+    private static let shortPress: TimeInterval = 0.8
+
     /// A quick release can be intentional. Never drop a short spoken word
     /// or hide a device interruption merely because the capture was brief.
     func isSilentTap(interrupted: Bool) -> Bool {
-        !speechDetected && !interrupted && duration < 0.8
+        !speechDetected && !interrupted && duration < Self.shortPress
     }
 }
 
@@ -1345,6 +1353,8 @@ enum HUDContentSizing {
             return "Getting ready"
         case "Microphone access is needed":
             return "Mic access"
+        case CadenceError.audioInputUnavailable.localizedDescription:
+            return "No mic signal"
         case "Couldn’t copy that — try again":
             return "Copy failed"
         case "The destination changed — try again":
