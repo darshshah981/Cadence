@@ -323,8 +323,10 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         receivedAudioBeforeFailure = false
         let inputNode = engine.inputNode
         let inputFormat = inputNode.outputFormat(forBus: 0)
-        guard inputFormat.sampleRate.isFinite, inputFormat.sampleRate > 0, inputFormat.channelCount > 0,
-              let converter = AVAudioConverter(from: inputFormat, to: targetFormat) else {
+        guard let converter = Self.inputConverter(
+            from: inputFormat, to: targetFormat,
+            voiceProcessing: inputNode.isVoiceProcessingEnabled
+        ) else {
             throw CadenceError.audioInputUnavailable
         }
         let capture = Capture(converter: converter, format: targetFormat, spokenInput: spokenInput)
@@ -370,7 +372,24 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         return min(1, Double(sqrt(sum / Float(samples.count)) * 8))
     }
 
-    private static func makeChunk(
+    static func inputConverter(
+        from source: AVAudioFormat, to target: AVAudioFormat, voiceProcessing: Bool
+    ) -> AVAudioConverter? {
+        guard source.sampleRate.isFinite, source.sampleRate > 0, source.channelCount > 0,
+              let converter = AVAudioConverter(from: source, to: target) else { return nil }
+        if voiceProcessing && source.channelCount > 1 {
+            // The built-in voice unit can expose a nine-channel input. Its
+            // inferred mono layout selected silence even with signal on the
+            // first mic channel. Keep the other channels out of recognition.
+            // A rejected map falls back to standard capture before tapping.
+            guard target.channelCount == 1 else { return nil }
+            converter.channelMap = [0]
+            guard converter.channelMap == [0] else { return nil }
+        }
+        return converter
+    }
+
+    static func makeChunk(
         from buffer: AVAudioPCMBuffer,
         converter: AVAudioConverter,
         targetFormat: AVAudioFormat

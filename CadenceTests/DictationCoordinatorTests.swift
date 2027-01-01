@@ -1,4 +1,5 @@
 import AppKit
+import AVFoundation
 import CoreAudio
 import Foundation
 import Testing
@@ -3723,6 +3724,41 @@ struct SpokenInputRegressionTests {
         #expect(!SpokenInputRoute.usesEchoCancellation(input: nil, output: nil, playing: nil))
     }
 
+    @Test(arguments: [1, 9])
+    func voiceInputPreservesTheMicAndExcludesOtherChannels(channelCount: Int) throws {
+        let tag = channelCount == 1 ? kAudioChannelLayoutTag_Mono
+            : kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channelCount)
+        let layout = try #require(AVAudioChannelLayout(layoutTag: tag))
+        let source = AVAudioFormat(standardFormatWithSampleRate: 48_000, channelLayout: layout)
+        let target = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let buffer = try #require(AVAudioPCMBuffer(pcmFormat: source, frameCapacity: 4_800))
+        buffer.frameLength = buffer.frameCapacity
+        let channels = try #require(buffer.floatChannelData)
+        for micOn in [true, false] {
+            let converter = try #require(AudioCaptureService.inputConverter(
+                from: source, to: target, voiceProcessing: true
+            ))
+            if channelCount > 1 { #expect(converter.channelMap == [0]) }
+            for i in 0..<Int(buffer.frameLength) {
+                let signal = Float(0.05 * sin(Double(i) * 2 * .pi * 220 / source.sampleRate))
+                channels[0][i] = micOn ? signal : 0
+                for channel in 1..<channelCount { channels[channel][i] = micOn ? 0 : signal }
+            }
+            let chunk = try #require(AudioCaptureService.makeChunk(
+                from: buffer, converter: converter, targetFormat: target
+            ))
+            // The first callback primes the sample-rate converter.
+            #expect(chunk.frameCount > 0 && chunk.frameCount == chunk.samples.count)
+            #expect(chunk.sampleRate == 16_000)
+            #expect(chunk.samples.allSatisfy { $0.isFinite })
+            if micOn {
+                #expect(chunk.samples.contains { abs($0) > 0.04 })
+            } else {
+                #expect(chunk.samples.allSatisfy { $0 == 0 })
+            }
+        }
+    }
+
     @Test
     func actualWordsAndQuotedSoundReferencesSurvive() {
         for phrase in ["you", "Yes.", "Play the music", "The caption was [BLANK_AUDIO].", "(music) followed by a voice"] {
@@ -3797,8 +3833,9 @@ struct SpokenInputRegressionTests {
 
     @Test
     func separatedSoftOpeningIsRetainedEvenWhenTheNextSyllableIsMuchLouder() {
-        let opening = (0..<4_800).map { Float(0.006 * sin(Double($0) * 2 * .pi * 175 / 16_000)) }
-        let next = (0..<6_400).map { Float(0.085 * sin(Double($0) * 2 * .pi * 265 / 16_000)) }
+        let radians = 2 * Double.pi / 16_000
+        let opening = (0..<4_800).map { Float(0.006 * sin(Double($0) * radians * 175)) }
+        let next = (0..<6_400).map { Float(0.085 * sin(Double($0) * radians * 265)) }
         let audio = opening + [Float](repeating: 0, count: 1_600) + next
         let result = capture(audio, block: 320)
         #expect(result.detected && result.audio == audio)
