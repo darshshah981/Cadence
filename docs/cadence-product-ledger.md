@@ -1065,3 +1065,7 @@ The [keyboard review](cadence-local-followup.md#keyboard-only-review) confirmed 
 ## Review 173
 
 **125, 152 and 167.** [Developer ID Release 728](cadence-local-followup.md#build-728-on-the-mac) includes the high-refresh renderer and the previously measured selection contrast repair. The installed executable, signed candidate and live process matched. Release 723 remains available for rollback. Physical Intel hardware, other macOS versions and public distribution retain their separate requirements.
+
+## Review 174
+
+**077, 078, 081 and 118.** The [Dictation to Compose microphone check](cadence-development-evidence.md#microphone-handoff-from-dictation-to-compose) reproduced a stopped engine blocking the next capture and the three-channel converter returning silence. Both Compose starts received signal after the repair. This check covers the built-in mic and leaves the physical key-to-insertion trace open.

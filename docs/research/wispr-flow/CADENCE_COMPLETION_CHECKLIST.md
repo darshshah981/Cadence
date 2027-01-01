@@ -610,6 +610,8 @@ The original desktop run passed **13 of 18**. The [signed replay](../../cadence-
 
 ## 4 · Capture, responsiveness and offline operation
 
+The [microphone handoff check](../../cadence-development-evidence.md#microphone-handoff-from-dictation-to-compose) covers consecutive Compose starts after voice-processed Dictation on the built-in mic. The full timing trace in 077 remains open.
+
 - [ ] <a name="task-077"></a>**[077 · Partially implemented](../../cadence-source-audit.md#item-077)** · product — Trace physical key-down, shortcut recognition, acknowledgement, microphone readiness, first audio, visible waveform, release, recognition, formatting and verified insertion separately.
 - [x] <a name="task-078"></a>**[078 · Verified](../../cadence-verification.md#item-078)** · product — Verify hold, tap, double-press, hands-free, cancel, immediate release and rapid restart. No stuck microphone, lost first word or duplicate finish.
 - [x] <a name="task-079"></a>**[079 · Verified](../../cadence-verification.md#item-079)** · product — Confirm the menu bar, floating bar and notch agree on recording state for dictation, Compose, refinement, meetings and recording a missing ending.

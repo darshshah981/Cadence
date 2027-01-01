@@ -4182,26 +4182,66 @@ struct SpokenInputRegressionTests {
     func onlyPlayingBuiltInSpeakersUseEchoCancellation() {
         let builtIn = kAudioDeviceTransportTypeBuiltIn
         let headset = kAudioDeviceTransportTypeBluetooth
-        #expect(SpokenInputRoute.usesEchoCancellation(input: builtIn, output: builtIn, playing: 1))
-        #expect(!SpokenInputRoute.usesEchoCancellation(input: builtIn, output: builtIn, playing: 0))
-        #expect(!SpokenInputRoute.usesEchoCancellation(input: builtIn, output: headset, playing: 1))
-        #expect(!SpokenInputRoute.usesEchoCancellation(input: headset, output: builtIn, playing: 1))
-        #expect(!SpokenInputRoute.usesEchoCancellation(input: nil, output: nil, playing: nil))
+        #expect(SpokenInputRoute(input: builtIn, output: builtIn, playing: 1).usesEchoCancellation)
+        #expect(!SpokenInputRoute(input: builtIn, output: builtIn, playing: 0).usesEchoCancellation)
+        #expect(!SpokenInputRoute(input: builtIn, output: headset, playing: 1).usesEchoCancellation)
+        #expect(!SpokenInputRoute(input: headset, output: builtIn, playing: 1).usesEchoCancellation)
+        #expect(!SpokenInputRoute(input: nil, output: nil, playing: nil).usesEchoCancellation)
     }
 
-    @Test(arguments: [1, 9])
-    func voiceInputPreservesTheMicAndExcludesOtherChannels(channelCount: Int) throws {
+    @Test(arguments: [true, false])
+    func stoppedEngineIsExclusiveAndReleasedBeforeChangingMicrophoneModes(processed: Bool) {
+        let slot = IdleMicrophoneEngine()
+        weak var old: AVAudioEngine?
+        autoreleasepool {
+            // No node or tap is installed. Exercise ownership without opening the mic.
+            let engine = AVAudioEngine()
+            old = engine
+            slot.store(engine, voiceProcessing: processed)
+            #expect(slot.take(voiceProcessing: processed) === engine)
+            #expect(slot.take(voiceProcessing: processed) == nil)
+            slot.store(engine, voiceProcessing: processed)
+        }
+        #expect(old != nil)
+        #expect(slot.take(voiceProcessing: !processed) == nil)
+        #expect(old == nil)
+        #expect(slot.take(voiceProcessing: processed) == nil)
+    }
+
+    @Test
+    func externalUnknownAndRawInputsKeepTheSystemChannelMap() throws {
+        let source = try #require(AVAudioFormat(standardFormatWithSampleRate: 44_100, channels: 2))
+        let target = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
+        let baseline = try #require(AVAudioConverter(from: source, to: target))
+        let routes: [SpokenInputRoute?] = [
+            nil, .init(input: nil, output: nil, playing: nil),
+            .init(input: kAudioDeviceTransportTypeUSB, output: kAudioDeviceTransportTypeBuiltIn, playing: 1)
+        ]
+        for route in routes {
+            let converter = try #require(AudioCaptureService.inputConverter(
+                from: source, to: target, spokenRoute: route
+            ))
+            #expect(converter.channelMap == baseline.channelMap)
+        }
+    }
+
+    // The built-in mic can stay three-channel when switching from a
+    // voice-processed dictation to an ordinary Compose recording.
+    @Test(arguments: [1, 3, 9], [44_100.0, 48_000.0])
+    func voiceInputPreservesTheMicAndExcludesOtherChannels(channelCount: Int, rate: Double) throws {
         let tag = channelCount == 1 ? kAudioChannelLayoutTag_Mono
             : kAudioChannelLayoutTag_DiscreteInOrder | UInt32(channelCount)
         let layout = try #require(AVAudioChannelLayout(layoutTag: tag))
-        let source = AVAudioFormat(standardFormatWithSampleRate: 48_000, channelLayout: layout)
+        let source = AVAudioFormat(standardFormatWithSampleRate: rate, channelLayout: layout)
         let target = try #require(AVAudioFormat(standardFormatWithSampleRate: 16_000, channels: 1))
         let buffer = try #require(AVAudioPCMBuffer(pcmFormat: source, frameCapacity: 4_800))
         buffer.frameLength = buffer.frameCapacity
         let channels = try #require(buffer.floatChannelData)
+        let route = SpokenInputRoute(input: kAudioDeviceTransportTypeBuiltIn, output: kAudioDeviceTransportTypeBuiltIn,
+                                     playing: channelCount == 9 ? 1 : 0)
         for micOn in [true, false] {
             let converter = try #require(AudioCaptureService.inputConverter(
-                from: source, to: target, voiceProcessing: true
+                from: source, to: target, spokenRoute: route
             ))
             if channelCount > 1 { #expect(converter.channelMap == [0]) }
             for i in 0..<Int(buffer.frameLength) {

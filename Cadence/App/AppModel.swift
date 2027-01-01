@@ -670,10 +670,12 @@ final class AppModel: ObservableObject {
         self.recoverableOrphanedRecordings = visibleRecoverableOrphans
         self.reviewedRecoveryFiles = reviewFiles
         self.keptOrphanedRecordings = keptOrphans
+        let idleMicrophoneEngine = IdleMicrophoneEngine()
         #if DEBUG
         self.systemAudioCaptureService = recordingJourney?.systemAudio ?? (SystemAudioCaptureService() as any SystemAudioCaptureServing)
         self.meetingMicrophoneCaptureService = JourneyMeetingLoad.current
-            ?? (recordingJourney?.audio as (any AudioCaptureServing)?) ?? AudioCaptureService()
+            ?? (recordingJourney?.audio as (any AudioCaptureServing)?)
+            ?? AudioCaptureService(idleEngine: idleMicrophoneEngine)
         if recordingJourney != nil, JourneyMeetingLoad.current == nil {
             self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(
                 audioStore: meetingAudioStore, makeEngine: { JourneySpeech() }
@@ -683,7 +685,7 @@ final class AppModel: ObservableObject {
         }
         #else
         self.systemAudioCaptureService = SystemAudioCaptureService()
-        self.meetingMicrophoneCaptureService = AudioCaptureService()
+        self.meetingMicrophoneCaptureService = AudioCaptureService(idleEngine: idleMicrophoneEngine)
         self.meetingFinalTranscriptionService = MeetingFinalTranscriptionService(audioStore: meetingAudioStore)
         #endif
         self.meetingTranscriptionService = Self.makeMeetingTranscriptionService()
@@ -781,8 +783,8 @@ final class AppModel: ObservableObject {
         let transcriptionEngine = WhisperKitTranscriptionEngine(startup: .dictation)
         self.speechModelEngine = transcriptionEngine
         let scribeTranscriptionEngine = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: transcriptionEngine)
-        let audioCaptureService = AudioCaptureService(spokenInput: true)
-        let scribeAudioCaptureService = AudioCaptureService(spokenInput: true)
+        let audioCaptureService = AudioCaptureService(spokenInput: true, idleEngine: idleMicrophoneEngine)
+        let scribeAudioCaptureService = AudioCaptureService(spokenInput: true, idleEngine: idleMicrophoneEngine)
         let scribeProvider = Self.makeScribeProvider()
         let legacyScribeProvider: (any ScribeProvider)?
         #if DEBUG
@@ -886,7 +888,9 @@ final class AppModel: ObservableObject {
         let voiceSessionArbiter = VoiceSessionArbiter()
         self.voiceSessionArbiter = voiceSessionArbiter
         self.meetingExcerptPlayer = MeetingExcerptPlayer(store: meetingAudioStore, arbiter: voiceSessionArbiter)
-        self.onboardingMicrophoneMonitor = OnboardingMicrophoneMonitor(sessionArbiter: voiceSessionArbiter)
+        self.onboardingMicrophoneMonitor = OnboardingMicrophoneMonitor(
+            captureService: AudioCaptureService(idleEngine: idleMicrophoneEngine), sessionArbiter: voiceSessionArbiter
+        )
         #if DEBUG
         self.scribeTranscriptionEngine = recordingJourney?.engine ?? (scribeTranscriptionEngine as any TranscriptionEngine)
         #else

@@ -150,12 +150,18 @@ final class SpeechOnsetGate {
 /// A built-in speaker can feed its own playback back into the microphone.
 /// Query route flags only. No screen recording, audio loopback or inspection
 /// of other processes is needed to choose the microphone path.
-enum SpokenInputRoute {
-    static func usesEchoCancellation(input: UInt32?, output: UInt32?, playing: UInt32?) -> Bool {
-        input == kAudioDeviceTransportTypeBuiltIn && output == kAudioDeviceTransportTypeBuiltIn && playing == 1
+struct SpokenInputRoute {
+    let input: UInt32?
+    let output: UInt32?
+    let playing: UInt32?
+
+    var builtInMicrophone: Bool { input == kAudioDeviceTransportTypeBuiltIn }
+
+    var usesEchoCancellation: Bool {
+        builtInMicrophone && output == kAudioDeviceTransportTypeBuiltIn && playing == 1
     }
 
-    static func speakerPlaybackIsActive() -> Bool {
+    static func current() -> Self {
         func property(_ object: AudioObjectID, _ selector: AudioObjectPropertySelector) -> UInt32? {
             var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                                      mElement: kAudioObjectPropertyElementMain)
@@ -167,11 +173,30 @@ enum SpokenInputRoute {
         }
 
         let system = AudioObjectID(kAudioObjectSystemObject)
-        guard let output = property(system, kAudioHardwarePropertyDefaultOutputDevice),
-              let input = property(system, kAudioHardwarePropertyDefaultInputDevice) else { return false }
-        return usesEchoCancellation(input: property(input, kAudioDevicePropertyTransportType),
-                                    output: property(output, kAudioDevicePropertyTransportType),
-                                    playing: property(output, kAudioDevicePropertyDeviceIsRunningSomewhere))
+        let output = property(system, kAudioHardwarePropertyDefaultOutputDevice)
+        let input = property(system, kAudioHardwarePropertyDefaultInputDevice)
+        return Self(input: input.flatMap { property($0, kAudioDevicePropertyTransportType) },
+                    output: output.flatMap { property($0, kAudioDevicePropertyTransportType) },
+                    playing: output.flatMap { property($0, kAudioDevicePropertyDeviceIsRunningSomewhere) })
+    }
+}
+
+/// A stopped voice-processing engine can still hold the built-in audio
+/// device and starve a second engine of callbacks. The app's microphone
+/// owners share one idle slot. The voice lease serializes checkout and
+/// return. An active tap, converter or recording never enters the slot.
+final class IdleMicrophoneEngine {
+    private var idle: (engine: AVAudioEngine, voiceProcessing: Bool)?
+
+    func take(voiceProcessing: Bool) -> AVAudioEngine? {
+        // Drop an incompatible engine before opening the new input node.
+        defer { idle = nil }
+        guard idle?.voiceProcessing == voiceProcessing else { return nil }
+        return idle?.engine
+    }
+
+    func store(_ engine: AVAudioEngine, voiceProcessing: Bool) {
+        idle = (engine, voiceProcessing)
     }
 }
 
@@ -236,8 +261,8 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
             failure?()
         }
 
-        func finish(at stopped: UInt64) -> AudioCaptureSessionMetrics {
-            let (metrics, handler) = lock.withLock {
+        func finish(at stopped: UInt64) -> (metrics: AudioCaptureSessionMetrics, reusable: Bool) {
+            let (metrics, handler, reusable) = lock.withLock {
                 closed = true
                 onset.discardPreroll()
                 let metrics = AudioCaptureSessionMetrics(
@@ -249,31 +274,32 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
                 )
                 let handler = interrupted ? interruption : nil
                 interruption = nil
-                return (metrics, handler)
+                return (metrics, handler, !interrupted && totalFrames > 0 && peakLevel > 0)
             }
             // Stop may overtake the notification between unlocking and
             // delivery. The speech queue latches an interruption exactly once.
             handler?()
-            return metrics
+            return (metrics, reusable)
         }
     }
 
     // Meetings, rehearsal and raw audio diagnostics keep their existing input path.
     private let spokenInput: Bool
+    private let idleEngine: IdleMicrophoneEngine
 
-    init(spokenInput: Bool = false) {
+    init(spokenInput: Bool = false, idleEngine: IdleMicrophoneEngine = IdleMicrophoneEngine()) {
         self.spokenInput = spokenInput
+        self.idleEngine = idleEngine
     }
 
     private var configurationObserver: NSObjectProtocol?
-    private var active: Capture?
-    private var engine = AVAudioEngine()
+    private var active: (engine: AVAudioEngine, capture: Capture)?
     private let targetFormat = AVAudioFormat(
         commonFormat: .pcmFormatFloat32, sampleRate: 16_000, channels: 1, interleaved: false
     )!
 
     func observeCaptureInterruption(_ handler: @escaping @Sendable () -> Void) {
-        guard let active else { handler(); return }
+        guard let (engine, active) = active else { handler(); return }
         if let configurationObserver { NotificationCenter.default.removeObserver(configurationObserver) }
         active.observe(handler)
         configurationObserver = NotificationCenter.default.addObserver(
@@ -288,61 +314,58 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
 
     func startCapture(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
         guard active == nil else { throw CadenceError.dictationAlreadyRunning }
-        let suppressPlayback = spokenInput && SpokenInputRoute.speakerPlaybackIsActive()
-        if engine.inputNode.isVoiceProcessingEnabled != suppressPlayback {
-            // Changing IO modes invalidates formats and taps. Configure a stopped
-            // engine before reading its format or installing the recording tap.
-            engine = AVAudioEngine()
-            if suppressPlayback {
-                do {
-                    try engine.inputNode.setVoiceProcessingEnabled(true)
-                    engine.inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(
-                        enableAdvancedDucking: false, duckingLevel: .min
-                    )
-                    engine.inputNode.isVoiceProcessingAGCEnabled = false
-                } catch {
-                    engine = AVAudioEngine()
-                }
-            }
-        }
+        let route = spokenInput ? SpokenInputRoute.current() : nil
+        let suppressPlayback = route?.usesEchoCancellation == true
         do {
-            try startEngine(chunkHandler: chunkHandler)
+            try autoreleasepool {
+                try startEngine(route: route, voiceProcessing: suppressPlayback, chunkHandler: chunkHandler)
+            }
         } catch {
             // A device may announce support but refuse to start the duplex
             // engine. Only fall back before a single input buffer was received.
-            guard engine.inputNode.isVoiceProcessingEnabled, active == nil,
-                  !receivedAudioBeforeFailure else { throw error }
-            engine = AVAudioEngine()
-            try startEngine(chunkHandler: chunkHandler)
+            guard suppressPlayback, active == nil, !receivedAudioBeforeFailure else { throw error }
+            try startEngine(route: route, voiceProcessing: false, chunkHandler: chunkHandler)
         }
     }
 
     private var receivedAudioBeforeFailure = false
 
-    private func startEngine(chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void) throws {
+    private func startEngine(
+        route: SpokenInputRoute?, voiceProcessing: Bool,
+        chunkHandler: @escaping @Sendable (AudioChunk, Double) -> Void
+    ) throws {
         receivedAudioBeforeFailure = false
+        let engine = idleEngine.take(voiceProcessing: voiceProcessing) ?? AVAudioEngine()
         let inputNode = engine.inputNode
+        if voiceProcessing && !inputNode.isVoiceProcessingEnabled {
+            try inputNode.setVoiceProcessingEnabled(true)
+            inputNode.voiceProcessingOtherAudioDuckingConfiguration = .init(
+                enableAdvancedDucking: false, duckingLevel: .min
+            )
+            inputNode.isVoiceProcessingAGCEnabled = false
+        }
         let inputFormat = inputNode.outputFormat(forBus: 0)
         guard let converter = Self.inputConverter(
-            from: inputFormat, to: targetFormat,
-            voiceProcessing: inputNode.isVoiceProcessingEnabled
+            from: inputFormat, to: targetFormat, spokenRoute: route
         ) else {
             throw CadenceError.audioInputUnavailable
         }
         let capture = Capture(converter: converter, format: targetFormat, spokenInput: spokenInput)
-        active = capture
+        active = (engine, capture)
         inputNode.installTap(onBus: 0, bufferSize: 1024, format: inputFormat) { buffer, _ in
             capture.process(buffer, emit: chunkHandler)
         }
         engine.prepare()
         do { try engine.start() } catch {
+            // A partially started graph must never be reused by the next owner.
+            capture.interrupt()
             receivedAudioBeforeFailure = stopCapture().frameCount > 0
             throw error
         }
     }
 
     func stopCapture() -> AudioCaptureSessionMetrics {
-        guard let active else {
+        guard let (engine, active) = active else {
             return .init(duration: 0, frameCount: 0, sampleRate: targetFormat.sampleRate,
                          speechDetected: false, speechFrameCount: 0, peakLevel: 0)
         }
@@ -354,8 +377,11 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
         if !engine.isRunning { active.interrupt() }
         engine.inputNode.removeTap(onBus: 0)
         if engine.isRunning { engine.stop() }
-        let metrics = active.finish(at: stopped)
+        let (metrics, reusable) = active.finish(at: stopped)
         self.active = nil
+        if reusable {
+            idleEngine.store(engine, voiceProcessing: engine.inputNode.isVoiceProcessingEnabled)
+        }
         return metrics
     }
 
@@ -373,15 +399,15 @@ final class AudioCaptureService: AudioCaptureServing, CaptureInterruptionObservi
     }
 
     static func inputConverter(
-        from source: AVAudioFormat, to target: AVAudioFormat, voiceProcessing: Bool
+        from source: AVAudioFormat, to target: AVAudioFormat, spokenRoute: SpokenInputRoute?
     ) -> AVAudioConverter? {
         guard source.sampleRate.isFinite, source.sampleRate > 0, source.channelCount > 0,
               let converter = AVAudioConverter(from: source, to: target) else { return nil }
-        if voiceProcessing && source.channelCount > 1 {
-            // The built-in voice unit can expose a nine-channel input. Its
-            // inferred mono layout selected silence even with signal on the
-            // first mic channel. Keep the other channels out of recognition.
-            // A rejected map falls back to standard capture before tapping.
+        if spokenRoute?.builtInMicrophone == true && source.channelCount > 1 {
+            // The built-in mic can expose three channels even after voice
+            // processing stops. Automatic mono conversion can choose silence
+            // on both that route and the nine-channel voice unit. Never
+            // mix the speaker reference channels into recognition.
             guard target.channelCount == 1 else { return nil }
             converter.channelMap = [0]
             guard converter.channelMap == [0] else { return nil }

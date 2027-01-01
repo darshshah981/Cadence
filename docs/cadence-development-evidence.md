@@ -1,5 +1,17 @@
 # Cadence development evidence
 
+## Microphone handoff from Dictation to Compose
+
+On build 752, macOS reported a nine-channel voice-processed input for Dictation followed by a three-channel ordinary input for both Compose attempts. Both shortcuts started and stopped an audio engine. Those logs establish the input formats but contain no recording of the failed turns.
+
+A local signal-only comparison reproduced two independent failures on the built-in microphone at 44.1 kHz. Keeping the stopped voice-processing engine alive left both ordinary starts with zero callbacks. Releasing it first restored six input buffers per start. Automatic mono conversion then lost the signal in all 12 buffers. Selecting the first microphone channel preserved it in all 12.
+
+The capture services now share one stopped engine. A change of processing mode discards the old engine before opening another. Each recording still owns its tap, converter, speech detection, queue and interruption handler. A failed, interrupted or flat capture cannot leave an idle engine for the next recording. Built-in spoken input selects the microphone channel on both paths. External devices and raw meeting captures keep system channel selection.
+
+The signal-only rerun used the updated capture code with the two observed route states supplied locally and speech buffering disabled. It preserved signal in 6 of 6 Dictation buffers, 9 of 9 Compose buffers and 9 of 9 on the next Compose start with no interruptions. Samples were discarded at the tap. There was no playback, transcription or provider request. This establishes input delivery on this Mac. It does not exercise a live spoken draft or other devices.
+
+The new three-channel converter regression failed at both 44.1 and 48 kHz before the change. A separate synthetic replay of ordinary and quiet speech, silence, other-channel input and interruptions passed 40 of 48 cases before the fix and all 48 afterward. The signed Debug run passed 403 checks, skipped three unrelated opt-in cases and had no failures. The privacy scan passed.
+
 ## Cursor recovery and delivery feedback
 
 Some editors expose a general control to macOS while drawing a perfectly usable cursor. The earlier shortcut path read the selection once. A missing answer left even a fully posted dictation with a **Check text** notice. Dictation can now use a single unambiguous range from either selection attribute, retain the first verified field available before recording, and check again after capture starts or immediately before typing. A recovered position only adds safeguards. It must be empty and stable, and cannot authorize replacing text, larger events, automatic Return or redirection to another app. An initially unresponsive editor must supply a usable position before delivery.
