@@ -323,11 +323,24 @@ final class ScribeCoordinator {
         }
     }
     var isRefining: Bool { refinementAction != nil }
+    var cloudRefinementPreview: ScribeCloudRefinementPreview? { refinementAction?.pending?.preview }
+
+    var requiresCloudRefinementReview: Bool {
+        guard let action = activeProviderAction, ScribeDraftRefinementPolicy.canReviewCloudEdit(action),
+              let session = draftRevisionSession, session.origin.providerActionIdentity == action.actionIdentity,
+              let request = activeRequest, request.intent == .compose, request.id == session.origin.actionID,
+              request.context == nil, !isTranscriptOnly, !isPersistentMemoryCommandAction,
+              !isSelectedTextRewriteAction, !usesProjectStyle, !usesSelectedTextContext,
+              activePersistentDraftFacts == nil, activeMemoryDraftFacts == nil,
+              session.versions.first?.source != .originalTranscript else { return false }
+        return true
+    }
+
     var canRefineReviewedDraft: Bool {
         guard retiringRecording == nil, isReviewingDraft, !isStarting, !isRefining,
               !insertionOutcomeUncertain,
               reviewedResult != nil, activeRequest != nil, draftRevisionSession != nil,
-              activeProviderAction?.destination == .legacyLocal,
+              activeProviderAction?.destination == .legacyLocal || requiresCloudRefinementReview,
               activeSelectedTextSnapshot == nil,
               activeMemoryDraftFacts == nil else { return false }
         return true
@@ -388,16 +401,24 @@ final class ScribeCoordinator {
         if activeMemoryDraftFacts != nil {
             return "Use Edit to change this draft locally. Voice refinement is unavailable for session facts."
         }
-        return activeProviderAction?.destination == .legacyLocal ? nil : ScribeDraftRefinementPolicy.localOnlyMessage
+        if activeProviderAction?.destination == .legacyLocal || requiresCloudRefinementReview { return nil }
+        return ScribeDraftRefinementPolicy.unavailableCloudMessage
     }
     private(set) var lastRefinementInstruction: String?
     private(set) var draftRevisionSession: ScribeDraftRevisionSession?
+
+    private struct PendingCloudEdit {
+        let request: ScribeDraftRefinementRequest
+        let preview: ScribeCloudRefinementPreview
+        let generation: Int
+    }
 
     private struct RefinementAction {
         let id: UUID
         let session: ScribeDraftRevisionSession
         let providerAction: ScribeProviderActionSnapshot
         var token: ScribeDraftRevisionToken?
+        var pending: PendingCloudEdit?
     }
     private var refinementAction: RefinementAction?
     private var failedRefinement: ScribeDraftRefinementRequest?
@@ -1961,7 +1982,9 @@ final class ScribeCoordinator {
               let providerAction = activeProviderAction else {
             throw ScribeCoordinatorError.invalidState
         }
-        try ScribeDraftRefinementPolicy.validateDestination(providerAction.destination)
+        if !requiresCloudRefinementReview {
+            try ScribeDraftRefinementPolicy.validateDestination(providerAction.destination)
+        }
         try validateRevisionOrigin(session.origin)
         cancelOutstandingGeneration()
         let expectedGeneration = generation
@@ -1989,7 +2012,9 @@ final class ScribeCoordinator {
             // The engine can suspend while the saved document changes.
             guard ensureMemoryDraftAuthorization() else { throw ScribeContextError.captureCleared }
             try Task.checkCancellation()
-            try contextService.validateRecordingTarget(capture, allowingReviewFocus: activePersistentDraftFacts != nil)
+            try contextService.validateRecordingTarget(
+                capture, allowingReviewFocus: activePersistentDraftFacts != nil || requiresCloudRefinementReview
+            )
             try Task.checkCancellation()
             // Review can remain open after a permission change. Voice refinement
             // follows the same microphone-only requirement as its initial gate.
@@ -2189,6 +2214,23 @@ final class ScribeCoordinator {
                 token: token, session: action.session, originalRequest: originalRequest,
                 instructionLiterals: exactLiterals + normalized.exactLiterals
             )
+            if action.providerAction.destination.isRemote {
+                do {
+                    try validateRevisionOrigin(token.origin)
+                    guard requiresCloudRefinementReview, let reviewedResult,
+                          reviewedResult.text.utf8.elementsEqual(request.baseDraft.utf8) else {
+                        throw ScribeDraftRefinementError.invalidOrigin
+                    }
+                    let preview = try ScribeDraftRefinementPolicy.cloudPreview(for: request, action: action.providerAction)
+                    refinementAction?.pending = PendingCloudEdit(
+                        request: request, preview: preview, generation: expectedGeneration
+                    )
+                    state = .reviewing(reviewedResult)
+                } catch {
+                    handleRefinementFailure(error)
+                }
+                return
+            }
             await startRefinementGeneration(request, action: action, generation: expectedGeneration)
         } catch WhisperEngineError.emptyAudio, WhisperEngineError.noTranscript {
             guard generation == expectedGeneration, refinementAction?.id == action.id else { return }
@@ -2201,17 +2243,54 @@ final class ScribeCoordinator {
         }
     }
 
+    /// The view returns just an opaque ID. Consume it before yielding so a
+    /// delayed click or a second Send cannot reuse this permission.
+    func respondToCloudRefinement(id: UUID, send: Bool) async {
+        guard let action = refinementAction, let pending = action.pending,
+              pending.preview.id == id, pending.generation == generation,
+              action.token == pending.request.token, case .reviewing(let result) = state,
+              result == reviewedResult else { return }
+        refinementAction?.pending = nil
+        guard send else {
+            finishRefinement(failure: nil)
+            return
+        }
+        guard requiresCloudRefinementReview,
+              pending.request.baseDraft.utf8.elementsEqual(result.text.utf8),
+              draftRevisionSession?.currentVersion.id == pending.request.token.baseVersionID else {
+            finishRefinement(failure: .provider(.unavailable))
+            return
+        }
+        state = .generating(requestID: pending.request.token.origin.actionID)
+        await startRefinementGeneration(
+            pending.request, action: action, generation: pending.generation, approvedPreview: pending.preview
+        )
+    }
+
     private func startRefinementGeneration(
         _ request: ScribeDraftRefinementRequest,
         action: RefinementAction,
         generation expectedGeneration: Int,
-        retry: Bool = false
+        retry: Bool = false,
+        approvedPreview: ScribeCloudRefinementPreview? = nil
     ) async {
         let providerAction = action.providerAction
         do {
-            try ScribeDraftRefinementPolicy.validateDestination(providerAction.destination)
+            if let approvedPreview {
+                guard !retry, requiresCloudRefinementReview,
+                      providerAction.destination == .openAIDirect,
+                      approvedPreview.id == request.token.id,
+                      approvedPreview.modelID == providerAction.selectedModelID,
+                      action.pending?.preview == approvedPreview else {
+                    throw ScribeDraftRefinementError.invalidOrigin
+                }
+            } else {
+                try ScribeDraftRefinementPolicy.validateDestination(providerAction.destination)
+            }
+            guard generation == expectedGeneration, refinementAction?.token == request.token else { return }
             guard await providerDispatchAuthorization(providerAction) else { throw ScribeProviderError.unavailable }
             guard generation == expectedGeneration, refinementAction?.token == request.token else { return }
+            try Task.checkCancellation()
             try validateRevisionOrigin(request.token.origin)
             guard let capture = activeCapture,
                   try (retry ? contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
@@ -2224,16 +2303,27 @@ final class ScribeCoordinator {
             } else {
                 update = nil
             }
-            let input = try ScribeDraftRefinementPolicy.providerSafeInput(
-                for: request, destination: providerAction.destination,
-                isSlack: capture.target.bundleIdentifier == "com.tinyspeck.slackmacgap",
-                preparedUpdate: update
-            )
+            let input: ProviderSafeScribeInput
+            if let approvedPreview {
+                guard requiresCloudRefinementReview,
+                      draftRevisionSession?.currentVersion.id == request.token.baseVersionID,
+                      reviewedResult?.text.utf8.elementsEqual(request.baseDraft.utf8) == true else {
+                    throw ScribeDraftRefinementError.invalidOrigin
+                }
+                input = approvedPreview.input
+            } else {
+                input = try ScribeDraftRefinementPolicy.providerSafeInput(
+                    for: request, destination: providerAction.destination,
+                    isSlack: capture.target.bundleIdentifier == "com.tinyspeck.slackmacgap",
+                    preparedUpdate: update
+                )
+            }
             guard providerAction.provider.capabilities.contains(.semanticGeneration) else {
                 throw ScribeProviderCapabilityRejection.unavailable
             }
             try ScribeProviderCapabilityPolicy.validate(
-                input: input, profile: providerAction.capabilityProfile, requirements: .draftRefinement
+                input: input, profile: providerAction.capabilityProfile,
+                requirements: approvedPreview == nil ? .draftRefinement : .reviewedDraftRefinement
             )
             attemptRevision &+= 1
             let providerRequest = ScribeProviderRequest(
@@ -2248,7 +2338,7 @@ final class ScribeCoordinator {
             activeProviderRequest = providerRequest
             if !retry {
                 noteGenerationAttempt(retry: false)
-                state = .generating(requestID: request.token.origin.actionID)
+                if approvedPreview == nil { state = .generating(requestID: request.token.origin.actionID) }
             }
             guard generation == expectedGeneration, activeAttemptID == attemptID else { return }
             let startedAt = ContinuousClock.now
@@ -2288,7 +2378,7 @@ final class ScribeCoordinator {
                     guard let self, !Task.isCancelled, self.generation == expectedGeneration,
                           self.activeAttemptID == attemptID, self.refinementAction?.token == request.token,
                           self.checkFactDeadline() else { return }
-                    if let providerError = error as? ScribeProviderError,
+                    if providerAction.destination == .legacyLocal, let providerError = error as? ScribeProviderError,
                        [.timedOut, .offline, .busy, .unavailable].contains(providerError) {
                         self.failedRefinement = request
                     }
@@ -2437,9 +2527,9 @@ final class ScribeCoordinator {
     }
 
     private func verifyRefinementTarget(_ capture: ScribeContextSnapshot) throws -> Bool {
-        // Saved facts independently revalidate the original file and window.
-        // Clicking Refine may focus Cadence, but never authorizes another editor.
-        if activePersistentDraftFacts != nil {
+        // Clicking Refine or reviewing a transfer may focus Cadence.
+        // Neither authorizes a new editor or a different target.
+        if activePersistentDraftFacts != nil || requiresCloudRefinementReview {
             return try contextService.verifyTargetAllowingComposeReviewFocus(for: capture)
         }
         return try contextService.verifyTarget(for: capture)
@@ -2706,6 +2796,7 @@ final class ScribeCoordinator {
     }
 
     func prepareReviewedCopy() -> ReviewedCopy? {
+        guard cloudRefinementPreview == nil else { return nil }
         let revision = presentationRevision
         guard ensureSelectedTextAuthorization(), ensureMemoryDraftAuthorization(),
               revision == presentationRevision, let result = reviewedResult,
@@ -3215,6 +3306,7 @@ final class ScribeCoordinator {
     }
 
     private func cancelOutstandingGeneration() {
+        refinementAction?.pending = nil
         failedRefinement = nil
         generation &+= 1
         generationTask?.cancel()

@@ -58,6 +58,9 @@ final class ScribePanelViewModel: ObservableObject {
     }
     var onReRecord: (() -> Void)?
     var onRefine: (() -> Void)?
+    var onCloudRefinementDecision: ((UUID, Bool) -> Void)?
+    @Published var cloudRefinementPreview: ScribeCloudRefinementPreview?
+    @Published var requiresCloudRefinementReview = false
     @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
     var onRestoreRevision: ((UUID, UUID) -> Void)?
     var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
@@ -104,7 +107,11 @@ final class ScribePanelViewModel: ObservableObject {
     }
 
     var refinementHelp: String {
-        refinementUnavailableReason ?? "Say how to change this draft. Your current draft stays available."
+        if let refinementUnavailableReason { return refinementUnavailableReason }
+        if requiresCloudRefinementReview {
+            return "Say how to change the draft. Review the draft and your instruction before sending them to OpenAI."
+        }
+        return "Say how to change this draft. Your current draft stays available."
     }
 
     func updateSelectedTextContextStatus(_ status: String?) {
@@ -188,6 +195,80 @@ final class ScribePanelViewModel: ObservableObject {
     }
 }
 
+/// A decision about one immutable request. Keep both actions on screen
+/// while long drafts and the complete editing instructions scroll.
+struct ScribeCloudRefinementReview: View {
+    let preview: ScribeCloudRefinementPreview
+    let readingPoints: CGFloat
+    let decide: (UUID, Bool) -> Void
+    @State private var showInstructions = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 6) {
+                Text("Review for OpenAI")
+                    .font(.system(size: 12, weight: .semibold))
+                    .fixedSize()
+                Spacer(minLength: 0)
+                Text(verbatim: preview.modelID)
+                    .font(.system(size: 11))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .help(preview.modelID)
+            }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    if showInstructions {
+                        Text(verbatim: preview.input.systemMessage)
+                            .accessibilityIdentifier("scribe-refine-outgoing-instructions")
+                        Text(verbatim: "OpenAI · " + preview.modelID + "\nhttps://api.openai.com")
+                            .font(.system(size: 11))
+                            .foregroundStyle(FlowTheme.textSecondary)
+                    } else {
+                        Text(verbatim: preview.input.userMessage)
+                            .accessibilityIdentifier("scribe-refine-outgoing-text")
+                    }
+                }
+                .font(.system(size: readingPoints))
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.trailing, 5)
+            }
+            .id(showInstructions)
+            .scrollIndicators(.visible)
+            .accessibilityLabel(showInstructions ? "Editing instructions" : "Text to send for this revision")
+            HStack {
+                Button("Keep draft") { decide(preview.id, false) }
+                    .help("Cancel this change without sending anything.")
+                    .accessibilityIdentifier("scribe-refine-keep-draft")
+                Spacer(minLength: 2)
+                Button(showInstructions ? "Show text" : "Instructions") { showInstructions.toggle() }
+                    .buttonStyle(.cadencePlain)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(FlowTheme.textSecondary)
+                    .help(showInstructions ? "Review your draft and requested change." : "Read the exact editing instructions and destination.")
+                    .accessibilityIdentifier("scribe-refine-toggle-instructions")
+                Spacer(minLength: 2)
+                Button("Send to OpenAI") { decide(preview.id, true) }
+                    .buttonStyle(.borderedProminent)
+                    .tint(FlowTheme.accent)
+                    .accessibilityHint("Send this draft, your change and the editing instructions to OpenAI once.")
+                    .accessibilityIdentifier("scribe-refine-send-once")
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .foregroundStyle(FlowTheme.textPrimary)
+        .padding(.horizontal, 13)
+        .padding(.vertical, 9)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("scribe-cloud-refinement-review")
+    }
+}
+
 struct ScribePanelView: View {
     @ObservedObject var model: ScribePanelViewModel
     @Environment(\.dynamicTypeSize) private var textCategory
@@ -211,9 +292,18 @@ struct ScribePanelView: View {
 
     private var panelBody: some View {
         VStack(alignment: .leading, spacing: 12) {
-            header
-            Divider()
-            content
+            if let preview = model.cloudRefinementPreview {
+                ScribeCloudRefinementReview(
+                    preview: preview, readingPoints: model.readingSize.points(for: textCategory, minimum: 13)
+                ) { id, send in
+                    model.onCloudRefinementDecision?(id, send)
+                }
+                .id(preview.id)
+            } else {
+                header
+                Divider()
+                content
+            }
         }
         .buttonStyle(.cadenceBordered)
         .padding(18)
@@ -795,6 +885,7 @@ final class ScribePanelWindowController {
     }
 
     func close() {
+        viewModel.cloudRefinementPreview = nil
         viewModel.revisionNavigation = nil
         viewModel.updateComparison(options: nil, comparison: nil)
         viewModel.updateSelectedTextContextStatus(nil)

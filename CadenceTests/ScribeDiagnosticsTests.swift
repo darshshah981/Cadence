@@ -25,6 +25,8 @@ struct ScribeDiagnosticsTests {
     func providerDisclosuresNameExactRecipientAndMaterialRouting() {
         #expect(ScribeProviderDisclosure.openAIDirect.contains("https://api.openai.com"))
         #expect(ScribeProviderDisclosure.openAIDirect.contains("store to false"))
+        #expect(ScribeProviderDisclosure.openAIDirect.contains("Refine asks separately each time"))
+        #expect(ScribeProviderDisclosure.openAIDirect.contains("Send to OpenAI"))
         #expect(ScribeProviderDisclosure.openAIDirect.contains("does not use server-side conversation state"))
         #expect(ScribeProviderDisclosure.openAIDirect.contains("not used for model training by default"))
         #expect(ScribeProviderDisclosure.openAIDirect.contains("abuse-monitoring data may be retained"))

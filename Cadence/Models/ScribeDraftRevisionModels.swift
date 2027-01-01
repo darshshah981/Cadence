@@ -10,6 +10,14 @@ struct ScribeDraftRevisionOrigin: Equatable, Sendable {
     let providerActionIdentity: ScribeProviderActionIdentity?
 }
 
+/// The exact two messages a person can approve once. No capture, original
+/// request, credentials or revision history are exposed to the view.
+struct ScribeCloudRefinementPreview: Equatable, Identifiable, Sendable {
+    let id: UUID
+    let modelID: String
+    let input: ProviderSafeScribeInput
+}
+
 enum ScribeDraftRevisionSource: Equatable, Sendable {
     case originalTranscript
     case originalGeneration

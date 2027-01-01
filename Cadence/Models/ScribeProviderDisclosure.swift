@@ -25,9 +25,11 @@ enum ScribeProviderDisclosure {
     static let openRouterPolicyReviewedOn = "2026-12-26"
 
     static let openAIDirect = """
-    Cadence transcribes your voice on this Mac. When you use Compose, Cadence sends only Processed dictation, the compiled preset, optional normalized Custom guidance, and literal metadata directly to OpenAI at https://api.openai.com using one exact model. Literal metadata means the exact protected terms and positions Cadence needs the provider to preserve.
+    Cadence transcribes your voice on this Mac. For a new Compose draft, Cadence sends only Processed dictation, the compiled preset, optional normalized Custom guidance, and literal metadata directly to OpenAI at https://api.openai.com using one exact model. Literal metadata means the exact protected terms and positions Cadence needs the provider to preserve.
 
     Cadence does not send app identity, selected text, clipboard contents, window titles, screen content, files, prior turns, ambient context, audio, transcript history, meetings, or your Cadence analytics ID.
+
+    Refine asks separately each time. Only if you choose Send to OpenAI will Cadence send the displayed draft, your new instruction and the editing instructions to the same model. You can keep the draft without sending anything.
 
     Cadence sets store to false and does not use server-side conversation state. OpenAI's approved API data controls say API data is not used for model training by default, while limited abuse-monitoring data may be retained under OpenAI's policy and account controls. OpenAI controls processing and retention; review its current API data-usage policy before continuing.
     """

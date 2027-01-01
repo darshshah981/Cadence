@@ -13,6 +13,7 @@ enum ScribeProviderInputModality: String, CaseIterable, Equatable, Hashable, Sen
 enum ScribeProviderTaskRequirement: String, CaseIterable, Equatable, Hashable, Sendable {
     case directDraft
     case draftRefinement
+    case reviewedDraftRefinement
     case selectedTextRewrite
 }
 
@@ -47,6 +48,7 @@ struct ScribeProviderCapabilityRequirements: Equatable, Sendable {
 
     static let directTextDraft = ScribeProviderCapabilityRequirements()
     static let draftRefinement = ScribeProviderCapabilityRequirements(taskRequirements: [.draftRefinement])
+    static let reviewedDraftRefinement = ScribeProviderCapabilityRequirements(taskRequirements: [.reviewedDraftRefinement])
     static let selectedTextRewrite = ScribeProviderCapabilityRequirements(taskRequirements: [.selectedTextRewrite])
 }
 
@@ -55,7 +57,7 @@ struct ScribeProviderCapabilityRequirements: Equatable, Sendable {
 /// Cadence compiles. It is a conservative application limit, not a provider
 /// token limit or a statement of a model's context-window capacity.
 struct ScribeProviderCapabilityProfile: Equatable, Sendable {
-    static let currentRevision = 3
+    static let currentRevision = 4
     static let localMaximumCompiledRequestUTF8Bytes = 12 * 1_024
     static let configuredCloudMaximumCompiledRequestUTF8Bytes = 64 * 1_024
 
@@ -86,9 +88,14 @@ struct ScribeProviderCapabilityProfile: Equatable, Sendable {
     }
 
     static func defaultProfile(for destination: ScribeEgressDestination) -> Self {
-        Self(
-            supportedTaskRequirements: destination == .legacyLocal
-                ? [.directDraft, .draftRefinement, .selectedTextRewrite] : [.directDraft],
+        let tasks: Set<ScribeProviderTaskRequirement>
+        switch destination {
+        case .legacyLocal: tasks = [.directDraft, .draftRefinement, .selectedTextRewrite]
+        case .openAIDirect: tasks = [.directDraft, .reviewedDraftRefinement]
+        default: tasks = [.directDraft]
+        }
+        return Self(
+            supportedTaskRequirements: tasks,
             maximumCompiledRequestUTF8Bytes: destination.isRemote
                 ? configuredCloudMaximumCompiledRequestUTF8Bytes
                 : localMaximumCompiledRequestUTF8Bytes

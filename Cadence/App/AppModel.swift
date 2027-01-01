@@ -5862,6 +5862,12 @@ final class AppModel: ObservableObject {
         } else {
             scribeNotchWindowController.viewModel.providerRetryRevision = nil
         }
+        let preview = scribeCoordinator.cloudRefinementPreview
+        let reviewRequired = scribeCoordinator.requiresCloudRefinementReview
+        scribeNotchWindowController.viewModel.cloudRefinementPreview = preview
+        scribePanelWindowController.viewModel.cloudRefinementPreview = preview
+        scribeNotchWindowController.viewModel.requiresCloudRefinementReview = reviewRequired
+        scribePanelWindowController.viewModel.requiresCloudRefinementReview = reviewRequired
         scribeNotchWindowController.viewModel.refinementRetryID = refinementRetryID
         scribePanelWindowController.viewModel.refinementRetryID = refinementRetryID
         scribeNotchWindowController.viewModel.updateEditableDraft(scribeCoordinator.editableDraft)
@@ -5934,6 +5940,12 @@ final class AppModel: ObservableObject {
         failureMessage: String? = nil
     ) {
         guard interruptedScribeRefinement == nil, coordinator.canYieldPresentation else { return }
+        // The approval card owns this decision. Do not show a second
+        // “Composed” or “Transcribing” indicator while waiting for consent.
+        if scribeCoordinator.cloudRefinementPreview != nil {
+            hudController.update(with: .idle)
+            return
+        }
         let visualState = ScribeHUDProjection.visualState(
             for: state,
             replacementCompleted: scribeReplacementCompleted,
@@ -6111,6 +6123,11 @@ final class AppModel: ObservableObject {
             }
         }
         viewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
+        viewModel.onCloudRefinementDecision = { [weak self] id, send in
+            Task { @MainActor [weak self] in
+                await self?.scribeCoordinator.respondToCloudRefinement(id: id, send: send)
+            }
+        }
         viewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         viewModel.onRestoreRevision = { [weak self] in self?.restoreScribeRevision(from: $0, to: $1) }
         viewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
@@ -6252,6 +6269,7 @@ final class AppModel: ObservableObject {
         notchViewModel.onCopyUnsent = viewModel.onCopyUnsent
         notchViewModel.onRetryRefinement = viewModel.onRetryRefinement
         notchViewModel.onRefine = { [weak self] in self?.refineScribeDraft() }
+        notchViewModel.onCloudRefinementDecision = viewModel.onCloudRefinementDecision
         notchViewModel.onToggleComparison = { [weak self] in self?.toggleScribeComparison($0, $1) }
         notchViewModel.onRestoreRevision = viewModel.onRestoreRevision
         notchViewModel.onCancelRefinement = { [weak self] in self?.cancelScribeRefinement() }
@@ -6298,7 +6316,9 @@ final class AppModel: ObservableObject {
                   case .reviewing = self.scribeState,
                   !self.scribeReplacementCompleted else { return }
             self.scribeReplacementCompleted = true
-            self.playScribeCompletionFeedback()
+            if self.scribeCoordinator.cloudRefinementPreview == nil {
+                self.playScribeCompletionFeedback()
+            }
             self.updateScribeHUD(for: self.scribeState)
         }
         scribeNotchWindowController.onOutsideClickAfterCopy = { [weak self] in

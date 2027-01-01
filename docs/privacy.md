@@ -152,7 +152,7 @@ retaining its words. If the result changes or expires, reopen the control.
 
 ## Editing a Compose draft
 
-**Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. An explicit voice refinement can use the edited text in the local drafting model.
+**Edit** in Compose review lets you correct an ordinary draft locally. Saving the edit creates a version in the active session without requesting another generation, writing to the clipboard, inserting text or adding a history entry. A later explicit Copy or Insert uses the current version and follows the existing history and chosen-draft memory settings. The original dictation stays separate. Apple Intelligence can refine the current draft locally. For a draft created with OpenAI Direct, **Refine** records your requested change on this Mac. You can review the exact text, model and editing instructions before choosing **Send to OpenAI**. This includes any manual edits in the current draft. **Keep draft** or Escape cancels that revision without sending it. The draft stays available for editing, copying or inserting.
 
 In the Compose notch, choose **Show changes** or select an earlier draft
 under **Earlier drafts**. When the numbers can be matched, **Review earlier
@@ -437,7 +437,7 @@ For OpenAI Direct and OpenRouter, **Search models** uses the key you entered to 
 - System: `Return only OK.`
 - User: `Cadence provider compatibility check.`
 
-After successful validation, a Compose generation request may contain only:
+After successful validation, a new Compose draft can use the following data.
 
 - Cadence's fixed writing instructions.
 - Text dictated for the current Compose action, transcribed locally.
@@ -454,6 +454,8 @@ Cadence uses the [DeepSeek Chat Completions API](https://api-docs.deepseek.com/a
 DeepSeek’s [Open Platform Terms, section 5.5](https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html) distinguish the data you provide as an account holder from information collected through a downstream application. The [general privacy policy](https://cdn.deepseek.com/policies/en-US/deepseek-privacy-policy.html) describes input collection, possible training, processing in China and privacy rights. It explicitly excludes downstream processing rules. Cadence cannot promise a retention period, training opt-out or deletion of API requests. Both documents were reviewed on 26 December 2026.
 
 ### OpenAI Direct
+
+Approving a connection authorizes ordinary drafting. **Refine** requires a separate decision for each remote edit. Only **Send to OpenAI** sends the current draft, the transcribed change and the editing instructions shown in that review. The request uses the same provider and model with no other draft versions, original prompt, microphone audio or extra context. Local commands such as Undo stay on this Mac. Cadence checks the provider, credential, model, draft version and destination again before dispatch. A failed request keeps the previous version and cannot automatically resend it. Cancelling after sending cannot retract data already delivered to OpenAI.
 
 OpenAI Direct sends generation requests to `https://api.openai.com/v1/responses` with the selected model and `store` set to `false`. Cadence does not use server-side conversation state. The [API data controls](https://developers.openai.com/api/docs/guides/your-data) describe training as opt-in and explain that abuse-monitoring logs can include request content. By default those logs can be kept for up to 30 days, with exceptions. Storage settings alone cannot establish that a particular account has zero retention. Reviewed on 26 December 2026.
 

@@ -5621,8 +5621,132 @@ struct ScribeCoordinatorTests {
         #expect(fixture.arbiter.activeKind == nil)
     }
 
+    private func openAIReview(
+        provider: RefinementSequenceProvider, instructions: [String] = ["Make it warmer."],
+        authorize: @escaping @MainActor (ScribeProviderActionSnapshot) async -> Bool = { _ in true }
+    ) async throws -> ScribeCoordinatorFixture {
+        let action = ScribeProviderActionSnapshot(
+            provider: provider, destination: .openAIDirect,
+            configurationID: UUID(), libraryRevision: 1, consentReceiptID: UUID(),
+            selectedModelID: "gpt-review-fixture",
+            credentialReference: .init(domain: .candidate, opaqueReference: .init(rawValue: "fake-key-reference"))
+        )
+        let fixture = ScribeCoordinatorFixture(
+            providerActionResolver: { action }, providerDispatchAuthorization: authorize,
+            engine: RefinementSequenceEngine(texts: ["Tell Maya the preview is ready."] + instructions)
+        )
+        try await fixture.coordinator.beginDirectDictation()
+        await fixture.coordinator.finishRecording()
+        #expect(fixture.coordinator.canRefineReviewedDraft)
+        #expect(fixture.coordinator.refinementUnavailableReason == nil)
+        try await fixture.coordinator.beginRefinement()
+        await fixture.coordinator.finishRecording()
+        return fixture
+    }
+
     @Test
-    func cloudDraftCannotEnterRefinementOrSendPriorDraft() async throws {
+    func openAIRefinementSendsOnlyThePreviewOnceAndPreservesUndo() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready.", "Hi Maya, the preview is ready."])
+        let fixture = try await openAIReview(provider: provider)
+        let coordinator = fixture.coordinator
+        let preview = try #require(coordinator.cloudRefinementPreview)
+        #expect(preview.modelID == "gpt-review-fixture")
+        #expect(preview.input.userMessage == "Requested change\nMake it warmer.\n\nCurrent draft\nMaya, the preview is ready.")
+        #expect(preview.input.preparedDraft == nil)
+        #expect(!preview.input.systemMessage.contains("Tell Maya"))
+        #expect(!preview.input.systemMessage.contains("fake-key-reference"))
+        #expect(!fixture.audio.isCapturing && fixture.arbiter.activeKind == nil)
+        #expect(coordinator.prepareReviewedCopy() == nil)
+        await #expect(throws: ScribeCoordinatorError.invalidState) { try await coordinator.insertReviewedResult() }
+        await coordinator.respondToCloudRefinement(id: UUID(), send: true)
+        #expect(await provider.requests.count == 1)
+        #expect(coordinator.cloudRefinementPreview == preview)
+        await coordinator.respondToCloudRefinement(id: preview.id, send: true)
+        await coordinator.respondToCloudRefinement(id: preview.id, send: true)
+        let requests = await provider.requests
+        try #require(requests.count == 2)
+        #expect(requests[1].input == preview.input)
+        #expect(requests[1].resultBinding?.modelID == preview.modelID)
+        #expect(requests[1].id == preview.id)
+        #expect(coordinator.cloudRefinementPreview == nil)
+        #expect(coordinator.reviewedResult?.text == "Hi Maya, the preview is ready.")
+        #expect(coordinator.canUndoRefinement)
+        coordinator.undoRefinement()
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+        #expect(fixture.context.insertedTexts.isEmpty)
+        #expect(coordinator.literalTranscript == "Tell Maya the preview is ready.")
+    }
+
+    @Test
+    func keepingTheDraftRetiresTheDecisionAndCannotApproveANewerEdit() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
+        let fixture = try await openAIReview(provider: provider, instructions: ["Make it warmer.", "Make it shorter."])
+        let coordinator = fixture.coordinator
+        let first = try #require(coordinator.cloudRefinementPreview)
+        await coordinator.respondToCloudRefinement(id: first.id, send: false)
+        #expect(coordinator.cloudRefinementPreview == nil && coordinator.canRefineReviewedDraft)
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+        try await coordinator.beginRefinement()
+        await coordinator.finishRecording()
+        let next = try #require(coordinator.cloudRefinementPreview)
+        #expect(next.id != first.id)
+        await coordinator.respondToCloudRefinement(id: first.id, send: true)
+        #expect(coordinator.cloudRefinementPreview == next)
+        await coordinator.cancelRefinement()
+        await coordinator.respondToCloudRefinement(id: next.id, send: true)
+        #expect(coordinator.cloudRefinementPreview == nil)
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+        #expect(await provider.requests.count == 1)
+    }
+
+    @Test(arguments: [true, false])
+    func reviewedCloudEditRechecksAuthorizationAndTargetBeforeSending(revoked: Bool) async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
+        var authorized = true
+        let fixture = try await openAIReview(provider: provider, authorize: { _ in authorized })
+        let coordinator = fixture.coordinator
+        let preview = try #require(coordinator.cloudRefinementPreview)
+        if revoked { authorized = false } else { fixture.context.shouldVerify = false }
+        await coordinator.respondToCloudRefinement(id: preview.id, send: true)
+        #expect(coordinator.cloudRefinementPreview == nil)
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+        #expect(coordinator.failure != nil && coordinator.refinementRetryID == nil)
+        #expect(await provider.requests.count == 1)
+    }
+
+    @Test
+    func cancellationDuringCloudAuthorizationFencesDuplicateSends() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."])
+        let gate = RefinementDispatchGate()
+        let fixture = try await openAIReview(provider: provider, authorize: { _ in await gate.authorize() })
+        let coordinator = fixture.coordinator
+        let preview = try #require(coordinator.cloudRefinementPreview)
+        let task = Task { await coordinator.respondToCloudRefinement(id: preview.id, send: true) }
+        await gate.waitUntilSuspended()
+        #expect(coordinator.cloudRefinementPreview == nil)
+        await coordinator.respondToCloudRefinement(id: preview.id, send: true)
+        await coordinator.cancelRefinement()
+        await gate.resume()
+        await task.value
+        #expect(await provider.requests.count == 1)
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+    }
+
+    @Test
+    func failedOpenAIEditDoesNotOfferAnUnreviewedRetry() async throws {
+        let provider = RefinementSequenceProvider(outputs: ["Maya, the preview is ready."], timeoutOnAttempt: 2)
+        let fixture = try await openAIReview(provider: provider)
+        let coordinator = fixture.coordinator
+        let preview = try #require(coordinator.cloudRefinementPreview)
+        await coordinator.respondToCloudRefinement(id: preview.id, send: true)
+        #expect(coordinator.reviewedResult?.text == "Maya, the preview is ready.")
+        #expect(coordinator.refinementRetryID == nil && coordinator.canRefineReviewedDraft)
+        await coordinator.retryRefinement(id: preview.id)
+        #expect(await provider.requests.count == 2)
+    }
+
+    @Test
+    func cloudDraftWithoutCurrentCredentialsCannotRefineOrSendPriorDraft() async throws {
         let provider = RefinementSequenceProvider(outputs: ["Cloud draft"])
         let action = ScribeProviderActionSnapshot(provider: provider, destination: .openAIDirect)
         let fixture = ScribeCoordinatorFixture(providerActionResolver: { action })

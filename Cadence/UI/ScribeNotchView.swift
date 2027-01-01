@@ -181,6 +181,9 @@ final class ScribeNotchViewModel: ObservableObject {
     var onRetryStartup: ((UUID) -> Void)?
     var onDismissMemoryNotice: ((UUID) -> Void)?
     var onRefine: (() -> Void)?
+    var onCloudRefinementDecision: ((UUID, Bool) -> Void)?
+    @Published var cloudRefinementPreview: ScribeCloudRefinementPreview?
+    @Published var requiresCloudRefinementReview = false
     @Published var revisionNavigation: ScribeDraftRevisionSession.Navigation?
     var onRestoreRevision: ((UUID, UUID) -> Void)?
     var onToggleComparison: ((UUID, ScribeDraftComparison.Source) -> Void)?
@@ -235,13 +238,18 @@ final class ScribeNotchViewModel: ObservableObject {
     }
 
     private var readyStatusText: String {
+        if cloudRefinementPreview != nil { return "Review before sending" }
         if presentation.isTranscriptOnly { return "Your words" }
         if selectedTextReviewSource?.isUnchanged == true { return "No changes made" }
         return reviewNotice == nil ? "Composed" : "Draft kept"
     }
 
     var refinementHelp: String {
-        refinementUnavailableReason ?? "Say how to change this draft. Your current draft stays available."
+        if let refinementUnavailableReason { return refinementUnavailableReason }
+        if requiresCloudRefinementReview {
+            return "Say how to change the draft. Review the draft and your instruction before sending them to OpenAI."
+        }
+        return "Say how to change this draft. Your current draft stays available."
     }
 
     func updateSelectedTextContextStatus(_ status: String?) {
@@ -314,7 +322,9 @@ final class ScribeNotchViewModel: ObservableObject {
         self.isRefining = isRefining
         self.reviewNotice = reviewNotice
         self.lastRefinementInstruction = lastInstruction
-        if isRefining, showsRefinementActions {
+        if cloudRefinementPreview != nil {
+            statusText = "Review before sending"
+        } else if isRefining, showsRefinementActions {
             statusText = "Preparing refinement"
         } else if !isRefining {
             switch presentation.content {
@@ -465,6 +475,8 @@ final class ScribeNotchViewModel: ObservableObject {
         feedbackMessage = ""
         feedbackOpacity = 0
         completedSourceTypeOn = false
+        cloudRefinementPreview = nil
+        requiresCloudRefinementReview = false
         canRefineReviewedDraft = false
         canUndoRefinement = false
         revisionNavigation = nil
@@ -976,7 +988,12 @@ struct ScribeNotchView: View {
                             .frame(height: ScribeNotchGeometry.hardwareNotchContentInset)
                             .accessibilityHidden(true)
                     }
-                    if let version = model.editableDraft, model.editingID == version.id {
+                    if let preview = model.cloudRefinementPreview {
+                        ScribeCloudRefinementReview(preview: preview, readingPoints: readingPoints) { id, send in
+                            model.onCloudRefinementDecision?(id, send)
+                        }
+                        .id(preview.id)
+                    } else if let version = model.editableDraft, model.editingID == version.id {
                         ScribeInlineDraftEditor(
                             version: version, proposedEdit: model.proposedEdit,
                             usesFacts: model.sessionFactsReviewSource != nil, readingPoints: readingPoints

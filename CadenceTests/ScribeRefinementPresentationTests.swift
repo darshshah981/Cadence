@@ -174,6 +174,33 @@ struct ScribeRefinementPresentationTests {
     }
 
     @Test
+    func previewAllowsEscapeButNeverTurnsAnInsertShortcutIntoApproval() {
+        let model = ScribeNotchViewModel()
+        let panel = ScribePanelViewModel()
+        let preview = ScribeCloudRefinementPreview(
+            id: UUID(), modelID: "gpt-fixture",
+            input: .init(systemMessage: "Edit only.", userMessage: "Requested change\nShorter\n\nCurrent draft\nDraft.")
+        )
+        model.apply(.init(content: .ready(.init(requestID: UUID(), text: "Draft.")), pill: .scribed))
+        model.requiresCloudRefinementReview = true
+        panel.requiresCloudRefinementReview = true
+        #expect(model.refinementHelp.contains("before sending"))
+        #expect(panel.refinementHelp == model.refinementHelp)
+        model.cloudRefinementPreview = preview
+        model.updateRefinement(canRefineReviewedDraft: false, canUndoRefinement: false,
+                               unavailableReason: nil, isRefining: true)
+        model.apply(.init(content: .ready(.init(requestID: UUID(), text: "Draft.")), pill: .scribed))
+        #expect(model.statusText == "Review before sending")
+        #expect(model.allowsInteraction && !model.showsReviewActions)
+        #expect(ScribeReviewKeyboardPolicy.commands(
+            for: model.presentation.content, isRefining: model.isRefining
+        ) == [.discard])
+        model.resetImmediately()
+        #expect(model.cloudRefinementPreview == nil)
+        #expect(!model.requiresCloudRefinementReview)
+    }
+
+    @Test
     func cloudReviewKeepsItsDraftAndExplainsDisabledRefinement() {
         let model = ScribeNotchViewModel()
         let reason = "Voice refinement is available for Apple Intelligence drafts only."
