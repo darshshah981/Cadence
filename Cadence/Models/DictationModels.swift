@@ -134,7 +134,7 @@ enum WhisperModelOption: String, CaseIterable, Identifiable, Sendable {
         case .mediumEnglish:
             return "Medium English"
         case .largeV3:
-            return "Large v3"
+            return "Large v3 Turbo"
         }
     }
 
@@ -179,7 +179,7 @@ enum WhisperModelOption: String, CaseIterable, Identifiable, Sendable {
         case .mediumEnglish:
             return "High"
         case .largeV3:
-            return "Most accurate"
+            return "High accuracy"
         }
     }
 }
@@ -247,6 +247,20 @@ enum FillerWordPolicy: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+enum SpeechPauseBehavior: String, CaseIterable, Identifiable, Sendable {
+    case wait, prepare, preview
+
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .wait: return "Wait until I finish"
+        case .prepare: return "Prepare quietly"
+        case .preview: return "Show previews"
+        }
+    }
+}
+
 struct TranscriptionConfiguration: Equatable, Sendable {
     var model: WhisperModelOption = .baseEnglish
     var decodingMode: WhisperDecodingMode = .greedy
@@ -255,6 +269,24 @@ struct TranscriptionConfiguration: Equatable, Sendable {
     var trimSilence: Bool = true
     var normalizeAudio: Bool = true
     var livePreviewEnabled: Bool = false
+    // Independent from permission to put an unfinished transcript on screen.
+    var prepareLargeSpeechDuringPauses = false
+
+    var speechPauseBehavior: SpeechPauseBehavior {
+        get {
+            if livePreviewEnabled { return .preview }
+            return model == .largeV3 && prepareLargeSpeechDuringPauses ? .prepare : .wait
+        }
+        set {
+            livePreviewEnabled = newValue == .preview
+            prepareLargeSpeechDuringPauses = newValue == .prepare
+        }
+    }
+
+    var canPrepareLargeSpeech: Bool {
+        model == .largeV3 && trimSilence && speechPauseBehavior != .wait
+    }
+
     var tapStopsOnNextKeyPress: Bool = false
     var appAwarePolishingEnabled: Bool = true
     var resolveSpokenCorrections = false

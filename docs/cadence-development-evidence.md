@@ -1,5 +1,109 @@
 # Cadence development evidence
 
+## Large v3 Turbo on both shortcuts
+
+The Large option is WhisperKit’s `openai_whisper-large-v3-v20240930_626MB`. Settings now names it **Large v3 Turbo**. Dictation and Compose use the same selected recognizer on this Mac. A Compose turn borrows the prepared model and owns its own samples. The writing provider and the separate meeting path stay as configured. Other installations retain their existing selection and preview preference.
+
+**Prepare quietly** is an option under **During pauses**. With silence trimming on, Cadence can start after 160 ms of quiet once the recording exceeds 1.5 seconds and the audio contains all the trailing samples the final trim would keep. It keeps the opening, the normal trim padding and the complete recording. Speech resuming cancels provisional work. A final speech check, unchanged recognition settings and a match of the complete processed audio are required for reuse. An empty result or a failed prediction takes the ordinary final path. No partial text is displayed or submitted to a writing provider.
+
+For a longer turn, quiet preparation can also recognize complete sections as they become available. WhisperKit still chooses the final boundaries from the full recording. Each section can consume its prepared result once, inside the same turn, on an exact byte match. A louder phrase can change the volume adjustment throughout the recording, even moving a section boundary. Cadence checks for changes to that adjustment and can prepare affected sections again before release. Two refreshes at most count against the six-prediction budget. A late change cancels an obsolete prediction still in progress. Anything missing gets ordinary final recognition.
+
+### Speed and accuracy experiments
+
+**Turbo preserved its transcripts and still trails Base in speed.** Across 307 distinct LibriSpeech recordings, optimized Turbo matched the original text byte for byte on all 307 and finished sooner on 294. In the 190-clip replay, the median fell by 160 ms (12.7%) and the 95th percentile by 69 ms (4.1%). Optimized Turbo made 140 word edits and Base made 259. Base completed the median turn about six times as fast. The largest savings arose when useful work could finish before release.
+
+These measurements use the M1 Pro with **Accurate** decoding and local models. Time starts at release with the audio already delivered and ends at the final local transcript. It excludes microphone startup, application focus, editor insertion and writing-provider latency. The [public replay tools](../tools/DictationPauseProbe/README.md#large-v3-turbo-and-base-english) describe the audio sources, scoring and reproduction steps.
+
+In an initial optimized engine comparison, 24 generated English turns were repeated three times with alternating order. Warm Base English took a median 120 ms and Turbo took 1,208 ms. Per pass, Base had nine word edits out of 233 and Turbo had two. Median Turbo audio encoding alone took 889 ms. The Neural Engine path was faster than moving either the encoder or decoder to the GPU.
+
+A shorter representation for the silent padding took 252 ms on 62 development turns, but raised errors from 22 to 36 and returned one blank. Another approach improved overall error counts on public speech but missed two more technical names and an opening word on short commands. A conservative retry rule preserved all 105 transcripts in a separate development comparison. It reran 64 turns, raising the median from 1,182 to 1,409 ms. None of these reduced-context experiments ships in Cadence.
+
+### Preserving the complete recording
+
+The optional encoder divides the query rows within each attention layer into smaller batches. It keeps all 32 layers, all 1,500 audio positions and the full set of keys and values for each row. Eight groups of four layers share the original weight file. A resumed phrase can cancel a stale prediction between groups. Every finished result passes through all eight groups. The [builder](../tools/DictationPauseProbe/turbo-encoder.py) checks input and output hashes. It creates no new model weights. Changing the order of floating-point operations can still change results, so the comparison checks the transcript on each clip.
+
+The first screen compared 12 identical turns with the spelling index available in every arm. Grouping four attention heads at a time saved a median 34 ms per pair. Grouping 128 query rows saved 50 ms. Grouping 256 saved 59 ms and was quicker on every pair. All three produced the same text as ordinary Turbo. A check on a disposable copy accepted an intact cache and rejected swapped sections, a changed graph, a missing weight link, a link to another file and an extra model. A missing or incompatible optimization leaves the selected Turbo download available.
+
+A second screen added 320, 384 and 512 rows per batch. The 256-row version was again fastest, saving 70 ms per pair at the median with no changed text. Dropping the decoder's alignment output saved no time. Using fewer decoder cache columns saved 12 ms per pair on 24 clips, at the cost of relying on a tighter token bound. Cadence keeps the full decoder.
+
+### Repeated immediate release
+
+These three runs used the same 24 generated English clips each time. The table counts 699 reference words across all three runs. The optimized standalone comparison delivered each recording in full at once. Times are milliseconds from release to final local text.
+
+| Warm model | Median | 95th percentile | Word edits | Empty results |
+| --- | ---: | ---: | ---: | ---: |
+| Base English with the local compact decoder | 106 | 143 | 27 | 0 |
+| Original Turbo | 1,154 | 1,267 | 6 | 0 |
+| Optimized Turbo | 1,111 | 1,225 | 6 | 0 |
+
+Optimized Turbo finished sooner on 71 of 72 pairs with a median paired saving of 44 ms. Every final transcript matched original Turbo byte for byte. Median audio encoding alone took 837 ms. **Immediate release still takes substantially longer than Base.** A pause can move work into the recording interval. It does not remove that work.
+
+The original three runs of unmodified Turbo varied by 61.77 ms across their medians. In the final comparison the three unmodified medians were 1,160.19, 1,153.28 and 1,157.98 ms. Optimized Turbo took 1,108.73, 1,111.70 and 1,113.52 ms. That immediate-release difference cleared the 6.91 ms spread in the paired rerun. It fell within the earlier spread and below the 5% comparison threshold. Treat it as a small, inconclusive gain in isolation. The public replays below each use one matched run and separately measure work during speech.
+
+### Public speech at immediate release
+
+The signed Debug engine received each of 93 public LibriSpeech clips in one batch. Dictation handled 47 and Compose handled 46, borrowing the same prepared model on its turns. The two Turbo paths returned byte-identical text on all 93 clips, including the 21 with at most six reference words. Optimized Turbo finished sooner on 93 pairs with a median paired saving of 49 ms. An early prediction can start as the last buffer arrives. Reuse alone does not measure the time saved.
+
+| Model | Median | 95th percentile | Word edits | Wrong first word | Empty results |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base English | 138 ms | 290 ms | 123/1704 | 8 | 0 |
+| Original Turbo | 1,281 ms | 1,666 ms | 64/1704 | 6 | 0 |
+| Optimized Turbo | 1,231 ms | 1,607 ms | 64/1704 | 6 | 0 |
+
+### Natural pauses and last-word corrections
+
+Another 190 clips came from 49 speakers outside the development group. The probe paced the final 1.8 seconds in 20 ms callbacks, with no silence added after speech. The first pass cut median time from 1,256 to 1,106 ms, but the 95th percentile rose from 1,696 to 1,816 ms. That result informed the following two changes, so the repeat is a regression check.
+
+1. Cadence waits for the real trailing padding used by the final trim. A sound between two scheduling windows can shift the end by a few samples.
+2. Resumed speech can now stop an obsolete encoder prediction after each group of four layers. On a separate selection of 14 development clips with more speech after a gap, dividing the graph cut the median from 1,524 to 1,211 ms and kept the text identical.
+
+The rerun matched the original Turbo text on all 190 clips. Optimized Turbo finished sooner on 177 pairs. The median saving on matched recordings was 159 ms.
+
+| Model | Median | 95th percentile | Word edits | Wrong first word | Empty results |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base English | 181 ms | 346 ms | 259/3293 | 14 | 0 |
+| Original Turbo | 1,255 ms | 1,703 ms | 140/3293 | 16 | 0 |
+| Optimized Turbo | 1,095 ms | 1,634 ms | 140/3293 | 16 | 0 |
+
+On the 43 short clips, each Turbo path made 27 word edits across 196 words, including five first-word errors. Base made 33 edits, including three first-word errors. An overall improvement does not guarantee a better first word. The median for Dictation went from 1,253 to 1,063 ms. Compose speech went from 1,255 to 1,130 ms.
+
+### Full recordings at speaking speed
+
+After the timing changes, an additional 24 previously unused recordings from 24 of those speakers were fed to all three paths in 20 ms callbacks from start to finish. These recordings lasted about 150 seconds in total. The original and optimized Turbo paths produced identical text on all 24. The optimized path finished sooner on all 24 pairs with a median paired saving of 193 ms.
+
+| Model | Median | 95th percentile | Word edits | Wrong first word | Empty results |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Base English | 198 ms | 355 ms | 34/400 | 2 | 0 |
+| Original Turbo | 1,342 ms | 1,747 ms | 17/400 | 4 | 0 |
+| Optimized Turbo | 1,007 ms | 1,682 ms | 17/400 | 4 | 0 |
+
+### When a pause is long enough to finish
+
+A deliberately generous 1.5-second quiet ending let the Mac finish work during capture. All 12 generated clips reused the same input and matched original Turbo byte for byte. After release, the median was 3.15 ms with a 95th percentile of 152.32 ms. Base took 160 ms at the median and original Turbo took 1,228 ms. These figures exclude the quiet period. Cadence adds no wait before release.
+
+In six more recordings, a second phrase followed a half-second gap. Cadence reused none of the obsolete predictions and produced exactly the original Turbo text in all six cases. Both made one word error across 52 words. The median after release was 1,162 ms with preparation and 1,176 ms without it. Quiet preparation was faster on four of the six recordings.
+
+### Long Dictation and Compose turns
+
+The signed Debug comparison joined whole public utterances and used the same optimized Turbo model on both sides. The waiting control received each recording in one batch. Quiet preparation received the first 29 seconds in one batch, then the rest at normal speed. The table measures the remaining delay after release. Each pair produced identical UTF-8 text.
+
+| Shortcut | Recording | Wait for release | Prepare quietly | Sections reused |
+| --- | ---: | ---: | ---: | ---: |
+| Dictation | 40 s | 3,732 ms | 1,684 ms | 1 |
+| Compose | 41 s | 3,576 ms | 2,231 ms | 1 |
+| Dictation | 65 s | 5,440 ms | 1,982 ms | 2 |
+| Compose | 67 s | 5,818 ms | 1,491 ms | 3 |
+
+The first implementation missed every section in the 67-second turn. A louder sound at about 40 seconds changed normalization and the earlier split points. That turn initially took 5,873 ms with preparation and 5,803 ms without it. The revised scheduler checks the current boundaries, refreshes only a changed section and cancels a prediction if its samples no longer match at release. It reused seven sections in these four recordings. The median after release fell from 4.59 to 1.83 seconds. This small sample cannot establish the frequency of useful pauses for an individual speaker.
+
+### Coverage
+
+The targeted native run passed 677 checks with zero failures. Three opt-in checks for the signed correction flow and local writing pilots were skipped. The privacy canary scan passed. Recognition replays used generated or public audio without a live microphone, an editor, a writing request or a personal voice sample. The tuned setup can spend more energy during pauses, and its first background preparation can take minutes.
+
+### Names and technical vocabulary
+
+The [AI-Terms comparison](../tools/DictationPauseProbe/README.md#public-ai-terms-comparison) used the same prepared Turbo model on 12 public recordings and alternated between the Dictation and Compose paths. With public vocabulary disabled, 46 of 64 marked mentions matched exactly. With it enabled, 48 matched directly from the recognizer and 51 after local spelling corrections. Company names went from five to nine out of nine after correction. Technical expressions went from 30 to 29 out of 33 after formatting. Exact spelling includes punctuation. For example, applying the existing formatter to the annotated text changes `sub-agents` to `subagents`.
+
 ## Recovery before the first keystroke
 
 An editable field can temporarily stop answering cursor queries. Earlier versions treated a missing reply, timeout and invalid response alike. A synthetic editor reproduced the missed insertion even when the original position returned on the next read. All three new recovery tests failed before the change. The other 14 destination tests passed.

@@ -102,6 +102,7 @@ final class AppModel: ObservableObject {
         static let hudAppCueFadeInDuration = "Cadence.debug.hudMotion.appCueFadeInDuration"
         static let hudWaveformFadeInDuration = "Cadence.debug.hudMotion.waveformFadeInDuration"
         static let livePreviewEnabled = "FlowState.livePreviewEnabled"
+        static let prepareLargeSpeechDuringPauses = "Cadence.prepareLargeSpeechDuringPauses"
         static let tapStopsOnNextKeyPress = "FlowState.tapStopsOnNextKeyPress"
         static let appAwarePolishingEnabled = "Cadence.appAwarePolishingEnabled"
         static let requireComposeCursor = "Cadence.requireComposeCursor"
@@ -3218,6 +3219,10 @@ final class AppModel: ObservableObject {
         }
     }
     #endif
+
+    func setSpeechPauseBehavior(_ behavior: SpeechPauseBehavior) {
+        updateTranscriptionConfiguration { $0.speechPauseBehavior = behavior }
+    }
 
     func setLivePreviewEnabled(_ livePreviewEnabled: Bool) {
         analytics.track("setting_changed", properties: ["setting": "livePreviewEnabled", "value": String(livePreviewEnabled)])
@@ -7712,6 +7717,7 @@ final class AppModel: ObservableObject {
     static func meetingCaptureTranscriptionConfiguration(from configuration: TranscriptionConfiguration) -> TranscriptionConfiguration {
         var meetingConfiguration = configuration
         meetingConfiguration.model = .baseEnglish
+        meetingConfiguration.prepareLargeSpeechDuringPauses = false
         meetingConfiguration.decodingMode = .greedy
         meetingConfiguration.keepContext = false
         meetingConfiguration.currentVocabularyEnabled = false
@@ -7746,6 +7752,9 @@ final class AppModel: ObservableObject {
         }
         if configuration.normalizeAudio != previous.normalizeAudio {
             defaults.set(configuration.normalizeAudio, forKey: PreferenceKey.normalizeAudio)
+        }
+        if configuration.prepareLargeSpeechDuringPauses != previous.prepareLargeSpeechDuringPauses {
+            defaults.set(configuration.prepareLargeSpeechDuringPauses, forKey: PreferenceKey.prepareLargeSpeechDuringPauses)
         }
         if configuration.livePreviewEnabled != previous.livePreviewEnabled {
             defaults.set(configuration.livePreviewEnabled, forKey: PreferenceKey.livePreviewEnabled)
@@ -7867,6 +7876,7 @@ final class AppModel: ObservableObject {
             configuration.normalizeAudio = defaults.bool(forKey: PreferenceKey.normalizeAudio)
         }
 
+        configuration.prepareLargeSpeechDuringPauses = defaults.bool(forKey: PreferenceKey.prepareLargeSpeechDuringPauses)
         if defaults.object(forKey: PreferenceKey.livePreviewEnabled) != nil {
             configuration.livePreviewEnabled = defaults.bool(forKey: PreferenceKey.livePreviewEnabled)
         }

@@ -290,8 +290,10 @@ Key files:
 - `Cadence/Services/HUDWindowController.swift` and `Cadence/UI/HUDView.swift` publish capture transitions, indicators, captions and geometry. Meter samples and display ticks update the 16 bars in `Cadence/UI/HUDWaveformSurface.swift`. The first attack on a silent meter draws immediately. Subsequent motion follows the display link.
 - On displays above 60 Hz, the settled recording surface prepares one empty Metal drawable off the main thread. The same Core Graphics path paints the latest levels into its buffer. No new sample waits for the previous frame to reach the screen. AppKit draws during startup, on standard displays, in snapshots and if a drawable stalls or fails. A recording's first attributed draw and the first frame seen by WindowServer are separate measurements.
 - `Cadence/Services/WhisperKitTranscriptionEngine.swift` prepares the local speech model and owns the session buffers. Compose can borrow Dictation's prepared model for a matching selection. The shared actor serializes predictions and scopes decoder filters to each call. It never shares session audio, destinations or draft state.
+- `Cadence/Services/PreparedSpeechWindow.swift` holds completed sections in memory for a single recording. The final pass still receives the full processed recording. The current task and its children can take an exact audio match once. Never transfer predictions between turns or into meetings.
+- `Cadence/Services/TurboEncoderCache.swift` checks an [optional local graph](../tools/DictationPauseProbe/README.md#optional-turbo-encoder-on-apple-silicon) against the installed Large v3 Turbo encoder. The app starts with the original model and adopts an optimization only between recordings. `StagedTurboEncoder` runs all eight sections in order, with cancellation between sections. If any section is missing or fails to load, setup returns to the original model. To diagnose activation, check the `WhisperKit` log for `tiledEncoder` alongside the spelling count.
 - `Cadence/Services/BaseEnglishDecoderCache.swift` checks the optional [local decoder cache](../tools/DictationPauseProbe/README.md#optional-base-english-decoder-cache) during background preparation. `Cadence/Services/SpokenNoiseReduction.swift` handles eligible recordings when normalization is on.
-- `Cadence/Supporting/CurrentSpeechVocabulary.txt` supplies [public spellings](cadence-speech-vocabulary.md). `Cadence/Services/SpeechVocabularyHints.swift` uses preferred names during Base English decoding. `Cadence/Models/CurrentSpeechVocabulary.swift` applies contextual spelling to unprotected prose. Keep personal spellings out of the public hints and run command matching before adding any public spelling.
+- `Cadence/Supporting/CurrentSpeechVocabulary.txt` supplies [public spellings](cadence-speech-vocabulary.md). `Cadence/Services/SpeechVocabularyHints.swift` checks the selected tokenizer before supplying recognition hints to Base English or Large v3 Turbo. `Cadence/Models/CurrentSpeechVocabulary.swift` applies contextual spelling to unprotected prose. Keep personal spellings out of the public hints and run command matching before adding any public spelling.
 - `Cadence/Services/TextInsertionService.swift`: posts text into the previously focused app using accessibility and CGEvents.
 - `Cadence/Models/DictationModels.swift`: configuration, hotkeys, history, permissions, HUD state, vocabulary, and app-aware polishing.
 
@@ -615,7 +617,7 @@ Change meeting capture reliability:
 Change transcription model behavior:
 
 - Start in `Cadence/Services/WhisperKitTranscriptionEngine.swift`.
-- Check `TranscriptionAudioPreprocessor` and `TranscriptionConfiguration`.
+- Check `TranscriptionAudioPreprocessor` and `TranscriptionConfiguration`. The [replay guide](../tools/DictationPauseProbe/README.md#large-v3-turbo-and-base-english) separates immediate release, timed playback into memory and longer turns on the two shortcuts.
 
 Change Google Calendar:
 

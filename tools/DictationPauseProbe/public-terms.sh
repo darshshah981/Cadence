@@ -5,9 +5,18 @@
 # personal settings, contact a transcription service or log any speech.
 set -euo pipefail
 umask 077
-[[ ( "$#" == 2 || "$#" == 4 ) && "$1" == "--run" ]] ||
-  { echo "Usage: public-terms.sh --run AI_TERMS.parquet [EARNINGS_06.parquet EARNINGS_19.parquet]" >&2; exit 2; }
+usage() {
+  echo "Usage: public-terms.sh --run [--turbo] AI_TERMS.parquet [EARNINGS_06.parquet EARNINGS_19.parquet]" >&2
+  exit 2
+}
+[[ "${1:-}" == "--run" ]] || usage
 shift
+model=()
+if [[ "${1:-}" == "--turbo" ]]; then
+  model=(--turbo)
+  shift
+fi
+[[ "$#" == 1 || "$#" == 3 ]] || usage
 datasets=()
 for file in "$@"; do
   [[ -f "$file" ]] || { echo "Missing public input." >&2; exit 2; }
@@ -34,4 +43,4 @@ xcrun swiftc -O -DDEBUG -parse-as-library -swift-version 5 \
 sign_compose_probe_artifacts "$app" "$work/probe"
 ulimit -c 0
 /usr/bin/sandbox-exec -p '(version 1)(allow default)(deny network-outbound (remote ip "*:*"))' \
-  "$work/probe" "$work"
+  "$work/probe" "$work" ${model[@]+"${model[@]}"}

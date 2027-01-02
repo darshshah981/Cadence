@@ -3,7 +3,7 @@ import Foundation
 import os
 @preconcurrency import WhisperKit
 
-/// A small, read-only index for Base English. It can help finish a spelling
+/// A small, read-only index for Base English and Large v3 Turbo. It can help finish a spelling
 /// the model has started. It cannot seed the transcript or append a surname.
 /// WhisperKit still owns sampling, no-speech detection, fallback and timestamps.
 struct SpeechVocabularyHints: LogitsFiltering, Sendable {
@@ -21,6 +21,7 @@ struct SpeechVocabularyHints: LogitsFiltering, Sendable {
     private let index: [Int: [Step]]
     private let end: Int
     private let silence: Int
+    private let logitsCount: Int
 
     /// Specializing Core ML for the Neural Engine creates a fresh pipeline.
     /// Reuse only immutable token IDs and scores for the same checked files.
@@ -45,7 +46,16 @@ struct SpeechVocabularyHints: LogitsFiltering, Sendable {
 
     private static let cache = Cache()
 
-    static func forBaseEnglish(_ tokenizer: any WhisperTokenizer) -> Self {
+    static func forSpokenModel(
+        _ model: WhisperModelOption, tokenizer: any WhisperTokenizer, logits: Int
+    ) -> Self? {
+        // The multilingual tokenizer has different stop and silence IDs.
+        // Never apply an English-only continuation table to a Turbo turn.
+        let special = tokenizer.specialTokens
+        switch (model, logits, special.endToken, special.noSpeechToken) {
+        case (.baseEnglish, 51_864, 50_256, 50_361), (.largeV3, 51_866, 50_257, 50_363): break
+        default: return nil
+        }
         guard let local = tokenizer as? LocalSpeechTokenizer else { return Self(tokenizer: tokenizer) }
         return cache.value(for: local.sourceRevision) { Self(tokenizer: local) }
     }
@@ -66,6 +76,7 @@ struct SpeechVocabularyHints: LogitsFiltering, Sendable {
     init(terms: [CurrentSpeechVocabulary.Term], end: Int, silence: Int, encode: (String) -> [Piece]) {
         self.end = end
         self.silence = silence
+        logitsCount = end == 50_257 ? 51_866 : 51_864
         var table: [[Int]: [Int: Float]] = [:]
         for term in terms where term.name.count >= 3 {
             let pieces = encode(term.name)
@@ -105,7 +116,7 @@ struct SpeechVocabularyHints: LogitsFiltering, Sendable {
 
     func filterLogits(_ logits: MLMultiArray, withTokens tokens: [Int]) -> MLMultiArray {
         guard let last = tokens.last, let candidates = index[last],
-              logits.count == 51_864, (0..<logits.count).contains(end), (0..<logits.count).contains(silence)
+              logits.count == logitsCount, (0..<logits.count).contains(end), (0..<logits.count).contains(silence)
         else { return logits }
         var matchedLength = 0
         for step in candidates {

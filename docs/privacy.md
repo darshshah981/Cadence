@@ -100,8 +100,24 @@ Comparisons can prevent a correction even when they occur before a shortcut.
 Cadence checks triggers against the original speech only. A corrected phrase
 cannot launch another shortcut or issue Return.
 
-With **Transcribe during pauses** on, a full caption can show a corrected
-value before release. Recent excerpts keep both spoken values because the
+**Large v3 Turbo** uses the same local speech model for Dictation and Compose.
+Under **During pauses**, **Wait until I finish** starts recognition at release.
+With Trim silence on, **Prepare quietly** lets both shortcuts start local
+recognition during pauses. On longer turns, Cadence can also make up to
+six predictions on complete sections in memory, including any updates if
+your speaking volume changes. It shows no partial words and
+sends nothing to a writing provider during recording. The final speech check
+still runs. Changed audio is decoded again. Tentative audio and text stay
+within the current recording and are discarded on finish or cancellation.
+Meeting recognition has its own settings.
+
+An optional local Turbo optimization changes how the Mac groups the audio
+calculations. It reuses the downloaded model weights. Its files contain no
+audio, text or history. Cadence checks the graph and original weights on
+this Mac before use and falls back to the original Turbo model if needed.
+
+With **Show previews** (or **Transcribe during pauses** on other models),
+a full caption can show a corrected value before release. Recent excerpts keep both spoken values because the
 beginning of the recording may change their meaning. Captions show spoken
 shortcut triggers without substituting the saved template. Words you say
 aloud and personalized spellings can still appear on screen. The final

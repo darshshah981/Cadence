@@ -8,6 +8,8 @@ The [build 728 installation record](../../cadence-local-followup.md#build-728-on
 
 ## Current open work
 
+[Review 176](../../cadence-product-ledger.md#review-176) covers the shared Large v3 Turbo recognizer, quiet preparation and matched local speech replays. The speech measurements end at transcription. The open end-to-end latency and release criteria keep their existing status.
+
 [Review 175](../../cadence-product-ledger.md#review-175) covers recovery when an editor briefly stops reporting a cursor before the first keystroke. Simulated delivery and an isolated native text view passed. External editor coverage remains open under 156.
 
 The [local follow-up](../../cadence-local-followup.md) tracks the 41 rows open at `0aa722f3`, the recording-bar report and the installed build separately.

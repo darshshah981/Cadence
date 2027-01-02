@@ -1,7 +1,7 @@
 import Foundation
 @testable import Cadence
 
-/// Compare the same prepared Base English model with both dictionary settings.
+/// Compare the same prepared speech model with both dictionary settings.
 /// Only the public benchmark accepted by public-terms.sh reaches this program.
 @main
 private enum PublicTerms {
@@ -30,7 +30,9 @@ private enum PublicTerms {
     }
 
     static func compare() async throws {
-        guard CommandLine.arguments.count == 2 else { throw Failure.input }
+        let args = CommandLine.arguments
+        guard args.count == 2 || (args.count == 3 && args[2] == "--turbo") else { throw Failure.input }
+        let model: WhisperModelOption = args.count == 3 ? .largeV3 : .baseEnglish
         let directory = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let labels = try JSONDecoder().decode([[Term]].self, from: Data(
             contentsOf: directory.appendingPathComponent("labels.json")
@@ -41,18 +43,20 @@ private enum PublicTerms {
         }
         guard !CurrentSpeechVocabulary.shared.terms.isEmpty else { throw Failure.emptyDictionary }
         let engine = WhisperKitTranscriptionEngine(startup: .dictation)
-        var config = TranscriptionConfiguration(model: .baseEnglish, decodingMode: .beamSearch, livePreviewEnabled: false)
+        let compose = WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: engine)
+        var config = TranscriptionConfiguration(model: model, decodingMode: .beamSearch, livePreviewEnabled: false)
         try await engine.updateConfiguration(config)
         try await engine.prepare()
         #if arch(arm64)
         let initial = await engine.preparedModelID
-        let limit = ContinuousClock.now.advanced(by: .seconds(300))
+        let limit = ContinuousClock.now.advanced(by: .seconds(model == .largeV3 ? 600 : 300))
         while await engine.preparedModelID == initial {
             guard ContinuousClock.now < limit else { throw Failure.warmup }
             try await Task.sleep(for: .milliseconds(100))
         }
         #endif
-        guard let expected = await engine.preparedModelID else { throw Failure.warmup }
+        guard let expected = await engine.preparedModelID, await engine.hasRecognitionHints,
+              await engine.statusSummary().contains(model.shortLabel) else { throw Failure.warmup }
         var scores: [Bool: [String: Score]] = [:]
         for (index, entities) in labels.enumerated() {
             if index.isMultiple(of: 100) {
@@ -81,9 +85,12 @@ private enum PublicTerms {
             for enabled in (index.isMultiple(of: 2) ? [true, false] : [false, true]) {
                 config.currentVocabularyEnabled = enabled
                 try await engine.updateConfiguration(config)
-                try await engine.startSession()
-                await engine.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
-                let result = try await engine.finishSession(metrics: .init(
+                let route = model == .largeV3 && !index.isMultiple(of: 2) ? compose : engine
+                if route === compose { try await compose.updateConfiguration(config) }
+                try await route.startSession()
+                guard await route.preparedModelID == expected else { throw Failure.modelChanged }
+                await route.appendAudio(.init(samples: samples, frameCount: samples.count, sampleRate: 16_000))
+                let result = try await route.finishSession(metrics: .init(
                     duration: Double(samples.count) / 16_000, frameCount: samples.count, sampleRate: 16_000,
                     speechDetected: true, speechFrameCount: samples.count, peakLevel: 0.5
                 ))
@@ -105,7 +112,7 @@ private enum PublicTerms {
                 }
             }
         }
-        print("clips=\(labels.count) compact=\(await engine.usesCompactDecoder) same_model=true")
+        print("clips=\(labels.count) compact=\(await engine.usesCompactDecoder) same_model=true model=\(model.displayName) tiledEncoder=\(await engine.usesTiledEncoder)")
         for enabled in [false, true] {
             for (group, score) in (scores[enabled] ?? [:]).sorted(by: { $0.key < $1.key }) {
                 print("vocabulary=\(enabled) category=\(group) mentions=\(score.total) raw=\(score.raw) written=\(score.written)")

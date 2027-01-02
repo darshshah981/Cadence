@@ -18,6 +18,21 @@ struct SpeechModelSetupError: LocalizedError {
 // Match its local lookup order, then retain the one verified local parse.
 // A corrupt higher-priority file must block fallback.
 private final class CachedSpeechPipeline: WhisperKit {
+    override func runTranscribeTask(
+        audioArray: [Float], decodeOptions: DecodingOptions? = nil,
+        callback: TranscriptionCallback = nil, segmentCallback: SegmentDiscoveryCallback? = nil
+    ) async throws -> [TranscriptionResult] {
+        try Task.checkCancellation()
+        if decodeOptions?.wordTimestamps == false,
+           let ready = PreparedSpeechWindow.take(matching: audioArray) {
+            return ready
+        }
+        return try await super.runTranscribeTask(
+            audioArray: audioArray, decodeOptions: decodeOptions,
+            callback: callback, segmentCallback: segmentCallback
+        )
+    }
+
     static func tokenizerDirectory(_ variant: String, base: URL, folder: URL) -> URL? {
         let relative = "models/openai/whisper-\(variant)"
         let locations = [base.appendingPathComponent(relative), base, folder, folder.appendingPathComponent(relative)]
@@ -66,25 +81,31 @@ private actor PreparedSpeechModel {
     private var predicting = false
     private var waiting: [CheckedContinuation<Void, Never>] = []
     nonisolated let state: String
-    nonisolated let usesCompactDecoder: Bool
+    enum Layout: Sendable { case original, compactDecoder, tiledEncoder }
+    nonisolated let layout: Layout
+    nonisolated var usesCompactDecoder: Bool { layout == .compactDecoder }
+    nonisolated var usesTiledEncoder: Bool { layout == .tiledEncoder }
+    nonisolated let hasRecognitionHints: Bool
 
-    init(_ pipeline: WhisperKit, compact: Bool = false, spokenBase: Bool) {
+    init(_ pipeline: WhisperKit, layout: Layout = .original, spokenModel: WhisperModelOption?) {
         backend = .local(pipeline)
         // Compile the public spellings as part of background model setup,
         // never in the audio callback or after the user releases a shortcut.
-        if spokenBase, let tokenizer = pipeline.tokenizer {
-            vocabulary = SpeechVocabularyHints.forBaseEnglish(tokenizer)
+        if let spokenModel, let tokenizer = pipeline.tokenizer, let size = pipeline.textDecoder.logitsSize {
+            vocabulary = SpeechVocabularyHints.forSpokenModel(spokenModel, tokenizer: tokenizer, logits: size)
         } else {
             vocabulary = nil
         }
-        usesCompactDecoder = compact
+        hasRecognitionHints = vocabulary != nil
+        self.layout = layout
         state = pipeline.modelState.description.lowercased()
     }
 
     init(decode: @escaping @Sendable ([Float]) async throws -> String) {
         backend = .fixture(decode)
         vocabulary = nil
-        usesCompactDecoder = false
+        hasRecognitionHints = false
+        layout = .original
         state = "loaded"
     }
 
@@ -170,12 +191,15 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         }
     }
     private var earlyDecode: EarlyDecode?
+    private var windowSchedule = PreparedSpeechWindow.Schedule()
+    private var windowBeingRecognized: PreparedSpeechWindow.Plan?
+    private var windowTask: Task<Void, Never>?
     private var pendingDecodes = 0
     private var decoderBusy: Bool { pendingDecodes > 0 }
     private let injectedModel: PreparedSpeechModel?
 
-    // Dictation schedules its own visible previews. Compose can start the
-    // same decode without publishing partial instructions or provider input.
+    // The coordinator owns visible captions. Work done here is local and
+    // is never a request to insert words or send partial Compose instructions.
     private let isComposeEngine: Bool
     private var spokenInput: Bool { !includeAudioWindows && (startup == .dictation || isComposeEngine) }
     private var pauses = TranscriptionAudioPreprocessor.PauseTracker()
@@ -202,6 +226,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     deinit {
+        windowTask?.cancel()
+        earlyDecode?.task.cancel()
         accelerationTask?.cancel()
         captureLoad?.cancel()
         prepareTask?.cancel()
@@ -213,6 +239,10 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     var preparedModelID: ObjectIdentifier? { (injectedModel ?? pipeline).map(ObjectIdentifier.init) }
     var hasPendingPrediction: Bool { decoderBusy }
     var usesCompactDecoder: Bool { pipeline?.usesCompactDecoder == true }
+    var usesTiledEncoder: Bool { pipeline?.usesTiledEncoder == true }
+    var hasRecognitionHints: Bool { pipeline?.hasRecognitionHints == true }
+    private(set) var lastReusedWindowCount = 0
+    private(set) var lastRefreshCount = 0
     #endif
 
     func updateConfiguration(_ configuration: TranscriptionConfiguration) async throws {
@@ -239,14 +269,24 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // preview scheduling. A text edit must neither invalidate an exact
         // audio match nor cancel an in-flight final decode. Personal words
         // and command phrases stay with the caller that applies them.
-        self.configuration = TranscriptionConfiguration(
+        let speechSettings = TranscriptionConfiguration(
             model: configuration.model,
             decodingMode: configuration.decodingMode,
             trimSilence: configuration.trimSilence,
             normalizeAudio: configuration.normalizeAudio,
             livePreviewEnabled: configuration.livePreviewEnabled,
+            prepareLargeSpeechDuringPauses: spokenInput && configuration.model == .largeV3
+                && configuration.prepareLargeSpeechDuringPauses,
             currentVocabularyEnabled: spokenInput ? configuration.currentVocabularyEnabled : true
         )
+        if speechSettings != self.configuration {
+            // Keep the task reachable so finish/cancel can still drain it.
+            earlyDecode?.task.cancel()
+            discardWindows()
+            lastPauseAttempt = nil
+            pauses = .init()
+        }
+        self.configuration = speechSettings
     }
 
     func isPrepared() async -> Bool {
@@ -254,14 +294,16 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     private static func load(_ modelName: String, base downloadBase: URL, folder: URL?,
-                             compute: ModelComputeOptions, spokenBase: Bool,
-                             compact: Bool = false) async throws -> PreparedSpeechModel {
+                             compute: ModelComputeOptions, spokenModel: WhisperModelOption?,
+                             layout: PreparedSpeechModel.Layout = .original,
+                             encoder: (any AudioEncoding)? = nil) async throws -> PreparedSpeechModel {
         try Task.checkCancellation()
         let config = WhisperKitConfig(
             model: modelName,
             downloadBase: downloadBase,
             modelFolder: folder?.path,
             computeOptions: compute,
+            audioEncoder: encoder,
             verbose: false,
             logLevel: .error,
             prewarm: false,
@@ -272,9 +314,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         if folder != nil {
             let pipeline = try await CachedSpeechPipeline(config)
             try Task.checkCancellation()
-            return PreparedSpeechModel(pipeline, compact: compact, spokenBase: spokenBase)
+            return PreparedSpeechModel(pipeline, layout: layout, spokenModel: spokenModel)
         }
-        return PreparedSpeechModel(try await WhisperKit(config), spokenBase: spokenBase)
+        return PreparedSpeechModel(try await WhisperKit(config), spokenModel: spokenModel)
     }
 
     // Core ML serializes specialization inside the process. Racing another
@@ -307,12 +349,12 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // A failed optimization leaves the working recognizer intact. No
         // second copy is retained after the next recording boundary.
         let compute = Self.warmCompute(for: configuration.model, spoken: spokenInput)
-        let allowCompact = spokenInput && configuration.model == .baseEnglish
+        let spokenModel = spokenInput ? configuration.model : nil
         accelerationTask = Task.detached(priority: .utility) { [weak self] in
             do {
                 try await Task.sleep(for: delay)
                 let model = try await Self.loadAccelerated(
-                    name, base: base, original: folder, compute: compute, allowCompact: allowCompact
+                    name, base: base, original: folder, compute: compute, spokenModel: spokenModel
                 )
                 try Task.checkCancellation()
                 await self?.acceptOptimization(model, owner: owner, name: name)
@@ -324,12 +366,30 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     private static func loadAccelerated(
-        _ name: String, base: URL, original: URL, compute: ModelComputeOptions, allowCompact: Bool
+        _ name: String, base: URL, original: URL, compute: ModelComputeOptions, spokenModel: WhisperModelOption?
     ) async throws -> PreparedSpeechModel {
-        if allowCompact, let cache = BaseEnglishDecoderCache.verifiedFolder(in: base, original: original) {
+        let cached: (folder: URL, layout: PreparedSpeechModel.Layout)?
+        switch spokenModel {
+        case .baseEnglish:
+            cached = BaseEnglishDecoderCache.verifiedFolder(in: base, original: original).map { ($0, .compactDecoder) }
+        case .largeV3:
+            cached = TurboEncoderCache.verifiedFolder(in: base, original: original).map { ($0, .tiledEncoder) }
+        default:
+            cached = nil
+        }
+        if let cached {
             do {
-                return try await load(name, base: base, folder: cache, compute: compute,
-                                      spokenBase: true, compact: true)
+                if cached.layout == .tiledEncoder {
+                    // Supply only a fully assembled encoder. The original
+                    // folder still owns the decoder, tokenizer and metadata.
+                    let encoder = try await StagedTurboEncoder(
+                        verifiedFolder: cached.folder, compute: compute.audioEncoderCompute
+                    )
+                    return try await load(name, base: base, folder: original, compute: compute,
+                                          spokenModel: spokenModel, layout: cached.layout, encoder: encoder)
+                }
+                return try await load(name, base: base, folder: cached.folder, compute: compute,
+                                      spokenModel: spokenModel, layout: cached.layout)
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
@@ -338,7 +398,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 try Task.checkCancellation()
             }
         }
-        return try await load(name, base: base, folder: original, compute: compute, spokenBase: allowCompact)
+        return try await load(name, base: base, folder: original, compute: compute, spokenModel: spokenModel)
     }
 
     private func acceptOptimization(_ model: PreparedSpeechModel, owner: UUID, name: String) {
@@ -353,9 +413,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         pipeline = pendingAcceleration
         self.pendingAcceleration = nil
         if spokenInput {
-            let terms = configuration.model == .baseEnglish && configuration.currentVocabularyEnabled
+            let terms = pendingAcceleration.hasRecognitionHints && configuration.currentVocabularyEnabled
                 ? CurrentSpeechVocabulary.shared.terms.count : 0
-            whisperKitLogger.info("Speech acceleration active compactDecoder=\(pendingAcceleration.usesCompactDecoder, privacy: .public) builtIns=\(terms, privacy: .public)")
+            whisperKitLogger.info("Speech acceleration active compactDecoder=\(pendingAcceleration.usesCompactDecoder, privacy: .public) builtIns=\(terms, privacy: .public) tiledEncoder=\(pendingAcceleration.usesTiledEncoder, privacy: .public)")
         }
     }
 
@@ -367,7 +427,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let name = Self.modelName(for: model)
         let installed = try await Self.load(name, base: base, folder: nil,
                                            compute: Self.warmCompute(for: model, spoken: spokenInput),
-                                           spokenBase: spokenInput && model == .baseEnglish)
+                                           spokenModel: spokenInput ? model : nil)
         try Task.checkCancellation()
         guard Self.localSpeechFolder(for: model, in: base) != nil else {
             throw SpeechModelSetupError(model: model)
@@ -439,7 +499,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             guard !Task.isCancelled, let base = try? Self.modelStoreDirectory(create: false, override: modelStoreOverride),
                   let folder = Self.localSpeechFolder(for: model, in: base),
                   let loaded = try? await Self.load(Self.modelName(for: model), base: base, folder: folder,
-                                                    compute: compute, spokenBase: model == .baseEnglish),
+                                                    compute: compute, spokenModel: model),
                   !Task.isCancelled else { return }
             await self?.acceptCaptureLoad(loaded, model: model, owner: owner)
         }
@@ -493,11 +553,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         preparationID = owner
         let compute = startup == .standard
             ? Self.warmCompute(for: model, spoken: spokenInput) : Self.initialCompute(for: model)
-        let spokenBase = spokenInput && model == .baseEnglish
+        let spokenModel = spokenInput ? model : nil
         let task = Task {
             do {
                 return try await Self.load(modelName, base: downloadBase, folder: local,
-                                           compute: compute, spokenBase: spokenBase)
+                                           compute: compute, spokenModel: spokenModel)
             } catch is CancellationError { throw CancellationError() }
             catch { throw SpeechModelSetupError(model: model) }
         }
@@ -544,7 +604,11 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     func startSession() async throws {
         let previous = retireSession()
         let owner = sessionID
-        _ = await previous?.result
+        #if DEBUG
+        lastReusedWindowCount = 0
+        lastRefreshCount = 0
+        #endif
+        await previous.drain()
         try Task.checkCancellation()
         guard owner == sessionID else { throw CancellationError() }
         if dictationSource != nil, pipeline == nil { _ = try await borrowForCompose(warm: false) }
@@ -582,10 +646,37 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
 
     private func considerPause() {
         let rate = Int(WhisperKit.sampleRate)
-        guard isComposeEngine, configuration.livePreviewEnabled, configuration.trimSilence,
-              !includeAudioWindows, samples.count <= rate * 30,
+        let prepareLarge = spokenInput && configuration.canPrepareLargeSpeech
+        guard prepareLarge || (isComposeEngine && configuration.livePreviewEnabled),
+              configuration.trimSilence, !includeAudioWindows,
               injectedModel != nil || pipeline != nil else { return }
+        guard samples.count <= rate * 30 else {
+            if prepareLarge {
+                if let prior = earlyDecode, !prior.task.isCancelled { prior.task.cancel() }
+                if !configuration.livePreviewEnabled { considerCompletedWindow() }
+            }
+            return
+        }
         pauses.advance(in: samples)
+        if prepareLarge {
+            // A resumed word invalidates the speculative pass. Stop spending
+            // decoder time on it immediately, even if the shortcut is held.
+            if let prior = earlyDecode, !prior.task.isCancelled,
+               let end = pauses.voicedEnd, end > prior.inputCount {
+                prior.task.cancel()
+            }
+            guard pauses.canPrepareTrimmedSpeech, let end = pauses.voicedEnd else { return }
+            // Never start twice in one gap. Quiet preparation can rearm
+            // sooner after a correction than a visible preview refresh.
+            let interval = configuration.livePreviewEnabled
+                ? (samples.count > rate * 12 ? rate * 5 : rate * 2)
+                : (samples.count > rate * 12 ? rate * 3 : rate * 3 / 2)
+            if let last = lastPauseAttempt, end <= last || samples.count - last < interval {
+                return
+            }
+            if beginEarlyDecode() != nil { lastPauseAttempt = samples.count }
+            return
+        }
         // Schedule at most once per captured pause and keep the five-second
         // work budget. A backlog may already contain resumed speech.
         guard let gap = pauses.trailingPause, samples.count >= rate / 2,
@@ -594,8 +685,60 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         if beginEarlyDecode() != nil { lastPauseAttempt = samples.count }
     }
 
+    // For long instructions, let WhisperKit choose a complete window while
+    // the user keeps speaking. Re-run its ordinary segmentation at release.
+    private func considerCompletedWindow() {
+        guard windowTask == nil,
+              windowSchedule.shouldPrepare(samples, normalize: configuration.normalizeAudio) else { return }
+        pauses.advance(in: samples)
+        guard pauses.voicedEnd != nil else { return }
+        let owner = sessionID
+        let settings = configuration
+        windowTask = Task(priority: .utility) { [weak self] in
+            await self?.prepareCompletedWindow(owner: owner, settings: settings)
+        }
+    }
+
+    private func prepareCompletedWindow(owner: UUID, settings: TranscriptionConfiguration) async {
+        defer {
+            if sessionID == owner {
+                windowTask = nil
+                windowBeingRecognized = nil
+            }
+        }
+        guard acceptingAudio, ownsDecode(owner, settings: settings), !Task.isCancelled,
+              let model = injectedModel ?? pipeline,
+              let window = try? await windowSchedule.plan(in: samples, settings: settings),
+              acceptingAudio, ownsDecode(owner, settings: settings), !Task.isCancelled else { return }
+
+        // Count the attempt before prediction. A failed result is a cache
+        // miss when the full recording is submitted at release.
+        windowSchedule.reserve(window, sampleCount: samples.count)
+        windowBeingRecognized = window
+        var options = Self.decodeOptions(for: settings, sampleCount: window.input.count)
+        options.clipTimestamps = []
+        pendingDecodes += 1
+        defer {
+            pendingDecodes -= 1
+            adoptOptimizationIfIdle()
+        }
+        let results = try? await model.transcribe(
+            window.input, options: options, useVocabulary: settings.currentVocabularyEnabled,
+            stillCurrent: { [weak self] in await self?.ownsDecode(owner, settings: settings) == true }
+        )
+        guard ownsDecode(owner, settings: settings), !Task.isCancelled, let results,
+              let prepared = PreparedSpeechWindow(input: window.input, results: results) else { return }
+        windowSchedule.store(prepared, for: window)
+    }
+
+    private func discardWindows() {
+        windowTask?.cancel()
+        windowBeingRecognized = nil
+        windowSchedule = .init()
+    }
+
     func previewTranscript() async -> PreviewTranscript? {
-        guard acceptingAudio else { return nil }
+        guard acceptingAudio, configuration.livePreviewEnabled else { return nil }
         if samples.count > Int(WhisperKit.sampleRate) * 30 {
             return await previewRecentSpeech()
         }
@@ -637,21 +780,28 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // Never start a model download or repeatedly decode an unbounded
         // recording for an optional preview. Decode only on a warm pipeline.
         let rate = Int(WhisperKit.sampleRate)
-        guard configuration.livePreviewEnabled, !includeAudioWindows,
-              (rate / 2...rate * 30).contains(samples.count),
+        guard configuration.livePreviewEnabled || (spokenInput && configuration.canPrepareLargeSpeech),
+              !includeAudioWindows, (rate / 2...rate * 30).contains(samples.count),
               injectedModel != nil || pipeline != nil, !Task.isCancelled else { return nil }
-        // Beyond twelve seconds, allow at most one pass per five seconds
-        // of new audio. Never substitute a tail-only decode for the full clip.
-        if samples.count > rate * 12, let existing = earlyDecode,
+        if let existing = earlyDecode, !existing.task.isCancelled,
+           existing.covers(samples, settings: configuration) { return existing }
+        // Visible captions can also be requested by the coordinator.
+        // Keep them on the existing five-second budget after twelve seconds.
+        if configuration.livePreviewEnabled, samples.count > rate * 12, let existing = earlyDecode,
            existing.configuration == configuration, samples.count != existing.inputCount,
            samples.count - existing.inputCount < rate * 5 { return nil }
-        if let existing = earlyDecode, existing.covers(samples, settings: configuration) { return existing }
         let (audio, leadingFrames) = TranscriptionAudioPreprocessor.preprocessWithOffset(
             samples, configuration: configuration, preserveOpening: spokenInput
         )
         guard !audio.isEmpty else { return nil }
+        // The 10 ms scheduling windows can miss a sound that crosses a
+        // window boundary. Until the rolling trim has actual room past
+        // its padding, another silent buffer can still change the input.
+        if !configuration.livePreviewEnabled && configuration.canPrepareLargeSpeech,
+           leadingFrames + audio.count == samples.count { return nil }
         let candidate: EarlyDecode
-        if let existing = earlyDecode, existing.configuration == configuration, existing.audio == audio {
+        if let existing = earlyDecode, !existing.task.isCancelled,
+           existing.configuration == configuration, existing.audio == audio {
             candidate = existing
         } else {
             let settings = configuration
@@ -710,7 +860,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
             await self?.ownsDecode(owner, settings: settings) == true
         }
         let baseSpeech = spokenInput && settings.model == .baseEnglish
-        let useVocabulary = baseSpeech && settings.currentVocabularyEnabled
+        let useVocabulary = spokenInput && !savedMeeting && settings.currentVocabularyEnabled
         // Meeting timestamps and preview identity always use the original
         // clip. Only a normalized spoken turn may need decoder lead-in.
         let input = baseSpeech && !savedMeeting && settings.normalizeAudio
@@ -763,6 +913,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         let owner = sessionID
         let settings = configuration
         let candidate = earlyDecode
+        let pendingWindow = windowTask
         lastExcerptEnd = nil
         // Keep the task reachable from cancelSession while awaiting it.
         defer {
@@ -770,6 +921,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
                 cancelCaptureLoad()
                 earlyDecode?.task.cancel()
                 earlyDecode = nil
+                discardWindows()
                 samples.removeAll(keepingCapacity: true)
                 releaseComposeModel()
                 adoptOptimizationIfIdle()
@@ -779,7 +931,9 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         guard !samples.isEmpty, metrics.speechDetected else {
             cancelCaptureLoad()
             candidate?.task.cancel()
+            pendingWindow?.cancel()
             _ = await candidate?.task.result
+            await pendingWindow?.value
             throw WhisperEngineError.emptyAudio
         }
         if !(await isPrepared()) {
@@ -819,7 +973,8 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         // a fresh pass. A failed preview never prevents the normal final pass.
         let decoded: DecodeResult
         let reused: Bool
-        if let candidate, candidate.configuration == settings, settings.livePreviewEnabled,
+        if let candidate, !candidate.task.isCancelled, candidate.configuration == settings,
+           settings.livePreviewEnabled || (spokenInput && settings.canPrepareLargeSpeech && !savedMeeting),
            unchangedInput || candidate.audio == processedSamples,
            let result = try? await candidate.task.value, !result.isEmpty {
             decoded = DecodeResult(text: result)
@@ -827,8 +982,25 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         } else {
             candidate?.task.cancel()
             _ = await candidate?.task.result
+            let eligible = spokenInput && !savedMeeting && settings.canPrepareLargeSpeech
+                && !settings.livePreviewEnabled && processedSamples.count > PreparedSpeechWindow.windowSize
             guard sessionID == owner else { throw CancellationError() }
-            decoded = try await decode(processedSamples, settings: settings, savedMeeting: savedMeeting)
+            if !eligible || windowBeingRecognized?.stillPossible(in: processedSamples) == false {
+                pendingWindow?.cancel()
+            }
+            await pendingWindow?.value
+            try Task.checkCancellation()
+            guard ownsDecode(owner, settings: settings) else { throw CancellationError() }
+            let windows = eligible ? windowSchedule.predictions : []
+            decoded = try await PreparedSpeechWindow.$available.withValue(windows) {
+                try await decode(processedSamples, settings: settings, savedMeeting: savedMeeting)
+            }
+            #if DEBUG
+            if sessionID == owner {
+                lastReusedWindowCount = windows.filter(\.wasUsed).count
+                lastRefreshCount = windowSchedule.refreshes
+            }
+            #endif
             reused = false
         }
         try Task.checkCancellation()
@@ -857,20 +1029,31 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
     }
 
     func cancelSession() async {
-        let previous = retireSession()
-        _ = await previous?.result
+        await retireSession().drain()
     }
 
-    private func retireSession() -> Task<String, Error>? {
+    private struct RetiredWork {
+        let early: Task<String, Error>?
+        let window: Task<Void, Never>?
+
+        func drain() async {
+            _ = await early?.result
+            await window?.value
+        }
+    }
+
+    private func retireSession() -> RetiredWork {
         acceptingAudio = false
         sessionID = UUID()
         cancelCaptureLoad()
         pauses = .init()
         lastPauseAttempt = nil
         lastExcerptEnd = nil
-        let previous = earlyDecode?.task
+        let previous = RetiredWork(early: earlyDecode?.task, window: windowTask)
         earlyDecode = nil
-        previous?.cancel()
+        previous.early?.cancel()
+        discardWindows()
+        windowTask = nil
         samples.removeAll(keepingCapacity: true)
         releaseComposeModel()
         adoptOptimizationIfIdle()
@@ -943,7 +1126,7 @@ final actor WhisperKitTranscriptionEngine: TranscriptionEngine {
         case .mediumEnglish:
             return "small.en"
         case .largeV3:
-            return "large-v3"
+            return "large-v3 Turbo"
         default:
             return model.shortLabel
         }

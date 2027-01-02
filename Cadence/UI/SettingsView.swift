@@ -1125,13 +1125,7 @@ struct SettingsView: View {
 
     private var advancedModelControls: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 16) {
-                Text("Recognition model")
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundStyle(FlowTheme.textPrimary)
-
-                Spacer(minLength: 16)
-
+            AdaptiveSettingsRow(title: "Recognition model", controlWidth: 225) {
                 CadenceDiscretePicker(
                     title: "Recognition model",
                     selection: Binding(
@@ -1149,7 +1143,7 @@ struct SettingsView: View {
                 .modifier(CadenceMenuActivation(identifier: "settings-recognition-model-menu"))
             }
             .padding(12)
-            .help("Choose the local transcription model.")
+            .help("Dictation and Compose use this model to recognize speech on this Mac.")
         }
     }
 
@@ -1164,6 +1158,47 @@ struct SettingsView: View {
         }
         .padding(12)
         .help(appModel.transcriptionConfiguration.fillerWordPolicy.description)
+    }
+
+    private var largeSpeechPauseControls: some View {
+        let config = appModel.transcriptionConfiguration
+        return VStack(alignment: .leading, spacing: 5) {
+            AdaptiveSettingsRow(title: "During pauses", controlWidth: 178) {
+                CadenceDiscretePicker(
+                    title: "During pauses",
+                    selection: Binding(
+                        get: { appModel.transcriptionConfiguration.speechPauseBehavior },
+                        set: { appModel.setSpeechPauseBehavior($0) }
+                    )
+                ) {
+                    ForEach(SpeechPauseBehavior.allCases) { behavior in
+                        Text(behavior.title).tag(behavior)
+                    }
+                }
+                .labelsHidden()
+                .modifier(CadenceMenuActivation(identifier: "settings-transcribe-during-pauses"))
+            }
+            Text(pauseExplanation(for: config))
+                .font(.system(size: 12))
+                .foregroundStyle(FlowTheme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(12)
+    }
+
+    private func pauseExplanation(for config: TranscriptionConfiguration) -> String {
+        switch config.speechPauseBehavior {
+        case .wait:
+            return "Dictation and Compose start transcribing when you finish recording."
+        case .prepare where !config.trimSilence:
+            return "Turn on Trim silence to prepare words during pauses. Until then, both shortcuts wait until you finish."
+        case .prepare:
+            return "Dictation and Compose work ahead on this Mac during pauses and longer recordings. Words stay hidden until you finish. May use more battery."
+        case .preview:
+            return config.trimSilence
+                ? "Dictation shows a preview, then recent words after 30 seconds. Compose works ahead privately for the first 30 seconds. May use more battery."
+                : "Show a dictation preview. Compose waits until you finish because Trim silence is off."
+        }
     }
 
     private var advancedAudioControls: some View {
@@ -1182,15 +1217,19 @@ struct SettingsView: View {
             )
             .help("Level quiet recordings. Base English can also soften steady background noise in Dictation and Compose.")
             insetDivider
-            SettingsToggleRow(
-                title: "Transcribe during pauses",
-                description: "Preview dictation during pauses. After 30 seconds, previews show recent speech. Compose works ahead for the first 30 seconds with silence trimming on. May use more battery.",
-                isOn: Binding(
-                    get: { appModel.transcriptionConfiguration.livePreviewEnabled },
-                    set: { appModel.setLivePreviewEnabled($0) }
-                ),
-                accessibilityIdentifier: "settings-transcribe-during-pauses"
-            )
+            if appModel.transcriptionConfiguration.model == .largeV3 {
+                largeSpeechPauseControls
+            } else {
+                SettingsToggleRow(
+                    title: "Transcribe during pauses",
+                    description: "Preview dictation during pauses. After 30 seconds, previews show recent speech. Compose works ahead for the first 30 seconds with silence trimming on. May use more battery.",
+                    isOn: Binding(
+                        get: { appModel.transcriptionConfiguration.livePreviewEnabled },
+                        set: { appModel.setLivePreviewEnabled($0) }
+                    ),
+                    accessibilityIdentifier: "settings-transcribe-during-pauses"
+                )
+            }
             insetDivider
             WaveformSensitivityRow(value: waveformSensitivityBinding)
             insetDivider

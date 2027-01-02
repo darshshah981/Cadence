@@ -462,6 +462,37 @@ struct ShortcutFeedbackTests {
     }
 
 
+    @Test
+    func aPartialOrRedirectedTurboEncoderLeavesOriginalWeightsAlone() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent(UUID().uuidString)
+        let original = root.appendingPathComponent("openai_whisper-large-v3-v20240930_626MB")
+        let candidate = root.appendingPathComponent(TurboEncoderCache.relativePath)
+        let path = "AudioEncoder.mlmodelc/weights"
+        try fm.createDirectory(at: original.appendingPathComponent(path), withIntermediateDirectories: true)
+        defer { try? fm.removeItem(at: root) }
+        let weights = original.appendingPathComponent(path + "/weight.bin")
+        try Data([1, 2, 3]).write(to: weights)
+        func selected() -> URL? { TurboEncoderCache.verifiedFolder(in: root, original: original) }
+        #expect(selected() == nil)
+        for name in TurboEncoderCache.sections {
+            let section = candidate.appendingPathComponent(name)
+            try fm.createDirectory(at: section.appendingPathComponent("weights"), withIntermediateDirectories: true)
+            try fm.createDirectory(at: section.appendingPathComponent("analytics"), withIntermediateDirectories: true)
+            try Data(repeating: 0, count: 243).write(to: section.appendingPathComponent("analytics/coremldata.bin"))
+            for file in ["model.mil", "metadata.json", "coremldata.bin"] {
+                try Data([1]).write(to: section.appendingPathComponent(file))
+            }
+            try fm.createSymbolicLink(at: section.appendingPathComponent("weights/weight.bin"), withDestinationURL: weights)
+        }
+        let link = candidate.appendingPathComponent(path + "/weight.bin")
+        #expect(selected() == nil)
+        try fm.removeItem(at: link)
+        try fm.createSymbolicLink(at: link, withDestinationURL: root.appendingPathComponent("other.bin"))
+        #expect(selected() == nil)
+        #expect(try Data(contentsOf: weights) == Data([1, 2, 3]))
+    }
+
     @Test(arguments: [160, 3_096, 4_712, 6_328, 7_849, 15_999, 16_000])
     func shortAudioReachesTheWhisperDecoder(_ sampleCount: Int) {
         let options = WhisperKitTranscriptionEngine.decodeOptions(

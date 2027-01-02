@@ -4011,6 +4011,204 @@ struct DictationEarlyDecodeTests {
         duration: 1, frameCount: 16_000, sampleRate: 16_000, speechDetected: true,
         speechFrameCount: 12_000, peakLevel: 0.5
     )
+    @MainActor @Test
+    func quietPreparationIsAnExplicitLocalPreferenceIndependentOfCaptions() throws {
+        let suite = "Cadence.quietPreparation." + UUID().uuidString
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set("largeV3", forKey: "FlowState.whisperModel")
+        defaults.set("beamSearch", forKey: "FlowState.decodingMode")
+        var config = AppModel.loadConfiguration(defaults: defaults)
+        #expect(config.model.displayName == "Large v3 Turbo")
+        #expect(config.speechPauseBehavior == .wait)
+        for behavior in [SpeechPauseBehavior.prepare, .preview, .wait] {
+            let previous = config
+            config.speechPauseBehavior = behavior
+            AppModel.persist(configuration: config, replacing: previous, defaults: defaults)
+            let restored = AppModel.loadConfiguration(defaults: defaults)
+            #expect(restored == config)
+            #expect(restored.livePreviewEnabled == (behavior == .preview))
+            #expect(restored.canPrepareLargeSpeech == (behavior != .wait))
+            #expect(restored.decodingMode == .beamSearch)
+            let meeting = AppModel.meetingCaptureTranscriptionConfiguration(from: restored)
+            #expect(meeting.model == .baseEnglish && !meeting.prepareLargeSpeechDuringPauses)
+        }
+    }
+
+    private var quietSettings: TranscriptionConfiguration {
+        .init(model: .largeV3, decodingMode: .beamSearch, prepareLargeSpeechDuringPauses: true)
+    }
+
+    private func sampleChunk(_ samples: [Float]) -> AudioChunk {
+        .init(samples: samples, frameCount: samples.count, sampleRate: 16_000)
+    }
+
+    private var largeTurn: [Float] {
+        [Float](repeating: 0.2, count: 24_000) + [Float](repeating: 0, count: 2_560)
+    }
+
+    @Test(arguments: [false, true])
+    func quietPreparationOnBothShortcutsKeepsOneFullLocalResult(compose: Bool) async throws {
+        let spy = DecodeSpy()
+        let dictation = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        try await dictation.updateConfiguration(quietSettings)
+        let engine = compose
+            ? WhisperKitTranscriptionEngine(isComposeEngine: true, dictationSource: dictation)
+            : dictation
+        try await engine.updateConfiguration(quietSettings)
+        try await engine.startSession()
+        await engine.appendAudio(sampleChunk(Array(largeTurn.dropLast(1))))
+        await engine.appendAudio(sampleChunk([0]))
+        #expect(await engine.previewTranscript() == nil)
+        let tail = [Float](repeating: 0, count: 52_000)
+        for _ in 0..<4 { await engine.appendAudio(sampleChunk(Array(tail.prefix(13_000)))) }
+        let finished = try await engine.finishSession(metrics: metrics)
+        #expect(finished.reusedPreview && finished.cleanedText == "Early draft")
+        let input = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            largeTurn + tail, configuration: quietSettings, preserveOpening: true
+        )
+        #expect(await spy.inputs == [input.samples])
+        #expect(await dictation.isPrepared())
+        if compose { #expect(!(await engine.isPrepared())) }
+    }
+
+    @Test
+    func quietPreparationWaitsForTheCompleteRollingTrimPadding() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        try await engine.updateConfiguration(quietSettings)
+        try await engine.startSession()
+        var audio = largeTurn
+        // Each 10 ms block looks quiet by itself. The rolling trim also
+        // sees the louder window that straddles their shared boundary.
+        audio[24_040] = 0.9
+        audio[24_160] = 0.9
+        let initial = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            audio, configuration: quietSettings, preserveOpening: true
+        )
+        #expect(initial.samples.count == audio.count)
+        await engine.appendAudio(sampleChunk(audio))
+        let more = [Float](repeating: 0, count: 320)
+        await engine.appendAudio(sampleChunk(more))
+        let final = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            audio + more, configuration: quietSettings, preserveOpening: true
+        )
+        #expect(final.samples.count > audio.count)
+        let result = try await engine.finishSession(metrics: metrics)
+        #expect(result.reusedPreview)
+        #expect(await spy.inputs == [final.samples])
+    }
+
+    @Test(arguments: [false, true])
+    func quietPreparationStopsWhenSpeechResumesAndKeepsTheCorrection(compose: Bool) async throws {
+        let hold = AsyncStream<Void>.makeStream()
+        defer { hold.continuation.finish() }
+        let spy = SlowDecoder(holdFirst: hold.stream)
+        let engine = WhisperKitTranscriptionEngine(isComposeEngine: compose, startup: compose ? .standard : .dictation) {
+            try await spy.decode($0)
+        }
+        try await engine.updateConfiguration(quietSettings)
+        try await engine.startSession()
+        await engine.appendAudio(sampleChunk(largeTurn))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while await spy.started == 0, ContinuousClock.now < deadline { await Task.yield() }
+        try #require(await spy.started == 1)
+        await engine.appendAudio(sampleChunk([Float](repeating: 0.4, count: 320)))
+        while await spy.active > 0, ContinuousClock.now < deadline { await Task.yield() }
+        #expect(await spy.active == 0)
+        let final = try await engine.finishSession(metrics: metrics)
+        #expect(!final.reusedPreview && final.cleanedText == "Second")
+        #expect(await spy.maximum == 1)
+    }
+
+    @Test(arguments: ["disabled", "base", "short", "untrimmed", "tooLong", "meeting", "noSpeech", "backlog"])
+    func quietPreparationRequiresAnEligibleFullTurn(_ reason: String) async throws {
+        let spy = DecodeSpy()
+        var settings = quietSettings
+        var samples = largeTurn
+        switch reason {
+        case "disabled": settings.speechPauseBehavior = .wait
+        case "base": settings.model = .baseEnglish
+        case "short": samples = speech.samples
+        case "untrimmed": settings.trimSilence = false
+        case "tooLong": samples += [Float](repeating: 0, count: 480_000)
+        case "noSpeech": samples = [Float](repeating: 0, count: 42_000)
+        default: break
+        }
+        let engine = WhisperKitTranscriptionEngine(startup: reason == "meeting" ? .liveMeeting : .dictation) {
+            try await spy.decode($0)
+        }
+        try await engine.updateConfiguration(settings)
+        try await engine.startSession()
+        var chunks = [sampleChunk(samples)]
+        if reason == "backlog" { chunks.append(sampleChunk([Float](repeating: 0.8, count: 320))) }
+        await engine.appendQueuedAudio(chunks)
+        #expect(await engine.previewTranscript() == nil)
+        let final = try await engine.finishSession(metrics: metrics)
+        #expect(!final.reusedPreview)
+        #expect(await spy.count == 1)
+    }
+
+    @Test
+    func aQuietResultCannotOverrideTheFinalSpeechGate() async throws {
+        let spy = DecodeSpy()
+        let engine = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        try await engine.updateConfiguration(quietSettings)
+        try await engine.startSession()
+        await engine.appendAudio(sampleChunk(largeTurn))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while await spy.count == 0, ContinuousClock.now < deadline { await Task.yield() }
+        try #require(await spy.count == 1)
+        let noSpeech = AudioCaptureSessionMetrics(
+            duration: 1.66, frameCount: largeTurn.count, sampleRate: 16_000,
+            speechDetected: false, speechFrameCount: 0, peakLevel: 0
+        )
+        do {
+            _ = try await engine.finishSession(metrics: noSpeech)
+            Issue.record("A tentative transcript escaped a failed speech gate")
+        } catch WhisperEngineError.emptyAudio {}
+        try await engine.startSession()
+        await engine.appendAudio(speech)
+        let next = try await engine.finishSession(metrics: metrics)
+        #expect(!next.reusedPreview && next.cleanedText == "Final correction")
+    }
+
+    @Test(arguments: ["settings", "cancel", "retry", "quietCorrection"])
+    func quietPreparationFallbackAlwaysUsesTheCompleteCurrentInput(_ reason: String) async throws {
+        let spy = DecodeSpy(failFirst: reason == "retry")
+        let engine = WhisperKitTranscriptionEngine(startup: .dictation) { try await spy.decode($0) }
+        var settings = quietSettings
+        try await engine.updateConfiguration(settings)
+        try await engine.startSession()
+        await engine.appendAudio(sampleChunk(largeTurn))
+        let deadline = ContinuousClock.now.advanced(by: .seconds(3))
+        while await spy.count == 0, ContinuousClock.now < deadline { await Task.yield() }
+        try #require(await spy.count == 1)
+        var recorded = largeTurn
+        if reason == "settings" {
+            settings.speechPauseBehavior = .wait
+            try await engine.updateConfiguration(settings)
+        } else if reason == "cancel" {
+            await engine.cancelSession()
+            try await engine.startSession()
+            recorded = speech.samples
+            await engine.appendAudio(speech)
+        } else if reason == "quietCorrection" {
+            // A short new sound can straddle a scheduler window. Final trim
+            // must still check every retained sample even without a VAD hit.
+            let addition = [Float](repeating: 0, count: 152) + [0.9, 0.9]
+            recorded += addition
+            await engine.appendAudio(sampleChunk(addition))
+        }
+        let final = try await engine.finishSession(metrics: metrics)
+        #expect(!final.reusedPreview && final.cleanedText == "Final correction")
+        let expected = TranscriptionAudioPreprocessor.preprocessWithOffset(
+            recorded, configuration: settings, preserveOpening: true
+        )
+        #expect(await spy.inputs.last == expected.samples)
+        #expect(await spy.count == 2)
+    }
+
     @Test
     func appendedSilenceRequiresTrimPaddingAndAnUnchangedTrailingWindow() {
         let prefix = [Float](repeating: 0.3, count: 12_000)

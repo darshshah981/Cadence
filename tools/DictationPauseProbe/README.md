@@ -1,10 +1,47 @@
 # Dictation during pauses
 
-With a warm local WhisperKit model, enable **Transcribe during pauses** in Settings. Dictate “Please schedule the project review for Thursday afternoon.” Pause for a second, then release. Repeat and say “Actually, make that Friday morning” before releasing. The final transcription must retain the correction. Disable the switch to restore one pass at release.
+With a warm local WhisperKit model, enable **Transcribe during pauses** in Settings. For Large v3 Turbo, choose **During pauses → Show previews**. Dictate “Please schedule the project review for Thursday afternoon.” Pause for a second, then release. Repeat and say “Actually, make that Friday morning” before releasing. The final transcription must retain the correction. Disable the switch or choose **Wait until I finish** to restore one pass at release.
+
+## Large v3 Turbo and Base English
+
+The **During pauses** menu for Turbo offers **Wait until I finish**, **Prepare quietly** and **Show previews**. With Trim silence on, the last two options let both shortcuts start local work during a pause in the first 30 seconds. Only **Show previews** can show unfinished words. With **Prepare quietly**, longer turns can also make up to six early predictions on complete WhisperKit windows. Up to two of those can refresh sections after a change in gain. The final pass still splits the entire recording and accepts only byte-identical window inputs. A changed ending or a failed early prediction receives normal final recognition. No provider request starts from an early prediction.
+
+[Turbo.swift](Turbo.swift) compares warmed recognition with **Accurate** decoding on three paths. Base uses the installed Base English setup. Stock Turbo uses the original model, disables recognition hints and waits for release. Tuned Turbo uses the installed Turbo setup, recognition hints and quiet preparation. The `ready` lines report which optional caches loaded. Set `CADENCE_REQUIRE_TILED_TURBO=1` to fail the comparison if the tuned encoder did not load. Dictation and Compose alternate by clip and share the prepared model within each path. A change of model identity stops the run. The probe reads no app preferences or history, uses no microphone or clipboard, opens no editor and denies outbound network connections during inference.
+
+Download the original `test-clean.tar.gz` and `test-other.tar.gz` from [OpenSLR 12](https://www.openslr.org/12/). Use Python 3.11 or later, FFmpeg, a current Debug build and both local models. The [preparer](prepare-turbo.py) checks both archives by SHA-256 before decoding excerpts. The caller supplies the archives. The script removes its temporary PCM and reference files on exit.
+
+```sh
+export CADENCE_INTEGRATION_DERIVED_DATA=/path/to/DerivedData
+bash tools/DictationPauseProbe/turbo.sh --run direct development /path/to/test-clean.tar.gz /path/to/test-other.tar.gz
+bash tools/DictationPauseProbe/turbo.sh --run replay holdout /path/to/test-clean.tar.gz /path/to/test-other.tar.gz
+bash tools/DictationPauseProbe/turbo.sh --run long development /path/to/test-clean.tar.gz /path/to/test-other.tar.gz
+bash tools/DictationPauseProbe/turbo.sh --run stream fresh /path/to/test-clean.tar.gz /path/to/test-other.tar.gz
+```
+
+**Direct** delivers the full clip immediately. **Replay** paces the original last 1.8 seconds in 20 ms callbacks with no extra silence or delay after the final sample. **Stream** paces every sample in 20 ms callbacks, including mid-sentence pauses. All three measure from release to the final local transcript. Warmup, text formatting, insertion and Compose writing time are excluded. First-time Core ML preparation can take several minutes. The first clip warms both routes before scoring. The probe reports word edits, first-word errors, empty results, byte differences, medians and 95th percentiles. It also records the median time saved on matched clips and how many became faster or had more or fewer word errors. A higher edit count on any clip, or a higher first-word error or empty count in any group, fails the comparison. Punctuation changes can still affect byte equality.
+
+**Long** joins whole public clips into four longer instructions. Both paths use the same tuned model and identical samples. The waiting control receives the audio in one batch. Quiet preparation gets the first 29 seconds in one batch and the remainder in paced 20 ms callbacks. The comparison requires identical final UTF-8 text, at least one observed window reuse, and no reuse by the waiting control. The `refreshes` count shows how often earlier work was repeated when the volume adjustment changed. A late change in normalization can still rule out reuse on a particular turn.
+
+**Data credit.** Vassil Panayotov, Guoguo Chen, Daniel Povey and Sanjeev Khudanpur, *LibriSpeech*, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). The probe selects utterances by stable hashes in four word-count bands, converts the FLAC recordings to mono 16 kHz floating-point PCM, and normalizes case and punctuation for scoring. The development group contains 93 clips from 24 speakers. The holdout contains 190 clips from the other 49. The `fresh` group contains 24 additional utterances from 24 of those 49 speakers. It takes the second eligible utterance in a rotating word-count band for each speaker, with no repeated clips from either earlier group. Read English speech cannot establish accuracy for a particular voice, microphone or environment.
+
+### Optional Turbo encoder on Apple silicon
+
+The [local builder](turbo-encoder.py) splits the 1,500 query rows in each of the 32 attention layers into batches. Each row still attends to all 1,500 keys and values. The encoder runs in eight consecutive groups of four layers so it can stop an obsolete prediction between groups. A finished turn always runs all eight. The groups share the installed encoder weights via links and preserve the original weight offsets. The decoder, tokenizer and other model files still load from the original folder. Cadence never invokes the builder. On the first warmup, Core ML may need several minutes to specialize the graph. The installed original remains available during that time.
+
+Use the exact WhisperKit download and a disposable Python 3.11 environment with coremltools 9.0. The builder checks both the input and the resulting graph against pinned hashes. Compiler versions can change these files. A mismatch stops preparation. No existing cache is overwritten.
+
+```sh
+scratch="$(mktemp -d)"
+python3.11 -m venv "$scratch/env"
+"$scratch/env/bin/python" -m pip install coremltools==9.0
+"$scratch/env/bin/python" -I tools/DictationPauseProbe/turbo-encoder.py --stage "$scratch/candidate"
+```
+
+Use `--install` in place of `--stage "$scratch/candidate"` to create the cache for the next warmup. To revert, move only `Optimizations/large-v3-turbo-q256-s8-v1` out of the Cadence WhisperKit folder and restart Cadence. Cached graphs are optional. The app checks the downloaded encoder, the local graph, the shared weight file and every link in the background. If verification or loading fails, it uses the original Turbo model.
 
 ## Public AI-Terms comparison
 
-The optional [public speech probe](PublicTerms.swift) compares **Built-in vocabulary** off and on using the exact same prepared Base English model. It calls the production speech engine and prose formatter with a fresh configuration. It alternates the order and reports case-sensitive whole-term matches, capped at the reference count in each clip, before and after formatting. It never opens the microphone or an editor, reads saved dictation, calls a writing provider or prints a transcript.
+The optional [public speech probe](PublicTerms.swift) compares **Built-in vocabulary** off and on using the same prepared Base English model. Add `--turbo` immediately after `--run` to compare Large v3 Turbo on alternating Dictation and Compose turns. Both routes must borrow the exact same prepared model for the entire run. It calls the production speech engine and prose formatter with a fresh configuration. It alternates the order and reports case-sensitive whole-term matches, capped at the reference count in each clip, before and after formatting. It never opens the microphone or an editor, reads saved dictation, calls a writing provider or prints a transcript.
 
 The input is Ronan McGovern's [AI-Terms public split, Trelis Research (2026)](https://huggingface.co/datasets/Trelis/ai-terms-public), used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). One speaker reads twelve AI-news passages containing 64 annotated mentions. The probe decodes them to mono 16 kHz PCM in a private temporary folder. This local exact-match measure differs from the benchmark's character error metric. It gives no estimate of accuracy across accents.
 

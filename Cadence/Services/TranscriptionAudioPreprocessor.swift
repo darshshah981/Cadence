@@ -12,8 +12,16 @@ enum TranscriptionAudioPreprocessor {
     /// A quiet gap is never permission to discard or splice live audio.
     struct PauseTracker {
         private var scanned = 0
-        private var voicedEnd: Int?
+        private(set) var voicedEnd: Int?
         private(set) var longestInternalPause: Range<Int>?
+
+        // Silence must cover every sample the final trim would retain plus
+        // one analysis window. Short spoken clips deliberately bypass trimming.
+        // This is a scheduling hint only. The rolling trim proves reuse later.
+        var canPrepareTrimmedSpeech: Bool {
+            guard let voicedEnd, scanned > shortSpokenCapture else { return false }
+            return scanned - voicedEnd >= trimPaddingSamples + silenceWindowSize
+        }
 
         var trailingPause: Range<Int>? {
             guard let voicedEnd, scanned - voicedEnd >= 32 * silenceWindowSize else { return nil }
@@ -37,6 +45,26 @@ enum TranscriptionAudioPreprocessor {
                 }
                 scanned = end
             }
+        }
+    }
+
+    /// A new peak can change the gain of every preceding sample. Scan only
+    /// appended PCM and debounce updates. This estimate can schedule a check,
+    /// but only a fresh trim and exact byte comparison can approve a result.
+    struct GainTracker {
+        private var scanned = 0
+        private var peak: Float = 0
+
+        mutating func changed(in samples: [Float], closingWindow: Bool) -> Bool {
+            guard samples.count > scanned, closingWindow || samples.count - scanned >= 5 * 16_000 else {
+                return false
+            }
+            let previous = amplification(for: peak)
+            let newPeak = vDSP.maximumMagnitude(samples[scanned...])
+            scanned = samples.count
+            guard newPeak.isFinite, newPeak > peak else { return false }
+            peak = newPeak
+            return previous != amplification(for: peak)
         }
     }
 

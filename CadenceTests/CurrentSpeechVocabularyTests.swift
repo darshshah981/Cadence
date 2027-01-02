@@ -240,6 +240,41 @@ struct CurrentSpeechVocabularyTests {
     }
 
     @Test
+    func turboUsesItsOwnVocabularyAndProtectsItsOwnStopTokens() throws {
+        let terms = CurrentSpeechVocabulary(source: "[Products]\nChatGPT").terms
+        func hints(end: Int, silence: Int) -> SpeechVocabularyHints {
+            SpeechVocabularyHints(terms: terms, end: end, silence: silence) { _ in
+                [.init(id: 42, text: " Chat"), .init(id: 43, text: "GPT")]
+            }
+        }
+        let turbo = hints(end: 50_257, silence: 50_363)
+        let base = hints(end: 50_256, silence: 50_361)
+        let scores = try MLMultiArray(shape: [1, 1, 51_866], dataType: .float16)
+        scores[43] = 2
+        scores[50_257] = 0
+        scores[50_363] = 0
+        _ = base.filterLogits(scores, withTokens: [42])
+        #expect(scores[43] == 2)
+        _ = turbo.filterLogits(scores, withTokens: [50_258])
+        #expect(scores[43] == 2)
+        _ = turbo.filterLogits(scores, withTokens: [50_258, 42])
+        #expect(scores[43].floatValue > 2)
+        for id in [50_257, 50_363] {
+            scores[43] = 2
+            scores[id] = 3
+            _ = turbo.filterLogits(scores, withTokens: [42])
+            #expect(scores[43] == 2 && scores[id] == 3)
+            scores[id] = 0
+        }
+        let english = try MLMultiArray(shape: [1, 1, 51_864], dataType: .float16)
+        english[43] = 2
+        english[50_257] = 0
+        english[50_363] = 0
+        _ = turbo.filterLogits(english, withTokens: [42])
+        #expect(english[43] == 2)
+    }
+
+    @Test
     func bonusesNeedRealPrefixEvidenceAndNeverOutrankStrongerStopOrSilence() throws {
         let terms = CurrentSpeechVocabulary(source: "[Products]\nChatGPT\n[People]\nSam Altman").terms
         let filter = SpeechVocabularyHints(terms: terms, end: 50_256, silence: 50_361) { name in
